@@ -16,6 +16,20 @@ class VpnDisclosurePolicyTest {
         }
         assertTrue(VpnDisclosurePolicy.accepted(VpnDisclosurePolicy.CURRENT_VERSION))
     }
+    // A record that can never be decrypted again (lost Keystore key, corrupt ciphertext) asks again
+    // instead of failing every connection; an unavailable Keystore is still reported.
+    @Test fun unreadableRecordIsNoConsentButAnUnavailableKeystoreStaysAnError() {
+        assertTrue(VpnDisclosurePolicy.acceptedRecord { VpnDisclosurePolicy.CURRENT_VERSION })
+        assertFalse(VpnDisclosurePolicy.acceptedRecord { null })
+        assertFalse(VpnDisclosurePolicy.acceptedRecord { throw SecureStorageException("secure_storage_corrupt") })
+        assertFalse(VpnDisclosurePolicy.acceptedRecord {
+            throw SecureStorageException("secure_storage_read_failed", keyMissing = true)
+        })
+        val unavailable = assertThrows(SecureStorageException::class.java) {
+            VpnDisclosurePolicy.acceptedRecord { throw SecureStorageException("secure_storage_read_failed") }
+        }
+        assertEquals("secure_storage_read_failed", unavailable.code)
+    }
     @Test fun revokedAndroidAuthorizationRequiresAnotherUserDecision() {
         assertFalse(VpnDisclosurePolicy.mayStart(true, false))
         assertFalse(VpnDisclosurePolicy.mayRequest(true, false, false))

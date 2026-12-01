@@ -584,6 +584,8 @@ void main() {
       await tester.tap(adSwitch);
       await tester.pumpAndSettle();
       expect(h.api.dnsFilterUpdates, <bool>[true]);
+      // Without an answer, the server's choice is read again: it kept false.
+      expect(h.api.dnsFilterTokens, hasLength(2));
       expect(tile(tester).value, isFalse);
       expect(
         find.text('Ce choix n’a pas pu être enregistré. Réessayez.'),
@@ -597,6 +599,88 @@ void main() {
       expect(h.api.dnsFilterUpdates, <bool>[true, true]);
       expect(tile(tester).value, isTrue);
       expect(find.byKey(const ValueKey('ad-blocker-status')), findsNothing);
+    });
+
+    testWidgets('garde le choix enregistré quand seule la réponse se perd', (
+      tester,
+    ) async {
+      final _UiHarness h = await openAccount(tester);
+      h.api.dnsFilterUpdateLost = true;
+      await tester.tap(adSwitch);
+      await tester.pumpAndSettle();
+      expect(h.api.dnsFilterUpdates, <bool>[true]);
+      expect(h.api.dnsFilterTokens, hasLength(2));
+      expect(tile(tester).value, isTrue);
+      expect(tile(tester).onChanged, isNotNull);
+      expect(find.byKey(const ValueKey('ad-blocker-status')), findsNothing);
+    });
+
+    testWidgets('relit le choix au retour sur l’écran Compte', (tester) async {
+      final _UiHarness h = await openAccount(tester);
+      expect(h.api.dnsFilterTokens, hasLength(1));
+      expect(tile(tester).value, isFalse);
+      // Changed on another device, then turned off for everyone.
+      h.api.dnsFilterResult = const DnsFilterSettings(
+        adBlocking: true,
+        available: false,
+      );
+      await tester.tap(find.text('Connexion'));
+      await tester.pumpAndSettle();
+      expect(h.api.dnsFilterTokens, hasLength(1));
+      await tester.tap(find.text('Compte'));
+      await tester.pumpAndSettle();
+      expect(h.api.dnsFilterTokens, hasLength(2));
+      expect(tile(tester).value, isTrue);
+      expect(
+        find.text('Momentanément indisponible. Votre choix est conservé.'),
+        findsOneWidget,
+      );
+
+      // Back in the foreground on this screen.
+      h.api.dnsFilterResult = const DnsFilterSettings(
+        adBlocking: false,
+        available: true,
+      );
+      for (final AppLifecycleState state in const <AppLifecycleState>[
+        AppLifecycleState.inactive,
+        AppLifecycleState.hidden,
+        AppLifecycleState.paused,
+        AppLifecycleState.hidden,
+        AppLifecycleState.inactive,
+        AppLifecycleState.resumed,
+      ]) {
+        tester.binding.handleAppLifecycleStateChanged(state);
+        await tester.pump();
+      }
+      await tester.pumpAndSettle();
+      expect(h.api.dnsFilterTokens, hasLength(3));
+      expect(tile(tester).value, isFalse);
+      expect(find.byKey(const ValueKey('ad-blocker-status')), findsNothing);
+    });
+
+    testWidgets('masque le bloqueur quand le serveur ne le propose pas', (
+      tester,
+    ) async {
+      final _UiHarness h = _UiHarness();
+      addTearDown(h.close);
+      h.api.dnsFilterFailure = const ApiException(
+        statusCode: 404,
+        errorCode: 'not_found',
+      );
+      h.store.session = _session;
+      await h.controller.initialize();
+      await h.controller.setLocale(const Locale('fr'));
+      await tester.pumpWidget(
+        FuzeVpnApp(controller: h.controller, autoInitialize: false),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Compte'));
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, find.text('Protection réseau'));
+      expect(h.api.dnsFilterTokens, <String>[_session.accessToken]);
+      expect(find.byKey(const ValueKey('ad-blocker')), findsNothing);
+      expect(find.text('Bloqueur de publicité'), findsNothing);
+      expect(tester.takeException(), isNull);
     });
 
     testWidgets('réessaie une lecture échouée et signale un arrêt général', (
@@ -1319,6 +1403,218 @@ void main() {
     expect(find.text(l.status_errorDetail), findsNothing);
   });
 
+  // 26/11/2026: an ended tunnel said only "not confirmed". Without
+  // Android's blocking, the status says the traffic is not protected and links
+  // the protection guide; with it, nothing leaves outside the VPN. Native code
+  // published the error once the tunnel was released: no location any more.
+  for (final bool? lockdown in <bool?>[null, false, true]) {
+    testWidgets('an ended tunnel says whether traffic is protected (lockdown: '
+        '$lockdown)', (tester) async {
+      final h = _UiHarness();
+      addTearDown(h.close);
+      h.store.session = _session;
+      h.tunnel.initialState = VpnRuntimeState.fromWire(<Object?, Object?>{
+        'status': 'error',
+        'protocol': 'openvpn',
+        'message_code': 'openvpn_profile_unavailable',
+        'system_protection': <Object?, Object?>{
+          'always_on': lockdown,
+          'lockdown': lockdown,
+        },
+      });
+      await h.controller.initialize();
+      await h.controller.setLocale(const Locale('fr'));
+      await tester.pumpWidget(
+        FuzeVpnApp(controller: h.controller, autoInitialize: false),
+      );
+      await tester.pumpAndSettle();
+      final l = lookupAppLocalizations(const Locale('fr'));
+      final guide = find.byKey(const ValueKey('tunnel-protection-guide'));
+      if (lockdown == true) {
+        expect(find.text(l.status_errorDetail), findsOneWidget);
+        expect(find.text(l.status_unprotectedDetail), findsNothing);
+        expect(guide, findsNothing);
+        return;
+      }
+      expect(find.text(l.status_unprotectedDetail), findsOneWidget);
+      expect(find.text(l.status_errorDetail), findsNothing);
+      await _scrollTo(tester, guide);
+      expect(
+        find.descendant(of: guide, matching: find.text(l.protection_learnMore)),
+        findsOneWidget,
+      );
+      await tester.tap(guide);
+      await tester.pumpAndSettle();
+      expect(find.text(l.protection_dialogTitle), findsOneWidget);
+      expect(find.text(l.protection_guideBlock), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  // An unconfirmed stop, native or the app's own, may have left the engine
+  // running: nothing is claimed.
+  for (final String code in <String>[
+    'openvpn_stop_timeout',
+    'tunnel_stop_timeout',
+    'tunnel_stop_failed',
+    'flutter_disconnect_unexpected',
+  ]) {
+    testWidgets('an unconfirmed stop ($code) does not claim unprotected '
+        'traffic', (tester) async {
+      final h = _UiHarness();
+      addTearDown(h.close);
+      h.store.session = _session;
+      h.tunnel.initialState = VpnRuntimeState(
+        phase: VpnRuntimePhase.error,
+        protocol: VpnProtocol.openVpn,
+        messageCode: code,
+      );
+      await h.controller.initialize();
+      await h.controller.setLocale(const Locale('fr'));
+      await tester.pumpWidget(
+        FuzeVpnApp(controller: h.controller, autoInitialize: false),
+      );
+      await tester.pumpAndSettle();
+      final l = lookupAppLocalizations(const Locale('fr'));
+      expect(find.text(l.status_errorDetail), findsOneWidget);
+      expect(find.text(l.status_unprotectedDetail), findsNothing);
+      expect(
+        find.byKey(const ValueKey('tunnel-protection-guide')),
+        findsNothing,
+      );
+    });
+  }
+
+  // 26/11/2026 review: native code still names the location of a tunnel it
+  // has not released (a connection that failed before stopping it, a
+  // retained interface): the error claims nothing about the traffic.
+  testWidgets('a native error that keeps its tunnel does not claim '
+      'unprotected traffic', (tester) async {
+    final h = _UiHarness();
+    addTearDown(h.close);
+    h.store.session = _session;
+    h.tunnel.initialState = VpnRuntimeState.fromWire(const <Object?, Object?>{
+      'status': 'error',
+      'protocol': 'openvpn',
+      'message_code': 'openvpn_identity_cleanup_pending',
+      'location_id': 'frankfurt-01',
+      'location_name': 'Frankfurt 01',
+    });
+    await h.controller.initialize();
+    await h.controller.setLocale(const Locale('fr'));
+    await tester.pumpWidget(
+      FuzeVpnApp(controller: h.controller, autoInitialize: false),
+    );
+    await tester.pumpAndSettle();
+    final l = lookupAppLocalizations(const Locale('fr'));
+    expect(find.text(l.status_errorDetail), findsOneWidget);
+    expect(find.text(l.status_unprotectedDetail), findsNothing);
+    expect(find.byKey(const ValueKey('tunnel-protection-guide')), findsNothing);
+  });
+
+  // 26/11/2026 review: a connection that fails before the running tunnel is
+  // stopped (Android's preparation here; a location migration conflict
+  // likewise) leaves that tunnel up: the status claims nothing. Without a
+  // tunnel, the same failure says the traffic is not protected.
+  for (final bool connected in <bool>[true, false]) {
+    testWidgets('a failure before the previous tunnel stops says whether '
+        'traffic is protected (connected: $connected)', (tester) async {
+      final tunnel = _UiProtectedTunnel()
+        ..prepareFailure = const NativeVpnException('native_operation_failed');
+      final h = _UiHarness(withTunnel: tunnel);
+      addTearDown(h.close);
+      h.store.session = _session;
+      if (connected) {
+        tunnel.initialState = VpnRuntimeState.fromWire(const <Object?, Object?>{
+          'status': 'connected',
+          'protocol': 'wireguard',
+          'location_id': 'frankfurt-01',
+          'location_name': 'Frankfurt 01',
+        });
+      }
+      await h.controller.initialize();
+      await h.controller.setLocale(const Locale('fr'));
+      await tester.pumpWidget(
+        FuzeVpnApp(controller: h.controller, autoInitialize: false),
+      );
+      await tester.pumpAndSettle();
+      await h.controller.connect();
+      await tester.pumpAndSettle();
+      final l = lookupAppLocalizations(const Locale('fr'));
+      // The previous tunnel was never asked to stop.
+      expect(tunnel.disconnectCalls, 0);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+      expect(
+        find.text(l.status_unprotectedDetail),
+        connected ? findsNothing : findsOneWidget,
+      );
+      expect(
+        find.text(l.status_errorDetail),
+        connected ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('tunnel-protection-guide')),
+        connected ? findsNothing : findsOneWidget,
+      );
+    });
+  }
+
+  // A recovery keeps its interface and holds traffic back. A restore has none
+  // yet: unless Android blocks traffic outside the VPN, it says the traffic is
+  // not protected and links the protection guide.
+  for (final (String code, bool? lockdown) in <(String, bool?)>[
+    ('openvpn_reconnecting', null),
+    ('system_vpn_restoring', null),
+    ('system_vpn_restoring', true),
+  ]) {
+    testWidgets('$code (lockdown: $lockdown) says whether traffic is held '
+        'back', (tester) async {
+      final h = _UiHarness();
+      addTearDown(h.close);
+      h.store.session = _session;
+      h.tunnel.initialState = VpnRuntimeState(
+        phase: VpnRuntimePhase.connecting,
+        protocol: VpnProtocol.openVpn,
+        messageCode: code,
+        systemProtection: SystemVpnProtection(
+          alwaysOn: lockdown,
+          lockdown: lockdown,
+        ),
+      );
+      await h.controller.initialize();
+      await h.controller.setLocale(const Locale('fr'));
+      await tester.pumpWidget(
+        FuzeVpnApp(controller: h.controller, autoInitialize: false),
+      );
+      await tester.pump();
+      await tester.pump();
+      final l = lookupAppLocalizations(const Locale('fr'));
+      final bool unprotected =
+          code == 'system_vpn_restoring' && lockdown != true;
+      expect(find.text(l.status_reconnecting), findsOneWidget);
+      expect(
+        find.text(l.status_reconnectingDetail),
+        code == 'openvpn_reconnecting' ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.text(l.status_unprotectedDetail),
+        unprotected ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.text(l.status_connectingDetail),
+        code == 'system_vpn_restoring' && !unprotected
+            ? findsOneWidget
+            : findsNothing,
+      );
+      expect(
+        find.byKey(const ValueKey('tunnel-protection-guide')),
+        unprotected ? findsOneWidget : findsNothing,
+      );
+      await h.controller.disconnect();
+      await tester.pump();
+    });
+  }
+
   testWidgets('a refusal caused by another VPN opens Android VPN settings', (
     tester,
   ) async {
@@ -1379,6 +1675,62 @@ void main() {
       findsNothing,
     );
   });
+
+  // Seventh review of D1 and D2 (27/11): two taps on « Se déconnecter » with
+  // no frame between them. The second one reaches the button of the frame
+  // still on screen while the first stop runs; native code then reads the
+  // permanent VPN as unknown (Android 12+: it no longer holds the VPN
+  // established once a stop began), or still off (Android 8 to 11). Neither
+  // opens Android's settings nor sends a second stop.
+  for (final bool? duringStop in <bool?>[null, false]) {
+    testWidgets('a second tap on Disconnect within one frame changes nothing '
+        '(always-on read during the stop: $duringStop)', (tester) async {
+      final tunnel = _UiStoppingTunnel()
+        ..duringStop = SystemVpnProtection(alwaysOn: duringStop, lockdown: false)
+        ..initialState = const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+          systemProtection: _UiStoppingTunnel.connected,
+        );
+      final h = _UiHarness(withTunnel: tunnel);
+      addTearDown(h.close);
+      h.store.session = _session;
+      await h.controller.initialize();
+      await h.controller.setLocale(const Locale('fr'));
+      await tester.pumpWidget(
+        FuzeVpnApp(controller: h.controller, autoInitialize: false),
+      );
+      await tester.pumpAndSettle();
+      final l = lookupAppLocalizations(const Locale('fr'));
+      final button = find.widgetWithText(FilledButton, l.connection_disconnect);
+      await _scrollTo(tester, button);
+      await tester.pumpAndSettle();
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.connected);
+
+      // Microtasks only between the two taps: no frame is built.
+      await tester.tap(button);
+      await tester.idle();
+      expect(tunnel.disconnectByUserCalls, 1);
+      expect(tester.widget<FilledButton>(button).onPressed, isNotNull);
+      await tester.tap(button);
+      await tester.idle();
+
+      expect(tunnel.openVpnSettingsCalls, 0);
+      expect(tunnel.disconnectByUserCalls, 1);
+      // The next frame shows the stop, its button disabled.
+      await tester.pump();
+      final stopping = find.widgetWithText(
+        FilledButton,
+        l.connection_disconnecting,
+      );
+      expect(tester.widget<FilledButton>(stopping).onPressed, isNull);
+      tunnel.release.complete();
+      await tester.pumpAndSettle();
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      expect(tunnel.openVpnSettingsCalls, 0);
+      expect(tunnel.disconnectByUserCalls, 1);
+    });
+  }
 
   // Split tunneling: the advanced options open the apps kept out of the VPN.
   group('apps outside the VPN', () {
@@ -1499,6 +1851,82 @@ void main() {
         expect(find.text(l.splitTunnel_lockdownActive), findsNothing);
       },
     );
+
+    // Third review of D1 and D2 (27/11): FuzeVPN idle while another app is
+    // Android's permanent VPN with its lockdown, which Android 12+ tell
+    // whichever app it is. The checked apps keep that app's VPN: the page
+    // keeps its conditional note, never says they have no internet access.
+    testWidgets('another app\'s lockdown while this app is idle keeps the '
+        'conditional note', (tester) async {
+      final (h, _) = await open(
+        tester,
+        saved: <String>{'org.example.bank'},
+        state: const VpnRuntimeState(
+          phase: VpnRuntimePhase.idle,
+          systemProtection: SystemVpnProtection(lockdown: true),
+        ),
+      );
+      final l = lookupAppLocalizations(const Locale('fr'));
+      await openPage(tester);
+      expect(h.controller.excludedApps, <String>{'org.example.bank'});
+      expect(find.text(l.splitTunnel_lockdownActive), findsNothing);
+      expect(
+        find.byKey(const ValueKey('split-tunnel-lockdown-note')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('an app uninstalled since leaves the list and its count', (
+      tester,
+    ) async {
+      final (h, tunnel) = await open(
+        tester,
+        saved: <String>{'org.example.bank', 'org.example.gone'},
+      );
+      String count() => tester
+          .widget<Text>(find.byKey(const ValueKey('split-tunnel-count')))
+          .data!;
+      expect(count(), '2');
+      await openPage(tester);
+      expect(find.text('Banque'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('split-tunnel-app-org.example.gone')),
+        findsNothing,
+      );
+      expect(tunnel.saved, <String>{'org.example.bank'});
+      expect(h.controller.excludedApps, <String>{'org.example.bank'});
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(count(), '1');
+    });
+
+    testWidgets('a tunnel started with an app uninstalled since is not '
+        'offered a reconnection once that app is forgotten', (tester) async {
+      final (h, tunnel) = await open(
+        tester,
+        saved: <String>{'org.example.bank', 'org.example.gone'},
+        // Native code names the list it read, the uninstalled app included.
+        state: const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+          locationId: 'frankfurt-01',
+          excludedApps: <String>['org.example.bank', 'org.example.gone'],
+        ),
+      );
+      await openPage(tester);
+      expect(tunnel.saved, <String>{'org.example.bank'});
+      expect(find.byKey(const ValueKey('split-tunnel-pending')), findsNothing);
+      // A real change still waits for the next connection.
+      await tester.tap(
+        find.byKey(const ValueKey('split-tunnel-app-org.example.bank')),
+      );
+      await tester.pumpAndSettle();
+      expect(h.controller.excludedApps, isEmpty);
+      expect(
+        find.byKey(const ValueKey('split-tunnel-pending')),
+        findsOneWidget,
+      );
+    });
 
     testWidgets('an unreadable app list offers to try again', (tester) async {
       final (_, tunnel) = await open(tester);
@@ -3648,6 +4076,8 @@ class _UiApi implements VpnApiRepository, DnsFilterApiRepository {
   );
   ApiFailure? dnsFilterFailure;
   ApiFailure? dnsFilterUpdateFailure;
+  // The server applies the save, but its answer never arrives.
+  bool dnsFilterUpdateLost = false;
   Completer<void>? dnsFilterUpdateRelease;
   final List<String> dnsFilterTokens = <String>[];
   final List<bool> dnsFilterUpdates = <bool>[];
@@ -3667,10 +4097,12 @@ class _UiApi implements VpnApiRepository, DnsFilterApiRepository {
     dnsFilterUpdates.add(adBlocking);
     await dnsFilterUpdateRelease?.future;
     if (dnsFilterUpdateFailure case final ApiFailure failure) throw failure;
-    return dnsFilterResult = DnsFilterSettings(
+    dnsFilterResult = DnsFilterSettings(
       adBlocking: adBlocking,
       available: dnsFilterResult.available,
     );
+    if (dnsFilterUpdateLost) throw const ApiNetworkException();
+    return dnsFilterResult;
   }
 
   final List<String> loginEmails = <String>[];
@@ -4001,6 +4433,9 @@ class _UiProtectedTunnel extends _UiTunnel
     implements VpnSystemProtectionGateway {
   int openVpnSettingsCalls = 0;
 
+  /// Android's preparation of a connection fails with it.
+  NativeVpnException? prepareFailure;
+
   @override
   Future<SystemVpnProtection> getSystemVpnProtection() async =>
       const SystemVpnProtection();
@@ -4012,7 +4447,34 @@ class _UiProtectedTunnel extends _UiTunnel
   Future<void> disconnectByUser() async {}
 
   @override
-  Future<void> prepareTunnelRequest({required String accountId}) async {}
+  Future<void> prepareTunnelRequest({required String accountId}) async {
+    final NativeVpnException? failure = prepareFailure;
+    if (failure != null) throw failure;
+  }
+}
+
+/// A tunnel without a permanent VPN whose user stop is held: Android's answer
+/// for the permanent VPN before that stop ([connected]) and once it began
+/// ([duringStop]).
+class _UiStoppingTunnel extends _UiProtectedTunnel {
+  static const SystemVpnProtection connected = SystemVpnProtection(
+    alwaysOn: false,
+    lockdown: false,
+  );
+  SystemVpnProtection duringStop = connected;
+  final Completer<void> release = Completer<void>();
+  int disconnectByUserCalls = 0;
+
+  @override
+  Future<SystemVpnProtection> getSystemVpnProtection() async =>
+      disconnectByUserCalls > 0 ? duringStop : connected;
+
+  @override
+  Future<void> disconnectByUser() async {
+    disconnectByUserCalls += 1;
+    await release.future;
+    initialState = const VpnRuntimeState(phase: VpnRuntimePhase.idle);
+  }
 }
 
 class _UiTunnel implements VpnTunnelGateway {

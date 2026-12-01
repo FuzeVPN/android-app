@@ -384,7 +384,7 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'კავშირი შეწყდა. VPN ხელახლა დაკავშირებას ცდილობს.';
+      'კავშირი შეწყდა. ტრაფიკი დაბლოკილი დარჩება, სანამ VPN ხელახლა არ დაუკავშირდება.';
 
   @override
   String get status_connecting => 'მიმდინარეობს დაკავშირება';
@@ -419,6 +419,10 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'აქტიურია სხვა VPN. თუ ის დაყენებულია, როგორც „მუდამ VPN-ზე“, გამორთეთ ეს პარამეტრი Android-ის VPN პარამეტრებში.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN არ არის დაკავშირებული: თქვენი ტრაფიკი დაცული არ არის.';
 
   @override
   String get status_idle => 'გათიშულია';

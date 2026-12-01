@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s தடைபட்டது</string>
     <string name="vpn_tile_setup_required">முதலில் பயன்பாட்டைத் திறக்கவும்</string>
     <string name="vpn_tile_working">VPN செயல்பாடு நடைபெறுகிறது…</string>
-    <string name="vpn_notification_reconnecting">மீண்டும் இணைக்கிறது… · %1$s</string>
+    <string name="vpn_notification_reconnecting">மீண்டும் இணைக்கிறது… · %1$s · போக்குவரத்து தடுக்கப்பட்டது</string>
     <string name="vpn_system_action_required">Android அமைப்புகளில் நடவடிக்கை தேவை</string>
+    <string name="vpn_notification_unprotected">%1$s இணைக்கப்படவில்லை · போக்குவரத்து பாதுகாக்கப்படவில்லை</string>
     <string name="vpn_tile_reconnecting">மீண்டும் இணைக்கிறது… · %1$s</string>
     <string name="vpn_notification_waiting_network">நெட்வொர்க்கிற்காகக் காத்திருக்கிறது · %1$s</string>
     <string name="vpn_tile_waiting_network">நெட்வொர்க்கிற்காகக் காத்திருக்கிறது · %1$s</string>

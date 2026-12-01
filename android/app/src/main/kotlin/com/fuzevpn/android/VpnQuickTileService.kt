@@ -106,18 +106,23 @@ class VpnQuickTileService : TileService() {
             if (destroyed) return@unlockAndRun
             val runtime = AndroidVpnBridge.obtain(applicationContext)
             val state = runtime.quickTileState()
+            val stopping = state.status in setOf(
+                VpnStatus.CONNECTED,
+                VpnStatus.AUTHORIZING,
+                VpnStatus.PREPARING,
+                VpnStatus.CONNECTING,
+                VpnStatus.DISCONNECTING,
+            )
+            // What a system start without a tunnel shows (its wait, its attempts, until the state
+            // that replaces it, also once its waiting host is gone) has nothing the settings could
+            // stop: the click ends that start in the app, as the app's own stop does.
+            val stopsRestore = stopping && runtime.userStopEndsSystemRestore()
             // An active (or Android 8–9 unverifiable) permanent VPN cannot be stopped by
             // the app. Check before the transition guard so the user can cancel an in-flight
-            // connection through Android's own VPN settings.
-            if (state.status in setOf(
-                    VpnStatus.CONNECTED,
-                    VpnStatus.AUTHORIZING,
-                    VpnStatus.PREPARING,
-                    VpnStatus.CONNECTING,
-                    VpnStatus.DISCONNECTING,
-                ) && SharedVpnHost.userStopOpensSettings()) {
-                runtime.noteStopSentToSettings()
-                openVpnSettings()
+            // connection through Android's own VPN settings. An OpenVPN recovery with no VPN
+            // established reads the permanent VPN as the app knows it (userStopPermanentVpn).
+            if (stopping && !stopsRestore && runtime.userStopOpensSettings()) {
+                openVpnSettings(runtime)
                 return@unlockAndRun
             }
             val transitional = state.status in setOf(
@@ -126,19 +131,21 @@ class VpnQuickTileService : TileService() {
                 VpnStatus.CONNECTING,
                 VpnStatus.DISCONNECTING,
             )
-            if (transitional && !state.isWireGuardRecovery) {
+            // A tunnel recovery (WireGuard's or OpenVPN's) is stopped as the app's « Annuler » stops it
+            // (campaign 28/11, E3): an active tile that did nothing would mislead.
+            if (transitional && !state.isWireGuardRecovery && !state.isOpenVpnRecovery && !stopsRestore) {
                 updateTile()
                 return@unlockAndRun
             }
             markBusy()
             // The bridge captures this click's request epoch before dispatching
             // its storage checks; those checks must never block the UI thread.
-            runtime.toggleFromQuickTile { failureCode ->
+            // A stop stays a stop: what it was to stop (a connected tunnel, a
+            // tunnel recovery) may end for good while this click reads the
+            // permanent VPN, and the bridge then connects nothing (review of E1-E3).
+            runtime.toggleFromQuickTile(stopRestore = stopsRestore, stopping = stopping) { failureCode ->
                 if (!destroyed) when {
-                    failureCode == QUICK_TILE_OPEN_SETTINGS -> {
-                        runtime.noteStopSentToSettings()
-                        openVpnSettings()
-                    }
+                    failureCode == QUICK_TILE_OPEN_SETTINGS -> openVpnSettings(runtime)
                     quickTileFailureOpensApplication(failureCode) -> openApplication()
                 }
                 // SystemUI stopped the tile after the busy render, so updateTile()
@@ -191,8 +198,9 @@ class VpnQuickTileService : TileService() {
             )
             VpnStatus.AUTHORIZING, VpnStatus.PREPARING, VpnStatus.CONNECTING ->
                 localized.getString(
-                    if (state.messageCode == "wireguard_waiting_network") R.string.vpn_tile_waiting_network
-                    else if (state.isWireGuardRecovery || state.messageCode in setOf("openvpn_reconnecting", "system_vpn_restoring")) R.string.vpn_tile_reconnecting
+                    // A WireGuard recovery, or a system start without a tunnel, waiting for a network (E1).
+                    if (state.isWaitingForNetwork) R.string.vpn_tile_waiting_network
+                    else if (state.isWireGuardRecovery || state.isOpenVpnRecovery || state.isSystemRestore) R.string.vpn_tile_reconnecting
                     else R.string.vpn_tile_connecting,
                     protocolLabel,
                 )
@@ -212,14 +220,22 @@ class VpnQuickTileService : TileService() {
                 )
             }
         }
-        tile.label = localized.getString(R.string.vpn_tile_label)
-        tile.state = when (state.status) {
+        val tileState = when (state.status) {
             VpnStatus.CONNECTED -> Tile.STATE_ACTIVE
+            // A recovery of a tunnel, or what a system start shows without one (its wait, its pause), stays
+            // clickable: its click decides as the app's « Annuler » (onClick). A handshake does not (E3).
             VpnStatus.AUTHORIZING, VpnStatus.PREPARING,
             VpnStatus.CONNECTING, VpnStatus.DISCONNECTING ->
-                if (state.isWireGuardRecovery) Tile.STATE_ACTIVE else Tile.STATE_UNAVAILABLE
+                if (state.isWireGuardRecovery || state.isOpenVpnRecovery || state.isSystemRestore) Tile.STATE_ACTIVE
+                else Tile.STATE_UNAVAILABLE
             VpnStatus.IDLE, VpnStatus.ERROR -> Tile.STATE_INACTIVE
         }
+        // Below Android 10 a tile has no subtitle: an active tile other than a connected tunnel's (a tunnel
+        // recovery, what a system start shows between its attempts, with no tunnel at all) says what it does
+        // in its label, which « FuzeVPN » alone would make read as a connected tunnel (review of E1-E3).
+        tile.label = if (Build.VERSION.SDK_INT < Build.VERSION_CODES.Q && tileState == Tile.STATE_ACTIVE &&
+            state.status != VpnStatus.CONNECTED) detail else localized.getString(R.string.vpn_tile_label)
+        tile.state = tileState
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = detail
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) tile.stateDescription = detail
         tile.updateTile()
@@ -250,8 +266,10 @@ class VpnQuickTileService : TileService() {
         }
     }
 
+    /** Sends the user to Android's VPN settings to stop the tunnel; settings that cannot open note no stop. */
     @SuppressLint("StartActivityAndCollapseDeprecated")
-    private fun openVpnSettings() {
+    private fun openVpnSettings(runtime: AndroidVpnBridge) {
+        val noted = runtime.noteStopSentToSettings()
         val settings = Intent(Settings.ACTION_VPN_SETTINGS)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         // Some devices have no VPN settings activity (Settings.ACTION_VPN_SETTINGS).
@@ -269,6 +287,7 @@ class VpnQuickTileService : TileService() {
                 startActivityAndCollapse(settings)
             }
         } catch (_: RuntimeException) {
+            runtime.settingsVisitFailed(noted)
             updateTile()
         }
     }

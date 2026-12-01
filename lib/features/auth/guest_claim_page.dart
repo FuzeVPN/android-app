@@ -143,6 +143,10 @@ class _GuestClaimPageState extends State<GuestClaimPage> {
                               obscureText: _obscure,
                               autocorrect: false,
                               enableSuggestions: false,
+                              enableIMEPersonalizedLearning: false,
+                              keyboardType: _obscure
+                                  ? null
+                                  : TextInputType.visiblePassword,
                               textInputAction: TextInputAction.done,
                               onFieldSubmitted: (_) => _submit(),
                               autofillHints: const [AutofillHints.newPassword],

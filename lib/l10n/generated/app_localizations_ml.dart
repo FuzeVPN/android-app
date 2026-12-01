@@ -387,7 +387,7 @@ class AppLocalizationsMl extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'കണക്ഷൻ തടസ്സപ്പെട്ടു. VPN വീണ്ടും ബന്ധിപ്പിക്കാൻ ശ്രമിക്കുന്നു.';
+      'കണക്ഷൻ തടസ്സപ്പെട്ടു. VPN വീണ്ടും ബന്ധിപ്പിക്കുന്നതുവരെ ട്രാഫിക് തടഞ്ഞിരിക്കും.';
 
   @override
   String get status_connecting => 'കണക്ട് ചെയ്യുന്നു';
@@ -421,6 +421,10 @@ class AppLocalizationsMl extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'മറ്റൊരു VPN സജീവമാണ്. അത് എല്ലായ്‌പ്പോഴും ഓണായിരിക്കുന്ന VPN ആയി സജ്ജീകരിച്ചിട്ടുണ്ടെങ്കിൽ, Android-ന്റെ VPN ക്രമീകരണങ്ങളിൽ അത് ഓഫ് ചെയ്യുക.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN ബന്ധിപ്പിച്ചിട്ടില്ല: നിങ്ങളുടെ ട്രാഫിക് സംരക്ഷിതമല്ല.';
 
   @override
   String get status_idle => 'വിച്ഛേദിച്ചു';

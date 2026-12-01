@@ -384,7 +384,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Anslutningen avbröts. VPN försöker ansluta igen.';
+      'Anslutningen avbröts. Trafiken förblir blockerad tills VPN ansluter igen.';
 
   @override
   String get status_connecting => 'Ansluter';
@@ -418,6 +418,10 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Ett annat VPN är aktivt. Om det är inställt som ”Alltid på-VPN” stänger du av det i Androids VPN-inställningar.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN är inte ansluten: din trafik är inte skyddad.';
 
   @override
   String get status_idle => 'Frånkopplad';

@@ -22,6 +22,7 @@ internal class OpenVpnController(@Suppress("UNUSED_PARAMETER") context: Context)
     val sessionFailure: String? get() = events.failureCode
     var provenNetworkFamilies: List<String> = emptyList()
     suspend fun disconnect(timing: NativeConnectionTiming.TraceContext? = null): Boolean {
+        HarnessControl.openVpnStopGate?.let { gate -> HarnessControl.openVpnStopGate = null; gate.hold() }
         HarnessControl.openVpnStops++
         if (!HarnessControl.openVpnStopResult) {
             // As the real engine whose bounded stop times out: the stop is requested, the
@@ -42,7 +43,11 @@ internal class OpenVpnController(@Suppress("UNUSED_PARAMETER") context: Context)
     fun cancelPendingConnection() {}
     fun isRevocationBlocked(accountId: String, deviceId: String): Boolean = false
     fun isConnected(): Boolean = events.snapshot.isConnected()
-    fun hasUsableNetwork(): Boolean = network
+    fun hasUsableNetwork(): Boolean {
+        HarnessControl.networkCheckGate?.let { gate -> HarnessControl.networkCheckGate = null; gate.hold() }
+        val usable = synchronized(NETWORK_CHANGE) { network }
+        return usable.also { HarnessControl.afterNetworkCheck?.let { HarnessControl.afterNetworkCheck = null; it() } }
+    }
     suspend fun certificateStatus(accountId: String, deviceId: String): OpenVpnCertificateStatus =
         OpenVpnCertificateStatus(HarnessControl.openVpnCertificate, null, HarnessControl.openVpnRenewalPending)
     suspend fun reconnectLocal(accountId: String, deviceId: String, expectedNetwork: TunnelNetworkSpec? = null,
@@ -50,7 +55,11 @@ internal class OpenVpnController(@Suppress("UNUSED_PARAMETER") context: Context)
         HarnessControl.openVpnReconnects++
         return start(HarnessControl.openVpnReconnect())
     }
-    suspend fun pendingRevocation(accountId: String, deviceId: String): OpenVpnRevocationState? = null
+    // The real registry over the marker HarnessControl.openVpnRevocationMarker (none by default).
+    private val revocations = OpenVpnRevocation({ _, _ -> HarnessControl.openVpnRevocationMarker }, {}, {})
+    suspend fun pendingRevocation(accountId: String, deviceId: String): OpenVpnRevocationState? =
+        revocations.pending(accountId, deviceId)
+    fun peekRevocation(accountId: String, deviceId: String): OpenVpnRevocationState? = revocations.peek(accountId, deviceId)
     fun currentConnectionIdentityFingerprint(accountId: String, deviceId: String): String = HarnessControl.openVpnIdentity
     suspend fun statistics(): TunnelStatistics = TunnelStatistics()
     /** As the controller: Android revoked the VPN, the session is interrupted without proof. */
@@ -97,26 +106,57 @@ internal class OpenVpnController(@Suppress("UNUSED_PARAMETER") context: Context)
     fun confirmConnected(publish: () -> Unit): Boolean = isConnected() && events.confirmConnected(events.generation, publish)
     suspend fun clearIdentity(accountId: String, deviceId: String) {}
     suspend fun clearAccountIdentity(accountId: String) {}
+    /**
+     * As the controller: the real registry runs the cleanup (OpenVpnRevocation.clean) over this double's
+     * engine stop. The revoked CSR is taken as the stored one; no key material is kept here to clear.
+     */
     suspend fun cleanRevokedIdentity(
         target: RevokedOpenVpnIdentity,
         checkCurrent: () -> Unit,
         admitted: () -> Unit,
         clearTile: () -> Unit,
         publish: (OpenVpnRevocationState) -> Unit,
-    ): OpenVpnRevocationState = error("openvpn not used")
+    ): OpenVpnRevocationState = revocations.clean(target, checkCurrent, matchesCsr = { true }, admitted = admitted,
+        stop = { disconnect() }, clearIdentity = {}, clearTile = clearTile, publish = publish)
 
     /** Core began; it reaches CONNECTED unless the harness makes this start time out. */
     private fun start(reachesConnected: Boolean): OpenVpnStartResult {
         val generation = events.begin()
         HarnessControl.openVpnStartGate?.let { gate -> HarnessControl.openVpnStartGate = null; gate.hold() }
-        if (!reachesConnected) return OpenVpnStartResult(false, "openvpn_connection_timeout")
+        if (!reachesConnected) {
+            // As Core: its transport error is published while the start still waits (the bridge
+            // handles it meanwhile), and may be reported again after the start gave up.
+            HarnessControl.openVpnFailedStartEvent?.let { code ->
+                events.publish(generation, OpenVpnNativeState.error(code))
+                Thread.sleep(100)
+                Thread {
+                    Thread.sleep(50)
+                    events.publish(generation, OpenVpnNativeState.error(code))
+                }.start()
+            }
+            return OpenVpnStartResult(false, "openvpn_connection_timeout")
+        }
         events.publish(generation, OpenVpnNativeState.fromNative("connected", ""))
         return OpenVpnStartResult.connected()
     }
 
     companion object {
-        /** Physical network seen by the system-start and recovery waits (hasUsableNetwork). */
+        /**
+         * Physical network seen by the system-start and recovery waits (hasUsableNetwork). A change
+         * reaches the bridge's network callback (HarnessControl.networkReport), as Android reports
+         * a validation gained or lost. One step for both: a look never sees a change before its
+         * report is counted, so a test's network change is one change for the bridge. On a device
+         * the callback can come after a look that already used the network: a pause that report
+         * then ends early costs one more immediate attempt, which no test counts on.
+         */
         @Volatile var network = true
+            set(value) {
+                synchronized(NETWORK_CHANGE) {
+                    field = value
+                    HarnessControl.networkReport?.invoke(value)
+                }
+            }
+        private val NETWORK_CHANGE = Any()
         /** The bridge's engine, for tests that raise Core's own failures. */
         @Volatile var current: OpenVpnController? = null
         const val RENEWAL_CSR = "-----BEGIN CERTIFICATE REQUEST-----\nhost\n-----END CERTIFICATE REQUEST-----\n"

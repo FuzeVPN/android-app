@@ -16,6 +16,10 @@ object Build {
 open class UserManager { @Volatile var unlocked = true; open val isUserUnlocked: Boolean get() = unlocked }
 
 object SystemClock {
-    @JvmStatic fun elapsedRealtime(): Long = System.nanoTime() / 1_000_000L
-    @JvmStatic fun elapsedRealtimeNanos(): Long = System.nanoTime()
+    /** Time the device spent in deep sleep: elapsedRealtime counts it, System.nanoTime does not. */
+    @JvmStatic @Volatile var deepSleepNanos: Long = 0L
+    /** Time passed beyond the real clock, as minutes spent away from the app (HarnessControl.reset clears it). */
+    @Volatile var advancedMillis = 0L
+    @JvmStatic fun elapsedRealtime(): Long = elapsedRealtimeNanos() / 1_000_000L
+    @JvmStatic fun elapsedRealtimeNanos(): Long = System.nanoTime() + deepSleepNanos + advancedMillis * 1_000_000L
 }

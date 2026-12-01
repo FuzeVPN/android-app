@@ -21,6 +21,7 @@ import posixpath
 from pathlib import Path, PurePosixPath
 import re
 import stat
+import subprocess
 import sys
 import tarfile
 import tempfile
@@ -86,6 +87,8 @@ EXCLUDED_SUFFIXES = frozenset({
 })
 NATIVE_ROOT = "android/app/src/main/cpp/third_party"
 NATIVE_LOCK = "android/native-provenance/bundle.sha256"
+# Ordered upstream series applied to the pinned OpenVPN 3 Core by the importer.
+OPENVPN3_SERIES_DIR = "patches/openvpn3"
 # The validation runner and the repository scripts it invokes (A18-tooling-evidence-02).
 VALIDATION_RUNNER = "tools/validate_project.ps1"
 # Gradle compiles every file of these source sets; test/androidTest also see main.
@@ -1445,6 +1448,40 @@ def collect_versions(root: Path) -> dict:
     }
 
 
+def openvpn3_series(versions: dict) -> list[dict]:
+    """The Core's recorded upstream patches, in order, from the locked import metadata."""
+    patches = versions["openvpn3"].get("localPatches", [])
+    if not isinstance(patches, list) or not all(isinstance(item, dict) for item in patches):
+        raise PackageError("Invalid OpenVPN 3 patch metadata")
+    for item in patches:
+        relative = str(safe_relative(str(item.get("path", ""))))
+        if PurePosixPath(relative).parent != PurePosixPath(OPENVPN3_SERIES_DIR):
+            raise PackageError(f"OpenVPN 3 patch outside {OPENVPN3_SERIES_DIR}: {relative}")
+        if not re.fullmatch(r"[0-9a-f]{64}", str(item.get("sha256", ""))):
+            raise PackageError(f"OpenVPN 3 patch without a SHA-256: {relative}")
+    return patches
+
+
+def verify_openvpn3_series(root: Path, entries: dict[str, dict], versions: dict) -> list[str]:
+    """The importer applies these patches to the pinned Core: ship each, byte for byte, with its order."""
+    patches = openvpn3_series(versions)
+    if not patches:
+        return []
+    missing = []
+    for item in patches:
+        if item["path"] not in entries:
+            missing.append(f"Missing OpenVPN 3 patch: {item['path']}")
+        elif entries[item["path"]]["sha256"] != item["sha256"]:
+            raise PackageError(f"OpenVPN 3 patch differs from the native import metadata: {item['path']}")
+    series = f"{OPENVPN3_SERIES_DIR}/series"
+    if series not in entries:
+        return missing + [f"Missing required input: {series}"]
+    listed = [line.strip() for line in (root / series).read_text(encoding="utf-8").splitlines() if line.strip()]
+    if listed != [PurePosixPath(item["path"]).name for item in patches]:
+        raise PackageError("OpenVPN 3 patch series differs from the native import metadata")
+    return missing
+
+
 def verify_inputs(root: Path, entries: dict[str, dict], versions: dict) -> list[str]:
     mandatory = list(ROOT_FILES + BUILD_POLICY_INPUTS + RELEASE_VALIDATION_INPUTS) + [
         NATIVE_LOCK, "android/gradle/verification-metadata.xml",
@@ -1470,6 +1507,7 @@ def verify_inputs(root: Path, entries: dict[str, dict], versions: dict) -> list[
     missing.extend(native_source_closure(root, entries))
     missing.extend(excluded_compiled_sources(root))
     verify_native_lock(root, entries)
+    missing.extend(verify_openvpn3_series(root, entries, versions))
     if versions["openssl"]["version"] != "3.5.9":
         raise PackageError("This exporter requires the reviewed OpenSSL 3.5.9 bundle")
     source = f"{NATIVE_ROOT}/openssl/source/openssl-3.5.9.tar.gz"
@@ -1528,6 +1566,61 @@ def verify_inputs(root: Path, entries: dict[str, dict], versions: dict) -> list[
     return sorted(set(missing))
 
 
+def git_output(root: Path, *args: str) -> bytes:
+    # Operator GIT_* variables (GIT_DIR, GIT_INDEX_FILE...) and replace refs could show another tree.
+    environment = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
+    environment["GIT_NO_REPLACE_OBJECTS"] = "1"
+    try:
+        return subprocess.run(["git", "-C", str(root), *args], env=environment, stdin=subprocess.DEVNULL,
+                              capture_output=True, check=True).stdout
+    except (OSError, subprocess.CalledProcessError) as error:
+        raise PackageError(f"git {args[0]} failed in the source root") from error
+
+
+def commit_blobs(root: Path, commit: str) -> dict[str, str]:
+    """Regular files of the pinned commit and their blob IDs; the root must be its checkout."""
+    if not re.fullmatch(r"[0-9a-f]{40}|[0-9a-f]{64}", commit):
+        raise PackageError("A full commit ID is required")
+    top = git_output(root, "rev-parse", "--show-toplevel").decode("utf-8").strip()
+    if Path(top).resolve() != root:
+        raise PackageError("The source root is not the top of its Git checkout")
+    if git_output(root, "rev-parse", "--verify", "HEAD^{commit}").decode("ascii").strip() != commit:
+        raise PackageError(f"The checkout is not at the pinned commit {commit}")
+    blobs = {}
+    for record in git_output(root, "ls-tree", "-r", "-z", "--full-tree", commit).split(b"\0"):
+        if not record:
+            continue
+        header, _, name = record.partition(b"\t")
+        mode, kind, blob = header.decode("ascii").split()
+        relative = name.decode("utf-8")
+        if kind != "blob" or mode not in {"100644", "100755"}:
+            raise PackageError(f"Commit entry is not a regular file: {relative}")
+        blobs[relative] = blob
+    return blobs
+
+
+def git_blob_id(path: Path, algorithm: str) -> str:
+    digest = hashlib.new(algorithm)
+    digest.update(f"blob {path.stat().st_size}\0".encode("ascii"))
+    with path.open("rb") as stream:
+        while chunk := stream.read(1024 * 1024):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
+def verify_commit_binding(root: Path, files: dict[str, Path], commit: str) -> list[str]:
+    """The export is the pinned commit: no other file, no changed byte, no committed file left out."""
+    blobs = commit_blobs(root, commit)
+    algorithm = "sha256" if len(commit) == 64 else "sha1"
+    outside = sorted(files.keys() - blobs.keys())
+    if outside:
+        raise PackageError("Files outside the pinned commit (untracked or ignored): " + ", ".join(outside[:12]))
+    changed = [name for name, path in files.items() if git_blob_id(path, algorithm) != blobs[name]]
+    if changed:
+        raise PackageError("Files differ from the pinned commit: " + ", ".join(changed[:12]))
+    return [f"Committed file not exported: {name}" for name in sorted(blobs.keys() - files.keys())]
+
+
 def apk_records(paths: list[Path]) -> list[dict]:
     records = []
     seen = set()
@@ -1570,6 +1663,15 @@ def source_readme(versions: dict, apks: list[dict], missing: list[str]) -> bytes
     wireguard_go = versions["go_modules"].get("golang.zx2c4.com/wireguard", {}).get("version", "see go.sum")
     patch_steps = (", then ".join(f"`{name}`" for name in series) if series
                    else "the patches listed in android/third_party/wireguard-android/patches/fuzevpn/series (MISSING)")
+    core_patches = openvpn3_series(versions)
+    core_series = (
+        f"   The OpenVPN 3 Core is commit `{versions['openvpn3']['commit']}` with the\n"
+        f"   {len(core_patches)} upstream patches of {OPENVPN3_SERIES_DIR}/series applied in order:\n"
+        f"   {', then '.join('`' + PurePosixPath(item['path']).name + '`' for item in core_patches)}\n"
+        f"   (Git tree `{versions['openvpn3'].get('patchedTree', 'not recorded')}`). They hold no code written by\n"
+        "   FuzeVPN; a patch adapted to this commit says so after its cherry-pick line.\n"
+        "   The imported Core already contains them; tools/import_openvpn3_openssl.ps1\n"
+        "   reapplies them to a clean upstream checkout.\n") if core_patches else ""
     text = f"""# FuzeVPN Android source distribution
 
 {coverage}
@@ -1612,7 +1714,7 @@ not repeat an OpenPGP trust decision.
    `{wireguard_go}` (FUZEVPN-IMPORT-METADATA.json, nativeRuntime) and adds the Go
    runtime CLOCK_BOOTTIME patch kept in tunnel/tools/libwg-go. Both copies of
    each WireGuard patch and all build scripts are included.
-5. Build ARM64, ARMv7 and x86_64 using the release commands in docs/DEVELOPMENT.md with
+{core_series}5. Build ARM64, ARMv7 and x86_64 using the release commands in docs/DEVELOPMENT.md with
    `-Pfuzevpn.usePatchedWireGuardAar=true`. Keep dependency locking and checksum
    verification enabled. Signing is supplied separately in the release environment.
 
@@ -1694,18 +1796,20 @@ def write_archive(root: Path, output: Path, prefix: str, files: dict[str, Path],
 
 
 def package_sources(root: Path, output: Path | None = None, apks: list[Path] | None = None,
-                    *, allow_incomplete: bool = False, check_only: bool = False) -> dict:
+                    *, allow_incomplete: bool = False, check_only: bool = False, commit: str | None = None) -> dict:
     root = root.resolve()
     files = collect_source_files(root)
     entries = {name: {"bytes": path.stat().st_size, "sha256": sha256_file(path)} for name, path in files.items()}
     versions = collect_versions(root)
     missing = verify_inputs(root, entries, versions)
+    if commit is not None:
+        missing = sorted(set(missing) | set(verify_commit_binding(root, files, commit)))
     if missing and not allow_incomplete:
         raise PackageError("Incomplete source distribution; export refused:\n" + "\n".join(missing))
     apk_inputs = apk_records(apks or [])
     manifest = {
         "schema": 1, "coverage_status": "partial" if missing else "required-project-native-inputs-present",
-        "versions": versions, "associated_apks": apk_inputs,
+        "source_commit": commit, "versions": versions, "associated_apks": apk_inputs,
         "missing_sources": missing, "files": entries,
         "export_policy": {"root_files": ROOT_FILES, "optional_notice_files": OPTIONAL_NOTICE_FILES,
                           "source_directories": SOURCE_DIRS,
@@ -1715,7 +1819,7 @@ def package_sources(root: Path, output: Path | None = None, apks: list[Path] | N
                           "excludes": sorted(EXCLUDED_DIRS | EXCLUDED_FILES | EXCLUDED_SUFFIXES),
                           "tar_mtime": 0, "gzip_mtime": 0},
     }
-    result = {"version": versions["application"], "source_entries": len(files),
+    result = {"version": versions["application"], "source_entries": len(files), "source_commit": commit,
               "uncompressed_bytes": sum(entry["bytes"] for entry in entries.values()),
               "coverage_status": manifest["coverage_status"], "missing_sources": missing,
               "associated_apks": apk_inputs}
@@ -1740,10 +1844,13 @@ def main(argv=None) -> int:
     parser.add_argument("--apk", type=Path, action="append", default=[], help="Associate an APK SHA-256 without including the APK; repeatable")
     parser.add_argument("--check", action="store_true", help="Validate and inventory only; create no archive")
     parser.add_argument("--allow-incomplete", action="store_true", help="Explicit diagnostic export labelled partial when required sources are missing")
+    parser.add_argument("--commit", help="Full commit ID the root checks out; the export must equal its files byte for byte. Required to write an archive")
     args = parser.parse_args(argv)
+    if not args.check and args.commit is None:
+        parser.error("an archive is exported from a pinned commit: pass --commit <full commit ID>")
     try:
-        result = package_sources(args.root, args.output, args.apk,
-                                 allow_incomplete=args.allow_incomplete, check_only=args.check)
+        result = package_sources(args.root, args.output, args.apk, allow_incomplete=args.allow_incomplete,
+                                 check_only=args.check, commit=args.commit)
     except (OSError, PackageError, KeyError, ValueError) as error:
         print(f"Source export failed: {error}", file=sys.stderr)
         return 1

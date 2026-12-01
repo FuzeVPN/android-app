@@ -205,6 +205,10 @@ class BillingController extends ChangeNotifier {
   /// Whether the UI may offer a purchase. Play itself still decides.
   bool get purchaseAllowed => _purchaseAllowedByServer && !playCheckoutBlocked;
 
+  /// A purchase of this account waits for its confirmation (pending,
+  /// processing or not verified yet): no other purchase is offered meanwhile.
+  bool get hasUnsettledPurchase => _account != null && _unsettledPurchase;
+
   bool get _purchaseAllowedByServer =>
       !_unsettledPurchase &&
       _account != null &&
@@ -929,7 +933,13 @@ class BillingController extends ChangeNotifier {
     syncAccount();
     _foreground = true;
     _scheduleProcessingRetry(accountRevision);
-    if (_processingPurchases.isNotEmpty) return;
+    // The processing retries own the verification while their budget lasts.
+    // A purchase still processing after the last one is restored, and so
+    // verified again, like any other purchase still unsettled.
+    if (_processingPurchases.isNotEmpty &&
+        _retryAttempts < _processingRetryDelays.length) {
+      return;
+    }
     if (!_activated || _account == null || isBusy) return;
     await restorePurchases();
   }

@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s ត្រូវបានរំខាន</string>
     <string name="vpn_tile_setup_required">សូមបើកកម្មវិធីជាមុនសិន</string>
     <string name="vpn_tile_working">ប្រតិបត្តិការ VPN កំពុងដំណើរការ…</string>
-    <string name="vpn_notification_reconnecting">កំពុងភ្ជាប់ឡើងវិញ… · %1$s</string>
+    <string name="vpn_notification_reconnecting">កំពុងភ្ជាប់ឡើងវិញ… · %1$s · ចរាចរណ៍ត្រូវបានទប់ស្កាត់</string>
     <string name="vpn_system_action_required">ត្រូវការសកម្មភាពនៅក្នុងការកំណត់ Android</string>
+    <string name="vpn_notification_unprotected">%1$s មិនបានភ្ជាប់ · ចរាចរណ៍មិនត្រូវបានការពារ</string>
     <string name="vpn_tile_reconnecting">កំពុងភ្ជាប់ឡើងវិញ… · %1$s</string>
     <string name="vpn_notification_waiting_network">កំពុងរង់ចាំបណ្តាញ · %1$s</string>
     <string name="vpn_tile_waiting_network">កំពុងរង់ចាំបណ្តាញ · %1$s</string>

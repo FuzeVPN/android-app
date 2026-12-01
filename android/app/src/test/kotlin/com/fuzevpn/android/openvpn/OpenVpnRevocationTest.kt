@@ -151,6 +151,27 @@ class OpenVpnRevocationTest {
         assertFalse(f.registry.pending("account-a", "device-a")!!.inProgress)
     }
 
+    // Read without the identity mutex (startup, behind a connection awaiting its handshake): the
+    // stored marker as it stands, a cleanup in progress shown as such, and nothing recorded.
+    @Test fun aPeekReadsTheRevocationAsItStandsAndRecordsNothing() = runBlocking<Unit> {
+        val f = Fixture()
+        assertNull(f.registry.peek("account-a", "device-a"))
+        f.markers["account-a" to "device-a"] = f.target.csrSha256
+        val stored = f.registry.peek("account-a", "device-a")!!
+        assertEquals(f.target, stored.identity)
+        assertFalse(stored.inProgress)
+        f.markers.clear()
+        assertNull(f.registry.peek("account-a", "device-a"))
+        var during: OpenVpnRevocationState? = null
+        f.registry.clean(f.target, checkCurrent = {}, matchesCsr = { true }, admitted = {},
+            stop = { during = f.registry.peek("account-a", "device-a"); false },
+            clearIdentity = {}, clearTile = {})
+        assertTrue(during!!.inProgress)
+        assertFalse(f.registry.peek("account-a", "device-a")!!.inProgress)
+        f.markers["account-b" to "device-a"] = "malformed"
+        assertThrows(VpnNativeException::class.java) { f.registry.peek("account-b", "device-a") }
+    }
+
     @Test fun unreadableMarkerNeverBecomesAnAbsentRevocation() {
         val f = Fixture()
         f.markers["account-a" to "device-a"] = "malformed"

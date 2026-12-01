@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s bağlantısı pozuldu</string>
     <string name="vpn_tile_setup_required">Əvvəlcə tətbiqi açın</string>
     <string name="vpn_tile_working">VPN əməliyyatı davam edir…</string>
-    <string name="vpn_notification_reconnecting">Yenidən qoşulur… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Yenidən qoşulur… · %1$s · trafik bloklanıb</string>
     <string name="vpn_system_action_required">Android ayarlarında əlavə addım tələb olunur</string>
+    <string name="vpn_notification_unprotected">%1$s qoşulmayıb · trafik qorunmur</string>
     <string name="vpn_tile_reconnecting">Yenidən qoşulur… · %1$s</string>
     <string name="vpn_notification_waiting_network">Şəbəkə gözlənilir · %1$s</string>
     <string name="vpn_tile_waiting_network">Şəbəkə gözlənilir · %1$s</string>

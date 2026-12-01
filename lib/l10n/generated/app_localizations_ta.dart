@@ -387,7 +387,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'இணைப்பு தடைபட்டது. VPN மீண்டும் இணைக்க முயற்சிக்கிறது.';
+      'இணைப்பு தடைபட்டது. VPN மீண்டும் இணையும் வரை போக்குவரத்து தடுக்கப்பட்டிருக்கும்.';
 
   @override
   String get status_connecting => 'இணைக்கிறது';
@@ -422,6 +422,10 @@ class AppLocalizationsTa extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'வேறொரு VPN செயலில் உள்ளது. அது “VPN எப்போதும் இயக்கத்தில்” ஆக அமைக்கப்பட்டிருந்தால், Android VPN அமைப்புகளில் அதை முடக்கவும்.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN இணைக்கப்படவில்லை: உங்கள் போக்குவரத்து பாதுகாக்கப்படவில்லை.';
 
   @override
   String get status_idle => 'இணையவில்லை';

@@ -97,6 +97,37 @@ class GooglePendingAuthStorageTest {
         assertEquals(payload(), store.read())
     }
 
+    // Keystore work and commits run on the worker, one at a time and in the order received; each answer
+    // is handed to the poster (the main thread), with the same codes as a call answered in place.
+    @Test fun storageRunsOffTheCallingThreadInOrderAndAnswersThroughThePoster() {
+        val values = linkedMapOf<SecureStorageSlot, String>()
+        val threads = java.util.Collections.synchronizedList(mutableListOf<String>())
+        val store = GooglePendingAuthStorage(read = { threads += Thread.currentThread().name; values[it] },
+            update = { added, deleted ->
+                threads += Thread.currentThread().name
+                values.putAll(added)
+                deleted.forEach(values::remove)
+            })
+        val executor = java.util.concurrent.Executors.newSingleThreadExecutor { Thread(it, "storage-worker") }
+        val posted = java.util.concurrent.LinkedBlockingQueue<Runnable>()
+        val worker = GooglePendingAuthWorker(executor) { posted.put(it) }
+        val answers = mutableListOf<String>()
+        try {
+            worker.run({ store.write(payload()) }, { answers += "written" }) { answers += "write:$it" }
+            worker.run({ store.read() }, { answers += if (it == payload()) "read" else "read:$it" }) { answers += "read:$it" }
+            worker.run({ store.clear() }, { answers += "cleared" }) { answers += "clear:$it" }
+            worker.run({ store.read() }, { answers += "read:$it" }) { answers += "read:$it" }
+            worker.run({ store.write("{}") }, { answers += "written" }) { answers += "write:$it" }
+            worker.run<Unit>({ throw IllegalStateException("private $ticket") }, { answers += "unexpected" }) { answers += "other:$it" }
+            repeat(6) { posted.poll(10, java.util.concurrent.TimeUnit.SECONDS)!!.run() }
+        } finally { executor.shutdownNow() }
+        assertEquals(listOf("written", "read", "cleared", "read:null", "write:invalid_pending_authentication",
+            "other:provider_error"), answers)
+        assertTrue(threads.isNotEmpty())
+        assertTrue(threads.toString(), threads.all { it == "storage-worker" })
+        assertTrue(values.isEmpty())
+    }
+
     @Test fun expiryIsInterpretedByTheControllerWithoutDeletingAValidUncertainRecord() {
         val old = JSONObject(payload()).put("expires_at", "2020-01-01T00:00:00Z").put("stage", "uncertain").toString()
         var commits = 0

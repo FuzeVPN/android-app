@@ -16,6 +16,7 @@ est l’inventaire historique du 14 octobre (ancien moteur WireGuard).
 | --- | --- |
 | `android/third_party/wireguard-android/` | Sources, sous-modules exportés, patches et AAR local approuvé |
 | `patches/wireguard-android/` | Patches de référence, comparés aux copies de l’arbre importé |
+| `patches/openvpn3/` | Série amont ordonnée appliquée au Core OpenVPN 3 à l’import (rétroportage de CVE-2026-106017) |
 | `android/app/src/main/cpp/third_party/` | Core OpenVPN, en-têtes, archives statiques, source OpenSSL et notices |
 | `android/native-provenance/` | Inventaire indépendant et modèles d’import |
 | `android/buildSrc/src/` | Politiques de provenance, permissions et sélection de l’AAR |
@@ -79,9 +80,17 @@ Il produit `libwg-go.so` et ses preuves sous `build/wireguard-native/` pour
 `arm64-v8a`, `armeabi-v7a`, `x86_64` et `x86`, vérifie les symboles JNI et
 l’alignement ELF de 16 Ko. Le script prépare le Go Windows épinglé et patché sous
 `build/toolchains/go1.26.9-wireguard` s’il manque ; `-GoToolchain` permet de
-préciser ce répertoire. Le SDK est fourni via `ANDROID_SDK_ROOT` ou
-`-AndroidSdk`. Les modules Go doivent aussi être disponibles dans
-l’environnement de build. `tools/tests/test_wireguard_ipv6_length.py` fait
+préciser ce répertoire. L’archive officielle reste sous
+`build/toolchains/downloads/` ; son SHA-256 est recontrôlé à chaque exécution
+(archive absente ou différente : nouveau téléchargement), puis chaque fichier de
+la chaîne conservée est comparé à cette archive, hors cibles revues du patch
+runtime et son marqueur : un fichier ajouté, retiré ou modifié, ou un lien,
+arrête le build avant tout appel à `go`. Le SDK est fourni via `ANDROID_SDK_ROOT`
+ou `-AndroidSdk` ; la révision de son NDK (`source.properties`) doit être
+28.2.13676358 et figure dans `metadata.json`. Les modules Go viennent du cache
+de modules du poste : `go mod download` puis `go mod verify`, avec
+`GOFLAGS=-mod=readonly` et `GOWORK=off` comme la compilation, les comparent au
+`go.sum` avant de compiler (`logs/go-mod-verify.log`). `tools/tests/test_wireguard_ipv6_length.py` fait
 passer dans deux équipements de ce module, hors ligne et avec les seules
 sources de `android/source-distribution/`, des paquets IPv6 dont la longueur
 déborde sur 16 bits : ils doivent être rejetés (A17-supply-chain-02). Ce test
@@ -129,7 +138,10 @@ recette de proxy hors ligne sont conservées dans `android/source-distribution/`
 
 L’assembleur nécessite Java 17, Android Platform 36, l’AAR officiel
 `1.0.20260102` et les JAR AndroidX annotation `1.9.1` / collection `1.5.0`
-déjà présents dans le cache Gradle. `-JavaHome`, `-AndroidSdk`, `-OfficialAar`
+déjà présents dans le cache Gradle ; chaque JAR n’est accepté qu’avec un
+SHA-256 que `android/gradle/verification-metadata.xml` approuve pour cet
+artefact exact, et `javac` s’exécute avec `-proc:none` (aucun processeur
+d’annotations du classpath). `-JavaHome`, `-AndroidSdk`, `-OfficialAar`
 et `-NativeDirectory` permettent de préciser ces entrées. Il recompile le Java,
 reconstruit le manifeste et remplace **libwg-go** par le natif reconstruit ; les
 autres bibliothèques restent celles de l’AAR officiel vérifié. Il retire
@@ -175,12 +187,13 @@ préparés, écrivent sous `build/` et ne remplacent pas les essais sur appareil
 ## OpenVPN, OpenSSL et dépendances
 
 L’application active le Core dans `android/app/build.gradle.kts`. Elle utilise
-le backend OpenSSL et le fournisseur XKey amont ; aucun patch cryptographique
-FuzeVPN n’est appliqué au Core ni à OpenSSL.
+le backend OpenSSL et le fournisseur XKey amont ; aucun patch écrit par FuzeVPN
+n’est appliqué au Core ni à OpenSSL. Le Core reçoit seulement le rétroportage
+amont de CVE-2026-106017 décrit ci-dessous.
 
 | Composant | Révision | Licence retenue |
 | --- | --- | --- |
-| OpenVPN 3 Core | `28469efe3ae770268b2b5c6aa607ed1489e101f0` | MPL-2.0 |
+| OpenVPN 3 Core | `28469efe3ae770268b2b5c6aa607ed1489e101f0` et la série amont `patches/openvpn3` (arbre `ad06ceab5d00ad3abafec223d53c66fb371d4cc7`) | MPL-2.0 |
 | OpenSSL 3.5.9 | `45e844fa2a14ec92d146bd8f5778ac130b6625fb` | Apache-2.0 |
 | Asio 1.36.0 | `231cb29bab30f82712fcd54faaea42424cc6e710` | BSL-1.0 |
 | fmt 12.1.0 | `407c905e45ad75fc29bf0f9bb7c5c2fd3475976f` | MIT |
@@ -202,9 +215,49 @@ avec l’archive source et couverts par le verrou indépendant.
 La mise à jour corrige les avis de la
 [livraison du 29 septembre 2026](https://openssl-library.org/news/secadv/20260929.txt).
 
+### Rétroportage amont du Core (CVE-2026-106017)
+
+Dans le Core `28469efe`, `SSLConfigAPI::load()` lit `remote-cert-tls`, puis
+les lecteurs de `remote-cert-ku` et `remote-cert-eku` effacent ses valeurs :
+`remote-cert-tls server` ne contrôlait ni l’usage de clé ni l’usage étendu du
+certificat du serveur (constat F3 de l’audit du 26 novembre 2026). OpenVPN a
+corrigé ce défaut sur `release/3.11.8` (96feb82c et 32f53472), pas encore sur
+`master`. Passer à cette ligne 3.11 imposerait Asio 1.24.0 au lieu de 1.36.0 :
+le Core reste épinglé à `28469efe` et reçoit ces deux commits, avec les
+certificats de test d1afbf3f, comme série ordonnée de trois patches produits
+par `git format-patch`. Ils vont ensemble : sans 96feb82c, le backend OpenSSL
+exigerait un usage de clé égal à `a0` ou `88` et refuserait les certificats
+des nœuds (digitalSignature seul, serverAuth). Ordre, auteurs, résolution des
+conflits, commits amont non repris et conditions de retrait sont décrits dans
+[patches/openvpn3/README.md](../patches/openvpn3/README.md).
+
+Les métadonnées d’import d’OpenSSL (`third_party/openssl/IMPORT-METADATA.json`,
+couvertes par `openssl/MANIFEST.sha256`) restent l’enregistrement de l’import
+d’OpenSSL 3.5.9 et ne changent pas avec cette série. Leur phrase « no local
+cryptographic patch is applied » porte sur OpenSSL et sur le chemin XKey, que
+la série ne touche pas. La série modifie dans le Core la vérification des
+certificats du backend OpenSSL (`openvpn/openssl/ssl/sslctx.hpp`) ; elle est
+inscrite, patch par patch, dans les métadonnées d’import du Core
+(`localPatches` de `third_party/IMPORT-METADATA.json`).
+
+Le profil validé conserve `remote-cert-tls server`, désormais appliqué : le
+certificat du serveur doit porter une extension keyUsage et l’usage étendu
+serverAuth. L’adaptateur n’ajoute ni `remote-cert-ku` ni `remote-cert-eku` :
+chacun remplacerait une moitié de ce contrôle. `openvpn3_core.cmake` refuse un
+Core dont `load()` n’utilise pas `KUParse::remote_cert()`. Les programmes hôtes de
+`tools/test_openvpn_native_boundaries.ps1` vérifient l’analyse des directives
+et, avec OpenSSL, les contrôles sur les certificats de la série et des
+négociations TLS configurées par `load()`, dont une avec un serveur de la forme
+des nœuds (voir [DEVELOPMENT.md](DEVELOPMENT.md)).
+
 ### Préparation des préfixes
 
-Ce script utilise exclusivement des checkouts propres déjà disponibles :
+Ce script utilise exclusivement des checkouts propres déjà disponibles. Asio,
+fmt, lz4 et la série de patches Asio d’OpenVPN 3 sont compilés depuis des
+exports `git archive` de leurs commits épinglés, sans objets de remplacement :
+un fichier modifié, ignoré ou masqué dans un arbre de travail n’y entre pas.
+La révision du NDK (`source.properties`) doit être 28.2.13676358 ; elle est
+inscrite dans `DEPENDENCIES-METADATA.json` avec l’empreinte de ce fichier.
 
 ```powershell
 .\android\app\src\main\cpp\tools\prepare_openvpn3_deps.ps1 `
@@ -252,10 +305,20 @@ au verrou ne prouve pas une reconstruction aux mêmes octets.
 
 La destination doit être inexistante. Sans `-DestinationRoot`, l’import vise
 `android/app/src/main/cpp/third_party`. Java 17 est nécessaire ; `-JavaHome`
-permet de préciser son installation. L’import vérifie Core, archive source,
-ABI, manifestes et chaque fichier contre le verrou indépendant avant de
-publier le répertoire temporaire complet. Il refuse les liens et chemins
-sortants. Un échec laisse le staging isolé pour inspection.
+permet de préciser son installation. `-OpenVpn3Source` est un checkout propre
+de `28469efe`. L’import vérifie l’empreinte de chaque patch de
+`patches/openvpn3/series` contre `android/native-provenance/import-metadata.json`,
+les applique dans l’ordre à un index et un répertoire d’objets temporaires
+(le checkout et sa base d’objets ne changent pas), exige l’arbre revu
+`ad06ceab5d00ad3abafec223d53c66fb371d4cc7`, puis l’exporte par `git archive`
+avec `core.autocrlf=true`, quel que soit le réglage du poste : le Core
+verrouillé vient d’un tel export, où les `*.hpp` et `*.cpp` restent en LF
+(`.gitattributes` amont) et les autres fichiers texte, y compris ceux de la
+série, sont en CRLF. Un poste en `core.autocrlf=false` ou `input` reproduit
+donc les mêmes octets. Il vérifie ensuite Core, archive source, ABI,
+manifestes et chaque fichier contre le verrou indépendant avant de publier le
+répertoire temporaire complet. Il refuse les liens et chemins sortants. Un
+échec laisse le staging isolé pour inspection.
 
 Gradle et CMake contrôlent le même bundle sans télécharger les dépendances
 natives ; les préfixes CMake non revus sont refusés. La résolution générale
@@ -280,7 +343,7 @@ Avant diffusion, vérifier provenance et permissions, builds ARM64/ARMv7,
 essais WireGuard/OpenVPN sur téléphone et contrat Keystore. Consigner les
 résultats et empreintes des livrables de cette diffusion.
 
-Préparer le paquet de sources correspondant : Core exact, fichiers FuzeVPN
+Préparer le paquet de sources correspondant : Core exact et sa série amont, fichiers FuzeVPN
 marqués MPL-2.0, sources/patches WireGuard, archive OpenSSL, dépendances,
 métadonnées, manifestes, notices et textes de licence. Un `README-SOURCE.md`
 décrit outils, ABI et commandes ; un `SHA256SUMS` couvre sources et archives

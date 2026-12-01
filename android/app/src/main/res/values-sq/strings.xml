@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s u ndërpre</string>
     <string name="vpn_tile_setup_required">Hapni fillimisht aplikacionin</string>
     <string name="vpn_tile_working">Veprimi i VPN-së është në vazhdim…</string>
-    <string name="vpn_notification_reconnecting">Duke u rilidhur… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Duke u rilidhur… · %1$s · trafiku i bllokuar</string>
     <string name="vpn_system_action_required">Nevojitet një veprim në cilësimet e Android</string>
+    <string name="vpn_notification_unprotected">%1$s nuk është i lidhur · trafiku nuk është i mbrojtur</string>
     <string name="vpn_tile_reconnecting">Duke u rilidhur… · %1$s</string>
     <string name="vpn_notification_waiting_network">Në pritje të rrjetit · %1$s</string>
     <string name="vpn_tile_waiting_network">Në pritje të rrjetit · %1$s</string>

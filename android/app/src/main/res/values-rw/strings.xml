@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">Ihuza ryacitse · %1$s</string>
     <string name="vpn_tile_setup_required">Mubanze mufungure porogaramu</string>
     <string name="vpn_tile_working">Igikorwa cya VPN kirimo gukorwa…</string>
-    <string name="vpn_notification_reconnecting">Irongera guhuza… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Irongera guhuza… · %1$s · urujya n’uruza rurafunze</string>
     <string name="vpn_system_action_required">Hakenewe igikorwa mu igenamiterere rya Android</string>
+    <string name="vpn_notification_unprotected">%1$s ntihujwe · urujya n’uruza ntirurinzwe</string>
     <string name="vpn_tile_reconnecting">Irongera guhuza… · %1$s</string>
     <string name="vpn_notification_waiting_network">Irategereje urusobe · %1$s</string>
     <string name="vpn_tile_waiting_network">Irategereje urusobe · %1$s</string>

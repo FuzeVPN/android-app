@@ -200,7 +200,7 @@ androidComponents.onVariants { variant ->
     val mergedManifest = variant.artifacts.get(SingleArtifact.MERGED_MANIFEST)
     val permissionCheck = tasks.register("verify${suffix}MergedPermissions") {
         group = "verification"
-        description = "Reject unreviewed permissions in the final $suffix app manifest"
+        description = "Reject unreviewed permissions, exported components and queries in the final $suffix app manifest"
         inputs.file(mergedManifest)
         // Inputs establish the dependency on manifest merging. No outputs keeps
         // the permission check active on warm builds and direct packaging calls.
@@ -222,7 +222,7 @@ flutter {
 
 dependencies {
     implementation("androidx.core:core-ktx:1.16.0")
-    // Prepare the Play product catalog; no purchase is launched by this build.
+    // Play Billing: catalog, subscription purchases and restoration; the server verifies each purchase.
     implementation("com.android.billingclient:billing:9.1.0")
     // Google Play's own review card (In-App Review API), asked for by Flutter.
     implementation("com.google.android.play:review:2.0.2")

@@ -274,7 +274,13 @@ class _AccountRestorationPage extends StatelessWidget {
             const SizedBox(height: 8),
             _RetryCountdown(deadline: controller.guestRetryAfter!),
           ],
-        if (phase != VpnRuntimePhase.idle) ...[
+        // Something of this app to stop: a tunnel (or one that may still run),
+        // or a VPN host native code keeps without one. An error that left
+        // neither has nothing to stop.
+        if (phase != VpnRuntimePhase.idle &&
+            !(phase == VpnRuntimePhase.error &&
+                controller.tunnelState.noTunnelLeft &&
+                !controller.canStopHostWithoutTunnel)) ...[
           const SizedBox(height: 12),
           OutlinedButton.icon(
             key: const ValueKey('restoration-disconnect-vpn'),

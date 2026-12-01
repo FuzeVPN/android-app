@@ -333,8 +333,12 @@ HOST_BOUNDARY_FILES = {
 # on 31/10/2026 after lot K of corrections-20261031): a run with fewer has lost
 # tests. A receipt with more is counted; tools/tests pins each floor to the @Test
 # count of its sources.
-HOST_JUNIT_MINIMUMS = {"turnstile-bridge": 44, "command-epochs": 27, "bridge-host": 147}
+HOST_JUNIT_MINIMUMS = {"turnstile-bridge": 44, "command-epochs": 28, "bridge-host": 352}
 TURNSTILE_JAVASCRIPT_MINIMUM = 20
+# Cases the complete local validation of 1.0.0+80000 executed in its Flutter, Gradle
+# JVM and Python suites: a run with fewer has lost tests or ran a subset. tools/tests
+# checks that the JVM and Python floors do not exceed the cases versioned in their sources.
+SUITE_MINIMUMS = {"flutter": 4003, "jvm": 538, "python": 238}
 # Named cases of tools/test_wireguard_release_gate.ps1, which the runner runs
 # without -Only. native-libraries-approved proves that the AAR's wireguard-tools
 # executables are not packaged (A17-supply-chain-05).
@@ -502,6 +506,9 @@ def summarize(directory: Path) -> dict:
         "lint": lint_counts(directory / "lint-results-debug.xml", started),
         "python": python_counts(directory / "python-tests.log"),
     }
+    for name, minimum in SUITE_MINIMUMS.items():
+        if checks[name]["passed"] < minimum:
+            raise ValidationError(f"The {name} suite executed {checks[name]['passed']} cases; at least {minimum} are required")
     buildsrc = (directory / "buildsrc.log").read_text(encoding="utf-8-sig")
     assertions = [int(value) for value in re.findall(r"(?:AndroidManifestPolicy: |NativeBundlePolicy: |WireGuard AAR policy: )(\d+) (?:checks|tests) passed", buildsrc)]
     if len(assertions) != 3 or min(assertions) < 1:

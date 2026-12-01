@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s a fost întrerupt</string>
     <string name="vpn_tile_setup_required">Deschide mai întâi aplicația</string>
     <string name="vpn_tile_working">Operațiune VPN în curs…</string>
-    <string name="vpn_notification_reconnecting">Se reconectează… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Se reconectează… · %1$s · trafic blocat</string>
     <string name="vpn_system_action_required">Este necesară o acțiune în setările Android</string>
+    <string name="vpn_notification_unprotected">%1$s neconectat · trafic neprotejat</string>
     <string name="vpn_tile_reconnecting">Se reconectează… · %1$s</string>
     <string name="vpn_notification_waiting_network">Se așteaptă rețeaua · %1$s</string>
     <string name="vpn_tile_waiting_network">Se așteaptă rețeaua · %1$s</string>

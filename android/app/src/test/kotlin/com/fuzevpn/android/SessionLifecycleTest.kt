@@ -124,9 +124,12 @@ class SessionLifecycleTest {
         val ticket = gate.ticket()
         var stopped = 0
         var restarted = false
+        val signal = PhysicalNetworkSignal<String>()
         val recovery = launch {
             OpenVpnRecoveryAttempt().run(true, "openvpn_reconnect_required",
-                { gate.isCurrent(ticket) }, { stopped++; true }, { false }, { restarted = true })
+                { gate.isCurrent(ticket) }, { stopped++; true },
+                awaitNetwork = { signal.awaitNetwork({ gate.isCurrent(ticket) }) { false } },
+                restartLocal = { restarted = true }, pause = { signal.pause(it) })
         }
         runCurrent()
         gate.beginEnd()

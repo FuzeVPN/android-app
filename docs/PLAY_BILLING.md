@@ -275,7 +275,10 @@ Le champ facultatif `acknowledgement_status: "processing"` d’une réponse
 
 Le passage en arrière-plan suspend les relances. Au retour, un achat déjà
 en cours de traitement conserve son budget de reprises et attend le délai
-prévu ; les callbacks SDK répétés ne contournent pas cette limite. Une déconnexion ou un
+prévu ; les callbacks SDK répétés ne contournent pas cette limite. Un achat
+encore `processing` une fois ce budget épuisé est rapproché au retour suivant
+au premier plan, comme tout achat non réglé : sa vérification reprend avec un
+nouveau budget. Une déconnexion ou un
 changement de compte invalide les opérations, les timers et les réponses en
 cours. Une reprise manuelle via « Restaurer les achats » permet de relire les
 achats détenus et de les soumettre à nouveau à l’API. Le client ne maintient pas
@@ -286,7 +289,8 @@ retour au premier plan et à la demande de restauration. La lecture locale
 retrouve un achat ; seule la vérification serveur détermine son propriétaire
 et les droits. Une restauration ne transfère pas l’abonnement vers un autre
 compte FuzeVPN. Un achat pending, processing ou non encore vérifié empêche une
-seconde charge jusqu’au rapprochement.
+seconde charge jusqu’au rapprochement ; l’écran Premium dit alors pourquoi le
+bouton de souscription reste désactivé : le paiement attend sa confirmation.
 
 L’invalidation est transmise au client natif, qui vérifie à nouveau le compte
 juste avant l’ouverture du paiement. Une feuille Play déjà ouverte conserve

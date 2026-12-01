@@ -103,8 +103,12 @@ abstract interface class NativeSessionBindingGateway {
 /// leaves the key out: native code then uses the active account.
 abstract interface class NativeSessionRenewalGateway {
   Future<Object?> sessionUpgrade({required String accountId});
-  Future<Object?> sessionEnsureFresh({String? accountId, bool force = false});
-  Future<Object?> sessionLogout({String? accountId});
+  Future<Object?> sessionEnsureFresh({
+    String? accountId,
+    bool force = false,
+    String? refusedAccessToken,
+  });
+  Future<Object?> sessionLogout({String? accountId, String? accessToken});
 }
 
 /// Non-sensitive settings still use the native encrypted store, but are
@@ -561,20 +565,39 @@ class NativeVpnBridge
       _invokeSession('sessionUpgrade', accountId);
 
   @override
-  Future<Object?> sessionEnsureFresh({String? accountId, bool force = false}) =>
-      _invokeSession('sessionEnsureFresh', accountId, force: force);
+  Future<Object?> sessionEnsureFresh({
+    String? accountId,
+    bool force = false,
+    String? refusedAccessToken,
+  }) => _invokeSession(
+    'sessionEnsureFresh',
+    accountId,
+    force: force,
+    extra: <String, Object>{
+      if (force && refusedAccessToken != null)
+        'refused_access_token': refusedAccessToken,
+    },
+  );
 
   @override
-  Future<Object?> sessionLogout({String? accountId}) =>
-      _invokeSession('sessionLogout', accountId);
+  Future<Object?> sessionLogout({String? accountId, String? accessToken}) =>
+      _invokeSession(
+        'sessionLogout',
+        accountId,
+        extra: <String, Object>{
+          if (accessToken != null) 'access_token': accessToken,
+        },
+      );
 
   Future<Object?> _invokeSession(
     String method,
     String? accountId, {
     bool force = false,
+    Map<String, Object> extra = const <String, Object>{},
   }) => _invoke<Object?>(method, <String, Object>{
     if (accountId != null) 'account_id': accountId,
     if (force) 'force': true,
+    ...extra,
   });
 
   /// The renewal codes of the session methods keep their meaning (and a
@@ -1211,18 +1234,26 @@ class NativeSecureStore
   Future<SessionRenewal> ensureFreshSession({
     String? userId,
     bool force = false,
+    String? refusedAccessToken,
   }) async => _storedRenewal(
-    await _renewalGateway.sessionEnsureFresh(accountId: userId, force: force),
+    await _renewalGateway.sessionEnsureFresh(
+      accountId: userId,
+      force: force,
+      refusedAccessToken: refusedAccessToken,
+    ),
   );
 
+  /// `{logout: queued}`: written durably, sent by native code until the
+  /// server answers. `{logout: unsent}`: nothing written.
   @override
-  Future<bool> logoutSession({String? userId}) async {
+  Future<bool> logoutSession({String? userId, String? accessToken}) async {
     final Object? value = await _renewalGateway.sessionLogout(
       accountId: userId,
+      accessToken: accessToken,
     );
-    return switch (value is Map ? value['state'] : null) {
-      'renewable' => true,
-      'classic' => false,
+    return switch (value is Map ? value['logout'] : null) {
+      'queued' => true,
+      'unsent' => false,
       _ => throw const NativeVpnException('native_operation_failed'),
     };
   }

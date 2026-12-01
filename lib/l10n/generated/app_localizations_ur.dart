@@ -384,7 +384,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'کنکشن منقطع ہو گیا ہے۔ VPN دوبارہ کنیکٹ ہونے کی کوشش کر رہا ہے۔';
+      'کنکشن منقطع ہو گیا ہے۔ VPN کے دوبارہ کنیکٹ ہونے تک ٹریفک بلاک رہے گا۔';
 
   @override
   String get status_connecting => 'کنیکٹ کیا جا رہا ہے';
@@ -418,6 +418,10 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'کوئی دوسرا VPN فعال ہے۔ اگر یہ “‏ہمیشہ آن VPN” کے طور پر سیٹ ہے، تو Android کی VPN ترتیبات میں اسے بند کریں۔';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN کنیکٹ نہیں ہے: آپ کا ٹریفک محفوظ نہیں ہے۔';
 
   @override
   String get status_idle => 'ڈسکنیکٹ ہو گیا ہے';

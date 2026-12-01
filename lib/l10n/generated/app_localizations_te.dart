@@ -383,7 +383,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'కనెక్షన్‌కు అంతరాయం కలిగింది. VPN మళ్లీ కనెక్ట్ కావడానికి ప్రయత్నిస్తోంది.';
+      'కనెక్షన్‌కు అంతరాయం కలిగింది. VPN మళ్లీ కనెక్ట్ అయ్యే వరకు ట్రాఫిక్ బ్లాక్ చేయబడి ఉంటుంది.';
 
   @override
   String get status_connecting => 'కనెక్ట్ అవుతోంది';
@@ -417,6 +417,10 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'మరొక VPN యాక్టివ్‌గా ఉంది. అది “ఎల్లప్పుడూ-ఆన్‌లో ఉండే VPN”గా సెట్ చేయబడి ఉంటే, Android VPN సెట్టింగ్‌లలో దాన్ని ఆఫ్ చేయండి.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN కనెక్ట్ కాలేదు: మీ ట్రాఫిక్ రక్షించబడలేదు.';
 
   @override
   String get status_idle => 'డిస్‌కనెక్ట్ అయింది';

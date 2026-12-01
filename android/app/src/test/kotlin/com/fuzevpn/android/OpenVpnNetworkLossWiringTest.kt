@@ -50,6 +50,20 @@ class OpenVpnNetworkLossWiringTest {
         assertFalse(block(service, "internal fun start(context: Context").contains("retainedTun"))
     }
 
+    // Review of D2 (27/11): a duplicate that failed at establish() (EMFILE) leaves no interface while
+    // Core is stopped, so a recovery never says « Reconnexion… · trafic bloqué » without a held handle.
+    @Test fun theReconnectingTextNeedsAHeldInterface() {
+        assertTrue(service.contains("private fun trafficHeld(reconnecting: Boolean) = reconnecting && retainedTun.isHeld()"))
+        val start = block(service, "internal fun start(context: Context")
+        assertTrue(start, start.contains("VpnStatus.CONNECTING, trafficHeld(reconnecting))") &&
+            start.contains("recoveryMayReuse = reconnecting"))
+        val update = service.substring(service.indexOf("internal fun update(context: Context"), service.indexOf("private fun trafficHeld("))
+        assertTrue(update, update.contains("status, trafficHeld(reconnecting))"))
+        val shown = Regex("WireGuardForegroundNotifier\\.startProtocol\\([^\\n]*").findAll(service).map { it.value }.toList()
+        assertEquals(shown.toString(), 2, shown.size)
+        assertTrue(shown.toString(), shown.all { it.contains("trafficHeld(reconnecting)") })
+    }
+
     // After a stop timeout Core still holds its own fd (fail-closed); keeping the duplicate
     // too would leave a dead interface up once Core exits late.
     @Test fun anUnconfirmedEngineStopReleasesTheRetainedTun() {

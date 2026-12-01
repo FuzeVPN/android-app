@@ -1426,24 +1426,59 @@ void main() {
 
       fixture.gateway.emitPurchase(_purchase(acknowledged: true));
       await tester.pump();
-      fixture.controller.onAppPaused();
-      await fixture.controller.onAppResumed();
       await tester.pump(const Duration(minutes: 2));
       expect(fixture.gateway.ownedQueries, 1);
       expect(fixture.api.verifications, hasLength(6));
       expect(fixture.controller.subscription?.hasAccess, isFalse);
       expect(fixture.controller.purchaseAllowed, isFalse);
 
+      // The budget spent, the next return to the foreground restores it.
       fixture.api.verification = BillingVerification(
         purchaseStatus: 'verified',
         subscription: _active(),
       );
-      await fixture.controller.restorePurchases();
+      fixture.controller.onAppPaused();
+      await fixture.controller.onAppResumed();
       expect(fixture.gateway.ownedQueries, 2);
       expect(fixture.api.verifications, hasLength(7));
       expect(fixture.controller.subscription?.hasAccess, isTrue);
       await tester.pump(const Duration(minutes: 2));
       expect(fixture.api.verifications, hasLength(7));
+      fixture.dispose();
+    },
+  );
+
+  testWidgets(
+    'a purchase still processing after its last retry is verified again on '
+    'resume, with a new budget',
+    (tester) async {
+      final fixture = _Fixture(processingRetryDelays: _shortRetryDelays);
+      addTearDown(fixture.dispose);
+      fixture.api.verification = _processing;
+      fixture.gateway.owned = <PlayPurchase>[_purchase()];
+      await fixture.controller.restorePurchases();
+      await tester.pump(const Duration(minutes: 2));
+      final int budget = fixture.api.verifications.length;
+      expect(budget, 1 + _shortRetryDelays.length);
+      expect(fixture.controller.hasUnsettledPurchase, isTrue);
+      expect(fixture.controller.purchaseAllowed, isFalse);
+
+      fixture.controller.onAppPaused();
+      await fixture.controller.onAppResumed();
+      expect(fixture.gateway.ownedQueries, 2);
+      expect(fixture.api.verifications, hasLength(budget + 1));
+      await tester.pump(const Duration(minutes: 2));
+      expect(fixture.api.verifications, hasLength(2 * budget));
+
+      fixture.api.verification = BillingVerification(
+        purchaseStatus: 'verified',
+        subscription: _active(),
+      );
+      fixture.controller.onAppPaused();
+      await fixture.controller.onAppResumed();
+      expect(fixture.api.verifications, hasLength(2 * budget + 1));
+      expect(fixture.controller.subscription?.hasAccess, isTrue);
+      expect(fixture.controller.hasUnsettledPurchase, isFalse);
       fixture.dispose();
     },
   );

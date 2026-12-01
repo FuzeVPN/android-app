@@ -31,7 +31,7 @@ relevé des composants d’un APK donné.
 | WireGuard Android Tunnel local | 1.0.20260102-fuzevpn-fgs | Apache-2.0 pour le tunnel Java ; notices natives distinctes | Service VPN partagé et démarrage protégé |
 | wireguard-go | v0.0.0-20261024220952-b3bc704ef0ee (commit `b3bc704ef0ee21a36298601a9e1e5ff90377ac52`) | MIT | Moteur Go, via le pont natif modifié |
 | wireguard-tools | e2ecaaa739144997ccff89d6ad6ec81698ea6ced | GPL-2.0-only ; nombreux fichiers GPL-2.0-only OR MIT, netlink LGPL-2.1-or-later | Outils `libwg.so` / `libwg-quick.so` conservés dans l’AAR, exclus de l’APK et de l’AAB (`packaging.jniLibs.excludes`) : non livrés |
-| OpenVPN 3 Core | 28469efe3ae770268b2b5c6aa607ed1489e101f0 | MPL-2.0, option retenue | Moteur JNI et XKey amont |
+| OpenVPN 3 Core | 28469efe3ae770268b2b5c6aa607ed1489e101f0, avec le rétroportage amont de CVE-2026-106017 (`patches/openvpn3`) | MPL-2.0, option retenue | Moteur JNI et XKey amont |
 | OpenSSL | 3.5.9 | Apache-2.0 | TLS et cryptographie OpenVPN |
 | Asio | 1.36.0 | BSL-1.0 | E/S, avec les six patches maintenus par OpenVPN |
 | fmt | 12.1.0 | MIT | Formatage du Core |
@@ -187,9 +187,12 @@ précédemment approuvé.
 
 OpenVPN utilise l’option MPL-2.0 et le fournisseur XKey amont pour déléguer
 ECDSA à Android Keystore. Les sources importées, archives et métadonnées sont
-sous `android/app/src/main/cpp/third_party/`. Aucun patch cryptographique
-FuzeVPN n’est appliqué au Core ou à OpenSSL. La licence OpenSSL complète est
-également conservée dans `licenses/OPENSSL-APACHE-2.0.txt`.
+sous `android/app/src/main/cpp/third_party/`. Aucun patch écrit par FuzeVPN
+n’est appliqué au Core ou à OpenSSL. Le Core reçoit seulement trois patches
+amont, dans l’ordre de `patches/openvpn3/series` : les commits 96feb82c et
+32f53472 de `release/3.11.8`, qui corrigent CVE-2026-106017, et leurs
+certificats de test (d1afbf3f), sous la licence du Core. La licence OpenSSL
+complète est également conservée dans `licenses/OPENSSL-APACHE-2.0.txt`.
 
 Les commandes, contrôles de provenance, choix de licences et contenu du paquet
 de sources sont décrits dans

@@ -49,6 +49,10 @@ extension VpnDiagnostics on VpnAppController {
     final service = _diagnostics;
     if (service == null) return;
     final preferenceEpoch = _diagnosticPreferenceEpoch;
+    // A toggle or an admission during the read owns the consent; the read
+    // then only skips it, never the metadata that automatic reports need.
+    bool current() =>
+        !_disposed && preferenceEpoch == _diagnosticPreferenceEpoch;
     try {
       final preferences = _preferences;
       final enabled = preferences is DiagnosticPreferenceStore
@@ -56,12 +60,11 @@ extension VpnDiagnostics on VpnAppController {
                 .readAutomaticDiagnostics()
                 .timeout(const Duration(seconds: 2))
           : false;
-      if (_disposed || preferenceEpoch != _diagnosticPreferenceEpoch) return;
-      service.setAutomaticConsent(enabled);
+      if (current()) service.setAutomaticConsent(enabled);
     } catch (_) {
-      if (_disposed || preferenceEpoch != _diagnosticPreferenceEpoch) return;
-      service.setAutomaticConsent(false);
+      if (current()) service.setAutomaticConsent(false);
     }
+    if (_disposed) return;
     try {
       await _loadDiagnosticMetadata();
     } catch (_) {
@@ -136,6 +139,30 @@ extension VpnDiagnostics on VpnAppController {
       }
       if (!_disposed) notifyListeners();
     }
+  }
+
+  /// The automatic consent belongs to the account session it was given in:
+  /// a new admission starts without it, at once in memory and then in
+  /// storage, so another account never sends reports on that consent.
+  void _withdrawAutomaticDiagnostics() {
+    final service = _diagnostics;
+    if (_disposed || service == null) return;
+    // A read or a save still in flight belongs to the previous session.
+    ++_diagnosticPreferenceEpoch;
+    _diagnosticsPreferenceSaving = false;
+    diagnosticsPreferenceFailed = false;
+    service.setAutomaticConsent(false);
+    final preferences = _preferences;
+    if (preferences is! DiagnosticPreferenceStore) return;
+    // After any earlier write, so that a late enable cannot outlive it.
+    final write = _diagnosticPreferenceWrites.then(
+      (_) => (preferences as DiagnosticPreferenceStore)
+          .writeAutomaticDiagnostics(false),
+    );
+    _diagnosticPreferenceWrites = write.then<void>(
+      (_) {},
+      onError: (Object _) {},
+    );
   }
 
   Future<void> runDiagnostics({required bool sendReport}) async {

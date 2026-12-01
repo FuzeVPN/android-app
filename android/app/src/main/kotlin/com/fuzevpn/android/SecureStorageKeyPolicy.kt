@@ -33,9 +33,12 @@ internal object SecureStorageKeyPolicy {
     private const val SESSION_CURRENT = "fuzevpn.session.current"
     private const val SESSION_REFRESH = "fuzevpn.session.refresh"
     private const val SESSION_RENEWAL_PENDING = "fuzevpn.session.renewal_pending"
+    private const val SESSION_LOGOUT_PENDING = "fuzevpn.session.logout_pending"
     private const val DEVICE_CURRENT = "fuzevpn.device.current"
     private const val DEVICE_LOCATION_MIGRATION_PREFIX = "fuzevpn.device.location_migration."
-    private const val VERIFICATION_NEEDED_PREFIX = "fuzevpn.preference.account.verification_needed."
+    private const val VERIFICATION_NEEDED = "fuzevpn.preference.account.verification_needed"
+    // Former global slots, named by their account identifier: read once to migrate, then deleted.
+    private const val LEGACY_VERIFICATION_NEEDED_PREFIX = "fuzevpn.preference.account.verification_needed."
     private const val QUICK_TILE_PROFILE = "fuzevpn.vpn.quick_tile.last_validated_profile"
     private const val SYSTEM_VPN_RESUME = "fuzevpn.vpn.system_resume"
     private const val GUEST_CREDENTIAL = "fuzevpn.guest.credential"
@@ -69,12 +72,19 @@ internal object SecureStorageKeyPolicy {
     /** Native only: an upgrade or refresh request written before it is sent. */
     fun accountSessionRenewalPending(accountId: String) = account(accountId, SESSION_RENEWAL_PENDING)
 
+    /**
+     * Native only: logouts not yet answered by the server. Global and outside the session-token
+     * family: it outlives the session end that it follows.
+     */
+    fun sessionLogoutPending() = global(SESSION_LOGOUT_PENDING)
+
     fun isSessionSlot(scope: String, key: String): Boolean =
         if (scope == SecureKeystoreStore.GLOBAL_SCOPE) {
-            key in setOf(SESSION_PENDING, SESSION_ACTIVE_USER, QUICK_TILE_PROFILE, SYSTEM_VPN_RESUME)
+            key in setOf(SESSION_PENDING, SESSION_ACTIVE_USER, QUICK_TILE_PROFILE, SYSTEM_VPN_RESUME) ||
+                key.startsWith(LEGACY_VERIFICATION_NEEDED_PREFIX)
         } else {
             Regex("account_[a-f0-9]{48}").matches(scope) &&
-                key in setOf(SESSION_CURRENT, SESSION_REFRESH, SESSION_RENEWAL_PENDING)
+                key in setOf(SESSION_CURRENT, SESSION_REFRESH, SESSION_RENEWAL_PENDING, VERIFICATION_NEEDED)
         }
 
     fun currentDevice(accountId: String) = account(accountId, DEVICE_CURRENT)
@@ -92,13 +102,20 @@ internal object SecureStorageKeyPolicy {
     fun quickTileProfile() = global(QUICK_TILE_PROFILE)
     fun systemVpnResume() = global(SYSTEM_VPN_RESUME)
 
-    fun verificationNeeded(accountId: String): SecureStorageSlot {
+    /** UI state of the signed-in account, in its opaque scope: purged with the session. */
+    fun verificationNeeded(accountId: String) = account(verificationAccount(accountId), VERIFICATION_NEEDED)
+
+    fun legacyVerificationNeeded(accountId: String) =
+        global(LEGACY_VERIFICATION_NEEDED_PREFIX + verificationAccount(accountId))
+
+    /** The key prefix every former global slot of that flag starts with, whatever account it names. */
+    fun legacyVerificationNeededPrefix() = LEGACY_VERIFICATION_NEEDED_PREFIX
+
+    private fun verificationAccount(accountId: String): String {
         // Validating the account scope ensures the identifier obeys the same
         // contract as account-scoped encrypted records.
         SecureKeystoreStore.accountScope(accountId)
-        return global(
-            VERIFICATION_NEEDED_PREFIX + checkedIdentifier(accountId, "invalid_account_id"),
-        )
+        return checkedIdentifier(accountId, "invalid_account_id")
     }
 
     private fun global(key: String) = SecureStorageSlot(SecureKeystoreStore.GLOBAL_SCOPE, key)
@@ -111,5 +128,78 @@ internal object SecureStorageKeyPolicy {
     private fun checkedIdentifier(value: String, errorCode: String): String {
         if (!safeIdentifier.matches(value)) throw VpnNativeException(errorCode)
         return value
+    }
+}
+
+/**
+ * Whether the account's address awaits confirmation ("true" or "false"). A flag still in its former
+ * global slot moves to the account slot on its first read; every write deletes that former slot.
+ * Once the flag of the account asked for is settled, or with no account signed in
+ * ([deleteFormerSlots]), [deleteFormer] removes the former slots of every other account, once per
+ * process: only the active account's session is stored, and a new sign-in writes its own flag.
+ */
+internal class VerificationNeededStorage(
+    private val readSlot: (SecureStorageSlot) -> String?,
+    private val update: (Map<SecureStorageSlot, String>, Set<SecureStorageSlot>) -> Unit,
+    private val deleteFormer: () -> Unit = {},
+) {
+    @Volatile private var formerDeleted = false
+
+    /**
+     * [commit] runs the move of a former flag where writes are serialized and admitted (the bridge:
+     * the session's mutation fence). A refused move leaves it to the next read, or to the purge.
+     */
+    fun read(accountId: String, commit: (() -> Unit) -> Unit = { it() }): Boolean? {
+        val slot = SecureStorageKeyPolicy.verificationNeeded(accountId)
+        readSlot(slot)?.let { stored -> return parse(stored).also { deleteFormerOnce() } }
+        val legacy = SecureStorageKeyPolicy.legacyVerificationNeeded(accountId)
+        val value = readSlot(legacy)
+        if (value == null) {
+            deleteFormerOnce()
+            return null
+        }
+        val needed = try {
+            parse(value)
+        } catch (corrupt: SecureStorageException) {
+            // Never readable: nothing to move. A failed deletion is retried by the next read or purge.
+            try { update(emptyMap(), setOf(legacy)) } catch (_: Exception) {}
+            throw corrupt
+        }
+        // The value read stands even if the move fails: the next read or write retries it.
+        try {
+            commit {
+                // A flag written since the read above stands: only the former slot leaves.
+                update(if (readSlot(slot) == null) mapOf(slot to value) else emptyMap(), setOf(legacy))
+            }
+            deleteFormerOnce()
+        } catch (_: Exception) {}
+        return needed
+    }
+
+    fun write(accountId: String, value: Boolean) {
+        update(
+            mapOf(SecureStorageKeyPolicy.verificationNeeded(accountId) to value.toString()),
+            setOf(SecureStorageKeyPolicy.legacyVerificationNeeded(accountId)),
+        )
+        deleteFormerOnce()
+    }
+
+    /** No account is signed in: no flag to keep, and the former slots name their accounts. */
+    fun deleteFormerSlots() = deleteFormerOnce()
+
+    private fun deleteFormerOnce() {
+        if (formerDeleted) return
+        try {
+            deleteFormer()
+            formerDeleted = true
+        } catch (_: Exception) {
+            // Retried by the next read or write, and done by the next session purge in any case.
+        }
+    }
+
+    private fun parse(value: String): Boolean = when (value) {
+        "true" -> true
+        "false" -> false
+        else -> throw SecureStorageException("secure_storage_corrupt")
     }
 }

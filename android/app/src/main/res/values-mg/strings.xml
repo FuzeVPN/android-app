@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s voatapaka</string>
     <string name="vpn_tile_setup_required">Sokafy aloha ny fampiharana</string>
     <string name="vpn_tile_working">Mandeha ny asa VPN…</string>
-    <string name="vpn_notification_reconnecting">Mifandray indray… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Mifandray indray… · %1$s · voasakana ny trafika</string>
     <string name="vpn_system_action_required">Misy hetsika ilaina ao amin’ny fikirana Android</string>
+    <string name="vpn_notification_unprotected">Tsy mifandray ny %1$s · tsy voaaro ny trafika</string>
     <string name="vpn_tile_reconnecting">Mifandray indray… · %1$s</string>
     <string name="vpn_notification_waiting_network">Miandry ny tambajotra · %1$s</string>
     <string name="vpn_tile_waiting_network">Miandry ny tambajotra · %1$s</string>

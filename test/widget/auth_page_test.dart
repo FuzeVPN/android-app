@@ -306,6 +306,54 @@ void main() {
     },
   );
 
+  testWidgets('a password, hidden or shown, is never corrected nor learned', (
+    tester,
+  ) async {
+    final controller = _controller();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(_testApp(controller));
+    void expectPrivate(Finder field, {required bool shown}) {
+      final EditableText text = tester.widget<EditableText>(
+        find.descendant(of: field, matching: find.byType(EditableText)),
+      );
+      expect(text.obscureText, !shown);
+      expect(text.autocorrect, isFalse);
+      expect(text.enableSuggestions, isFalse);
+      expect(text.enableIMEPersonalizedLearning, isFalse);
+      if (shown) expect(text.keyboardType, TextInputType.visiblePassword);
+    }
+
+    Future<void> reveal(Finder field) async {
+      final Finder toggle = find.descendant(
+        of: field,
+        matching: find.byType(IconButton),
+      );
+      await tester.ensureVisible(toggle);
+      await tester.pumpAndSettle();
+      await tester.tap(toggle);
+      await tester.pump();
+    }
+
+    final Finder login = find.byKey(const ValueKey('auth-login-password'));
+    expectPrivate(login, shown: false);
+    await reveal(login);
+    expectPrivate(login, shown: true);
+
+    await tester.scrollUntilVisible(
+      find.text('Inscription'),
+      -200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Inscription'));
+    await tester.pumpAndSettle();
+    final Finder registration = find.byType(TextFormField).at(1);
+    expectPrivate(registration, shown: false);
+    await reveal(registration);
+    expectPrivate(registration, shown: true);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('login keeps its existing nonempty password validation', (
     tester,
   ) async {

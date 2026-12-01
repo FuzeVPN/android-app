@@ -585,3 +585,5 @@ python -m unittest discover -s tools/tests -p 'test_check_validation.py'
 ```
 
 Le contrôle vérifie les liens locaux, les empreintes publiques, les versions associées, les comptes de tests, les verdicts, chaque occurrence inventoriée et chaque champ NOASSERTION du SBOM. Il ne réexécute pas les parcours historiques ni les services distants.
+
+Une preuve doit lier par SHA-256 chaque artefact qu’elle cite et, sauf inspection statique, fournir des comptes de tests non vides. Les 16 preuves et 7 artefacts enregistrés pour 74016 avant cette règle en sont exemptés nommément dans `tools/check_validation.py` : chaque preuve par son empreinte, chaque artefact par sa version.

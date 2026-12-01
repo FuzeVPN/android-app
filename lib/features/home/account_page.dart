@@ -620,7 +620,8 @@ Future<void> _showPreferenceSheet(
   ),
 );
 
-/// The account's ad blocker: one switch, read once per session.
+/// The account's ad blocker: one switch, read when it first shows in a
+/// session, then again at each return to this screen (HomeShell).
 class _AdBlockerCard extends StatelessWidget {
   const _AdBlockerCard({required this.controller});
 
@@ -737,7 +738,8 @@ class _NetworkProtectionCard extends StatelessWidget {
                 IconButton(
                   key: const ValueKey('protection-guide-info'),
                   tooltip: context.copy('protection.learnMore'),
-                  onPressed: () => _showSystemProtectionHelp(context),
+                  onPressed: () =>
+                      _showSystemProtectionHelp(context, controller),
                   icon: const Icon(Icons.info_outline),
                   constraints: const BoxConstraints(
                     minWidth: 48,
@@ -783,7 +785,11 @@ class _NetworkProtectionCard extends StatelessWidget {
     );
   }
 
-  Future<void> _showSystemProtectionHelp(BuildContext context) async {
+  /// Also opened from the connection status when traffic may leave outside the VPN.
+  static Future<void> _showSystemProtectionHelp(
+    BuildContext context,
+    VpnAppController controller,
+  ) async {
     final bool? open = await showModalBottomSheet<bool>(
       context: context,
       isScrollControlled: true,

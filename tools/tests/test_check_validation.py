@@ -6,6 +6,7 @@ import json
 from pathlib import Path
 import tempfile
 import unittest
+from unittest import mock
 
 SPEC = importlib.util.spec_from_file_location('qualification', Path(__file__).parents[1]/'check_validation.py')
 qualification = importlib.util.module_from_spec(SPEC)
@@ -83,6 +84,74 @@ class QualificationEvidenceTest(unittest.TestCase):
     def test_checks_local_markdown_links(self):
         (self.root/'README.md').write_text('[report](docs/missing.md)', encoding='utf-8')
         self.assertTrue(any('broken local link' in e for e in qualification.check_markdown_links(self.root)))
+
+    def test_rejects_evidence_without_a_hash_for_each_cited_artifact(self):
+        for bound in ({}, None, {'apk-old': 'b'*64}):
+            with self.subTest(bound=bound):
+                self.payload['artifacts'] = ['apk-74016', 'apk-old']
+                self.payload.pop('artifact_sha256', None)
+                if bound is not None:
+                    self.payload['artifact_sha256'] = bound
+                self.write_evidence()
+                self.assertTrue(any('bind each cited artifact' in e for e in self.errors()))
+
+    def test_rejects_new_evidence_binding_a_hashless_legacy_artifact(self):
+        self.registry['artifacts']['legacy'] = {'version': 'legacy build'}
+        self.payload['artifacts'] = ['apk-74016', 'legacy']
+        with mock.patch.dict(qualification.LEGACY_ARTIFACTS, {'legacy': 'legacy build'}):
+            for digest in (None, '', 'c'*64):
+                with self.subTest(digest=digest):
+                    self.payload['artifact_sha256'] = {'apk-74016': 'a'*64, 'legacy': digest}
+                    self.write_evidence()
+                    errors = self.errors()
+                    self.assertTrue(any('bind each cited artifact' in e or 'wrong APK or artifact hash' in e for e in errors), errors)
+
+    def test_rejects_test_evidence_without_executed_counts(self):
+        for counts in (None, {'total': 0, 'passed': 0, 'failures': 0, 'errors': 0, 'skipped': 0}):
+            with self.subTest(counts=counts):
+                self.payload.pop('test_counts', None)
+                if counts is not None:
+                    self.payload['test_counts'] = counts
+                self.write_evidence()
+                self.assertTrue(any('without executed test counts' in e for e in self.errors()))
+
+    def test_static_inspection_needs_no_test_counts(self):
+        self.payload['kind'] = 'binary_static_verification'
+        del self.payload['test_counts']
+        self.write_evidence()
+        self.assertEqual([], self.errors())
+
+    def test_rejects_new_artifact_without_hash(self):
+        del self.registry['artifacts']['apk-old']['sha256']
+        self.assertTrue(any('apk-old: missing or invalid artifact hash' in e for e in self.errors()))
+
+    def test_legacy_evidence_is_exempt_only_with_its_registered_bytes(self):
+        del self.payload['artifact_sha256'], self.payload['test_counts']
+        self.write_evidence()
+        legacy = {'E1': self.registry['evidence'][0]['sha256']}
+        with mock.patch.dict(qualification.LEGACY_EVIDENCE, legacy):
+            self.assertEqual([], self.errors())
+            self.payload['note'] = 'edited after registration'
+            self.write_evidence()
+            self.assertTrue(any('bind each cited artifact' in e for e in self.errors()))
+
+    def test_legacy_artifact_is_exempt_only_at_its_version(self):
+        del self.registry['artifacts']['apk-old']['sha256']
+        with mock.patch.dict(qualification.LEGACY_ARTIFACTS, {'apk-old': '74008'}):
+            self.assertEqual([], self.errors())
+            self.registry['artifacts']['apk-old']['version'] = '74009'
+            self.assertTrue(any('apk-old: missing or invalid artifact hash' in e for e in self.errors()))
+
+    def test_committed_registry_passes_and_names_each_legacy_entry_exactly(self):
+        root = Path(__file__).resolve().parents[2]
+        registry = qualification.read(root/'docs/validation.json')
+        self.assertEqual([], qualification.validate(root, registry))
+        registered = {entry['id']: entry['sha256'] for entry in registry['evidence']}
+        for key, digest in qualification.LEGACY_EVIDENCE.items():
+            self.assertEqual(registered.get(key), digest, key)
+        for key, version in qualification.LEGACY_ARTIFACTS.items():
+            self.assertNotIn('sha256', registry['artifacts'][key])
+            self.assertEqual(version, registry['artifacts'][key]['version'])
 
 if __name__ == '__main__':
     unittest.main()

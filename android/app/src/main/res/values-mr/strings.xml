@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s खंडित झाले</string>
     <string name="vpn_tile_setup_required">आधी ॲप उघडा</string>
     <string name="vpn_tile_working">VPN क्रिया सुरू आहे…</string>
-    <string name="vpn_notification_reconnecting">पुन्हा कनेक्ट होत आहे… · %1$s</string>
+    <string name="vpn_notification_reconnecting">पुन्हा कनेक्ट होत आहे… · %1$s · ट्रॅफिक ब्लॉक केले</string>
     <string name="vpn_system_action_required">Android सेटिंग्जमध्ये कृती आवश्यक आहे</string>
+    <string name="vpn_notification_unprotected">%1$s कनेक्ट नाही · ट्रॅफिक संरक्षित नाही</string>
     <string name="vpn_tile_reconnecting">पुन्हा कनेक्ट होत आहे… · %1$s</string>
     <string name="vpn_notification_waiting_network">नेटवर्कची प्रतीक्षा करत आहे · %1$s</string>
     <string name="vpn_tile_waiting_network">नेटवर्कची प्रतीक्षा करत आहे · %1$s</string>

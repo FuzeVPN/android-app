@@ -24,6 +24,11 @@ open class NetworkCapabilities {
         const val NET_CAPABILITY_NOT_RESTRICTED = 13
         const val NET_CAPABILITY_TRUSTED = 14
         const val NET_CAPABILITY_NOT_VPN = 15
+        const val NET_CAPABILITY_VALIDATED = 16
+        /** A physical network whose validation failed or was lost (captive portal, no Internet). */
+        val unvalidated = object : NetworkCapabilities() {
+            override fun hasCapability(capability: Int) = capability != NET_CAPABILITY_VALIDATED
+        }
     }
 }
 

@@ -73,6 +73,27 @@ class WelcomePage extends StatelessWidget {
                           ),
                         ),
                       ),
+                    // A VPN host native code keeps without a tunnel of this
+                    // app, also with no account signed in (Android's start of
+                    // its permanent VPN after a reboot): its stop, as on the
+                    // home and the restoration page, decided by native code.
+                    if (controller.canStopHostWithoutTunnel)
+                      SliverPadding(
+                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                        sliver: SliverToBoxAdapter(
+                          child: OutlinedButton.icon(
+                            key: const ValueKey(
+                              'welcome-host-without-tunnel-disconnect',
+                            ),
+                            onPressed: controller.requestUserDisconnect,
+                            icon: const Icon(Icons.link_off),
+                            label: Text(
+                              context.copy('connection.disconnect'),
+                              textAlign: TextAlign.center,
+                            ),
+                          ),
+                        ),
+                      ),
                     SliverPadding(
                       padding: EdgeInsets.fromLTRB(24, short ? 24 : 40, 24, 20),
                       sliver: SliverFillRemaining(

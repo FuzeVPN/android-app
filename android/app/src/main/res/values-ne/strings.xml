@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s बाधित भयो</string>
     <string name="vpn_tile_setup_required">पहिले एप खोल्नुहोस्</string>
     <string name="vpn_tile_working">VPN कार्य जारी छ…</string>
-    <string name="vpn_notification_reconnecting">पुनः जडान हुँदै… · %1$s</string>
+    <string name="vpn_notification_reconnecting">पुनः जडान हुँदै… · %1$s · ट्राफिक अवरुद्ध</string>
     <string name="vpn_system_action_required">Android सेटिङमा कारबाही आवश्यक छ</string>
+    <string name="vpn_notification_unprotected">%1$s जडान भएको छैन · ट्राफिक सुरक्षित छैन</string>
     <string name="vpn_tile_reconnecting">पुनः जडान हुँदै… · %1$s</string>
     <string name="vpn_notification_waiting_network">नेटवर्कको प्रतीक्षा गर्दै · %1$s</string>
     <string name="vpn_tile_waiting_network">नेटवर्कको प्रतीक्षा गर्दै · %1$s</string>

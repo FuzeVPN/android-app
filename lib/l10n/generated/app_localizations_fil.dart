@@ -388,7 +388,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Naantala ang koneksyon. Sinusubukan ng VPN na muling kumonekta.';
+      'Naantala ang koneksyon. Mananatiling naka-block ang trapiko hanggang muling kumonekta ang VPN.';
 
   @override
   String get status_connecting => 'Kumokonekta';
@@ -423,6 +423,10 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'May ibang VPN na aktibo. Kung naka-set ito bilang Always-on VPN, i-off iyon sa mga setting ng VPN ng Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'Hindi nakakonekta ang VPN: hindi protektado ang iyong trapiko.';
 
   @override
   String get status_idle => 'Nakadiskonekta';

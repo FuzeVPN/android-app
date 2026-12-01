@@ -379,7 +379,7 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'انقطع الاتصال. يحاول VPN إعادة الاتصال.';
+      'انقطع الاتصال. تظل حركة المرور محظورة حتى يُعاد اتصال VPN.';
 
   @override
   String get status_connecting => 'جارٍ الاتصال';
@@ -412,6 +412,10 @@ class AppLocalizationsAr extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'يوجد VPN آخر نشط. إذا كان مضبوطًا كـ «‏شبكة VPN قيد التشغيل دائمًا»، فأوقف هذا الإعداد في إعدادات VPN في Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN غير متصل: حركة المرور لديك غير محمية.';
 
   @override
   String get status_idle => 'غير متصل';

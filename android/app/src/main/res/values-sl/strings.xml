@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">Prekinjeno · %1$s</string>
     <string name="vpn_tile_setup_required">Najprej odprite aplikacijo</string>
     <string name="vpn_tile_working">Poteka dejanje VPN…</string>
-    <string name="vpn_notification_reconnecting">Ponovno povezovanje… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Ponovno povezovanje… · %1$s · promet blokiran</string>
     <string name="vpn_system_action_required">Potrebno je dejanje v nastavitvah sistema Android</string>
+    <string name="vpn_notification_unprotected">%1$s ni povezan · promet ni zaščiten</string>
     <string name="vpn_tile_reconnecting">Ponovno povezovanje… · %1$s</string>
     <string name="vpn_notification_waiting_network">Čakanje na omrežje · %1$s</string>
     <string name="vpn_tile_waiting_network">Čakanje na omrežje · %1$s</string>

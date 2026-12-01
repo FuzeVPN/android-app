@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../core/public_links.dart';
@@ -12,13 +14,73 @@ import 'fuze_brand.dart';
 /// Only the positive action returns true. Closing, returning, or opening the
 /// privacy page never records consent. Persistence and Android permission
 /// checks belong to the tunnel boundary, rather than this presentation widget.
-Future<bool> showVpnDisclosureDialog(BuildContext context) async =>
-    await showDialog<bool>(
-      context: context,
-      routeSettings: const RouteSettings(name: 'vpn-disclosure'),
-      builder: (_) => const VpnDisclosureDialog(),
-    ) ??
-    false;
+///
+/// A dialog removed with its navigator (another root page replaces the
+/// application) is never popped: its removal answers false, so the request
+/// waiting on it ends instead of holding every later one.
+Future<bool> showVpnDisclosureDialog(BuildContext context) async {
+  final NavigatorState navigator = Navigator.of(context, rootNavigator: true);
+  final Completer<bool?> removed = Completer<bool?>();
+  void answerRemoved() {
+    if (!removed.isCompleted) removed.complete(false);
+  }
+
+  var built = false;
+  var open = true;
+  final Future<bool?> decision = showDialog<bool>(
+    context: context,
+    routeSettings: const RouteSettings(name: 'vpn-disclosure'),
+    builder: (_) {
+      built = true;
+      return _DisposalSignal(
+        onDispose: answerRemoved,
+        child: const VpnDisclosureDialog(),
+      );
+    },
+  );
+  // A navigator disposed before the dialog was ever built (in the frame of
+  // its push) leaves no content to signal its removal.
+  void watchNavigator(Duration _) {
+    if (!open || built) return;
+    if (navigator.mounted) {
+      WidgetsBinding.instance.addPostFrameCallback(watchNavigator);
+    } else {
+      answerRemoved();
+    }
+  }
+
+  WidgetsBinding.instance.addPostFrameCallback(watchNavigator);
+  try {
+    return await Future.any<bool?>(<Future<bool?>>[decision, removed.future]) ??
+        false;
+  } finally {
+    open = false;
+  }
+}
+
+/// Calls [onDispose] when its subtree leaves the tree for good. A popped
+/// dialog has answered by then; a dialog removed with its navigator never
+/// will.
+class _DisposalSignal extends StatefulWidget {
+  const _DisposalSignal({required this.onDispose, required this.child});
+
+  final VoidCallback onDispose;
+  final Widget child;
+
+  @override
+  State<_DisposalSignal> createState() => _DisposalSignalState();
+}
+
+class _DisposalSignalState extends State<_DisposalSignal> {
+  @override
+  void dispose() {
+    widget.onDispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => widget.child;
+}
 
 class VpnDisclosureDialog extends StatelessWidget {
   const VpnDisclosureDialog({super.key});

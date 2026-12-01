@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s ګډوډ شو</string>
     <string name="vpn_tile_setup_required">لومړی اپلیکیشن خلاص کړئ</string>
     <string name="vpn_tile_working">د VPN عملیه روانه ده…</string>
-    <string name="vpn_notification_reconnecting">بیا وصلېږي… · %1$s</string>
+    <string name="vpn_notification_reconnecting">بیا وصلېږي… · %1$s · ټرافیک بند دی</string>
     <string name="vpn_system_action_required">په Android تنظیماتو کې کړنه اړینه ده</string>
+    <string name="vpn_notification_unprotected">%1$s وصل نه دی · ټرافیک خوندي نه دی</string>
     <string name="vpn_tile_reconnecting">بیا وصلېږي… · %1$s</string>
     <string name="vpn_notification_waiting_network">د شبکې په تمه · %1$s</string>
     <string name="vpn_tile_waiting_network">د شبکې په تمه · %1$s</string>

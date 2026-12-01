@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s прерван</string>
     <string name="vpn_tile_setup_required">Сначала откройте приложение</string>
     <string name="vpn_tile_working">Операция VPN выполняется…</string>
-    <string name="vpn_notification_reconnecting">Повторное подключение… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Повторное подключение… · %1$s · трафик заблокирован</string>
     <string name="vpn_system_action_required">Требуется действие в настройках Android</string>
+    <string name="vpn_notification_unprotected">%1$s не подключён · трафик не защищён</string>
     <string name="vpn_tile_reconnecting">Повторное подключение… · %1$s</string>
     <string name="vpn_notification_waiting_network">Ожидание сети · %1$s</string>
     <string name="vpn_tile_waiting_network">Ожидание сети · %1$s</string>

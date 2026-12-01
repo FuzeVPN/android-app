@@ -30,7 +30,9 @@ python -m unittest discover -s tools/tests -p 'test_package_android_sources.py'
 ```
 
 Le premier contrôle parcourt les seuls chemins autorisés, vérifie le bundle
-natif contre `android/native-provenance/bundle.sha256`, l’archive officielle
+natif contre `android/native-provenance/bundle.sha256`, les patches de la
+série OpenVPN 3 (`patches/openvpn3`) et leur ordre contre les empreintes des
+métadonnées d’import du bundle, l’archive officielle
 OpenSSL 3.5.9, l’AAR WireGuard et les archives sources complémentaires. Les
 modules Go sont comparés aux empreintes `h1:` du `go.sum` importé, en
 recalculant l’empreinte de leur contenu. Il ne lance aucune compilation.
@@ -78,11 +80,20 @@ extraction et les chemins sortants, doublons et liens sont refusés.
 
 ## Produire une archive de sources locale
 
-À la racine du dépôt :
+À la racine d’un checkout propre du commit à publier :
 
 ```powershell
-python tools/package_android_sources.py --output build/FuzeVPN-Android-sources-v74016.tar.gz
+python tools/package_android_sources.py --commit (git rev-parse HEAD) --output build/FuzeVPN-Android-sources-v74016.tar.gz
 ```
+
+`--commit` est obligatoire pour écrire une archive. La racine doit être celle
+du checkout de ce commit complet, et l’archive contient exactement ses
+fichiers : un fichier non suivi ou ignoré dans un répertoire exporté, ou un
+octet différent du commit, y compris derrière un drapeau `skip-worktree` ou
+`assume-unchanged`, arrête l’export ; un fichier du commit écarté par les
+règles d’exclusion rend l’export incomplet. Le commit figure dans
+`SOURCE_MANIFEST.json` (`source_commit`). `--check --commit <commit>` applique
+le même contrôle sans archive ; `--check` seul inventorie l’arbre de travail.
 
 Sans `--apk`, le README généré indique que l’archive n’est rattachée à aucun
 APK. Le nom par défaut reprend la version de `pubspec.yaml`. L’outil refuse
@@ -158,13 +169,15 @@ Android Gradle Plugin **9.3.0**, Kotlin **2.3.20**, Android Platform **36**,
 NDK **28.2.13676358**, CMake **3.22.1** et Go **1.26.9**. Les versions sont
 relues depuis les fichiers de configuration ou les métadonnées de l’AAR,
 puis inscrites dans chaque archive ; `README-SOURCE.md` reprend la série de
-patches WireGuard depuis `android/third_party/wireguard-android/patches/fuzevpn/series`.
+patches WireGuard depuis `android/third_party/wireguard-android/patches/fuzevpn/series`
+et la série amont du Core OpenVPN 3 depuis les métadonnées d’import du bundle
+(`patches/openvpn3/series`).
 
 Les entrées natives actuellement revues sont :
 
 | Composant | Entrée de reconstruction |
 | --- | --- |
-| OpenVPN 3 Core | Arbre complet `28469efe3ae770268b2b5c6aa607ed1489e101f0`, option MPL-2.0, XKey amont |
+| OpenVPN 3 Core | Arbre complet `28469efe3ae770268b2b5c6aa607ed1489e101f0` et la série amont ordonnée de `patches/openvpn3/series` (rétroportage de CVE-2026-106017 depuis `release/3.11.8` : `0001-test-Add-key-usage-certificate-fixtures.patch`, `0002-ssl-Apply-the-OpenVPN-2.x-key-usage-rules.patch`, `0003-ssl-Stop-load-discarding-remote-cert-tls.patch` ; arbre obtenu `ad06ceab5d00ad3abafec223d53c66fb371d4cc7`), option MPL-2.0, XKey amont |
 | OpenSSL | Archive officielle signée 3.5.9, commit `45e844fa2a14ec92d146bd8f5778ac130b6625fb`, SHA-256 `603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a` |
 | Asio / fmt / lz4 | Sources complètes aux commits des métadonnées du préfixe, patches Asio amont, en-têtes et archives importés |
 | WireGuard Android | Tag `1.0.20260102`, commit `09b75c2bd37f749e2a8c85876394854113c74be7`, trois patches FuzeVPN appliqués dans l’ordre du fichier `series` : `0001-go-backend-real-foreground-service.patch`, `0002-go-backend-protected-start.patch`, `0003-go-runtime-and-handshake-update.patch` |

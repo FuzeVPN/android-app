@@ -383,7 +383,7 @@ class AppLocalizationsSl extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Povezava je prekinjena. VPN se poskuša ponovno povezati.';
+      'Povezava je prekinjena. Promet ostane blokiran, dokler se VPN ne poveže znova.';
 
   @override
   String get status_connecting => 'Povezovanje';
@@ -416,6 +416,10 @@ class AppLocalizationsSl extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Aktiven je drug VPN. Če je nastavljen kot „Stalno vklopljen VPN“, to izklopite v nastavitvah VPN v Androidu.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN ni povezan: vaš promet ni zaščiten.';
 
   @override
   String get status_idle => 'Ni povezano';

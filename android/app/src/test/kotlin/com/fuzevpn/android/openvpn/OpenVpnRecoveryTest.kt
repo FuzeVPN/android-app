@@ -1,5 +1,6 @@
 package com.fuzevpn.android.openvpn
 
+import com.fuzevpn.android.PhysicalNetworkSignal
 import com.fuzevpn.android.VpnNativeException
 import com.fuzevpn.android.VpnStatus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -129,6 +130,29 @@ class OpenVpnRecoveryTest {
         assertEquals(request, policy.claimNetworkChange(7))
         policy.connected(8)
         assertNull(policy.claim(8))
+    }
+
+    // An interruption after the failure retry was spent ended the session. It is now a
+    // repeated one, recovered once per proven session; never for another session, nor once a
+    // command cancelled the request.
+    @Test fun aRepeatedInterruptionIsClaimedOncePerProvenSession() {
+        val policy = OpenVpnRecoveryPolicy()
+        val request = policy.newRequest(recoveryConsumed = true)
+        assertNull(policy.claimRepeated(1)) // No native proof yet.
+        assertFalse(policy.isProven(1))
+        policy.connected(1)
+        assertTrue(policy.isProven(1))
+        assertNull(policy.claim(1))
+        assertEquals(request, policy.claimRepeated(1))
+        assertNull(policy.claimRepeated(1)) // Duplicate interruption.
+        assertNull(policy.claimRepeated(2)) // Another session.
+        policy.connected(2)
+        assertEquals(request, policy.claimRepeated(2))
+        policy.connected(3)
+        policy.cancel()
+        assertNull(policy.claimRepeated(3))
+        assertFalse(policy.isProven(3))
+        assertFalse(policy.isProven(0))
     }
 
     @Test fun cancellationRefusesNetworkLossAndClaim() {
@@ -284,17 +308,34 @@ class OpenVpnRecoveryTest {
         assertEquals("tun_permission_revoked", events.failureCode)
     }
 
+    /** One recovery as the bridge runs it: network waits and pauses go through [signal]. */
+    private suspend fun recover(
+        signal: PhysicalNetworkSignal<String>,
+        network: () -> Boolean,
+        restart: suspend () -> Unit,
+        retry: Boolean = true,
+        failure: String = "unused",
+        isCurrent: () -> Boolean = { true },
+        stop: suspend () -> Boolean = { true },
+        firstPause: Long? = null,
+        retryAfterMillis: (String) -> Long? = { null },
+    ) = OpenVpnRecoveryAttempt().run(retry, failure, isCurrent, stop,
+        awaitNetwork = { signal.awaitNetwork(isCurrent, network) }, restartLocal = restart,
+        pause = { signal.pause(it) }, firstPause = firstPause, networkChanges = { signal.changeCount },
+        retryAfterMillis = retryAfterMillis)
+
     @Test fun networkReturnWaitsTwoSecondsAndStopsBeforeRestart() = runTest {
         val order = mutableListOf<String>()
         var network = false
+        val signal = PhysicalNetworkSignal<String>()
         val job = launch {
-            OpenVpnRecoveryAttempt().run(true, "unused", { true },
-                { order += "stopped"; true }, { network }, { order += "restart" })
+            recover(signal, { network }, { order += "restart" }, stop = { order += "stopped"; true })
         }
         runCurrent()
         assertEquals(listOf("stopped"), order)
         advanceTimeBy(1_999)
         network = true
+        signal.report("wifi", true)
         runCurrent()
         assertEquals(listOf("stopped"), order)
         advanceUntilIdle()
@@ -303,52 +344,213 @@ class OpenVpnRecoveryTest {
         assertEquals(listOf("stopped", "restart"), order)
     }
 
-    @Test fun noNetworkExpiresAfterThirtySecondsWithoutStarting() = runTest {
-        val result = async { runCatching {
-            OpenVpnRecoveryAttempt().run(true, "unused", { true }, { true }, { false },
-                { fail("Must not start without a usable network") })
-        }.exceptionOrNull() }
-        advanceUntilIdle()
-        assertEquals(32_000L, currentTime)
-        assertEquals("network_unavailable", (result.await() as VpnNativeException).code)
+    // 30 s without a network ended the recovery, which released the retained TUN. The
+    // wait now has no deadline: only a report of the network's return restarts, at once.
+    @Test fun noNetworkWaitsWithoutDeadlineUntilTheNetworkReturns() = runTest {
+        var network = false
+        var restarts = 0
+        val signal = PhysicalNetworkSignal<String>()
+        val job = launch { recover(signal, { network }, { restarts++ }) }
+        advanceTimeBy(6L * 60L * 60L * 1_000L)
+        runCurrent()
+        assertTrue(job.isActive)
+        assertEquals(0, restarts)
+        signal.report("cellular", false) // a report without a usable network changes nothing
+        runCurrent()
+        assertEquals(0, restarts)
+        network = true
+        signal.report("wifi", true)
+        runCurrent()
+        assertEquals(1, restarts)
+        assertTrue(job.isCompleted)
     }
 
     @Test fun cancellationDuringDelayAndNetworkWaitCannotRestart() = runTest {
         for (elapsed in listOf(1_000L, 5_000L)) {
             var network = false
-            val job = launch {
-                OpenVpnRecoveryAttempt().run(true, "unused", { true }, { true }, { network },
-                    { fail("Cancelled request restarted") })
-            }
+            val signal = PhysicalNetworkSignal<String>()
+            val job = launch { recover(signal, { network }, { fail("Cancelled request restarted") }) }
             advanceTimeBy(elapsed)
             job.cancelAndJoin()
             network = true
+            signal.report("wifi", true)
             advanceUntilIdle()
         }
     }
 
+    // A request replaced during the network wait never probes or restarts again.
+    @Test fun aRequestReplacedWhileWaitingForTheNetworkEndsWithoutRestart() = runTest {
+        var current = true
+        var probes = 0
+        val signal = PhysicalNetworkSignal<String>()
+        val result = async {
+            runCatching {
+                recover(signal, { probes++; false }, { fail("A replaced request restarted") }, isCurrent = { current })
+            }.exceptionOrNull()
+        }
+        advanceTimeBy(2_500)
+        assertEquals(1, probes)
+        current = false
+        signal.report("wifi", true)
+        advanceUntilIdle()
+        assertTrue(result.await() is kotlinx.coroutines.CancellationException)
+        assertEquals(1, probes)
+    }
+
     @Test fun replacedRequestAndUnconfirmedStopCannotPrepareAnotherTunnel() = runTest {
+        val signal = PhysicalNetworkSignal<String>()
         val stopped = runCatching {
-            OpenVpnRecoveryAttempt().run(true, "unused", { true }, { false }, { true },
-                { fail("A second tunnel must not be created") })
+            recover(signal, { true }, { fail("A second tunnel must not be created") }, stop = { false })
         }.exceptionOrNull() as VpnNativeException
         assertEquals("openvpn_stop_timeout", stopped.code)
         var current = true
-        OpenVpnRecoveryAttempt().run(true, "unused", { current }, { current = false; true }, { true },
-            { fail("A replaced request must not restart") })
+        recover(signal, { true }, { fail("A replaced request must not restart") },
+            isCurrent = { current }, stop = { current = false; true })
     }
 
     @Test fun fatalAndSecondInterruptionsStopWithoutRecovery() = runTest {
         for (code in listOf("tls_certificate_revoked", "vpn_permission_denied", "openvpn_recovery_exhausted")) {
             var stopped = false
             val failure = runCatching {
-                OpenVpnRecoveryAttempt().run(false, code, { true }, { stopped = true; true }, { true },
-                    { fail("Terminal failures cannot restart") })
+                recover(PhysicalNetworkSignal(), { true }, { fail("Terminal failures cannot restart") },
+                    retry = false, failure = code, stop = { stopped = true; true })
             }.exceptionOrNull() as VpnNativeException
             assertTrue(stopped)
             assertEquals(code, failure.code)
         }
         assertEquals(0L, currentTime)
+    }
+
+    // One failed restart ended the recovery. A transient failure (no answer, transport
+    // lost, no network for a renewal) is now tried again after 5 s, 10 s, 20 s, 40 s, then every
+    // minute, while the retained TUN keeps dropping traffic.
+    @Test fun transientRestartFailuresAreTriedAgainAfterABoundedBackoff() = runTest {
+        val attempts = mutableListOf<Long>()
+        val codes = listOf("openvpn_connection_timeout", "openvpn_reconnect_required", "network_unavailable",
+            "openvpn_connection_timeout", "openvpn_connection_timeout", "openvpn_connection_timeout")
+        val signal = PhysicalNetworkSignal<String>()
+        recover(signal, { true }, {
+            attempts += currentTime
+            codes.getOrNull(attempts.size - 1)?.let { throw VpnNativeException(it) }
+        })
+        assertEquals(listOf(2_000L, 7_000L, 17_000L, 37_000L, 77_000L, 137_000L, 197_000L), attempts)
+    }
+
+    // A network change ends the pause at once; a report that changes no usable network does not.
+    @Test fun aNetworkChangeEndsTheBackoffEarly() = runTest {
+        val attempts = mutableListOf<Long>()
+        val signal = PhysicalNetworkSignal<String>()
+        val job = launch {
+            recover(signal, { true }, {
+                attempts += currentTime
+                if (attempts.size == 1) throw VpnNativeException("openvpn_connection_timeout")
+            })
+        }
+        advanceTimeBy(3_000)
+        assertEquals(listOf(2_000L), attempts)
+        signal.report("wifi", false) // not usable before either: no change
+        runCurrent()
+        assertEquals(listOf(2_000L), attempts)
+        signal.report("cellular", true)
+        runCurrent()
+        assertEquals(listOf(2_000L, 3_000L), attempts)
+        assertTrue(job.isCompleted)
+    }
+
+    // A network that came back (the restart waited for it) starts the backoff again: before, the
+    // pause one minute long that a poor network earned also held the TUN on the working one.
+    @Test fun aNetworkThatCameBackStartsTheBackoffAgain() = runTest {
+        val attempts = mutableListOf<Long>()
+        var network = true
+        val signal = PhysicalNetworkSignal<String>()
+        signal.report("wifi", true)
+        val job = launch {
+            recover(signal, { network }, {
+                attempts += currentTime
+                if (attempts.size <= 6) throw VpnNativeException("openvpn_connection_timeout")
+            })
+        }
+        advanceTimeBy(80_000) // failures at 2, 7, 17, 37 and 77 s: a pause of one minute
+        network = false
+        signal.report("wifi", false) // the pause ends, the restart waits for a network
+        advanceTimeBy(10_000)
+        network = true
+        signal.report("wifi", true)
+        advanceUntilIdle()
+        job.join()
+        assertEquals(listOf(2_000L, 7_000L, 17_000L, 37_000L, 77_000L, 90_000L, 95_000L), attempts)
+    }
+
+    // A change of the usable networks during a pause starts the backoff again too.
+    @Test fun aNetworkChangeStartsTheBackoffAgain() = runTest {
+        val attempts = mutableListOf<Long>()
+        val signal = PhysicalNetworkSignal<String>()
+        signal.report("wifi", true)
+        val job = launch {
+            recover(signal, { true }, {
+                attempts += currentTime
+                if (attempts.size <= 5) throw VpnNativeException("openvpn_connection_timeout")
+            })
+        }
+        advanceTimeBy(50_000) // failures at 2, 7, 17 and 37 s: a pause of 40 s
+        signal.report("cellular", true)
+        advanceUntilIdle()
+        job.join()
+        assertEquals(listOf(2_000L, 7_000L, 17_000L, 37_000L, 50_000L, 55_000L), attempts)
+    }
+
+    // A renewal the API holds (429) waits for its Retry-After with the TUN held, instead of
+    // ending the recovery; it does not lengthen the backoff of the failures that follow.
+    @Test fun aRateLimitedRenewalWaitsForItsRetryAfter() = runTest {
+        val attempts = mutableListOf<Long>()
+        val signal = PhysicalNetworkSignal<String>()
+        recover(signal, { true }, {
+            attempts += currentTime
+            when (attempts.size) {
+                1 -> throw VpnNativeException("openvpn_renewal_rate_limited")
+                2 -> throw VpnNativeException("openvpn_connection_timeout")
+            }
+        }, retryAfterMillis = { if (it == "openvpn_renewal_rate_limited") 1_800_000L else null })
+        assertEquals(listOf(2_000L, 1_802_000L, 1_807_000L), attempts)
+    }
+
+    @Test fun aDefinitiveRestartFailureEndsTheRecoveryAtOnce() = runTest {
+        for (code in listOf("tls_certificate_revoked", "openvpn_auth_failed", "openvpn_profile_unavailable",
+            "openvpn_renewal_required", "vpn_permission_required",
+            "openvpn_service_start_failed", "openvpn_stop_timeout", "tun_establish_failed", "session_operation_cancelled")) {
+            var attempts = 0
+            val failure = runCatching {
+                recover(PhysicalNetworkSignal(), { true }, { attempts++; throw VpnNativeException(code) })
+            }.exceptionOrNull() as VpnNativeException
+            assertEquals(code, failure.code)
+            assertEquals(code, 1, attempts)
+        }
+    }
+
+    // A repeated interruption (the failure retry spent) waits 30 s, or for a network change, first.
+    @Test fun aRepeatedInterruptionWaitsLongerOrForANetworkChangeBeforeItsFirstRestart() = runTest {
+        for (change in listOf(false, true)) {
+            val start = currentTime
+            var restartedAt = -1L
+            val signal = PhysicalNetworkSignal<String>()
+            val job = launch { recover(signal, { true }, { restartedAt = currentTime }, firstPause = 30_000L) }
+            advanceTimeBy(10_000)
+            assertEquals(-1L, restartedAt)
+            if (change) signal.report("wifi", true)
+            advanceUntilIdle()
+            job.join()
+            assertEquals("network change: $change", if (change) 10_000L else 30_000L, restartedAt - start)
+        }
+    }
+
+    // Only a session that was dropped soon after its proof (an accept-and-drop server) waits 30 s;
+    // one that lasted five minutes or more settles as any other interruption.
+    @Test fun aRepeatedInterruptionWaitsLongerOnlyAfterABriefSession() {
+        assertEquals(30_000L, OpenVpnRecoveryAttempt.repeatedPause(null))
+        assertEquals(30_000L, OpenVpnRecoveryAttempt.repeatedPause(0L))
+        assertEquals(30_000L, OpenVpnRecoveryAttempt.repeatedPause(299_999L))
+        assertNull(OpenVpnRecoveryAttempt.repeatedPause(300_000L))
+        assertNull(OpenVpnRecoveryAttempt.repeatedPause(3_600_000L))
     }
 
     @Test fun unusableCertificateNeverAuthorizesLocalRecovery() {

@@ -10,7 +10,7 @@ registre durable, la session et les moteurs. Il ne démarre pas de TUN et ne lit
 aucun Keystore réel. Les deux connexions conservent leur vrai préfixe de garde
 dans le mutex de transition du harness.
 
-Exécution (27 tests JUnit) avec les dépendances déjà en cache :
+Exécution (28 tests JUnit) avec les dépendances déjà en cache :
 
 ```powershell
 & android/app/src/test/command-epoch/run.ps1 -OutputDirectory C:/temp/vpn-command-epoch
@@ -48,7 +48,15 @@ une commande explicite :
 - ancien clic de tuile après l'échec d'une reprise admise, y compris en file
   derrière cet échec (H-E22-N01-02) ;
 - reprise annulée par une commande qui ne publie rien (A08-vpn-bridge-02) ;
-- refus local de la tuile sans erreur globale (A11-03).
+- refus local de la tuile sans erreur globale (A11-03) ;
+- reprise restée sans réponse qui garde la réservation et se relance, sans
+  erreur, jusqu'à un arrêt explicite ; l'admission d'une commande explicite
+  (l'ancien clic de tuile qu'elle laisse passer) y met fin aussitôt (26/11/2026).
+
+L'attente d'un réseau ne lit le réseau qu'à un signal du rappel réseau
+(`PhysicalNetworkSignal`) : la fixture n'en émet aucun. Elle ne renouvelle aucun
+certificat OpenVPN, donc ne connaît aucun `Retry-After`
+(`renewalRetryAfterMillis`) : une reprise qui échoue suit la pause habituelle.
 
 Sur un pont antérieur à la garde d'autorité explicite, le runner ajoute deux
 fonctions vides (`admitExplicitCommand`, `closeTunnelHold`) pour que le contrôle

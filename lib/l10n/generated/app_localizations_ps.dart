@@ -382,7 +382,7 @@ class AppLocalizationsPs extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'اتصال ګډوډ شو. VPN د بیا وصلېدو هڅه کوي.';
+      'اتصال ګډوډ شو. تر هغه چې VPN بیا وصل شي، ټرافیک بند پاتې کېږي.';
 
   @override
   String get status_connecting => 'وصلېږي';
@@ -415,6 +415,10 @@ class AppLocalizationsPs extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'بل VPN فعال دی. که دا د همېشه فعال VPN په توګه ټاکل شوی وي، دا تنظیم د Android د VPN په تنظیماتو کې غیرفعال کړئ.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN وصل نه دی: ستاسو ټرافیک خوندي نه دی.';
 
   @override
   String get status_idle => 'قطع شوی';

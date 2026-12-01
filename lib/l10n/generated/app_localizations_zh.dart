@@ -366,7 +366,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get status_reconnecting => '正在重新连接…';
 
   @override
-  String get status_reconnectingDetail => '连接已中断。VPN 正在尝试重新连接。';
+  String get status_reconnectingDetail => '连接已中断。在 VPN 重新连接之前，流量将保持阻止状态。';
 
   @override
   String get status_connecting => '正在连接';
@@ -399,6 +399,9 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       '另一个 VPN 正在运行。如果它被设为“始终开启的 VPN”，请在 Android 的 VPN 设置中关闭此设置。';
+
+  @override
+  String get status_unprotectedDetail => 'VPN 未连接：您的流量未受保护。';
 
   @override
   String get status_idle => '已断开连接';
@@ -2427,7 +2430,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get status_reconnecting => '正在重新连接…';
 
   @override
-  String get status_reconnectingDetail => '连接已中断。VPN 正在尝试重新连接。';
+  String get status_reconnectingDetail => '连接已中断。在 VPN 重新连接之前，流量将保持阻止状态。';
 
   @override
   String get status_connecting => '正在连接';
@@ -2460,6 +2463,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get status_otherVpnDetail =>
       '另一个 VPN 正在运行。如果它被设为“始终开启的 VPN”，请在 Android 的 VPN 设置中关闭此设置。';
+
+  @override
+  String get status_unprotectedDetail => 'VPN 未连接：您的流量未受保护。';
 
   @override
   String get status_idle => '已断开连接';
@@ -4488,7 +4494,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get status_reconnecting => '正在重新連線…';
 
   @override
-  String get status_reconnectingDetail => '連線已中斷。VPN 正在嘗試重新連線。';
+  String get status_reconnectingDetail => '連線已中斷。在 VPN 重新連線前，流量會保持封鎖。';
 
   @override
   String get status_connecting => '連線中';
@@ -4521,6 +4527,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get status_otherVpnDetail =>
       '另一個 VPN 正在運作。如果它設為「永久連線 VPN」，請在 Android 的 VPN 設定中關閉這項設定。';
+
+  @override
+  String get status_unprotectedDetail => 'VPN 未連線：您的流量未受保護。';
 
   @override
   String get status_idle => '已中斷連線';

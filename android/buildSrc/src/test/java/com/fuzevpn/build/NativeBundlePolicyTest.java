@@ -62,6 +62,7 @@ public final class NativeBundlePolicyTest {
             accepts("all reviewed native inputs", () -> NativeBundlePolicy.verify(Path.of(args[0]), Path.of(args[1])));
             accepts("OpenSSL import component", () -> NativeBundlePolicy.verifyComponent(Path.of(args[0]).resolve("openssl"), Path.of(args[1]), "openssl"));
             accepts("deps import component", () -> NativeBundlePolicy.verifyComponent(Path.of(args[0]).resolve("deps"), Path.of(args[1]), "deps"));
+            accepts("OpenVPN 3 Core component with its upstream series", () -> NativeBundlePolicy.verifyComponent(Path.of(args[0]).resolve("openvpn3-core"), Path.of(args[1]), "openvpn3-core"));
         }
         System.out.println("NativeBundlePolicy: " + passed + " checks passed; fixtures: " + temporary);
     }

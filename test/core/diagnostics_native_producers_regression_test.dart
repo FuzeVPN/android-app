@@ -201,6 +201,7 @@ const _nativeWireFields = <String>{
   'allowed_ips',
   'always_on',
   'always_on_vpn_app',
+  'always_on_vpn_lockdown',
   'android_permission',
   'android_sdk',
   'app_build',
@@ -221,6 +222,7 @@ const _nativeWireFields = <String>{
   'excluded_apps',
   'expected_device_id',
   'expires_at',
+  'host_without_tunnel',
   'identity_cleared',
   'identity_fingerprint',
   'in_progress',
@@ -248,6 +250,7 @@ const _nativeWireFields = <String>{
   'recovery_consumed',
   'refresh_expires_at',
   'refresh_token',
+  'refused_access_token',
   'remote_cert_tls_server',
   'renewal_pending',
   'replace_pending',
@@ -314,6 +317,9 @@ const _nativeProgressStates = <String>{
   'wireguard_recovering',
   'wireguard_waiting_network',
 };
+// OpenVPN 3 Core settings the adapter passes in ClientAPI::Config
+// (tlsVersionMinOverride, openvpn_core_directives.h): never failure codes.
+const _nativeCoreSettings = <String>{'tls_1_2'};
 // Notification channel, native library and ABI names.
 const _nativePlatformNames = <String>{
   'fuzevpn_connection',
@@ -699,6 +705,7 @@ void main() {
       ..._nativeWireFields,
       ..._nativeTimingSpans,
       ..._nativeProgressStates,
+      ..._nativeCoreSettings,
       ..._nativePlatformNames,
       ..._otherChannelCodes,
       ..._unrecordedOutcomes.keys,
@@ -734,6 +741,7 @@ void main() {
       ..._nativeWireFields,
       ..._nativeTimingSpans,
       ..._nativeProgressStates,
+      ..._nativeCoreSettings,
       ..._nativePlatformNames,
     }) {
       expect(

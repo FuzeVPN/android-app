@@ -41,6 +41,14 @@ internal class OpenVpnRevocation(
         return OpenVpnRevocationState(RevokedOpenVpnIdentity(accountId, deviceId, digest)).also { pending[key] = it }
     }
 
+    /** As [pending], outside the identity mutex: records nothing, and shows a cleanup in progress as such. */
+    fun peek(accountId: String, deviceId: String): OpenVpnRevocationState? {
+        pending[accountId to deviceId]?.let { return it }
+        val digest = readMarker(accountId, deviceId) ?: return null
+        if (!Regex("[a-f0-9]{64}").matches(digest)) throw VpnNativeException("openvpn_identity_clear_failed")
+        return OpenVpnRevocationState(RevokedOpenVpnIdentity(accountId, deviceId, digest))
+    }
+
     fun requireUsable(accountId: String, deviceId: String) {
         if (pending(accountId, deviceId) != null) throw VpnNativeException("openvpn_identity_cleanup_pending")
     }

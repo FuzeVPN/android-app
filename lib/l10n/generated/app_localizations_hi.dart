@@ -383,7 +383,7 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'कनेक्शन बाधित हुआ। VPN फिर से कनेक्ट करने का प्रयास कर रहा है।';
+      'कनेक्शन बाधित हुआ। VPN के फिर से कनेक्ट होने तक ट्रैफ़िक ब्लॉक रहेगा।';
 
   @override
   String get status_connecting => 'कनेक्ट किया जा रहा है';
@@ -418,6 +418,10 @@ class AppLocalizationsHi extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'कोई दूसरा VPN सक्रिय है। अगर उसके लिए “वीपीएन हमेशा चालू रखें” चालू है, तो Android की VPN सेटिंग में इसे बंद करें।';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN कनेक्ट नहीं है: आपका ट्रैफ़िक सुरक्षित नहीं है।';
 
   @override
   String get status_idle => 'डिस्कनेक्टेड';

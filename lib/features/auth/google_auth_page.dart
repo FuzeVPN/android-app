@@ -694,6 +694,8 @@ class _GoogleAuthenticationPageState extends State<GoogleAuthenticationPage> {
             obscureText: _obscure,
             autocorrect: false,
             enableSuggestions: false,
+            enableIMEPersonalizedLearning: false,
+            keyboardType: _obscure ? null : TextInputType.visiblePassword,
             autofillHints: const [AutofillHints.password],
             decoration: InputDecoration(
               labelText: context.copy('google.password'),

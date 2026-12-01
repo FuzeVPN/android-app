@@ -386,7 +386,7 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Voatapaka ny fifandraisana. Manandrana mifandray indray ny VPN.';
+      'Voatapaka ny fifandraisana. Mijanona voasakana ny trafika mandra-pifandraisan’ny VPN indray.';
 
   @override
   String get status_connecting => 'Mifandray';
@@ -420,6 +420,10 @@ class AppLocalizationsMg extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Misy VPN hafa mavitrika. Raha napetraka ho “VPN mavitrika mandrakariva” izy, vonoy izany ao amin’ny fikirana VPN an’ny Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'Tsy mifandray ny VPN: tsy voaaro ny trafikanareo.';
 
   @override
   String get status_idle => 'Tsy mifandray';

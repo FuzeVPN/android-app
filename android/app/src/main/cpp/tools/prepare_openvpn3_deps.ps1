@@ -5,8 +5,9 @@ openvpn3_core.cmake. It is intentionally offline: callers pass clean local
 Git checkouts that have already been fetched from the official repositories.
 
 The source revisions below are the revisions selected by the vcpkg snapshot
-used by the pinned OpenVPN 3 Core checkout. The OpenVPN-maintained Asio patch
-series is applied to a temporary export, never to the review checkout.
+used by the pinned OpenVPN 3 Core checkout. Asio, fmt, lz4 and the
+OpenVPN-maintained Asio patch series are taken from temporary `git archive`
+exports of their pinned commits, never from the checkouts' working trees.
 #>
 [CmdletBinding()]
 param(
@@ -47,6 +48,7 @@ $asioCommit = '231cb29bab30f82712fcd54faaea42424cc6e710'
 $fmtCommit = '407c905e45ad75fc29bf0f9bb7c5c2fd3475976f'
 $lz4Commit = 'ebb370ca83af193212df4dcbadcc5d87bc0de2f0'
 $vcpkgSnapshot = 'd7b75fa8a30478ae5b5eb86ac730f851ef036875'
+$ndkRevision = '28.2.13676358'
 $abis = @('arm64-v8a', 'armeabi-v7a', 'x86_64')
 $utf8NoBom = New-Object System.Text.UTF8Encoding($false)
 
@@ -90,9 +92,10 @@ function Assert-CleanPinnedGitTree(
     }
 }
 
-function Export-GitTree([string]$Source, [string]$Revision, [string]$Destination) {
+function Export-GitTree([string]$Source, [string]$Revision, [string]$Destination, [string[]]$Paths = @()) {
+    # Objects of the pinned commit only: no working-tree file, ignored file or replace ref.
     $archive = Join-Path $stageRoot ([guid]::NewGuid().ToString('N') + '.zip')
-    & git -C $Source archive --format=zip --output=$archive $Revision
+    & git --no-replace-objects -C $Source archive --format=zip --output=$archive $Revision @Paths
     if ($LASTEXITCODE -ne 0) { throw "Could not archive $Source at $Revision." }
     Expand-Archive -LiteralPath $archive -DestinationPath $Destination -Force
     Remove-Item -LiteralPath $archive -Force
@@ -131,6 +134,15 @@ Assert-CleanPinnedGitTree $lz4Source $lz4Commit 'github\.com[/:]lz4/lz4(?:\.git)
 $toolchain = Join-Path $ndk 'build\cmake\android.toolchain.cmake'
 if (-not (Test-Path -LiteralPath $toolchain -PathType Leaf)) {
     throw "Android NDK toolchain is missing: $toolchain"
+}
+# The NDK states its own revision; a directory name alone does not identify it.
+$ndkProperties = Join-Path $ndk 'source.properties'
+if (-not (Test-Path -LiteralPath $ndkProperties -PathType Leaf)) {
+    throw "Android NDK source.properties is missing: $ndkProperties"
+}
+$reportedNdk = [regex]::Match((Get-Content -LiteralPath $ndkProperties -Raw), '(?m)^\s*Pkg\.Revision\s*=\s*(\S+)\s*$').Groups[1].Value
+if ($reportedNdk -ne $ndkRevision) {
+    throw "Android NDK revision $ndkRevision is required; $ndk reports '$reportedNdk'."
 }
 if ([string]::IsNullOrWhiteSpace($CmakePath)) {
     $sdkRoot = Split-Path -Parent (Split-Path -Parent $ndk)
@@ -178,9 +190,15 @@ try {
     # (async_connect_post_open), so use the whole upstream-maintained series.
     $stagedAsio = Join-Path $stageRoot 'asio'
     Export-GitTree $asioSource $asioCommit $stagedAsio
+    $stagedFmt = Join-Path $stageRoot 'fmt'
+    Export-GitTree $fmtSource $fmtCommit $stagedFmt
+    $stagedLz4 = Join-Path $stageRoot 'lz4'
+    Export-GitTree $lz4Source $lz4Commit $stagedLz4
+    $stagedOpenVpn = Join-Path $stageRoot 'openvpn3'
+    Export-GitTree $openVpnSource $openVpnCommit $stagedOpenVpn @('deps/vcpkg-ports/asio')
     & git -C $stagedAsio init --quiet
     if ($LASTEXITCODE -ne 0) { throw 'Could not initialise staged Asio patch workspace.' }
-    $asioPatches = @(Get-ChildItem -LiteralPath (Join-Path $openVpnSource 'deps\vcpkg-ports\asio') -Filter '*.patch' -File | Sort-Object Name)
+    $asioPatches = @(Get-ChildItem -LiteralPath (Join-Path $stagedOpenVpn 'deps\vcpkg-ports\asio') -Filter '*.patch' -File | Sort-Object Name)
     if ($asioPatches.Count -ne 6) { throw 'Pinned OpenVPN checkout does not contain its expected six-patch Asio series.' }
     foreach ($patch in $asioPatches) {
         & git -C $stagedAsio apply --check $patch.FullName
@@ -191,8 +209,8 @@ try {
 
     Get-ChildItem -LiteralPath (Join-Path $stagedAsio 'asio\include') |
         ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $stageInclude -Recurse }
-    Copy-Item -LiteralPath (Join-Path $fmtSource 'include\fmt') -Destination $stageInclude -Recurse
-    Get-ChildItem -LiteralPath (Join-Path $lz4Source 'lib') -Filter '*.h' -File |
+    Copy-Item -LiteralPath (Join-Path $stagedFmt 'include\fmt') -Destination $stageInclude -Recurse
+    Get-ChildItem -LiteralPath (Join-Path $stagedLz4 'lib') -Filter '*.h' -File |
         ForEach-Object { Copy-Item -LiteralPath $_.FullName -Destination $stageInclude }
 
     foreach ($abi in $abis) {
@@ -200,14 +218,14 @@ try {
         $lz4Build = Join-Path $abiRoot 'lz4'
         $fmtBuild = Join-Path $abiRoot 'fmt'
 
-        & $CmakePath -G Ninja "-DCMAKE_MAKE_PROGRAM=$NinjaPath" -S (Join-Path $lz4Source 'build\cmake') -B $lz4Build `
+        & $CmakePath -G Ninja "-DCMAKE_MAKE_PROGRAM=$NinjaPath" -S (Join-Path $stagedLz4 'build\cmake') -B $lz4Build `
             "-DCMAKE_TOOLCHAIN_FILE=$toolchain" "-DANDROID_ABI=$abi" '-DANDROID_PLATFORM=android-26' `
             '-DCMAKE_BUILD_TYPE=Release' '-DBUILD_SHARED_LIBS=OFF' '-DLZ4_BUILD_CLI=OFF'
         if ($LASTEXITCODE -ne 0) { throw "lz4 configure failed for $abi." }
         & $CmakePath --build $lz4Build --config Release
         if ($LASTEXITCODE -ne 0) { throw "lz4 build failed for $abi." }
 
-        & $CmakePath -G Ninja "-DCMAKE_MAKE_PROGRAM=$NinjaPath" -S $fmtSource -B $fmtBuild `
+        & $CmakePath -G Ninja "-DCMAKE_MAKE_PROGRAM=$NinjaPath" -S $stagedFmt -B $fmtBuild `
             "-DCMAKE_TOOLCHAIN_FILE=$toolchain" "-DANDROID_ABI=$abi" '-DANDROID_PLATFORM=android-26' `
             '-DCMAKE_BUILD_TYPE=Release' '-DBUILD_SHARED_LIBS=OFF' '-DFMT_TEST=OFF' '-DFMT_DOC=OFF' '-DFMT_INSTALL=OFF'
         if ($LASTEXITCODE -ne 0) { throw "fmt configure failed for $abi." }
@@ -223,6 +241,7 @@ try {
     $metadata = [ordered]@{
         schema = 'https://fuzevpn.com/schemas/openvpn3-android-dependencies-v1.json'
         androidApi = 26
+        ndk = [ordered]@{ revision = $reportedNdk; sourcePropertiesSha256 = (Get-FileHash -LiteralPath $ndkProperties -Algorithm SHA256).Hash.ToLowerInvariant() }
         vcpkgSnapshot = $vcpkgSnapshot
         sources = @(
             [ordered]@{ name = 'asio'; url = 'https://github.com/chriskohlhoff/asio.git'; ref = 'asio-1-36-0'; commit = $asioCommit; license = 'BSL-1.0'; openvpnPatchDirectory = 'deps/vcpkg-ports/asio' },

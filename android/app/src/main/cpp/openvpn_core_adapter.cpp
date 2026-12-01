@@ -7,6 +7,7 @@
 
 #include "openvpn_core.h"
 #include "openvpn_connection_state.h"
+#include "openvpn_core_directives.h"
 #include "openvpn_socket_ops.h"
 
 #include <client/ovpncli.cpp>
@@ -487,13 +488,27 @@ class OpenVpn3CoreSession final : public CoreSession {
       SecureErase(&profile.content);
       return false;
     }
+    const auto directives = CoreDirectives(profile.data_ciphers);
+    if (!directives) {
+      callbacks->OnCoreState("error", "profile_rejected");
+      SecureErase(&profile.content);
+      return false;
+    }
     stop_ = std::make_unique<::openvpn::Stop>();
     client_ = std::make_unique<AndroidCoreClient>(callbacks, std::move(profile.network), stop_.get());
     ::openvpn::ClientAPI::Config config;
     ScopedStringErase erase_config(config.content);
-    config.content = std::move(profile.content);
+    // The validated text, then the adapter's directives, in a buffer reserved
+    // at its final size: no partial copy of the profile is freed unerased.
+    config.content.reserve(profile.content.size() + 1 + directives->size());
+    config.content.append(profile.content);
+    if (!config.content.empty() && config.content.back() != '\n') config.content.push_back('\n');
+    config.content.append(*directives);
+    SecureErase(&profile.content);
     config.protoVersionOverride = 4;
     config.compressionMode = "no";
+    config.tlsVersionMinOverride = std::string(kCoreTlsVersionMin);
+    config.tlsCertProfileOverride = std::string(kCoreTlsCertProfile);
     config.externalPkiAlias = std::string(pki_alias);
     config.connTimeout = 30;
     config.clockTickMS = static_cast<unsigned int>(timings_.tick.count());

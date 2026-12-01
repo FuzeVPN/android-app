@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s ಅಡಚಣೆಯಾಗಿದೆ</string>
     <string name="vpn_tile_setup_required">ಮೊದಲು ಆ್ಯಪ್ ತೆರೆಯಿರಿ</string>
     <string name="vpn_tile_working">VPN ಕಾರ್ಯಾಚರಣೆ ಪ್ರಗತಿಯಲ್ಲಿದೆ…</string>
-    <string name="vpn_notification_reconnecting">ಮತ್ತೆ ಸಂಪರ್ಕಿಸಲಾಗುತ್ತಿದೆ… · %1$s</string>
+    <string name="vpn_notification_reconnecting">ಮತ್ತೆ ಸಂಪರ್ಕಿಸಲಾಗುತ್ತಿದೆ… · %1$s · ಟ್ರಾಫಿಕ್ ನಿರ್ಬಂಧಿಸಲಾಗಿದೆ</string>
     <string name="vpn_system_action_required">Android ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಕ್ರಮ ಕೈಗೊಳ್ಳಬೇಕು</string>
+    <string name="vpn_notification_unprotected">%1$s ಸಂಪರ್ಕಗೊಂಡಿಲ್ಲ · ಟ್ರಾಫಿಕ್ ರಕ್ಷಿತವಾಗಿಲ್ಲ</string>
     <string name="vpn_tile_reconnecting">ಮತ್ತೆ ಸಂಪರ್ಕಿಸಲಾಗುತ್ತಿದೆ… · %1$s</string>
     <string name="vpn_notification_waiting_network">ನೆಟ್‌ವರ್ಕ್‌ಗಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ · %1$s</string>
     <string name="vpn_tile_waiting_network">ನೆಟ್‌ವರ್ಕ್‌ಗಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ · %1$s</string>

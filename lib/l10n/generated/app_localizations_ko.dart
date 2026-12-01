@@ -371,7 +371,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get status_reconnecting => '다시 연결 중…';
 
   @override
-  String get status_reconnectingDetail => '연결이 중단되었습니다. VPN이 다시 연결을 시도하고 있습니다.';
+  String get status_reconnectingDetail =>
+      '연결이 중단되었습니다. VPN이 다시 연결될 때까지 트래픽이 차단됩니다.';
 
   @override
   String get status_connecting => '연결 중';
@@ -404,6 +405,9 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       '다른 VPN이 활성 상태입니다. “연결 유지 VPN”으로 설정되어 있다면 Android VPN 설정에서 끄세요.';
+
+  @override
+  String get status_unprotectedDetail => 'VPN이 연결되어 있지 않습니다. 트래픽이 보호되지 않습니다.';
 
   @override
   String get status_idle => '연결 해제됨';

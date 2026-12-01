@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">An katse %1$s</string>
     <string name="vpn_tile_setup_required">Ku fara buɗe manhajar</string>
     <string name="vpn_tile_working">Aikin VPN yana gudana…</string>
-    <string name="vpn_notification_reconnecting">Ana sake haɗawa… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Ana sake haɗawa… · %1$s · an toshe zirga-zirga</string>
     <string name="vpn_system_action_required">Ana buƙatar mataki a saitunan Android</string>
+    <string name="vpn_notification_unprotected">%1$s ba a haɗe ba · zirga-zirga ba ta da kariya</string>
     <string name="vpn_tile_reconnecting">Ana sake haɗawa… · %1$s</string>
     <string name="vpn_notification_waiting_network">Ana jiran hanyar sadarwa · %1$s</string>
     <string name="vpn_tile_waiting_network">Ana jiran hanyar sadarwa · %1$s</string>

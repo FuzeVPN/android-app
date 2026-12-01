@@ -385,7 +385,7 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'An katse haɗin. VPN yana ƙoƙarin sake haɗawa.';
+      'An katse haɗin. Zirga-zirga za ta kasance a toshe har sai VPN ya sake haɗawa.';
 
   @override
   String get status_connecting => 'Ana haɗawa';
@@ -419,6 +419,10 @@ class AppLocalizationsHa extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Wani VPN yana aiki. Idan an saita shi a matsayin VPN mai aiki koyaushe, ku kashe hakan a saitunan VPN na Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN ba ya haɗe: zirga-zirgarku ba ta da kariya.';
 
   @override
   String get status_idle => 'An katse haɗi';

@@ -147,27 +147,13 @@ class VpnForegroundService : Service() {
                     PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE,
                 )
             }
-            val protocolLabel = when (protocol) {
-                VpnProtocol.WIREGUARD -> "WireGuard"
-                VpnProtocol.OPENVPN -> "OpenVPN"
-                null -> "VPN"
-            }
-            val detail = if (actionRequired) localized.getString(R.string.vpn_system_action_required)
-                else if (waitingForNetwork) localized.getString(R.string.vpn_notification_waiting_network, protocolLabel)
-                else when (status) {
-                VpnStatus.CONNECTED -> localized.getString(R.string.vpn_notification_connected, protocolLabel)
-                VpnStatus.CONNECTING, VpnStatus.PREPARING, VpnStatus.AUTHORIZING -> localized.getString(
-                    if (reconnecting) R.string.vpn_notification_reconnecting else R.string.vpn_notification_connecting,
-                    protocolLabel,
-                )
-                VpnStatus.DISCONNECTING -> localized.getString(R.string.vpn_notification_disconnecting, protocolLabel)
-                VpnStatus.ERROR -> localized.getString(R.string.vpn_notification_interrupted, protocolLabel)
-                VpnStatus.IDLE -> localized.getString(R.string.vpn_notification_title)
-            }
+            // The bridge decides what the traffic is (no unconfirmed stop, no lockdown: actionRequired)
+            // and whether a start waits for a network; VpnNotificationText says it.
+            val words = VpnNotificationText.of(protocol, status, reconnecting, actionRequired, waitingForNetwork)
             return Notification.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_fuzevpn_notification)
-                .setContentTitle(localized.getString(R.string.vpn_notification_title))
-                .setContentText(detail)
+                .setContentTitle(words.title(localized))
+                .setContentText(words.text(localized))
                 .setContentIntent(pendingIntent)
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .setOngoing(status != VpnStatus.IDLE && status != VpnStatus.ERROR)

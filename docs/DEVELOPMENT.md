@@ -161,7 +161,12 @@ politiques et la coordination Android sans remplacer Android Keystore ni les
 tunnels sur un appareil réel.
 
 Le `check` de `buildSrc` exécute les politiques de provenance native, d'AAR
-WireGuard et de permissions Android. Le script de gate WireGuard vérifie aussi
+WireGuard et du manifeste Android fusionné. Cette dernière, appliquée par
+chaque build d'application avant l'empaquetage, n'accepte que des listes
+revues, bibliothèques comprises : permissions, composants exportés avec la
+permission exigée de l'appelant (activité de lancement, tuile, récepteur de
+profils `DUMP`, service de révocation Google) et requêtes `<queries>` (apps du
+lanceur, Play Billing). Le script de gate WireGuard vérifie aussi
 les refus release/profile sans option explicite, la séparation des
 dépendances Maven/locales et, avec l'AAR approuvé, que les bibliothèques
 natives fusionnées contiennent `libwg-go.so` mais ni `libwg.so` ni
@@ -196,6 +201,38 @@ produisent des fichiers objets, sans exécuter de binaire Android ni créer de
 connexion VPN. Un succès de compilation couvre ces assertions, pas le moteur
 en fonctionnement sur téléphone.
 
+`tools/test_openvpn_native_boundaries.ps1` (étape `openvpn-boundaries` de la
+validation, Visual Studio C++ Build Tools requis) compile et exécute sous
+Windows les programmes hôtes de l'adaptateur, du JNI et du validateur de
+profils, puis compile les sources natives contre le Core épinglé pour les
+trois ABI. Le programme du validateur applique aussi, avec le Core épinglé et
+sa série amont (`patches/openvpn3`), les directives fixes de l'adaptateur
+(filtre des options poussées, réglages TLS) et vérifie ce que
+`KUParse::remote_cert()` retient de `remote-cert-tls server` et des directives
+`remote-cert-ku`/`remote-cert-eku` (CVE-2026-106017). Un quatrième programme,
+`openvpn_remote_cert_host_test.cpp`, exécute avec OpenSSL les contrôles
+d'usage de clé du Core sur les certificats de test de la série, puis des
+négociations TLS dont le client est configuré par `SSLConfigAPI::load()`. La
+série ne conserve pas la clé de `server-ds.crt` (digitalSignature seul,
+serverAuth seul, comme les nœuds) : le programme émet donc à l'exécution, avec
+la CA de test et une clé P-256 éphémère, un certificat de même forme et
+vérifie qu'il porte exactement ces usages. Ce serveur est accepté avec
+`remote-cert-tls server`, seul ou avec `verify-x509-name <nom> name`, et
+refusé sous un autre nom ou avec `remote-cert-ku a0 88` (la règle d'avant
+96feb82c) ; un serveur sans extension d'usage de clé ou sans serverAuth est
+refusé. Les archives
+OpenSSL Android ne s'exécutent pas sous Windows : ce programme se lie aux DLL
+OpenSSL 3 64 bits de Git pour Windows (`mingw64/bin`, ou `-OpenSslHostBin`),
+par des bibliothèques d'import générées depuis leurs exports, avec les
+en-têtes OpenSSL 3.5.9 épinglés configurés pour Windows 64 bits ; la version
+de la DLL est affichée. Ces programmes signalent un
+contrôle en échec par le code de sortie 1, avec ou sans `NDEBUG`. Une étape
+dont le code de sortie n'est pas exactement 0 fait échouer le script, y
+compris un plantage ou un `abort()`, dont le code est négatif sous Windows.
+Les trois scripts OpenVPN appellent `clang++.exe` du NDK avec `--target`
+plutôt que les enveloppes `<cible>-clang++.cmd`, qui rendent 0 après un code
+de sortie négatif.
+
 ## Construire les APK
 
 ```powershell
@@ -209,23 +246,51 @@ choisir explicitement le nom et le numéro de version, avec `--build-name` et
 `versionCode` différents du numéro de base : vérifier les métadonnées de chaque
 APK au lieu de déduire sa version de son nom de fichier.
 
-Les APK joints aux GitHub Releases sont compilés une ABI à la fois, sans
-`--split-per-abi`, pour garder le `versionCode` de `pubspec.yaml` :
+Les APK joints aux GitHub Releases sont produits par le mode APK de
+`tools/release_aab_safe.py`, avec les gardes du bundle Play décrites dans
+[RELEASE_EVIDENCE.md](RELEASE_EVIDENCE.md) : commit épinglé, source propre,
+validation locale complète, signature vérifiée et sources liées au commit.
+Chaque ABI est compilée séparément, sans `--split-per-abi`, pour garder le
+`versionCode` de `pubspec.yaml` :
 
 ```powershell
-flutter build apk --release --no-pub --target-platform android-arm64 --android-project-arg=fuzevpn.usePatchedWireGuardAar=true
+$release = @('--kit', '<kit privé>', '--run-name', '<campagne>', '--expected-commit', '<commit complet>', '--powershell', '<pwsh.exe>')
+python tools/release_aab_safe.py apk-build @release
+python tools/release_aab_safe.py validate @release
+python tools/release_aab_safe.py apk-sign @release
+python tools/release_aab_safe.py apk-export @release
+python tools/release_aab_safe.py apk-finalize @release
 ```
 
-Répéter avec `android-arm` et `android-x64`, en copiant
-`build/app/outputs/flutter-apk/app-release.apk` après chaque compilation.
-Cet APK n'est pas signé : signer chaque copie avec le magasin de clés de
-diffusion, conservé hors du dépôt (`apksigner sign`, schémas v2 et v3 ;
-v1 inutile avec minSdk 26), sous le nom `FuzeVPN-<version>-<abi>.apk`.
-Vérifier ensuite `apksigner verify --print-certs` (empreinte du
-[guide des APK](APK.fr.md)) et `aapt2 dump badging` (`versionCode` de
-`pubspec.yaml`, `native-code` de l'ABI). Produire enfin l'archive de sources
-avec `python tools/package_android_sources.py --apk <chaque APK>` et le
-fichier `SHA256SUMS.txt` des fichiers joints à la release.
+La campagne part d'un arbre sans sorties de compilation antérieures : l'outil
+refuse de compiler tant que `build/`, `android/build/`, `android/app/build/`,
+`android/app/.cxx/`, `android/buildSrc/build/` ou `.dart_tool/flutter_build/`
+existe. Les supprimer avant `apk-build` (ou `build` pour l'AAB), en gardant le
+reste de `.dart_tool/` et son cache pub isolé.
+
+`apk-build` lance `flutter build apk --release --no-pub --target-platform
+<cible> --android-project-arg=fuzevpn.usePatchedWireGuardAar=true` pour
+`android-arm64`, `android-arm` puis `android-x64`, recontrôle la source après
+chaque compilation et garde dans le rapport privé chaque APK non signé et son
+mapping R8. `apk-sign` fait signer chaque APK par le signataire du kit
+(`--kind apk`, schémas v2 et v3 ; v1 inutile avec minSdk 26 ; v4 désactivé),
+qui n'écrit dans la livraison que l'APK signé : un `.idsig` ou tout autre
+fichier y arrête `apk-sign` juste après la signature (contrat dans
+[RELEASE_EVIDENCE.md](RELEASE_EVIDENCE.md#apk-github-par-abi)). Il vérifie ensuite
+lui-même, avec les Build Tools 36.0.0 : `apksigner verify --print-certs` (un
+seul signataire, v2 et v3, empreinte publiée par le [guide des APK](APK.fr.md)),
+l'alignement de 16 Kio (`zipalign -c -P 16`), `aapt2 dump badging`
+(`com.fuzevpn`, `versionCode` et `versionName` de `pubspec.yaml`, `native-code`
+de la seule ABI, ni `application-debuggable` ni `testOnly`), les bibliothèques
+natives (exactement `libapp.so`, `libc++_shared.so`, `libflutter.so`,
+`libfuzevpn_openvpn.so` et `libwg-go.so` sous `lib/<abi>/`, donc ni `libwg.so`
+ni `libwg-quick.so`) et l'identité de chaque entrée de l'APK non signé.
+`apk-export` produit l'archive de sources du commit (`--commit`, `--apk` pour
+chaque APK) et `SHA256SUMS.txt`. La livraison contient alors exactement
+`FuzeVPN-<version>-<abi>.apk` pour les trois ABI,
+`FuzeVPN-<version>-sources.tar.gz` et `SHA256SUMS.txt`. `apk-finalize` vérifie
+le tag public, puis rapproche reçus, empreintes, mappings et validation avant
+d'écrire un reçu local ; l'outil ne publie rien.
 
 Les APK GitHub sont signés avec la clé d'envoi Google Play. Toutes leurs mises
 à jour doivent garder cette clé : une réinitialisation de la clé d'envoi auprès
@@ -474,6 +539,7 @@ Compléter cette matrice avec les scénarios suivants :
 | Arrière-plan | Vérifier le tunnel et sa notification après verrouillage et fermeture de l'interface. |
 | Réglages rapides | Reconnecter et arrêter le dernier profil validé pour chaque protocole, sans appel API de préparation (hors renouvellement d'un certificat OpenVPN à échéance). |
 | VPN permanent / blocage sans VPN | Vérifier les options système, l'absence de fuite hors tunnel et la reprise après redémarrage et déverrouillage. |
+| Coupure réseau OpenVPN | Sans « Bloquer les connexions sans VPN » : mode avion plus d'une minute pendant un tunnel OpenVPN, puis un réseau qui bloque le serveur. Vérifier qu'aucun paquet ne sort hors du tunnel pendant l'attente, l'état et la notification « trafic bloqué », la reconnexion au retour d'un réseau utile, et que « Se déconnecter » rend l'accès réseau aussitôt. Redémarrer avec le VPN permanent sans réseau : la reprise attend (état et notification « trafic non protégé », ou non, sous blocage par Android), puis se fait au retour du réseau. |
 | Révocation et session | Vérifier arrêt, effacement limité à l'identité concernée, perte de session et changement de compte. |
 | Renouvellement OpenVPN | Utiliser un certificat à J-7 ou expiré ; vérifier `/renew`, reprise du même CSR et conservation de l'identité active en cas d'échec API. |
 | Renouvellement OpenVPN sans l'application | Avec ce même certificat, sans ouvrir l'application : changer de réseau pendant le tunnel, cliquer la tuile, puis redémarrer avec le VPN permanent et « Bloquer les connexions sans VPN ». Vérifier que la requête `/renew` part hors du tunnel, que le tunnel revient avec le nouveau certificat et que la reprise suivante n'appelle plus l'API. Rejouer avec l'API injoignable : arrêt sur `openvpn_renewal_required`, puis renouvellement par « Se connecter » avec le même CSR. Build debug : `--dart-define=FUZEVPN_API_BASE_URL=https://…` vaut aussi pour cette requête native. |
@@ -598,7 +664,7 @@ la version testée sur le poste est v24.16.0. Aucune version antérieure minimal
 n'est qualifiée ici. Go (1.23.1 minimum, 1.26.3 testée) est requis pour le test
 hors ligne de wireguard-go ; `FUZEVPN_GO` peut désigner `go.exe`, sinon le premier
 `go` du `PATH` est utilisé. Les tests natifs hôtes exigent aussi Visual Studio C++ Build Tools,
-repéré par `vswhere`. Le wrapper et les versions AGP/Kotlin restent ceux verrouillés dans
+repéré par `vswhere`, et les DLL OpenSSL 3 64 bits de Git pour Windows. Le wrapper et les versions AGP/Kotlin restent ceux verrouillés dans
 le dépôt. Le script n'installe ni ne modifie ces SDK, ni Node.js, ni Go.
 
 Python 3.10 suffit aussi pour relire les reçus : les horodatages écrits par
@@ -688,12 +754,33 @@ avec des frontières Android simulées. `bridge-host`
 `AndroidVpnBridge.kt` et les sources de production qu'il appelle, avec des
 doublures Android, Flutter, stockage et moteurs (`stubs/`, `fakes/`), puis
 exécute `AndroidVpnBridgeHostTest` ; ses reçus `execution.json` et
-`result.log` ont le format de command-epoch. Ces suites ne sont pas
+`result.log` ont le format de command-epoch. Chaque test commence une fois
+terminé ce que le démarrage du processus du pont a lancé (lecture des
+déconnexions dues, libération d'une fiche d'hôte orpheline), et le double
+d'OpenVPN rend chaque changement de réseau visible au regard du pont et à son
+rappel en une étape : les deux courses relevées le 27 novembre 2026 (lecture
+des déconnexions dues retardée, signal réseau reçu après le regard) ne peuvent
+plus changer un verdict. Chaque test se termine comme son processus : le
+travail annulé du pont, puis ses services de tuile et la lecture d'état que
+l'un d'eux menait encore, finissent avant que le pont retenu soit effacé. Une
+exception non rattrapée sur un fil de la suite fait échouer le test en cours,
+ou le suivant si elle survient entre deux tests. Les tests de reprise OpenVPN
+qui changent le réseau pendant une pause attendent que la reprise y soit
+entrée, au lieu de dormir
+300 ms, et ceux qui relisent entre l'arrêt non confirmé d'une reprise, ou
+l'échec d'un redémarrage qui a libéré la copie de l'interface, et la fin de la
+reprise attendent qu'une opération soit en file sur le verrou du tunnel (permis
+du mutex de `kotlinx.coroutines`). La suite reste bornée par des délais (attentes de 3 à 20 s, portes de
+20 s) et garde des fenêtres d'observation de durée fixe : une machine très
+chargée peut encore faire dépasser un délai. Elle a été vérifiée seule, et
+avec deux autres suites lancées en même temps ; le runner la lance seule, et
+rien d'autre ne doit charger la machine pendant ce temps. Ces suites ne sont pas
 découvertes par les tests JVM Gradle ; leurs reçus restent séparés et
 obligatoires. L'agrégateur exige au moins les cas exécutés le 30 octobre 2026
 (`HOST_JUNIT_MINIMUMS` de `tools/validation_support.py`) : 44 tests JUnit et
-20 scénarios JavaScript pour `turnstile-bridge`, 27 tests pour
-`command-epochs` et 147 pour `bridge-host` (24 novembre 2026). Chaque plancher
+20 scénarios JavaScript pour `turnstile-bridge`, 28 tests pour
+`command-epochs` et 352 pour `bridge-host` (28 novembre 2026, campagne VM des
+correctifs D1 et D2 et relecture d'E1-E3). Chaque plancher
 JUnit est égal au
 nombre de `@Test` des sources de sa suite (contrôlé par `tools/tests`) : un
 cas ajouté doit relever le plancher dans le même changement. Aucun de ces
@@ -705,7 +792,12 @@ présent, `libwg.so` et `libwg-quick.so` absents.
 
 `summary.json` rapporte les nombres réellement exécutés. L'agrégateur refuse
 une suite vide, un résultat JUnit ancien, un test ignoré, une erreur lint et
-un sous-ensemble de polices incomplet. Les sept cas de polices répètent des
+un sous-ensemble de polices incomplet. Il exige au moins 4 003 tests Flutter,
+538 JVM et 238 Python (`SUITE_MINIMUMS` de `tools/validation_support.py`), les
+cas exécutés par la validation complète de 1.0.0+80000 : une suite réduite à
+un fichier ou à quelques tests ne passe pas. Les planchers JVM et Python ne
+dépassent pas le nombre de cas de leurs sources (contrôlé par `tools/tests`).
+Les sept cas de polices répètent des
 scénarios déjà présents dans la suite standard ; ils ne s'ajoutent pas au
 nombre de scénarios indépendants. Le résultat conserve explicitement
 `instrumentation: not executed`. Il ne qualifie aucun appareil, achat,

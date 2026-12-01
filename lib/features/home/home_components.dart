@@ -45,18 +45,31 @@ class _StatusPresentation {
     required this.label,
     required this.detail,
     required this.icon,
+    this.protectionGuide = false,
   });
 
   final String label;
   final String detail;
   final IconData icon;
+
+  /// Traffic may leave outside the VPN: the status links to Android's protection guide.
+  final bool protectionGuide;
 }
 
 /// The label and detail keys of a connecting tunnel: waiting for a network,
-/// reconnecting, or connecting for the first time.
+/// reconnecting (its retained interface holds traffic back), restoring (no
+/// interface yet: the traffic is not protected unless Android blocks it), or
+/// connecting for the first time.
 ({String label, String detail}) _connectingStatusKeys(VpnRuntimeState state) =>
     state.isWaitingForNetwork
     ? (label: 'status.waitingNetwork', detail: 'status.waitingNetworkDetail')
+    : state.isReconnecting && state.messageCode == 'system_vpn_restoring'
+    ? (
+        label: 'status.reconnecting',
+        detail: state.systemProtection.lockdown == true
+            ? 'status.connectingDetail'
+            : 'status.unprotectedDetail',
+      )
     : state.isReconnecting
     ? (label: 'status.reconnecting', detail: 'status.reconnectingDetail')
     : (label: 'status.connecting', detail: 'status.connectingDetail');
@@ -81,6 +94,8 @@ _StatusPresentation _statusPresentation(
       label: context.copy(_connectingStatusKeys(state).label),
       detail: context.copy(_connectingStatusKeys(state).detail),
       icon: Icons.sync,
+      protectionGuide:
+          _connectingStatusKeys(state).detail == 'status.unprotectedDetail',
     ),
     VpnRuntimePhase.connected => _StatusPresentation(
       label: context.copy('status.connected'),
@@ -94,8 +109,9 @@ _StatusPresentation _statusPresentation(
     ),
     VpnRuntimePhase.error => _StatusPresentation(
       label: context.copy('status.error'),
-      detail: context.copy(_errorDetailKey(state.messageCode)),
+      detail: context.copy(_errorDetailKey(state)),
       icon: Icons.error_outline,
+      protectionGuide: _errorDetailKey(state) == 'status.unprotectedDetail',
     ),
     VpnRuntimePhase.idle => _StatusPresentation(
       label: context.copy('status.idle'),
@@ -108,10 +124,22 @@ _StatusPresentation _statusPresentation(
 /// Two stops whose cause Android gives: another VPN took the place (or the VPN
 /// was stopped in Android's settings), and another app's VPN kept Android from
 /// granting the permission. The general detail would hide them (20/11/2026).
-String _errorDetailKey(String? code) => switch (code) {
+/// Any other error says the traffic is not protected only when it is known to
+/// have left no tunnel ([VpnRuntimeState.noTunnelLeft]) and Android does not
+/// block traffic outside the VPN. An unconfirmed stop (native, or the app's
+/// own), a refused stop, or a failure before the previous tunnel's stop may
+/// leave it running: the general detail claims nothing.
+String _errorDetailKey(VpnRuntimeState state) => switch (state.messageCode) {
   'tun_permission_revoked' => 'status.vpnRevokedDetail',
   'vpn_permission_other_vpn' => 'status.otherVpnDetail',
-  _ => 'status.errorDetail',
+  'wireguard_stop_timeout' ||
+  'openvpn_stop_timeout' ||
+  'tunnel_stop_timeout' ||
+  'tunnel_stop_failed' ||
+  'flutter_disconnect_unexpected' => 'status.errorDetail',
+  _ when !state.noTunnelLeft => 'status.errorDetail',
+  _ when state.systemProtection.lockdown == true => 'status.errorDetail',
+  _ => 'status.unprotectedDetail',
 };
 
 String _protocolLabel(VpnProtocol protocol) =>

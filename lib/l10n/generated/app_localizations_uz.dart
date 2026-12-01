@@ -384,7 +384,7 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Ulanish uzildi. VPN qayta ulanishga urinmoqda.';
+      'Ulanish uzildi. VPN qayta ulanmaguncha trafik bloklangan holda qoladi.';
 
   @override
   String get status_connecting => 'Ulanmoqda';
@@ -418,6 +418,10 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Boshqa VPN faol. Agar u Doimiy VPN sifatida sozlangan boʻlsa, buni Android VPN sozlamalarida oʻchiring.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN ulanmagan: trafikingiz himoyalanmagan.';
 
   @override
   String get status_idle => 'Uzilgan';

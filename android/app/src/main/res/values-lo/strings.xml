@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s ຖືກຂັດຂວາງ</string>
     <string name="vpn_tile_setup_required">ເປີດແອັບກ່ອນ</string>
     <string name="vpn_tile_working">ກຳລັງດຳເນີນການ VPN…</string>
-    <string name="vpn_notification_reconnecting">ກຳລັງເຊື່ອມຕໍ່ໃໝ່… · %1$s</string>
+    <string name="vpn_notification_reconnecting">ກຳລັງເຊື່ອມຕໍ່ໃໝ່… · %1$s · ບລັອກທຣາຟິກຢູ່</string>
     <string name="vpn_system_action_required">ຕ້ອງດຳເນີນການໃນການຕັ້ງຄ່າ Android</string>
+    <string name="vpn_notification_unprotected">%1$s ບໍ່ໄດ້ເຊື່ອມຕໍ່ · ທຣາຟິກບໍ່ໄດ້ຮັບການປົກປ້ອງ</string>
     <string name="vpn_tile_reconnecting">ກຳລັງເຊື່ອມຕໍ່ໃໝ່… · %1$s</string>
     <string name="vpn_notification_waiting_network">ກຳລັງລໍຖ້າເຄືອຂ່າຍ · %1$s</string>
     <string name="vpn_tile_waiting_network">ກຳລັງລໍຖ້າເຄືອຂ່າຍ · %1$s</string>

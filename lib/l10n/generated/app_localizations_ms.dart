@@ -384,7 +384,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Sambungan terganggu. VPN sedang cuba menyambung semula.';
+      'Sambungan terganggu. Trafik kekal disekat sehingga VPN bersambung semula.';
 
   @override
   String get status_connecting => 'Menyambung';
@@ -418,6 +418,10 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'VPN lain sedang aktif. Jika ia ditetapkan sebagai VPN sentiasa hidup, matikan tetapan itu dalam tetapan VPN Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN tidak bersambung: trafik anda tidak dilindungi.';
 
   @override
   String get status_idle => 'Diputuskan';

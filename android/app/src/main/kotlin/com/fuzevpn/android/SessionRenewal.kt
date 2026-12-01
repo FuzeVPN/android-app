@@ -1,5 +1,6 @@
 package com.fuzevpn.android
 
+import android.os.SystemClock
 import java.nio.ByteBuffer
 import java.nio.charset.CodingErrorAction
 import java.nio.charset.StandardCharsets
@@ -13,9 +14,11 @@ import java.time.format.DateTimeFormatter
 import java.time.temporal.ChronoUnit
 import java.util.Base64
 import java.util.Locale
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.sync.Mutex
 import kotlinx.coroutines.sync.withLock
+import org.json.JSONArray
 import org.json.JSONObject
 
 /** Kind of an account session, as the channel names it. */
@@ -140,6 +143,38 @@ internal data class PendingRenewal(val route: String, val presentedToken: String
     }
 }
 
+/**
+ * A logout the server has not answered yet: the token it presents, and whether that token is a
+ * renewal grant or an access ([grant], only ever logged). Written before the session is erased.
+ */
+internal class PendingLogout(val token: String, val grant: String) {
+    override fun equals(other: Any?): Boolean = other is PendingLogout && other.token == token && other.grant == grant
+    override fun hashCode(): Int = token.hashCode()
+    /** Never the token. */
+    override fun toString(): String = "PendingLogout($grant)"
+
+    companion object {
+        const val REFRESH = "refresh"
+        const val ACCESS = "access"
+
+        fun encode(entries: List<PendingLogout>): String = JSONArray().apply {
+            for (entry in entries) put(JSONObject().put("token", entry.token).put("grant", entry.grant))
+        }.toString()
+
+        fun decode(raw: String): List<PendingLogout>? = runCatching {
+            val array = JSONArray(raw)
+            List(array.length()) { index ->
+                val json = array.get(index) as JSONObject
+                require(json.fieldNames() == setOf("token", "grant"))
+                val token = json.get("token") as String
+                val grant = json.get("grant") as String
+                require(SessionRenewalContract.isStoredToken(token) && (grant == REFRESH || grant == ACCESS))
+                PendingLogout(token, grant)
+            }
+        }.getOrNull()
+    }
+}
+
 /** A returned pair, with the lifetimes the server stated for it (see [SessionRenewalContract.pair]). */
 internal class RenewedPair(
     val access: AccessGrant,
@@ -205,14 +240,17 @@ internal object SessionRenewalContract {
         timeoutMillis = ROTATION_TIMEOUT_MS,
     )
 
-    /** Without a body and without a browser-context header, as the contract asks. */
-    fun logout(baseUrl: String, refreshToken: String): Request = Request(
+    /**
+     * Without a body and without a browser-context header, as the contract asks. [token] is a
+     * renewal grant of any generation, or an access (even expired): each ends the whole session.
+     */
+    fun logout(baseUrl: String, token: String): Request = Request(
         route = "logout",
         url = "${baseUrl}v1/auth/logout",
         headers = mapOf(
             "accept" to "application/json",
             "cache-control" to "no-store",
-            "authorization" to "Bearer $refreshToken",
+            "authorization" to "Bearer $token",
         ),
         body = ByteArray(0),
         timeoutMillis = LOGOUT_TIMEOUT_MS,
@@ -278,16 +316,22 @@ internal object SessionRenewalContract {
  * Lock order: R (this class's [mutex]) before T (the bridge's tunnel mutex). An upgrade or a
  * refresh requested by Flutter waits for R, then takes T only around storage reads and writes
  * ([SessionRenewalHost.locked]), never across the HTTP exchange. A path that already holds T only
- * tries R ([accessHoldingTunnel]), and a logout never takes it: no wait can close a cycle.
+ * tries R ([accessHoldingTunnel], [accessAfterRefusal]), and a logout never takes it: no wait can
+ * close a cycle.
  *
  * A request is written to the pending slot before it leaves, and sent again identically (same
  * credential, same request id) after a timeout, a lost answer, a server-side refusal to retry or
  * a process restart, until it is answered. The new pair and the removal of that request are
  * committed together. Only fixed texts, routes and HTTP statuses reach [log].
  *
+ * A logout is written to [logoutSlot] before Dart erases the session, then sent in [background]
+ * until the server answers: again after a backoff while this process lives, and by the next
+ * process ([resumeLogouts]). It takes neither R nor T.
+ *
  * Expiry decisions do not trust the device clock more than needed: after a rotation, this process
  * keeps the lifetimes the server stated and the monotonic instant they were received, and judges
- * that pair by them. Only a pair this process did not receive is judged on the wall clock.
+ * that pair by them. Only a pair this process did not receive is judged on the wall clock. The
+ * monotonic clock counts deep sleep (elapsedRealtime), as the server's clock does.
  */
 internal class SessionRenewal(
     private val transport: SessionRenewalTransport,
@@ -296,21 +340,38 @@ internal class SessionRenewal(
     private val read: (SecureStorageSlot) -> String?,
     private val write: (SecureStorageSlot, String) -> Unit,
     private val delete: (SecureStorageSlot) -> Unit,
-    /** Runs a logout after its channel call has answered; it must run even if never resumed. */
+    /** Runs the logout sender outside any channel call; a session end never stops it. */
     private val background: (suspend () -> Unit) -> Unit,
     private val log: (String) -> Unit,
     private val now: () -> Instant = { Instant.now() },
     private val random: SecureRandom = SecureRandom(),
     private val pause: suspend (Long) -> Unit = { delay(it) },
-    private val monotonicNanos: () -> Long = System::nanoTime,
+    private val monotonicNanos: () -> Long = SystemClock::elapsedRealtimeNanos,
+    /** Logouts not answered yet, outside the session slots that the end erases. */
+    private val logoutSlot: SecureStorageSlot = SecureStorageKeyPolicy.sessionLogoutPending(),
+    /** A logout leaves through a physical network: a tunnel of this app may stop under it. */
+    private val logoutPhysical: () -> Boolean = { true },
 ) {
     private val mutex = Mutex()
     /** Per account, under [mutex]: no request leaves before [RetryGate.notBefore] after a server-side refusal. */
     private val gates = HashMap<String, RetryGate>()
     /** Per account, the last pair this process received, with its deadlines on [monotonicNanos]. */
     private val clocks = HashMap<String, RotationClock>()
+    /** Guards [logoutSlot]'s read-modify-write and the sender state below; never held across a request. */
+    private val logoutLock = Any()
+    /** Under [logoutLock]: logouts storage could not take, sent while this process lives. */
+    private val unsavedLogouts = ArrayList<PendingLogout>()
+    /** Under [logoutLock]: tokens answered but still in [logoutSlot] (removal failed); never sent again here. */
+    private val answeredLogouts = HashSet<String>()
+    /** Under [logoutLock]: the current sender; one superseded while it waits ends at its wake. */
+    private var logoutSender = 0L
+    private var logoutSending = false
+    private var logoutWaiting = false
+    /** Under [logoutLock]: a logout was queued since the current round read the queue. */
+    private var logoutDue = false
 
-    private class RetryGate(val notBefore: Instant, val failures: Int)
+    /** [notBefore] is on [monotonicNanos]. */
+    private class RetryGate(val notBefore: Long, val failures: Int)
 
     private class RotationClock(val accessToken: String, val refreshToken: String, val accessDeadline: Long,
         val refreshDeadline: Long)
@@ -344,9 +405,13 @@ internal class SessionRenewal(
     /**
      * Resumes a pending request first; renews a converted session whose access expires within the
      * margin, or whatever its expiry when [force] (Dart received a 401: the server's dates prevail).
+     * A forced call names the access the server refused ([refusedAccess]): when the session already
+     * holds another one, a rotation since that request answers it and none is sent (a rotation
+     * retires the previous access at once, so a second one would refuse the first one's retry).
      */
-    suspend fun ensureFresh(accountId: String, host: SessionRenewalHost, force: Boolean = false): SessionAccess =
-        mutex.withLock { renew(accountId, host, Intent.FRESH, CHANNEL_ATTEMPTS, force) }
+    suspend fun ensureFresh(accountId: String, host: SessionRenewalHost, force: Boolean = false,
+        refusedAccess: String? = null): SessionAccess =
+        mutex.withLock { renew(accountId, host, Intent.FRESH, CHANNEL_ATTEMPTS, force, refusedAccess) }
 
     /**
      * Under the tunnel mutex ([host] runs its blocks in place): the access payload to present to an
@@ -370,37 +435,265 @@ internal class SessionRenewal(
     }
 
     /**
-     * Never waits for R: a rotation in progress may hold it longer than Dart waits before it erases
-     * the session. The stored refresh token is sent to the logout route after this call has answered.
-     * During a rotation it may be the previous generation, which the server also revokes.
+     * Under the tunnel mutex, after an API route refused [refusedAccess] (401), the payload
+     * [accessHoldingTunnel] gave: a rotation retires the previous access at once, so one in flight
+     * elsewhere, or sent and left unanswered, may explain it. Returns the access to present once
+     * more: the stored one once another replaced [refusedAccess], or the pair of the pending request
+     * resumed identically (never a new one: a second request id for one grant ends the session).
+     * Null: nothing explains the refusal (no request pending, the stored access is the one
+     * refused). Never waits for R: while another renewal holds it (a rotation may be in flight),
+     * and when the resumed request stays unanswered, throws UNAVAILABLE.
      */
-    suspend fun logout(accountId: String, host: SessionRenewalHost): SessionKind {
-        val raw = host.locked { read(slots(accountId).refresh) } ?: return SessionKind.CLASSIC
-        val refresh = RefreshGrant.decode(raw) ?: run {
-            // Unusable: the access logout Dart keeps for a classic session is the only one left.
-            log("Session renewal: unreadable renewal grant, classic logout")
-            return SessionKind.CLASSIC
+    suspend fun accessAfterRefusal(accountId: String, host: SessionRenewalHost, refusedAccess: String): String? {
+        if (!mutex.tryLock()) {
+            log("Session renewal: busy elsewhere after a refusal, tried again later")
+            throw SessionRenewalException(SessionRenewalException.UNAVAILABLE)
         }
-        val request = SessionRenewalContract.logout(baseUrl, refresh.token)
-        val physical = host.physical
-        background {
-            try {
-                log("Session renewal: logout answered ${transport.send(request, physical) { true }.status}")
+        try {
+            val slots = slots(accountId)
+            val refused = AccessGrant.decode(refusedAccess)?.token
+            val (stored, pending) = host.locked {
+                host.checkCurrent()
+                val raw = read(slots.access) ?: throw VpnNativeException(CANCELLED)
+                raw to pendingFor(slots, raw)
+            }
+            if (AccessGrant.decode(stored)?.token != refused) {
+                log("Session renewal: refused access already replaced")
+                return stored
+            }
+            if (!pending) return null
+            log("Session renewal: refused access, resuming the pending request")
+            return renew(accountId, host, Intent.FRESH, attempts = 1).payload
+                .takeIf { AccessGrant.decode(it)?.token != refused }
+        } finally {
+            mutex.unlock()
+        }
+    }
+
+    /** Under T: a request is pending for the credential the session of [accessRaw] still holds. */
+    private fun pendingFor(slots: SessionRenewalSlots, accessRaw: String): Boolean {
+        val pending = read(slots.pending)?.let(PendingRenewal::decode) ?: return false
+        val access = AccessGrant.decode(accessRaw) ?: return false
+        return pending.matches(access, read(slots.refresh)?.let { RefreshGrant.decode(it) ?: return false })
+    }
+
+    /**
+     * Writes the logout of [accountId]'s session (null: no active account) before Dart erases it, then
+     * starts sending it. It presents the stored renewal grant of a converted session, of whichever
+     * generation is stored now; otherwise the access Dart holds ([accessToken]) and the stored one if
+     * it differs, plus the last grant this process received when a stored one cannot be read.
+     * Takes neither R nor T: a rotation or a connection in progress may hold them longer
+     * than Dart waits before it erases the session, and the server revokes any generation.
+     * True: written, and sent until the server answers, also by a later process. False: nothing
+     * durable (no token, storage unavailable); the caller keeps its own access-token logout.
+     */
+    fun logout(accountId: String?, accessToken: String?): Boolean {
+        val entries = logoutEntries(accountId, accessToken)
+        if (entries.isEmpty()) return false
+        val queued = queueLogouts(entries)
+        startLogouts()
+        return queued
+    }
+
+    /** At process start: sends the logouts an earlier process wrote and the server never answered. */
+    fun resumeLogouts() = startLogouts()
+
+    private fun logoutEntries(accountId: String?, accessToken: String?): List<PendingLogout> {
+        val accountSlots = accountId?.let(slots)
+        // Stored but unreadable (failed read, lost key, malformed): the grant may still be live.
+        var grantLost = false
+        if (accountSlots != null) {
+            val raw = try {
+                read(accountSlots.refresh)
             } catch (_: Exception) {
-                log("Session renewal: logout not answered")
+                ""
+            }
+            if (raw != null) {
+                RefreshGrant.decode(raw)?.let { return listOf(PendingLogout(it.token, PendingLogout.REFRESH)) }
+                grantLost = true
             }
         }
-        return SessionKind.RENEWABLE
+        // A logout with the current or previous access ends the renewal grant too. Native rotations
+        // Dart never adopted can leave its access older: the last grant this process received is
+        // then presented as well.
+        val received = accountId?.takeIf { grantLost }?.let { clock(it)?.refreshToken }
+        if (grantLost) log("Session renewal: unreadable renewal grant, logout with every token known")
+        val stored = accountSlots?.let { readForLogout(it.access) }?.let(AccessGrant::decode)?.token
+        val accesses = listOfNotNull(accessToken?.takeIf(SessionRenewalContract::isStoredToken), stored).distinct()
+        return listOfNotNull(received?.let { PendingLogout(it, PendingLogout.REFRESH) }) +
+            accesses.map { PendingLogout(it, PendingLogout.ACCESS) }
+    }
+
+    private fun readForLogout(slot: SecureStorageSlot): String? = try {
+        read(slot)
+    } catch (_: Exception) {
+        log("Session renewal: session unreadable for the logout")
+        null
+    }
+
+    /** With those already owed, at most [MAX_PENDING_LOGOUTS] (the oldest go first). False: not written. */
+    private fun queueLogouts(entries: List<PendingLogout>): Boolean = synchronized(logoutLock) {
+        val stored = storedLogouts()
+        if (stored != null) {
+            val owed = boundedLogouts(stored + unsavedLogouts + entries)
+            try {
+                write(logoutSlot, PendingLogout.encode(owed))
+                unsavedLogouts.clear()
+                // Rewritten without them.
+                answeredLogouts.clear()
+                return@synchronized true
+            } catch (_: Exception) {
+                log("Session renewal: logout not written, sent while the process lives")
+            }
+        }
+        val unsaved = boundedLogouts(unsavedLogouts + entries)
+        unsavedLogouts.clear()
+        unsavedLogouts += unsaved
+        false
+    }
+
+    /** Under [logoutLock]. */
+    private fun boundedLogouts(entries: List<PendingLogout>): List<PendingLogout> {
+        val distinct = entries.distinctBy { it.token }.filter { it.token !in answeredLogouts }
+        if (distinct.size > MAX_PENDING_LOGOUTS) log("Session renewal: logout queue full, oldest dropped")
+        return distinct.takeLast(MAX_PENDING_LOGOUTS)
+    }
+
+    /** Under [logoutLock]: the logouts written in storage; null while storage cannot be read. */
+    private fun storedLogouts(): List<PendingLogout>? {
+        val raw = try {
+            read(logoutSlot) ?: return emptyList()
+        } catch (error: SecureStorageException) {
+            // Never decryptable again (key lost, failed authentication): dropped as a malformed record.
+            if (error.code != "secure_storage_corrupt" && !error.keyMissing) {
+                log("Session renewal: logout record unavailable")
+                return null
+            }
+            ""
+        } catch (_: Exception) {
+            log("Session renewal: logout record unavailable")
+            return null
+        }
+        return PendingLogout.decode(raw) ?: emptyList<PendingLogout>().also {
+            // No owed logout can be recovered from it.
+            try {
+                delete(logoutSlot)
+                log("Session renewal: unreadable logout record removed")
+            } catch (_: Exception) {
+                log("Session renewal: unreadable logout record ignored")
+            }
+        }
+    }
+
+    /** Starts a sender, unless one is sending: that one runs another round once its own ends. */
+    private fun startLogouts() {
+        val generation = synchronized(logoutLock) {
+            logoutDue = true
+            if (logoutSending && !logoutWaiting) return
+            logoutSending = true
+            logoutWaiting = false
+            ++logoutSender
+        }
+        background { sendLogouts(generation) }
+    }
+
+    /** Sends each owed logout, then again after a backoff while one stays unanswered. */
+    private suspend fun sendLogouts(generation: Long) {
+        var failures = 0
+        try {
+            while (true) {
+                val owed = synchronized(logoutLock) {
+                    if (generation != logoutSender) return
+                    logoutDue = false
+                    val stored = storedLogouts()
+                    val all = (stored.orEmpty() + unsavedLogouts).distinctBy { it.token }
+                        .filter { it.token !in answeredLogouts }
+                    if (all.isEmpty() && stored != null) {
+                        logoutSending = false
+                        return
+                    }
+                    all
+                }
+                val kept = owed.count { !deliver(it) }
+                val wait = synchronized(logoutLock) {
+                    if (generation != logoutSender) return
+                    when {
+                        // Queued meanwhile: one more round at once.
+                        logoutDue -> 0L
+                        kept == 0 && owed.isNotEmpty() -> 0L.also { failures = 0 }
+                        else -> {
+                            logoutWaiting = true
+                            failures++
+                            minOf(MAX_LOGOUT_BACKOFF_SECONDS, LOGOUT_BACKOFF_SECONDS shl minOf(failures - 1, 6)) * 1_000L
+                        }
+                    }
+                }
+                if (wait > 0) {
+                    pause(wait)
+                    synchronized(logoutLock) {
+                        if (generation != logoutSender) return
+                        logoutWaiting = false
+                    }
+                }
+            }
+        } finally {
+            synchronized(logoutLock) {
+                if (generation == logoutSender) {
+                    logoutSending = false
+                    logoutWaiting = false
+                }
+            }
+        }
+    }
+
+    /**
+     * One send of [entry], bounded by the transport's timeout. True once settled: any 2xx, or a 401,
+     * which only a request without a Bearer header receives (a defect of this client, never repaired
+     * by sending it again). Anything else (no answer, 5xx, a proxy's 502 or 503) keeps it owed.
+     */
+    private suspend fun deliver(entry: PendingLogout): Boolean {
+        val status = try {
+            transport.send(SessionRenewalContract.logout(baseUrl, entry.token), logoutPhysical()) { true }.status
+        } catch (cancelled: CancellationException) {
+            throw cancelled
+        } catch (_: Exception) {
+            null
+        }
+        val settled = status != null && (status in 200..299 || status == 401)
+        when {
+            status == 401 -> log("Session renewal: logout (${entry.grant}) refused with 401, dropped")
+            settled -> log("Session renewal: logout (${entry.grant}) answered $status")
+            else -> log("Session renewal: logout (${entry.grant}) ${status?.let { "answered $it" } ?: "not answered"}, kept")
+        }
+        if (settled) forgetLogout(entry)
+        return settled
+    }
+
+    private fun forgetLogout(entry: PendingLogout) = synchronized(logoutLock) {
+        unsavedLogouts.removeAll { it.token == entry.token }
+        // Never sent again by this process, even while storage still holds it.
+        answeredLogouts += entry.token
+        val stored = storedLogouts() ?: return@synchronized
+        val rest = stored.filter { it.token !in answeredLogouts }
+        try {
+            if (rest.size < stored.size) {
+                if (rest.isEmpty()) delete(logoutSlot) else write(logoutSlot, PendingLogout.encode(rest))
+            }
+            answeredLogouts.clear()
+        } catch (_: Exception) {
+            // Sent again by the next process: the route is idempotent.
+            log("Session renewal: answered logout not removed")
+        }
     }
 
     private suspend fun renew(accountId: String, host: SessionRenewalHost, intent: Intent, attempts: Int,
-        force: Boolean = false): SessionAccess {
+        force: Boolean = false, refusedAccess: String? = null): SessionAccess {
         val slots = slots(accountId)
         var followedUp = false
         var restarted = false
         while (true) {
             val plan = host.locked { host.checkCurrent(); plan(accountId, slots, intent, refreshNow = force || followedUp,
-                serverDecides = force && !followedUp) }
+                serverDecides = force && !followedUp, refusedAccess = refusedAccess) }
             val send = when (plan) {
                 is Plan.Done -> return plan.access
                 is Plan.Send -> plan
@@ -467,9 +760,12 @@ internal class SessionRenewal(
         }
     }
 
-    /** Under T: what to do with the stored session; a new request is written before it is returned. */
+    /**
+     * Under T: what to do with the stored session; a new request is written before it is returned.
+     * A pending request is always resumed first: only its own request id may rotate this grant.
+     */
     private fun plan(accountId: String, slots: SessionRenewalSlots, intent: Intent, refreshNow: Boolean,
-        serverDecides: Boolean): Plan {
+        serverDecides: Boolean, refusedAccess: String? = null): Plan {
         val accessRaw = read(slots.access) ?: throw VpnNativeException(CANCELLED)
         val access = AccessGrant.decode(accessRaw) ?: throw SessionRenewalException(SessionRenewalException.INVALID)
         val refresh = read(slots.refresh)?.let {
@@ -492,9 +788,14 @@ internal class SessionRenewal(
             if (intent != Intent.UPGRADE) return Plan.Done(SessionAccess(SessionKind.CLASSIC, accessRaw))
             return send(slots, PendingRenewal(SessionRenewalContract.UPGRADE, access.token, newRequestId()))
         }
-        if (intent == Intent.UPGRADE && !refreshNow) return Plan.Done(SessionAccess(SessionKind.RENEWABLE, accessRaw))
-        if (!serverDecides) requireRenewable(accountId, refresh)
-        if (!refreshNow && !expiresWithin(accountId, access, SessionRenewalContract.FRESHNESS_MARGIN)) {
+        // Forced for an access this session no longer holds: the rotation that replaced it answers the
+        // 401, and the stored access is judged as without force.
+        val superseded = serverDecides && refusedAccess != null && refusedAccess != access.token
+        if (superseded) log("Session renewal: refused access already replaced, no rotation")
+        val renewNow = refreshNow && !superseded
+        if (intent == Intent.UPGRADE && !renewNow) return Plan.Done(SessionAccess(SessionKind.RENEWABLE, accessRaw))
+        if (!serverDecides || superseded) requireRenewable(accountId, refresh)
+        if (!renewNow && !expiresWithin(accountId, access, SessionRenewalContract.FRESHNESS_MARGIN)) {
             return Plan.Done(SessionAccess(SessionKind.RENEWABLE, accessRaw))
         }
         return send(slots, PendingRenewal(SessionRenewalContract.REFRESH, refresh.token, newRequestId()))
@@ -607,13 +908,13 @@ internal class SessionRenewal(
     private fun backOff(accountId: String, retryAfterSeconds: Long?) {
         val failures = (gates[accountId]?.failures ?: 0) + 1
         val seconds = retryAfterSeconds ?: minOf(MAX_BACKOFF_SECONDS, 1L shl minOf(failures - 1, 6))
-        gates[accountId] = RetryGate(now().plusSeconds(seconds), failures)
+        gates[accountId] = RetryGate(monotonicNanos() + seconds * NANOS_PER_SECOND, failures)
     }
 
     private fun blockedFor(accountId: String): Long? {
         val gate = gates[accountId] ?: return null
-        val millis = Duration.between(now(), gate.notBefore).toMillis()
-        return if (millis <= 0) null else (millis + 999) / 1_000
+        val nanos = gate.notBefore - monotonicNanos()
+        return if (nanos <= 0) null else (nanos + NANOS_PER_SECOND - 1) / NANOS_PER_SECOND
     }
 
     private companion object {
@@ -623,6 +924,12 @@ internal class SessionRenewal(
         /** A channel call waits in place for at most this before its second attempt. */
         const val IN_CALL_WAIT_SECONDS = 3L
         const val MAX_BACKOFF_SECONDS = 60L
+        const val NANOS_PER_SECOND = 1_000_000_000L
+        /** Logouts kept owed at once; each sign-out adds one to three. */
+        const val MAX_PENDING_LOGOUTS = 8
+        /** An unanswered logout is sent again after 5, 10, 20 … 300 s; the route is never rate-limited. */
+        const val LOGOUT_BACKOFF_SECONDS = 5L
+        const val MAX_LOGOUT_BACKOFF_SECONDS = 300L
     }
 }
 

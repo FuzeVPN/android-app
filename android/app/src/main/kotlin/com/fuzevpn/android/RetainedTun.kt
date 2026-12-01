@@ -27,6 +27,9 @@ internal class RetainedTun<T : Closeable, K : Any> {
         runCatching { old?.close() }
     }
 
+    /** A handle is held: its interface stays, and drops traffic, while Core is stopped. */
+    @Synchronized fun isHeld(): Boolean = current != null
+
     /** Why [reuse] would refuse [wanted] from [requester] before looking at the handle; null if it would not. */
     @Synchronized fun refusal(wanted: K, requester: Any): String? = when {
         current == null -> "none retained"

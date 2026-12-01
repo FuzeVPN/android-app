@@ -345,7 +345,19 @@ class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage> {
                                 billing.plans.isEmpty)
                               const _BillingMessage(
                                 messageKey: 'billing.unavailable',
+                              )
+                            // Why Continue stays disabled, unless the guest
+                            // flow already relays it.
+                            else if (!hasAccess &&
+                                billing.hasUnsettledPurchase &&
+                                controller.guestMessageKey !=
+                                    'billing.pending') ...[
+                              const SizedBox(height: 12),
+                              const _BillingMessage(
+                                key: ValueKey('subscription-unsettled'),
+                                messageKey: 'billing.pending',
                               ),
+                            ],
                             if (!billing.isLoadingCatalog &&
                                 !hasAccess &&
                                 billing.plans.isEmpty) ...[
@@ -689,7 +701,9 @@ class _SubscriptionSelectionState extends State<_SubscriptionSelection> {
                 _BillingMessage(
                   messageKey:
                       controller.playCheckoutBlockedMessageKey ??
-                      'billing.comingSoon',
+                      (controller.hasUnsettledPurchase
+                          ? 'billing.pending'
+                          : 'billing.comingSoon'),
                 ),
               ],
               if (controller.messageKey != null) ...<Widget>[

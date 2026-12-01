@@ -384,7 +384,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Muunganisho umekatizwa. VPN inajaribu kuunganisha tena.';
+      'Muunganisho umekatizwa. Trafiki inabaki imezuiwa hadi VPN iunganishe tena.';
 
   @override
   String get status_connecting => 'Inaunganishwa';
@@ -419,6 +419,10 @@ class AppLocalizationsSw extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'VPN nyingine inatumika. Ikiwa imewekwa kama “VPN Iliyowashwa kila mara”, zima mpangilio huo kwenye mipangilio ya VPN ya Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN haijaunganishwa: trafiki yako haijalindwa.';
 
   @override
   String get status_idle => 'Imetenganishwa';

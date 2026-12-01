@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s തടസ്സപ്പെട്ടു</string>
     <string name="vpn_tile_setup_required">ആദ്യം ആപ്പ് തുറക്കുക</string>
     <string name="vpn_tile_working">VPN പ്രവർത്തനം പുരോഗമിക്കുന്നു…</string>
-    <string name="vpn_notification_reconnecting">വീണ്ടും ബന്ധിപ്പിക്കുന്നു… · %1$s</string>
+    <string name="vpn_notification_reconnecting">വീണ്ടും ബന്ധിപ്പിക്കുന്നു… · %1$s · ട്രാഫിക് തടഞ്ഞു</string>
     <string name="vpn_system_action_required">Android ക്രമീകരണങ്ങളിൽ നടപടി ആവശ്യമാണ്</string>
+    <string name="vpn_notification_unprotected">%1$s ബന്ധിപ്പിച്ചിട്ടില്ല · ട്രാഫിക് സംരക്ഷിതമല്ല</string>
     <string name="vpn_tile_reconnecting">വീണ്ടും ബന്ധിപ്പിക്കുന്നു… · %1$s</string>
     <string name="vpn_notification_waiting_network">നെറ്റ്‌വർക്കിനായി കാത്തിരിക്കുന്നു · %1$s</string>
     <string name="vpn_tile_waiting_network">നെറ്റ്‌വർക്കിനായി കാത്തിരിക്കുന്നു · %1$s</string>

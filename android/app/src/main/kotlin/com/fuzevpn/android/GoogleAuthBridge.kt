@@ -42,6 +42,8 @@ internal class GoogleAuthBridge(
         read = { slot -> secureStore.read(slot.scope, slot.key, removeCorrupt = false) },
         update = { values, deleted -> secureStore.updateSlotsAtomically(values, deleted) },
     )
+    // Keystore decryption and commit() stay off the main thread; answers come back on it.
+    private val storageWorker = GooglePendingAuthWorker(GooglePendingAuthWorker.shared) { main.post(it) }
     private var operation: Operation? = null
     private var hostResumed = false
     private var closed = false
@@ -71,20 +73,19 @@ internal class GoogleAuthBridge(
                 }
                 "readPendingAuthentication" -> {
                     GoogleAuthPolicy.noArguments(call.arguments)
-                    result.success(pendingAuthentication.read())
+                    storageWorker.run({ pendingAuthentication.read() }, { result.success(it) }) { result.error(it, it, null) }
                 }
                 "writePendingAuthentication" -> {
                     val values = call.arguments as? Map<*, *> ?: throw GoogleAuthException("invalid_request")
                     if (values.keys != setOf("payload") || values["payload"] !is String) {
                         throw GoogleAuthException("invalid_request")
                     }
-                    pendingAuthentication.write(values["payload"] as String)
-                    result.success(null)
+                    val payload = values["payload"] as String
+                    storageWorker.run({ pendingAuthentication.write(payload) }, { result.success(null) }) { result.error(it, it, null) }
                 }
                 "clearPendingAuthentication" -> {
                     GoogleAuthPolicy.noArguments(call.arguments)
-                    pendingAuthentication.clear()
-                    result.success(null)
+                    storageWorker.run({ pendingAuthentication.clear() }, { result.success(null) }) { result.error(it, it, null) }
                 }
                 else -> result.notImplemented()
             }

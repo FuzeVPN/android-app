@@ -102,11 +102,12 @@ ne permet plus de délivrer une nouvelle session invitée.
 
 Les sessions renouvelables (accès d’une heure, jeton de renouvellement gardé
 par le code natif) ne concernent pas l’invité : une session invitée, ou
-restreinte (`profile_redacted`), n’est jamais convertie, renouvelée ni
-déconnectée par le code natif. Elle garde ce parcours de reprise et la
-déconnexion avec son jeton d’accès. Un invité devenu compte inscrit (`claim`)
-a une session personnelle : elle est convertie au prochain retour au premier
-plan ou au prochain démarrage.
+restreinte (`profile_redacted`), n’est jamais convertie ni renouvelée par le
+code natif. Elle garde ce parcours de reprise. Sa déconnexion, avec son jeton
+d’accès, est écrite puis envoyée par le code natif jusqu’à la réponse du
+serveur, comme celle d’une session personnelle. Un invité devenu compte
+inscrit (`claim`) a une session personnelle : elle est convertie au prochain
+retour au premier plan ou au prochain démarrage.
 
 La restauration vérifie le reçu auprès de Google et récupère l’ancien
 propriétaire invité. La credential proposée est associée à ce propriétaire de

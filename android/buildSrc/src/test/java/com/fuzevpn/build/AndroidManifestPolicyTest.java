@@ -66,6 +66,70 @@ public final class AndroidManifestPolicyTest {
             if (!expected.getMessage().startsWith("ANDROID_APPLICATION_ID_UNREVIEWED:")) throw expected;
             passed++;
         }
+
+        // The components and queries the merged manifest declares, including those of libraries.
+        Files.writeString(manifest, merged(start, "", ""));
+        AndroidManifestPolicy.verify(manifest);
+        AndroidManifestPolicy.verify(manifest, "com.fuzevpn");
+        passed++;
+        String[][] rejected = {
+            {"<activity android:name=\"com.example.Exported\" android:exported=\"true\"/>", "", "ANDROID_EXPORTED_COMPONENT_UNREVIEWED: com.example.Exported"},
+            {"<service android:name=\"com.example.Filtered\"><intent-filter><action android:name=\"x\"/></intent-filter></service>", "", "ANDROID_EXPORTED_COMPONENT_UNREVIEWED: com.example.Filtered"},
+            {"<receiver android:name=\"com.example.Resource\" android:exported=\"@bool/exported\"/>", "", "ANDROID_EXPORTED_COMPONENT_UNREVIEWED: com.example.Resource"},
+            {"<activity-alias android:name=\"com.example.Alias\" android:targetActivity=\"com.fuzevpn.android.MainActivity\" android:exported=\"true\"/>", "", "ANDROID_EXPORTED_COMPONENT_UNREVIEWED: com.example.Alias"},
+            {"<provider android:name=\"com.example.Provider\" android:authorities=\"com.fuzevpn.example\" android:exported=\"true\"/>", "", "ANDROID_EXPORTED_COMPONENT_UNREVIEWED: com.example.Provider"},
+            {"<receiver android:name=\"androidx.profileinstaller.ProfileInstallReceiver\" android:exported=\"true\"/>", "", "ANDROID_EXPORTED_PERMISSION_CHANGED: androidx.profileinstaller.ProfileInstallReceiver"},
+            {"<service android:name=\"com.fuzevpn.android.VpnQuickTileService\" android:exported=\"true\" android:permission=\"android.permission.BIND_VPN_SERVICE\"/>", "", "ANDROID_EXPORTED_PERMISSION_CHANGED: com.fuzevpn.android.VpnQuickTileService"},
+            {"", "<package android:name=\"com.example\"/>", "ANDROID_QUERY_UNREVIEWED: package com.example"},
+            {"", "<provider android:authorities=\"com.example.provider\"/>", "ANDROID_QUERY_UNREVIEWED: provider com.example.provider"},
+            {"", "<intent><action android:name=\"android.intent.action.VIEW\"/><data android:scheme=\"https\"/></intent>", "ANDROID_QUERY_UNREVIEWED: intent action=android.intent.action.VIEW data=scheme:https"},
+            {"", "<intent><action android:name=\"android.intent.action.MAIN\"/><category android:name=\"android.intent.category.HOME\"/></intent>", "ANDROID_QUERY_UNREVIEWED: intent action=android.intent.action.MAIN category=android.intent.category.HOME"},
+            {"", "<unknown/>", "ANDROID_QUERY_UNREVIEWED: <unknown>"},
+        };
+        for (String[] variant : rejected) {
+            Files.writeString(manifest, merged(start, variant[0], variant[1]));
+            try {
+                AndroidManifestPolicy.verify(manifest);
+                throw new AssertionError("Unreviewed manifest entry accepted: " + variant[2]);
+            } catch (IllegalStateException expected) {
+                if (!expected.getMessage().equals(variant[2])) throw expected;
+                passed++;
+            }
+        }
+        // MainActivity, the launcher entry, must stay callable without a permission.
+        Files.writeString(manifest, merged(start, "", "").replace("android:name=\"com.fuzevpn.android.MainActivity\"",
+                "android:name=\"com.fuzevpn.android.MainActivity\" android:permission=\"com.example.PERMISSION\""));
+        try {
+            AndroidManifestPolicy.verify(manifest);
+            throw new AssertionError("Permission added to the launcher activity accepted");
+        } catch (IllegalStateException expected) {
+            if (!expected.getMessage().equals("ANDROID_EXPORTED_PERMISSION_CHANGED: com.fuzevpn.android.MainActivity")) throw expected;
+            passed++;
+        }
         System.out.println("AndroidManifestPolicy: " + passed + " checks passed.");
+    }
+
+    private static String merged(String start, String extraComponent, String extraQuery) {
+        return start
+                + "<queries>"
+                + "<intent><action android:name=\"android.intent.action.MAIN\"/><category android:name=\"android.intent.category.LAUNCHER\"/></intent>"
+                + "<intent><action android:name=\"com.android.vending.billing.InAppBillingService.BIND\"/></intent>"
+                + "<intent><action android:name=\"com.google.android.apps.play.billingtestcompanion.BillingOverrideService.BIND\"/></intent>"
+                + extraQuery + "</queries>"
+                + "<application android:name=\"com.fuzevpn.android.FuzeVpnApplication\">"
+                + "<activity android:name=\"com.fuzevpn.android.MainActivity\" android:exported=\"true\">"
+                + "<intent-filter><action android:name=\"android.intent.action.MAIN\"/><category android:name=\"android.intent.category.LAUNCHER\"/></intent-filter></activity>"
+                + "<service android:name=\"com.wireguard.android.backend.GoBackend$VpnService\" android:exported=\"false\" android:permission=\"android.permission.BIND_VPN_SERVICE\">"
+                + "<intent-filter><action android:name=\"android.net.VpnService\"/></intent-filter></service>"
+                + "<service android:name=\"com.fuzevpn.android.VpnQuickTileService\" android:exported=\"true\" android:permission=\"android.permission.BIND_QUICK_SETTINGS_TILE\">"
+                + "<intent-filter><action android:name=\"android.service.quicksettings.action.QS_TILE\"/></intent-filter></service>"
+                + "<service android:name=\"com.google.android.gms.auth.api.signin.RevocationBoundService\" android:exported=\"true\" android:permission=\"com.google.android.gms.auth.api.signin.permission.REVOCATION_NOTIFICATION\"/>"
+                + "<receiver android:name=\"androidx.profileinstaller.ProfileInstallReceiver\" android:exported=\"true\" android:permission=\"android.permission.DUMP\">"
+                + "<intent-filter><action android:name=\"androidx.profileinstaller.action.INSTALL_PROFILE\"/></intent-filter></receiver>"
+                + "<receiver android:name=\"com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver\" android:exported=\"false\"/>"
+                + "<provider android:name=\"androidx.startup.InitializationProvider\" android:authorities=\"com.fuzevpn.androidx-startup\" android:exported=\"false\"/>"
+                + "<provider android:name=\"com.example.DefaultProvider\" android:authorities=\"com.fuzevpn.default\"/>"
+                + "<activity android:name=\"com.android.billingclient.api.ProxyBillingActivity\" android:exported=\"false\"/>"
+                + extraComponent + "</application></manifest>";
     }
 }

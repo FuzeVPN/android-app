@@ -387,7 +387,7 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Ihuza ryacitse. VPN irimo kugerageza kongera guhuza.';
+      'Ihuza ryacitse. Urujya n’uruza ruguma rufunze kugeza VPN yongeye guhuza.';
 
   @override
   String get status_connecting => 'Irimo guhuza';
@@ -422,6 +422,10 @@ class AppLocalizationsRw extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Hari indi VPN ikora. Niba yashyizweho nka “VPN ihora ikora”, zimya iryo genamiterere mu igenamiterere rya VPN rya Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN ntihujwe: urujya n’uruza rwanyu ntirurinzwe.';
 
   @override
   String get status_idle => 'Ntibyahujwe';

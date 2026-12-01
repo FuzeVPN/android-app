@@ -3,6 +3,7 @@ package com.fuzevpn.android
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.os.SystemClock
 import com.fuzevpn.android.openvpn.physicalApiNetwork
 import kotlinx.coroutines.delay
 import java.io.ByteArrayOutputStream
@@ -36,10 +37,11 @@ internal class SessionRenewalApi(context: Context) : SessionRenewalTransport {
             outcome.set(runCatching { exchange(network, request, connection, abandoned) })
         }
         try {
-            val deadline = System.nanoTime() + request.timeoutMillis * 1_000_000L
+            // Deep sleep counts: the server's clock runs on meanwhile.
+            val deadline = SystemClock.elapsedRealtimeNanos() + request.timeoutMillis * 1_000_000L
             while (outcome.get() == null) {
                 if (!isCurrent()) throw VpnNativeException("session_operation_cancelled")
-                if (System.nanoTime() >= deadline) throw SessionTransportFailure()
+                if (SystemClock.elapsedRealtimeNanos() >= deadline) throw SessionTransportFailure()
                 delay(POLL_MS)
             }
         } finally {

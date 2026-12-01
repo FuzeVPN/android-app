@@ -6,6 +6,8 @@ void diagnosticsControllerTests() {
       final h = await _diagnosticHarness();
       addTearDown(h.close);
       final gate = Completer<void>();
+      // The sign-in of the harness already withdrew the consent once.
+      h.preferences.writes = 0;
       h.preferences.firstWriteGate = gate;
       final enable = h.controller.setAutomaticDiagnostics(true);
       await Future<void>.delayed(Duration.zero);
@@ -163,6 +165,130 @@ void diagnosticsControllerTests() {
       },
     );
 
+    test('a new sign-in starts without the automatic consent of the previous '
+        'one', () async {
+      final h = await _diagnosticHarness();
+      addTearDown(h.close);
+      const VpnRuntimeState failure = VpnRuntimeState(
+        phase: VpnRuntimePhase.error,
+        messageCode: 'vpn_host_destroyed',
+      );
+      await h.controller.setAutomaticDiagnostics(true);
+      h.tunnel.emitState(failure);
+      await pumpEventQueue();
+      // Witness: the consenting account sends its important error.
+      expect(h.transport.requests, hasLength(1));
+
+      await h.controller.signOut();
+      h.api.loginResult = _session('session-b');
+      h.api.profilesByToken['session-b'] = _profile('user-b');
+      expect(
+        await h.controller.signIn(email: 'b@example.test', password: 'secret'),
+        isTrue,
+      );
+      await pumpEventQueue();
+      expect(h.controller.automaticDiagnostics, isFalse);
+      expect(h.preferences.enabled, isFalse);
+      h.tunnel.emitState(failure);
+      await pumpEventQueue();
+      expect(h.transport.requests, hasLength(1));
+
+      // The new account gives its own consent.
+      await h.controller.setAutomaticDiagnostics(true);
+      expect(h.controller.automaticDiagnostics, isTrue);
+      expect(h.preferences.enabled, isTrue);
+    });
+
+    test('a late enable of the previous session cannot outlive a new '
+        'sign-in', () async {
+      final h = await _diagnosticHarness();
+      addTearDown(h.close);
+      await h.controller.signOut();
+      final gate = Completer<void>();
+      h.preferences
+        ..writes = 0
+        ..firstWriteGate = gate;
+      final enable = h.controller.setAutomaticDiagnostics(true);
+      await Future<void>.delayed(Duration.zero);
+      h.api.loginResult = _session('session-b');
+      h.api.profilesByToken['session-b'] = _profile('user-b');
+      expect(
+        await h.controller.signIn(email: 'b@example.test', password: 'secret'),
+        isTrue,
+      );
+      gate.complete();
+      await enable;
+      await pumpEventQueue();
+      expect(h.controller.automaticDiagnostics, isFalse);
+      expect(h.controller.diagnosticsBusy, isFalse);
+      expect(h.preferences.enabled, isFalse);
+    });
+
+    test('a session restored at launch keeps its automatic consent', () async {
+      final h = await _diagnosticHarness();
+      await h.controller.setAutomaticDiagnostics(true);
+      await h.close();
+      final tunnel = _DiagnosticTunnel();
+      h.store.tunnel = tunnel;
+      final controller = VpnAppController(
+        api: h.api,
+        sessionStore: h.store,
+        preferences: h.preferences,
+        tunnel: tunnel,
+        diagnostics: DiagnosticService(
+          transport: h.transport,
+          baseUri: Uri.parse('https://synthetic.invalid/'),
+          scheduleRetries: false,
+        ),
+      );
+      addTearDown(() async {
+        controller.dispose();
+        await tunnel._stateEvents.close();
+      });
+      await controller.initialize();
+      await pumpEventQueue();
+      expect(controller.profile?.userId, 'user-a');
+      expect(controller.automaticDiagnostics, isTrue);
+      expect(h.preferences.enabled, isTrue);
+    });
+
+    // F9 review: an admission during the startup read of the preference skips
+    // that stale consent only. The metadata still loads, so that a later
+    // opt-in in this session sends automatic reports.
+    test('an admission during the startup preference read still loads the '
+        'diagnostic metadata', () async {
+      final readGate = Completer<void>();
+      final h = await _diagnosticHarness(
+        signedIn: false,
+        withPreferences: _DiagnosticPreferences()
+          ..enabled = true
+          ..readGate = readGate,
+      );
+      addTearDown(h.close);
+      expect(
+        await h.controller.signIn(
+          email: 'client@example.test',
+          password: 'secret',
+        ),
+        isTrue,
+      );
+      readGate.complete();
+      await pumpEventQueue();
+      // The read began before the admission: its consent is not applied.
+      expect(h.controller.automaticDiagnostics, isFalse);
+      expect(h.preferences.enabled, isFalse);
+
+      await h.controller.setAutomaticDiagnostics(true);
+      h.tunnel.emitState(
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.error,
+          messageCode: 'vpn_host_destroyed',
+        ),
+      );
+      await pumpEventQueue();
+      expect(h.transport.requests, hasLength(1));
+    });
+
     test(
       'an unobserved state never produces successful checks from cached data',
       () async {
@@ -191,7 +317,10 @@ void diagnosticsControllerTests() {
   });
 }
 
-Future<_DiagnosticsHarness> _diagnosticHarness({bool signedIn = true}) async {
+Future<_DiagnosticsHarness> _diagnosticHarness({
+  bool signedIn = true,
+  _DiagnosticPreferences? withPreferences,
+}) async {
   final api = _FakeApi()
     ..loginResult = _session('session-a')
     ..profilesByToken['session-a'] = _profile('user-a')
@@ -199,7 +328,7 @@ Future<_DiagnosticsHarness> _diagnosticHarness({bool signedIn = true}) async {
     ..deviceConfiguration = _wireGuardConfiguration;
   final tunnel = _DiagnosticTunnel();
   final store = _FakeSessionStore()..tunnel = tunnel;
-  final preferences = _DiagnosticPreferences();
+  final preferences = withPreferences ?? _DiagnosticPreferences();
   final transport = _DiagnosticTransport();
   final service = DiagnosticService(
     transport: transport,
@@ -256,9 +385,17 @@ class _DiagnosticPreferences extends _FakePreferences
   bool enabled = false;
   bool failWrite = false;
   Completer<void>? firstWriteGate;
+
+  /// Holds a read, which answers with the value stored when it began.
+  Completer<void>? readGate;
   int writes = 0;
   @override
-  Future<bool> readAutomaticDiagnostics() async => enabled;
+  Future<bool> readAutomaticDiagnostics() async {
+    final bool value = enabled;
+    await readGate?.future;
+    return value;
+  }
+
   @override
   Future<void> writeAutomaticDiagnostics(bool value) async {
     if (++writes == 1) await firstWriteGate?.future;

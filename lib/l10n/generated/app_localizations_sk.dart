@@ -385,7 +385,7 @@ class AppLocalizationsSk extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Pripojenie bolo prerušené. VPN sa pokúša znova pripojiť.';
+      'Pripojenie bolo prerušené. Komunikácia zostane zablokovaná, kým sa VPN znova nepripojí.';
 
   @override
   String get status_connecting => 'Pripájanie';
@@ -419,6 +419,10 @@ class AppLocalizationsSk extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Je aktívna iná VPN. Ak je nastavená ako Vždy zapnutá VPN, vypnite to v nastaveniach VPN v Androide.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN nie je pripojená: vaša komunikácia nie je chránená.';
 
   @override
   String get status_idle => 'Odpojené';

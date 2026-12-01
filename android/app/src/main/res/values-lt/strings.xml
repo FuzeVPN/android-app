@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">Ryšys nutrūko · %1$s</string>
     <string name="vpn_tile_setup_required">Pirmiausia atidarykite programą</string>
     <string name="vpn_tile_working">Vyksta VPN veiksmas…</string>
-    <string name="vpn_notification_reconnecting">Jungiamasi iš naujo… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Jungiamasi iš naujo… · %1$s · srautas užblokuotas</string>
     <string name="vpn_system_action_required">Reikia veiksmo Android nustatymuose</string>
+    <string name="vpn_notification_unprotected">%1$s neprijungtas · srautas neapsaugotas</string>
     <string name="vpn_tile_reconnecting">Jungiamasi iš naujo… · %1$s</string>
     <string name="vpn_notification_waiting_network">Laukiama tinklo · %1$s</string>
     <string name="vpn_tile_waiting_network">Laukiama tinklo · %1$s</string>

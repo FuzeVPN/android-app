@@ -385,7 +385,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Ryšys nutrūko. VPN bando prisijungti iš naujo.';
+      'Ryšys nutrūko. Srautas lieka užblokuotas, kol VPN vėl prisijungs.';
 
   @override
   String get status_connecting => 'Jungiamasi';
@@ -419,6 +419,10 @@ class AppLocalizationsLt extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Aktyvus kitas VPN. Jei jis nustatytas kaip „Visada įjungtas VPN“, išjunkite tai Android VPN nustatymuose.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN neprijungtas: jūsų srautas neapsaugotas.';
 
   @override
   String get status_idle => 'Atjungta';

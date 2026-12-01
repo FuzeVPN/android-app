@@ -383,7 +383,7 @@ class AppLocalizationsPa extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'ਕਨੈਕਸ਼ਨ ਵਿੱਚ ਵਿਘਨ ਪਿਆ। VPN ਮੁੜ ਕਨੈਕਟ ਕਰਨ ਦੀ ਕੋਸ਼ਿਸ਼ ਕਰ ਰਿਹਾ ਹੈ।';
+      'ਕਨੈਕਸ਼ਨ ਵਿੱਚ ਵਿਘਨ ਪਿਆ। VPN ਦੇ ਮੁੜ ਕਨੈਕਟ ਹੋਣ ਤੱਕ ਟ੍ਰੈਫ਼ਿਕ ਬਲਾਕ ਰਹੇਗਾ।';
 
   @override
   String get status_connecting => 'ਕਨੈਕਟ ਹੋ ਰਿਹਾ ਹੈ';
@@ -417,6 +417,10 @@ class AppLocalizationsPa extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'ਕੋਈ ਹੋਰ VPN ਚਾਲੂ ਹੈ। ਜੇ ਇਹ “ਹਮੇਸ਼ਾਂ-ਚਾਲੂ VPN” ਵਜੋਂ ਸੈੱਟ ਹੈ, ਤਾਂ Android ਦੀਆਂ VPN ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਇਸਨੂੰ ਬੰਦ ਕਰੋ।';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN ਕਨੈਕਟ ਨਹੀਂ ਹੈ: ਤੁਹਾਡਾ ਟ੍ਰੈਫ਼ਿਕ ਸੁਰੱਖਿਅਤ ਨਹੀਂ ਹੈ।';
 
   @override
   String get status_idle => 'ਡਿਸਕਨੈਕਟ ਹੋਇਆ';

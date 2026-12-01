@@ -367,6 +367,7 @@ extension GuestAccountsController on VpnAppController {
     if (verified.userId != result.userId || !verified.isGuest) {
       throw const ApiProtocolException();
     }
+    _withdrawAutomaticDiagnostics();
     await _sessionWrite(operation, () {
       check();
       onSessionWriteSubmitted?.call();

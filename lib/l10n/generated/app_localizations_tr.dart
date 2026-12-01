@@ -384,7 +384,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Bağlantı kesildi. VPN yeniden bağlanmayı deniyor.';
+      'Bağlantı kesildi. VPN yeniden bağlanana kadar trafik engelli kalır.';
 
   @override
   String get status_connecting => 'Bağlanıyor';
@@ -418,6 +418,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Başka bir VPN etkin. Her zaman açık VPN olarak ayarlıysa bu ayarı Android VPN ayarlarından kapatın.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN bağlı değil: trafiğiniz korunmuyor.';
 
   @override
   String get status_idle => 'Bağlantı kesildi';

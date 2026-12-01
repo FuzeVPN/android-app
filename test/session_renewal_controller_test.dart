@@ -359,11 +359,66 @@ void main() {
       await h.controller.refreshDevices();
 
       expect(h.native.calls.last, 'force:user-1');
+      expect(h.native.refusedTokens, ['access-r1']);
       expect(h.api.calls, ['devices:access-r1', 'devices:access-r2']);
       expect(h.controller.token, 'access-r2');
       expect(h.controller.isSignedIn, isTrue);
       expect(h.controller.notice, isNull);
       expect(h.native.calls, isNot(contains('clear')));
+    });
+
+    // A rotation retires the previous access at once: a second forced
+    // renewal would refuse the first request's retry and end the session.
+    test('concurrent 401s to one access share one forced renewal', () async {
+      final h = await _Harness.ready();
+      addTearDown(h.close);
+      await h.signIn();
+      h.api.refused.add('access-r1');
+      final gate = Completer<void>();
+      h.native.ensureGate = gate;
+      h.api.calls.clear();
+
+      final first = h.controller.refreshDevices();
+      final second = h.controller.refreshDevices();
+      await pumpEventQueue();
+      expect(
+        h.api.calls.where((call) => call == 'devices:access-r1'),
+        hasLength(2),
+      );
+      gate.complete();
+      await Future.wait([first, second]);
+      await pumpEventQueue();
+
+      expect(
+        h.native.calls.where((call) => call.startsWith('force')),
+        hasLength(1),
+      );
+      expect(h.native.refusedTokens, ['access-r1']);
+      expect(
+        h.api.calls.where((call) => call == 'devices:access-r2'),
+        hasLength(2),
+      );
+      expect(h.controller.token, 'access-r2');
+      expect(h.controller.isSignedIn, isTrue);
+      expect(h.native.calls, isNot(contains('clear')));
+    });
+
+    test('a forced renewal for an access native code already replaced takes '
+        'that access without a rotation', () async {
+      final h = await _Harness.ready();
+      addTearDown(h.close);
+      await h.signIn();
+      // The tile or a recovery rotated it without Dart: access-r1 is retired.
+      h.native.rotate();
+      h.api.refused.add('access-r1');
+      h.api.calls.clear();
+
+      await h.controller.refreshDevices();
+
+      expect(h.native.refusedTokens, ['access-r1']);
+      expect(h.api.calls, ['devices:access-r1', 'devices:access-r2']);
+      expect(h.controller.token, 'access-r2');
+      expect(h.controller.isSignedIn, isTrue);
     });
 
     test('a 401 that another renewal already answered is sent again with '
@@ -675,8 +730,8 @@ void main() {
   });
 
   group('guests', () {
-    test('a guest session is never converted, renewed or logged out by '
-        'native code', () async {
+    test('a guest session is never converted or renewed by native code, '
+        'which writes its access-token logout', () async {
       final h = _Harness();
       addTearDown(h.close);
       h.api.guest = true;
@@ -692,15 +747,34 @@ void main() {
 
       expect(
         h.native.calls.where(
-          (call) =>
-              call.startsWith('upgrade') ||
-              call.startsWith('ensure') ||
-              call.startsWith('logout'),
+          (call) => call.startsWith('upgrade') || call.startsWith('ensure'),
         ),
         isEmpty,
       );
-      expect(h.api.calls, contains('logout:guest-token'));
+      expect(h.native.calls, containsAllInOrder(['logout:user-1', 'clear']));
+      expect(h.native.logoutTokens, ['guest-token']);
+      expect(h.api.calls, isNot(contains(startsWith('logout:'))));
     });
+
+    test(
+      'a guest logout native code could not write is sent by Dart',
+      () async {
+        final h = _Harness();
+        addTearDown(h.close);
+        h.api.guest = true;
+        h.native
+          ..stored = _session('guest-token', const Duration(days: 1))
+          ..logoutQueued = false;
+        await h.controller.initialize();
+        await pumpEventQueue();
+
+        await h.controller.signOut();
+        await pumpEventQueue();
+
+        expect(h.native.calls, containsAllInOrder(['logout:user-1', 'clear']));
+        expect(h.api.calls, contains('logout:guest-token'));
+      },
+    );
 
     test('a guest 401 keeps its own path', () async {
       final h = _Harness();
@@ -734,11 +808,13 @@ void main() {
       await pumpEventQueue();
 
       expect(h.native.calls, containsAllInOrder(['logout:user-1', 'clear']));
+      expect(h.native.logoutTokens, ['access-r1']);
       expect(h.api.calls, isNot(contains(startsWith('logout:'))));
       expect(h.controller.isSignedIn, isFalse);
     });
 
-    test('a classic session keeps the access-token logout', () async {
+    test('a classic session\'s access-token logout is written by native code '
+        'too', () async {
       final h = await _Harness.ready();
       addTearDown(h.close);
       await h.signIn(upgrade: false);
@@ -747,7 +823,23 @@ void main() {
       await pumpEventQueue();
 
       expect(h.native.calls, containsAllInOrder(['logout:user-1', 'clear']));
-      expect(h.api.calls, contains('logout:access-login'));
+      expect(h.native.logoutTokens, ['access-login']);
+      expect(h.api.calls, isNot(contains(startsWith('logout:'))));
+    });
+
+    test('a logout native code could not write keeps the access-token '
+        'logout', () async {
+      final h = await _Harness.ready();
+      addTearDown(h.close);
+      await h.signIn();
+      h.native.logoutQueued = false;
+
+      await h.controller.signOut();
+      await pumpEventQueue();
+
+      expect(h.native.calls, containsAllInOrder(['logout:user-1', 'clear']));
+      expect(h.api.calls, contains('logout:access-r1'));
+      expect(h.controller.sessionTermination, isNull);
     });
 
     test(
@@ -971,11 +1063,16 @@ class _Native extends Fake implements SecureSessionStore, SessionRenewalStore {
   Object? ensureFailure;
   Object? upgradeFailure;
   Object? logoutFailure;
+  // Native code wrote the logout durably (false: storage refused it).
+  bool logoutQueued = true;
   // A forced renewal that answers with the stored access unchanged.
   bool forceKeepsAccess = false;
   Completer<void>? ensureGate;
   Completer<void>? logoutGate;
   final List<String> calls = <String>[];
+  // The access each forced renewal names, and the one each logout carries.
+  final List<String?> refusedTokens = <String?>[];
+  final List<String?> logoutTokens = <String?>[];
   int _rotations = 0;
 
   /// A renewal by native code alone (the tile, a background reconnection).
@@ -1034,12 +1131,17 @@ class _Native extends Fake implements SecureSessionStore, SessionRenewalStore {
   Future<SessionRenewal> ensureFreshSession({
     String? userId,
     bool force = false,
+    String? refusedAccessToken,
   }) async {
     calls.add('${force ? 'force' : 'ensure'}:$userId');
+    if (force) refusedTokens.add(refusedAccessToken);
     await ensureGate?.future;
     if (ensureFailure != null) throw ensureFailure!;
+    // As native code: an access already replaced is answered by its rotation.
+    final bool superseded =
+        refusedAccessToken != null && refusedAccessToken != stored!.accessToken;
     if (renewable &&
-        ((force && !forceKeepsAccess) ||
+        ((force && !forceKeepsAccess && !superseded) ||
             !stored!.expiresAt.isAfter(
               DateTime.now().add(const Duration(minutes: 5)),
             ))) {
@@ -1049,11 +1151,12 @@ class _Native extends Fake implements SecureSessionStore, SessionRenewalStore {
   }
 
   @override
-  Future<bool> logoutSession({String? userId}) async {
+  Future<bool> logoutSession({String? userId, String? accessToken}) async {
     calls.add('logout:$userId');
+    logoutTokens.add(accessToken);
     await logoutGate?.future;
     if (logoutFailure != null) throw logoutFailure!;
-    return renewable;
+    return logoutQueued;
   }
 }
 

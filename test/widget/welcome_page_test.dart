@@ -329,6 +329,36 @@ void main() {
     },
   );
 
+  testWidgets('the claim password, hidden or shown, is never corrected nor '
+      'learned', (tester) async {
+    final controller = WelcomeUiController()
+      ..profile = guestUiProfile(canUseVpn: true);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      welcomeUiTestApp(controller, GuestClaimPage(controller: controller)),
+    );
+    final password = find.byKey(const ValueKey('guest-claim-password'));
+    EditableText text() => tester.widget<EditableText>(
+      find.descendant(of: password, matching: find.byType(EditableText)),
+    );
+    for (final bool shown in <bool>[false, true]) {
+      if (shown) {
+        final toggle = find.descendant(
+          of: password,
+          matching: find.byType(IconButton),
+        );
+        await _reveal(tester, toggle);
+        await tester.tap(toggle);
+        await tester.pump();
+        expect(text().keyboardType, TextInputType.visiblePassword);
+      }
+      expect(text().obscureText, !shown);
+      expect(text().autocorrect, isFalse);
+      expect(text().enableSuggestions, isFalse);
+      expect(text().enableIMEPersonalizedLearning, isFalse);
+    }
+  });
+
   testWidgets(
     'an existing email preserves the guest and lets the user edit the address or sign in separately',
     (tester) async {

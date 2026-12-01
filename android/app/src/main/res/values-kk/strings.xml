@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s үзілді</string>
     <string name="vpn_tile_setup_required">Алдымен қолданбаны ашыңыз</string>
     <string name="vpn_tile_working">VPN операциясы орындалуда…</string>
-    <string name="vpn_notification_reconnecting">Қайта қосылуда… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Қайта қосылуда… · %1$s · трафик бұғатталған</string>
     <string name="vpn_system_action_required">Android параметрлерінде әрекет қажет</string>
+    <string name="vpn_notification_unprotected">%1$s қосылмаған · трафик қорғалмаған</string>
     <string name="vpn_tile_reconnecting">Қайта қосылуда… · %1$s</string>
     <string name="vpn_notification_waiting_network">Желіні күтуде · %1$s</string>
     <string name="vpn_tile_waiting_network">Желіні күтуде · %1$s</string>

@@ -58,11 +58,29 @@ class SecureStorageKeyPolicyTest {
         )
         assertEquals(
             SecureStorageSlot(
-                SecureKeystoreStore.GLOBAL_SCOPE,
-                "fuzevpn.preference.account.verification_needed.user-a",
+                SecureKeystoreStore.accountScope("user-a"),
+                "fuzevpn.preference.account.verification_needed",
             ),
             SecureStorageKeyPolicy.verificationNeeded("user-a"),
         )
+    }
+
+    // The verification flag names no account in its stored key, and leaves with the session. Its former
+    // global slots, which did, are purged with any session too.
+    @Test
+    fun verificationFlagKeepsTheAccountOutOfItsKeyAndIsPurgedWithTheSession() {
+        val slot = SecureStorageKeyPolicy.verificationNeeded("user-a")
+        val legacy = SecureStorageKeyPolicy.legacyVerificationNeeded("user-a")
+        assertEquals(SecureStorageSlot(SecureKeystoreStore.GLOBAL_SCOPE,
+            "fuzevpn.preference.account.verification_needed.user-a"), legacy)
+        assertEquals(false, (slot.scope + ":" + slot.key).contains("user-a"))
+        assertEquals(slot.key, SecureStorageKeyPolicy.verificationNeeded("user-b").key)
+        assertEquals(false, slot.scope == SecureStorageKeyPolicy.verificationNeeded("user-b").scope)
+        assertEquals(true, SecureStorageKeyPolicy.isSessionSlot(slot.scope, slot.key))
+        assertEquals(true, SecureStorageKeyPolicy.isSessionSlot(legacy.scope, legacy.key))
+        assertEquals(false, SecureStorageKeyPolicy.isSessionSlot(SecureKeystoreStore.GLOBAL_SCOPE, slot.key))
+        val other = SecureStorageKeyPolicy.preference(SecureAppPreference.LOCALE)
+        assertEquals(false, SecureStorageKeyPolicy.isSessionSlot(other.scope, other.key))
     }
 
     // Session renewal: the renewal grant and the pending request are account session slots,
@@ -87,6 +105,9 @@ class SecureStorageKeyPolicyTest {
         }
         assertCode("invalid_account_id") {
             SecureStorageKeyPolicy.verificationNeeded("user/a")
+        }
+        assertCode("invalid_account_id") {
+            SecureStorageKeyPolicy.legacyVerificationNeeded("user/a")
         }
     }
 

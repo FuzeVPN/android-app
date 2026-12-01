@@ -1,0 +1,66 @@
+package com.fuzevpn.android
+
+import android.content.Context
+
+/**
+ * The words of the VPN notification: its title and its text, each a string resource that takes the
+ * protocol label (« WireGuard », « OpenVPN », or « VPN » without a protocol) when it has one.
+ * VpnForegroundService.notificationFor shows them. Decided apart from Android's Notification so that
+ * the bridge-host suite renders what each call of the bridge leaves shown (fakes/HostSingletons.kt).
+ */
+internal data class VpnNotificationText(val title: Int, val text: Int, val protocolLabel: String) {
+    fun title(context: Context): String = render(context, title)
+
+    fun text(context: Context): String = render(context, text)
+
+    private fun render(context: Context, id: Int): String =
+        if (id == R.string.vpn_notification_title || id == R.string.vpn_system_action_required) context.getString(id)
+        else context.getString(id, protocolLabel)
+
+    companion object {
+        /**
+         * [actionRequired]: the bridge decided that the traffic leaves outside the VPN (no tunnel, no
+         * unconfirmed stop, no lockdown: AndroidVpnBridge.trafficUnprotected) of an ERROR or a CONNECTING;
+         * with IDLE, that a stop is left to Android's settings. [waitingForNetwork]: a WireGuard recovery,
+         * or a system start without a tunnel of this app (a process restart, Android's own start of the
+         * permanent VPN), waiting for a network before its next attempt.
+         */
+        fun of(protocol: VpnProtocol?, status: VpnStatus, reconnecting: Boolean = false,
+               actionRequired: Boolean = false, waitingForNetwork: Boolean = false): VpnNotificationText {
+            val label = when (protocol) {
+                VpnProtocol.WIREGUARD -> "WireGuard"
+                VpnProtocol.OPENVPN -> "OpenVPN"
+                null -> "VPN"
+            }
+            val title = R.string.vpn_notification_title
+            return when {
+                // A wait for a network says so, as a WireGuard recovery's does (campaign 28/11, E1). Without
+                // a tunnel and without Android's lockdown, the text still says that the traffic is not
+                // protected, as the restore says it before each attempt and during its pauses (not during
+                // an attempt's handshake, which the engine's notification shows: a known limit), and the
+                // wait takes the title: both stay shown in the collapsed notification on every Android
+                // version. With the lockdown, the text says the wait and nothing claims the traffic is
+                // unprotected.
+                waitingForNetwork && status == VpnStatus.CONNECTING -> if (actionRequired) {
+                    VpnNotificationText(R.string.vpn_notification_waiting_network, R.string.vpn_notification_unprotected, label)
+                } else {
+                    VpnNotificationText(title, R.string.vpn_notification_waiting_network, label)
+                }
+                // An error, or a restore still connecting, that leaves traffic outside the VPN.
+                actionRequired && (status == VpnStatus.ERROR || status == VpnStatus.CONNECTING) ->
+                    VpnNotificationText(title, R.string.vpn_notification_unprotected, label)
+                // With IDLE: stopped in Android's settings.
+                actionRequired -> VpnNotificationText(title, R.string.vpn_system_action_required, label)
+                waitingForNetwork -> VpnNotificationText(title, R.string.vpn_notification_waiting_network, label)
+                else -> VpnNotificationText(title, when (status) {
+                    VpnStatus.CONNECTED -> R.string.vpn_notification_connected
+                    VpnStatus.CONNECTING, VpnStatus.PREPARING, VpnStatus.AUTHORIZING ->
+                        if (reconnecting) R.string.vpn_notification_reconnecting else R.string.vpn_notification_connecting
+                    VpnStatus.DISCONNECTING -> R.string.vpn_notification_disconnecting
+                    VpnStatus.ERROR -> R.string.vpn_notification_interrupted
+                    VpnStatus.IDLE -> R.string.vpn_notification_title
+                }, label)
+            }
+        }
+    }
+}

@@ -81,7 +81,8 @@ void main() {
     expect(unknown.session.accessToken, 'synthetic-access-2');
   });
 
-  test('a forced renewal (after a 401) says so; others never do', () async {
+  test('a forced renewal (after a 401) says so and names the refused access; '
+      'others never do', () async {
     handler = (_) async => <String, Object?>{
       'state': 'renewable',
       'payload': payload,
@@ -89,21 +90,46 @@ void main() {
     await store.ensureFreshSession(userId: 'account-1', force: true);
     await store.ensureFreshSession(force: true);
     await store.ensureFreshSession(userId: 'account-1');
+    await store.ensureFreshSession(
+      userId: 'account-1',
+      force: true,
+      refusedAccessToken: 'synthetic-access-1',
+    );
+    await store.ensureFreshSession(
+      userId: 'account-1',
+      refusedAccessToken: 'synthetic-access-1',
+    );
     expect(calls[0].arguments, {'account_id': 'account-1', 'force': true});
     expect(calls[1].arguments, {'force': true});
     expect(calls[2].arguments, {'account_id': 'account-1'});
+    expect(calls[3].arguments, {
+      'account_id': 'account-1',
+      'force': true,
+      'refused_access_token': 'synthetic-access-1',
+    });
+    expect(calls[4].arguments, {'account_id': 'account-1'});
   });
 
-  test('sessionLogout tells a renewable logout from a classic one', () async {
-    handler = (_) async => <String, Object?>{'state': 'renewable'};
-    expect(await store.logoutSession(userId: 'account-1'), isTrue);
-    handler = (_) async => <String, Object?>{'state': 'classic'};
+  test('sessionLogout carries the access Dart holds and says whether native '
+      'code wrote the logout durably', () async {
+    handler = (_) async => <String, Object?>{'logout': 'queued'};
+    expect(
+      await store.logoutSession(
+        userId: 'account-1',
+        accessToken: 'synthetic-access-2',
+      ),
+      isTrue,
+    );
+    handler = (_) async => <String, Object?>{'logout': 'unsent'};
     expect(await store.logoutSession(), isFalse);
     expect(calls.map((call) => call.method), [
       'sessionLogout',
       'sessionLogout',
     ]);
-    expect(calls[0].arguments, {'account_id': 'account-1'});
+    expect(calls[0].arguments, {
+      'account_id': 'account-1',
+      'access_token': 'synthetic-access-2',
+    });
     expect(calls[1].arguments, isEmpty);
   });
 
@@ -251,6 +277,10 @@ void main() {
       null,
       <String, Object?>{'state': 'renewed'},
       <String, Object?>{'payload': payload},
+      // "Started" is no proof: only a durable answer counts.
+      <String, Object?>{'state': 'renewable'},
+      <String, Object?>{'logout': 'sent'},
+      <String, Object?>{'logout': true},
     ]) {
       handler = (_) async => answer;
       await expectLater(

@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s შეწყდა</string>
     <string name="vpn_tile_setup_required">ჯერ გახსენით აპი</string>
     <string name="vpn_tile_working">VPN-ის ოპერაცია მიმდინარეობს…</string>
-    <string name="vpn_notification_reconnecting">ხელახლა დაკავშირება… · %1$s</string>
+    <string name="vpn_notification_reconnecting">ხელახლა დაკავშირება… · %1$s · ტრაფიკი დაბლოკილია</string>
     <string name="vpn_system_action_required">საჭიროა მოქმედება Android-ის პარამეტრებში</string>
+    <string name="vpn_notification_unprotected">%1$s არ არის დაკავშირებული · ტრაფიკი დაცული არ არის</string>
     <string name="vpn_tile_reconnecting">ხელახლა დაკავშირება… · %1$s</string>
     <string name="vpn_notification_waiting_network">ქსელის მოლოდინში · %1$s</string>
     <string name="vpn_tile_waiting_network">ქსელის მოლოდინში · %1$s</string>

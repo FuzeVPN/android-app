@@ -1,5 +1,7 @@
 // SPDX-License-Identifier: MPL-2.0
 
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -7,6 +9,7 @@ import 'package:fuzevpn_android/app_theme.dart';
 import 'package:fuzevpn_android/l10n/app_languages.dart';
 import 'package:fuzevpn_android/l10n/app_localization_delegates.dart';
 import 'package:fuzevpn_android/l10n/generated/app_localizations.dart';
+import 'package:fuzevpn_android/native_vpn_bridge.dart';
 import 'package:fuzevpn_android/widgets/vpn_disclosure_dialog.dart';
 
 void main() {
@@ -56,6 +59,150 @@ void main() {
       expect(result.completed, 2);
     });
   }
+
+  testWidgets('a dialog removed with its navigator refuses', (tester) async {
+    final result = _Decision();
+    final scope = ValueNotifier<int>(0);
+    addTearDown(scope.dispose);
+    await tester.pumpWidget(
+      ValueListenableBuilder<int>(
+        valueListenable: scope,
+        builder: (context, value, _) => MaterialApp(
+          // A new key replaces the navigator, as a new root page does.
+          key: ValueKey<int>(value),
+          locale: const Locale('fr'),
+          localizationsDelegates: AppLocalizationDelegates.all,
+          supportedLocales: AppLanguages.supportedLocales,
+          home: Scaffold(
+            body: Builder(
+              builder: (context) => TextButton(
+                key: const ValueKey('open-vpn-disclosure'),
+                onPressed: () async {
+                  result.accepted = await showVpnDisclosureDialog(context);
+                  result.completed += 1;
+                },
+                child: const Text('Open'),
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+    await _open(tester);
+    scope.value = 1;
+    await tester.pumpAndSettle();
+    expect(find.byType(VpnDisclosureDialog), findsNothing);
+    expect(result.accepted, isFalse);
+    expect(result.completed, 1);
+    await _open(tester);
+    await tester.tap(find.byKey(const ValueKey('vpn-disclosure-accept')));
+    await tester.pumpAndSettle();
+    expect(result.accepted, isTrue);
+    expect(result.completed, 2);
+  });
+
+  testWidgets('a dialog whose navigator leaves before it is built refuses', (
+    tester,
+  ) async {
+    final scope = ValueNotifier<int>(0);
+    addTearDown(scope.dispose);
+    await tester.pumpWidget(
+      ValueListenableBuilder<int>(
+        valueListenable: scope,
+        builder: (context, value, _) => MaterialApp(
+          key: ValueKey<int>(value),
+          locale: const Locale('fr'),
+          localizationsDelegates: AppLocalizationDelegates.all,
+          supportedLocales: AppLanguages.supportedLocales,
+          home: const Scaffold(body: SizedBox.expand()),
+        ),
+      ),
+    );
+    bool? accepted;
+    unawaited(
+      showVpnDisclosureDialog(
+        tester.element(find.byType(Scaffold)),
+      ).then((bool value) => accepted = value),
+    );
+    // The same frame replaces the root page: the dialog is never built.
+    scope.value = 1;
+    await tester.pumpAndSettle();
+    expect(find.byType(VpnDisclosureDialog), findsNothing);
+    expect(accepted, isFalse);
+  });
+
+  testWidgets('a permission request whose dialog left with its navigator '
+      'does not hold the next one', (tester) async {
+    const channel = MethodChannel('test.vpn_disclosure_navigator');
+    final methods = <String>[];
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(channel, (
+      call,
+    ) async {
+      methods.add(call.method);
+      if (call.method == 'getVpnDisclosureStatus') {
+        return {'accepted': false, 'android_permission': false};
+      }
+      if (call.method == 'requestVpnPermission') return true;
+      throw StateError('Unexpected native operation');
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        channel,
+        null,
+      ),
+    );
+    final scope = ValueNotifier<int>(0);
+    addTearDown(scope.dispose);
+    var navigator = GlobalKey<NavigatorState>();
+    final bridge = NativeVpnBridge(
+      channel: channel,
+      confirmVpnUse: () async {
+        final context = navigator.currentContext;
+        if (context == null) return false;
+        return showVpnDisclosureDialog(context);
+      },
+    );
+    await tester.pumpWidget(
+      ValueListenableBuilder<int>(
+        valueListenable: scope,
+        builder: (context, value, _) => MaterialApp(
+          key: ValueKey<int>(value),
+          navigatorKey: navigator,
+          locale: const Locale('fr'),
+          localizationsDelegates: AppLocalizationDelegates.all,
+          supportedLocales: AppLanguages.supportedLocales,
+          home: const Scaffold(body: SizedBox.expand()),
+        ),
+      ),
+    );
+    Object? firstOutcome;
+    unawaited(
+      bridge.requestVpnPermission().then<void>(
+        (bool granted) => firstOutcome = granted,
+        onError: (Object error) => firstOutcome = error,
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byType(VpnDisclosureDialog), findsOneWidget);
+    // A session end during the first connection: another root page.
+    navigator = GlobalKey<NavigatorState>();
+    scope.value = 1;
+    await tester.pumpAndSettle();
+    expect(firstOutcome, isA<VpnDisclosureCancelled>());
+    expect(methods, <String>['getVpnDisclosureStatus']);
+
+    final Future<bool> second = bridge.requestVpnPermission();
+    await tester.pumpAndSettle();
+    expect(find.byType(VpnDisclosureDialog), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('vpn-disclosure-accept')));
+    await tester.pumpAndSettle();
+    expect(await second, isTrue);
+    expect(methods, <String>[
+      'getVpnDisclosureStatus',
+      'getVpnDisclosureStatus',
+      'requestVpnPermission',
+    ]);
+  });
 
   testWidgets('opening the privacy notice does not grant consent', (
     tester,

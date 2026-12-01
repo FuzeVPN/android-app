@@ -375,7 +375,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'ግንኙነቱ ተስተጓጉሏል። VPN እንደገና ለመገናኘት እየሞከረ ነው።';
+      'ግንኙነቱ ተስተጓጉሏል። VPN እንደገና እስኪገናኝ ድረስ ትራፊክ እንደታገደ ይቆያል።';
 
   @override
   String get status_connecting => 'በመገናኘት ላይ';
@@ -408,6 +408,9 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'ሌላ VPN ንቁ ነው። እንደ ሁልጊዜ የበራ VPN ከተቀናበረ፣ በAndroid የVPN ቅንብሮች ውስጥ ያጥፉት።';
+
+  @override
+  String get status_unprotectedDetail => 'VPN አልተገናኘም፦ ትራፊክዎ አልተጠበቀም።';
 
   @override
   String get status_idle => 'ተቋርጧል';

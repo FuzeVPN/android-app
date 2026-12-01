@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s ખોરવાયું</string>
     <string name="vpn_tile_setup_required">પહેલાં ઍપ ખોલો</string>
     <string name="vpn_tile_working">VPN કામગીરી ચાલુ છે…</string>
-    <string name="vpn_notification_reconnecting">ફરીથી કનેક્ટ થઈ રહ્યું છે… · %1$s</string>
+    <string name="vpn_notification_reconnecting">ફરીથી કનેક્ટ થઈ રહ્યું છે… · %1$s · ટ્રાફિક બ્લૉક છે</string>
     <string name="vpn_system_action_required">Android સેટિંગ્સમાં કાર્યવાહી જરૂરી છે</string>
+    <string name="vpn_notification_unprotected">%1$s કનેક્ટ નથી · ટ્રાફિક સુરક્ષિત નથી</string>
     <string name="vpn_tile_reconnecting">ફરીથી કનેક્ટ થઈ રહ્યું છે… · %1$s</string>
     <string name="vpn_notification_waiting_network">નેટવર્કની રાહ જોવાઈ રહી છે · %1$s</string>
     <string name="vpn_tile_waiting_network">નેટવર્કની રાહ જોવાઈ રહી છે · %1$s</string>

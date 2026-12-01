@@ -14,9 +14,18 @@ arrière-plan. L’état, la durée et le volume de données servent à afficher
 connexion dans l’application.
 
 **Accepter et continuer** donne l’accord à cette utilisation. **Pas maintenant**
-et le retour ne donnent aucun accord et n’activent pas le VPN. Le lien
+et le retour ne donnent aucun accord et n’activent pas le VPN. Une mention
+retirée sans réponse, quand un autre écran remplace l’application (fin de
+session pendant la connexion), vaut aussi refus : la demande suivante la
+présente de nouveau. Le lien
 **Confidentialité** permet de consulter la politique ; son ouverture ne vaut
 pas acceptation. La permission VPN d’Android reste une étape distincte.
+
+L’accord est enregistré chiffré sur l’appareil. Un enregistrement qui ne
+pourra plus jamais être déchiffré (clé Android Keystore perdue, donnée
+corrompue) ne vaut pas accord : la mention est présentée de nouveau, et son
+acceptation remplace l’enregistrement. Un stockage seulement indisponible
+reste une erreur, sans nouvelle présentation.
 
 Cette mention est séparée des conditions d’utilisation et du consentement aux
 diagnostics. Elle est traduite dans les soixante-dix langues du client. Sur petit

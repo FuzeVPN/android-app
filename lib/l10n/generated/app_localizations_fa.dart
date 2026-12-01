@@ -385,7 +385,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'اتصال قطع شده است. وی‌پی‌ان در حال تلاش برای اتصال دوباره است.';
+      'اتصال قطع شده است. تا اتصال دوبارهٔ وی‌پی‌ان، ترافیک مسدود می‌ماند.';
 
   @override
   String get status_connecting => 'در حال اتصال';
@@ -420,6 +420,10 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'وی‌پی‌ان دیگری فعال است. اگر به‌عنوان «‏VPN همیشه روشن» تنظیم شده است، این تنظیم را در تنظیمات وی‌پی‌ان Android خاموش کنید.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'وی‌پی‌ان متصل نیست: ترافیک شما محافظت نمی‌شود.';
 
   @override
   String get status_idle => 'قطع‌شده';

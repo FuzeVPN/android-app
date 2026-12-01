@@ -43,6 +43,7 @@ $copiedRuntimeUpdatePatch = Join-Path $sourceRoot 'patches\fuzevpn\0003-go-runti
 $outputDirectory = Join-Path $sourceRoot 'dist'
 $outputAar = Join-Path $outputDirectory "tunnel-$version-fuzevpn-fgs.aar"
 $outputMetadata = Join-Path $outputDirectory "tunnel-$version-fuzevpn-fgs.metadata.json"
+$verificationMetadata = Join-Path $root 'android\gradle\verification-metadata.xml'
 $archiveTimestamp = '2026-01-02T00:00:00Z'
 
 function Require-Path([string]$Path, [string]$Label) {
@@ -51,12 +52,23 @@ function Require-Path([string]$Path, [string]$Label) {
     }
 }
 
-function Resolve-SingleCachedJar([string]$RelativePath, [string]$Label) {
+function Resolve-VerifiedCachedJar([string]$Group, [string]$Name, [string]$Version) {
+    # The Gradle cache is the workstation's: accept the JAR only with a SHA-256 that
+    # android/gradle/verification-metadata.xml approves for this exact artifact.
     $gradleHome = if ($env:GRADLE_USER_HOME) { $env:GRADLE_USER_HOME } else { Join-Path $env:USERPROFILE '.gradle' }
-    $candidates = @(Get-ChildItem (Join-Path $gradleHome $RelativePath) -Recurse -Filter '*.jar' -File -ErrorAction SilentlyContinue)
+    $artifact = "$Name-$Version.jar"
+    $candidates = @(Get-ChildItem (Join-Path $gradleHome "caches\modules-2\files-2.1\$Group\$Name\$Version") -Recurse -Filter $artifact -File -ErrorAction SilentlyContinue)
     if ($candidates.Count -ne 1) {
-        throw "Expected one $Label JAR in Gradle cache; found $($candidates.Count)."
+        throw "Expected one $artifact in Gradle cache; found $($candidates.Count)."
     }
+    $document = [xml](Get-Content -LiteralPath $verificationMetadata -Raw)
+    $components = @($document.SelectNodes("//*[local-name()='component'][@group='$Group' and @name='$Name' and @version='$Version']"))
+    $sha256 = "*[local-name()='artifact'][@name='$artifact']/*[local-name()='sha256']"
+    $approved = @($components | ForEach-Object { $_.SelectNodes("$sha256/@value | $sha256/*[local-name()='also-trust']/@value") } |
+        ForEach-Object { $_.Value })
+    if ($components.Count -ne 1 -or $approved.Count -eq 0) { throw "verification-metadata.xml approves no SHA-256 for $Group`:$artifact." }
+    $actual = (Get-FileHash -LiteralPath $candidates[0].FullName -Algorithm SHA256).Hash.ToLowerInvariant()
+    if ($approved -notcontains $actual) { throw "Cached $artifact differs from verification-metadata.xml: $actual" }
     return $candidates[0].FullName
 }
 
@@ -148,8 +160,8 @@ if ($officialAarHash -ne $expectedAarSha256) {
     throw "Unexpected official WireGuard AAR SHA-256: $officialAarHash"
 }
 
-$annotationJar = Resolve-SingleCachedJar 'caches\modules-2\files-2.1\androidx.annotation\annotation-jvm\1.9.1' 'AndroidX annotation'
-$collectionJar = Resolve-SingleCachedJar 'caches\modules-2\files-2.1\androidx.collection\collection-jvm\1.5.0' 'AndroidX collection'
+$annotationJar = Resolve-VerifiedCachedJar 'androidx.annotation' 'annotation-jvm' '1.9.1'
+$collectionJar = Resolve-VerifiedCachedJar 'androidx.collection' 'collection-jvm' '1.5.0'
 $stage = Join-Path $env:TEMP ("fuzevpn-wireguard-aar-" + [guid]::NewGuid().ToString('N'))
 
 try {
@@ -172,7 +184,8 @@ try {
     $compiledClasses = Join-Path $stage 'compiled-classes'
     New-Item -ItemType Directory -Path $compiledClasses -Force | Out-Null
     $classPath = @($classesJar, $androidJar, $annotationJar, $collectionJar) -join ';'
-    & $javac --release 17 -encoding UTF-8 -classpath $classPath -d $compiledClasses $sourceFile
+    # -proc:none: no annotation processor of a classpath JAR runs inside javac.
+    & $javac --release 17 -proc:none -encoding UTF-8 -classpath $classPath -d $compiledClasses $sourceFile
     if ($LASTEXITCODE -ne 0) { throw 'Unable to compile patched GoBackend.java.' }
 
     $backendDirectory = Join-Path $compiledClasses 'com\wireguard\android\backend'

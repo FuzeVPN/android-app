@@ -37,6 +37,12 @@ inline const int replaced_socket = 40;
 inline const int protected_socket = 41;
 inline bool transport_shutdown = false;
 inline int duplicates_open = 0;
+// What the last eval_config received (synthetic profile text only).
+inline int evaluations = 0;
+inline std::string content;
+inline std::string compression_mode;
+inline std::string tls_version_min;
+inline std::string tls_cert_profile;
 inline void Reset(bool hold_setup = false) {
   std::lock_guard<std::mutex> lock(mutex);
   setup_entered = stop_observed = stop_requested = throw_connect = throw_eval = reject_eval = stopped_before_run = false;
@@ -44,6 +50,11 @@ inline void Reset(bool hold_setup = false) {
   clock_tick_ms = 0;
   connect_delay_ms = 0;
   duplicates_open = 0;
+  evaluations = 0;
+  content.clear();
+  compression_mode.clear();
+  tls_version_min.clear();
+  tls_cert_profile.clear();
   release_setup = !hold_setup;
 }
 }
@@ -68,7 +79,7 @@ struct LogInfo {};
 struct ExternalPKICertRequest { std::string alias, errorText, cert; bool error = false; };
 struct ExternalPKISignRequest { std::string alias, data, algorithm, hashalg, saltlen, errorText, sig; bool error = false; };
 struct Config {
-  std::string content, compressionMode, externalPkiAlias;
+  std::string content, compressionMode, externalPkiAlias, tlsVersionMinOverride, tlsCertProfileOverride;
   int protoVersionOverride = 0, connTimeout = 0;
   unsigned int clockTickMS = 0;
 };
@@ -83,6 +94,11 @@ class OpenVPNClient {
     {
       std::lock_guard<std::mutex> lock(native_fixture::mutex);
       native_fixture::clock_tick_ms = config.clockTickMS;
+      ++native_fixture::evaluations;
+      native_fixture::content = config.content;
+      native_fixture::compression_mode = config.compressionMode;
+      native_fixture::tls_version_min = config.tlsVersionMinOverride;
+      native_fixture::tls_cert_profile = config.tlsCertProfileOverride;
     }
     EvalConfig evaluation;
     evaluation.error = native_fixture::reject_eval;

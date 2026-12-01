@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+import subprocess
 import tarfile
 import tempfile
 import unittest
@@ -342,6 +343,104 @@ class SourcePackageTests(unittest.TestCase):
         self.assertNotEqual(first, package.verify_source_archive(source, go_module=root))
         with self.assertRaisesRegex(package.PackageError, "Unexpected Go module archive root"):
             package.verify_source_archive(source, go_module="example.com/other@v1.0.0")
+
+
+class CommitBindingTests(unittest.TestCase):
+    """A real Git checkout: an export pinned to a commit contains exactly that commit's files."""
+
+    def setUp(self):
+        self.temporary = tempfile.TemporaryDirectory()
+        self.addCleanup(self.temporary.cleanup)
+        self.directory = Path(self.temporary.name).resolve()
+        self.root = self.directory / "project"
+        for name, text in {".gitignore": "lib/generated/\n", "lib/main.dart": "void main() {}\n", "docs/example.md": "Source\n",
+                           "android/gradlew": "#!/bin/sh\nexit 0\n"}.items():
+            self.write(name, text)
+        for args in (("init", "--quiet"), ("add", "."), ("commit", "--quiet", "-m", "fixture")):
+            self.git(*args)
+        self.commit = self.git("rev-parse", "HEAD")
+        self.addCleanup(patch.stopall)
+        versions = {
+            "application": "1.0.0+1", "flutter": "3.47.8", "gradle": "9.8.2", "android_gradle_plugin": "9.3.0",
+            "kotlin": "2.3.20", "java": "17", "android_compile_sdk": "36", "android_min_sdk": "26",
+            "ndk": "28.2.13676358", "cmake": "3.22.1", "go_toolchain": "1.26.9", "native_dependencies": [],
+            "go_modules": {}, "openvpn3": {"commit": "pinned-core"},
+            "wireguard_android": {"tag": "1.0.20260102", "commit": "pinned-wireguard"},
+            "openssl": {"version": "3.5.9", "sourceSha256": "official-hash", "androidApi": 26},
+        }
+        patch.object(package, "collect_versions", return_value=versions).start()
+        patch.object(package, "verify_inputs", return_value=[]).start()
+
+    def write(self, name, content):
+        path = self.root / name
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_bytes(content.encode() if isinstance(content, str) else content)
+        return path
+
+    def git(self, *args):
+        environment = {key: value for key, value in os.environ.items() if not key.upper().startswith("GIT_")}
+        return subprocess.run(["git", "-c", "user.name=Fixture", "-c", "user.email=fixture@example.invalid", "-c", "commit.gpgsign=false",
+                               "-c", "core.autocrlf=false", *args], cwd=self.root, env=environment, capture_output=True,
+                              check=True, text=True).stdout.strip()
+
+    def export(self, **options):
+        return package.package_sources(self.root, self.directory / "sources.tar.gz", commit=self.commit, **options)
+
+    def test_export_of_the_checked_out_commit_records_it(self):
+        result = self.export()
+        self.assertEqual(self.commit, result["source_commit"])
+        with tarfile.open(self.directory / "sources.tar.gz", "r:gz") as archive:
+            manifest = json.load(archive.extractfile("FuzeVPN-Android-source-1.0.0+1/SOURCE_MANIFEST.json"))
+        self.assertEqual(self.commit, manifest["source_commit"])
+        self.assertEqual({".gitignore", "lib/main.dart", "docs/example.md", "android/gradlew"}, set(manifest["files"]))
+
+    def test_untracked_or_ignored_file_in_an_exported_directory_is_refused(self):
+        for name in ("lib/extra.dart", "lib/generated/extra.dart"):
+            with self.subTest(name=name):
+                self.write(name, "unreviewed")
+                with self.assertRaisesRegex(package.PackageError, "outside the pinned commit"):
+                    package.package_sources(self.root, check_only=True, commit=self.commit)
+                (self.root / name).unlink()
+        self.assertFalse((self.directory / "sources.tar.gz").exists())
+
+    def test_changed_file_is_refused_even_when_git_is_told_to_skip_it(self):
+        for flag in ("--skip-worktree", "--assume-unchanged"):
+            with self.subTest(flag=flag):
+                self.git("update-index", flag, "lib/main.dart")
+                self.write("lib/main.dart", "void main() { unreviewed(); }\n")
+                self.assertEqual("", self.git("status", "--porcelain"))
+                with self.assertRaisesRegex(package.PackageError, "differ from the pinned commit: lib/main.dart"):
+                    self.export()
+                self.git("update-index", flag.replace("--", "--no-", 1), "lib/main.dart")
+                self.git("checkout", "--", "lib/main.dart")
+        self.assertFalse((self.directory / "sources.tar.gz").exists())
+
+    def test_committed_file_left_out_by_the_exclusions_is_incomplete(self):
+        self.write("docs/notes.log", "committed\n")
+        self.git("add", "docs/notes.log")
+        self.git("commit", "--quiet", "-m", "log")
+        self.commit = self.git("rev-parse", "HEAD")
+        with self.assertRaisesRegex(package.PackageError, "Committed file not exported: docs/notes.log"):
+            self.export()
+        self.assertEqual("partial", self.export(allow_incomplete=True)["coverage_status"])
+
+    def test_other_commit_short_id_or_subdirectory_is_refused(self):
+        previous = self.commit
+        self.write("docs/example.md", "Changed\n")
+        self.git("commit", "--quiet", "-am", "second")
+        for root, commit, message in [(self.root, previous, "not at the pinned commit"),
+                                      (self.root, previous[:12], "full commit ID"),
+                                      (self.root / "lib", self.git("rev-parse", "HEAD"), "top of its Git checkout")]:
+            with self.subTest(commit=commit, root=root), self.assertRaisesRegex(package.PackageError, message):
+                package.package_sources(root, check_only=True, commit=commit)
+
+    def test_command_line_requires_a_commit_to_write_an_archive(self):
+        with patch("sys.stderr", io.StringIO()), self.assertRaises(SystemExit):
+            package.main(["--root", str(self.root), "--output", str(self.directory / "sources.tar.gz")])
+        self.assertFalse((self.directory / "sources.tar.gz").exists())
+        with patch("sys.stdout", io.StringIO()):
+            self.assertEqual(0, package.main(["--root", str(self.root), "--output", str(self.directory / "sources.tar.gz"),
+                                              "--commit", self.commit]))
 
 
 class PhysicalApplicationCompletenessTests(unittest.TestCase):
@@ -922,6 +1021,43 @@ flutter:
             self.assertIn(phrase, flat)
         (self.root / package.WIREGUARD_ROOT / "patches/fuzevpn/series").unlink()
         self.assert_missing("Missing required input: android/third_party/wireguard-android/patches/fuzevpn/series")
+
+    def test_openvpn3_upstream_series_ships_with_the_patches_the_locked_metadata_records(self):
+        names = ["0001-upstream-fixture.patch", "0002-upstream-fixture.patch"]
+        records = []
+        for name in names:
+            path = self.write(f"{package.OPENVPN3_SERIES_DIR}/{name}", f"public upstream fix {name}\n")
+            records.append({"path": f"{package.OPENVPN3_SERIES_DIR}/{name}", "sha256": package.sha256_file(path)})
+        series = self.write(f"{package.OPENVPN3_SERIES_DIR}/series", "".join(name + "\n" for name in names))
+        self.write_json(f"{package.NATIVE_ROOT}/IMPORT-METADATA.json",
+                        {"openvpn3": {"commit": "fixture-core", "localPatches": records, "patchedTree": "a" * 40}})
+        self.inventory(package.NATIVE_ROOT, package.NATIVE_LOCK)
+        self.assertEqual([], package.package_sources(self.root, check_only=True)["missing_sources"])
+        readme = " ".join(package.source_readme(package.collect_versions(self.root), [], []).decode("utf-8").split())
+        self.assertIn("2 upstream patches of patches/openvpn3/series applied in order: "
+                      "`0001-upstream-fixture.patch`, then `0002-upstream-fixture.patch`", readme)
+        self.assertIn(f"Git tree `{'a' * 40}`). They hold no code written by FuzeVPN; "
+                      "a patch adapted to this commit says so after its cherry-pick line.", readme)
+        # A changed byte or another order is refused; a missing file is reported.
+        first = self.root / package.OPENVPN3_SERIES_DIR / names[0]
+        original = first.read_bytes()
+        first.write_bytes(original + b"\n")
+        with self.assertRaisesRegex(package.PackageError, "OpenVPN 3 patch differs from the native import metadata"):
+            package.package_sources(self.root, check_only=True)
+        first.write_bytes(original)
+        series.write_text("".join(name + "\n" for name in reversed(names)), encoding="utf-8")
+        with self.assertRaisesRegex(package.PackageError, "OpenVPN 3 patch series differs"):
+            package.package_sources(self.root, check_only=True)
+        series.unlink()
+        self.assert_missing("Missing required input: patches/openvpn3/series")
+        series.write_text("".join(name + "\n" for name in names), encoding="utf-8")
+        first.unlink()
+        self.assert_missing("Missing OpenVPN 3 patch: patches/openvpn3/0001-upstream-fixture.patch")
+        records[0]["path"] = "patches/elsewhere/0001-upstream-fixture.patch"
+        self.write_json(f"{package.NATIVE_ROOT}/IMPORT-METADATA.json", {"openvpn3": {"commit": "fixture-core", "localPatches": records}})
+        self.inventory(package.NATIVE_ROOT, package.NATIVE_LOCK)
+        with self.assertRaisesRegex(package.PackageError, "OpenVPN 3 patch outside patches/openvpn3"):
+            package.package_sources(self.root, check_only=True)
 
 
 class RepositoryExportCompletenessTests(unittest.TestCase):

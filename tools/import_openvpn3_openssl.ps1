@@ -1,8 +1,9 @@
 # SPDX-License-Identifier: MPL-2.0
 <#
-Imports the exact OpenVPN 3 Core source, the verified native dependency prefix
-and the prebuilt OpenSSL 3.5.9 Android prefix. This command is deliberately
-offline: fetching and building third-party code stays a separate review step.
+Imports the exact OpenVPN 3 Core source with its recorded upstream patch series
+(patches/openvpn3), the verified native dependency prefix and the prebuilt
+OpenSSL 3.5.9 Android prefix. This command is deliberately offline: fetching
+and building third-party code stays a separate review step.
 #>
 [CmdletBinding()]
 param(

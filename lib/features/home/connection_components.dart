@@ -158,6 +158,25 @@ class TunnelHero extends StatelessWidget {
                       ],
                     ),
                   ),
+                  if (presentation.protectionGuide)
+                    Center(
+                      child: TextButton.icon(
+                        key: const ValueKey('tunnel-protection-guide'),
+                        style: TextButton.styleFrom(
+                          foregroundColor: FuzeVpnTheme.paper,
+                        ),
+                        onPressed: () =>
+                            _NetworkProtectionCard._showSystemProtectionHelp(
+                              context,
+                              controller,
+                            ),
+                        icon: const Icon(Icons.shield_outlined),
+                        label: Text(
+                          context.copy('protection.learnMore'),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ),
                   SizedBox(height: compact ? 16 : 22),
                   PrimaryVpnAction(controller: controller),
                 ],
@@ -1145,7 +1164,7 @@ class PrimaryVpnAction extends StatelessWidget {
       case _PrimaryVpnMode.connecting:
       case _PrimaryVpnMode.connect:
         final bool busy = mode != _PrimaryVpnMode.connect;
-        return FilledButton.icon(
+        final Widget connect = FilledButton.icon(
           style: actionStyle,
           onPressed: busy || controller.isIdentityBusy
               ? null
@@ -1168,6 +1187,38 @@ class PrimaryVpnAction extends StatelessWidget {
                 : context.copy('connection.connect'),
             textAlign: TextAlign.center,
           ),
+        );
+        // An error that keeps a VPN host of this app without a tunnel (the
+        // permanent VPN's host after a restore without a ready state): that
+        // host can be stopped too, as native code decides.
+        if (mode != _PrimaryVpnMode.connect ||
+            !controller.canStopHostWithoutTunnel) {
+          return connect;
+        }
+        return Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            connect,
+            const SizedBox(height: 12),
+            OutlinedButton.icon(
+              key: const ValueKey('host-without-tunnel-disconnect'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(double.infinity, 52),
+                foregroundColor: FuzeVpnTheme.paper,
+                side: BorderSide(
+                  color: FuzeVpnTheme.paper.withValues(alpha: 0.5),
+                ),
+              ),
+              onPressed: controller.isDisconnecting
+                  ? null
+                  : controller.requestUserDisconnect,
+              icon: const Icon(Icons.link_off),
+              label: Text(
+                context.copy('connection.disconnect'),
+                textAlign: TextAlign.center,
+              ),
+            ),
+          ],
         );
     }
   }

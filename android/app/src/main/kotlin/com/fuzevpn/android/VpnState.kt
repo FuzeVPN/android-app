@@ -46,9 +46,31 @@ internal data class VpnState(
      * started. Flutter compares them with the saved list to offer a reconnection.
      */
     val excludedApps: List<String>? = null,
+    /**
+     * With ERROR: a VPN host of this app runs, and no tunnel of this app (the host a restore that failed for
+     * good keeps for Android's permanent VPN, or, on Android 10+, the one an explicit connection's engine
+     * started). A user stop has that host to end: in the app on Android 10+, in Android's VPN settings on
+     * Android 8 and 9, as AndroidVpnBridge's disconnectByUser decides (campaign 28/11, E2), where only the
+     * restore's ERROR says so (hostStopOffered). Sent as host_without_tunnel.
+     */
+    val hostWithoutTunnel: Boolean = false,
 ) {
     val isWireGuardRecovery: Boolean get() = protocol == VpnProtocol.WIREGUARD &&
         status == VpnStatus.CONNECTING && messageCode in setOf("wireguard_waiting_network", "wireguard_recovering")
+
+    /** The OpenVPN recovery of the tunnel the bridge holds (« Reconnexion… »). */
+    val isOpenVpnRecovery: Boolean get() = protocol == VpnProtocol.OPENVPN &&
+        status == VpnStatus.CONNECTING && messageCode == "openvpn_reconnecting"
+
+    /** What a system start without a tunnel of this app shows between its attempts: its wait for a network, its pause. */
+    val isSystemRestore: Boolean get() = status == VpnStatus.CONNECTING && messageCode == "system_vpn_restoring"
+
+    /**
+     * A WireGuard recovery, or a system start without a tunnel (its record waiting_network: no usable
+     * network at its last look), waiting for a network before its next attempt.
+     */
+    val isWaitingForNetwork: Boolean get() = isWireGuardRecovery && messageCode == "wireguard_waiting_network" ||
+        isSystemRestore && systemProtection["resume_state"] == "waiting_network"
 
     /** A failed read preserves an unknown first sample or the last successful one. */
     fun withTunnelStatistics(statistics: TunnelStatistics?): VpnState = statistics?.let {
@@ -76,6 +98,7 @@ internal data class VpnState(
         openVpnRevocation?.let { put("openvpn_revocation", it.toMap()) }
         retryAtMillis?.takeIf { status == VpnStatus.ERROR && it > 0 }?.let { put("retry_at", it) }
         excludedApps?.takeIf { status == VpnStatus.CONNECTED }?.let { put("excluded_apps", it) }
+        if (status == VpnStatus.ERROR && hostWithoutTunnel) put("host_without_tunnel", true)
     }
 }
 

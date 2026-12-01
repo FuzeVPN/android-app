@@ -299,6 +299,35 @@ void main() {
     expect(app.profile?.canUseVpn, isTrue);
   });
 
+  testWidgets('the Fuze password, hidden or shown, is never corrected nor '
+      'learned', (tester) async {
+    final auth = _GoogleUiFake(step: GoogleAuthStep.linkRequired);
+    final app = WelcomeUiController(googleAuth: auth)
+      ..profile = guestUiProfile(canUseVpn: true);
+    addTearDown(app.dispose);
+    await _open(tester, app);
+    final password = find.byKey(const ValueKey('google-fuze-password'));
+    EditableText text() => tester.widget<EditableText>(
+      find.descendant(of: password, matching: find.byType(EditableText)),
+    );
+    for (final bool shown in <bool>[false, true]) {
+      if (shown) {
+        final toggle = find.descendant(
+          of: password,
+          matching: find.byType(IconButton),
+        );
+        await _reveal(tester, toggle);
+        await tester.tap(toggle);
+        await tester.pump();
+        expect(text().keyboardType, TextInputType.visiblePassword);
+      }
+      expect(text().obscureText, !shown);
+      expect(text().autocorrect, isFalse);
+      expect(text().enableSuggestions, isFalse);
+      expect(text().enableIMEPersonalizedLearning, isFalse);
+    }
+  });
+
   testWidgets(
     'email proof needs an explicit confirm and preserves grouped codes on an error',
     (tester) async {

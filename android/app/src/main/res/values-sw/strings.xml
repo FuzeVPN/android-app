@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s imekatizwa</string>
     <string name="vpn_tile_setup_required">Fungua programu kwanza</string>
     <string name="vpn_tile_working">Operesheni ya VPN inaendelea…</string>
-    <string name="vpn_notification_reconnecting">Inaunganishwa tena… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Inaunganishwa tena… · %1$s · trafiki imezuiwa</string>
     <string name="vpn_system_action_required">Hatua inahitajika katika mipangilio ya Android</string>
+    <string name="vpn_notification_unprotected">%1$s haijaunganishwa · trafiki haijalindwa</string>
     <string name="vpn_tile_reconnecting">Inaunganishwa tena… · %1$s</string>
     <string name="vpn_notification_waiting_network">Inasubiri mtandao · %1$s</string>
     <string name="vpn_tile_waiting_network">Inasubiri mtandao · %1$s</string>

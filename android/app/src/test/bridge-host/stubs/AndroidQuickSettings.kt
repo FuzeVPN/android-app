@@ -16,6 +16,8 @@ class Tile {
     fun updateTile() {
         val update = "${state}:${subtitle}"
         TileService.updates += update
+        TileService.labels += label?.toString()
+        TileService.onTileUpdate?.let { hook -> TileService.onTileUpdate = null; hook(update) }
         TileService.afterTileUpdate(update)
     }
     companion object {
@@ -66,6 +68,8 @@ open class TileService : Context() {
         @Volatile var tile: Tile? = Tile()
         val launches: MutableList<String> = Collections.synchronizedList(mutableListOf())
         val updates: MutableList<String> = Collections.synchronizedList(mutableListOf())
+        /** The label of each update, in the order of [updates]. */
+        val labels: MutableList<String?> = Collections.synchronizedList(mutableListOf())
         val listeningRequests = AtomicInteger()
         /**
          * StatusBarManagerService on android13-release, -qpr1 and -qpr2 throws
@@ -103,6 +107,8 @@ open class TileService : Context() {
         @Volatile var noStopAfterUpdate = false
         /** Runs on the requesting thread after the START was posted. */
         @Volatile var afterListeningRequest: (() -> Unit)? = null
+        /** Runs once on the updating thread after the next updateTile (the busy render of a click, for instance). */
+        @Volatile var onTileUpdate: ((String) -> Unit)? = null
         val swallowedStarts = AtomicInteger()
         val droppedClicks = AtomicInteger()
         private val heldStops: MutableList<TileService> = mutableListOf()
@@ -123,15 +129,21 @@ open class TileService : Context() {
             else HarnessMain.post { service.dispatchStopListening() }
         }
 
-        fun reset() {
+        /**
+         * The SystemUI model and its hooks off, every instance still alive is destroyed on the main thread, then
+         * the journals are cleared. Returns those instances: what one still runs off the main thread (a snapshot
+         * read on the IO dispatcher, which onDestroy cancels but cannot interrupt) may outlive this call.
+         */
+        fun reset(): List<TileService> {
             systemUi = false; bound = null; holdStops = false; holdStopAfterUpdate = null; noStopAfterUpdate = false
-            afterListeningRequest = null; onListeningRequest = null; listeningFailure = null
+            afterListeningRequest = null; onListeningRequest = null; listeningFailure = null; onTileUpdate = null
             // A tile service of an earlier test must not render into this one.
             val previous = synchronized(instances) { instances.toList().also { instances.clear() } }
             if (previous.isNotEmpty()) HarnessMain.run { previous.forEach { it.onDestroy() } }
             synchronized(heldStops) { heldStops.clear() }
-            tile = Tile(); launches.clear(); updates.clear(); listeningRequests.set(0)
+            tile = Tile(); launches.clear(); updates.clear(); labels.clear(); listeningRequests.set(0)
             swallowedStarts.set(0); droppedClicks.set(0); missingLaunch = null
+            return previous
         }
     }
 }

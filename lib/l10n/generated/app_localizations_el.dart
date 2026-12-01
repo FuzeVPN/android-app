@@ -391,7 +391,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Η σύνδεση διακόπηκε. Το VPN προσπαθεί να επανασυνδεθεί.';
+      'Η σύνδεση διακόπηκε. Η κίνηση παραμένει αποκλεισμένη μέχρι να επανασυνδεθεί το VPN.';
 
   @override
   String get status_connecting => 'Γίνεται σύνδεση';
@@ -425,6 +425,10 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Ένα άλλο VPN είναι ενεργό. Αν έχει οριστεί ως «Πάντα ενεργοποιημένο VPN», απενεργοποιήστε το από τις ρυθμίσεις VPN του Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'Το VPN δεν είναι συνδεδεμένο: η κίνησή σας δεν προστατεύεται.';
 
   @override
   String get status_idle => 'Αποσυνδεδεμένο';

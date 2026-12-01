@@ -3,17 +3,50 @@ package com.fuzevpn.android
 import android.content.Context
 import android.content.Intent
 
-/** Notification and VPN host singletons: they only record what the bridge asks. */
+/**
+ * Notification and VPN host singletons: they record what the bridge asks. The notifier also keeps what
+ * the real one shows, replaced as a whole by each start and updated by each update as the real one does,
+ * and journals its words (HarnessControl.shownNotifications) through the real VpnNotificationText.
+ */
 internal object WireGuardForegroundNotifier {
+    private data class Content(val status: VpnStatus = VpnStatus.PREPARING, val protocol: VpnProtocol? = null,
+        val reconnecting: Boolean = false, val actionRequired: Boolean = false, val waitingForNetwork: Boolean = false)
+    @Volatile private var content = Content()
+
     fun initialize() {}
     fun startProtocol(context: Context, selected: VpnProtocol?, newStatus: VpnStatus,
-                      isReconnecting: Boolean = false, requiresAction: Boolean = false) {
+                      isReconnecting: Boolean = false, requiresAction: Boolean = false,
+                      isWaitingForNetwork: Boolean = false) {
         HarnessControl.notifications += "startProtocol($selected,$newStatus,reconnecting=$isReconnecting,action=$requiresAction)"
         if (newStatus == VpnStatus.ERROR) HarnessControl.errorNotificationFailure?.let { throw VpnNativeException(it) }
+        show(context, Content(newStatus, selected, isReconnecting, requiresAction, isWaitingForNetwork))
     }
-    fun start(context: Context, initialStatus: VpnStatus) { HarnessControl.notifications += "start($initialStatus)" }
+    fun start(context: Context, initialStatus: VpnStatus) {
+        HarnessControl.notifications += "start($initialStatus)"
+        show(context, Content(initialStatus, VpnProtocol.WIREGUARD))
+    }
     fun update(context: Context, newStatus: VpnStatus, isReconnecting: Boolean = false, isWaitingForNetwork: Boolean = false) {
         HarnessControl.notifications += "update($newStatus)"
+        refuseConnected(newStatus)
+        synchronized(this) {
+            show(context, content.copy(status = newStatus, reconnecting = isReconnecting, waitingForNetwork = isWaitingForNetwork))
+        }
+    }
+    /** OpenVpnService's refresh, as the real one posts it through startProtocol: shown, not journaled as a bridge call. */
+    internal fun showOpenVpn(context: Context, status: VpnStatus, reconnecting: Boolean) =
+        show(context, Content(status, VpnProtocol.OPENVPN, reconnecting))
+    private fun show(context: Context, shown: Content) = synchronized(this) {
+        content = shown
+        val words = VpnNotificationText.of(shown.protocol, shown.status, shown.reconnecting, shown.actionRequired,
+            shown.waitingForNetwork)
+        HarnessControl.shownNotifications += "${words.title(context)} / ${words.text(context)}"
+    }
+    internal fun resetShown() = synchronized(this) { content = Content() }
+    /** HarnessControl.connectedNotificationRefused: Android refuses the foreground service start of a CONNECTED tunnel. */
+    internal fun refuseConnected(status: VpnStatus) {
+        if (status == VpnStatus.CONNECTED && HarnessControl.connectedNotificationRefused) {
+            throw IllegalStateException("startForegroundService() not allowed")
+        }
     }
     fun stop(context: Context) { HarnessControl.notifications += "stop" }
     fun relocalize() { HarnessControl.notifications += "relocalize" }
@@ -21,20 +54,80 @@ internal object WireGuardForegroundNotifier {
 
 internal object SharedVpnHost {
     @Volatile var flags: Pair<Boolean?, Boolean?> = false to false
-    fun systemFlags(): Pair<Boolean?, Boolean?> = flags
-    fun userStopOpensSettings(): Boolean = userStopRequiresSettings(systemFlags().first)
+    /** A host of this app runs: the one the bridge started, or the one a test says Android started. */
+    fun running(): Boolean = HarnessControl.hostRunning
+    fun systemFlags(): Pair<Boolean?, Boolean?> {
+        if (Thread.currentThread().name == "harness-main") {
+            HarnessControl.mainSystemFlagsGate?.let { gate -> HarnessControl.mainSystemFlagsGate = null; gate.hold() }
+        } else {
+            HarnessControl.workerSystemFlagsGate?.let { gate -> HarnessControl.workerSystemFlagsGate = null; gate.hold() }
+        }
+        // As the real one: below Android 10 (SDK < Q) the host's answers are never read.
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return null to null
+        if (HarnessControl.flagsNeedAHost && !HarnessControl.hostRunning) return null to null
+        return flags
+    }
     fun settingsIntent() = Intent(android.provider.Settings.ACTION_VPN_SETTINGS)
-    fun stopIfNotPermanent() {}
+    /** Android's own starts a host received (onStartCommand), as the real one counts them. */
+    fun systemStartCount(): Long = HarnessControl.systemStarts.get()
+    /**
+     * Only the host the bridge itself started is modelled: a stop of that one is counted. As the real
+     * one, nothing is stopped below Android 10 (SDK < Q), where a permanent VPN cannot be read.
+     */
+    fun stopIfNotPermanent() {
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return
+        HarnessControl.duringHostStop?.let { HarnessControl.duringHostStop = null; it() }
+        if (!HarnessControl.hostRunning) return
+        HarnessControl.hostRunning = false
+        HarnessControl.hostStops++
+        HarnessControl.afterHostStop?.let { HarnessControl.afterHostStop = null; it() }
+    }
     fun start(context: Context) {
+        // As GoBackend.startHost: a running host needs no start.
+        if (HarnessControl.hostRunning) return
         HarnessControl.hostStartFailure?.let { throw VpnNativeException(it) }
         HarnessControl.hostStarts++
+        HarnessControl.hostInForeground = HarnessControl.hostLateChecks == 0
+        HarnessControl.hostRunning = true
+        // ActivityManager reuses the record a dead process left: the new host's notification replaces its own.
+        HarnessControl.orphanedHostNotification = null
+    }
+    /** False while the host is not in the foreground yet (HarnessControl.hostLateChecks), as a busy main thread delays it. */
+    fun awaitRunning(timeoutMillis: Long): Boolean {
+        if (!HarnessControl.hostRunning) return false
+        synchronized(HarnessControl) {
+            if (HarnessControl.hostLateChecks > 0) { HarnessControl.hostLateChecks--; return false }
+        }
+        HarnessControl.hostInForeground = true
+        return true
+    }
+    /**
+     * As the real one: nothing while a host runs here (its record has this process); otherwise the
+     * host is stopped by its component, which finds the record a dead process left (ActivityManager
+     * never lists it to the app) and removes it with its notification. True when there was one.
+     */
+    fun releaseOrphanedHost(context: Context): Boolean {
+        HarnessControl.orphanReleases++
+        if (HarnessControl.hostRunning) return false
+        HarnessControl.duringOrphanRelease?.let { HarnessControl.duringOrphanRelease = null; it() }
+        return (HarnessControl.orphanedHostNotification != null).also { HarnessControl.orphanedHostNotification = null }
     }
 }
 
 /** The restart anchor: records every arming decision (true = armed). */
 class SystemVpnResumeSentinel {
     companion object {
-        fun sync(context: Context, armed: Boolean) { HarnessControl.sentinel += armed }
+        fun sync(context: Context, armed: Boolean) {
+            if (Thread.currentThread().name != "harness-main") {
+                HarnessControl.onSentinelSync?.let { hook -> if (hook()) HarnessControl.onSentinelSync = null }
+            }
+            // An idle uid may not start the sentinel: refused while the host is not in the foreground yet.
+            if (armed && HarnessControl.hostRunning && !HarnessControl.hostInForeground) {
+                HarnessControl.sentinelRefusals++
+                return
+            }
+            HarnessControl.sentinel += armed
+        }
     }
 }
 
@@ -44,10 +137,17 @@ internal object OpenVpnService {
     }
     internal fun start(context: Context, reconnecting: Boolean = false) {
         HarnessControl.openVpnService += "start(reconnecting=$reconnecting)"
+        WireGuardForegroundNotifier.showOpenVpn(context, VpnStatus.CONNECTING, reconnecting && HarnessControl.openVpnHoldsInterface)
     }
-    internal fun update(context: Context, status: VpnStatus, reconnecting: Boolean = false) {}
+    // As the real one, which posts through the same notifier (« trafic bloqué » only on a retained interface).
+    internal fun update(context: Context, status: VpnStatus, reconnecting: Boolean = false) {
+        WireGuardForegroundNotifier.refuseConnected(status)
+        WireGuardForegroundNotifier.showOpenVpn(context, status, reconnecting && HarnessControl.openVpnHoldsInterface)
+    }
     internal fun stop(context: Context) { HarnessControl.openVpnService += "stop" }
     internal fun awaitReady(timeoutMillis: Long): Boolean = true
+    /** A start here keeps its copy of the interface for a recovery, unless a test makes that duplicate fail. */
+    internal fun holdsInterface(): Boolean = HarnessControl.openVpnHoldsInterface
 }
 
 /** Same tile contract as the real setLocale: persist, then request a tile refresh. */

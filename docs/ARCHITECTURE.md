@@ -35,6 +35,27 @@ certificat OpenVPN suit la même règle : Gradle lit cette variable dans
 et le natif ne l'accepte qu'en HTTPS, le trafic en clair étant interdit par le
 manifeste.
 
+`MainActivity`, l'activité Flutter, est exportée pour le lanceur : toute app
+peut la démarrer. Le lanceur, la tuile, la notification et les autres apps la
+trouvent à la racine d'une tâche à elle (`singleTask`, affinité vide qu'aucune
+autre app ne peut revendiquer) et, si elle existe déjà, lui remettent leur
+intention par `onNewIntent`. Elle remplace l'intention reçue par celle du
+lanceur, au démarrage comme dans `onNewIntent` : Flutter et ses plugins n'en
+lisent ni extras ni données, et moteur, point d'entrée, route et options du
+moteur sont fixes. L'app n'a aucun lien profond. Les options que `flutter run`
+passe par extras (`--route`, `--start-paused`, `--dart-flags`…) sont donc sans
+effet. Seule une instance à la racine de sa tâche et démarrée sans demande de
+résultat exécute Dart et reçoit les ponts natifs (VPN, facturation, connexion
+Google, Turnstile). Android garde un démarrage pour un résultat dans la tâche
+de l'appelant : cette copie se ferme aussitôt sans exécuter Dart, même si
+l'appelant s'est fermé et l'a laissée à la racine. Une instance qui en remplace
+une autre encore vivante (tâche vidée par une autre app) reprend les ponts ; les
+demandes que l'ancienne attendait (autorisation VPN, permission de
+notification, export de diagnostic) échouent au lieu de rester ouvertes. Toute
+réouverture de la tâche, depuis l'icône, la tuile, la notification ou une autre
+app, ferme ce qui était ouvert au-dessus de `MainActivity` (autorisation
+Android, achat Play, sélecteur de fichier) : l'opération est annulée.
+
 ## Interface et choix d'emplacement
 
 La charte reprend celle du site officiel : ivoire `#F3EFE6`, surfaces
@@ -248,6 +269,32 @@ UDP/1194. Le client refuse ici DNS, URI, port explicite et endpoint de transport
 IPv6. Le tunnel peut transporter IPv6 indépendamment de cet endpoint.
 L'adresse IPv4 d'activation reste le CIDR `/32` reçu. La validation TLS impose
 `remote-cert-tls server` et `verify-x509-name` avec le `server_name` fourni.
+Le Core épinglé applique `remote-cert-tls server` grâce au rétroportage amont
+de CVE-2026-106017 (`patches/openvpn3`, voir
+[NATIVE_DEPENDENCIES.md](NATIVE_DEPENDENCIES.md)) : le certificat du serveur doit
+porter une extension d'usage de clé et l'usage étendu d'authentification de
+serveur TLS (serverAuth). Le validateur refuse tout autre `remote-cert-tls` et
+toute directive `remote-cert-ku` ou `remote-cert-eku`, et l'adaptateur n'en
+ajoute aucune : chacune remplacerait une moitié de ce contrôle.
+
+L'adaptateur natif ajoute au profil validé des directives fixes
+(`openvpn_core_directives.h`) et ses réglages de compression et de TLS avant de
+le donner au Core :
+
+- compression désactivée (mode `no` du Core) : du serveur, seul le cadrage
+  `compress stub-v2`, sans compression, est accepté ; une compression ou un
+  autre cadrage poussé termine la session (`openvpn_compression_failed`) ;
+- TLS 1.2 au minimum, TLS 1.3 dès que le serveur le propose ;
+- le profil de certificats `preferred` (niveau de sécurité OpenSSL 2) : clés
+  RSA, DSA et DH d'au moins 2 048 bits, clés EC d'au moins 224 bits, aucune
+  signature SHA-1 ni suite TLS 1.2 à MAC SHA-1. Ces seuils valent pour toute
+  la chaîne du serveur (sauf la signature de la racine) et pour la clé du
+  certificat client (P-256 : accepté) ;
+- un chiffrement de données poussé par le serveur n'est accepté que s'il
+  figure dans la liste `data-ciphers` validée. Tout autre, `none` compris, est
+  refusé par un `pull-filter` du Core avant l'ouverture du canal de données et
+  termine la session (`openvpn_client_restart`). Une liste vide ou un nom hors
+  `A-Z`, `0-9` et `-` est refusé avant le Core (`profile_rejected`).
 
 Avant de créer un profil, une action de connexion consulte le `NotAfter` X.509
 et sa métadonnée chiffrée. Un certificat expiré ou arrivant à échéance dans les
@@ -280,22 +327,30 @@ l'abandonne aussitôt.
 
 Tout refus (session, abonnement, profil révoqué, serveur ou réseau
 injoignable, réponse invalide, second `openvpn_renewal_expired`) termine comme
-avant ce renouvellement : arrêt avec `openvpn_renewal_required`, ou
-`network_unavailable` sans réseau physique, notification, reprise bloquée. Un
-`429` finit en `openvpn_renewal_rate_limited` (voir ci-dessous). L'identité
+avant ce renouvellement : arrêt avec `openvpn_renewal_required`, notification,
+reprise bloquée. Sans réseau physique pour la requête (`network_unavailable`),
+ou avec une API injoignable (transport, délai dépassé, passerelle qui répond
+`502`, `503` ou `504`), une reprise après interruption ou une reprise système
+réessaie plus tard (voir « Tunnels et protection Android ») ; la tuile s'arrête
+sur ce code. Un `429` finit en `openvpn_renewal_rate_limited` (voir
+ci-dessous). Un `401` qu'une rotation de la session explique (voir « Sessions
+renouvelables ») est renvoyé une fois, avec l'accès qu'elle laisse. L'identité
 active et le CSR en attente sont
 conservés ; une connexion lancée dans l'application renouvelle alors avec le
 traitement d'erreurs du compte. Seuls un motif fixe ou le statut HTTP sont
 journalisés, jamais le corps, l'URL ni le jeton. Après un renouvellement
 réussi, l'état de reprise et le profil de la tuile sont réécrits pour la
 nouvelle identité et le réseau de l'activation, sans rendre la reprise sur
-échec déjà consommée.
+échec déjà consommée. L'identité renouvelée est active avant le démarrage de
+Core : si ce démarrage reste sans réponse, la tentative suivante de la même
+reprise, locale, prouve cette identité et réécrit l'état et la tuile pour elle.
 
 Création et renouvellement sont limités par l'API à six essais par heure et
 par appareil, dans une heure fixe (UTC) ; un rejeu exact qui retrouve le
 profil enregistré n'est pas compté. Au-delà, le `429 rate_limited` donne en
 `Retry-After` les secondes jusqu'à la fin de l'heure. Le pont garde cette
-échéance pour l'appareil (`OpenVpnRequestGate`, horloge monotone, en mémoire) :
+échéance pour l'appareil (`OpenVpnRequestGate`, en mémoire, sur une horloge
+monotone qui compte la veille profonde) :
 rien n'est envoyé avant, ni par Flutter, ni par la tuile, une reprise ou la
 relance du VPN permanent. Flutter lit le délai restant dans
 `getOpenVpnCertificateStatus` (`retry_after_seconds`) avant toute création ou
@@ -303,8 +358,10 @@ tout renouvellement, et donne au pont celui d'un `429` reçu
 (`deferOpenVpnProfileRequests`). L'app affiche alors « Trop de tentatives »
 et « Réessayez dans X minutes », sans rien envoyer ; le bouton « Renouveler »
 vérifie ce délai avant d'arrêter le tunnel. Un renouvellement natif refusé
-ainsi finit en `openvpn_renewal_rate_limited`, et l'état d'erreur publié porte
-l'échéance (`retry_at`, en millisecondes) pour le même message. L'échéance est
+ainsi par un clic sur la tuile finit en `openvpn_renewal_rate_limited`, et
+l'état d'erreur publié porte l'échéance (`retry_at`, en millisecondes) pour le
+même message. Une reprise après interruption ou une reprise système attend
+cette échéance (TUN gardé, ou état restant réservé), puis renouvelle. L'échéance est
 perdue à la mort du processus : la requête suivante reçoit alors du serveur le
 délai restant. Un `409 openvpn_renewal_expired` reçu par Flutter, à une
 création comme à un renouvellement, est traité comme dans le pont : nouvelle
@@ -371,12 +428,138 @@ active dans les paramètres système. Une notification persistante ne prouve pas
 que le blocage est activé. Si le VPN permanent empêche un arrêt applicatif,
 l'interface et la tuile orientent vers les réglages Android. C'est aussi le cas
 sur Android 8 et 9, où ce réglage ne peut pas être lu. Le pont note alors le
-tunnel concerné. Sa révocation, la destruction de l'hôte et la fin que le
-moteur en signale (tunnel WireGuard tombé, interruption OpenVPN
+tunnel concerné, le temps de ce passage par les réglages, quel que soit le
+bouton de l'app ou la tuile qui les a ouverts : la note est levée dès que l'app
+revient à l'écran, et au plus tard après cinq minutes (un passage ouvert par la
+tuile peut finir sur l'écran d'accueil). Des réglages qui n'ont pas pu s'ouvrir
+ne notent rien. Pendant ce passage, sa révocation, la destruction de l'hôte et
+la fin que le moteur en signale (tunnel WireGuard tombé, interruption OpenVPN
 `tun_permission_revoked`) sont l'arrêt demandé : l'état finit « Déconnecté »,
 sans code d'erreur, sans reprise, et rien n'est restauré ensuite. Les autres
 pannes OpenVPN de ce tunnel gardent leur reprise. Sans ce passage par les
-réglages, une révocation reste signalée (`tun_permission_revoked`).
+réglages, ou après lui, une révocation reste signalée
+(`tun_permission_revoked`).
+
+L'app ne décide elle-même que l'arrêt d'un tunnel connecté, d'après les
+réponses d'Android que le pont publie pour le VPN qu'il a établi : VPN
+permanent actif ou inconnu, les réglages ; inactif, l'arrêt dans l'app. Pour
+tout autre état, elle confie la décision au pont (`disconnectByUser`). Ce
+qu'une reprise système affiche sans tunnel s'arrête dans l'app (voir plus
+bas). Le reste suit la réponse directe d'Android pour le service, pas l'état
+publié : c'est le cas d'une erreur qui a pu garder un moteur (arrêt non
+confirmé) et d'une reprise de tunnel. Leur VPN n'est plus forcément tenu pour
+établi (interface peut-être partie, copie de l'interface OpenVPN absente), et
+l'état publié dit alors le VPN permanent « inconnu » sur Android 12 et plus :
+l'app, qui lisait cet « inconnu », envoyait l'arrêt dans les réglages d'Android
+même sans VPN permanent, au lieu de réessayer l'arrêt (septième relecture,
+27/11/2026). Android répond « inactif » : le pont arrête, ou réessaie l'arrêt,
+dans l'app ; « actif », ou rien (Android 8 et 9) : les réglages. Un arrêt déjà
+en cours n'en reçoit pas un second : un second appui parti de l'image encore à
+l'écran, avant que le bouton soit désactivé, ne fait rien.
+
+La tuile reste cliquable (active) pendant une reprise de tunnel, WireGuard
+comme OpenVPN (« Reconnexion… »), et pendant ce qu'une reprise système affiche
+sans tunnel entre ses essais (son attente d'un réseau, sa pause) : son clic
+décide comme « Annuler » dans l'app. Pendant une reprise OpenVPN, VPN permanent
+de FuzeVPN actif ou inconnu, les réglages VPN d'Android s'ouvrent et la reprise
+continue ; sinon la reprise s'arrête dans l'app. La tuile d'une reprise OpenVPN
+était grisée (`STATE_UNAVAILABLE`) : SystemUI ne transmettait aucun clic, et
+avec FuzeVPN en VPN permanent elle ne pouvait pas ouvrir les réglages (campagne
+VM du 28/11/2026, E3). Sans VPN permanent, elle laissait la reprise ; une tuile
+active qui ne fait rien tromperait, elle l'arrête donc comme « Annuler ». Le
+clic sur ce qu'affiche une reprise système termine cette reprise dans l'app.
+La poignée de main d'une connexion (explicite, de la tuile, essai d'une reprise
+système) garde sa tuile grisée, comme avant. Sous Android 10, une tuile n'a pas
+de sous-titre : active et seulement « FuzeVPN », l'attente ou la pause d'une
+reprise système, sans aucun tunnel, se rendait exactement comme un tunnel
+connecté. Une tuile active autre que celle d'un tunnel connecté (reprise de
+tunnel, attente ou pause d'une reprise système) y porte donc le détail dans son
+libellé (« En attente de réseau · WireGuard », « Reconnexion… · OpenVPN ») ; le
+tunnel connecté garde « FuzeVPN », et rien ne change à partir d'Android 10, où
+le sous-titre le dit (relecture d'E1-E3, 28/11/2026). Un clic d'arrêt reste un
+arrêt : la tuile transmet au pont l'intention qu'elle a décidée sur l'état lu
+(tunnel connecté, reprise), et si ce tunnel s'est terminé pour de bon entre-temps
+(fin définitive d'une reprise, révocation), le pont ne connecte rien au lieu de
+recalculer une connexion depuis le profil de la tuile (même relecture).
+
+Une erreur publiée pendant qu'un service VPN de l'app tourne sans tunnel de
+l'app le dit (`host_without_tunnel`) : le service que garde, pour le VPN
+permanent d'Android, une reprise qui échoue pour de bon (démarrage par Android
+sans état prêt, par exemple après un arrêt explicite puis un redémarrage), ou
+celui qu'a démarré le moteur d'une connexion explicite. L'app n'offrait que
+« Se connecter » sous « Connexion indisponible », et rien dans l'app n'arrêtait
+ce service (campagne VM du 28/11/2026, E2). Elle offre aussi « Se déconnecter »
+(accueil ; page de restauration du compte, qui est aussi l'écran d'un démarrage
+hors ligne ; page d'accueil sans compte, après une déconnexion du compte puis un
+redémarrage), que le pont décide comme tout arrêt d'une erreur : dans l'app sur
+Android 10 et plus, dans les réglages VPN d'Android sur 8 et 9. Sur Android 10
+et plus, c'est aussi le cas de l'erreur ordinaire d'une connexion explicite
+après le démarrage de son moteur (poignée de main WireGuard absente, OpenVPN
+sans réponse, TLS ou authentification refusés) : son service reste, et
+« Se déconnecter » l'arrête. Sous Android 10, l'app n'arrête aucun service et
+les réglages n'arrêtent qu'un VPN établi : seule l'erreur d'une reprise système
+y porte le champ, jamais celle d'une connexion explicite, dont rien dans les
+réglages ne pourrait arrêter le service, qui reste là jusqu'à la fin du
+processus (relecture d'E1-E3, 28/11/2026). Une erreur qui ne laisse aucun
+service de l'app garde son seul « Se connecter » (refus de l'API, identité
+invalide avant tout moteur), et la page de restauration ne propose plus
+« Se déconnecter » pour elle. Le pont lit le service au moment de chaque
+publication et de chaque `getState` ; quand ce service disparaît sans tunnel ni
+reprise (arrêté par Android, par exemple), l'erreur est publiée de nouveau sans
+lui, avec la vue de la reprise qu'elle était. Désactiver le VPN permanent, ou le
+confier à une autre app, ne l'arrête pas : Android ne révoque que le service
+d'un VPN établi (`prepareInternal`), et celui-ci n'en a jamais établi ;
+« Se déconnecter » reste donc, et l'arrête dans l'app sur Android 10 et plus.
+Sur Android 8 et 9, les réglages ouverts par « Se déconnecter » ne l'arrêtent
+pas non plus : on y gère le VPN permanent, et le service reste jusqu'à la fin
+du processus (limite connue). Une erreur que l'app construit pour sa propre
+étape ratée (un « Se connecter » qui échoue avant tout moteur) garde le service
+que le pont disait gardé.
+
+Une reprise OpenVPN dont le VPN n'est plus établi (sa copie de l'interface a
+échoué, l'arrêt de Core n'est pas confirmé, ou l'échec d'un redémarrage a
+libéré la copie) fait exception, pour « Annuler »
+comme pour la tuile : Android y répond « inactif » sans le savoir, même à l'app
+VPN permanent, et « Annuler » arrêtait alors dans l'app le VPN permanent de
+FuzeVPN et son service, sans ouvrir les réglages. Le pont ne prend plus ce
+« inactif » pour une réponse et décide d'après ce que l'app peut savoir : sur
+Android 10 et 11, le réglage du VPN permanent (FuzeVPN, ou illisible : les
+réglages ; aucune app ou une autre : l'arrêt dans l'app) ; sur Android 12 et
+plus, le blocage lu (activé, pour quelque app que ce soit : les réglages, par
+prudence, puisque le VPN de l'app était établi jusqu'à la reprise et qu'une
+autre app VPN permanent l'en aurait empêchée), sinon la dernière réponse
+qu'Android a donnée tant que le VPN de l'app était établi (« actif », ou jamais
+lue : les réglages ; « inactif » : l'arrêt dans l'app). Les réglages ouverts, la
+reprise continue avec son service ; l'arrêt dans l'app ne vise qu'un tunnel que
+les réglages disent hors VPN permanent, dont le service peut alors s'arrêter.
+L'annulation d'une connexion explicite, le tunnel connecté, une reprise qui
+garde son interface et l'erreur d'un arrêt non confirmé suivent toujours la
+réponse d'Android (seconde relecture de la septième, 28/11/2026).
+
+Limites connues : quand l'interface d'un moteur gardé par un arrêt non confirmé
+est déjà partie, Android répond « inactif » même si FuzeVPN est le VPN
+permanent. « Se déconnecter » de cette erreur reste alors dans l'app (nouvel
+essai d'arrêt, puis arrêt du service), comme avant le suivi du VPN établi. Le
+cas est ancien et étroit (VPN permanent, arrêt du moteur expiré, interface
+déjà partie) et il est laissé tel quel : l'app y a encore un moteur à arrêter,
+ce que les réglages d'Android ne feraient pas, et l'état publié garde le
+blocage que dit le réglage. Sur Android 12 et plus sans blocage, l'arrêt d'une
+reprise OpenVPN dont le VPN n'est plus établi suit la dernière réponse
+d'Android : un VPN permanent sans blocage choisi ou retiré dans les réglages
+pendant la reprise est lu comme avant. Une fin que le pont n'apprend qu'après
+coup n'est levée qu'alors : quand Core interrompt lui-même sa session (coupure
+du transport, keepalive) sans copie de l'interface, il ferme le seul
+descripteur, et l'« inactif » d'Android compte jusqu'au début de l'arrêt de ce
+moteur par la reprise ; une relecture y dit « Protection système inactive » et
+« Annuler » y arrête dans l'app le VPN permanent de FuzeVPN. Lever « établi »
+dès l'échec signalé toucherait toute interruption OpenVPN sans copie, y compris
+celles qui finissent en erreur sans reprise : ce n'est pas fait (troisième
+relecture de la septième, 28/11/2026). De même, un arrêt non confirmé qui
+libère lui-même la copie (l'arrêt du moteur interrompu par la reprise, ou celui
+du démarrage raté d'un redémarrage) n'est levé qu'au retour de cet arrêt ou de
+ce démarrage, comme l'interface qu'un redémarrage n'a pas pu copier et que Core
+ferme à l'arrêt de son démarrage raté : le pont ne sait pas d'avance qu'un
+arrêt ne sera pas confirmé.
 
 Un seul VPN est actif à la fois sur Android. Quand le VPN d'une autre app prend
 la place (campagne Android 17 du 20/11/2026), Android appelle `onRevoke()`,
@@ -386,6 +569,83 @@ pont traite cette perte une seule fois : l'état finit en
 automatique. Sous « Connexion indisponible », l'app indique qu'un autre VPN a
 pris la place, ou que le VPN a été coupé dans les réglages d'Android, et
 qu'« Se connecter » reprend la protection.
+
+Pour les autres erreurs, l'état dit que le VPN n'est pas connecté et que le
+trafic n'est pas protégé, avec un lien vers le guide de la protection Android ;
+il garde le message général si Android bloque les connexions sans VPN, ou si un
+arrêt non confirmé (du pont ou de l'app) a pu laisser le moteur actif. Une
+erreur construite par l'app garde la dernière protection connue. La
+notification d'une erreur dit « non connecté · trafic non protégé », dans les
+mêmes cas seulement, et jamais tant qu'un tunnel ou son interface retenue reste
+en place (une connexion refusée avant d'arrêter le tunnel précédent, faute de
+consentement VPN par exemple) ; sinon, « interrompu ». Pendant une reprise, qui garde
+l'interface du tunnel, l'état et la notification disent que le trafic reste
+bloqué jusqu'à la reconnexion. La notification d'une reprise OpenVPN ne le dit
+que si l'interface retenue existe bien : quand sa copie a échoué à
+l'établissement (descripteurs épuisés), rien ne retient le trafic pendant
+l'arrêt de Core, et elle dit seulement « Connexion OpenVPN en cours ». Une
+reprise système n'a pas encore d'interface : sauf blocage par Android, son état
+et sa notification disent que le trafic n'est pas protégé, avec le même lien.
+C'est aussi le cas de la relance qui, après la mort du processus, attend le
+réseau. Tant qu'une reprise système (cette relance, ou le démarrage du VPN
+permanent par Android) attend un réseau, la notification et la tuile disent
+« En attente de réseau · OpenVPN » (ou WireGuard), comme pendant la reprise
+WireGuard, et l'état publié porte `resume_state` `waiting_network` (campagne VM
+du 28/11/2026, E1). Avec blocage, c'est le texte de la notification, et rien
+n'y dit « non protégé ». Sans blocage connu, l'attente devient le titre et le
+texte garde « OpenVPN non connecté · trafic non protégé » : les deux restent
+visibles dans la notification repliée sur toute version d'Android, sans nouvelle
+chaîne, et l'avertissement reste à la place où la restauration le dit aussi,
+avant chaque essai et pendant ses pauses. Limite connue, ancienne : pendant la
+poignée de main d'un essai, sans blocage, la notification du moteur dit
+« Connexion OpenVPN en cours » (ou WireGuard) sans cet avertissement ; au retour
+du réseau, « non protégé » n'apparaît donc qu'un instant avant elle (relecture
+d'E1-E3, 28/11/2026). Une pause entre deux essais, réseau présent, n'est pas une attente : elle
+dit la restauration (`restoring`, « Reconnexion… »). Un réseau perdu pendant
+cette pause redevient une attente, dite dès qu'elle commence ; le réseau revenu,
+la reprise dit de nouveau sa restauration avant son essai, puis « connecté ».
+Les mots de la notification viennent de `VpnNotificationText`, que la suite
+hôte du pont compile et rend. Android ne dit le blocage qu'au service d'un VPN établi ; avant, il
+répond « inactif » sans le savoir, et le pont lit le réglage. Pour le pont, le
+VPN d'un tunnel est établi à partir de son état connecté, et le reste pendant
+une reprise qui garde son interface, jusqu'au début de son arrêt, à la perte de
+son interface retenue ou de son service : jamais pendant la poignée de main
+d'une connexion (explicite, de la tuile, essai d'une reprise système). Core
+n'établit l'interface d'OpenVPN qu'une fois connecté, jusqu'à 30 s par essai,
+avec de nouveaux essais. Une reprise OpenVPN dont la copie de l'interface a
+échoué ne le garde pas, ni un redémarrage de reprise dont l'échec a libéré la
+copie. Chaque fin que le pont décide est marquée avant qu'il arrête le moteur
+qui tient l'interface, y compris l'arrêt, par une reprise, d'un Core qui tient
+seul le descripteur (copie absente) ; une perte du service l'est dès qu'Android
+la signale. Une réponse « inactif » d'Android ne compte que si le VPN de la même
+instance du tunnel était établi avant la question et l'est encore une fois la
+réponse reçue : une relecture partie pendant une poignée de main ne reprend pas,
+après l'état connecté, l'« inactif » qu'Android a donné avant l'établissement,
+une relecture faite à cheval sur le début d'un arrêt ne reprend pas l'« inactif »
+qu'Android donne une fois l'interface partie, et l'échantillon du VPN permanent,
+pris toutes les deux secondes tant que le tunnel est connecté, suit la même
+règle (seconde et troisième relectures de la septième, 28/11/2026). Les fins que
+le pont n'apprend qu'après coup, ou dont un arrêt non confirmé libère lui-même
+la copie, sont des limites connues (voir plus haut). Seul l'état
+connecté du tunnel lui-même le pose, sous
+le verrou du tunnel : une republication de cet état (la réponse à un refus des
+notifications, lue sur le fil principal) ne le repose jamais, sans quoi un
+arrêt commencé entre-temps retrouverait un VPN « établi » et son erreur
+reprendrait l'« inactif » d'Android. Android 12 et plus
+laissent toute app lire `always_on_vpn_lockdown` (mais pas `always_on_vpn_app`),
+qu'Android écrit à 1 exactement quand le VPN permanent bloque le trafic sans
+lui, quelle que soit l'app ; Android 8 à 11 laissent lire les deux, et seul le
+blocage de l'app qu'ils nomment VPN permanent compte. L'état publié (`lockdown`)
+porte ce blocage connu comme la notification : sans tunnel de l'app, l'app et la
+notification disent la même chose, et ne disent « non protégé » que sans
+blocage connu. Un réglage illisible compte comme sans blocage, par prudence.
+
+La préparation d'une connexion depuis l'app (`prepareTunnelRequest`) annule une
+reprise système en cours, mais laisse au tunnel actif sa reprise automatique et
+son état de reprise : seule la commande qui l'arrête ou le remplace les retire.
+Une demande abandonnée entre-temps (un renouvellement dépassé, par exemple)
+laisse donc le tunnel protégé ; sans tunnel actif, la préparation invalide
+l'état de reprise comme avant.
 
 Si une autre app est le VPN permanent, Android refuse l'autorisation à FuzeVPN
 sans rien demander. Après un refus, Flutter demande au pont si le VPN d'une
@@ -408,7 +668,11 @@ La liste est enregistrée tout de suite, en noms de paquets, dans une
 préférence chiffrée (`fuzevpn.preference.vpn.excluded_apps`). Le pont la lit à
 chaque nouveau tunnel, qu'il vienne de l'app, de la tuile ou du VPN permanent,
 et en retire les apps désinstallées depuis : Android refuse d'établir un VPN
-qui exclut un paquet inconnu. WireGuard la reçoit dans sa configuration
+qui exclut un paquet inconnu. Quand l'écran charge les apps du lanceur, celles
+de la liste enregistrée qui n'y figurent plus (désinstallées, désactivées ou
+sans icône) en sont retirées : le nombre affiché suit, et une app installée
+plus tard sous le même nom n'hérite pas de l'exclusion. WireGuard la reçoit
+dans sa configuration
 (`ExcludedApplications`), que `GoBackend` passe à
 `VpnService.Builder.addDisallowedApplication` ; OpenVPN l'applique à chaque
 `establish()`, et l'interface retenue pendant une reprise n'est réutilisée que
@@ -417,26 +681,59 @@ démarrage.
 
 Android n'applique une liste qu'en établissant une interface VPN. Un tunnel
 connecté garde donc la liste de son démarrage, que l'état publié nomme
-(`excluded_apps`). Si la liste enregistrée diffère, l'écran le dit et propose
+(`excluded_apps`). Si la liste enregistrée diffère, sans compter les apps que le
+lanceur ne propose plus, l'écran le dit et propose
 « Reconnecter », qui refait la connexion au même emplacement, avec le même
 protocole (une brève coupure). Quand « Bloquer les connexions sans VPN » est
 actif, Android coupe tout accès réseau aux apps exclues : l'écran l'indique
-lorsque le tunnel de l'app permet de le savoir, et propose les réglages VPN
-d'Android ; sinon, une phrase le rappelle. La liste n'entre dans aucun
-diagnostic.
+lorsque le tunnel de l'app, connecté, permet de le savoir, et propose les
+réglages VPN d'Android ; sinon, une phrase le rappelle. Sans ce tunnel, Android
+12 et plus disent le blocage quelle que soit l'app VPN permanent : celui d'une
+autre app n'applique jamais cette liste, et ses apps gardent son VPN. La liste
+n'entre dans aucun diagnostic.
 
 La reprise système utilise seulement un profil local ayant déjà obtenu une
 preuve native de connexion, avec vérification de sa session et de son identité.
 Elle ne prépare pas une nouvelle identité par l'API, sauf pour renouveler un
 certificat OpenVPN à échéance (voir « Profil et renouvellement OpenVPN »).
 L'accès au stockage
-Keystore peut nécessiter le premier déverrouillage après redémarrage. Un échec
-de reprise reste bloqué jusqu'à une nouvelle connexion explicite. La reprise
-OpenVPN après perte de transport possède un budget borné, conservé avec l'état
-de reprise ; elle ne contourne ni une révocation ni un renouvellement refusé.
-Quand elle reconnecte avec le même plan réseau, elle réutilise l'interface TUN
-conservée au lieu d'en établir une nouvelle : sur Android 11 à 16, chaque
-nouvelle interface fait couper par le système les connexions TCP en cours.
+Keystore peut nécessiter le premier déverrouillage après redémarrage. Une fois
+l'état réservé, la reprise système attend un réseau physique validé aussi
+longtemps qu'il le faut ; la relance après la mort du processus attend ce
+réseau avant de réserver l'état (voir plus bas). Un démarrage resté sans
+réponse (aucun réseau, pas de réponse du serveur, transport perdu pendant la
+négociation) est relancé après
+un changement de réseau ou une pause bornée (5 s, doublée jusqu'à une minute,
+qui repart de 5 s quand le réseau revient ou change), l'état restant réservé,
+sans publier d'erreur pour cette tentative. Un renouvellement OpenVPN que l'API
+retient (`429`) attend de même son `Retry-After`. Un autre
+échec de reprise reste bloqué jusqu'à une nouvelle connexion explicite. Une
+commande explicite admise (une connexion, un ancien clic de tuile que cet
+échec laisse passer) met fin aussitôt à la reprise en attente.
+
+Après une interruption, la reprise OpenVPN garde l'interface TUN : tant qu'elle
+dure, le trafic est bloqué, jamais envoyé hors du tunnel. Elle attend un réseau
+validé sans délai limite, réveillée par le rappel réseau d'Android, sans
+interrogation périodique, puis redémarre le moteur. Un redémarrage resté sans
+réponse est relancé après la même pause bornée, qu'un changement de réseau
+abrège et fait repartir de 5 s ; un renouvellement que l'API retient (`429`)
+attend son `Retry-After`, TUN gardé. Un changement de réseau, et la première
+autre interruption, redémarrent après 2 s ; cette reprise sur échec est unique
+par connexion explicite et conservée avec l'état de reprise. Une interruption
+suivante d'une session prouvée depuis moins de cinq minutes attend 30 s, ou un
+changement de réseau,
+avant son redémarrage ; après une session plus longue, 2 s. Un échec que Core
+signale pour un redémarrage de la reprise elle-même ne la termine pas. Seuls
+« Se déconnecter », la révocation par un autre VPN, la fin de session, un
+changement d'identité (un autre appareil ou une autre session enregistrés
+pendant l'attente terminent le tunnel avec `openvpn_recovery_exhausted`) ou un
+échec définitif (refus TLS ou d'authentification, profil ou certificat
+inutilisable, renouvellement refusé, autorisation VPN retirée, arrêt non
+confirmé) libèrent l'interface : la protection prend fin. La reprise ne
+contourne ni une révocation ni un renouvellement refusé. Quand elle reconnecte
+avec le même plan réseau, elle réutilise l'interface TUN conservée au lieu d'en
+établir une nouvelle : sur Android 11 à 16, chaque nouvelle interface fait
+couper par le système les connexions TCP en cours.
 L'interface conservée est identifiée par `ioctl(TUNGETIFF)` sur son descripteur :
 une app release n'est pas « dumpable » et, sur Android 11, son propre
 `/proc/self/fdinfo` lui est illisible.
@@ -450,7 +747,8 @@ en mourir. Le pont journalise une fois « Physical network callback refused by
 Android » et continue sans abonnement : WireGuard ne suit plus les pertes de
 réseau ; tant qu'OpenVPN est actif, les réseaux physiques sont relus chaque
 seconde et un réseau disparu déclenche la reprise comme l'abonnement l'aurait
-fait ; toute autre interruption garde la reprise unique. Le réseau par défaut, le
+fait ; toute autre interruption garde la reprise unique. Chaque relecture
+réveille aussi une reprise en attente de réseau. Le réseau par défaut, le
 type VPN et les interfaces se lisent par les appels sans contrôle de paquet
 (`getAllNetworks`, `getActiveNetworkInfo`, `getNetworkInfo`, `getLinkProperties`).
 Android 12 a corrigé la cause.
@@ -473,7 +771,14 @@ Les requêtes d'état au moteur (connexion, compteurs) n'attendent jamais plus d
 2 s derrière un démarrage ou un arrêt en cours : une session dans cet état est
 rapportée non connectée. Une défaillance publiée après une demande d'arrêt de
 l'app appartient à cet arrêt, qui la rapporte lui-même : elle ne lance pas de
-reprise.
+reprise. De même, l'état que lit l'app (`getState`, au démarrage, au retour au
+premier plan et chaque seconde pendant la connexion) n'attend pas plus d'une
+seconde une commande en cours, par exemple une connexion lancée par la tuile ou
+une reprise système jusqu'à sa poignée de main : il rend alors le dernier état
+publié. Les autres lectures de la restauration du démarrage suivent la même
+règle : la révocation OpenVPN enregistrée est alors lue telle quelle, et la
+réécriture de la session qui vient d'être lue, qui ne changerait rien, répond
+sans attendre. Une écriture qui change la session attend toujours son tour.
 
 Après la mort du processus, Android ne relance pas le service VPN qu'il a déjà
 délié. Un service sans liaison ni premier plan, `SystemVpnResumeSentinel`
@@ -482,10 +787,184 @@ Android 10 ou plus, état de reprise prêt, VPN permanent constaté pendant que 
 tunnel est connecté, et aucune commande d'arrêt ni perte du service en cours.
 Une commande d'arrêt le désarme dès sa réception. Relancé par Android, il
 vérifie d'abord sans rien écrire ni afficher l'état, la session, l'identité,
-le consentement, l'absence d'un autre VPN et un réseau physique (30 s au plus).
-Il réserve ensuite l'état, démarre le service VPN puis suit la reprise système.
-Rien n'est restauré sans VPN permanent, sur Android 8 et 9, ni dans le runtime
-de debug ; une reprise interrompue par une nouvelle mort n'est pas retentée.
+le consentement et l'absence d'un autre VPN.
+
+Sans réseau physique validé, la relance attend ensuite le réseau sans délai
+limite. Elle abandonnait après 30 s, et rien ne la reprenait au retour du
+réseau : le trafic sortait alors hors du VPN (campagne du 26/11/2026, N4).
+Pendant cette attente :
+- le service VPN tourne au premier plan : Android ne met pas le processus en
+  veille, ne le gèle pas et lève ses blocages réseau (Doze, économiseur de
+  batterie) ;
+- l'état publié et la notification disent que le trafic n'est pas protégé,
+  sauf blocage des connexions sans VPN connu par le réglage (voir plus haut,
+  Android 8 et plus), et la notification et la tuile disent « En attente de
+  réseau » (campagne VM du 28/11/2026, E1, voir plus haut) ;
+- Android répond au service, qui n'a établi aucun VPN, que le VPN permanent et
+  le blocage sont inactifs, sans le savoir. Sans VPN établi par l'app (voir
+  plus haut : aucun tunnel, ou un tunnel encore dans sa poignée de main, en
+  cours d'arrêt ou sans interface), l'état publié ne reprend jamais ces
+  « inactif » d'un service qui tourne, quels que soient l'état affiché et ce
+  qui tient ou a laissé ce service : cette attente, celle du démarrage par
+  Android, la poignée de main d'une connexion (essai d'une reprise, connexion
+  explicite ou de la tuile, OpenVPN comme WireGuard), l'erreur d'une reprise qui
+  échoue pour de bon en gardant son service pour le VPN permanent d'Android
+  (identité WireGuard invalide, session expirée, aucun état prêt au démarrage
+  par Android), l'erreur d'une connexion explicite dont le moteur l'a démarré,
+  et ce qui remplace ces états sans établir de tunnel (déconnexion interne,
+  changement de lieu, « Renouveler » refusé, nouvel essai qui échoue). Il dit
+  alors ce que disent les réglages, ou « inconnu » (le VPN permanent, sur
+  Android 12 et plus). Seul « actif » vient toujours d'Android. Sans service, l'état publié
+  dit « inconnu », sauf pour ce que la reprise affiche sans tunnel, où les
+  réglages répondent encore : cette règle-là suit l'état affiché, pas la tâche
+  de la reprise ni la présence du service, jusqu'à l'état qui le remplace
+  (« Déconnecté », connecté, état d'une commande, erreur d'une perte du service,
+  fin de session), donc aussi pendant le nettoyage qui arrête le service
+  d'attente. Ce service s'arrête avant l'état « Déconnecté » qui termine
+  l'attente, et un « Déconnecté » publié pendant qu'il tournait encore
+  (« Annuler », déconnexion interne) est publié de nouveau une fois ce service
+  arrêté, avec ce qui est connu sans lui. Une relecture (démarrage à froid,
+  retour au premier plan) n'affiche donc jamais « Protection système inactive »
+  tant que FuzeVPN reste dans les réglages le VPN permanent avec blocage ;
+- l'état de reprise reste prêt et la relance reste armée : une nouvelle mort
+  pendant l'attente est suivie de la même reprise. La relance n'arme qu'une
+  fois le service au premier plan, car Android refuse le démarrage de la
+  sentinelle à une app inactive ; un service en retard (fil principal occupé)
+  est attendu, et la relance est armée de nouveau dès qu'il tourne ;
+- une commande explicite ou la fin de session y mettent fin aussitôt.
+  « Annuler » et « Se déconnecter » l'arrêtent dans l'app, même quand le VPN
+  permanent est inconnu (ailleurs, un VPN permanent inconnu envoie l'arrêt dans
+  les réglages d'Android) : une reprise sans tunnel n'a rien que les réglages
+  puissent couper, et l'attente y continuerait (voir la limite connue
+  ci-dessous). Le service s'arrête avec elle, et rien n'est restauré ensuite.
+  Sur Android 8 et 9, l'app ne peut arrêter aucun service : l'arrêt dans l'app
+  termine la reprise, mais le service du VPN permanent reste au premier plan
+  avec la notification « Action requise dans les réglages Android ».
+  Il en va de même jusqu'à l'état qui remplace ce que la reprise affiche,
+  service d'attente déjà arrêté ou non : pour l'erreur d'une reprise qui garde
+  son service (Flutter confie au natif l'arrêt de toute erreur, qu'elle ait
+  laissé un tunnel ou non), pour le « Déconnecté » qui vient de terminer l'attente quand
+  l'arrêt que Flutter a envoyé pour elle arrive après lui, ou quand Flutter
+  l'a déjà lu mais que l'écran montrait encore « Annuler » (Flutter confie au
+  natif l'arrêt demandé depuis un « Déconnecté », sauf pendant sa propre
+  connexion, et depuis une connexion qu'Android n'a pas encore établie, essai
+  d'une reprise compris), et pour un clic sur la tuile. Sur Android 8 et 9, une fois la reprise terminée,
+  « Se déconnecter » de son erreur ouvre en revanche les réglages VPN
+  d'Android, comme avant le suivi de cette erreur : l'app n'y arrêterait pas
+  le service gardé. Cette exception ne vaut que pour cette erreur et pour ces
+  versions : à partir d'Android 10 l'arrêt reste dans l'app, comme, sur
+  Android 8 et 9, celui du « Déconnecté » qui a terminé l'attente et celui
+  d'une reprise qui tourne encore, son moteur déjà lancé ou non (sinon l'arrêt
+  serait suivi d'une restauration). Un « Déconnecté » qui n'a terminé aucune reprise suit la
+  réponse d'Android (sans service : inconnue, donc les réglages). Le
+  démarrage du VPN permanent par Android la remplace et reprend ce service, sans
+  afficher « Déconnecté » entre les deux, même pendant le nettoyage de la
+  relance (qui décide et publie « Déconnecté » en une étape avec ce
+  démarrage) ; s'il se termine avant d'avoir rien
+  affiché, il retire l'attente affichée. Ce démarrage par Android réserve l'état
+  aussitôt, comme au démarrage de l'appareil : une nouvelle mort pendant la
+  suite de l'attente n'est alors plus suivie d'une reprise. Il remplace aussi
+  une relance qui n'a rien réservé jusqu'à la fin de son nettoyage, au lieu
+  d'être refusé pendant ce nettoyage, y compris quand sa réservation a été
+  refusée ou n'a pas pu être écrite (l'état reste prêt) ; une fois ce nettoyage
+  fini, la relance ne retient plus sa place. Rejoué après l'arrêt du service
+  d'attente, il n'est accepté qu'à ces conditions, avant qu'un service soit
+  lancé pour lui, et reprend de même l'attente affichée, même quand une
+  commande a terminé la relance. Chaque démarrage accepté exécute son
+  nettoyage, même annulé avant d'avoir commencé.
+
+La relance qui trouve un réseau à son premier regard n'attend pas : la
+réservation regarde de nouveau le réseau sous le verrou du tunnel, juste avant
+de rien lire ou écrire. Un réseau disparu entre les deux regards ramène la
+relance à l'attente avec son service, son état affiché et la relance armée,
+jamais à une attente sans service ni état.
+
+Le réseau revenu, la réservation vérifie tout de nouveau : état, session,
+identité, consentement, absence d'un autre VPN et VPN permanent (là où Android
+le dit), avant toute préparation. Un autre VPN, le VPN permanent passé à une
+autre app ou un état qui n'est plus prêt arrêtent la relance sans rien réserver
+ni préparer : le service lancé pour l'attente s'arrête, et sa notification avec
+lui. Sinon, la relance réserve l'état, démarre le moteur puis suit la reprise
+système. Entre la validation du réseau par Android et la poignée de main
+(quelques secondes), aucun tunnel n'existe encore : seul le blocage des
+connexions sans VPN retient alors le trafic. Rien n'est restauré sans VPN
+permanent constaté pendant la connexion (sa désactivation pendant l'attente
+n'est vue que sur Android 10 et 11, voir la limite connue), sur Android 8 et 9,
+ni dans le runtime de debug ; une reprise
+interrompue par une nouvelle mort après la réservation n'est pas retentée.
+
+Le service lancé pour l'attente s'arrête dès que l'attente finit sans tunnel,
+sans reprise en cours et sans rien d'autre à afficher, quel que soit l'ordre
+dans lequel finissent l'attente et la commande qui l'a arrêtée : une
+déconnexion interne de l'app (changement d'identité, appareil révoqué), qui
+garde le service et affiche « Déconnecté », ne le laisse plus au premier plan.
+Une connexion explicite qui l'a repris le garde, connectée ou avec son erreur.
+
+Limites connues, sur Android 12 et plus : Android ne laisse pas lire quelle app
+est le VPN permanent (`always_on_vpn_app`), et il répond au service sans VPN
+établi que le VPN permanent est inactif, avant comme après un changement.
+- Si l'utilisateur retire FuzeVPN du VPN permanent pendant l'attente puis active
+  une autre app VPN qui n'établit son interface qu'une fois le réseau revenu,
+  rien ne la voit : la préparation de FuzeVPN au retour du réseau lui retire
+  alors son autorisation. Il faut un VPN établi pour qu'Android le dise (une
+  interface sans tunnel pendant l'attente le permettrait).
+- Si l'utilisateur retire seulement FuzeVPN du VPN permanent pendant l'attente,
+  sans autre app VPN, rien ne le signale à l'app : son service d'attente n'est
+  lié à rien qu'Android révoque, et `VpnService.prepare()` prépare de nouveau,
+  sans rien demander, l'app déjà consentie. Au retour du réseau, la relance
+  restaure donc le tunnel, alors que le VPN permanent est désactivé ; l'attente
+  peut avoir duré des heures (elle durait 30 s au plus avant la correction de
+  D1). Le blocage lisible ne suffit pas à le voir (il ne bouge pas s'il était
+  déjà inactif), et le pont n'en tire aucune heuristique. Android 13 et plus
+  envoient à l'ancienne app un événement `VpnManager`
+  (`CATEGORY_EVENT_ALWAYS_ON_STATE_CHANGED`) ; FuzeVPN ne déclare aucun service
+  pour le recevoir. Pour arrêter l'attente : « Annuler » dans l'app, qui l'arrête
+  sans passer par les réglages d'Android. Une fois connecté, le tunnel s'arrête
+  comme d'habitude (« Se déconnecter »).
+
+Quand le processus meurt pendant qu'Android délie son service VPN,
+ActivityManager retire ce service du processus mort sans l'arrêter. Sa fiche
+reste au premier plan, sans processus, avec la dernière notification du
+processus mort : « Reconnexion… · trafic bloqué » sans aucun tunnel, même
+après « Déconnecté » (campagne du 26/11/2026, N4). Le service VPN que lance le
+processus suivant reprend cette fiche et remplace la notification. Sinon, au
+démarrage du processus, une fois traité ce que le fil principal avait en
+attente, et sans tunnel ni reprise en cours, le pont arrête cette fiche. Android
+ne la liste jamais à l'app : `getRunningServices` ne montre à une app que ses
+services qui ont un processus. Le pont arrête donc, par son composant, chaque
+service VPN de l'app qu'aucun de ses processus ne fait tourner : `stopService`
+retrouve la fiche laissée par le processus mort, et Android la retire avec sa
+notification ; sans fiche, il ne fait rien. Une relance qui se termine sans
+restaurer fait de même. Rien n'est arrêté tant qu'un service VPN tourne dans le
+processus, ni un service qu'Android y a déjà créé quand le pont lit la liste (il
+est listé avec ce processus avant même son `onCreate`).
+
+Android ne laisse pas lire la liste et arrêter d'un seul geste. Si Android
+démarre son VPN permanent entre les deux (FuzeVPN choisi de nouveau dans les
+réglages), il crée le service dans ce processus, et l'arrêt du pont l'arrête
+avec lui ; Android ne renvoie pas ce démarrage. Il n'est pas perdu : le service
+l'a reçu (`onStartCommand`), et le pont compte chaque démarrage d'Android avant
+de rien poster. Quand l'arrêt a trouvé une fiche, le fil principal traite
+d'abord ce qu'Android lui a envoyé avant l'arrêt (création, démarrage, puis
+arrêt du service), un service créé entre-temps est attendu jusqu'à son
+`onDestroy()`, puis le pont relance ce démarrage avec un service à lui, comme
+s'il était arrivé juste après. De même, un démarrage d'Android qui atteint le
+service d'attente pendant que la relance l'arrête est différé à la fin de cet
+arrêt, puis relancé de la même façon : il n'est plus refusé, ni tué avec le
+service (deux `vpn_host_destroyed`). Pas après une commande ou une perte du
+service survenue pendant l'arrêt, ni par-dessus le VPN d'une autre app.
+
+Limite : sur Android 15 et plus, un redémarrage qu'Android a seulement
+programmé pour un service qu'il avait démarré lui-même (START_STICKY, processus
+mort avant `establish()`) n'a pas encore de processus quand le pont lit la
+liste. Il ressemble alors à une fiche laissée par un processus mort, et l'arrêt
+l'annule. Un état RESERVED n'est jamais repris de toute façon : seule l'erreur
+qu'aurait affichée ce redémarrage est perdue. Une relance armée, elle, passe
+avant ce nettoyage.
+
+Ce nettoyage demande que le processus redémarre. Sans VPN permanent armé, seul
+un autre composant le relance (la tuile Réglages rapides, si elle est ajoutée)
+ou l'ouverture de l'app : sans tuile, la notification périmée reste jusque-là.
 
 Android 10 à 13 abandonnent parfois ce redémarrage quand un autre composant (la
 tuile, une tâche d'une bibliothèque) relance d'abord le processus (observé sur
@@ -516,23 +995,51 @@ Dart ne voit jamais le jeton de renouvellement.
   créneaux propres au compte s'y ajoutent, purgés en fin de session :
   `fuzevpn.session.refresh` (droit de renouvellement) et
   `fuzevpn.session.renewal_pending` (demande en attente : route, jeton
-  présenté, `request_id`).
+  présenté, `request_id`). Les déconnexions que le serveur n'a pas encore
+  confirmées vont dans `fuzevpn.session.logout_pending` (global, huit au plus),
+  que la purge de fin de session ne touche pas.
 - **Rotation (`SessionRenewal`).** La demande est enregistrée avant l'envoi et
   renvoyée à l'identique après un délai dépassé, une réponse perdue ou un
   redémarrage. Le nouveau couple, la suppression de la demande et le
   déplacement de la reprise système vers le nouvel accès forment une seule
-  écriture atomique. Un verrou de renouvellement sérialise conversion et
-  renouvellement ; il précède toujours le verrou du tunnel, et un chemin qui
-  tient déjà le verrou du tunnel ne l'attend jamais. Les échéances se jugent sur
-  la durée annoncée par le serveur et l'horloge monotone, pas sur l'horloge
-  de l'appareil.
+  écriture atomique. Un seul `SessionRenewal` par processus (celui du pont,
+  unique) et son verrou de renouvellement sérialisent conversion et
+  renouvellement : une demande en attente est toujours reprise avec son propre
+  `request_id`, jamais doublée par une autre. Ce verrou précède toujours le
+  verrou du tunnel, et un chemin qui tient déjà le verrou du tunnel ne l'attend
+  jamais. Une rotation retire aussitôt l'accès précédent : quand le
+  renouvellement d'un certificat OpenVPN sans Flutter reçoit un `401` pour
+  l'accès gardé, une rotation restée sans réponse est reprise (même
+  `request_id`) et le renouvellement renvoyé une fois avec le nouvel accès ;
+  si un autre renouvellement tient le verrou, la tentative échoue comme sans
+  réseau et une reprise réessaie plus tard. Les échéances (accès, droit,
+  `Retry-After`) se jugent sur la durée annoncée par le serveur et une horloge
+  monotone qui compte la veille profonde (`elapsedRealtime`), pas sur
+  l'horloge de l'appareil.
 - **Canal.** Dart appelle `sessionUpgrade` après l'établissement d'une session
   personnelle (jamais pour un invité), `sessionEnsureFresh` au démarrage, au
   retour au premier plan, avant les opérations principales et, avec `force`,
-  une seule fois sur un `401`, et `sessionLogout` avant l'effacement de la
-  session (déconnexion avec le jeton de renouvellement). Un échec transitoire
-  garde la session locale ; seuls un refus (`session_unauthorized`) ou un droit
-  expiré (`session_refresh_expired`) la terminent.
+  une seule fois sur un `401`. Une rotation retire aussitôt l'accès précédent :
+  ce renouvellement forcé nomme l'accès refusé (`refused_access_token`), le
+  natif n'en fait aucun si la session en tient déjà un autre et renvoie
+  celui-ci, et Dart partage un seul renouvellement entre les `401` reçus pour un
+  même accès. Un échec transitoire garde la session locale ; seuls un refus
+  (`session_unauthorized`) ou un droit expiré (`session_refresh_expired`) la
+  terminent.
+- **Déconnexion.** Avant l'effacement d'une session (invitée ou restreinte
+  comprise), Dart appelle `sessionLogout` avec l'accès qu'il tient. Sans
+  attendre le verrou du tunnel ni celui de renouvellement, le natif écrit la
+  déconnexion à présenter : le jeton de renouvellement stocké (toute génération
+  suffit), sinon cet accès et l'accès stocké s'il diffère, avec le dernier
+  jeton de renouvellement reçu par le processus quand celui stocké est
+  illisible. Il répond `queued` une fois l'écriture faite,
+  puis l'envoie sur un réseau physique si un tunnel de l'app existe (il
+  s'arrête dessous), sinon par la route par défaut. Tout `2xx` la termine, un
+  `401` (en-tête absent, défaut du client) l'abandonne ; toute autre issue la
+  garde, renvoyée après 5, 10, 20… 300 s tant que le processus vit, puis au
+  démarrage suivant. S'il n'a rien pu écrire, le natif répond `unsent` et Dart
+  envoie lui-même la déconnexion avec son accès. Rien n'est affiché :
+  l'effacement local ne dépend pas du serveur.
 - **Natif seul.** Une session est utilisable localement si son accès est
   valable ou si son droit de renouvellement l'est : la tuile, la reprise
   système et la reprise OpenVPN fonctionnent après une heure sans l'app.
@@ -548,7 +1055,13 @@ Les jetons, identités et préférences persistantes passent par des opérations
 Android typées. Le canal Flutter/Kotlin n'accepte pas un nom arbitraire de clé
 de stockage. Les données sensibles sont chiffrées avec AES-GCM et une clé
 protégée par Android Keystore. Les portées compte/appareil empêchent la reprise
-d'une opération dans une autre session.
+d'une opération dans une autre session. Une portée de compte est nommée par une
+empreinte de son identifiant, jamais par l'identifiant lui-même. L'indication
+« adresse e-mail à confirmer » y est rangée et part avec la session ; celle
+qu'une version précédente rangeait sous une clé globale nommée par le compte
+est déplacée à sa première lecture, tant que la session admet des écritures,
+et cette lecture efface aussi ces anciennes clés pour tous les comptes. Une fin
+de session les efface également, tout comme un démarrage sans compte connecté.
 
 La clé privée WireGuard est produite et conservée localement ; l'API reçoit sa
 clé publique. La clé P-256 OpenVPN est non exportable. Le fournisseur XKey amont
@@ -585,7 +1098,10 @@ traduction. Pour reproduire un défaut, relever ce code, le protocole, la versio
 et les étapes ; aucun secret n'est nécessaire.
 
 Dans Compte > Diagnostics, l'envoi automatique des erreurs importantes est
-désactivé par défaut. Son consentement persiste dans le stockage chiffré.
+désactivé par défaut. Son consentement persiste dans le stockage chiffré et
+appartient à la session de compte où il a été donné : chaque nouvelle admission
+(connexion, inscription, Google, compte invité) le retire, aussitôt en mémoire
+puis dans le stockage ; une session restaurée au démarrage le garde.
 Le diagnostic manuel et sa case d'envoi sont indépendants. Un utilisateur
 déconnecté peut préparer et exporter un rapport, mais ne peut pas l'envoyer.
 L'export utilise le sélecteur de fichiers Android et un JSON lisible.

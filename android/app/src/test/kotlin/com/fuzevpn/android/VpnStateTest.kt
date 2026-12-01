@@ -3,6 +3,7 @@ package com.fuzevpn.android
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class VpnStateTest {
@@ -62,6 +63,33 @@ class VpnStateTest {
             VpnState(status = VpnStatus.CONNECTED, excludedApps = emptyList()).toChannelMap()["excluded_apps"])
         assertFalse(VpnState(status = VpnStatus.CONNECTING, excludedApps = apps).toChannelMap().containsKey("excluded_apps"))
         assertFalse(VpnState(status = VpnStatus.CONNECTED).toChannelMap().containsKey("excluded_apps"))
+    }
+
+    // VM campaign of 28/11, E2: an ERROR says that a VPN host of this app runs without a tunnel, and nothing else does.
+    @Test fun aHostWithoutATunnelIsNamedOnlyByAnError() {
+        assertEquals(true, VpnState(status = VpnStatus.ERROR, hostWithoutTunnel = true).toChannelMap()["host_without_tunnel"])
+        assertFalse(VpnState(status = VpnStatus.ERROR).toChannelMap().containsKey("host_without_tunnel"))
+        for (status in VpnStatus.entries.filter { it != VpnStatus.ERROR }) {
+            assertFalse(status.name, VpnState(status = status, hostWithoutTunnel = true).toChannelMap().containsKey("host_without_tunnel"))
+        }
+    }
+
+    // E1 and E3: what the tile reads of a recovery, of a system start's state and of its wait for a network.
+    @Test fun aSystemStartWaitsForANetworkOnlyWhileItsRecordSaysSo() {
+        fun restore(resume: String) = VpnState(status = VpnStatus.CONNECTING, protocol = VpnProtocol.OPENVPN,
+            messageCode = "system_vpn_restoring", systemProtection = mapOf("resume_state" to resume))
+        assertTrue(restore("waiting_network").isSystemRestore && restore("waiting_network").isWaitingForNetwork)
+        assertTrue(restore("restoring").isSystemRestore)
+        assertFalse(restore("restoring").isWaitingForNetwork)
+        assertFalse(restore("waiting_network").copy(status = VpnStatus.PREPARING).isSystemRestore)
+        val recovery = VpnState(status = VpnStatus.CONNECTING, protocol = VpnProtocol.OPENVPN, messageCode = "openvpn_reconnecting")
+        assertTrue(recovery.isOpenVpnRecovery)
+        assertFalse(recovery.isWaitingForNetwork)
+        assertFalse(recovery.copy(protocol = VpnProtocol.WIREGUARD).isOpenVpnRecovery)
+        assertFalse(recovery.copy(messageCode = null).isOpenVpnRecovery)
+        val wireGuard = VpnState(status = VpnStatus.CONNECTING, protocol = VpnProtocol.WIREGUARD, messageCode = "wireguard_waiting_network")
+        assertTrue(wireGuard.isWaitingForNetwork)
+        assertFalse(wireGuard.copy(messageCode = "wireguard_recovering").isWaitingForNetwork)
     }
 
     @Test fun firstFailedStatisticsReadDoesNotPublishInventedZeroCounters() {

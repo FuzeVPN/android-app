@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">Prerušené · %1$s</string>
     <string name="vpn_tile_setup_required">Najprv otvorte aplikáciu</string>
     <string name="vpn_tile_working">Prebieha operácia VPN…</string>
-    <string name="vpn_notification_reconnecting">Opätovné pripájanie… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Opätovné pripájanie… · %1$s · komunikácia zablokovaná</string>
     <string name="vpn_system_action_required">Vyžaduje sa zásah v nastaveniach systému Android</string>
+    <string name="vpn_notification_unprotected">%1$s nepripojené · komunikácia nie je chránená</string>
     <string name="vpn_tile_reconnecting">Opätovné pripájanie… · %1$s</string>
     <string name="vpn_notification_waiting_network">Čaká sa na sieť · %1$s</string>
     <string name="vpn_tile_waiting_network">Čaká sa na sieť · %1$s</string>

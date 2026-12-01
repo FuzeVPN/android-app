@@ -382,7 +382,7 @@ class AppLocalizationsIg extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Njikọ kwụsịrị. VPN na-anwa ijikọ ọzọ.';
+      'Njikọ kwụsịrị. Data ga-anọgide na-egbochi ruo mgbe VPN jikọrọ ọzọ.';
 
   @override
   String get status_connecting => 'Na-ejikọ';
@@ -415,6 +415,10 @@ class AppLocalizationsIg extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'VPN ọzọ na-arụ ọrụ. Ọ bụrụ na edobere ya dị ka VPN na-arụ ọrụ mgbe niile, gbanyụọ ntọala ahụ na ntọala VPN nke Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN ejikọghị: data gị enweghị nchebe.';
 
   @override
   String get status_idle => 'Ejikọghị';

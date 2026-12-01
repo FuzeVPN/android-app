@@ -141,7 +141,9 @@ nécessaires à la reprise. Ces données sont chiffrées en AES-GCM avec une cl�
 Android Keystore, dans un emplacement privé distinct des données de session
 VPN. La liste des champs est contrôlée ; elle n’admet ni JWT Google, ni mot de
 passe, ni code email, ni profil. Les représentations et erreurs exposées par le
-client masquent les valeurs privées.
+client masquent les valeurs privées. Lectures, écritures et effacements de ce
+stockage ont lieu hors du fil principal d’Android, un à la fois, dans l’ordre
+des demandes.
 
 Le bouton Retour ou Annuler interrompt la sélection native et annule l’intention
 exacte côté API. Une réponse tardive ne s’applique pas à une autre session. Si

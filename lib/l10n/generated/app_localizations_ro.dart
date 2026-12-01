@@ -385,7 +385,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Conexiunea a fost întreruptă. VPN-ul încearcă să se reconecteze.';
+      'Conexiunea a fost întreruptă. Traficul rămâne blocat până când VPN-ul se reconectează.';
 
   @override
   String get status_connecting => 'Se conectează';
@@ -419,6 +419,10 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Un alt VPN este activ. Dacă este setat ca „VPN activat permanent”, dezactivează această opțiune în setările VPN din Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN-ul nu este conectat: traficul tău nu este protejat.';
 
   @override
   String get status_idle => 'Deconectat';

@@ -378,7 +378,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'החיבור נקטע. ה-VPN מנסה להתחבר מחדש.';
+      'החיבור נקטע. התעבורה נשארת חסומה עד שה-VPN יתחבר מחדש.';
 
   @override
   String get status_connecting => 'מתחבר';
@@ -411,6 +411,10 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'VPN אחר פעיל. אם הוא מוגדר כ“‏VPN שפועל כל הזמן”, כבה זאת בהגדרות ה-VPN של Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'ה-VPN לא מחובר: התעבורה שלך לא מוגנת.';
 
   @override
   String get status_idle => 'מנותק';

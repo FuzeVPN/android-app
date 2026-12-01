@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s ti dáwọ́ dúró</string>
     <string name="vpn_tile_setup_required">Ẹ kọ́kọ́ ṣí ohun èlò náà</string>
     <string name="vpn_tile_working">Iṣẹ́ VPN ń lọ lọ́wọ́…</string>
-    <string name="vpn_notification_reconnecting">Ń tún sopọ̀… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Ń tún sopọ̀… · %1$s · a ti dènà ìrìnnà</string>
     <string name="vpn_system_action_required">Ó nílò ìgbésẹ̀ nínú ìṣètò Android</string>
+    <string name="vpn_notification_unprotected">%1$s kò sopọ̀ · ìrìnnà kò ní ààbò</string>
     <string name="vpn_tile_reconnecting">Ń tún sopọ̀… · %1$s</string>
     <string name="vpn_notification_waiting_network">Ń dúró de nẹ́tíwọ́ọ̀kì · %1$s</string>
     <string name="vpn_tile_waiting_network">Ń dúró de nẹ́tíwọ́ọ̀kì · %1$s</string>

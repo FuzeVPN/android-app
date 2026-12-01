@@ -383,7 +383,7 @@ class AppLocalizationsMr extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'कनेक्शन खंडित झाले. VPN पुन्हा कनेक्ट होण्याचा प्रयत्न करत आहे.';
+      'कनेक्शन खंडित झाले. VPN पुन्हा कनेक्ट होईपर्यंत ट्रॅफिक ब्लॉक राहील.';
 
   @override
   String get status_connecting => 'कनेक्ट होत आहे';
@@ -417,6 +417,10 @@ class AppLocalizationsMr extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'दुसरे VPN सक्रिय आहे. ते “नेहमी सुरू असलेले VPN” म्हणून सेट असल्यास, Android च्या VPN सेटिंग्जमध्ये ते बंद करा.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN कनेक्ट केलेले नाही: तुमचे ट्रॅफिक संरक्षित नाही.';
 
   @override
   String get status_idle => 'डिस्कनेक्ट झाले';

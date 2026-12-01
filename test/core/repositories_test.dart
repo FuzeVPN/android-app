@@ -81,6 +81,81 @@ void main() {
     expect(unknown.systemProtection.isActive, isFalse);
   });
 
+  // Revue du 26/11/2026 : le code natif ne nomme l'emplacement et le début
+  // d'un tunnel que tant qu'il reste son tunnel actif. Une erreur qui les
+  // nomme encore (échec avant son arrêt, arrêt non confirmé) le laisse.
+  test('distingue une erreur native qui laisse son tunnel actif', () {
+    VpnRuntimeState error([Map<Object?, Object?> extra = const {}]) =>
+        VpnRuntimeState.fromWire(<Object?, Object?>{
+          'status': 'error',
+          'protocol': 'openvpn',
+          'message_code': 'openvpn_identity_cleanup_pending',
+          ...extra,
+        });
+
+    expect(error().noTunnelLeft, isTrue);
+    expect(error({'location_id': 'frankfurt-01'}).noTunnelLeft, isFalse);
+    expect(error({'location_name': 'Frankfurt 01'}).noTunnelLeft, isFalse);
+    expect(error({'connected_at': 1726000000000}).noTunnelLeft, isFalse);
+    // Même mal formé, un emplacement nommé garde le tunnel.
+    expect(error({'location_id': '../secret'}).noTunnelLeft, isFalse);
+    expect(
+      error().copyWith(systemProtection: const SystemVpnProtection()),
+      isA<VpnRuntimeState>().having(
+        (s) => s.noTunnelLeft,
+        'noTunnelLeft',
+        true,
+      ),
+    );
+    for (final String status in <String>['connecting', 'idle', 'inconnu']) {
+      expect(
+        VpnRuntimeState.fromWire(<Object?, Object?>{
+          'status': status,
+        }).noTunnelLeft,
+        isFalse,
+      );
+    }
+    expect(
+      const VpnRuntimeState(phase: VpnRuntimePhase.error).noTunnelLeft,
+      isFalse,
+    );
+  });
+
+  // Campagne VM du 28/11/2026, E2 : une erreur native qui garde un service VPN
+  // de l'app sans tunnel le dit (`host_without_tunnel`), et seulement elle.
+  test('lit le service VPN gardé sans tunnel d’une erreur native', () {
+    VpnRuntimeState state(String status, [Object? kept = true]) =>
+        VpnRuntimeState.fromWire(<Object?, Object?>{
+          'status': status,
+          'message_code': 'system_vpn_resume_unavailable',
+          if (kept != null) 'host_without_tunnel': kept,
+        });
+
+    expect(state('error').hostWithoutTunnel, isTrue);
+    expect(state('error', null).hostWithoutTunnel, isFalse);
+    expect(state('error', false).hostWithoutTunnel, isFalse);
+    expect(state('error', 'true').hostWithoutTunnel, isFalse);
+    expect(state('error', 1).hostWithoutTunnel, isFalse);
+    for (final String status in <String>[
+      'idle',
+      'connecting',
+      'connected',
+      'disconnecting',
+    ]) {
+      expect(state(status).hostWithoutTunnel, isFalse, reason: status);
+    }
+    expect(
+      state(
+        'error',
+      ).copyWith(systemProtection: const SystemVpnProtection()).hostWithoutTunnel,
+      isTrue,
+    );
+    expect(
+      const VpnRuntimeState(phase: VpnRuntimePhase.error).hostWithoutTunnel,
+      isFalse,
+    );
+  });
+
   test('traite la reprise système comme une reconnexion visible', () {
     final VpnRuntimeState state = VpnRuntimeState.fromWire(<Object?, Object?>{
       'phase': 'connecting',

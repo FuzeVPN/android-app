@@ -387,7 +387,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Verbindung unterbrochen. Das VPN versucht, die Verbindung wiederherzustellen.';
+      'Verbindung unterbrochen. Der Datenverkehr bleibt blockiert, bis das VPN wieder verbunden ist.';
 
   @override
   String get status_connecting => 'Verbindung wird hergestellt';
@@ -422,6 +422,10 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Ein anderes VPN ist aktiv. Wenn es als „Durchgehend aktives VPN“ eingestellt ist, deaktiviere das in den VPN-Einstellungen von Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'Das VPN ist nicht verbunden: Dein Datenverkehr ist nicht geschützt.';
 
   @override
   String get status_idle => 'Getrennt';

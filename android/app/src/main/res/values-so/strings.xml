@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s wuu go’ay</string>
     <string name="vpn_tile_setup_required">Marka hore fur barnaamijka</string>
     <string name="vpn_tile_working">Hawsha VPN-ka waa socotaa…</string>
-    <string name="vpn_notification_reconnecting">Dib ku xidhmaya… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Dib ku xidhmaya… · %1$s · socodka xogta waa xidhan yahay</string>
     <string name="vpn_system_action_required">Tallaabo ayaa loo baahan yahay gudaha dejinta Android</string>
+    <string name="vpn_notification_unprotected">%1$s ma xidhna · socodka xogta lama ilaalin</string>
     <string name="vpn_tile_reconnecting">Dib ku xidhmaya… · %1$s</string>
     <string name="vpn_notification_waiting_network">Shabakad ayaa la sugayaa · %1$s</string>
     <string name="vpn_tile_waiting_network">Shabakad ayaa la sugayaa · %1$s</string>

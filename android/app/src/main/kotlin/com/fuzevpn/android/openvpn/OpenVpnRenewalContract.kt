@@ -1,5 +1,6 @@
 package com.fuzevpn.android.openvpn
 
+import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONObject
 import java.net.URI
@@ -31,10 +32,10 @@ internal class OpenVpnRenewalRefused(val reason: String, val retryAfterSeconds: 
  * When the API next accepts an OpenVPN profile creation or renewal for a device, after its 429:
  * it counts six an hour per device, and its Retry-After names the seconds left in that hour.
  * The bridge holds this one deadline, which its own renewals and Flutter's requests respect. It
- * is kept in memory on a monotonic clock: a process restart forgets it, and the API's next
- * refusal names the time left again.
+ * is kept in memory on a monotonic clock that counts deep sleep (elapsedRealtime), as the API's
+ * hour does: a process restart forgets it, and the API's next refusal names the time left again.
  */
-internal class OpenVpnRequestGate(private val nanoTime: () -> Long = System::nanoTime) {
+internal class OpenVpnRequestGate(private val nanoTime: () -> Long = SystemClock::elapsedRealtimeNanos) {
     private val deadlines = HashMap<String, Long>()
 
     /** A shorter delay never shortens a deadline already known. */

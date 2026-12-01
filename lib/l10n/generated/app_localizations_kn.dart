@@ -385,7 +385,7 @@ class AppLocalizationsKn extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'ಸಂಪರ್ಕಕ್ಕೆ ಅಡಚಣೆಯಾಗಿದೆ. VPN ಮತ್ತೆ ಸಂಪರ್ಕಿಸಲು ಪ್ರಯತ್ನಿಸುತ್ತಿದೆ.';
+      'ಸಂಪರ್ಕಕ್ಕೆ ಅಡಚಣೆಯಾಗಿದೆ. VPN ಮತ್ತೆ ಸಂಪರ್ಕಗೊಳ್ಳುವವರೆಗೆ ಟ್ರಾಫಿಕ್ ನಿರ್ಬಂಧಿಸಲ್ಪಟ್ಟಿರುತ್ತದೆ.';
 
   @override
   String get status_connecting => 'ಸಂಪರ್ಕ ಸಾಧಿಸುತ್ತಿದೆ';
@@ -419,6 +419,10 @@ class AppLocalizationsKn extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'ಬೇರೊಂದು VPN ಸಕ್ರಿಯವಾಗಿದೆ. ಅದನ್ನು ‘VPN ಆನ್‌ ಆಗಿರಿಸಿ’ ಆಗಿ ಹೊಂದಿಸಿದ್ದರೆ, Android ನ VPN ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಅದನ್ನು ಆಫ್ ಮಾಡಿ.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN ಸಂಪರ್ಕಗೊಂಡಿಲ್ಲ: ನಿಮ್ಮ ಟ್ರಾಫಿಕ್ ರಕ್ಷಿತವಾಗಿಲ್ಲ.';
 
   @override
   String get status_idle => 'ಸಂಪರ್ಕ ಕಡಿತ';

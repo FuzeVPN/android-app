@@ -385,7 +385,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Yhteys keskeytyi. VPN yrittää muodostaa yhteyden uudelleen.';
+      'Yhteys keskeytyi. Liikenne pysyy estettynä, kunnes VPN muodostaa yhteyden uudelleen.';
 
   @override
   String get status_connecting => 'Yhdistetään';
@@ -419,6 +419,10 @@ class AppLocalizationsFi extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Toinen VPN on käytössä. Jos sille on otettu käyttöön ”Aina käytössä oleva VPN”, poista asetus käytöstä Androidin VPN-asetuksista.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN ei ole yhdistetty: liikennettäsi ei suojata.';
 
   @override
   String get status_idle => 'Yhteys katkaistu';

@@ -4,7 +4,32 @@
     "url": "https://github.com/OpenVPN/openvpn3.git",
     "commit": "28469efe3ae770268b2b5c6aa607ed1489e101f0",
     "licenseOption": "MPL-2.0",
-    "localPatches": [],
+    "localPatches": [
+      {
+        "path": "patches/openvpn3/0001-test-Add-key-usage-certificate-fixtures.patch",
+        "sha256": "d30092da98b3bc66c6bee6f6e19d8dac17e38f9814efbd289c6fc85a3130e410",
+        "upstreamCommit": "d1afbf3f1ce711a74b092b1e20de2beb6cce96b1",
+        "origin": "upstream-backport"
+      },
+      {
+        "path": "patches/openvpn3/0002-ssl-Apply-the-OpenVPN-2.x-key-usage-rules.patch",
+        "sha256": "4be714ab24ef3c5050e66f5a62b26232a8ef688accaaac5b7bc343f8e14252d8",
+        "upstreamCommit": "96feb82ce40f6bf17a4beec79aa92fedf73873c5",
+        "origin": "upstream-backport"
+      },
+      {
+        "path": "patches/openvpn3/0003-ssl-Stop-load-discarding-remote-cert-tls.patch",
+        "sha256": "ef746322c4b4663508150284c1e100b3284639ab6fc71140ecc539f680cb2c2d",
+        "upstreamCommit": "32f53472bfd2750922b4707a69b7c5b353f10044",
+        "origin": "upstream-backport"
+      }
+    ],
+    "patchedTree": "ad06ceab5d00ad3abafec223d53c66fb371d4cc7",
+    "upstreamFix": {
+      "advisory": "CVE-2026-106017",
+      "release": "release/3.11.8",
+      "fuzevpnAuthoredChanges": false
+    },
     "externalPrivateKey": "upstream-openssl-xkey-ecdsa"
   },
   "openssl": {

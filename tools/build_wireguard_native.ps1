@@ -73,13 +73,17 @@ function Invoke-Logged([string]$Log, [scriptblock]$Command, [string]$Failure) {
     if ($exitCode -ne 0) { throw "$Failure (exit $exitCode). See $Log" }
 }
 
-function Ensure-PinnedGo {
-    if (Test-Path -LiteralPath $goExe -PathType Leaf) {
-        $installed = (& $goExe version).Trim()
-        if ($installed -eq "go version go${goVersion} windows/amd64") { return }
-        throw "Portable Go exists but is not the required version: $installed"
+function Invoke-WithEnvironment([hashtable]$Environment, [scriptblock]$Command) {
+    $previous = @{}
+    foreach ($key in $Environment.Keys) { $previous[$key] = [Environment]::GetEnvironmentVariable($key); Set-Item "Env:$key" $Environment[$key] }
+    try { & $Command } finally {
+        foreach ($key in $Environment.Keys) { if ($null -eq $previous[$key]) { Remove-Item "Env:$key" -ErrorAction SilentlyContinue } else { Set-Item "Env:$key" $previous[$key] } }
     }
+}
 
+function Ensure-PinnedGo {
+    # The official archive is kept and re-hashed on every run (downloaded again if
+    # missing); the toolchain is then compared with it file by file.
     $downloadDirectory = Join-Path (Split-Path -Parent $GoToolchain) 'downloads'
     $archivePath = Join-Path $downloadDirectory $goArchive
     $toolchainParent = [IO.Path]::GetFullPath((Split-Path -Parent $GoToolchain))
@@ -94,6 +98,7 @@ function Ensure-PinnedGo {
     }
     $archiveHash = (Get-FileHash -LiteralPath $archivePath -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($archiveHash -ne $goArchiveSha256) { throw "Go archive hash mismatch: $archiveHash" }
+    if (Test-Path -LiteralPath $goExe -PathType Leaf) { return $archivePath }
 
     $temporary = Assert-ChildPath (Join-Path $toolchainParent ('.go-extract-' + [guid]::NewGuid().ToString('N'))) $toolchainParent 'Portable Go extraction directory'
     New-Item -ItemType Directory -Force -Path $temporary | Out-Null
@@ -109,6 +114,58 @@ function Ensure-PinnedGo {
             Remove-Item -LiteralPath $temporary -Recurse -Force
         }
     }
+    return $archivePath
+}
+
+function Assert-GoToolchainMatchesArchive([string]$ArchivePath) {
+    # Never trust a kept toolchain on its self-reported version: every file must be the
+    # verified archive's bytes. The reviewed runtime patch targets are checked by
+    # Apply-RuntimePatch (original or patched hash); its marker is the only added file.
+    Add-Type -AssemblyName System.IO.Compression, System.IO.Compression.FileSystem
+    $patchTargets = @{}
+    foreach ($file in (Get-Content -LiteralPath $patchManifest -Raw | ConvertFrom-Json).files) { $patchTargets[[string]$file.path] = $true }
+    $expected = @{}
+    $hasher = [Security.Cryptography.SHA256]::Create()
+    $zip = [IO.Compression.ZipFile]::OpenRead($ArchivePath)
+    try {
+        foreach ($entry in $zip.Entries) {
+            if ($entry.FullName.EndsWith('/')) { continue }
+            if (-not $entry.FullName.StartsWith('go/') -or $entry.FullName.Contains('\') -or (@($entry.FullName.Split('/')) -contains '..')) {
+                throw "Unexpected Go archive entry: $($entry.FullName)"
+            }
+            $relative = $entry.FullName.Substring(3)
+            $expected[$relative] = $true
+            $target = Assert-ChildPath (Join-Path $GoToolchain $relative) $GoToolchain 'Go toolchain file'
+            if (-not (Test-Path -LiteralPath $target -PathType Leaf)) { throw "Pinned Go toolchain lacks $relative" }
+            if ($patchTargets.ContainsKey($relative)) { continue }
+            $stream = $entry.Open()
+            try { $archived = [BitConverter]::ToString($hasher.ComputeHash($stream)).Replace('-', '') } finally { $stream.Dispose() }
+            if ((Get-FileHash -LiteralPath $target -Algorithm SHA256).Hash -ne $archived) {
+                throw "Pinned Go toolchain differs from its verified archive: $relative"
+            }
+        }
+    } finally {
+        $zip.Dispose()
+        $hasher.Dispose()
+    }
+    $marker = '.fuzevpn-wireguard-boottime-patch'
+    $prefix = [IO.Path]::GetFullPath($GoToolchain).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    foreach ($item in Get-ChildItem -LiteralPath $GoToolchain -Recurse -Force) {
+        if ($item.Attributes -band [IO.FileAttributes]::ReparsePoint) { throw "Links are not accepted in the pinned Go toolchain: $($item.FullName)" }
+        if ($item.PSIsContainer) { continue }
+        $relative = $item.FullName.Substring($prefix.Length).Replace('\', '/')
+        if ($relative -ne $marker -and -not $expected.ContainsKey($relative)) { throw "Unexpected file in the pinned Go toolchain: $relative" }
+    }
+    return $expected.Count
+}
+
+function Get-NdkRevision {
+    # The NDK reports its own revision; a directory name alone does not identify it.
+    $properties = Join-Path $ndk 'source.properties'
+    Require-File $properties 'NDK source.properties'
+    $revision = [regex]::Match((Get-Content -LiteralPath $properties -Raw), '(?m)^\s*Pkg\.Revision\s*=\s*(\S+)\s*$').Groups[1].Value
+    if ($revision -ne $ndkVersion) { throw "The NDK at $ndk reports revision '$revision'; $ndkVersion is required." }
+    return [ordered]@{ revision = $revision; sourcePropertiesSha256 = (Get-FileHash -LiteralPath $properties -Algorithm SHA256).Hash.ToLowerInvariant() }
 }
 
 function Apply-RuntimePatch {
@@ -172,13 +229,31 @@ if ((Get-Content -LiteralPath (Join-Path $source 'go.mod') -Raw) -notmatch [rege
     throw "go.mod does not retain the reviewed WireGuard module: $expectedWireGuardModule"
 }
 foreach ($item in $Abi) { if (-not $abiSpec.ContainsKey($item)) { throw "Unsupported ABI: $item" } }
+$ndkInfo = Get-NdkRevision
 
-Ensure-PinnedGo
+$goArchivePath = Ensure-PinnedGo
+$goToolchainFiles = Assert-GoToolchainMatchesArchive $goArchivePath
 Apply-RuntimePatch
 Require-File $goExe 'Pinned Go compiler'
+$installedGo = (& $goExe version).Trim()
+if ($installedGo -ne "go version go${goVersion} windows/amd64") { throw "Portable Go is not the required version: $installedGo" }
 if ($PrepareOnly) { Write-Output 'Verified pinned Go compiler and CLOCK_BOOTTIME runtime sources'; return }
 
 New-Item -ItemType Directory -Force -Path $output, (Join-Path $output 'logs') | Out-Null
+# The module cache belongs to the workstation: download only what go.sum pins, then
+# re-verify the cached modules against it before compiling from them.
+$moduleLog = Join-Path $output 'logs\go-mod-verify.log'
+Remove-Item -LiteralPath $moduleLog -Force -ErrorAction SilentlyContinue
+Push-Location $source
+try {
+    Invoke-WithEnvironment @{ GOROOT = $GoToolchain; GOENV = 'off'; GOFLAGS = '-mod=readonly'; GOTOOLCHAIN = 'local'; GOWORK = 'off' } {
+        Invoke-Logged $moduleLog { & $goExe mod download } 'Go module download failed'
+        Invoke-Logged $moduleLog { & $goExe mod verify } 'Go module cache verification failed'
+    }
+} finally { Pop-Location }
+if ((Get-Content -LiteralPath $moduleLog -Raw) -notmatch '(?m)^all modules verified\r?$') {
+    throw "go mod verify did not verify every module. See $moduleLog"
+}
 $sourceHashes = [ordered]@{}
 foreach ($inputName in @('api-android.go', 'jni.c', 'go.mod', 'go.sum', 'goruntime-boottime-over-monotonic.diff', 'goruntime-go1.26.9-boottime.diff', 'goruntime-go1.26.9-boottime.json')) {
     $sourceHashes[$inputName] = (Get-FileHash -LiteralPath (Join-Path $source $inputName) -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -188,10 +263,12 @@ $metadata = [ordered]@{
     builtAtUtc = [DateTime]::UtcNow.ToString('o')
     go = (& $goExe version).Trim()
     goArchive = @{ url = $goDownload; sha256 = $goArchiveSha256 }
+    goToolchainVerification = [ordered]@{ comparedWith = 'goArchive'; files = $goToolchainFiles; exceptions = 'reviewed runtime patch targets and marker' }
+    goModules = [ordered]@{ goFlags = '-mod=readonly'; goWork = 'off'; verify = 'all modules verified'; log = 'logs/go-mod-verify.log' }
     goSourceArchive = @{ url = "https://dl.google.com/go/go${goVersion}.src.tar.gz"; sha256 = $goSourceArchiveSha256 }
     runtimePatchManifestSha256 = $runtimePatchManifestSha256
     runtimePatchSha256 = (Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant()
-    ndk = @{ version = $ndkVersion; path = $ndk }
+    ndk = [ordered]@{ version = $ndkVersion; revision = $ndkInfo.revision; sourcePropertiesSha256 = $ndkInfo.sourcePropertiesSha256; path = $ndk }
     api = $apiLevel
     module = $expectedWireGuardModule
     sourceHashes = $sourceHashes
@@ -209,7 +286,7 @@ foreach ($name in $Abi) {
     Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
 
     $buildEnv = @{
-        GOROOT = $GoToolchain; GOENV = 'off'; GOFLAGS = ''; GOTOOLCHAIN = 'local'
+        GOROOT = $GoToolchain; GOENV = 'off'; GOFLAGS = '-mod=readonly'; GOTOOLCHAIN = 'local'; GOWORK = 'off'
         GOOS = 'android'; GOARCH = $spec.GoArch; CGO_ENABLED = '1'; CC = $compiler
         CGO_CFLAGS = "--target=$($spec.Triple) --sysroot=$($ndk.Replace('\','/'))/toolchains/llvm/prebuilt/windows-x86_64/sysroot"
         CGO_LDFLAGS = "--target=$($spec.Triple) --sysroot=$($ndk.Replace('\','/'))/toolchains/llvm/prebuilt/windows-x86_64/sysroot -Wl,-soname,libwg-go.so -Wl,-z,max-page-size=16384 -Wl,--build-id=none"

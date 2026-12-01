@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s onderbroken</string>
     <string name="vpn_tile_setup_required">Open eerst de app</string>
     <string name="vpn_tile_working">VPN-bewerking wordt uitgevoerd…</string>
-    <string name="vpn_notification_reconnecting">Opnieuw verbinden… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Opnieuw verbinden… · %1$s · verkeer geblokkeerd</string>
     <string name="vpn_system_action_required">Actie vereist in de Android-instellingen</string>
+    <string name="vpn_notification_unprotected">%1$s niet verbonden · verkeer niet beschermd</string>
     <string name="vpn_tile_reconnecting">Opnieuw verbinden… · %1$s</string>
     <string name="vpn_notification_waiting_network">Wachten op netwerk · %1$s</string>
     <string name="vpn_tile_waiting_network">Wachten op netwerk · %1$s</string>

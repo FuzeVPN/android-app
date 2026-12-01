@@ -3,8 +3,10 @@ package com.fuzevpn.android
 import java.io.Closeable
 import java.io.IOException
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertSame
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /** The TUN duplicate OpenVpnService keeps while Core is stopped for a recovery. */
@@ -60,6 +62,18 @@ class RetainedTunTest {
         retained.release()
         assertEquals(1, handle.closes)
         assertNull(held(retained))
+    }
+
+    // Review of D2 (27/11): « Reconnexion… · trafic bloqué » is shown only while a handle is held.
+    @Test fun isHeldFollowsTheHandleThroughReplaceAndRelease() {
+        val retained = RetainedTun<Handle, String>()
+        assertFalse(retained.isHeld())
+        retained.replace(Handle("tun"), "plan", host)
+        assertTrue(retained.isHeld())
+        retained.replace(Handle("failing", failure = true), "plan", host)
+        assertTrue(retained.isHeld())
+        retained.release()
+        assertFalse(retained.isHeld())
     }
 
     @Test fun aCloseFailureIsSwallowedAndNothingStaysHeld() {

@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s megszakadt</string>
     <string name="vpn_tile_setup_required">Előbb nyissa meg az alkalmazást</string>
     <string name="vpn_tile_working">VPN-művelet folyamatban…</string>
-    <string name="vpn_notification_reconnecting">Újracsatlakozás… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Újracsatlakozás… · %1$s · adatforgalom blokkolva</string>
     <string name="vpn_system_action_required">Teendő az Android-beállításokban</string>
+    <string name="vpn_notification_unprotected">%1$s nincs csatlakoztatva · az adatforgalom nem védett</string>
     <string name="vpn_tile_reconnecting">Újracsatlakozás… · %1$s</string>
     <string name="vpn_notification_waiting_network">Várakozás a hálózatra · %1$s</string>
     <string name="vpn_tile_waiting_network">Várakozás a hálózatra · %1$s</string>

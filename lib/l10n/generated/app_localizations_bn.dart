@@ -385,7 +385,7 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'সংযোগ বিঘ্নিত হয়েছে। VPN আবার সংযুক্ত হওয়ার চেষ্টা করছে।';
+      'সংযোগ বিঘ্নিত হয়েছে। VPN আবার সংযুক্ত না হওয়া পর্যন্ত ট্রাফিক অবরুদ্ধ থাকবে।';
 
   @override
   String get status_connecting => 'সংযুক্ত হচ্ছে';
@@ -418,6 +418,10 @@ class AppLocalizationsBn extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'অন্য একটি VPN সক্রিয় আছে। সেটি সর্বদা-চালু VPN হিসেবে সেট করা থাকলে Android-এর VPN সেটিংসে তা বন্ধ করুন।';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN সংযুক্ত নেই: আপনার ট্রাফিক সুরক্ষিত নয়।';
 
   @override
   String get status_idle => 'সংযোগ বিচ্ছিন্ন';

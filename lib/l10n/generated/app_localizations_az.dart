@@ -383,7 +383,7 @@ class AppLocalizationsAz extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Bağlantı pozuldu. VPN yenidən qoşulmağa çalışır.';
+      'Bağlantı pozuldu. VPN yenidən qoşulana qədər trafik bloklanmış qalır.';
 
   @override
   String get status_connecting => 'Qoşulur';
@@ -417,6 +417,9 @@ class AppLocalizationsAz extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Başqa VPN aktivdir. O, “VPN həmişə aktiv” kimi təyin edilibsə, Android VPN ayarlarında bunu söndürün.';
+
+  @override
+  String get status_unprotectedDetail => 'VPN qoşulmayıb: trafikiniz qorunmur.';
 
   @override
   String get status_idle => 'Bağlantı kəsilib';

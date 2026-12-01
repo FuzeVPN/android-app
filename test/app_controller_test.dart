@@ -319,6 +319,400 @@ void main() {
       expect(h.tunnel.disconnectCalls, 1);
     });
 
+    // Review of D1 and D2, second pass (27/11): native code publishes the
+    // permanent VPN as unknown while a system restore waits (Android answers
+    // nothing true before a VPN is established). Cancel then sent the user to
+    // Android's settings, where nothing stops that wait (a permanent VPN only
+    // switched off there is not seen on Android 12+): the restore went on. The
+    // stop ends that wait in the app; with a tunnel, unknown still opens them.
+    for (final bool? alwaysOn in <bool?>[null, true]) {
+      test('a stop during a system restore wait ends it in the app '
+          '(always-on: $alwaysOn)', () async {
+        final h = await _signedInHarness();
+        addTearDown(h.close);
+        final SystemVpnProtection protection = SystemVpnProtection(
+          alwaysOn: alwaysOn,
+          lockdown: true,
+          resumeState: SystemProtectionResumeState.waitingNetwork,
+        );
+        h.tunnel.systemProtection = protection;
+        h.tunnel.state = VpnRuntimeState(
+          phase: VpnRuntimePhase.connecting,
+          protocol: VpnProtocol.wireGuard,
+          messageCode: 'system_vpn_restoring',
+          systemProtection: protection,
+        );
+        h.controller.tunnelState = h.tunnel.state;
+
+        await h.controller.requestUserDisconnect();
+
+        expect(h.tunnel.openVpnSettingsCalls, 0);
+        expect(h.tunnel.disconnectByUserCalls, 1);
+        expect(h.tunnel.disconnectCalls, 1);
+        expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      });
+    }
+
+    // Seventh review of D1 and D2 (27/11): native code holds a tunnel's VPN
+    // established from its CONNECTED until its stop begins or its interface
+    // is gone, and publishes the permanent VPN its settings tell, unknown on
+    // Android 12+, otherwise. An OpenVPN recovery without the interface it
+    // keeps then read as unknown: « Annuler » opened Android's settings with
+    // no permanent VPN. A tunnel recovery goes to native code, which decides
+    // from Android's own answer for the service.
+    for (final (VpnProtocol protocol, String code) in <(VpnProtocol, String)>[
+      (VpnProtocol.openVpn, 'openvpn_reconnecting'),
+      (VpnProtocol.wireGuard, 'wireguard_waiting_network'),
+    ]) {
+      for (final bool? alwaysOn in <bool?>[null, true, false]) {
+        test('a stop during a tunnel recovery lets native code decide '
+            '($code, always-on: $alwaysOn)', () async {
+          final h = await _signedInHarness();
+          addTearDown(h.close);
+          final SystemVpnProtection protection = SystemVpnProtection(
+            alwaysOn: alwaysOn,
+            lockdown: false,
+          );
+          h.tunnel.systemProtection = protection;
+          h.tunnel.state = VpnRuntimeState(
+            phase: VpnRuntimePhase.connecting,
+            protocol: protocol,
+            messageCode: code,
+            systemProtection: protection,
+          );
+          h.controller.tunnelState = h.tunnel.state;
+          expect(h.controller.tunnelState.isReconnecting, isTrue);
+
+          await h.controller.requestUserDisconnect();
+
+          expect(h.tunnel.openVpnSettingsCalls, 0);
+          expect(h.tunnel.disconnectByUserCalls, 1);
+          expect(h.tunnel.disconnectCalls, 1);
+          expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+        });
+      }
+    }
+
+    test('native code still sends the stop of a tunnel recovery to Android '
+        'settings', () async {
+      final h = await _signedInHarness();
+      addTearDown(h.close);
+      h.tunnel.state = const VpnRuntimeState(
+        phase: VpnRuntimePhase.connecting,
+        protocol: VpnProtocol.openVpn,
+        messageCode: 'openvpn_reconnecting',
+      );
+      h.controller.tunnelState = h.tunnel.state;
+      h.tunnel.userDisconnectOpensSettings = true;
+
+      await h.controller.requestUserDisconnect();
+
+      expect(h.tunnel.disconnectByUserCalls, 1);
+      expect(h.tunnel.openVpnSettingsCalls, 1);
+      expect(h.tunnel.disconnectCalls, 0);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.connecting);
+      expect(h.controller.tunnelState.messageCode, 'openvpn_reconnecting');
+    });
+
+    // Fourth review of D1 and D2 (27/11): a restore that failed for good
+    // keeps its service for Android's permanent VPN. Native code now publishes
+    // the permanent VPN of that error as Android 8 to 11's settings say it, or
+    // unknown, never Android's false for a service with no VPN: an unknown
+    // value sent the stop to Android's settings, where nothing stops that
+    // restore's service. An error that left no tunnel goes to native code,
+    // which ends a restore's state in the app.
+    for (final bool? alwaysOn in <bool?>[null, true, false]) {
+      test('a stop of an error that left no tunnel lets native code decide '
+          '(always-on: $alwaysOn)', () async {
+        final h = await _signedInHarness();
+        addTearDown(h.close);
+        final SystemVpnProtection protection = SystemVpnProtection(
+          alwaysOn: alwaysOn,
+          lockdown: true,
+          resumeState: SystemProtectionResumeState.blocked,
+          resumeError: 'wireguard_identity_invalid',
+        );
+        h.tunnel.systemProtection = protection;
+        h.tunnel.state = VpnRuntimeState(
+          phase: VpnRuntimePhase.error,
+          protocol: VpnProtocol.wireGuard,
+          messageCode: 'wireguard_identity_invalid',
+          systemProtection: protection,
+          noTunnelLeft: true,
+        );
+        h.controller.tunnelState = h.tunnel.state;
+
+        await h.controller.requestUserDisconnect();
+
+        expect(h.tunnel.openVpnSettingsCalls, 0);
+        expect(h.tunnel.disconnectByUserCalls, 1);
+        expect(h.tunnel.disconnectCalls, 1);
+        expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      });
+    }
+
+    test('native code still sends the stop of an error that left no tunnel '
+        'and holds no restore to Android settings', () async {
+      final h = await _signedInHarness();
+      addTearDown(h.close);
+      h.tunnel.state = const VpnRuntimeState(
+        phase: VpnRuntimePhase.error,
+        protocol: VpnProtocol.wireGuard,
+        messageCode: 'wireguard_identity_invalid',
+        noTunnelLeft: true,
+      );
+      h.controller.tunnelState = h.tunnel.state;
+      h.tunnel.userDisconnectOpensSettings = true;
+
+      await h.controller.requestUserDisconnect();
+
+      expect(h.tunnel.disconnectByUserCalls, 1);
+      expect(h.tunnel.openVpnSettingsCalls, 1);
+      expect(h.tunnel.disconnectCalls, 0);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+    });
+
+    // Sixth review of D1 and D2 (27/11), point 6: a frame still showing
+    // « Annuler » once the IDLE that ended a wait was read sent the stop to
+    // Android's settings while the permanent VPN read as unknown, though native
+    // code would have ended that restore in the app. An idle state this
+    // controller is not connecting from goes to native code, which follows
+    // Android's answer for any other IDLE.
+    for (final bool? alwaysOn in <bool?>[null, true, false]) {
+      test('a stop of an idle state lets native code decide '
+          '(always-on: $alwaysOn)', () async {
+        final h = await _signedInHarness();
+        addTearDown(h.close);
+        final SystemVpnProtection protection = SystemVpnProtection(
+          alwaysOn: alwaysOn,
+          lockdown: true,
+        );
+        h.tunnel.systemProtection = protection;
+        h.tunnel.state = VpnRuntimeState(
+          phase: VpnRuntimePhase.idle,
+          systemProtection: protection,
+        );
+        h.controller.tunnelState = h.tunnel.state;
+
+        await h.controller.requestUserDisconnect();
+
+        expect(h.tunnel.openVpnSettingsCalls, 0);
+        expect(h.tunnel.disconnectByUserCalls, 1);
+        expect(h.tunnel.disconnectCalls, 1);
+        expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      });
+    }
+
+    test('native code still sends the stop of an ordinary idle state to '
+        'Android settings', () async {
+      final h = await _signedInHarness();
+      addTearDown(h.close);
+      h.tunnel.state = const VpnRuntimeState(phase: VpnRuntimePhase.idle);
+      h.controller.tunnelState = h.tunnel.state;
+      h.tunnel.userDisconnectOpensSettings = true;
+
+      await h.controller.requestUserDisconnect();
+
+      expect(h.tunnel.disconnectByUserCalls, 1);
+      expect(h.tunnel.openVpnSettingsCalls, 1);
+      expect(h.tunnel.disconnectCalls, 0);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+    });
+
+    // Same review, constat 1: before Android established a VPN (a restore's
+    // attempt, a tile's connection), native code publishes the permanent VPN
+    // its settings tell, or unknown, no longer Android's false for the
+    // service. Its stop (the account restoration page) goes to native code,
+    // which decides from Android's own answer and ends a restore in the app.
+    for (final bool? alwaysOn in <bool?>[null, true]) {
+      test('a stop during a connection native code started lets native code '
+          'decide (always-on: $alwaysOn)', () async {
+        final h = await _signedInHarness();
+        addTearDown(h.close);
+        final SystemVpnProtection protection = SystemVpnProtection(
+          alwaysOn: alwaysOn,
+          lockdown: true,
+        );
+        h.tunnel.systemProtection = protection;
+        h.tunnel.state = VpnRuntimeState(
+          phase: VpnRuntimePhase.connecting,
+          protocol: VpnProtocol.openVpn,
+          systemProtection: protection,
+        );
+        h.controller.tunnelState = h.tunnel.state;
+        expect(h.controller.canCancelConnectionAttempt, isTrue);
+
+        await h.controller.requestUserDisconnect();
+
+        expect(h.tunnel.openVpnSettingsCalls, 0);
+        expect(h.tunnel.disconnectByUserCalls, 1);
+        expect(h.tunnel.disconnectCalls, 1);
+        expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      });
+    }
+
+    // Controls of the above: the controller's own connection, still idle for
+    // native code, keeps its decision (always-on off: the attempt is
+    // cancelled, nothing is sent to native code or Android's settings).
+    test('a stop while the app itself connects keeps the app decision', () async {
+      final h = await _signedInHarness();
+      addTearDown(h.close);
+      h.tunnel.systemProtection = const SystemVpnProtection(
+        alwaysOn: false,
+        lockdown: false,
+      );
+      final Completer<void> entered = Completer<void>();
+      final Completer<void> release = Completer<void>();
+      h.tunnel.hooks['prepareTunnelRequest'] = () {
+        entered.complete();
+        return release.future;
+      };
+      final Future<void> connect = h.controller.connect();
+      await entered.future;
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      expect(h.controller.canCancelConnectionAttempt, isTrue);
+
+      await h.controller.requestUserDisconnect();
+      release.complete();
+      await connect;
+
+      expect(h.tunnel.disconnectByUserCalls, 0);
+      expect(h.tunnel.openVpnSettingsCalls, 0);
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.tunnel.openVpnConnections, isEmpty);
+      expect(h.controller.isConnecting, isFalse);
+    });
+
+    // Same review: after a stop its engine did not confirm, native code keeps
+    // that engine with its error and no longer holds its VPN established (the
+    // interface may be gone): the permanent VPN reads as unknown on Android
+    // 12+, and « Se déconnecter » of that error (the account restoration page)
+    // opened Android's settings instead of trying the stop again, with no
+    // permanent VPN. An error that may leave a tunnel goes to native code too.
+    for (final String code in <String>[
+      'wireguard_stop_timeout',
+      'openvpn_stop_timeout',
+    ]) {
+      for (final bool? alwaysOn in <bool?>[null, true, false]) {
+        test('a stop of an error that may leave a tunnel lets native code '
+            'decide ($code, always-on: $alwaysOn)', () async {
+          final h = await _signedInHarness();
+          addTearDown(h.close);
+          final SystemVpnProtection protection = SystemVpnProtection(
+            alwaysOn: alwaysOn,
+            lockdown: false,
+          );
+          h.tunnel.systemProtection = protection;
+          h.tunnel.state = VpnRuntimeState(
+            phase: VpnRuntimePhase.error,
+            protocol: code.startsWith('openvpn')
+                ? VpnProtocol.openVpn
+                : VpnProtocol.wireGuard,
+            messageCode: code,
+            systemProtection: protection,
+          );
+          h.controller.tunnelState = h.tunnel.state;
+          expect(h.controller.tunnelState.noTunnelLeft, isFalse);
+
+          await h.controller.requestUserDisconnect();
+
+          expect(h.tunnel.openVpnSettingsCalls, 0);
+          expect(h.tunnel.disconnectByUserCalls, 1);
+          expect(h.tunnel.disconnectCalls, 1);
+          expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+        });
+      }
+    }
+
+    test('native code still sends the stop of an error that may leave a '
+        'tunnel to Android settings', () async {
+      final h = await _signedInHarness();
+      addTearDown(h.close);
+      h.tunnel.state = const VpnRuntimeState(
+        phase: VpnRuntimePhase.error,
+        protocol: VpnProtocol.wireGuard,
+        messageCode: 'wireguard_stop_timeout',
+      );
+      h.controller.tunnelState = h.tunnel.state;
+      h.tunnel.userDisconnectOpensSettings = true;
+
+      await h.controller.requestUserDisconnect();
+
+      expect(h.tunnel.disconnectByUserCalls, 1);
+      expect(h.tunnel.openVpnSettingsCalls, 1);
+      expect(h.tunnel.disconnectCalls, 0);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+      expect(h.controller.tunnelState.messageCode, 'wireguard_stop_timeout');
+    });
+
+    // Same review: the Disconnect button is disabled only once the frame is
+    // rebuilt. A second tap on the frame still on screen read the permanent
+    // VPN again while native code was stopping the tunnel, whose VPN it no
+    // longer holds established: unknown on Android 12+, so Android's settings
+    // opened during an ordinary stop. A stop under way takes no second one.
+    for (final bool? duringStop in <bool?>[null, false]) {
+      test('a second stop while the first is stopping changes nothing '
+          '(always-on read during the stop: $duringStop)', () async {
+        final h = await _signedInHarness();
+        addTearDown(h.close);
+        const SystemVpnProtection connected = SystemVpnProtection(
+          alwaysOn: false,
+          lockdown: false,
+        );
+        h.tunnel.systemProtection = connected;
+        h.tunnel.state = const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+          systemProtection: connected,
+        );
+        h.controller.tunnelState = h.tunnel.state;
+        final Completer<void> entered = Completer<void>();
+        final Completer<void> release = Completer<void>();
+        h.tunnel.hooks['disconnect'] = () {
+          if (!entered.isCompleted) entered.complete();
+          return release.future;
+        };
+        final Future<void> first = h.controller.requestUserDisconnect();
+        await entered.future;
+        expect(h.controller.isDisconnecting, isTrue);
+        expect(h.controller.tunnelState.phase, VpnRuntimePhase.disconnecting);
+        h.tunnel.systemProtection = SystemVpnProtection(
+          alwaysOn: duringStop,
+          lockdown: false,
+        );
+
+        await h.controller.requestUserDisconnect();
+        await pumpEventQueue();
+
+        expect(h.tunnel.openVpnSettingsCalls, 0);
+        expect(h.tunnel.disconnectByUserCalls, 1);
+        release.complete();
+        await first;
+        expect(h.tunnel.openVpnSettingsCalls, 0);
+        expect(h.tunnel.disconnectByUserCalls, 1);
+        expect(h.tunnel.disconnectCalls, 1);
+        expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      });
+    }
+
+    test('a stop of a tunnel native code is stopping changes nothing', () async {
+      final h = await _signedInHarness();
+      addTearDown(h.close);
+      h.tunnel.state = const VpnRuntimeState(
+        phase: VpnRuntimePhase.disconnecting,
+        protocol: VpnProtocol.openVpn,
+      );
+      h.controller.tunnelState = h.tunnel.state;
+      expect(h.controller.isDisconnecting, isFalse);
+
+      await h.controller.requestUserDisconnect();
+
+      expect(h.tunnel.openVpnSettingsCalls, 0);
+      expect(h.tunnel.disconnectByUserCalls, 0);
+      expect(h.tunnel.disconnectCalls, 0);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.disconnecting);
+    });
+
     test('user stop failure keeps the native stop error actionable', () async {
       final h = await _signedInHarness();
       addTearDown(h.close);
@@ -338,6 +732,167 @@ void main() {
       expect(h.controller.tunnelState.messageCode, 'wireguard_stop_timeout');
       expect(h.controller.notice, isNotNull);
     });
+
+    // 26/11/2026 review: an error may say the traffic is not protected only
+    // once no tunnel is left. A failure before the running tunnel's stop
+    // (Android's preparation, the location steps) leaves that tunnel up.
+    for (final Object failure in <Object>[
+      const NativeVpnException('native_operation_failed'),
+      StateError('unexpected'),
+    ]) {
+      for (final bool connected in <bool>[true, false]) {
+        test('a failure before the previous tunnel stops leaves no tunnel '
+            'only without one (${failure.runtimeType}, connected: '
+            '$connected)', () async {
+          final h = await _signedInHarness();
+          addTearDown(h.close);
+          if (connected) {
+            h.tunnel.emitConnected(VpnProtocol.wireGuard);
+            await pumpEventQueue();
+          }
+          h.tunnel.hooks['prepareTunnelRequest'] = () async => throw failure;
+          await h.controller.connect();
+          expect(h.tunnel.disconnectCalls, 0);
+          expect(h.tunnel.wireGuardConnections, isEmpty);
+          expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+          expect(h.controller.tunnelState.noTunnelLeft, !connected);
+        });
+      }
+    }
+
+    test(
+      'a failure once the previous tunnel stopped leaves no tunnel',
+      () async {
+        final h = await _signedInHarness();
+        addTearDown(h.close);
+        h.tunnel.emitConnected(VpnProtocol.wireGuard);
+        await pumpEventQueue();
+        h.tunnel.permissionGranted = false;
+        await h.controller.connect();
+        expect(h.tunnel.disconnectCalls, 1);
+        expect(h.tunnel.permissionCalls, 1);
+        expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+        expect(h.controller.tunnelState.noTunnelLeft, isTrue);
+      },
+    );
+
+    // VM campaign of 28/11/2026, E2: an error native code published while it
+    // keeps a VPN host without a tunnel (`host_without_tunnel`) offers « Se
+    // déconnecter », decided by native code; an ordinary error never does.
+    test('only an error that keeps a VPN host offers its stop', () async {
+      final h = await _signedInHarness();
+      addTearDown(h.close);
+      h.tunnel.emitState(
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.error,
+          messageCode: 'system_vpn_resume_unavailable',
+          noTunnelLeft: true,
+          hostWithoutTunnel: true,
+        ),
+      );
+      await pumpEventQueue();
+      expect(h.controller.canStopHostWithoutTunnel, isTrue);
+      h.tunnel.emitState(
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.error,
+          messageCode: 'system_vpn_resume_unavailable',
+          noTunnelLeft: true,
+        ),
+      );
+      await pumpEventQueue();
+      expect(h.controller.canStopHostWithoutTunnel, isFalse);
+      for (final VpnRuntimePhase phase in <VpnRuntimePhase>[
+        VpnRuntimePhase.idle,
+        VpnRuntimePhase.connecting,
+        VpnRuntimePhase.connected,
+      ]) {
+        h.tunnel.emitState(
+          VpnRuntimeState(phase: phase, hostWithoutTunnel: true),
+        );
+        await pumpEventQueue();
+        expect(h.controller.canStopHostWithoutTunnel, isFalse, reason: '$phase');
+      }
+    });
+
+    for (final bool settings in <bool>[false, true]) {
+      test('the stop of a kept VPN host is native code\'s '
+          '(Android ${settings ? '8 and 9' : '10+'})', () async {
+        final h = await _signedInHarness();
+        addTearDown(h.close);
+        h.tunnel.systemProtection = const SystemVpnProtection(lockdown: true);
+        h.tunnel.emitState(
+          const VpnRuntimeState(
+            phase: VpnRuntimePhase.error,
+            messageCode: 'system_vpn_resume_unavailable',
+            noTunnelLeft: true,
+            hostWithoutTunnel: true,
+          ),
+        );
+        await pumpEventQueue();
+        h.tunnel.userDisconnectOpensSettings = settings;
+
+        await h.controller.requestUserDisconnect();
+
+        expect(h.tunnel.disconnectByUserCalls, 1);
+        expect(h.tunnel.openVpnSettingsCalls, settings ? 1 : 0);
+        expect(h.tunnel.disconnectCalls, settings ? 0 : 1);
+      });
+    }
+
+    // « Se connecter » from that error, failing before any engine (here the
+    // preparation of the request): the host native code keeps is still there,
+    // and so is its stop. Without a kept host, none appears.
+    for (final Object failure in <Object>[
+      const NativeVpnException('native_operation_failed'),
+      StateError('unexpected'),
+    ]) {
+      for (final bool kept in <bool>[true, false]) {
+        test('a failed connection keeps the stop of a kept VPN host only with '
+            'one (${failure.runtimeType}, kept: $kept)', () async {
+          final h = await _signedInHarness();
+          addTearDown(h.close);
+          h.tunnel.emitState(
+            VpnRuntimeState(
+              phase: VpnRuntimePhase.error,
+              messageCode: 'system_vpn_resume_unavailable',
+              noTunnelLeft: true,
+              hostWithoutTunnel: kept,
+            ),
+          );
+          await pumpEventQueue();
+          h.tunnel.hooks['prepareTunnelRequest'] = () async => throw failure;
+          await h.controller.connect();
+          expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+          expect(h.controller.tunnelState.noTunnelLeft, isTrue);
+          expect(h.controller.tunnelState.hostWithoutTunnel, kept);
+          expect(h.controller.canStopHostWithoutTunnel, kept);
+        });
+      }
+    }
+
+    // A stop refused before it began (a newer command, a failed resume
+    // write) leaves the tunnel running.
+    for (final String code in <String>[
+      'session_operation_cancelled',
+      'native_operation_failed',
+    ]) {
+      test('a stop refused before it began ($code) keeps its tunnel', () async {
+        final h = await _signedInHarness();
+        addTearDown(h.close);
+        h.tunnel.systemProtection = const SystemVpnProtection(
+          alwaysOn: false,
+          lockdown: false,
+        );
+        h.tunnel.emitConnected(VpnProtocol.wireGuard);
+        await pumpEventQueue();
+        h.tunnel.disconnectFailure = NativeVpnException(code);
+        await h.controller.requestUserDisconnect();
+        expect(h.tunnel.disconnectByUserCalls, 1);
+        expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+        expect(h.controller.tunnelState.messageCode, code);
+        expect(h.controller.tunnelState.noTunnelLeft, isFalse);
+      });
+    }
 
     test(
       'native always-on change during user stop cannot publish idle',
@@ -1988,6 +2543,29 @@ void main() {
         );
       },
     );
+
+    // The error state of a failed start keeps the protection Android last
+    // reported: under lockdown, the status does not claim unprotected traffic.
+    test('a failed start keeps the last known Android protection', () async {
+      final _SignedInHarness harness = await _signedInHarness();
+      addTearDown(harness.close);
+      harness.tunnel.emitState(
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.idle,
+          systemProtection: SystemVpnProtection(alwaysOn: true, lockdown: true),
+        ),
+      );
+      await pumpEventQueue();
+      harness.tunnel.openVpnFailure = const NativeVpnException(
+        'tls_handshake_failed',
+      );
+
+      await harness.controller.selectProtocol(VpnProtocol.openVpn);
+      await harness.controller.connect();
+
+      expect(harness.controller.tunnelState.phase, VpnRuntimePhase.error);
+      expect(harness.controller.tunnelState.systemProtection.lockdown, isTrue);
+    });
 
     test(
       'conserve la cause native et le protocole lors d un echec d arret',

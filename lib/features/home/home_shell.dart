@@ -44,7 +44,7 @@ class HomeShell extends StatefulWidget {
   State<HomeShell> createState() => _HomeShellState();
 }
 
-class _HomeShellState extends State<HomeShell> {
+class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _index = 0;
   final _connectionScroll = ScrollController();
   // Crossing 720 dp (rotation, multi-window, unfolding) swaps the rail and the
@@ -53,9 +53,25 @@ class _HomeShellState extends State<HomeShell> {
   final _contentKey = GlobalKey(debugLabel: 'home-shell-content');
 
   @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
   void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
     _connectionScroll.dispose();
     super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    // Back in the foreground on the account tab: the account's ad blocker
+    // choice may have changed meanwhile, on another device or by the service.
+    if (state == AppLifecycleState.resumed && _index == 2) {
+      unawaited(widget.controller.refreshAdBlocker());
+    }
   }
 
   void _showConnectionProgress() {
@@ -69,6 +85,7 @@ class _HomeShellState extends State<HomeShell> {
     setState(() => _index = index);
     if (index == 2) {
       unawaited(widget.controller.billing.refreshSubscriptionIfStale());
+      unawaited(widget.controller.refreshAdBlocker());
     }
   }
 

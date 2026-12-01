@@ -385,7 +385,7 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Ühendus katkes. VPN proovib uuesti ühenduda.';
+      'Ühendus katkes. Andmeliiklus jääb blokeerituks, kuni VPN uuesti ühendub.';
 
   @override
   String get status_connecting => 'Ühendamine';
@@ -419,6 +419,10 @@ class AppLocalizationsEt extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Teine VPN on aktiivne. Kui see on seadistatud kui „Alati sees VPN“, lülita see Androidi VPN-i seadetes välja.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN pole ühendatud: sinu andmeliiklus pole kaitstud.';
 
   @override
   String get status_idle => 'Ühendus katkestatud';

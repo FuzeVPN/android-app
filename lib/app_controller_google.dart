@@ -91,8 +91,13 @@ extension _GoogleAccountOperations on VpnAppController {
       if (store != null) await store.writeGuestAutoResume(false);
       if (!_googleIdentityMatches(before) || !isCurrent()) return false;
       final oldToken = token;
+      // Written by native code before the end erases the session, as in
+      // _signOut.
+      final Future<bool>? nativeLogout = _beginNativeLogout();
       await _terminateSession();
-      if (oldToken != null) unawaited(_logoutRemotely(oldToken));
+      if (oldToken != null) {
+        unawaited(_logoutRemotely(oldToken, nativeLogout: nativeLogout));
+      }
       if (_disposed || sessionTermination != null || !isCurrent()) return false;
     }
     _sessionOperation.invalidate();

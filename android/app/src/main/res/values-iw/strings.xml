@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s נקטע</string>
     <string name="vpn_tile_setup_required">פתח קודם את האפליקציה</string>
     <string name="vpn_tile_working">פעולת VPN מתבצעת…</string>
-    <string name="vpn_notification_reconnecting">מתחבר מחדש… · %1$s</string>
+    <string name="vpn_notification_reconnecting">מתחבר מחדש… · %1$s · התעבורה חסומה</string>
     <string name="vpn_system_action_required">נדרשת פעולה בהגדרות Android</string>
+    <string name="vpn_notification_unprotected">%1$s לא מחובר · התעבורה לא מוגנת</string>
     <string name="vpn_tile_reconnecting">מתחבר מחדש… · %1$s</string>
     <string name="vpn_notification_waiting_network">ממתין לרשת · %1$s</string>
     <string name="vpn_tile_waiting_network">ממתין לרשת · %1$s</string>

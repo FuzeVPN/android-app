@@ -388,7 +388,7 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Xidhiidhku wuu go’ay. VPN-ku wuxuu isku dayayaa inuu dib ku xidhmo.';
+      'Xidhiidhku wuu go’ay. Socodka xogta wuu xidhnaanayaa ilaa VPN-ku dib u xidhmo.';
 
   @override
   String get status_connecting => 'Ku xidhmaya';
@@ -424,6 +424,10 @@ class AppLocalizationsSo extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'VPN kale ayaa firfircoon. Haddii loo dejiyay sida “VPN had iyo jeer”, ka demi dejintaas dejinta VPN-ka ee Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN-ku ma xidhna: socodka xogtaadu ma ilaalinna.';
 
   @override
   String get status_idle => 'Ma ku xidhna';

@@ -34,9 +34,11 @@ internal object WireGuardForegroundNotifier {
 
     fun initialize() = installPatchedApi()
 
+    /** [isWaitingForNetwork]: a system start without a tunnel of this app waits for a network (VpnNotificationText). */
     fun startProtocol(context: Context, selected: VpnProtocol?, newStatus: VpnStatus,
-                      isReconnecting: Boolean = false, requiresAction: Boolean = false) {
-        content.set(Content(newStatus, selected, isReconnecting, requiresAction))
+                      isReconnecting: Boolean = false, requiresAction: Boolean = false,
+                      isWaitingForNetwork: Boolean = false) {
+        content.set(Content(newStatus, selected, isReconnecting, requiresAction, isWaitingForNetwork))
         if (BuildConfig.USE_PATCHED_WIREGUARD_AAR) {
             installPatchedApi()
             refreshPatchedNotification()

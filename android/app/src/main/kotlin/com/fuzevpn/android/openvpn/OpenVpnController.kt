@@ -656,6 +656,10 @@ internal class OpenVpnController(context: Context) {
     suspend fun pendingRevocation(accountId: String, deviceId: String): OpenVpnRevocationState? =
         operationMutex.withLock { revocations.pending(accountId, deviceId) }
 
+    /** The pending revocation as it stands, without waiting for a connection that holds the identity mutex. */
+    fun peekRevocation(accountId: String, deviceId: String): OpenVpnRevocationState? =
+        revocations.peek(accountId, deviceId)
+
     fun isRevocationBlocked(accountId: String, deviceId: String): Boolean = try {
         revocations.isBlocked(accountId, deviceId)
     } catch (_: Exception) { true }

@@ -385,7 +385,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Подключение прервано. VPN пытается подключиться снова.';
+      'Подключение прервано. Трафик заблокирован, пока VPN не подключится снова.';
 
   @override
   String get status_connecting => 'Подключение';
@@ -419,6 +419,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Активен другой VPN. Если он настроен как «Постоянная VPN», отключите этот параметр в настройках VPN Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN не подключён: ваш трафик не защищён.';
 
   @override
   String get status_idle => 'Отключено';

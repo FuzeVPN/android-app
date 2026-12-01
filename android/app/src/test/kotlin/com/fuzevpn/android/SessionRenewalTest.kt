@@ -1,5 +1,6 @@
 package com.fuzevpn.android
 
+import java.io.File
 import java.nio.charset.StandardCharsets
 import java.security.SecureRandom
 import java.time.Duration
@@ -7,6 +8,7 @@ import java.time.Instant
 import java.time.ZoneOffset
 import java.time.format.DateTimeFormatter
 import java.util.Base64
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CompletableDeferred
 import kotlinx.coroutines.async
 import kotlinx.coroutines.runBlocking
@@ -16,6 +18,7 @@ import org.junit.After
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotEquals
+import org.junit.Assert.assertNotNull
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -25,7 +28,8 @@ import org.junit.Test
  * The native owner of renewable sessions (docs/session-renewal-api.md of the API) against a
  * scripted server: every row of the contract's response table, the request written before it
  * leaves and repeated identically, the resume after a restart, the absence of any replay, the
- * single atomic commit and logs without values.
+ * single atomic commit, the logout written before the session is erased and sent until the
+ * server answers, and logs without values.
  */
 class SessionRenewalTest {
     /** True time: the server's clock (its Date header) and the monotonic clock follow it. */
@@ -39,14 +43,21 @@ class SessionRenewalTest {
     private val sent = mutableListOf<Sent>()
     private val answers = ArrayDeque<(SessionRenewalContract.Request) -> SessionRenewalContract.Response>()
     private val pauses = mutableListOf<Long>()
+    /** Runs inside a pause, as something done while a sender waits. */
+    private var onPause: (() -> Unit)? = null
     private val commits = mutableListOf<SessionRotation>()
     private val background = mutableListOf<suspend () -> Unit>()
+    /** Writes to these slots fail, as with a Keystore that cannot encrypt. */
+    private val failingWrites = mutableSetOf<SecureStorageSlot>()
+    /** Deletes of these slots fail too. */
+    private val failingDeletes = mutableSetOf<SecureStorageSlot>()
     private var current = true
     private val slots = SessionRenewalSlots(
         SecureStorageKeyPolicy.accountSession(ACCOUNT),
         SecureStorageKeyPolicy.accountSessionRefresh(ACCOUNT),
         SecureStorageKeyPolicy.accountSessionRenewalPending(ACCOUNT),
     )
+    private val logouts = SecureStorageKeyPolicy.sessionLogoutPending()
 
     private class Sent(val request: SessionRenewalContract.Request, val physical: Boolean, val pendingAtSend: String?) {
         val authorization get() = request.headers["authorization"]
@@ -81,14 +92,26 @@ class SessionRenewalTest {
         transport = transport,
         baseUrl = BASE,
         slots = { assertEquals(ACCOUNT, it); slots },
-        read = { memory[it] },
-        write = { slot, value -> memory[slot] = value },
-        delete = { memory.remove(it) },
+        read = { slot ->
+            memory[slot]?.also {
+                // As SecureKeystoreStore: a lost key or a failed authentication, an unavailable Keystore.
+                if (it == UNDECRYPTABLE) throw SecureStorageException("secure_storage_corrupt")
+                if (it == UNAVAILABLE) throw SecureStorageException("secure_storage_read_failed")
+            }
+        },
+        write = { slot, value ->
+            if (slot in failingWrites) throw SecureStorageException("secure_storage_write_failed")
+            memory[slot] = value
+        },
+        delete = {
+            if (it in failingDeletes) throw SecureStorageException("secure_storage_write_failed")
+            memory.remove(it)
+        },
         background = { background += it },
         log = { logs += it },
         now = { clock.plus(skew) },
         random = random,
-        pause = { pauses += it; clock = clock.plusMillis(it) },
+        pause = { pauses += it; clock = clock.plusMillis(it); onPause?.invoke() },
         monotonicNanos = { Duration.between(START, clock).toNanos() },
     )
 
@@ -545,37 +568,50 @@ class SessionRenewalTest {
         assertEquals(1, sent.size)
     }
 
-    @Test fun logoutPresentsTheRefreshTokenAfterAnswering() = runBlocking {
-        classic()
-        assertEquals(SessionKind.CLASSIC, renewal().logout(ACCOUNT, host))
-        assertTrue(background.isEmpty())
-        reset()
+    @Test fun theLogoutRecordIsGlobalAndOutlivesTheSessionPurge() {
+        assertEquals(SecureStorageSlot(SecureKeystoreStore.GLOBAL_SCOPE, "fuzevpn.session.logout_pending"), logouts)
+        assertFalse(SecureStorageKeyPolicy.isSessionSlot(logouts.scope, logouts.key))
+        val entries = listOf(PendingLogout(REFRESH_1, PendingLogout.REFRESH), PendingLogout(LEGACY, PendingLogout.ACCESS))
+        assertEquals(entries, PendingLogout.decode(PendingLogout.encode(entries)))
+        for (bad in listOf("{}", "[{\"token\":\"\",\"grant\":\"access\"}]", "[{\"token\":\"t\",\"grant\":\"other\"}]",
+                "[{\"token\":\"t\",\"grant\":\"access\",\"x\":\"y\"}]", "not json")) {
+            assertNull(bad, PendingLogout.decode(bad))
+        }
+        assertFalse(PendingLogout(REFRESH_1, PendingLogout.REFRESH).toString().contains(REFRESH_1))
+    }
+
+    @Test fun aRenewableLogoutIsWrittenBeforeTheCallAnswersThenSent() = runBlocking {
         renewable(accessIn = Duration.ofMinutes(1))
         val renewal = renewal()
-        assertEquals(SessionKind.RENEWABLE, renewal.logout(ACCOUNT, host))
-        assertTrue("sent before the call answered", sent.isEmpty())
+        assertTrue(renewal.logout(ACCOUNT, "access-1"))
+        assertTrue("sent once the call answered", sent.isEmpty())
+        // Written before Dart erases the session: the renewal grant alone ends all of it.
+        assertEquals(listOf(PendingLogout(REFRESH_1, PendingLogout.REFRESH)), PendingLogout.decode(memory.getValue(logouts)))
+        // Dart erases the session (a purge): the record stays.
+        memory.remove(slots.access)
+        memory.remove(slots.refresh)
         answers += { response(204, "") }
         background.single().invoke()
         assertEquals("v1/auth/logout", sent.single().path)
         assertEquals("Bearer $REFRESH_1", sent.single().authorization)
         assertEquals(0, sent.single().request.body.size)
         assertNull(sent.single().request.headers["content-type"])
-        // R was never taken: the next renewal runs at once.
-        answers += { pair(it) }
-        assertEquals(newAccess().encode(), renewal.accessHoldingTunnel(ACCOUNT, host))
+        assertTrue("survives the tunnel's stop", sent.single().physical)
+        assertNull("answered: removed", memory[logouts])
+        assertTrue(pauses.isEmpty())
     }
 
-    // Review of 15/11: a rotation can hold R for tens of seconds while Dart, ending the session,
-    // waits about 10 s for the logout. The logout no longer waits for R.
-    @Test fun logoutNeverWaitsForARotationHoldingTheLock() = runBlocking {
+    @Test fun logoutTakesNeitherTheRenewalLockNorTheTunnelMutex() = runBlocking {
         renewable(accessIn = Duration.ofMinutes(1))
         val renewal = renewal()
         hold = CompletableDeferred()
         val rotation = async { renewal.ensureFresh(ACCOUNT, host) }
         while (sent.isEmpty()) yield()
         assertEquals("v1/auth/session/refresh", sent.single().path)
-        // The pending refresh still presents the stored token: the logout uses it, as the server revokes it too.
-        assertEquals(SessionKind.RENEWABLE, renewal.logout(ACCOUNT, host))
+        // R is held, and logout() is not even suspending: no tunnel mutex either (a connection may
+        // hold it until its handshake times out). The stored grant is the pre-rotation one, which
+        // the server revokes as well.
+        assertTrue(renewal.logout(ACCOUNT, null))
         answers += { response(204, "") }
         background.single().invoke()
         assertEquals(listOf("v1/auth/session/refresh", "v1/auth/logout"), sent.map { it.path })
@@ -584,6 +620,296 @@ class SessionRenewalTest {
         answers.addFirst { pair(it) }
         hold!!.complete(Unit)
         assertEquals(newAccess().encode(), rotation.await().payload)
+        // After the logout, R is free: the next renewal runs at once.
+        clock = clock.plus(Duration.ofMinutes(58))
+        answers += { pair(it, access = "access-3", refresh = REFRESH_3) }
+        assertEquals(AccessGrant("access-3", clock.plus(Duration.ofHours(1))).encode(), renewal.accessHoldingTunnel(ACCOUNT, host))
+    }
+
+    @Test fun aSessionWithoutAReadableGrantQueuesTheAccessDartHoldsAndTheStoredOne() = runBlocking {
+        classic()
+        assertTrue(renewal().logout(ACCOUNT, "dart-access"))
+        assertEquals(listOf(PendingLogout("dart-access", PendingLogout.ACCESS), PendingLogout(LEGACY, PendingLogout.ACCESS)),
+            PendingLogout.decode(memory.getValue(logouts)))
+        reset()
+        classic()
+        assertTrue(renewal().logout(ACCOUNT, LEGACY))
+        assertEquals(listOf(PendingLogout(LEGACY, PendingLogout.ACCESS)), PendingLogout.decode(memory.getValue(logouts)))
+        // An unreadable grant: an access logout ends the whole session too.
+        reset()
+        classic()
+        memory[slots.refresh] = "{not a grant"
+        assertTrue(renewal().logout(ACCOUNT, "not a token\n"))
+        assertEquals(listOf(PendingLogout(LEGACY, PendingLogout.ACCESS)), PendingLogout.decode(memory.getValue(logouts)))
+        // No active account (a pending registration): what Dart holds; nothing at all: nothing queued.
+        reset()
+        assertTrue(renewal().logout(null, "pending-access"))
+        assertEquals(listOf(PendingLogout("pending-access", PendingLogout.ACCESS)), PendingLogout.decode(memory.getValue(logouts)))
+        reset()
+        assertFalse(renewal().logout(null, null))
+        assertNull(memory[logouts])
+        assertTrue(background.isEmpty())
+    }
+
+    @Test fun anAnsweredLogoutIsRemovedAndA401IsDroppedAsAClientDefect() = runBlocking {
+        for (status in listOf(200, 204, 401)) {
+            reset()
+            renewable(accessIn = Duration.ofMinutes(1))
+            assertTrue(renewal().logout(ACCOUNT, null))
+            answers += { response(status, if (status == 401) """{"error":"unauthorized"}""" else "") }
+            background.single().invoke()
+            assertEquals("$status", 1, sent.size)
+            assertNull("$status", memory[logouts])
+            assertTrue("$status", pauses.isEmpty())
+        }
+        assertTrue(logs.any { it == "Session renewal: logout (refresh) refused with 401, dropped" })
+    }
+
+    @Test fun anyOtherOutcomeKeepsTheLogoutAndItIsSentAgainAfterABackoff() = runBlocking {
+        renewable(accessIn = Duration.ofMinutes(1))
+        assertTrue(renewal().logout(ACCOUNT, null))
+        answers += { throw SessionTransportFailure() }
+        answers += { response(500, """{"error":"server_error"}""") }
+        answers += { response(502, "") }
+        answers += { response(503, "") }
+        answers += { response(404, "") }
+        answers += { response(204, "") }
+        background.single().invoke()
+        assertEquals(6, sent.size)
+        assertEquals(setOf("Bearer $REFRESH_1"), sent.map { it.authorization }.toSet())
+        assertEquals(listOf(5_000L, 10_000L, 20_000L, 40_000L, 80_000L), pauses)
+        assertNull(memory[logouts])
+    }
+
+    @Test fun aLogoutLeftUnansweredIsSentByTheNextProcess() = runBlocking {
+        renewable(accessIn = Duration.ofMinutes(1))
+        assertTrue(renewal().logout(ACCOUNT, "access-1"))
+        // The process dies while the server is unavailable.
+        answers += { response(503, "") }
+        answers += { throw CancellationException("process ended") }
+        assertThrows(CancellationException::class.java) { runBlocking { background.single().invoke() } }
+        assertNotNull(memory[logouts])
+        // Dart had erased the session meanwhile.
+        memory.remove(slots.access)
+        memory.remove(slots.refresh)
+        // A new process sends it at start, as written.
+        background.clear()
+        renewal().resumeLogouts()
+        answers += { response(204, "") }
+        background.single().invoke()
+        assertEquals(List(3) { "Bearer $REFRESH_1" }, sent.map { it.authorization })
+        assertNull(memory[logouts])
+        // Nothing owed: a start sends nothing.
+        background.clear()
+        renewal().resumeLogouts()
+        background.single().invoke()
+        assertEquals(3, sent.size)
+    }
+
+    @Test fun aLogoutStorageCannotTakeIsStillSentWhileTheProcessLives() = runBlocking {
+        renewable(accessIn = Duration.ofMinutes(1))
+        failingWrites += logouts
+        assertFalse("not durable: Dart keeps its own access logout", renewal().logout(ACCOUNT, "access-1"))
+        assertNull(memory[logouts])
+        answers += { throw SessionTransportFailure() }
+        answers += { response(204, "") }
+        background.single().invoke()
+        assertEquals(List(2) { "Bearer $REFRESH_1" }, sent.map { it.authorization })
+        assertEquals(listOf(5_000L), pauses)
+        // A record that can never be read again (its key is gone) is replaced, never kept forever.
+        reset()
+        classic()
+        memory[logouts] = UNDECRYPTABLE
+        assertTrue(renewal().logout(ACCOUNT, null))
+        assertEquals(listOf(PendingLogout(LEGACY, PendingLogout.ACCESS)), PendingLogout.decode(memory.getValue(logouts)))
+        // An unavailable Keystore never overwrites what it could not read.
+        reset()
+        classic()
+        memory[logouts] = UNAVAILABLE
+        assertFalse(renewal().logout(ACCOUNT, null))
+        assertEquals(UNAVAILABLE, memory[logouts])
+    }
+
+    @Test fun oneSenderAtATimeAndAtMostEightLogoutsOwed() = runBlocking {
+        val renewal = renewal()
+        for (index in 1..9) assertTrue(renewal.logout(null, "access-$index"))
+        assertEquals("a sender already running takes the later ones", 1, background.size)
+        assertEquals((2..9).map { PendingLogout("access-$it", PendingLogout.ACCESS) },
+            PendingLogout.decode(memory.getValue(logouts)))
+        repeat(8) { answers += { response(204, "") } }
+        background.single().invoke()
+        assertEquals((2..9).map { "Bearer access-$it" }, sent.map { it.authorization })
+        assertNull(memory[logouts])
+        assertTrue(logs.contains("Session renewal: logout queue full, oldest dropped"))
+    }
+
+    @Test fun aSignOutDuringTheBackoffIsSentAtOnce() = runBlocking {
+        val renewal = renewal()
+        assertTrue(renewal.logout(null, "access-1"))
+        answers += { response(503, "") }
+        // While the first sender waits, another session is signed out: a new sender starts now.
+        onPause = { onPause = null; assertTrue(renewal.logout(null, "access-2")) }
+        background.removeAt(0).invoke()
+        assertEquals(listOf(5_000L), pauses)
+        assertEquals(1, sent.size)
+        answers += { response(204, "") }
+        answers += { response(204, "") }
+        background.single().invoke()
+        assertEquals(listOf("Bearer access-1", "Bearer access-1", "Bearer access-2"), sent.map { it.authorization })
+        assertNull(memory[logouts])
+    }
+
+    @Test fun anAnsweredLogoutStorageCannotRemoveIsNeverSentAgainByThisProcess() = runBlocking {
+        val owed = PendingLogout.encode(listOf(PendingLogout("access-1", PendingLogout.ACCESS),
+            PendingLogout("access-2", PendingLogout.ACCESS)))
+        // A Keystore that still decrypts but no longer encrypts: the first removal fails, the last
+        // one deletes the record.
+        memory[logouts] = owed
+        failingWrites += logouts
+        renewal().resumeLogouts()
+        repeat(2) { answers += { response(204, "") } }
+        background.single().invoke()
+        assertEquals(listOf("Bearer access-1", "Bearer access-2"), sent.map { it.authorization })
+        assertTrue(pauses.isEmpty())
+        assertNull(memory[logouts])
+        // Nothing can be removed: the round ends all the same, the record is left to the next process.
+        reset()
+        memory[logouts] = owed
+        failingWrites += logouts
+        failingDeletes += logouts
+        val renewal = renewal()
+        renewal.resumeLogouts()
+        repeat(2) { answers += { response(204, "") } }
+        background.removeAt(0).invoke()
+        assertEquals(2, sent.size)
+        assertTrue(pauses.isEmpty())
+        assertEquals(owed, memory[logouts])
+        assertTrue(logs.contains("Session renewal: answered logout not removed"))
+        // The next sign-out of this process rewrites the record without them.
+        failingWrites.clear()
+        failingDeletes.clear()
+        assertTrue(renewal.logout(null, "access-3"))
+        assertEquals(listOf(PendingLogout("access-3", PendingLogout.ACCESS)), PendingLogout.decode(memory.getValue(logouts)))
+        answers += { response(204, "") }
+        background.single().invoke()
+        assertEquals(listOf("Bearer access-1", "Bearer access-2", "Bearer access-3"), sent.map { it.authorization })
+        assertNull(memory[logouts])
+    }
+
+    @Test fun anUnreadableLogoutRecordIsRemovedByTheSender() = runBlocking {
+        for (bad in listOf(UNDECRYPTABLE, "not json")) {
+            reset()
+            memory[logouts] = bad
+            renewal().resumeLogouts()
+            background.single().invoke()
+            assertTrue(bad, sent.isEmpty())
+            assertNull(bad, memory[logouts])
+        }
+        assertTrue(logs.contains("Session renewal: unreadable logout record removed"))
+        // A transient failure removes nothing.
+        reset()
+        memory[logouts] = UNAVAILABLE
+        renewal().resumeLogouts()
+        onPause = { memory[logouts] = PendingLogout.encode(listOf(PendingLogout("access-1", PendingLogout.ACCESS))) }
+        answers += { response(204, "") }
+        background.single().invoke()
+        assertEquals(listOf(5_000L), pauses)
+        assertEquals(listOf("Bearer access-1"), sent.map { it.authorization })
+        assertNull(memory[logouts])
+    }
+
+    // An access is accepted for logout only while it is the current one or the one before. A grant
+    // that cannot be read at sign-out may still be live while Dart holds an older access (native
+    // rotations it never adopted): the last grant this process received is presented with it.
+    @Test fun anUnreadableGrantPresentsTheLastGrantThisProcessReceived() = runBlocking {
+        renewable(accessIn = Duration.ofMinutes(1))
+        val renewal = renewal()
+        answers += { pair(it) }
+        renewal.accessHoldingTunnel(ACCOUNT, host)
+        memory[slots.refresh] = UNAVAILABLE
+        memory[slots.access] = UNAVAILABLE
+        assertTrue(renewal.logout(ACCOUNT, "access-1"))
+        assertEquals(listOf(PendingLogout(REFRESH_2, PendingLogout.REFRESH), PendingLogout("access-1", PendingLogout.ACCESS)),
+            PendingLogout.decode(memory.getValue(logouts)))
+        repeat(2) { answers += { response(204, "") } }
+        background.single().invoke()
+        assertEquals(listOf("Bearer $REFRESH_2", "Bearer access-1"), sent.drop(1).map { it.authorization })
+        assertNull(memory[logouts])
+        // A malformed grant: the same, with the stored access when it can be read.
+        reset()
+        renewable(accessIn = Duration.ofMinutes(1))
+        val malformed = renewal()
+        answers += { pair(it) }
+        malformed.ensureFresh(ACCOUNT, host)
+        memory[slots.refresh] = "{not a grant"
+        assertTrue(malformed.logout(ACCOUNT, "access-1"))
+        assertEquals(listOf(PendingLogout(REFRESH_2, PendingLogout.REFRESH), PendingLogout("access-1", PendingLogout.ACCESS),
+            PendingLogout(ACCESS_2, PendingLogout.ACCESS)), PendingLogout.decode(memory.getValue(logouts)))
+        // No grant stored (a classic session): nothing from memory.
+        reset()
+        classic()
+        assertTrue(malformed.logout(ACCOUNT, LEGACY))
+        assertEquals(listOf(PendingLogout(LEGACY, PendingLogout.ACCESS)), PendingLogout.decode(memory.getValue(logouts)))
+    }
+
+    // Backend contract: a rotation retires the previous access at once. Requests A and B both sent
+    // with access-1 get 401: a second rotation would refuse A's retry with access-2 and end a
+    // healthy session. The forced renewal names the refused access; one rotation answers both.
+    @Test fun aForcedRenewalForAnAccessAlreadyReplacedRotatesNothing() = runBlocking {
+        renewable(accessIn = Duration.ofMinutes(50))
+        val renewal = renewal()
+        answers += { pair(it) }
+        assertEquals(newAccess().encode(), renewal.ensureFresh(ACCOUNT, host, force = true, refusedAccess = "access-1").payload)
+        assertEquals(newAccess().encode(), renewal.ensureFresh(ACCOUNT, host, force = true, refusedAccess = "access-1").payload)
+        assertEquals(1, sent.size)
+        // A 401 to the access now held still forces a rotation.
+        answers += { pair(it, access = "access-3", refresh = REFRESH_3) }
+        assertEquals(AccessGrant("access-3", clock.plus(Duration.ofHours(1))).encode(),
+            renewal.ensureFresh(ACCOUNT, host, force = true, refusedAccess = ACCESS_2).payload)
+        assertEquals(listOf("Bearer $REFRESH_1", "Bearer $REFRESH_2"), sent.map { it.authorization })
+        // Replaced, but the access held expires within the margin itself: renewed as without force.
+        clock = clock.plus(Duration.ofMinutes(56))
+        answers += { pair(it, access = "access-4", refresh = "fr1.refresh-4") }
+        renewal.ensureFresh(ACCOUNT, host, force = true, refusedAccess = "access-1")
+        assertEquals(3, sent.size)
+        // A pending request is always resumed first, with its own request id.
+        reset()
+        renewable(accessIn = Duration.ofMinutes(50))
+        memory[slots.pending] = PendingRenewal(SessionRenewalContract.REFRESH, REFRESH_1, ID).encode()
+        answers += { pair(it) }
+        renewal().ensureFresh(ACCOUNT, host, force = true, refusedAccess = "older-access")
+        assertEquals(ID, sent.single().requestId)
+    }
+
+    @Test fun concurrentForcedRenewalsForOneRefusedAccessRotateOnce() = runBlocking {
+        renewable(accessIn = Duration.ofMinutes(50))
+        val renewal = renewal()
+        hold = CompletableDeferred()
+        answers += { pair(it) }
+        val first = async { renewal.ensureFresh(ACCOUNT, host, force = true, refusedAccess = "access-1") }
+        val second = async { renewal.ensureFresh(ACCOUNT, host, force = true, refusedAccess = "access-1") }
+        while (sent.isEmpty()) yield()
+        hold!!.complete(Unit)
+        assertEquals(first.await(), second.await())
+        assertEquals(newAccess().encode(), second.await().payload)
+        assertEquals(1, sent.size)
+    }
+
+    // A phone asleep counts that time on the server's clock: every deadline here uses the clock
+    // that counts deep sleep. Bridge-host tests run these defaults across a simulated sleep.
+    @Test fun deadlinesUseTheClockThatCountsDeepSleep() {
+        fun source(path: String) = listOf("src/main/kotlin", "android/app/src/main/kotlin")
+            .map { File(it, "com/fuzevpn/android/$path") }.first { it.isFile }.readText()
+        val renewal = source("SessionRenewal.kt")
+        assertTrue(renewal.contains("private val monotonicNanos: () -> Long = SystemClock::elapsedRealtimeNanos,"))
+        assertTrue(source("SessionRenewalApi.kt").contains("val deadline = SystemClock.elapsedRealtimeNanos() + "))
+        assertTrue(source("openvpn/OpenVpnRenewalContract.kt")
+            .contains("class OpenVpnRequestGate(private val nanoTime: () -> Long = SystemClock::elapsedRealtimeNanos)"))
+        for (path in listOf("SessionRenewal.kt", "SessionRenewalApi.kt", "openvpn/OpenVpnRenewalContract.kt")) {
+            assertFalse(path, source(path).contains("System.nanoTime") || source(path).contains("System::nanoTime"))
+        }
+        // Retry-After waits too: a wall clock set back never extends them.
+        assertTrue(renewal.contains("RetryGate(monotonicNanos() + seconds * NANOS_PER_SECOND, failures)"))
     }
 
     @Test fun thePathHoldingTheTunnelNeverWaitsAndKeepsAValidAccess() = runBlocking {
@@ -622,6 +948,73 @@ class SessionRenewalTest {
             runBlocking { renewal().accessHoldingTunnel(ACCOUNT, host) } }.code)
     }
 
+    // Backend contract: a rotation retires the previous access at once. The server rotated, its
+    // answer was lost, and the access kept (still valid on the clock) was then refused with 401:
+    // the pending request is resumed with its own request id, and its pair is presented instead.
+    @Test fun aRefusalAfterARotationLeftUnansweredResumesItsRequest() = runBlocking {
+        renewable(accessIn = Duration.ofMinutes(4))
+        val renewal = renewal()
+        answers += { throw SessionTransportFailure() }
+        val kept = renewal.accessHoldingTunnel(ACCOUNT, host)
+        assertEquals(renewablePayload(Duration.ofMinutes(4)), kept)
+        // Resumed again without an answer: unavailable, still pending, still one request id.
+        answers += { throw SessionTransportFailure() }
+        assertEquals(SessionRenewalException.UNAVAILABLE, assertThrows(SessionRenewalException::class.java) {
+            runBlocking { renewal.accessAfterRefusal(ACCOUNT, host, kept) } }.code)
+        assertNotNull(memory[slots.pending])
+        answers += { pair(it) }
+        assertEquals(newAccess().encode(), renewal.accessAfterRefusal(ACCOUNT, host, kept))
+        assertEquals(3, sent.size)
+        assertEquals(1, sent.map { it.requestId }.toSet().size)
+        assertEquals(List(3) { "Bearer $REFRESH_1" }, sent.map { it.authorization })
+        assertEquals(1, commits.size)
+        assertNull(memory[slots.pending])
+        // Refused again although replaced since: the stored access is presented, nothing is sent.
+        assertEquals(newAccess().encode(), renewal.accessAfterRefusal(ACCOUNT, host, kept))
+        assertEquals(3, sent.size)
+        // A resumed request the server refuses ends as any refused renewal.
+        reset()
+        renewable(accessIn = Duration.ofMinutes(30))
+        memory[slots.pending] = PendingRenewal(SessionRenewalContract.REFRESH, REFRESH_1, ID).encode()
+        answers += { response(401, """{"error":"unauthorized"}""") }
+        assertEquals(SessionRenewalException.UNAUTHORIZED, assertThrows(SessionRenewalException::class.java) {
+            runBlocking { renewal().accessAfterRefusal(ACCOUNT, host, renewablePayload(Duration.ofMinutes(30))) } }.code)
+        assertEquals(ID, sent.single().requestId)
+    }
+
+    // Nothing explains a 401 to the access the session still holds with no request pending: no
+    // request is created for it (a second request id for one grant would end the session).
+    @Test fun aRefusalNoRotationExplainsSendsNothing() = runBlocking {
+        renewable(accessIn = Duration.ofMinutes(2))
+        assertNull(renewal().accessAfterRefusal(ACCOUNT, host, renewablePayload(Duration.ofMinutes(2))))
+        assertTrue(sent.isEmpty())
+        assertNull(memory[slots.pending])
+        // A request naming a credential the session no longer holds explains nothing either.
+        memory[slots.pending] = PendingRenewal(SessionRenewalContract.REFRESH, REFRESH_2, ID).encode()
+        assertNull(renewal().accessAfterRefusal(ACCOUNT, host, renewablePayload(Duration.ofMinutes(2))))
+        assertTrue(sent.isEmpty())
+    }
+
+    // Another renewal holds R: it may be the rotation that retired the access. Never awaited, and
+    // never a second request: unavailable, which a recovery or a restore tries again later.
+    @Test fun aRefusalWhileAnotherRenewalHoldsTheLockIsUnavailable() = runBlocking {
+        renewable(accessIn = Duration.ofMinutes(2))
+        val renewal = renewal()
+        hold = CompletableDeferred()
+        val rotation = async { renewal.ensureFresh(ACCOUNT, host) }
+        while (sent.isEmpty()) yield()
+        assertEquals(SessionRenewalException.UNAVAILABLE, assertThrows(SessionRenewalException::class.java) {
+            runBlocking { renewal.accessAfterRefusal(ACCOUNT, host, renewablePayload(Duration.ofMinutes(2))) } }.code)
+        assertEquals(1, sent.size)
+        answers += { pair(it) }
+        hold!!.complete(Unit)
+        rotation.await()
+        hold = null
+        // Once that rotation is committed, the refused access is replaced.
+        assertEquals(newAccess().encode(), renewal.accessAfterRefusal(ACCOUNT, host, renewablePayload(Duration.ofMinutes(2))))
+        assertEquals(1, sent.size)
+    }
+
     @Test fun logsNameOnlyRoutesAndStatuses() = runBlocking {
         renewable(accessIn = Duration.ofMinutes(1))
         answers += { response(503, """{"error":"server_error"}""") }
@@ -637,6 +1030,8 @@ class SessionRenewalTest {
 
     private fun reset() {
         memory.clear(); sent.clear(); answers.clear(); pauses.clear(); commits.clear(); background.clear()
+        failingWrites.clear(); failingDeletes.clear()
+        onPause = null
         current = true
         hold = null
     }
@@ -683,6 +1078,9 @@ class SessionRenewalTest {
         const val REFRESH_2 = "fr1.refresh-2"
         const val REFRESH_3 = "fr1.refresh-3"
         const val ID = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
+        /** Stored values whose read throws, as SecureKeystoreStore's would. */
+        const val UNDECRYPTABLE = "<undecryptable>"
+        const val UNAVAILABLE = "<keystore unavailable>"
         val START: Instant = Instant.parse("2026-11-14T12:00:00Z")
         val YEAR: Duration = Duration.ofDays(365)
     }

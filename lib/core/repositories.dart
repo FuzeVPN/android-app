@@ -156,16 +156,22 @@ abstract interface class SessionRenewalStore {
 
   /// The current access, renewed first when it expires within five minutes,
   /// or whatever the device clock says when [force]d (after a 401: the
-  /// server's dates prevail). A classic session is returned as it is.
+  /// server's dates prevail). A forced renewal names the access the server
+  /// refused ([refusedAccessToken]): when native code already holds another
+  /// one, it returns that one without a rotation. A classic session is
+  /// returned as it is.
   Future<SessionRenewal> ensureFreshSession({
     String? userId,
     bool force = false,
+    String? refusedAccessToken,
   });
 
-  /// Called before the session is cleared. True: native code sends the
-  /// refresh-token logout itself. False: a classic session, whose caller
-  /// keeps the access-token logout.
-  Future<bool> logoutSession({String? userId});
+  /// Called before the session is cleared, with the access Dart holds. True:
+  /// native code wrote the logout durably (the refresh token of a renewable
+  /// session, otherwise that access) and sends it until the server answers,
+  /// also after a restart. False: nothing was written; the caller keeps its
+  /// own access-token logout.
+  Future<bool> logoutSession({String? userId, String? accessToken});
 }
 
 /// The stored access session, as native code returns it.
@@ -434,6 +440,8 @@ class VpnRuntimeState {
     this.systemProtection = const SystemVpnProtection(),
     this.retryAt,
     this.excludedApps,
+    this.noTunnelLeft = false,
+    this.hostWithoutTunnel = false,
   });
 
   final VpnRuntimePhase phase;
@@ -458,6 +466,24 @@ class VpnRuntimeState {
   /// were saved when this tunnel started (`excluded_apps`), as package names.
   /// Null when native code did not say.
   final List<String>? excludedApps;
+
+  /// An error known to have left no tunnel of this app: native code had
+  /// released it when it published the error, or the app had none when its
+  /// own step failed. False while one may still run (a failure before the
+  /// previous tunnel's stop, an unconfirmed stop, a retained interface) or
+  /// when nothing says: only then may the app say the traffic is not
+  /// protected.
+  final bool noTunnelLeft;
+
+  /// An error native code published while one of its VPN hosts still runs
+  /// without a tunnel of this app (`host_without_tunnel`): the host Android
+  /// started for its permanent VPN, kept after a restore without a ready
+  /// state, or, on Android 10+, the one an engine started (below Android 10
+  /// native code says only the restore's: nothing there could end the other).
+  /// « Se déconnecter » then has that host to end, as native code decides
+  /// (requestUserDisconnect). False when no host of this app runs, or when
+  /// nothing says.
+  final bool hostWithoutTunnel;
   List<String> get connectedIpFamilies =>
       isConnected ? ipFamilies : const <String>[];
 
@@ -514,6 +540,16 @@ class VpnRuntimeState {
           ? VpnRuntimePhase.fromWireValue(rawPhase)
           : VpnRuntimePhase.error,
       protocol: protocol,
+      // Native code names a tunnel's location and start only while that
+      // tunnel is still its active one (publishState): an error without
+      // them was published once the tunnel was released, or had none.
+      noTunnelLeft:
+          rawPhase == 'error' &&
+          value['location_id'] == null &&
+          value['location_name'] == null &&
+          value['connected_at'] == null,
+      hostWithoutTunnel:
+          rawPhase == 'error' && value['host_without_tunnel'] == true,
       ipFamilies: switch (value['ip_families']) {
         ['ipv4', 'ipv6'] => const ['ipv4', 'ipv6'],
         ['ipv4'] => const ['ipv4'],
@@ -569,6 +605,8 @@ class VpnRuntimeState {
         systemProtection: systemProtection ?? this.systemProtection,
         retryAt: retryAt,
         excludedApps: excludedApps,
+        noTunnelLeft: noTunnelLeft,
+        hostWithoutTunnel: hostWithoutTunnel,
       );
 
   @override

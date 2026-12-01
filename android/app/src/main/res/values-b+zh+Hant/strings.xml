@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s 已中斷</string>
     <string name="vpn_tile_setup_required">請先開啟應用程式</string>
     <string name="vpn_tile_working">VPN 操作進行中…</string>
-    <string name="vpn_notification_reconnecting">正在重新連線… · %1$s</string>
+    <string name="vpn_notification_reconnecting">正在重新連線… · %1$s · 流量已封鎖</string>
     <string name="vpn_system_action_required">需要在 Android 設定中採取動作</string>
+    <string name="vpn_notification_unprotected">%1$s 未連線 · 流量未受保護</string>
     <string name="vpn_tile_reconnecting">正在重新連線… · %1$s</string>
     <string name="vpn_notification_waiting_network">等待網路 · %1$s</string>
     <string name="vpn_tile_waiting_network">等待網路 · %1$s</string>

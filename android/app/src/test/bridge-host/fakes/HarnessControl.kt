@@ -21,6 +21,12 @@ internal class Gate(val name: String) {
 /** Shared journal of the fakes; reset before every test. */
 internal object HarnessControl {
     val notifications: MutableList<String> = Collections.synchronizedList(mutableListOf())
+    /**
+     * What the notification shows after each refresh, whoever made it (the bridge or OpenVpnService),
+     * rendered by the real VpnNotificationText as « title / text » with the stub context's strings
+     * (string#id[label]).
+     */
+    val shownNotifications: MutableList<String> = Collections.synchronizedList(mutableListOf())
     val locales: MutableList<String?> = Collections.synchronizedList(mutableListOf())
     val purges: MutableList<Boolean> = Collections.synchronizedList(mutableListOf())
     @Volatile var identityGate: Gate? = null
@@ -32,6 +38,20 @@ internal object HarnessControl {
     @Volatile var readKeyMissing = false
     /** Only the next store read throws this code, as a transient Keystore failure. */
     @Volatile var readFailureOnce: String? = null
+    /** Slots whose stored ciphertext can never be decrypted again, until they are written or deleted. */
+    val corruptSlots: MutableSet<SecureStorageSlot> = Collections.synchronizedSet(mutableSetOf())
+    /** Holds the next SharedVpnHost.systemFlags read made on the main thread (a main-thread publication). */
+    @Volatile var mainSystemFlagsGate: Gate? = null
+    /**
+     * Holds the next SharedVpnHost.systemFlags read made off the main thread (a worker's publication, as
+     * a slow answer of Android would hold it). The bridge's sampler of the permanent VPN reads there too,
+     * every two seconds while connected: a test ends it first.
+     */
+    @Volatile var workerSystemFlagsGate: Gate? = null
+    /** Holds the next read of this slot once its value is read, as a slow Keystore decrypt would. */
+    @Volatile var slotReadGate: Pair<SecureStorageSlot, Gate>? = null
+    /** The stored OpenVPN revocation marker (CSR digest) of every account and device; null: none. */
+    @Volatile var openVpnRevocationMarker: String? = null
     /** Every store write throws this code, as a Keystore that cannot encrypt would; a purge still succeeds. */
     @Volatile var writeFailure: String? = null
     /** getOrCreatePublicKey throws this code, as the real engine does while a stop is uncertain. */
@@ -52,18 +72,30 @@ internal object HarnessControl {
     @Volatile var tileProfileReadGate: Gate? = null
     /** Makes an ERROR notification refresh throw, as a missing patched AAR would. */
     @Volatile var errorNotificationFailure: String? = null
+    /**
+     * Makes the notification of a CONNECTED tunnel throw, as Android refuses a foreground service start
+     * from the background (ForegroundServiceStartNotAllowedException, an IllegalStateException): the step
+     * that follows the tunnel's CONNECTED publication fails.
+     */
+    @Volatile var connectedNotificationRefused = false
     @Volatile var openVpnConnects = 0
     @Volatile var openVpnReconnects = 0
     @Volatile var openVpnStops = 0
     /** False makes an OpenVPN stop time out, as a Core worker that cannot end would. */
     @Volatile var openVpnStopResult = true
+    /** Holds the next OpenVPN engine stop before it answers. */
+    @Volatile var openVpnStopGate: Gate? = null
     @Volatile var openVpnNetworkLosses = 0
     /** False makes a local OpenVPN restart end without CONNECTED, as a handshake timeout would. */
     @Volatile var openVpnReconnect: () -> Boolean = { true }
+    /** Also reported by Core, shortly after a start that ended without CONNECTED (null: nothing). */
+    @Volatile var openVpnFailedStartEvent: String? = null
     /** Holds the next OpenVPN start once Core began, before its CONNECTED. */
     @Volatile var openVpnStartGate: Gate? = null
     /** OpenVpnService calls: "start(reconnecting=…)" and "stop" (the TUN hold release). */
     val openVpnService: MutableList<String> = Collections.synchronizedList(mutableListOf())
+    /** False: OpenVpnService holds no copy of the interface for a recovery, as after a duplicate that failed at establish(). */
+    @Volatile var openVpnHoldsInterface = true
     /** The stored certificate as certificateStatus reports it: "valid", "expiring", "expired" or "missing". */
     @Volatile var openVpnCertificate = "valid"
     /** A renewal CSR is stored and not yet activated, as after getOrCreateCsr(renewal = true). */
@@ -125,6 +157,44 @@ internal object HarnessControl {
     @Volatile var hostStarts = 0
     /** SharedVpnHost.start throws this code, as a refused foreground start would. */
     @Volatile var hostStartFailure: String? = null
+    /** The host the bridge itself started runs (until stopIfNotPermanent or the process death). */
+    @Volatile var hostRunning = false
+    /** Stops of that host (SharedVpnHost.stopIfNotPermanent while it ran). */
+    @Volatile var hostStops = 0
+    /**
+     * Model of ActivityManager (campaign 26/11, D2): the host record a dead process left, foreground,
+     * without a process, keeps that process's last notification (this text) until it is stopped by
+     * its component (releaseOrphanedHost) or a new host reuses it (start). Null: none.
+     */
+    @Volatile var orphanedHostNotification: String? = null
+    /** SharedVpnHost.releaseOrphanedHost calls. */
+    @Volatile var orphanReleases = 0
+    /** SharedVpnHost.awaitRunning answers false this many more times for a running host (not in the foreground yet). */
+    @Volatile var hostLateChecks = 0
+    /** The host the bridge started has answered awaitRunning: in the foreground (late ones are not, at first). */
+    @Volatile var hostInForeground = true
+    /** Arming starts of the sentinel refused meanwhile, as Android refuses them to an idle uid. */
+    @Volatile var sentinelRefusals = 0
+    /** Holds the next OpenVpnController.hasUsableNetwork check, as a slow look at the networks would. */
+    @Volatile var networkCheckGate: Gate? = null
+    /** Runs once, after the next hasUsableNetwork check has read its answer (the network changing right after a look). */
+    @Volatile var afterNetworkCheck: (() -> Unit)? = null
+    /** Android's own starts a host received (onStartCommand), as SharedVpnHost.systemStartCount counts them. */
+    val systemStarts = java.util.concurrent.atomic.AtomicLong()
+    /** Runs once inside the next stop of the bridge's host, before the host goes (Android's start reaching it meanwhile). */
+    @Volatile var duringHostStop: (() -> Unit)? = null
+    /** Runs once after the next stop of the bridge's host has ended it (its onDestroy, onHostDestroyed). */
+    @Volatile var afterHostStop: (() -> Unit)? = null
+    /** Runs once inside the next orphan release, between ActivityManager's listing and the stop. */
+    @Volatile var duringOrphanRelease: (() -> Unit)? = null
+    /**
+     * SharedVpnHost.systemFlags as on a device: with no host of the bridge's running, Android has no
+     * service to answer (null, null); a running one answers [SharedVpnHost.flags] (false, false for a
+     * host with no established VPN, whatever the settings).
+     */
+    @Volatile var flagsNeedAHost = false
+    /** Runs inside the next SystemVpnResumeSentinel.sync made off the main thread; true: consumed. */
+    @Volatile var onSentinelSync: (() -> Boolean)? = null
     /** Google Play review flows launched, and whether the next one reports launched. */
     @Volatile var reviewLaunches = 0
     @Volatile var reviewLaunched = true
@@ -134,25 +204,36 @@ internal object HarnessControl {
     val wireGuardExclusions: MutableList<List<String>> = Collections.synchronizedList(mutableListOf())
     /** The apps the bridge set OpenVpnService to exclude before each new OpenVPN connection, in order. */
     val openVpnExclusions: MutableList<List<String>> = Collections.synchronizedList(mutableListOf())
+    /** Reports a change of OpenVpnController.network to the bridge's network callback (set by the test). */
+    @Volatile var networkReport: ((validated: Boolean) -> Unit)? = null
 
     fun reset() {
-        notifications.clear(); locales.clear(); purges.clear()
+        notifications.clear(); shownNotifications.clear(); locales.clear(); purges.clear()
+        WireGuardForegroundNotifier.resetShown()
         identityGate = null; identityFailure = null; resumeReadGate = null; publicKeyGate = null; readFailure = null
         purgeGate = null; readKeyMissing = false; readFailureOnce = null; writeFailure = null; publicKeyFailure = null
+        corruptSlots.clear(); mainSystemFlagsGate = null; slotReadGate = null; openVpnRevocationMarker = null
+        workerSystemFlagsGate = null; openVpnHoldsInterface = true
+        android.os.SystemClock.advancedMillis = 0L
         wireGuardConnect = { true }; wireGuardConnectGate = null
         wireGuardConnects = 0; wireGuardStops = 0; wireGuardUp = false
-        wireGuardStopResult = true; errorNotificationFailure = null
+        wireGuardStopResult = true; errorNotificationFailure = null; connectedNotificationRefused = false
         wireGuardStopGate = null; tileProfileReadGate = null
         openVpnConnects = 0; openVpnReconnects = 0; openVpnStops = 0; openVpnNetworkLosses = 0
-        openVpnStopResult = true
-        openVpnReconnect = { true }; openVpnStartGate = null; openVpnService.clear()
+        openVpnStopResult = true; openVpnStopGate = null
+        openVpnReconnect = { true }; openVpnFailedStartEvent = null; openVpnStartGate = null; openVpnService.clear()
         openVpnCertificate = "valid"; openVpnRenewalPending = false; openVpnIdentity = WireGuardController.IDENTITY
         openVpnCsrRequests = 0; openVpnConnect = { true }
         renewalRequests.clear(); renewalCsrs.clear(); renewalResponse = { renewedActivation(it) }; renewalHold = false
         renewalRetryAfter = null
         sessionRequests.clear(); sessionPhysical.clear(); sessionResponse = ::defaultSessionResponse; sessionHold = false
         sentinel.clear(); hostStarts = 0; hostStartFailure = null
+        hostRunning = false; hostStops = 0; orphanedHostNotification = null; orphanReleases = 0
+        hostLateChecks = 0; hostInForeground = true; sentinelRefusals = 0; networkCheckGate = null
+        afterNetworkCheck = null; systemStarts.set(0); duringHostStop = null; afterHostStop = null; duringOrphanRelease = null
+        flagsNeedAHost = false; onSentinelSync = null
         reviewLaunches = 0; reviewLaunched = true
         installedApps.clear(); wireGuardExclusions.clear(); openVpnExclusions.clear()
+        networkReport = null
     }
 }

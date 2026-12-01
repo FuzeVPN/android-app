@@ -13,6 +13,38 @@ import re
 VERDICTS = {'validated', 'failed', 'blocked', 'not_applicable'}
 LABELS = {'validated': 'Validé', 'failed': 'Échec reproduit', 'blocked': 'Bloqué', 'not_applicable': 'Non applicable'}
 COUNT_LABELS = {'validated': 'validés', 'failed': 'échecs reproduits', 'blocked': 'bloqués', 'not_applicable': 'non applicable'}
+# Evidence must bind every artifact it cites by SHA-256 and, unless its kind is a
+# static inspection, report non-empty test counts. Entries registered for 0.2.10+74016
+# before that rule are exempt by name: evidence by ID and file SHA-256 (a changed file
+# loses its exemption), artifacts by ID and version.
+STATIC_EVIDENCE_KINDS = {'binary_static_verification', 'source_and_artifact_hashes', 'clean_reconstruction_comparison',
+                         'pinned_upstream_byte_comparison', 'cryptographic_and_hash_verification',
+                         'component_license_inspection', 'documentation_and_source_boundaries',
+                         'installed_prerequisite_metadata'}
+LEGACY_EVIDENCE = {
+    'E74016CHECKS': '72080e98f478f2e93f3a3a967d0a322aa9a4025305c204c8e01b6e24289dc37f',
+    'E74016TRACE': '270a6d29e3fce500205aaec48f821bd93d03bac07f26e509d982c81c4a50aa2f',
+    'EREBUILD': 'be71f84c12e839193aabdfc3ed2de948e5c307f613f18cb7b39b694de1fa479c',
+    'EFONTS': 'aecda5eade15f356bb733ab457e97b9512007292880c6acc2c003f0de0bcd813',
+    'EJDK': '38d70c88efcec61023d29cb47a5ec4cb24e7d1ce151ff7952a2866c4547110d3',
+    'EPROVENANCE': '03fcc28b97bf2643ea9e77ff189783350b22671e9837e225676f90cf3a46dbe0',
+    'E74008PLAY': 'e5ab4844da0cbc68ff97228dafd0fbd52a5df4e32c96f49cb7caa8637246d69f',
+    'EAPI035': 'c7500c1390c2fd36e3adbfda0392ed21ea4b0ec73b60a7d71a6ce29f782fe684',
+    'EAPI043': 'fc3abfd61f05c02a05c56d241bff359e09fc55ba7b6874f312240066375b3158',
+    'EGOOGLE': '0300b090d8f7a6865ddf25f655daab2111196719f6283a345c03256c5ec0166b',
+    'E74002NETWORK': 'd55783892d88e4304ad90d1dfb594da90ccd8abc37e6b917a21b12cb4344db83',
+    'EVMINSTRUMENT': 'f919402cdfe8b9094a1cdf39d0f2dc9f2f3c020151d3f7c1a93dae01d261a6ca',
+    'EVM16K': '0097dc8d7cdbac093b674fd69aaf06737211626ce76db9458e22277d4502ad65',
+    'ESIGILL35': 'eacbff28c8d85024282f4edcbda11e6728631db55ec35af66ac50274cea44d92',
+    'ELICENSES': '6fa0050766d2edaf0720ac9b2d1ac19301b05f83f798566afd7a5026fccfcb03',
+    'EPERIMETER': '494c7263b6158e06eb44d85a4d3f1fc5e791192b722912e4a4c9a5c16d31371e',
+}
+LEGACY_ARTIFACTS = {
+    'source-74016': '0.2.10+74016', 'fixture-74016': '74016 isolated instrumentation',
+    'api-035': 'schema035 observation 2026-10-04', 'api-037': 'schema037 historical OAuth deployment',
+    'api-043': 'schema043 observation 2026-10-11', 'client-74002': '74002 historical x86_64 probes',
+    'toolchain': 'Flutter3.44.7/Temurin17.0.20.1+1/NDK28.2',
+}
 
 def read(path):
     return json.loads(path.read_text(encoding='utf-8-sig'))
@@ -39,28 +71,36 @@ def validate(root, registry):
     require('apk-74016' in artifacts, 'Missing reference APK')
     for key, artifact in artifacts.items():
         require(bool(artifact.get('version')), f'{key}: missing version')
-        if 'sha256' in artifact:
-            require(bool(re.fullmatch('[0-9a-f]{64}', artifact['sha256'])), f'{key}: invalid artifact hash')
+        if 'sha256' in artifact or LEGACY_ARTIFACTS.get(key) != artifact.get('version'):
+            require(bool(re.fullmatch('[0-9a-f]{64}', str(artifact.get('sha256')))), f'{key}: missing or invalid artifact hash')
     evidence = {}
     for entry in registry.get('evidence', []):
         key = entry.get('id')
         require(key not in evidence, f'Duplicate evidence: {key}')
         try:
             path = safe_file(root, entry['path'])
-            require(sha(path) == entry.get('sha256'), f'{key}: evidence hash mismatch')
+            digest = sha(path)
+            require(digest == entry.get('sha256'), f'{key}: evidence hash mismatch')
             payload = read(path)
             require(payload.get('id') == key, f'{key}: evidence ID mismatch')
             require(payload.get('artifacts') == entry.get('artifacts'), f'{key}: evidence artifact mismatch')
             require(payload.get('kind') == entry.get('kind'), f'{key}: evidence kind mismatch')
             for artifact_id in entry.get('artifacts', []):
                 require(artifact_id in artifacts, f'{key}: unknown artifact {artifact_id}')
-            for artifact_id, digest in payload.get('artifact_sha256', {}).items():
-                require(digest == artifacts.get(artifact_id, {}).get('sha256'), f'{key}: wrong APK or artifact hash')
+            bound = payload.get('artifact_sha256', {})
             counts = payload.get('test_counts')
+            if LEGACY_EVIDENCE.get(key) != digest:
+                require(isinstance(bound, dict) and set(bound) == set(entry.get('artifacts', [])) and bool(bound)
+                        and all(re.fullmatch('[0-9a-f]{64}', str(value)) for value in bound.values()),
+                        f'{key}: evidence must bind each cited artifact by SHA-256')
+                require(entry.get('kind') in STATIC_EVIDENCE_KINDS or (isinstance(counts, dict) and counts.get('total')),
+                        f'{key}: test evidence without executed test counts')
+            for artifact_id, artifact_digest in (bound.items() if isinstance(bound, dict) else []):
+                require(artifact_digest == artifacts.get(artifact_id, {}).get('sha256'), f'{key}: wrong APK or artifact hash')
             if counts:
                 fields = ['total', 'passed', 'failures', 'errors', 'skipped']
-                require(all(isinstance(counts.get(f), int) and counts[f] >= 0 for f in fields), f'{key}: invalid test counts')
-                if all(isinstance(counts.get(f), int) for f in fields):
+                require(all(type(counts.get(f)) is int and counts[f] >= 0 for f in fields), f'{key}: invalid test counts')
+                if all(type(counts.get(f)) is int for f in fields):
                     require(counts['total'] == sum(counts[f] for f in fields[1:]), f'{key}: ignored/failed tests counted as passed')
             text = path.read_text(encoding='utf-8')
             mac_prefix = '/' + 'Users' + '/'
@@ -152,7 +192,8 @@ def render(registry):
         if item.get('prerequisites'):
             lines += ['', '**Pour compléter :** '+item['prerequisites']]
     lines += ['', '## Vérification', '', '```powershell', 'python tools/check_validation.py', "python -m unittest discover -s tools/tests -p 'test_check_validation.py'", '```', '',
-              'Le contrôle vérifie les liens locaux, les empreintes publiques, les versions associées, les comptes de tests, les verdicts, chaque occurrence inventoriée et chaque champ NOASSERTION du SBOM. Il ne réexécute pas les parcours historiques ni les services distants.', '']
+              'Le contrôle vérifie les liens locaux, les empreintes publiques, les versions associées, les comptes de tests, les verdicts, chaque occurrence inventoriée et chaque champ NOASSERTION du SBOM. Il ne réexécute pas les parcours historiques ni les services distants.', '',
+              f'Une preuve doit lier par SHA-256 chaque artefact qu’elle cite et, sauf inspection statique, fournir des comptes de tests non vides. Les {len(LEGACY_EVIDENCE)} preuves et {len(LEGACY_ARTIFACTS)} artefacts enregistrés pour 74016 avant cette règle en sont exemptés nommément dans `tools/check_validation.py` : chaque preuve par son empreinte, chaque artefact par sa version.', '']
     return '\n'.join(lines)
 
 def check_markdown_links(root):

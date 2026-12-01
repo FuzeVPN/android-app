@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$sが中断されました</string>
     <string name="vpn_tile_setup_required">まずアプリを開いてください</string>
     <string name="vpn_tile_working">VPN操作が進行中です…</string>
-    <string name="vpn_notification_reconnecting">再接続しています…・%1$s</string>
+    <string name="vpn_notification_reconnecting">再接続しています…・%1$s・通信をブロック中</string>
     <string name="vpn_system_action_required">Android設定で操作が必要です</string>
+    <string name="vpn_notification_unprotected">%1$sは未接続・通信は保護されていません</string>
     <string name="vpn_tile_reconnecting">再接続しています…・%1$s</string>
     <string name="vpn_notification_waiting_network">ネットワークを待機中 · %1$s</string>
     <string name="vpn_tile_waiting_network">ネットワークを待機中 · %1$s</string>

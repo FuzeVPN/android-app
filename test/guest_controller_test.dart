@@ -4,7 +4,10 @@ import 'dart:convert';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/app_controller.dart';
 import 'package:fuzevpn_android/billing_controller.dart';
+import 'package:fuzevpn_android/core/api_client.dart'
+    show ApiHttpRequest, ApiHttpResponse, ApiHttpTransport;
 import 'package:fuzevpn_android/core/api_exception.dart';
+import 'package:fuzevpn_android/core/diagnostics.dart';
 import 'package:fuzevpn_android/core/guest_accounts.dart';
 import 'package:fuzevpn_android/core/models.dart';
 import 'package:fuzevpn_android/core/play_billing.dart';
@@ -105,6 +108,34 @@ void main() {
       expect(h.controller.isSignedIn, isFalse);
     },
   );
+
+  test('a new guest account starts without a stored automatic diagnostics '
+      'consent', () async {
+    final preferences = _DiagnosticPreferences()..automatic = true;
+    final h = _Harness(
+      preferences: preferences,
+      diagnostics: DiagnosticService(
+        transport: _NoDiagnosticTransport(),
+        baseUri: Uri.parse('https://synthetic.invalid/'),
+        scheduleRetries: false,
+      ),
+    );
+    addTearDown(h.close);
+    await h.controller.initialize();
+    await pumpEventQueue();
+    // Left by an earlier session of this install.
+    expect(h.controller.automaticDiagnostics, isTrue);
+    await h.controller.billing.loadPlans();
+    h.api.onCreate = (_) async => GuestSessionResult(
+      session: _session('guest-token'),
+      userId: 'guest-fixture',
+    );
+    await h.controller.beginGuestPurchase(_monthly);
+    await pumpEventQueue();
+    expect(h.controller.profile?.isGuest, isTrue);
+    expect(h.controller.automaticDiagnostics, isFalse);
+    expect(preferences.automatic, isFalse);
+  });
 
   test(
     'the recovery credential is durable before guest HTTP and payment acceptance grants no local access',
@@ -1588,16 +1619,17 @@ void _expectSeparateLoginPreservedGuest(_Harness h) {
 }
 
 class _Harness {
-  _Harness() {
+  _Harness({AppPreferenceStore? preferences, DiagnosticService? diagnostics}) {
     store = _Store(events, tunnel);
     api = _Api(events);
     controller = VpnAppController(
       api: api,
       sessionStore: store,
-      preferences: _Preferences(),
+      preferences: preferences ?? _Preferences(),
       tunnel: tunnel,
       billingGateway: gateway,
       billingApi: api,
+      diagnostics: diagnostics,
     );
   }
   final events = <String>[];
@@ -1952,6 +1984,23 @@ class _Preferences extends Fake implements AppPreferenceStore {
     required String userId,
     required bool value,
   }) async {}
+}
+
+class _DiagnosticPreferences extends _Preferences
+    implements DiagnosticPreferenceStore {
+  bool automatic = false;
+  @override
+  Future<bool> readAutomaticDiagnostics() async => automatic;
+  @override
+  Future<void> writeAutomaticDiagnostics(bool enabled) async {
+    automatic = enabled;
+  }
+}
+
+class _NoDiagnosticTransport extends ApiHttpTransport {
+  @override
+  Future<ApiHttpResponse> send(ApiHttpRequest request) async =>
+      throw StateError('This test must not submit a diagnostic');
 }
 
 class _Gateway extends Fake

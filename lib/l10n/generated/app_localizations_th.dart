@@ -381,7 +381,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'การเชื่อมต่อหยุดชะงัก VPN กำลังพยายามเชื่อมต่อใหม่';
+      'การเชื่อมต่อหยุดชะงัก การรับส่งข้อมูลจะถูกบล็อกจนกว่า VPN จะเชื่อมต่อใหม่';
 
   @override
   String get status_connecting => 'กำลังเชื่อมต่อ';
@@ -415,6 +415,10 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'มี VPN อื่นทำงานอยู่ หากตั้งค่าไว้เป็น “การเชื่อมต่อ VPN ตลอดเวลา” ให้ปิดการตั้งค่านั้นในการตั้งค่า VPN ของ Android';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN ไม่ได้เชื่อมต่ออยู่ การรับส่งข้อมูลของคุณไม่ได้รับการปกป้อง';
 
   @override
   String get status_idle => 'ตัดการเชื่อมต่อแล้ว';

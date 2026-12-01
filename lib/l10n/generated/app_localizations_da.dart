@@ -385,7 +385,7 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Forbindelsen blev afbrudt. VPN forsøger at oprette forbindelse igen.';
+      'Forbindelsen blev afbrudt. Trafikken forbliver blokeret, indtil VPN har forbindelse igen.';
 
   @override
   String get status_connecting => 'Opretter forbindelse';
@@ -420,6 +420,10 @@ class AppLocalizationsDa extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'En anden VPN er aktiv. Hvis den er indstillet som “Konstant VPN”, skal du slå det fra i Androids VPN-indstillinger.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN er ikke forbundet: din trafik er ikke beskyttet.';
 
   @override
   String get status_idle => 'Ikke forbundet';

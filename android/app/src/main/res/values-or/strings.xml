@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s ବାଧା ପଡ଼ିଛି</string>
     <string name="vpn_tile_setup_required">ପ୍ରଥମେ ଆପ୍ ଖୋଲନ୍ତୁ</string>
     <string name="vpn_tile_working">VPN ପ୍ରକ୍ରିୟା ଚାଲିଛି…</string>
-    <string name="vpn_notification_reconnecting">ପୁନର୍ବାର ସଂଯୁକ୍ତ ହେଉଛି… · %1$s</string>
+    <string name="vpn_notification_reconnecting">ପୁନର୍ବାର ସଂଯୁକ୍ତ ହେଉଛି… · %1$s · ଡାଟା ଅବରୋଧିତ</string>
     <string name="vpn_system_action_required">Android ସେଟିଂସ୍‌ରେ ପଦକ୍ଷେପ ନେବା ଆବଶ୍ୟକ</string>
+    <string name="vpn_notification_unprotected">%1$s ସଂଯୁକ୍ତ ନାହିଁ · ଡାଟା ସୁରକ୍ଷିତ ନୁହେଁ</string>
     <string name="vpn_tile_reconnecting">ପୁନର୍ବାର ସଂଯୁକ୍ତ ହେଉଛି… · %1$s</string>
     <string name="vpn_notification_waiting_network">ନେଟୱର୍କ ପାଇଁ ଅପେକ୍ଷା କରୁଛି · %1$s</string>
     <string name="vpn_tile_waiting_network">ନେଟୱର୍କ ପାଇଁ ଅପେକ୍ଷା କରୁଛି · %1$s</string>

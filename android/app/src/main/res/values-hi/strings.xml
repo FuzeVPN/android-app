@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s बाधित हुआ</string>
     <string name="vpn_tile_setup_required">पहले ऐप खोलें</string>
     <string name="vpn_tile_working">VPN ऑपरेशन जारी है…</string>
-    <string name="vpn_notification_reconnecting">फिर से कनेक्ट किया जा रहा है… · %1$s</string>
+    <string name="vpn_notification_reconnecting">फिर से कनेक्ट किया जा रहा है… · %1$s · ट्रैफ़िक ब्लॉक है</string>
     <string name="vpn_system_action_required">Android सेटिंग में कार्रवाई आवश्यक है</string>
+    <string name="vpn_notification_unprotected">%1$s कनेक्ट नहीं है · ट्रैफ़िक सुरक्षित नहीं</string>
     <string name="vpn_tile_reconnecting">फिर से कनेक्ट किया जा रहा है… · %1$s</string>
     <string name="vpn_notification_waiting_network">नेटवर्क की प्रतीक्षा · %1$s</string>
     <string name="vpn_tile_waiting_network">नेटवर्क की प्रतीक्षा · %1$s</string>

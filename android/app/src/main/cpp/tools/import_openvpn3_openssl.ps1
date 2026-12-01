@@ -1,8 +1,10 @@
 # SPDX-License-Identifier: MPL-2.0
 <#
 Strict offline importer for the OpenVPN 3 + OpenSSL Android native bundle.
-No patch is applied: ECDSA is delegated to Android Keystore by OpenVPN 3's
-upstream OpenSSL XKey provider.
+ECDSA is delegated to Android Keystore by OpenVPN 3's upstream OpenSSL XKey
+provider. The only change to the pinned Core is the ordered upstream series
+recorded in patches/openvpn3 (backport of CVE-2026-106017 from
+release/3.11.8); no FuzeVPN-authored patch is applied.
 #>
 [CmdletBinding()]
 param(
@@ -31,6 +33,8 @@ $androidRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '../../../../..')
 $verifier = Join-Path $androidRoot 'buildSrc/src/main/java/com/fuzevpn/build/NativeBundlePolicy.java'
 $provenanceRoot = Join-Path $androidRoot 'native-provenance'
 $trustedManifest = Join-Path $provenanceRoot 'bundle.sha256'
+$importMetadataTemplate = Join-Path $provenanceRoot 'import-metadata.json'
+$coreSeriesDirectory = Join-Path (Split-Path -Parent $androidRoot) 'patches/openvpn3'
 if (-not $JavaHome) { $JavaHome = Join-Path $env:USERPROFILE '.codex/toolchains/temurin-17' }
 $java = Join-Path $JavaHome 'bin/java.exe'
 if (-not (Test-Path -LiteralPath $java)) { $java = Join-Path $JavaHome 'bin/java' }
@@ -75,13 +79,19 @@ $sourceArchive = (Resolve-Path -LiteralPath $OpenSslSourceArchive -ErrorAction S
 Assert-File $java 'JDK 17 runtime'
 Assert-File $verifier 'shared native verifier'
 Assert-File $trustedManifest 'reviewed native manifest'
+Assert-File $importMetadataTemplate 'reviewed import metadata'
 
 if ((Invoke-Git $core @('rev-parse', 'HEAD')) -ne $coreCommit) {
     throw "OpenVPN 3 must be at $coreCommit."
 }
 if (Invoke-Git $core @('status', '--porcelain')) {
-    throw 'OpenVPN 3 contains local changes; no application crypto patch is accepted.'
+    throw 'OpenVPN 3 contains local changes; only the recorded upstream series is applied.'
 }
+# The template is copied into the bundle and checked by the lock with it: the
+# patch hashes and the expected tree cannot change without a lock review.
+$coreMetadata = ([IO.File]::ReadAllText($importMetadataTemplate) | ConvertFrom-Json).openvpn3
+if ($coreMetadata.commit -cne $coreCommit) { throw "The reviewed import metadata does not pin $coreCommit." }
+$corePatches = Get-OpenVpn3CoreSeries $coreSeriesDirectory $coreMetadata
 Assert-File (Join-Path $core 'openvpn\openssl\pki\xkey.hpp') 'OpenVPN XKey adapter'
 Assert-File (Join-Path $core 'openvpn\openssl\xkey\xkey_provider.c') 'OpenVPN XKey provider'
 $xkey = Get-Content -LiteralPath (Join-Path $core 'openvpn\openssl\pki\xkey.hpp') -Raw
@@ -119,17 +129,18 @@ try {
     $stageCore = Join-Path $stage 'openvpn3-core'
     $stageDeps = Join-Path $stage 'deps'
     $stageOpenSsl = Join-Path $stage 'openssl'
-    # Export only the pinned Git revision, never untracked files or nested .git.
+    # Export only the pinned Git revision with its recorded upstream series, never
+    # untracked files or nested .git. The patched tree must be the reviewed one.
     $coreArchive = Join-Path $stage '.core-source.zip'
-    & git -C $core archive --format=zip -o $coreArchive $coreCommit
-    if ($LASTEXITCODE -ne 0) { throw 'Cannot export the reviewed OpenVPN source.' }
+    Export-OpenVpn3CoreTree -Core $core -BaseCommit $coreCommit -Patches $corePatches `
+        -ExpectedTree $coreMetadata.patchedTree -Archive $coreArchive
     Expand-Archive -LiteralPath $coreArchive -DestinationPath $stageCore
     Remove-Item -LiteralPath $coreArchive -Force
     Copy-Item -LiteralPath $deps -Destination $stageDeps -Recurse
     Copy-Item -LiteralPath $openssl -Destination $stageOpenSsl -Recurse
     Copy-Item -LiteralPath $sourceArchive -Destination (Join-Path $stageOpenSsl 'source\openssl-3.5.9.tar.gz') -Force
     Copy-Item -LiteralPath (Join-Path $provenanceRoot 'core-marker.txt') -Destination (Join-Path $stageCore 'FUZEVPN-PINNED-VERSION.txt')
-    Copy-Item -LiteralPath (Join-Path $provenanceRoot 'import-metadata.json') -Destination (Join-Path $stage 'IMPORT-METADATA.json')
+    Copy-Item -LiteralPath $importMetadataTemplate -Destination (Join-Path $stage 'IMPORT-METADATA.json')
     # Do not regenerate a manifest from arbitrary supplied binaries. Check the
     # complete copied tree against the independently pinned reviewed inventory.
     Invoke-NativeIntegrity $stage ''
@@ -140,4 +151,4 @@ try {
     throw
 }
 
-Write-Host 'Imported OpenVPN 3 Core with OpenSSL 3.5.9 and the upstream XKey ECDSA path.'
+Write-Host "Imported OpenVPN 3 Core with its $($corePatches.Count) recorded upstream patches, OpenSSL 3.5.9 and the upstream XKey ECDSA path."

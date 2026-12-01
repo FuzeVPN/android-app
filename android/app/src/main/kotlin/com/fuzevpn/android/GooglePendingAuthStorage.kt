@@ -2,6 +2,8 @@ package com.fuzevpn.android
 
 import java.nio.charset.StandardCharsets
 import java.time.Instant
+import java.util.concurrent.Executor
+import java.util.concurrent.Executors
 import org.json.JSONObject
 
 /** One encrypted global continuation, containing no Google ID token or profile. */
@@ -78,5 +80,34 @@ internal class GooglePendingAuthStorage(
     fun clear() {
         try { update(emptyMap(), setOf(slot)) }
         catch (_: Exception) { throw GoogleAuthException("secure_storage_failed") }
+    }
+}
+
+/**
+ * Keeps Keystore work and disk commits off the main thread: operations run one at a time, in the
+ * order received, on [executor], and each answer goes back through [post]. Failures are answered
+ * as on the main thread: a GoogleAuthException by its code, any other exception as provider_error.
+ */
+internal class GooglePendingAuthWorker(
+    private val executor: Executor,
+    private val post: (Runnable) -> Unit,
+) {
+    fun <T> run(operation: () -> T, success: (T) -> Unit, failure: (String) -> Unit) = executor.execute {
+        val answer = try {
+            val value = operation()
+            Runnable { success(value) }
+        } catch (error: GoogleAuthException) {
+            Runnable { failure(error.code) }
+        } catch (_: Exception) {
+            Runnable { failure("provider_error") }
+        }
+        post(answer)
+    }
+
+    companion object {
+        /** One process-wide worker: every bridge instance shares the slot and its order. */
+        val shared: Executor by lazy {
+            Executors.newSingleThreadExecutor { task -> Thread(task, "fuzevpn-google-storage").apply { isDaemon = true } }
+        }
     }
 }

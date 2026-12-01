@@ -1,33 +1,122 @@
 package com.fuzevpn.android
 
 import kotlinx.coroutines.CancellationException
-import kotlinx.coroutines.delay
+import kotlinx.coroutines.flow.MutableStateFlow
+import kotlinx.coroutines.flow.first
+import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
 
 /**
- * Waits only for a local, validated physical network before a system-originated
- * VPN start.  Each suspension and network probe is fenced by the caller's
- * request token, so a logout or a newer explicit connection cannot continue a
- * stale system callback.
+ * The physical networks a VPN start can use (validated), as Android's network callbacks report
+ * them. Waits re-check the network at a report, never on a timer of their own: every report wakes
+ * [awaitNetwork], while [pause] ends early only when the set of usable networks changes (a new
+ * bandwidth estimate is no reason to retry sooner). Where Android refused the callback, the
+ * bridge's one-second legacy look calls [nudge].
+ */
+internal class PhysicalNetworkSignal<N : Any> {
+    private val usable = mutableSetOf<N>()
+    private val reports = MutableStateFlow(0L)
+    private val changes = MutableStateFlow(0L)
+
+    /** One callback for [network]: usable for a VPN start or not. */
+    fun report(network: N, isUsable: Boolean) {
+        val changed = synchronized(usable) { if (isUsable) usable.add(network) else usable.remove(network) }
+        if (changed) changes.update { it + 1 }
+        reports.update { it + 1 }
+    }
+
+    /** A look without the callback: no set is known, waiting callers check the network again. */
+    fun nudge() = reports.update { it + 1 }
+
+    /** Changes of the usable set so far: a caller compares two readings (ReconnectBackoff). */
+    val changeCount: Long get() = changes.value
+
+    /**
+     * Suspends until [hasNetwork]: checked now, then at each report. [isCurrent] fences every
+     * check: a stale caller gets CancellationException and never probes the network again.
+     * True when the first check found none: the network came back meanwhile.
+     */
+    suspend fun awaitNetwork(isCurrent: () -> Boolean, hasNetwork: () -> Boolean): Boolean {
+        var waited = false
+        while (true) {
+            requireCurrentSystemVpnRequest(isCurrent)
+            // Read before the check: a report landing between the check and the wait is kept.
+            val seen = reports.value
+            if (hasNetwork()) {
+                requireCurrentSystemVpnRequest(isCurrent)
+                return waited
+            }
+            requireCurrentSystemVpnRequest(isCurrent)
+            waited = true
+            reports.first { it != seen }
+        }
+    }
+
+    /** Waits [millis], or less when a usable network appears or leaves meanwhile. */
+    suspend fun pause(millis: Long) {
+        val seen = changes.value
+        withTimeoutOrNull(millis) { changes.first { it != seen } }
+    }
+}
+
+/**
+ * Waits only for a local, validated physical network before a system-originated VPN start,
+ * checked at each [signal] report. Each check is fenced by the caller's request token, so a
+ * logout or a newer explicit connection cannot continue a stale system callback. The wait has
+ * no deadline: it lasts as long as the request stays current. A process restart once gave up
+ * after 30 s and nothing tried again when the network came back (D1, campaign 26/11).
+ * True when it had to wait. [onWaiting] runs once, as that wait begins: right after the first check
+ * that found no network, before anything waits (the caller shows the wait from there).
  */
 internal suspend fun awaitSystemVpnNetwork(
     isCurrent: () -> Boolean,
     hasNetwork: () -> Boolean,
-) {
-    val available = withTimeoutOrNull(SYSTEM_VPN_NETWORK_WAIT_TIMEOUT_MS) {
-        while (true) {
-            requireCurrentSystemVpnRequest(isCurrent)
-            if (hasNetwork()) {
-                requireCurrentSystemVpnRequest(isCurrent)
-                return@withTimeoutOrNull true
-            }
-            requireCurrentSystemVpnRequest(isCurrent)
-            delay(SYSTEM_VPN_NETWORK_WAIT_POLL_MS)
-            requireCurrentSystemVpnRequest(isCurrent)
-        }
+    signal: PhysicalNetworkSignal<*>,
+    onWaiting: () -> Unit = {},
+): Boolean {
+    var waiting = false
+    return signal.awaitNetwork(isCurrent) {
+        hasNetwork().also { usable -> if (!usable && !waiting) { waiting = true; onWaiting() } }
     }
-    if (available != true) throw VpnNativeException("system_vpn_resume_network_timeout")
 }
+
+/**
+ * A start that found no working path to the server (no network, no answer, transport lost during
+ * the handshake, a gateway that answers for an API out of reach): the same start may succeed after
+ * a network change. A renewal the API asked to hold (429) may succeed after its Retry-After.
+ * Anything else (another refusal by the server, a profile, certificate, permission or storage
+ * failure, an unconfirmed stop) is definitive.
+ */
+internal fun startFailureIsTransient(code: String?): Boolean = code in TRANSIENT_START_FAILURES
+
+/** The pause after the [failures]th transient failure in a row: 5 s, doubled up to one minute. */
+internal fun reconnectBackoffMillis(failures: Int): Long =
+    RECONNECT_BACKOFF_MS[failures.coerceIn(0, RECONNECT_BACKOFF_MS.lastIndex)]
+
+/**
+ * The pauses between the tries of one recovery or restore: [reconnectBackoffMillis] of the
+ * transient failures in a row. A try that first waited for a network, or that follows a change of
+ * the usable networks ([changes]: PhysicalNetworkSignal.changeCount) since the previous failure,
+ * counts from the first again: a network that came back never inherits an earlier one's long pause.
+ */
+internal class ReconnectBackoff(private val changes: () -> Long) {
+    private var failures = 0
+    private var seen = changes()
+
+    /** The pause after a transient failure of a try; [waited]: that try first waited for a network. */
+    fun next(waited: Boolean): Long {
+        val current = changes()
+        if (waited || current != seen) failures = 0
+        seen = current
+        return reconnectBackoffMillis(failures++)
+    }
+}
+
+private val TRANSIENT_START_FAILURES = setOf(
+    "network_unavailable", "openvpn_connection_timeout", "openvpn_reconnect_required", "wireguard_handshake_timeout",
+    "openvpn_renewal_rate_limited",
+)
+private val RECONNECT_BACKOFF_MS = longArrayOf(5_000L, 10_000L, 20_000L, 40_000L, 60_000L)
 
 /**
  * Android 11 fallback when the process's ConnectivityManager answers for package android: the
@@ -96,9 +185,86 @@ internal class LegacyDefaultNetworkTracker<N : Any> {
 /** Pure policy shared by the UI and the Android host implementation. */
 internal fun userStopRequiresSettings(alwaysOn: Boolean?): Boolean = alwaysOn != false
 
+/**
+ * Android's settings, as Android 8 to 11 let the app read both (always_on_vpn_app and
+ * always_on_vpn_lockdown, stored as "1" when on): the permanent VPN is [ownPackage] and blocks
+ * traffic without it. Only a VPN established by the running host can ask Android itself.
+ */
+internal fun systemLockdownBlocks(permanentApp: String?, lockdown: String?, ownPackage: String): Boolean =
+    permanentApp == ownPackage && lockdown?.trim() == "1"
+
+/**
+ * Whether Android blocks traffic outside the VPN, read from its settings ([read]: Settings.Secure
+ * by key); null when Android refuses the read. Vpn.saveAlwaysOnPackage stores
+ * always_on_vpn_lockdown as `mAlwaysOn && mLockdown ? 1 : 0`, with the permanent VPN app. Android 12+
+ * ([sdk] >= 31) let every app read that key (@Readable) but not always_on_vpn_app: "1" alone tells
+ * that traffic outside the VPN is blocked, whichever app the permanent VPN is (another app's
+ * established VPN already stops a restore, foreignVpnPresent). Android 8 to 11 let the app read
+ * both: there, only the lockdown of this app ([ownPackage]) counts.
+ */
+internal fun systemLockdownSetting(sdk: Int, ownPackage: String, read: (String) -> String?): Boolean? = try {
+    if (sdk >= ANDROID_12) read(ALWAYS_ON_VPN_LOCKDOWN_KEY)?.trim() == "1"
+    else systemLockdownBlocks(read(ALWAYS_ON_VPN_APP_KEY), read(ALWAYS_ON_VPN_LOCKDOWN_KEY), ownPackage)
+} catch (_: Throwable) {
+    null
+}
+
+/**
+ * Whether this app ([ownPackage]) is Android's permanent VPN, read from its settings; null where
+ * Android refuses the read (always_on_vpn_app, Android 12+ ([sdk] >= 31), never asked there).
+ */
+internal fun systemAlwaysOnSetting(sdk: Int, ownPackage: String, read: (String) -> String?): Boolean? =
+    if (sdk >= ANDROID_12) null
+    else try { read(ALWAYS_ON_VPN_APP_KEY) == ownPackage } catch (_: Throwable) { null }
+
+/**
+ * What the bridge publishes as Android's permanent VPN and lockdown (always_on, lockdown), from the
+ * running host's answers ([host]: isAlwaysOn, isLockdownEnabled; null, null without a host or before
+ * Android 10) and the settings the app may read ([alwaysOnSetting], [lockdownSetting]: see above).
+ * Android answers the host for an established VPN only (VpnManagerService.getVpnIfOwner, which finds
+ * no VPN of this app until it runs with its interface): before one, it says false whatever the
+ * settings. True is therefore always known; a running host's false is known only once this app has a
+ * VPN Android established ([tunnel]: AndroidVpnBridge.vpnEstablished, from that tunnel's CONNECTED
+ * until its engine is being stopped, its retained interface is gone or its host is lost, both before
+ * Android was asked and once it answered: AndroidVpnBridge.hostAnswers). Not before,
+ * whatever is shown and whoever holds or left that host: a connection still in its handshake (an
+ * explicit one, a tile's, a restore's attempt: Core establishes OpenVPN's TUN only once connected,
+ * up to 30 s per try), a stop in progress or unconfirmed, a restore that failed for good and keeps it
+ * for Android's permanent VPN, an explicit connection whose engine started it and keeps it with its
+ * error, a plain disconnect that keeps either, a system start waiting on it. The settings then answer
+ * (Android 8 to 11), or nothing (null, unknown: the permanent VPN app on Android 12+), never a false
+ * Android did not know. So they do while what is shown is a system start's own without an established
+ * VPN ([restoreWithoutTunnel]), even with no host left: that start still runs, or what it showed is
+ * still shown once it no longer runs, up to the state that replaces it (AndroidVpnBridge.RestoreView:
+ * its cleanup stops the waiting host before its IDLE). Otherwise nothing is known without a host
+ * (null). Without an established VPN, a lockdown the settings tell is published, as the notification
+ * reads it (AndroidVpnBridge.lockdownBlocksTraffic): the app and the notification then say the same
+ * about the traffic. With one, Android's answers stand. Once a host the bridge stopped is gone, an
+ * IDLE shown while it still ran is published again with what is known without it
+ * (AndroidVpnBridge.republishIdleAfterHostStop).
+ */
+internal fun publishedSystemFlags(host: Pair<Boolean?, Boolean?>, tunnel: Boolean, restoreWithoutTunnel: Boolean,
+    alwaysOnSetting: () -> Boolean?, lockdownSetting: () -> Boolean?): Pair<Boolean?, Boolean?> {
+    val alwaysOn = when {
+        host.first == true -> true
+        restoreWithoutTunnel || !tunnel && host.first == false -> alwaysOnSetting()
+        else -> host.first
+    }
+    val lockdown = when {
+        host.second == true -> true
+        tunnel -> host.second
+        else -> {
+            val setting = lockdownSetting()
+            if (setting == true || restoreWithoutTunnel || host.second == false) setting else host.second
+        }
+    }
+    return alwaysOn to lockdown
+}
+
+internal const val ALWAYS_ON_VPN_APP_KEY = "always_on_vpn_app"
+internal const val ALWAYS_ON_VPN_LOCKDOWN_KEY = "always_on_vpn_lockdown"
+private const val ANDROID_12 = 31
+
 private fun requireCurrentSystemVpnRequest(isCurrent: () -> Boolean) {
     if (!isCurrent()) throw CancellationException("system_vpn_request_replaced")
 }
-
-internal const val SYSTEM_VPN_NETWORK_WAIT_POLL_MS = 250L
-internal const val SYSTEM_VPN_NETWORK_WAIT_TIMEOUT_MS = 30_000L

@@ -16,19 +16,31 @@ extension VpnSplitTunnel on VpnAppController {
   bool get excludedAppsSaving => _excludedAppWritesPending > 0;
 
   /// The connected tunnel started with another list than the one saved: the
-  /// saved one applies from the next connection.
+  /// saved one applies from the next connection. Native code names the list
+  /// it read, uninstalled apps included, though Android excluded only those
+  /// still installed: the apps the launcher no longer offers, which the saved
+  /// list forgets, are left out of the comparison.
   bool get excludedAppsAwaitReconnect {
     final List<String>? applied = tunnelState.excludedApps;
-    return _excludedAppsLoaded &&
-        tunnelState.isConnected &&
-        applied != null &&
-        !setEquals(applied.toSet(), _excludedApps);
+    if (!_excludedAppsLoaded || !tunnelState.isConnected || applied == null) {
+      return false;
+    }
+    final Set<String>? offered = _launcherApps;
+    bool counts(String app) => offered == null || offered.contains(app);
+    return !setEquals(
+      applied.where(counts).toSet(),
+      _excludedApps.where(counts).toSet(),
+    );
   }
 
   /// Android's « Block connections without VPN » is on: Android then cuts the
-  /// network of every excluded app. Known only while this app's VPN is up.
+  /// network of every excluded app. Known only while this app's VPN is up:
+  /// without it, Android 12+ tell a lockdown whichever app the permanent VPN
+  /// is, and another app's never applies this list (its apps keep its VPN).
   bool get excludedAppsBlockedByLockdown =>
-      _excludedApps.isNotEmpty && systemProtection.lockdown == true;
+      _excludedApps.isNotEmpty &&
+      tunnelState.isConnected &&
+      systemProtection.lockdown == true;
 
   Future<void> _initializeExcludedApps() => loadExcludedApps();
 
@@ -93,6 +105,13 @@ extension VpnSplitTunnel on VpnAppController {
       return;
     }
     if (setEquals(next, _excludedApps)) return;
+    await _saveExcludedApps(gateway, next);
+  }
+
+  Future<void> _saveExcludedApps(
+    SplitTunnelGateway gateway,
+    Set<String> next,
+  ) async {
     final int epoch = ++_excludedAppsEpoch;
     _excludedApps = next;
     _excludedAppWritesPending++;
@@ -119,11 +138,38 @@ extension VpnSplitTunnel on VpnAppController {
     await write;
   }
 
-  /// The apps the screen offers: those with an icon in the launcher.
+  /// The apps the screen offers: those with an icon in the launcher. The
+  /// saved list then forgets the apps no longer among them.
   Future<List<InstalledApp>> launchableApps() async {
     final SplitTunnelGateway? gateway = _splitTunnelGateway;
     if (gateway == null) return const <InstalledApp>[];
-    return gateway.launchableApps();
+    final List<InstalledApp> apps = await gateway.launchableApps();
+    unawaited(_forgetUninstalledExcludedApps(gateway, apps));
+    return apps;
+  }
+
+  /// Removes from the saved list the apps that [offered] no longer contains
+  /// (uninstalled, disabled or without a launcher icon): the screen has no
+  /// row for them, Android refuses to exclude an unknown package, and an app
+  /// installed later under the same name must not inherit the choice. An
+  /// empty answer proves nothing.
+  Future<void> _forgetUninstalledExcludedApps(
+    SplitTunnelGateway gateway,
+    List<InstalledApp> offered,
+  ) async {
+    if (offered.isEmpty) return;
+    final Set<String> installed = <String>{
+      for (final InstalledApp app in offered) app.packageName,
+    };
+    if (!setEquals(installed, _launcherApps)) {
+      _launcherApps = installed;
+      if (!_disposed) notifyListeners();
+    }
+    await loadExcludedApps();
+    if (_disposed || !_excludedAppsLoaded) return;
+    final Set<String> next = _excludedApps.where(installed.contains).toSet();
+    if (next.length == _excludedApps.length) return;
+    await _saveExcludedApps(gateway, next);
   }
 
   Future<Uint8List?> appIcon(String packageName, int sizePx) async {

@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s interrotta</string>
     <string name="vpn_tile_setup_required">Apri prima l\'app</string>
     <string name="vpn_tile_working">Operazione VPN in corso…</string>
-    <string name="vpn_notification_reconnecting">Riconnessione in corso… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Riconnessione in corso… · %1$s · traffico bloccato</string>
     <string name="vpn_system_action_required">Azione richiesta nelle impostazioni di Android</string>
+    <string name="vpn_notification_unprotected">%1$s: nessuna connessione · traffico non protetto</string>
     <string name="vpn_tile_reconnecting">Riconnessione in corso… · %1$s</string>
     <string name="vpn_notification_waiting_network">In attesa della rete · %1$s</string>
     <string name="vpn_tile_waiting_network">In attesa della rete · %1$s</string>

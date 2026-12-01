@@ -386,7 +386,7 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'ချိတ်ဆက်မှု ပြတ်တောက်သွားသည်။ VPN သည် ပြန်ချိတ်ရန် ကြိုးစားနေပါသည်။';
+      'ချိတ်ဆက်မှု ပြတ်တောက်သွားသည်။ VPN ပြန်ချိတ်ဆက်သည်အထိ ဒေတာ စီးဆင်းမှုကို ပိတ်ဆို့ထားပါမည်။';
 
   @override
   String get status_connecting => 'ချိတ်ဆက်နေသည်';
@@ -421,6 +421,10 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'အခြား VPN တစ်ခု ဖွင့်ထားသည်။ ၎င်းကို “VPN အမြဲတမ်းဖွင့်ထားရန်” အဖြစ် သတ်မှတ်ထားပါက Android ၏ VPN ဆက်တင်များတွင် ပိတ်ပါ။';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN ချိတ်ဆက်မထားပါ- သင့်ဒေတာ စီးဆင်းမှုကို ကာကွယ်မထားပါ။';
 
   @override
   String get status_idle => 'ချိတ်ဆက်မထားပါ';

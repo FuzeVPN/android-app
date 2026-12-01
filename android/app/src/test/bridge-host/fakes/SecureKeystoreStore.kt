@@ -11,6 +11,7 @@ internal class SecureKeystoreStore(@Suppress("UNUSED_PARAMETER") context: Contex
         if (HarnessControl.readKeyMissing) throw SecureStorageException("secure_storage_read_failed", keyMissing = true)
         synchronized(HarnessControl) { HarnessControl.readFailureOnce.also { HarnessControl.readFailureOnce = null } }
             ?.let { throw SecureStorageException(it) }
+        if (SecureStorageSlot(scope, key) in HarnessControl.corruptSlots) throw SecureStorageException("secure_storage_corrupt")
         val resume = SecureStorageKeyPolicy.systemVpnResume()
         if (scope == resume.scope && key == resume.key) {
             HarnessControl.resumeReadGate?.let { gate -> HarnessControl.resumeReadGate = null; gate.hold() }
@@ -19,18 +20,31 @@ internal class SecureKeystoreStore(@Suppress("UNUSED_PARAMETER") context: Contex
         if (scope == tileProfile.scope && key == tileProfile.key) {
             HarnessControl.tileProfileReadGate?.let { gate -> HarnessControl.tileProfileReadGate = null; gate.hold() }
         }
-        return synchronized(VALUES) { VALUES[scope to key] }
+        val value = synchronized(VALUES) { VALUES[scope to key] }
+        HarnessControl.slotReadGate?.takeIf { it.first == SecureStorageSlot(scope, key) }
+            ?.let { (_, gate) -> HarnessControl.slotReadGate = null; gate.hold() }
+        return value
     }
     fun write(scope: String, key: String, value: String) {
         HarnessControl.writeFailure?.let { throw SecureStorageException(it) }
         synchronized(VALUES) { VALUES[scope to key] = value }
+        HarnessControl.corruptSlots -= SecureStorageSlot(scope, key)
     }
-    fun delete(scope: String, key: String) { synchronized(VALUES) { VALUES.remove(scope to key) } }
-    fun updateSlotsAtomically(values: Map<SecureStorageSlot, String>, deletedSlots: Set<SecureStorageSlot> = emptySet()) =
+    fun delete(scope: String, key: String) {
+        synchronized(VALUES) { VALUES.remove(scope to key) }
+        HarnessControl.corruptSlots -= SecureStorageSlot(scope, key)
+    }
+    fun deleteByKeyPrefix(scope: String, keyPrefix: String) {
+        synchronized(VALUES) { VALUES.keys.removeAll { (s, k) -> s == scope && k.startsWith(keyPrefix) } }
+        HarnessControl.corruptSlots.removeIf { it.scope == scope && it.key.startsWith(keyPrefix) }
+    }
+    fun updateSlotsAtomically(values: Map<SecureStorageSlot, String>, deletedSlots: Set<SecureStorageSlot> = emptySet()) {
         synchronized(VALUES) {
             values.forEach { (slot, value) -> VALUES[slot.scope to slot.key] = value }
             deletedSlots.forEach { VALUES.remove(it.scope to it.key) }
         }
+        HarnessControl.corruptSlots.removeAll(values.keys + deletedSlots)
+    }
     fun clearSessionMaterial(disableGuestAutoResume: Boolean = false) {
         HarnessControl.purges += disableGuestAutoResume
         synchronized(VALUES) {

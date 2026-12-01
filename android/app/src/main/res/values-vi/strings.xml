@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s bị gián đoạn</string>
     <string name="vpn_tile_setup_required">Mở ứng dụng trước</string>
     <string name="vpn_tile_working">Đang xử lý VPN…</string>
-    <string name="vpn_notification_reconnecting">Đang kết nối lại… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Đang kết nối lại… · %1$s · đã chặn lưu lượng</string>
     <string name="vpn_system_action_required">Cần thao tác trong cài đặt Android</string>
+    <string name="vpn_notification_unprotected">%1$s chưa kết nối · lưu lượng không được bảo vệ</string>
     <string name="vpn_tile_reconnecting">Đang kết nối lại… · %1$s</string>
     <string name="vpn_notification_waiting_network">Đang chờ mạng · %1$s</string>
     <string name="vpn_tile_waiting_network">Đang chờ mạng · %1$s</string>

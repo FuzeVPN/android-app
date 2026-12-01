@@ -35,9 +35,18 @@ internal object SharedVpnHost {
     fun systemFlags(): Pair<Boolean?, Boolean?> = false to false
     fun settingsIntent(): Any = Any()
     fun start(context: Any) {}
+    // The process-restart branch (waiting for a network, releasing a dead process's host) only.
+    fun awaitRunning(timeoutMillis: Long): Boolean = true
+    fun stopIfNotPermanent() {}
+    fun releaseOrphanedHost(context: Any): Boolean = false
+    // Android's own starts a host received: none here, so a stop of the app's never starts one again.
+    fun systemStartCount(): Long = 0
 }
 // The process-restart branch of the extracted restore reads these; the boot path never does.
-internal object Log { fun i(tag: String, message: String): Int = 0 }
+internal object Log {
+    fun i(tag: String, message: String): Int = 0
+    fun w(tag: String, message: String): Int = 0
+}
 internal object NetworkCapabilities { const val TRANSPORT_VPN = 4 }
 internal object ConnectivityManager { const val TYPE_VPN = 17 }
 internal class CapabilitiesFixture { fun hasTransport(transport: Int): Boolean = false }
@@ -53,7 +62,7 @@ internal object Settings {
 }
 internal object WireGuardForegroundNotifier {
     fun startProtocol(context: Any, protocol: VpnProtocol?, status: VpnStatus,
-        requiresAction: Boolean = false, isReconnecting: Boolean = false) {}
+        requiresAction: Boolean = false, isReconnecting: Boolean = false, isWaitingForNetwork: Boolean = false) {}
 }
 internal object NativeConnectionTiming {
     fun <T> span(timing: Any?, stage: String, block: () -> T): T = block()
@@ -63,6 +72,8 @@ internal data class WireGuardRequest(val accountId: String = "synthetic-account"
 internal data class QuickTileProfile(val protocol: VpnProtocol, val wireGuardRequest: WireGuardRequest? = WireGuardRequest())
 internal data class ResumeFixture(val profile: QuickTileProfile,
     val isResumable: Boolean = true, val errorCode: String? = null, val recoveryConsumed: Boolean = false)
+// The record the extracted process-restart checks return.
+internal typealias SystemVpnResumeRecord = ResumeFixture
 /** Durable record: READY, RESERVED by a system start, BLOCKED, or a tombstone. */
 internal class RegistryFixture(var profile: QuickTileProfile) {
     @Volatile var missing = false
@@ -178,10 +189,27 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
     val beforeLock = AtomicReference<(() -> Unit)?>(null)
     private val transition = Mutex()
     private val connectivity = ConnectivityFixture()
+    // No network callback here: a wait for a network only looks once, then waits for a report.
+    private val physicalNetworkSignal = PhysicalNetworkSignal<Any>()
     private var processRestartUnreserved = false
+    // Written only, by the extracted process-restart wait.
+    private var processRestartWaiting = false
+    // Read when Android's own start supersedes that wait, which the boot path never does here.
+    private var processRestartShown: VpnState? = null
+    private var resumeArmedInStorage = false
+    // The extracted host stops of the process-restart branch defer Android's own start meanwhile.
+    private var hostReleaseInProgress = false
+    private var deferredSystemStart = false
+    // Read again by the extracted cleanup of a process restart's wait; nothing to read here.
+    private fun systemProtectionSnapshot(refresh: Boolean = false): Map<String, Any?> = emptyMap()
     private fun syncProcessRestart() {}
     // The extracted tile click holds the process-restart arming until its work ends.
     private fun holdProcessRestart(): () -> Unit = {}
+    // Read by the extracted tile click only when the tile service asks it to stop a system start's
+    // state without a tunnel (stopRestore), which no click of this suite does.
+    private fun userStopEndsSystemRestore(): Boolean = false
+    // The permanent VPN as the extracted tile click reads it: Android's answer alone, no OpenVPN recovery here.
+    private fun userStopPermanentVpn(): Boolean? = SharedVpnHost.systemFlags().first
     private fun vpnDisclosureAccepted(): Boolean = true
     fun holdsSystemStartLock(): Boolean = Thread.holdsLock(systemStartLock)
     fun systemJob(): Job? = synchronized(systemStartLock) { systemStartJob }
@@ -200,6 +228,11 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
         return result
     }
     private fun cancelRecovery() {}
+    // The notification's wording only: no tunnel and no lockdown in this fixture.
+    private fun trafficUnprotected(): Boolean = true
+    private fun trafficUnprotectedAfter(code: String?): Boolean = true
+    // No OpenVPN renewal here, so no Retry-After to wait for: the usual backoff.
+    private fun renewalRetryAfterMillis(profile: QuickTileProfile, code: String): Long? = null
     private fun ensureVpnAuthorized(publishFailure: Boolean = true) {}
     private fun localSession(profile: QuickTileProfile): String = "synthetic-session"
     /** Runs inside the admission of connectWireGuard, in the caller's mutex hold. */
@@ -216,7 +249,8 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
         identityHook(call)
         return "synthetic-identity"
     }
-    private fun emitState(value: VpnStatus, protocol: VpnProtocol?, code: String?) {
+    // [restore]: the extracted restore marks its own states without a tunnel; nothing here reads it.
+    private fun emitState(value: VpnStatus, protocol: VpnProtocol?, code: String?, restore: Boolean = false) {
         observeEffect("state")
         synchronized(stateLock) { currentState = VpnState(value, protocol, code) }
         publicationSequence.incrementAndGet()
@@ -251,9 +285,10 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
         if (restoring) systemRestoreInstance = tunnelInstanceEpoch.get()
         activeProtocol = protocol
         (if (restoring) restoreFailure else explicitFailure)?.let { code ->
-            // A confirmed engine stop clears the marker before ERROR (connectWireGuard).
+            // A confirmed engine stop clears the marker before ERROR (connectWireGuard); a restore
+            // attempt without answer publishes none: its restore shows itself again.
             activeProtocol = null
-            emitState(VpnStatus.ERROR, protocol, code)
+            if (!restoring || !startFailureIsTransient(code)) emitState(VpnStatus.ERROR, protocol, code)
             throw VpnNativeException(code)
         }
         connections.incrementAndGet()
@@ -274,6 +309,10 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
         invalidateSystemResume()
         disconnectLocked(userInitiated)
     }
+    // The extracted restore's cleanup shows IDLE without an engine as disconnectLocked does, in one
+    // step with Android's own start; no host of the app is stopped here, so nothing is published again.
+    private fun showIdleWithoutTunnelLocked() { emitState(VpnStatus.IDLE, null, null) }
+    private fun republishIdleAfterHostStop() {}
     private fun disconnectLocked(userInitiated: Boolean): Boolean {
         if (userInitiated) { stopCalls.incrementAndGet(); stopped.countDown() }
         val protocol = activeProtocol
@@ -299,17 +338,19 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
             try { connectWireGuard(WireGuardRequest(), ticket, requestEpoch) }
             catch (error: Exception) {
                 if (sessionLifecycle.isCurrent(ticket) && tunnelRequestEpoch.get() == requestEpoch) {
-                    emitState(VpnStatus.ERROR, activeProtocol ?: VpnProtocol.WIREGUARD, messageCode(error, "system_vpn_resume_failed"))
+                    emitState(VpnStatus.ERROR, activeProtocol ?: VpnProtocol.WIREGUARD, messageCode(error, "native_operation_failed"))
                 }
                 explicitFailed.countDown()
             }
         }
     }
-    /** prepareTunnelRequest: cancels a system start and invalidates, without publishing. */
+    /** prepareTunnelRequest: cancels a system start and, without a live tunnel, invalidates; publishes nothing. */
     fun receivePrepare() {
         cancelSystemStart()
         val requestEpoch = tunnelRequestEpoch.get()
-        operationScope.launch { withTunnelOperation { checkRequest(requestEpoch); invalidateSystemResume() } }
+        operationScope.launch {
+            withTunnelOperation { checkRequest(requestEpoch); if (activeProtocol == null) invalidateSystemResume() }
+        }
     }
     fun clickTile() = toggleFromQuickTile {
         observeEffect("callback")
@@ -330,6 +371,7 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
         const val ANOTHER_VPN_ACTIVE = "another VPN is active"
         const val NOT_PERMANENT_VPN = "the permanent VPN is no longer this app"
         const val ALWAYS_ON_VPN_APP_SETTING = "always_on_vpn_app"
+        const val HOST_RUNNING_WAIT_MS = 5_000L
     }
 }
 
@@ -685,10 +727,12 @@ class SystemVpnCommandEpochTest {
     }
 
     // H-E22-N01-02: an older tile click runs once the newer admitted system
-    // start no longer owns or attempts the engine.
+    // start no longer owns or attempts the engine. A definitive failure ends the
+    // restore; a transient one (no answer) is tried again, until a command such as
+    // the tile's connection supersedes it (olderTileQueuedBehindTheFailingRestoreStillConnects).
     @Test fun olderTileConnectsAfterTheNewerSystemResumeFailed() = fixture { bridge ->
         bridge.failOldRead = false
-        bridge.restoreFailure = "wireguard_handshake_timeout"
+        bridge.restoreFailure = "wireguard_start_failed"
         bridge.clickTile()
         requireSignal(bridge.oldReadEntered)
         bridge.onSystemVpnStart()
@@ -703,7 +747,7 @@ class SystemVpnCommandEpochTest {
     }
 
     @Test fun olderTileFailureIsReportedAfterTheNewerSystemResumeFailed() = fixture { bridge ->
-        bridge.restoreFailure = "wireguard_handshake_timeout"
+        bridge.restoreFailure = "wireguard_start_failed"
         bridge.clickTile()
         requireSignal(bridge.oldReadEntered)
         bridge.onSystemVpnStart()
@@ -712,6 +756,35 @@ class SystemVpnCommandEpochTest {
         requireSignal(bridge.tileCompleted)
         assertEquals("secure_storage_read_failed", bridge.callbackFailure)
         assertTrue(quickTileFailureOpensApplication(bridge.callbackFailure))
+    }
+
+    // Retained TUN (26/11/2026): a restore that found no answer blocked its record. It keeps the
+    // reservation, shows the restore again (no error for that attempt) and waits to try once more;
+    // an explicit stop still ends it.
+    @Test fun transientRestoreFailureKeepsTheReservationUntilAnExplicitStop() = fixture { bridge ->
+        bridge.blockFirstIdentity = false
+        bridge.restoreFailure = "wireguard_handshake_timeout"
+        bridge.onSystemVpnStart()
+        val system = bridge.systemJob()
+        val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+        while (synchronized(bridge.published) { bridge.published.toList() }.let {
+                it.lastOrNull() != "CONNECTING/WIREGUARD/system_vpn_restoring" ||
+                    it.count { state -> state == "CONNECTING/WIREGUARD/system_vpn_restoring" } < 2
+            }) {
+            check(System.nanoTime() < deadline) { "restore not shown again: ${bridge.published}" }
+            Thread.sleep(10)
+        }
+        assertFalse(bridge.published.toString(), synchronized(bridge.published) { bridge.published.any { it.startsWith("ERROR/") } })
+        assertTrue(system?.isActive == true)
+        assertTrue(bridge.resumeRegistry.reserved)
+        assertTrue(bridge.resumeRegistry.blocks.isEmpty())
+        bridge.receiveExplicitStop()
+        requireSignal(bridge.stopped)
+        runBlocking { withTimeout(5_000) { system?.join() } }
+        Thread.sleep(100)
+        assertEquals(VpnStatus.IDLE, bridge.status)
+        assertTrue(bridge.resumeRegistry.blocks.isEmpty())
+        assertEquals(0, bridge.connections.get())
     }
 
     @Test fun olderTileQueuedBehindTheFailingRestoreStillConnects() = fixture { bridge ->
@@ -733,7 +806,8 @@ class SystemVpnCommandEpochTest {
         bridge.beforeLock.set { tileQueued.countDown() }
         bridge.releaseOldRead.countDown()
         requireSignal(bridge.tileCompleted)
-        runBlocking { withTimeout(5_000) { system?.join() } }
+        // The tile's admission ends the restore, which a transient failure left pausing 5 s.
+        runBlocking { withTimeout(3_000) { system?.join() } }
         assertEquals(VpnStatus.CONNECTED, bridge.status)
         assertEquals(0, bridge.autoStops.get())
         assertTrue(bridge.resumeRegistry.blocks.isEmpty())

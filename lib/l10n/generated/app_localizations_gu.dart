@@ -383,7 +383,7 @@ class AppLocalizationsGu extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'કનેક્શન ખોરવાયું. VPN ફરીથી કનેક્ટ કરવાનો પ્રયાસ કરી રહ્યું છે.';
+      'કનેક્શન ખોરવાયું. VPN ફરીથી કનેક્ટ ન થાય ત્યાં સુધી ટ્રાફિક બ્લૉક રહેશે.';
 
   @override
   String get status_connecting => 'કનેક્ટ થઈ રહ્યું છે';
@@ -418,6 +418,10 @@ class AppLocalizationsGu extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'બીજું VPN સક્રિય છે. જો તે “હંમેશા ચાલુ VPN” તરીકે સેટ હોય, તો Android ની VPN સેટિંગ્સમાં તેને બંધ કરો.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN કનેક્ટ થયેલું નથી: તમારો ટ્રાફિક સુરક્ષિત નથી.';
 
   @override
   String get status_idle => 'ડિસ્કનેક્ટેડ';

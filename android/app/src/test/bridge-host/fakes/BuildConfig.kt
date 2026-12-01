@@ -21,5 +21,13 @@ object R {
         const val vpn_tile_setup_required = 9
         const val vpn_tile_interrupted = 10
         const val vpn_tile_ready = 11
+        const val vpn_notification_connected = 12
+        const val vpn_notification_connecting = 13
+        const val vpn_notification_disconnecting = 14
+        const val vpn_notification_interrupted = 15
+        const val vpn_notification_reconnecting = 16
+        const val vpn_system_action_required = 17
+        const val vpn_notification_unprotected = 18
+        const val vpn_notification_waiting_network = 19
     }
 }

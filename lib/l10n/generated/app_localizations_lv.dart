@@ -386,7 +386,7 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Savienojums pārtraukts. VPN mēģina atkārtoti savienoties.';
+      'Savienojums pārtraukts. Datplūsma paliek bloķēta, līdz VPN atkal savienosies.';
 
   @override
   String get status_connecting => 'Notiek savienošana';
@@ -421,6 +421,10 @@ class AppLocalizationsLv extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Ir aktīvs cits VPN. Ja tas ir iestatīts kā „Vienmēr ieslēgts VPN“, izslēdziet to Android VPN iestatījumos.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN nav savienots: jūsu datplūsma nav aizsargāta.';
 
   @override
   String get status_idle => 'Atvienots';

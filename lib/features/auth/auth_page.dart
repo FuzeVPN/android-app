@@ -636,6 +636,13 @@ class _LoginFormState extends State<_LoginForm> {
             controller: _password,
             enabled: !widget.busy,
             obscureText: _obscurePassword,
+            // Shown or not, the keyboard neither corrects nor learns it.
+            autocorrect: false,
+            enableSuggestions: false,
+            enableIMEPersonalizedLearning: false,
+            keyboardType: _obscurePassword
+                ? null
+                : TextInputType.visiblePassword,
             autofillHints: const <String>[AutofillHints.password],
             textInputAction: TextInputAction.done,
             onFieldSubmitted: (_) => _submit(),
@@ -880,6 +887,11 @@ class _RegistrationFormState extends State<_RegistrationForm> {
           controller: _password,
           enabled: !widget.busy,
           obscureText: _obscurePassword,
+          // Shown or not, the keyboard neither corrects nor learns it.
+          autocorrect: false,
+          enableSuggestions: false,
+          enableIMEPersonalizedLearning: false,
+          keyboardType: _obscurePassword ? null : TextInputType.visiblePassword,
           autofillHints: const <String>[AutofillHints.newPassword],
           textInputAction: TextInputAction.done,
           onFieldSubmitted: (_) => _next(),

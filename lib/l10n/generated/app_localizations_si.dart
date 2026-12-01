@@ -384,7 +384,7 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'සම්බන්ධතාව බිඳ වැටුණි. VPN නැවත සම්බන්ධ වීමට උත්සාහ කරමින් සිටී.';
+      'සම්බන්ධතාව බිඳ වැටුණි. VPN නැවත සම්බන්ධ වන තුරු ට්‍රැෆික් අවහිර කර තබයි.';
 
   @override
   String get status_connecting => 'සම්බන්ධ වෙමින්';
@@ -418,6 +418,10 @@ class AppLocalizationsSi extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'වෙනත් VPN එකක් සක්‍රියයි. එය “සැමවිට-සක්‍රිය VPN” ලෙස සකසා ඇත්නම්, Android හි VPN සැකසුම්වල එය අක්‍රිය කරන්න.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN සම්බන්ධ වී නැත: ඔබේ ට්‍රැෆික් ආරක්ෂිත නැත.';
 
   @override
   String get status_idle => 'විසන්ධි වී ඇත';

@@ -24,11 +24,13 @@ class _SplitTunnelTunnel extends _FakeTunnel implements SplitTunnelGateway {
     saved = packageNames;
   }
 
-  @override
-  Future<List<InstalledApp>> launchableApps() async => const <InstalledApp>[
+  List<InstalledApp> apps = const <InstalledApp>[
     InstalledApp(packageName: _bank, label: 'Bank'),
     InstalledApp(packageName: _game, label: 'Game'),
   ];
+
+  @override
+  Future<List<InstalledApp>> launchableApps() async => apps;
 
   @override
   Future<Uint8List?> appIcon(String packageName, int sizePx) async => null;
@@ -189,9 +191,126 @@ void splitTunnelControllerTests() {
         protection: const SystemVpnProtection(alwaysOn: true, lockdown: false),
       );
       expect(h.controller.excludedAppsBlockedByLockdown, isFalse);
-      // Unknown (no tunnel of this app): never presented as on.
+      // Unknown: never presented as on.
       _connectedWith(h, const <String>[]);
       expect(h.controller.excludedAppsBlockedByLockdown, isFalse);
+    });
+
+    // Third review of D1 and D2 (27/11): without a tunnel of this app,
+    // Android 12+ tell the lockdown whichever app the permanent VPN is. Another
+    // app's (its VPN up, FuzeVPN idle) never applies this list: the checked
+    // apps keep that VPN, and the conditional note stays.
+    test('a lockdown known without a tunnel of this app is never presented as '
+        'cutting the excluded apps', () async {
+      final (h, _) = await _splitTunnelHarness(saved: {_bank});
+      addTearDown(h.close);
+      const SystemVpnProtection anotherAppsLockdown = SystemVpnProtection(
+        lockdown: true,
+      );
+      for (final VpnRuntimeState state in <VpnRuntimeState>[
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.idle,
+          systemProtection: anotherAppsLockdown,
+        ),
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.error,
+          messageCode: 'vpn_permission_other_vpn',
+          systemProtection: anotherAppsLockdown,
+        ),
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.connecting,
+          protocol: VpnProtocol.wireGuard,
+          messageCode: 'system_vpn_restoring',
+          systemProtection: anotherAppsLockdown,
+        ),
+      ]) {
+        h.controller.tunnelState = state;
+        expect(
+          h.controller.excludedAppsBlockedByLockdown,
+          isFalse,
+          reason: '${state.phase}',
+        );
+      }
+      // This app's tunnel up: Android's answer is its own.
+      _connectedWith(h, const <String>[_bank], protection: anotherAppsLockdown);
+      expect(h.controller.excludedAppsBlockedByLockdown, isTrue);
+    });
+
+    test('reading the launcher apps forgets the saved apps no longer '
+        'installed', () async {
+      const String gone = 'org.example.gone';
+      final (h, tunnel) = await _splitTunnelHarness(saved: {_bank, gone});
+      addTearDown(h.close);
+      expect(h.controller.excludedApps, {_bank, gone});
+      expect(await h.controller.launchableApps(), hasLength(2));
+      await pumpEventQueue();
+      expect(tunnel.writes, <Set<String>>[
+        {_bank},
+      ]);
+      expect(tunnel.saved, {_bank});
+      expect(h.controller.excludedApps, {_bank});
+      expect(h.controller.excludedAppsSaveFailed, isFalse);
+      // Nothing left to forget: nothing is written.
+      await h.controller.launchableApps();
+      await pumpEventQueue();
+      expect(tunnel.writes, hasLength(1));
+    });
+
+    test('an uninstalled app in the tunnel\'s list awaits no reconnection, '
+        'saved or forgotten', () async {
+      const String gone = 'org.example.gone';
+      final (h, tunnel) = await _splitTunnelHarness(saved: {_bank, gone});
+      addTearDown(h.close);
+      // Native code names the list it read, the uninstalled app included.
+      _connectedWith(h, const <String>[_bank, gone]);
+      expect(h.controller.excludedAppsAwaitReconnect, isFalse);
+      // The forgetting fails first, then succeeds.
+      tunnel.writeFailure = const NativeVpnException(
+        'secure_storage_write_failed',
+      );
+      await h.controller.launchableApps();
+      await pumpEventQueue();
+      expect(h.controller.excludedApps, {_bank, gone});
+      expect(h.controller.excludedAppsAwaitReconnect, isFalse);
+      tunnel.writeFailure = null;
+      await h.controller.launchableApps();
+      await pumpEventQueue();
+      expect(tunnel.saved, {_bank});
+      expect(h.controller.excludedAppsAwaitReconnect, isFalse);
+      expect(h.controller.canReconnectToApplyExcludedApps, isFalse);
+      // A change for an app still installed awaits the next connection.
+      await h.controller.setAppExcluded(_bank, false);
+      expect(h.controller.excludedAppsAwaitReconnect, isTrue);
+      await h.controller.setAppExcluded(_bank, true);
+      expect(h.controller.excludedAppsAwaitReconnect, isFalse);
+      await h.controller.setAppExcluded(_game, true);
+      expect(h.controller.excludedAppsAwaitReconnect, isTrue);
+    });
+
+    test('an empty launcher answer forgets nothing', () async {
+      final (h, tunnel) = await _splitTunnelHarness(saved: {_bank});
+      addTearDown(h.close);
+      tunnel.apps = const <InstalledApp>[];
+      expect(await h.controller.launchableApps(), isEmpty);
+      await pumpEventQueue();
+      expect(tunnel.writes, isEmpty);
+      expect(h.controller.excludedApps, {_bank});
+    });
+
+    test('a list read after the launcher apps is cleaned too', () async {
+      const String gone = 'org.example.gone';
+      final _SplitTunnelTunnel tunnel = _SplitTunnelTunnel()
+        ..saved = {_game, gone}
+        ..readFailure = const NativeVpnException('secure_storage_read_failed');
+      final _SignedInHarness h = await _signedInHarness(withTunnel: tunnel);
+      addTearDown(h.close);
+      expect(h.controller.excludedAppsLoaded, isFalse);
+      tunnel.readFailure = null;
+      expect(await h.controller.launchableApps(), hasLength(2));
+      await pumpEventQueue();
+      expect(h.controller.excludedAppsLoaded, isTrue);
+      expect(tunnel.saved, {_game});
+      expect(h.controller.excludedApps, {_game});
     });
 
     test('a platform without split tunneling offers nothing', () async {

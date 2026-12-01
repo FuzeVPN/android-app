@@ -63,10 +63,11 @@ $production = @('AndroidVpnBridge.kt', 'VpnQuickTileService.kt', 'QuickTileSnaps
     'openvpn/OpenVpnRevocation.kt', 'openvpn/OpenVpnSessionEvents.kt', 'SplitTunnel.kt')
 # Optional production units: compiled when the checked source defines them.
 $optional = @('SystemStartAuthority.kt')
-# The renewal transport doubles read their answers through these units. A checked source older than
-# the automatic renewal (or than renewable sessions) has none: the repository's own is compiled so the
-# doubles still build. SessionRenewal.kt is also the bridge's own session owner when present.
-$doubleContracts = @('openvpn/OpenVpnRenewalContract.kt', 'SessionRenewal.kt')
+# The renewal transport doubles read their answers through these units, and the notification double
+# its words through VpnNotificationText.kt. A checked source older than the automatic renewal (or than
+# renewable sessions, or than those words) has none: the repository's own is compiled so the doubles
+# still build. SessionRenewal.kt is also the bridge's own session owner when present.
+$doubleContracts = @('openvpn/OpenVpnRenewalContract.kt', 'SessionRenewal.kt', 'VpnNotificationText.kt')
 $sources = @()
 foreach ($file in $production) {
     $path = Join-Path $SourceRoot $file

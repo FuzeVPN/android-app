@@ -60,7 +60,8 @@ endif()
 
 # The selected path must be upstream XKey: EC maps to ECDSA, and OpenSSL's
 # provider tells the callback whether it supplies a digest (Sign) or a message
-# plus hash name (DigestSign). No application cryptographic patch is accepted.
+# plus hash name (DigestSign). No FuzeVPN-authored cryptographic patch is
+# accepted; the Core carries only the recorded upstream series (patches/openvpn3).
 file(READ "${FUZEVPN_OPENVPN3_CORE_DIR}/openvpn/openssl/pki/xkey.hpp"
      FUZEVPN_XKEY_SOURCE)
 string(FIND "${FUZEVPN_XKEY_SOURCE}" "algstr = \"ECDSA\""
@@ -80,6 +81,23 @@ string(FIND "${FUZEVPN_UNUSED_MBEDTLS_SOURCE}"
 if(NOT FUZEVPN_REMOVED_CANDIDATE_OFFSET EQUAL -1)
   message(FATAL_ERROR
     "The removed mbedTLS P-256 candidate patch is still present in Core.")
+endif()
+# CVE-2026-106017: the profile's remote-cert-tls is the only check of the
+# server's key usage and extended key usage. It needs the upstream backport
+# (patches/openvpn3): load() parses all three directives through
+# KUParse::remote_cert(), which keeps remote-cert-tls.
+file(READ "${FUZEVPN_OPENVPN3_CORE_DIR}/openvpn/openssl/ssl/sslctx.hpp"
+     FUZEVPN_OPENSSL_SSLCTX_SOURCE)
+string(FIND "${FUZEVPN_OPENSSL_SSLCTX_SOURCE}"
+       "KUParse::remote_cert(opt, relay_prefix, ku, eku);"
+       FUZEVPN_REMOTE_CERT_OFFSET)
+string(FIND "${FUZEVPN_OPENSSL_SSLCTX_SOURCE}"
+       "KUParse::remote_cert_eku(opt, relay_prefix, eku);"
+       FUZEVPN_DISCARDING_PARSER_OFFSET)
+if(FUZEVPN_REMOTE_CERT_OFFSET EQUAL -1 OR
+   NOT FUZEVPN_DISCARDING_PARSER_OFFSET EQUAL -1)
+  message(FATAL_ERROR
+    "OpenVPN 3 Core lacks the remote-cert-tls backport (CVE-2026-106017).")
 endif()
 
 # ovpncli.cpp is included by openvpn_core_adapter.cpp so the Android

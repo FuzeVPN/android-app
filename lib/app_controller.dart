@@ -203,6 +203,8 @@ class VpnAppController extends ChangeNotifier {
   Future<void>? _excludedAppsRead;
   int _excludedAppsEpoch = 0;
   int _excludedAppWritesPending = 0;
+  // The packages of the launcher's last answer; null until read.
+  Set<String>? _launcherApps;
   bool _excludedAppsLoaded = false;
   bool excludedAppsLoadFailed = false;
   bool excludedAppsSaveFailed = false;
@@ -334,7 +336,9 @@ class VpnAppController extends ChangeNotifier {
       Expando<_SessionIdentity>('sessionIdentity');
   // Requests to native code about the access, answered and adopted in order.
   Future<void> _renewals = Future<void>.value();
-  // A native logout still reading the refresh token (_clearNativeSession).
+  // The renewal asked after a 401, which other 401s to that access join.
+  _UnauthorizedRenewal? _unauthorizedRenewal;
+  // A native logout not yet written down (_clearNativeSession waits for it).
   Future<void>? _pendingNativeLogout;
   static const Duration _accessRenewalMargin = Duration(minutes: 5);
   static const Duration _renewalWaitLimit = Duration(seconds: 25);
@@ -1018,6 +1022,20 @@ class VpnAppController extends ChangeNotifier {
       a.messageCode == b.messageCode &&
       (a.protocol == null || b.protocol == null || a.protocol == b.protocol);
 
+  // An error the controller records for its own failed step leaves no tunnel
+  // only when the state it replaces had none: nothing ran, or an error had
+  // left none. A tunnel connected, starting or stopping (a failure before
+  // its stop, a stop refused or unconfirmed) may still run.
+  static bool _leavesNoTunnel(VpnRuntimeState replaced) =>
+      replaced.phase == VpnRuntimePhase.idle ||
+      (replaced.phase == VpnRuntimePhase.error && replaced.noTunnelLeft);
+
+  // An error the controller records for its own failed step keeps the VPN
+  // host native code said it kept without a tunnel: the step stopped nothing
+  // (its own error, or native code's, published just before with that host).
+  static bool _keepsHostWithoutTunnel(VpnRuntimeState replaced) =>
+      replaced.phase == VpnRuntimePhase.error && replaced.hostWithoutTunnel;
+
   bool get isLocationMigrationPending =>
       locationMigration?.status.isPending ?? false;
   bool get isLocationMigrationLocked =>
@@ -1026,6 +1044,18 @@ class VpnAppController extends ChangeNotifier {
       locationMigration?.status == LocationMigrationStatus.blocked;
   bool get supportsSystemProtectionSettings =>
       _tunnel is VpnSystemProtectionGateway;
+
+  /// An error native code published while one of its VPN hosts runs without
+  /// a tunnel of this app ([VpnRuntimeState.hostWithoutTunnel]): « Se
+  /// déconnecter » is offered beside « Se connecter » (home), on the account
+  /// restoration page and on the welcome page without an account, and native
+  /// code decides that stop (requestUserDisconnect): in the app on Android
+  /// 10+, in Android's VPN settings on Android 8 and 9. Never for an error
+  /// that left no host of this app.
+  bool get canStopHostWithoutTunnel =>
+      supportsSystemProtectionSettings &&
+      tunnelState.phase == VpnRuntimePhase.error &&
+      tunnelState.hostWithoutTunnel;
   SystemVpnProtection get systemProtection => tunnelState.systemProtection;
 
   Location? get activeDeviceLocation => currentDevice?.location;
@@ -1978,9 +2008,14 @@ class VpnAppController extends ChangeNotifier {
         networkAttempt.check();
         migrationContext?.check();
         notice = _controllerFailureNotice(failure);
+        // The last known protection (lockdown) decides what the error says,
+        // and so does the tunnel it replaces: one not yet stopped still runs.
         tunnelState = VpnRuntimeState(
           phase: VpnRuntimePhase.error,
           messageCode: failure.code,
+          systemProtection: tunnelState.systemProtection,
+          noTunnelLeft: _leavesNoTunnel(tunnelState),
+          hostWithoutTunnel: _keepsHostWithoutTunnel(tunnelState),
         );
       } on NativeVpnException catch (error) {
         operation.check();
@@ -1990,6 +2025,9 @@ class VpnAppController extends ChangeNotifier {
         tunnelState = VpnRuntimeState(
           phase: VpnRuntimePhase.error,
           messageCode: error.code,
+          systemProtection: tunnelState.systemProtection,
+          noTunnelLeft: _leavesNoTunnel(tunnelState),
+          hostWithoutTunnel: _keepsHostWithoutTunnel(tunnelState),
         );
       } catch (_) {
         operation.check();
@@ -1999,9 +2037,12 @@ class VpnAppController extends ChangeNotifier {
           'tunnel_start_unexpected',
           diagnosticCode: 'APP-CONNECT · tunnel_start_unexpected',
         );
-        tunnelState = const VpnRuntimeState(
+        tunnelState = VpnRuntimeState(
           phase: VpnRuntimePhase.error,
           messageCode: 'tunnel_start_failed',
+          systemProtection: tunnelState.systemProtection,
+          noTunnelLeft: _leavesNoTunnel(tunnelState),
+          hostWithoutTunnel: _keepsHostWithoutTunnel(tunnelState),
         );
       } finally {
         if (operation.isCurrent && identical(owner, _connectionOwner)) {
@@ -2083,10 +2124,13 @@ class VpnAppController extends ChangeNotifier {
           );
         } on NativeVpnException catch (error) {
           operation.check();
+          // A stop refused before it began (a newer command, a failed resume
+          // write) leaves the tunnel running: only a reported stop ends it.
           tunnelState = VpnRuntimeState(
             phase: VpnRuntimePhase.error,
             protocol: stoppingProtocol,
             messageCode: error.code,
+            noTunnelLeft: _leavesNoTunnel(tunnelState),
           );
           notice = _nativeNotice(error.code, protocol: stoppingProtocol);
         } catch (_) {
@@ -2135,21 +2179,83 @@ class VpnAppController extends ChangeNotifier {
   /// always-on/lockdown setting. Internal disconnects (server changes,
   /// cleanup, logout) intentionally continue to call [disconnect] directly.
   Future<void> requestUserDisconnect() async {
+    // Read before the cancellation below releases this controller's own
+    // connection work (see idleShown).
+    final bool ownAttempt = canCancelConnectionAttempt;
     // Revoke automatic restart before even waiting for Android's settings read.
     _cancelLocationChange();
+    // A stop already under way: its button is disabled from the next frame
+    // on, and a tap on the frame still on screen adds nothing to it. Once a
+    // stop began, native code no longer holds the VPN established and
+    // publishes its permanent VPN as unknown (Android 12+): read here, that
+    // second tap opened Android's settings while the first stop was ending.
+    if (isDisconnecting || tunnelState.phase == VpnRuntimePhase.disconnecting) {
+      return;
+    }
     final SessionOperation operation = _sessionOperation;
     // Only the stop of a connected tunnel may lead to a review request.
     final bool wasConnected = tunnelState.phase == VpnRuntimePhase.connected;
+    // A system restore still waiting has no tunnel the settings could stop,
+    // and Android tells nothing true of the permanent VPN before a VPN is
+    // established: the app ends that restore itself, so nothing is restored
+    // after the user stopped it (native code decides the same).
+    final bool systemRestoreWaiting =
+        tunnelState.isReconnecting &&
+        tunnelState.messageCode == 'system_vpn_restoring';
+    // Nor has an error native code published once no tunnel of this app was
+    // left: a restore that failed for good keeps its service for Android's
+    // permanent VPN, which then reads as unknown. Native code decides that
+    // stop: it ends a restore's state in the app, and opens Android's settings
+    // itself for anything else the permanent VPN may hold.
+    final VpnRuntimePhase phase = tunnelState.phase;
+    // Nor has an idle state this controller is not connecting from: a frame
+    // still on screen once the IDLE that ended a wait was read. Native code
+    // knows whether that IDLE ended a restore (it then stops it in the app)
+    // and follows Android's answer otherwise.
+    final bool idleShown = phase == VpnRuntimePhase.idle && !ownAttempt;
+    // Nor has a connection Android has not established yet (a restore's
+    // attempt, a tile's connection): before a VPN is established, native code
+    // publishes the permanent VPN its settings tell, not Android's answer for
+    // the service, and decides that stop from Android's own answer.
+    final bool handshakeShown =
+        (phase == VpnRuntimePhase.authorizing ||
+            phase == VpnRuntimePhase.preparing ||
+            phase == VpnRuntimePhase.connecting) &&
+        !tunnelState.isReconnecting;
+    // Nor has, for sure, a tunnel native code no longer holds established: an
+    // error that may still hold one (an unconfirmed stop keeps its engine,
+    // its interface perhaps gone) and a tunnel recovery (OpenVPN's without
+    // the interface it keeps, at worst). Native code then publishes the
+    // permanent VPN its settings tell, unknown on Android 12+, never Android's
+    // answer for the service: read here, that unknown sent the stop to
+    // Android's settings even with no permanent VPN. Native code decides from
+    // Android's own answer: off, it stops (or tries again) in the app; on, or
+    // unknown (Android 8 and 9), it opens the settings itself. For an OpenVPN
+    // recovery with no VPN established, where Android answers off knowing
+    // nothing, it decides from what the app knows of the permanent VPN (its
+    // settings, or Android's answer while that VPN was established).
+    final bool tunnelUncertain =
+        (phase == VpnRuntimePhase.error && !tunnelState.noTunnelLeft) ||
+        (tunnelState.isReconnecting && !systemRestoreWaiting);
+    // What is left is decided here: the stop of a connected tunnel, whose
+    // flags are Android's own answers for the VPN it established, and of this
+    // controller's own connection before native code shows it.
+    final bool nativeDecidesStop =
+        systemRestoreWaiting ||
+        (phase == VpnRuntimePhase.error && tunnelState.noTunnelLeft) ||
+        idleShown ||
+        handshakeShown ||
+        tunnelUncertain;
     if (supportsSystemProtectionSettings) {
       await refreshSystemProtection(notify: false);
       if (!operation.isCurrent) return;
       final SystemVpnProtection protection = systemProtection;
-      if (protection.alwaysOn != false) {
+      if (!nativeDecidesStop && protection.alwaysOn != false) {
         _reviewAfterStopInSettings = wasConnected;
         await openSystemVpnSettings();
         return;
       }
-      await disconnect(userRequested: true);
+      await disconnect(userRequested: true, forceNativeStop: idleShown);
       if (wasConnected) _afterUserStop();
       return;
     }
@@ -2693,19 +2799,21 @@ class VpnAppController extends ChangeNotifier {
     await googleCancellation;
   }
 
-  /// A renewable session is logged out by native code with its refresh
-  /// token, which must still be stored: the end below clears the session
-  /// only once native code has answered (_clearNativeSession). Guests and
-  /// restricted Play sessions keep the access-token logout alone.
+  /// The session is logged out by native code, which writes the logout
+  /// durably (the refresh token of a renewable session, which must still be
+  /// stored, otherwise the access: always for guests and restricted Play
+  /// sessions, never converted) before the end below clears the session
+  /// (_clearNativeSession waits for its answer), then sends it until the
+  /// server answers.
   Future<bool>? _beginNativeLogout() {
     final SessionRenewalStore? store = _renewalStore;
     final UserProfile? owner = profile;
-    if (store == null ||
-        _session == null ||
-        (owner != null && !_personalSession)) {
-      return null;
-    }
-    final Future<bool> logout = store.logoutSession(userId: owner?.userId);
+    final AuthSession? session = _session;
+    if (store == null || session == null) return null;
+    final Future<bool> logout = store.logoutSession(
+      userId: owner?.userId,
+      accessToken: session.accessToken,
+    );
     _pendingNativeLogout = logout.then<void>(
       (_) {},
       onError: (Object _, StackTrace _) {},
@@ -2718,7 +2826,7 @@ class VpnAppController extends ChangeNotifier {
     Future<bool>? nativeLogout,
   }) async {
     try {
-      // Native code sent the refresh-token logout of a renewable session.
+      // Written durably by native code, which sends it until answered.
       if (nativeLogout != null && await nativeLogout) return;
     } catch (_) {
       // Without that answer the access-token logout below still applies.
@@ -2885,8 +2993,9 @@ class VpnAppController extends ChangeNotifier {
   /// Sends every cause of this end at once: native storage merges requests
   /// that join one end. A store without causes gets the legacy flag once.
   Future<SessionTerminationResult> _clearNativeSession() async {
-    // Never before native code has answered a logout: it reads the refresh
-    // token that this end erases. A late answer still completes the end.
+    // Never before native code has answered a logout: it reads and writes
+    // down the refresh token that this end erases. It waits for neither the
+    // server nor the tunnel mutex. A late answer still completes the end.
     final Future<void>? logout = _pendingNativeLogout;
     if (logout != null) {
       await logout;
@@ -2979,6 +3088,7 @@ class VpnAppController extends ChangeNotifier {
     }
 
     checkAuthorization();
+    _withdrawAutomaticDiagnostics();
     // An explicit sign-in revokes automatic guest recovery before its session
     // is written: an older guest can never replace this account later, even
     // if its first restoration fails and it expires before succeeding.
@@ -4376,7 +4486,8 @@ class VpnAppController extends ChangeNotifier {
 
   /// One request to native code about the access of [identity]'s session
   /// ([upgrade]: converts it first; [force]: renews it whatever the device
-  /// clock says), sent after the requests before it so that their answers
+  /// clock says, unless native code already holds another access than the
+  /// [refusedAccess]), sent after the requests before it so that their answers
   /// are adopted in order. [userId] is null while the account is not known
   /// yet. A request no longer [wanted] is not sent.
   ///
@@ -4392,6 +4503,7 @@ class VpnAppController extends ChangeNotifier {
     required bool Function() wanted,
     String? userId,
     bool force = false,
+    String? refusedAccess,
   }) {
     final SessionRenewalStore? store = _renewalStore;
     if (store == null || (upgrade && userId == null)) {
@@ -4405,7 +4517,11 @@ class VpnAppController extends ChangeNotifier {
         final SessionRenewal renewal =
             await (upgrade
                     ? store.upgradeSession(userId: userId!)
-                    : store.ensureFreshSession(userId: userId, force: force))
+                    : store.ensureFreshSession(
+                        userId: userId,
+                        force: force,
+                        refusedAccessToken: force ? refusedAccess : null,
+                      ))
                 .timeout(_renewalWaitLimit);
         identity.renewal = renewal.renewable
             ? _AccessRenewal.renewable
@@ -4450,6 +4566,7 @@ class VpnAppController extends ChangeNotifier {
     _SessionIdentity identity, {
     bool upgrade = false,
     bool force = false,
+    String? refusedAccess,
   }) async {
     bool current() =>
         !_disposed &&
@@ -4459,6 +4576,7 @@ class VpnAppController extends ChangeNotifier {
       identity,
       upgrade: upgrade,
       force: force,
+      refusedAccess: refusedAccess,
       userId: profile?.userId,
       wanted: current,
     );
@@ -4595,10 +4713,10 @@ class VpnAppController extends ChangeNotifier {
 
   /// Sends [request] with the current access token. A 401 on a personal
   /// session (or one still being restored) forces one renewal by native code,
-  /// whatever the device clock says: the request is sent again only with a
-  /// different token. Otherwise the 401 ends the session as before. A
-  /// temporary renewal failure keeps the session: the request then fails
-  /// like the network.
+  /// whatever the device clock says, shared by every 401 to that token: the
+  /// request is sent again only with a different token. Otherwise the 401
+  /// ends the session as before. A temporary renewal failure keeps the
+  /// session: the request then fails like the network.
   Future<T> _authorized<T>(Future<T> Function(String token) request) async {
     final AuthSession? session = _session;
     if (session == null) throw const SessionOperationCancelled();
@@ -4626,15 +4744,47 @@ class VpnAppController extends ChangeNotifier {
     }
     // Another request already took a different access.
     if (current.accessToken != used.accessToken) return current.accessToken;
-    // A conversion still owed (perhaps lost on its way back) is resumed: the
-    // access it replaces is refused once the server has converted it.
-    final bool upgrade =
-        profile != null && identity.renewal != _AccessRenewal.renewable;
-    final _Freshness outcome = await _refreshAccess(
-      identity,
-      upgrade: upgrade,
-      force: !upgrade,
-    );
+    // Concurrent 401s to one access share one renewal: a rotation retires the
+    // previous access at once, so a second one would refuse the first retry.
+    final _UnauthorizedRenewal? shared = _unauthorizedRenewal;
+    final Future<_Freshness> renewal;
+    if (shared != null &&
+        shared.refused == used.accessToken &&
+        identical(shared.identity, identity)) {
+      renewal = shared.outcome;
+    } else {
+      // A conversion still owed (perhaps lost on its way back) is resumed:
+      // the access it replaces is refused once the server has converted it.
+      final bool upgrade =
+          profile != null && identity.renewal != _AccessRenewal.renewable;
+      renewal = _refreshAccess(
+        identity,
+        upgrade: upgrade,
+        force: !upgrade,
+        refusedAccess: used.accessToken,
+      );
+      final _UnauthorizedRenewal entry = _UnauthorizedRenewal(
+        used.accessToken,
+        identity,
+        renewal,
+      );
+      _unauthorizedRenewal = entry;
+      unawaited(
+        renewal.then<void>(
+          (_) {
+            if (identical(_unauthorizedRenewal, entry)) {
+              _unauthorizedRenewal = null;
+            }
+          },
+          onError: (Object _, StackTrace _) {
+            if (identical(_unauthorizedRenewal, entry)) {
+              _unauthorizedRenewal = null;
+            }
+          },
+        ),
+      );
+    }
+    final _Freshness outcome = await renewal;
     if (outcome == _Freshness.unavailable) throw const ApiNetworkException();
     final String? renewed = _session?.accessToken;
     return outcome == _Freshness.fresh &&
@@ -4910,6 +5060,14 @@ enum _Freshness {
   /// Nothing renews it here (no native owner, a stale request, a defect):
   /// the historical behaviour applies.
   unsupported,
+}
+
+/// The renewal asked after a 401 to [refused], in [identity]'s session.
+class _UnauthorizedRenewal {
+  _UnauthorizedRenewal(this.refused, this.identity, this.outcome);
+  final String refused;
+  final _SessionIdentity identity;
+  final Future<_Freshness> outcome;
 }
 
 /// Identity work in flight. Only a device revocation shows as such in the

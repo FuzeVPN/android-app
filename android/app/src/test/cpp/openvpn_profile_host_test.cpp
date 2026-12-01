@@ -1,11 +1,14 @@
 // SPDX-License-Identifier: MPL-2.0
 //
 // A12-openvpn-native-01 regression: differential host test of the original
-// native profile validator against the unmodified pinned OpenVPN 3 Core parser.
+// native profile validator against the pinned OpenVPN 3 Core parser (upstream
+// 28469efe with the recorded upstream series of patches/openvpn3; no code
+// written by FuzeVPN).
 //
 // ProfileValidator::Validate (openvpn_profile.cpp, compiled unchanged) decides
-// which profile text reaches Core. The adapter hands that exact text to
-// eval_config, which parses it with ParseClientConfig::parse
+// which profile text reaches Core. The adapter hands that text to
+// eval_config, followed by its own fixed directives (CoreDirectives(), see
+// AdapterDirectives() below), and Core parses it with ParseClientConfig::parse
 // (client/ovpncli.cpp:620). CoreParse() below makes the same OptionList calls
 // with the same limits (cliopthelper.hpp:346-354; the adapter sets no
 // contentList).
@@ -19,6 +22,10 @@
 #include <openvpn/log/logsimple.hpp>
 #include <openvpn/common/options.hpp>
 #include <openvpn/client/cliconstants.hpp>
+#include <openvpn/client/optfilt.hpp>
+#include <openvpn/ssl/kuparse.hpp>
+#include <openvpn/ssl/tls_cert_profile.hpp>
+#include <openvpn/ssl/tlsver.hpp>
 
 #include <algorithm>
 #include <cstddef>
@@ -33,8 +40,10 @@
 #include <utility>
 #include <vector>
 
+#include "../../main/cpp/openvpn_core_directives.h"
 #include "../../main/cpp/openvpn_profile.h"
 
+using fuzevpn::openvpn::CoreDirectives;
 using fuzevpn::openvpn::ProfileFailure;
 using fuzevpn::openvpn::ProfileValidator;
 using fuzevpn::openvpn::ValidatedProfile;
@@ -851,6 +860,201 @@ void MutationCorpus() {
   Check(accepted >= 200, "mutation corpus exercises accepted profiles");
 }
 
+// What a pushed option list becomes through Core's pull-filter: "accept",
+// "ignore" (an option dropped), or "reject" (the session ends).
+std::string Pushed(openvpn::PushedOptionsFilter& filter, const std::string& csv) {
+  const openvpn::OptionList options = openvpn::OptionList::parse_from_csv_static(csv, nullptr);
+  bool accepted = true;
+  try {
+    for (const auto& option : options) accepted = filter.filter(option) && accepted;
+  } catch (const openvpn::Option::RejectedException&) {
+    return "reject";
+  }
+  return accepted ? "accept" : "ignore";
+}
+
+// The adapter's fixed directives and TLS settings, applied by the pinned Core:
+// its parser, pushed-option filter, key-usage parser and TLS override rules
+// (all header-only).
+void AdapterDirectives() {
+  Check(!CoreDirectives({}), "adapter directives refuse an empty cipher list");
+  for (const std::string& bad :
+       std::vector<std::string>{"", "AES-256-GCM\npull-filter accept cipher", "AES-256-GCM\"", "aes-256-gcm",
+                                " AES-256-GCM", "AES-256-GCM\r", "CHACHA20 POLY1305", std::string(33, 'A')}) {
+    Check(!CoreDirectives({"AES-256-GCM", bad}), "adapter directives refuse cipher name '" + Printable(bad) + "'");
+  }
+
+  for (const bool dual_stack : {false, true}) {
+    const std::string label = dual_stack ? "adapter directives, dual-stack" : "adapter directives, single-stack";
+    Spec spec;
+    spec.dual_stack = dual_stack;
+    spec.ciphers = {"AES-256-GCM", "CHACHA20-POLY1305"};
+    const std::string profile = Build(spec);
+    const Verdict verdict = Evaluate(profile, dual_stack);
+    Check(verdict.validated.has_value(), label + ": profile rejected");
+    if (!verdict.validated) continue;
+    const auto directives = CoreDirectives(verdict.validated->data_ciphers);
+    Check(directives.has_value(), label + ": validated ciphers refused");
+    if (!directives) continue;
+
+    // The canonical options first, then exactly the adapter's directives.
+    const CoreView core = CoreParse(profile + *directives);
+    std::vector<std::string> expected = Expected(spec);
+    expected.insert(expected.end(), {"pull-filter accept cipher AES-256-GCM",
+                                     "pull-filter accept cipher CHACHA20-POLY1305", "pull-filter reject cipher"});
+    Check(core.parsed && Render(core.options) == expected, label + ": Core options differ (" + core.error + ")");
+    if (!core.parsed) continue;
+
+    // Core's filter for pushed options, built from these options as its
+    // client options do (cliopt.hpp). First match wins.
+    try {
+      openvpn::PushedOptionsFilter filter(core.options);
+      for (const char* accepted : {"cipher AES-256-GCM", "cipher CHACHA20-POLY1305"}) {
+        Check(Pushed(filter, accepted) == "accept", label + ": validated '" + accepted + "' not accepted");
+      }
+      for (const char* refused : {"cipher AES-128-GCM", "cipher AES-192-GCM", "cipher AES-256-CBC", "cipher AES-128-CBC",
+                                  "cipher BF-CBC", "cipher DES-EDE3-CBC", "cipher none", "cipher aes-256-gcm",
+                                  "cipher", "route 0.0.0.0 0.0.0.0,cipher AES-256-CBC"}) {
+        Check(Pushed(filter, refused) == "reject", label + ": pushed '" + refused + "' not rejected");
+      }
+      // Other pushed options keep their path.
+      Check(Pushed(filter, "route 0.0.0.0 0.0.0.0,auth SHA256,peer-id 1") == "accept",
+            label + ": ordinary pushed options no longer accepted");
+      Check(Pushed(filter, "route-ipv6 ::/0") == (dual_stack ? "accept" : "ignore"),
+            label + ": IPv6 route filter changed");
+    } catch (const std::exception& error) {
+      Check(false, label + ": Core's pull-filter refuses the directives (" + error.what() + ")");
+    }
+
+    // What Core's SSL configuration keeps from these options: load() parses
+    // them with KUParse::remote_cert() (openssl/ssl/sslctx.hpp). The profile's
+    // remote-cert-tls server requires a key usage extension and the TLS server
+    // extended key usage; no adapter directive replaces either half.
+    std::vector<unsigned int> ku;
+    std::string eku;
+    try {
+      openvpn::KUParse::remote_cert(core.options, "", ku, eku);
+    } catch (const std::exception& error) {
+      Check(false, label + ": Core refuses the key-usage directives (" + error.what() + ")");
+    }
+    Check(ku == std::vector<unsigned int>{openvpn::KUParse::KU_REQUIRED},
+          label + ": server key usage extension not required");
+    Check(eku == "TLS Web Server Authentication", label + ": server extended key usage not required");
+    // The readers consume every adapter directive and remote-cert-tls: Core's
+    // check for unused options (cliopt.hpp) has nothing to refuse.
+    for (const auto& option : core.options) {
+      const std::string& name = option.ref(0);
+      if (name == "pull-filter" || name == "remote-cert-tls") {
+        Check(option.touched(), label + ": '" + RenderOption(option) + "' left unused");
+      }
+    }
+
+    // A validated profile sets neither: the adapter's overrides decide.
+    try {
+      auto version = openvpn::TLSVersion::parse_tls_version_min(core.options, "", openvpn::TLSVersion::Type::V1_3);
+      auto cert_profile = openvpn::TLSCertProfile::parse_tls_cert_profile(core.options, "");
+      Check(version == openvpn::TLSVersion::Type::UNDEF && cert_profile == openvpn::TLSCertProfile::UNDEF,
+            label + ": profile sets a TLS floor or certificate profile");
+      openvpn::TLSVersion::apply_override(version, std::string(fuzevpn::openvpn::kCoreTlsVersionMin));
+      openvpn::TLSCertProfile::apply_override(cert_profile, std::string(fuzevpn::openvpn::kCoreTlsCertProfile));
+      Check(version == openvpn::TLSVersion::Type::V1_2, label + ": TLS floor is not TLS 1.2");
+      Check(cert_profile == openvpn::TLSCertProfile::PREFERRED, label + ": certificate profile is not preferred");
+    } catch (const std::exception& error) {
+      Check(false, label + ": Core refuses the TLS overrides (" + error.what() + ")");
+    }
+  }
+}
+
+// What KUParse::remote_cert() returns for a profile text: the key usage values
+// and extended key usage Core's SSLConfigAPI::load() keeps, or its error.
+struct RemoteCert {
+  bool parsed = false;
+  std::vector<unsigned int> ku;
+  std::string eku;
+  std::string error;
+};
+
+RemoteCert ParseRemoteCert(const std::string& profile) {
+  RemoteCert result;
+  try {
+    const openvpn::OptionList options = openvpn::OptionList::parse_from_config_static(profile, nullptr);
+    openvpn::KUParse::remote_cert(options, "", result.ku, result.eku);
+    result.parsed = true;
+  } catch (const std::exception& error) {
+    result.error = error.what();
+  }
+  return result;
+}
+
+// CVE-2026-106017, fixed by the upstream series of patches/openvpn3: load()
+// used to parse remote-cert-tls, then let the remote-cert-ku and
+// remote-cert-eku readers clear both values, so "remote-cert-tls server"
+// checked nothing. With the pinned Core it sets both halves, and only an
+// explicit directive replaces its own half.
+void RemoteCertParsing() {
+  const std::vector<unsigned int> required{openvpn::KUParse::KU_REQUIRED};
+  const std::string server_auth = "TLS Web Server Authentication";
+  const auto expect = [](const std::string& label, const RemoteCert& parsed, const std::vector<unsigned int>& ku,
+                         const std::string& eku) {
+    Check(parsed.parsed, label + ": refused (" + parsed.error + ")");
+    Check(parsed.ku == ku, label + ": key usage values differ");
+    Check(parsed.eku == eku, label + ": extended key usage '" + parsed.eku + "' instead of '" + eku + "'");
+  };
+
+  expect("remote-cert-tls server alone", ParseRemoteCert("remote-cert-tls server\n"), required, server_auth);
+  // The production profile, as validated, and with the adapter's directives.
+  const std::string honest = Build(Spec{});
+  Check(Evaluate(honest, false).validated.has_value(), "witness profile rejected");
+  expect("validated production profile", ParseRemoteCert(honest), required, server_auth);
+  const auto directives = CoreDirectives({"AES-256-GCM"});
+  Check(directives.has_value(), "adapter directives refused for AES-256-GCM");
+  if (directives) {
+    expect("validated profile with the adapter's directives", ParseRemoteCert(honest + *directives), required,
+           server_auth);
+  }
+  expect("no key usage directive", ParseRemoteCert("client\n"), {}, "");
+
+  // An explicit directive replaces only its half, wherever it appears.
+  for (const char* profile : {"remote-cert-tls server\nremote-cert-eku 1.3.6.1.5.5.7.3.1\n",
+                              "remote-cert-eku 1.3.6.1.5.5.7.3.1\nremote-cert-tls server\n"}) {
+    expect("explicit remote-cert-eku '" + Printable(profile) + "'", ParseRemoteCert(profile), required,
+           "1.3.6.1.5.5.7.3.1");
+  }
+  for (const char* profile : {"remote-cert-tls server\nremote-cert-ku a0 88\n",
+                              "remote-cert-ku a0 88\nremote-cert-tls server\n"}) {
+    expect("explicit remote-cert-ku '" + Printable(profile) + "'", ParseRemoteCert(profile), {0xa0, 0x88},
+           server_auth);
+  }
+  expect("bare remote-cert-ku", ParseRemoteCert("remote-cert-tls server\nremote-cert-ku\n"), required,
+         server_auth);
+  expect("remote-cert-ku alone", ParseRemoteCert("remote-cert-ku 80\n"), {0x80}, "");
+
+  // Values that would match any certificate, or that a backend ignores, are
+  // refused instead of turning a check off.
+  for (const char* values : {"0", "a0 0", "1", "81", "ff", "8000", "100", "zz"}) {
+    const RemoteCert parsed = ParseRemoteCert(std::string("remote-cert-tls server\nremote-cert-ku ") + values + "\n");
+    Check(!parsed.parsed && parsed.error.find("remote-cert-ku") != std::string::npos,
+          std::string("remote-cert-ku ") + values + " accepted");
+  }
+  for (const char* profile : {"remote-cert-tls server\nremote-cert-eku \"\"\n", "remote-cert-eku\n"}) {
+    const RemoteCert parsed = ParseRemoteCert(profile);
+    Check(!parsed.parsed && parsed.error.find("remote-cert-eku") != std::string::npos,
+          "empty remote-cert-eku accepted: '" + Printable(profile) + "'");
+  }
+  for (const char* profile : {"remote-cert-tls\n", "remote-cert-tls bogus\n"}) {
+    Check(!ParseRemoteCert(profile).parsed, "invalid remote-cert-tls accepted: '" + Printable(profile) + "'");
+  }
+
+  // A served profile cannot weaken or replace either half: the validator
+  // refuses these directives and any other remote-cert-tls value.
+  for (const std::string extra : {"remote-cert-eku 1.3.6.1.5.5.7.3.2", "remote-cert-eku \"TLS Web Client Authentication\"",
+                                  "remote-cert-ku 80", "remote-cert-ku", "remote-cert-tls client", "ns-cert-type server"}) {
+    ExpectRejected("key usage directive '" + extra + "'", Replace(honest, "<ca>\n", extra + "\n<ca>\n"));
+  }
+  ExpectRejected("remote-cert-tls client", Replace(honest, "remote-cert-tls server\n", "remote-cert-tls client\n"));
+  ExpectRejected("no remote-cert-tls", Replace(honest, "remote-cert-tls server\n", ""));
+}
+
 }  // namespace
 
 int main() {
@@ -859,6 +1063,8 @@ int main() {
   DivergenceForms();
   Bounds();
   MutationCorpus();
+  AdapterDirectives();
+  RemoteCertParsing();
   if (failures != 0) {
     std::cout << failures << " of " << checks << " profile/Core differential checks FAILED\n";
     return 1;

@@ -102,6 +102,50 @@ void main() {
     });
   }
 
+  testWidgets('a purchase waiting for confirmation says why Continue is '
+      'disabled', (tester) async {
+    final store = _Store()..owned = [_receipt(owner: _owner)];
+    final api = _Api(
+      const BillingSubscription(status: 'inactive', hasAccess: false),
+    )..purchaseStatus = 'pending';
+    final billing = BillingController(
+      gateway: store,
+      api: api,
+      currentAccount: () => _account,
+    );
+    final app = _PaywallController(billing);
+    addTearDown(app.dispose);
+    await tester.pumpWidget(_page(app));
+    await tester.pumpAndSettle();
+    await billing.restorePurchases();
+    // A later read clears the restore's message; the purchase still waits.
+    await billing.loadPlans();
+    await tester.pumpAndSettle();
+    expect(billing.messageKey, isNull);
+    expect(billing.hasUnsettledPurchase, isTrue);
+    await tester.tap(find.byKey(const ValueKey('subscription-plan-monthly')));
+    await tester.pumpAndSettle();
+    final proceed = tester.widget<FilledButton>(
+      find.byKey(const ValueKey('subscription-continue')),
+    );
+    expect(proceed.onPressed, isNull);
+    final context = tester.element(find.byType(SubscriptionPaywallPage));
+    expect(
+      find.descendant(
+        of: find.byKey(const ValueKey('subscription-unsettled')),
+        matching: find.text(context.copy('billing.pending')),
+      ),
+      findsOneWidget,
+    );
+    // The guest flow relaying the same reason shows it once.
+    app.guestMessageKey = 'billing.pending';
+    app.notify();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('subscription-unsettled')), findsNothing);
+    expect(find.text(context.copy('billing.pending')), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('witness: without a receipt the signed-in purchase stays '
       'available', (tester) async {
     final store = _Store();
@@ -185,6 +229,7 @@ class _PaywallController extends ChangeNotifier implements VpnAppController {
 class _Api implements BillingApiRepository {
   _Api(this.server);
   BillingSubscription server;
+  String purchaseStatus = 'verified';
 
   @override
   Future<BillingSubscription> getSubscription(String token) async => server;
@@ -201,7 +246,7 @@ class _Api implements BillingApiRepository {
     required String token,
     required String purchaseToken,
   }) async =>
-      BillingVerification(purchaseStatus: 'verified', subscription: server);
+      BillingVerification(purchaseStatus: purchaseStatus, subscription: server);
 }
 
 class _Store implements PlayBillingGateway {

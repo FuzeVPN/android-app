@@ -500,6 +500,7 @@ abstract final class AppCopy {
       'status.errorDetail' => localizations.status_errorDetail,
       'status.vpnRevokedDetail' => localizations.status_vpnRevokedDetail,
       'status.otherVpnDetail' => localizations.status_otherVpnDetail,
+      'status.unprotectedDetail' => localizations.status_unprotectedDetail,
       'status.idle' => localizations.status_idle,
       'status.idleDetail' => localizations.status_idleDetail,
       'trust.note' => localizations.trust_note,

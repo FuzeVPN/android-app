@@ -383,7 +383,7 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Àsopọ̀ ti dáwọ́ dúró. VPN ń gbìyànjú láti tún sopọ̀.';
+      'Àsopọ̀ ti dáwọ́ dúró. Ìrìnnà yóò wà ní dídènà títí VPN yóò fi tún sopọ̀.';
 
   @override
   String get status_connecting => 'Ń sopọ̀';
@@ -417,6 +417,9 @@ class AppLocalizationsYo extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'VPN mìíràn ń ṣiṣẹ́. Tí a bá ṣètò rẹ̀ gẹ́gẹ́ bí VPN nígbà gbogbo, ẹ pa ìṣètò náà nínú ìṣètò VPN ti Android.';
+
+  @override
+  String get status_unprotectedDetail => 'VPN kò sopọ̀: ìrìnnà yín kò ní ààbò.';
 
   @override
   String get status_idle => 'Ti gé àsopọ̀';

@@ -385,7 +385,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'De verbinding is onderbroken. De VPN probeert opnieuw verbinding te maken.';
+      'De verbinding is onderbroken. Verkeer blijft geblokkeerd tot de VPN opnieuw verbonden is.';
 
   @override
   String get status_connecting => 'Verbinden';
@@ -419,6 +419,10 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Er is een andere VPN actief. Als deze is ingesteld als ‘Always-on VPN’, schakel dat dan uit in de VPN-instellingen van Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'De VPN is niet verbonden: je verkeer is niet beschermd.';
 
   @override
   String get status_idle => 'Verbinding verbroken';

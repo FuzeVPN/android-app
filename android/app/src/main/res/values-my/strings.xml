@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s ပြတ်တောက်သွားသည်</string>
     <string name="vpn_tile_setup_required">အက်ပ်ကို အရင်ဖွင့်ပါ</string>
     <string name="vpn_tile_working">VPN လုပ်ဆောင်နေသည်…</string>
-    <string name="vpn_notification_reconnecting">ပြန်ချိတ်ဆက်နေသည်… · %1$s</string>
+    <string name="vpn_notification_reconnecting">ပြန်ချိတ်ဆက်နေသည်… · %1$s · ဒေတာ ပိတ်ဆို့ထားသည်</string>
     <string name="vpn_system_action_required">Android ဆက်တင်များတွင် လုပ်ဆောင်ရန် လိုအပ်သည်</string>
+    <string name="vpn_notification_unprotected">%1$s ချိတ်ဆက်မထားပါ · ဒေတာကို ကာကွယ်မထားပါ</string>
     <string name="vpn_tile_reconnecting">ပြန်ချိတ်ဆက်နေသည်… · %1$s</string>
     <string name="vpn_notification_waiting_network">ကွန်ရက်ကို စောင့်နေသည် · %1$s</string>
     <string name="vpn_tile_waiting_network">ကွန်ရက်ကို စောင့်နေသည် · %1$s</string>

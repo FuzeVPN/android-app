@@ -20,7 +20,7 @@ public final class NativeBundlePolicy {
     // This locks the reviewed source, archives, headers AND their provenance records.
     // It is deliberately not obtained from the mutable imported bundle.
     public static final String APPROVED_MANIFEST_SHA256 =
-            "d225d522ad87e0db9f548c91d040f03d3866ed59697bada3d148656e3d0ad1c8";
+            "032d41daac43880f1bd37ddcf477b8b1629430e6298cb64cb279f1106e8191dd";
     private static final Pattern LINE = Pattern.compile("([a-f0-9]{64})  (.+)");
 
     private NativeBundlePolicy() {}

@@ -384,7 +384,7 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Կապն ընդհատվել է։ VPN-ը փորձում է նորից միանալ։';
+      'Կապն ընդհատվել է։ Տրաֆիկը արգելափակված կմնա, մինչև VPN-ը նորից միանա։';
 
   @override
   String get status_connecting => 'Միանում է';
@@ -417,6 +417,10 @@ class AppLocalizationsHy extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Մեկ այլ VPN ակտիվ է։ Եթե այն սահմանված է որպես «Միշտ ակտիվ VPN», անջատեք այդ կարգավորումը Android-ի VPN կարգավորումներում։';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN-ը միացված չէ․ ձեր տրաֆիկը պաշտպանված չէ։';
 
   @override
   String get status_idle => 'Անջատված է';

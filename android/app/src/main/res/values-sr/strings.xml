@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s: веза је прекинута</string>
     <string name="vpn_tile_setup_required">Прво отворите апликацију</string>
     <string name="vpn_tile_working">VPN операција је у току…</string>
-    <string name="vpn_notification_reconnecting">Поновно повезивање… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Поновно повезивање… · %1$s · саобраћај блокиран</string>
     <string name="vpn_system_action_required">Потребна је радња у Android подешавањима</string>
+    <string name="vpn_notification_unprotected">%1$s није повезан · саобраћај није заштићен</string>
     <string name="vpn_tile_reconnecting">Поновно повезивање… · %1$s</string>
     <string name="vpn_notification_waiting_network">Чека се мрежа · %1$s</string>
     <string name="vpn_tile_waiting_network">Чека се мрежа · %1$s</string>

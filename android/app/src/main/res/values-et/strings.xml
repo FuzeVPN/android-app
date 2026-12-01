@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s katkes</string>
     <string name="vpn_tile_setup_required">Ava kõigepealt rakendus</string>
     <string name="vpn_tile_working">VPN-i toiming on pooleli…</string>
-    <string name="vpn_notification_reconnecting">Uuesti ühendamine… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Uuesti ühendamine… · %1$s · andmeliiklus blokeeritud</string>
     <string name="vpn_system_action_required">Vajalik toiming Androidi seadetes</string>
+    <string name="vpn_notification_unprotected">%1$s pole ühendatud · andmeliiklus pole kaitstud</string>
     <string name="vpn_tile_reconnecting">Uuesti ühendamine… · %1$s</string>
     <string name="vpn_notification_waiting_network">Võrgu ootamine · %1$s</string>
     <string name="vpn_tile_waiting_network">Võrgu ootamine · %1$s</string>

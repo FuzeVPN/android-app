@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s ընդհատվել է</string>
     <string name="vpn_tile_setup_required">Նախ բացեք հավելվածը</string>
     <string name="vpn_tile_working">VPN գործողությունն ընթացքի մեջ է…</string>
-    <string name="vpn_notification_reconnecting">Նորից միանում է… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Նորից միանում է… · %1$s · տրաֆիկն արգելափակված է</string>
     <string name="vpn_system_action_required">Անհրաժեշտ է գործողություն Android-ի կարգավորումներում</string>
+    <string name="vpn_notification_unprotected">%1$s-ը միացված չէ · տրաֆիկը պաշտպանված չէ</string>
     <string name="vpn_tile_reconnecting">Նորից միանում է… · %1$s</string>
     <string name="vpn_notification_waiting_network">Սպասում է ցանցին · %1$s</string>
     <string name="vpn_tile_waiting_network">Սպասում է ցանցին · %1$s</string>

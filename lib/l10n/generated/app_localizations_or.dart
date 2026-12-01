@@ -386,7 +386,7 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'ସଂଯୋଗ ବାଧା ପଡ଼ିଛି। VPN ପୁନର୍ବାର ସଂଯୁକ୍ତ ହେବାକୁ ଚେଷ୍ଟା କରୁଛି।';
+      'ସଂଯୋଗ ବାଧା ପଡ଼ିଛି। VPN ପୁନର୍ବାର ସଂଯୁକ୍ତ ନହେବା ପର୍ଯ୍ୟନ୍ତ ଡାଟା ଅବରୋଧିତ ରହିବ।';
 
   @override
   String get status_connecting => 'ସଂଯୁକ୍ତ ହେଉଛି';
@@ -420,6 +420,10 @@ class AppLocalizationsOr extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'ଅନ୍ୟ ଏକ VPN ସକ୍ରିୟ ଅଛି। ଯଦି ଏହା “ସର୍ବଦା-ଅନ୍‌ ଥିବା VPN” ଭାବେ ସେଟ୍ ହୋଇଛି, ତେବେ Androidର VPN ସେଟିଂସ୍‌ରେ ଏହାକୁ ବନ୍ଦ କରନ୍ତୁ।';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN ସଂଯୁକ୍ତ ନାହିଁ: ଆପଣଙ୍କ ଡାଟା ସୁରକ୍ଷିତ ନୁହେଁ।';
 
   @override
   String get status_idle => 'ସଂଯୋଗ ବିଚ୍ଛିନ୍ନ';

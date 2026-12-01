@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s قطع شد</string>
     <string name="vpn_tile_setup_required">ابتدا برنامه را باز کنید</string>
     <string name="vpn_tile_working">عملیات وی‌پی‌ان در حال انجام است…</string>
-    <string name="vpn_notification_reconnecting">در حال اتصال دوباره… · %1$s</string>
+    <string name="vpn_notification_reconnecting">در حال اتصال دوباره… · %1$s · ترافیک مسدود است</string>
     <string name="vpn_system_action_required">اقدام در تنظیمات Android لازم است</string>
+    <string name="vpn_notification_unprotected">%1$s متصل نیست · ترافیک محافظت نمی‌شود</string>
     <string name="vpn_tile_reconnecting">در حال اتصال دوباره… · %1$s</string>
     <string name="vpn_notification_waiting_network">در انتظار شبکه · %1$s</string>
     <string name="vpn_tile_waiting_network">در انتظار شبکه · %1$s</string>

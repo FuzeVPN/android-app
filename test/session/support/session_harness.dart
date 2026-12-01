@@ -19,6 +19,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/app_controller.dart';
 import 'package:fuzevpn_android/core/api_exception.dart';
 import 'package:fuzevpn_android/core/diagnostics.dart';
+import 'package:fuzevpn_android/core/dns_filter.dart';
 import 'package:fuzevpn_android/core/guest_accounts.dart';
 import 'package:fuzevpn_android/core/models.dart';
 import 'package:fuzevpn_android/core/repositories.dart';
@@ -89,7 +90,8 @@ VpnRuntimeState connectedAt(Location location) => VpnRuntimeState(
   locationId: location.id,
 );
 
-class SessionApi extends Fake implements VpnApiRepository, GuestApiRepository {
+class SessionApi extends Fake
+    implements VpnApiRepository, GuestApiRepository, DnsFilterApiRepository {
   final createdCredentials = <String>[];
   final meTokens = <String>[];
   final logoutTokens = <String>[];
@@ -226,6 +228,36 @@ class SessionApi extends Fake implements VpnApiRepository, GuestApiRepository {
 
   @override
   Future<void> logout(String token) async => logoutTokens.add(token);
+
+  /// Ad blocker requests: ('GET' or 'PUT true|false', token). The server keeps
+  /// [dnsFilterSettings]; a handler may answer instead, or fail.
+  final dnsFilterCalls = <(String, String)>[];
+  DnsFilterSettings dnsFilterSettings = const DnsFilterSettings(
+    adBlocking: false,
+    available: true,
+  );
+  Future<DnsFilterSettings> Function(String token)? onDnsFilter;
+  Future<DnsFilterSettings> Function(String token, bool adBlocking)?
+  onUpdateDnsFilter;
+
+  @override
+  Future<DnsFilterSettings> dnsFilter(String token) async {
+    dnsFilterCalls.add(('GET', token));
+    return onDnsFilter != null ? onDnsFilter!(token) : dnsFilterSettings;
+  }
+
+  @override
+  Future<DnsFilterSettings> updateDnsFilter({
+    required String token,
+    required bool adBlocking,
+  }) async {
+    dnsFilterCalls.add(('PUT $adBlocking', token));
+    if (onUpdateDnsFilter != null) return onUpdateDnsFilter!(token, adBlocking);
+    return dnsFilterSettings = DnsFilterSettings(
+      adBlocking: adBlocking,
+      available: dnsFilterSettings.available,
+    );
+  }
 }
 
 class SessionStore extends Fake

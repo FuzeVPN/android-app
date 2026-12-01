@@ -921,7 +921,7 @@ abstract class AppLocalizations {
   /// No description provided for @status_reconnectingDetail.
   ///
   /// In fr, this message translates to:
-  /// **'Connexion interrompue. Le VPN tente de se reconnecter.'**
+  /// **'Connexion interrompue. Le trafic reste bloqué jusqu’à la reconnexion du VPN.'**
   String get status_reconnectingDetail;
 
   /// No description provided for @status_connecting.
@@ -983,6 +983,12 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Un autre VPN est actif. S’il est réglé comme « VPN permanent », désactivez ce réglage dans les réglages VPN d’Android.'**
   String get status_otherVpnDetail;
+
+  /// No description provided for @status_unprotectedDetail.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le VPN n’est pas connecté : votre trafic n’est pas protégé.'**
+  String get status_unprotectedDetail;
 
   /// No description provided for @status_idle.
   ///

@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s uzildi</string>
     <string name="vpn_tile_setup_required">Avval ilovani oching</string>
     <string name="vpn_tile_working">VPN amali bajarilmoqda…</string>
-    <string name="vpn_notification_reconnecting">Qayta ulanmoqda… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Qayta ulanmoqda… · %1$s · trafik bloklangan</string>
     <string name="vpn_system_action_required">Android sozlamalarida amal bajarish kerak</string>
+    <string name="vpn_notification_unprotected">%1$s ulanmagan · trafik himoyalanmagan</string>
     <string name="vpn_tile_reconnecting">Qayta ulanmoqda… · %1$s</string>
     <string name="vpn_notification_waiting_network">Tarmoq kutilmoqda · %1$s</string>
     <string name="vpn_tile_waiting_network">Tarmoq kutilmoqda · %1$s</string>

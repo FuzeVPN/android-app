@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s kesintiye uğradı</string>
     <string name="vpn_tile_setup_required">Önce uygulamayı açın</string>
     <string name="vpn_tile_working">VPN işlemi sürüyor…</string>
-    <string name="vpn_notification_reconnecting">Yeniden bağlanıyor… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Yeniden bağlanıyor… · %1$s · trafik engellendi</string>
     <string name="vpn_system_action_required">Android ayarlarında işlem gerekiyor</string>
+    <string name="vpn_notification_unprotected">%1$s bağlı değil · trafik korunmuyor</string>
     <string name="vpn_tile_reconnecting">Yeniden bağlanıyor… · %1$s</string>
     <string name="vpn_notification_waiting_network">Ağ bekleniyor · %1$s</string>
     <string name="vpn_tile_waiting_network">Ağ bekleniyor · %1$s</string>

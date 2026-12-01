@@ -386,7 +386,7 @@ class AppLocalizationsSq extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Lidhja u ndërpre. VPN-ja po përpiqet të rilidhet.';
+      'Lidhja u ndërpre. Trafiku mbetet i bllokuar derisa VPN-ja të rilidhet.';
 
   @override
   String get status_connecting => 'Duke u lidhur';
@@ -420,6 +420,10 @@ class AppLocalizationsSq extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Një VPN tjetër është aktive. Nëse është caktuar si «Rrjeti VPN gjithmonë aktiv», çaktivizojeni këtë te cilësimet e VPN-së në Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN-ja nuk është e lidhur: trafiku juaj nuk është i mbrojtur.';
 
   @override
   String get status_idle => 'I shkëputur';

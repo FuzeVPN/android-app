@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s বিঘ্নিত হয়েছে</string>
     <string name="vpn_tile_setup_required">আগে অ্যাপটি খুলুন</string>
     <string name="vpn_tile_working">VPN অপারেশন চলছে…</string>
-    <string name="vpn_notification_reconnecting">পুনরায় সংযুক্ত হচ্ছে… · %1$s</string>
+    <string name="vpn_notification_reconnecting">পুনরায় সংযুক্ত হচ্ছে… · %1$s · ট্রাফিক অবরুদ্ধ</string>
     <string name="vpn_system_action_required">Android সেটিংসে একটি পদক্ষেপ প্রয়োজন</string>
+    <string name="vpn_notification_unprotected">%1$s সংযুক্ত নেই · ট্রাফিক সুরক্ষিত নয়</string>
     <string name="vpn_tile_reconnecting">পুনরায় সংযুক্ত হচ্ছে… · %1$s</string>
     <string name="vpn_notification_waiting_network">নেটওয়ার্কের অপেক্ষায় · %1$s</string>
     <string name="vpn_tile_waiting_network">নেটওয়ার্কের অপেক্ষায় · %1$s</string>

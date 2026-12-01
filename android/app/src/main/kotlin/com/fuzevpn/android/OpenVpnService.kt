@@ -75,12 +75,20 @@ internal object OpenVpnService {
     internal fun start(context: Context, reconnecting: Boolean = false) {
         tunEstablishmentClaimed.set(false)
         recoveryMayReuse = reconnecting
-        WireGuardForegroundNotifier.startProtocol(context, VpnProtocol.OPENVPN, VpnStatus.CONNECTING, reconnecting)
+        WireGuardForegroundNotifier.startProtocol(context, VpnProtocol.OPENVPN, VpnStatus.CONNECTING, trafficHeld(reconnecting))
         SharedVpnHost.start(context)
     }
 
     internal fun update(context: Context, status: VpnStatus, reconnecting: Boolean = false) =
-        WireGuardForegroundNotifier.startProtocol(context, VpnProtocol.OPENVPN, status, reconnecting)
+        WireGuardForegroundNotifier.startProtocol(context, VpnProtocol.OPENVPN, status, trafficHeld(reconnecting))
+
+    // « Reconnexion… · trafic bloqué » only on an interface that is still there: a duplicate that
+    // failed at establish() (EMFILE) left none, and the traffic is not held back while Core is stopped.
+    private fun trafficHeld(reconnecting: Boolean) = reconnecting && retainedTun.isHeld()
+
+    // The copy of the interface this connection established is still held: with Core stopped for a
+    // recovery, the VPN stays established on it (AndroidVpnBridge.vpnEstablished).
+    internal fun holdsInterface(): Boolean = retainedTun.isHeld()
 
     // The engine stop was not confirmed: see OpenVpnController.stopCurrentLocked.
     internal fun releaseRetainedTun() = retainedTun.release()

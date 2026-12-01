@@ -3,9 +3,13 @@
 Audit de qualification du 14 octobre 2026 : [Q004](../../docs/VALIDATION.md#q004), [Q006](../../docs/VALIDATION.md#q006), [Q007](../../docs/VALIDATION.md#q007).
 
 
-`bundle.sha256` fige les 1 848 fichiers du bundle
+`bundle.sha256` fige les 1 861 fichiers du bundle
 `app/src/main/cpp/third_party` : sources Core, en-têtes, bibliothèques statiques,
-archive source OpenSSL, manifestes internes et métadonnées. Le SHA-256 de
+archive source OpenSSL, manifestes internes et métadonnées. Le Core est le
+commit amont `28469efe` auquel l’importateur applique la série amont ordonnée de
+`patches/openvpn3` (rétroportage de CVE-2026-106017, sans code écrit par
+FuzeVPN ; les deux patches adaptés à ce commit le signalent dans leur message).
+Le SHA-256 de
 cet inventaire est fixé dans `NativeBundlePolicy.java`, hors du bundle importé.
 Modifier un fichier et régénérer son manifeste interne ne l’approuve donc pas.
 
@@ -18,8 +22,11 @@ reste du bundle. Les preuves de cette revue sont sous
 `build/reports/audit-fixes-2026-09-30/native/` à la racine du projet.
 
 `core-marker.txt` et `import-metadata.json` servent de modèles à l’importateur.
-Le résultat de leur copie est lui-même vérifié par l’inventaire. Aucun moteur
-natif ni téléchargement n’est exécuté par ce contrôle.
+Le résultat de leur copie est lui-même vérifié par l’inventaire.
+`import-metadata.json` inscrit le SHA-256 de chaque patch de la série et
+l’arbre Git attendu après leur application : changer un patch exige donc la
+même revue que changer un fichier du bundle. Aucun moteur natif ni
+téléchargement n’est exécuté par ce contrôle.
 
 ## Contrôles et import
 

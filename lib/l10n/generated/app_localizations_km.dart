@@ -380,7 +380,7 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'ការតភ្ជាប់ត្រូវបានរំខាន។ VPN កំពុងព្យាយាមភ្ជាប់ឡើងវិញ។';
+      'ការតភ្ជាប់ត្រូវបានរំខាន។ ចរាចរណ៍នៅតែត្រូវបានទប់ស្កាត់ រហូតដល់ VPN ភ្ជាប់ឡើងវិញ។';
 
   @override
   String get status_connecting => 'កំពុងភ្ជាប់';
@@ -415,6 +415,10 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'VPN ផ្សេងទៀតកំពុងដំណើរការ។ ប្រសិនបើវាត្រូវបានកំណត់ជា “បើក VPN ជា​និច្ច” សូមបិទការកំណត់នោះនៅក្នុងការកំណត់ VPN របស់ Android។';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN មិនបានភ្ជាប់ទេ៖ ចរាចរណ៍របស់អ្នកមិនត្រូវបានការពារទេ។';
 
   @override
   String get status_idle => 'បានផ្តាច់';

@@ -383,7 +383,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Kết nối bị gián đoạn. VPN đang cố gắng kết nối lại.';
+      'Kết nối bị gián đoạn. Lưu lượng vẫn bị chặn cho đến khi VPN kết nối lại.';
 
   @override
   String get status_connecting => 'Đang kết nối';
@@ -416,6 +416,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Một VPN khác đang hoạt động. Nếu VPN đó được đặt là VPN luôn bật, hãy tắt tùy chọn này trong phần cài đặt VPN của Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN chưa được kết nối: lưu lượng của bạn không được bảo vệ.';
 
   @override
   String get status_idle => 'Đã ngắt kết nối';

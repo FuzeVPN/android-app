@@ -384,7 +384,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'A conexão foi interrompida. A VPN está tentando reconectar.';
+      'A conexão foi interrompida. O tráfego fica bloqueado até a VPN se reconectar.';
 
   @override
   String get status_connecting => 'Conectando';
@@ -419,6 +419,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Outra VPN está ativa. Se ela estiver definida como VPN sempre ativa, desative essa opção nas configurações de VPN do Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'A VPN não está conectada: seu tráfego não está protegido.';
 
   @override
   String get status_idle => 'Desconectado';

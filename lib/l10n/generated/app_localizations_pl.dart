@@ -386,7 +386,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Połączenie zostało przerwane. VPN próbuje połączyć się ponownie.';
+      'Połączenie zostało przerwane. Ruch pozostaje zablokowany do ponownego połączenia VPN.';
 
   @override
   String get status_connecting => 'Łączenie';
@@ -421,6 +421,10 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Aktywny jest inny VPN. Jeśli jest ustawiony jako „Stały VPN”, wyłącz to w ustawieniach VPN Androida.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN nie jest połączony: Twój ruch nie jest chroniony.';
 
   @override
   String get status_idle => 'Rozłączono';

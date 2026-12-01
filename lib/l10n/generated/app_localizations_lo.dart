@@ -381,7 +381,7 @@ class AppLocalizationsLo extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'ການເຊື່ອມຕໍ່ຖືກຂັດຂວາງ. VPN ກຳລັງພະຍາຍາມເຊື່ອມຕໍ່ໃໝ່.';
+      'ການເຊື່ອມຕໍ່ຖືກຂັດຂວາງ. ທຣາຟິກຈະຖືກບລັອກໄວ້ຈົນກວ່າ VPN ຈະເຊື່ອມຕໍ່ໃໝ່.';
 
   @override
   String get status_connecting => 'ກຳລັງເຊື່ອມຕໍ່';
@@ -416,6 +416,10 @@ class AppLocalizationsLo extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'ມີ VPN ອື່ນກຳລັງເຮັດວຽກຢູ່. ຖ້າມັນຖືກຕັ້ງເປັນ “VPN ແບບເປີດຕະຫຼອດເວລາ”, ກະລຸນາປິດການຕັ້ງຄ່ານັ້ນໃນການຕັ້ງຄ່າ VPN ຂອງ Android.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN ບໍ່ໄດ້ເຊື່ອມຕໍ່: ທຣາຟິກຂອງທ່ານບໍ່ໄດ້ຮັບການປົກປ້ອງ.';
 
   @override
   String get status_idle => 'ຕັດການເຊື່ອມຕໍ່ແລ້ວ';

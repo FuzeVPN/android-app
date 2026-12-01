@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s avbröts</string>
     <string name="vpn_tile_setup_required">Öppna appen först</string>
     <string name="vpn_tile_working">VPN-åtgärd pågår…</string>
-    <string name="vpn_notification_reconnecting">Ansluter igen… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Ansluter igen… · %1$s · trafik blockerad</string>
     <string name="vpn_system_action_required">Åtgärd krävs i Android-inställningarna</string>
+    <string name="vpn_notification_unprotected">%1$s inte ansluten · trafiken är inte skyddad</string>
     <string name="vpn_tile_reconnecting">Ansluter igen… · %1$s</string>
     <string name="vpn_notification_waiting_network">Väntar på nätverk · %1$s</string>
     <string name="vpn_tile_waiting_network">Väntar på nätverk · %1$s</string>

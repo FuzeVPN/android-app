@@ -324,6 +324,27 @@ void googleControllerTests() {
       },
     );
 
+    test('the guest a proven Google account replaces is logged out by native '
+        'code before its end', () async {
+      final h = await _googleHarness(nativeLogout: true);
+      addTearDown(h.close);
+      final store = h.store as _GoogleRenewalSessionStore;
+      h.api.profilesByToken['candidate-google-token'] =
+          _googleRegisteredProfile('candidate-google-user');
+      h.api.verification = GoogleAuthenticatedResult(
+        session: _session('candidate-google-token'),
+      );
+      await h.controller.googleAuth.begin(GoogleAuthPurpose.authenticate);
+      await pumpEventQueue();
+      expect(h.controller.googleAuth.state.step, GoogleAuthStep.authenticated);
+      expect(h.controller.token, 'candidate-google-token');
+      expect(store.logouts, [
+        'logout:guest-google-user:guest-google-token',
+        'clear',
+      ]);
+      expect(h.api.logoutTokens, isEmpty);
+    });
+
     test(
       'a lost verify response retains the original guest and encrypted cancellation ticket',
       () async {
@@ -838,6 +859,7 @@ UserProfile _googleRegisteredProfile(String userId) => UserProfile(
 
 Future<_GoogleControllerHarness> _googleHarness({
   VpnProtocol protocol = VpnProtocol.wireGuard,
+  bool nativeLogout = false,
 }) async {
   final api = _GoogleControllerApi()
     ..profilesByToken['guest-google-token'] = const UserProfile(
@@ -855,10 +877,11 @@ Future<_GoogleControllerHarness> _googleHarness({
       phase: VpnRuntimePhase.connected,
       protocol: protocol,
     );
-  final store = _GoogleGuestSessionStore()
-    ..storedSession = _session('guest-google-token')
-    ..deviceIds['guest-google-user'] = 'guest-google-device'
-    ..tunnel = tunnel;
+  final store =
+      (nativeLogout ? _GoogleRenewalSessionStore() : _GoogleGuestSessionStore())
+        ..storedSession = _session('guest-google-token')
+        ..deviceIds['guest-google-user'] = 'guest-google-device'
+        ..tunnel = tunnel;
   final h = _GoogleControllerHarness(
     api,
     store,
@@ -934,6 +957,44 @@ class _GoogleGuestSessionStore extends _FakeSessionStore
   @override
   Future<void> writeGuestAutoResume(bool enabled) async {
     autoResume = enabled;
+  }
+}
+
+/// Native code that writes each logout durably and never converts a session.
+class _GoogleRenewalSessionStore extends _GoogleGuestSessionStore
+    implements SessionRenewalStore {
+  // Logouts and session ends, in order.
+  final List<String> logouts = <String>[];
+
+  SessionRenewal _classic() {
+    final AuthSession? session = storedSession;
+    if (session == null) {
+      throw const SessionRenewalFailure(SessionRenewalError.unavailable);
+    }
+    return SessionRenewal(renewable: false, session: session);
+  }
+
+  @override
+  Future<SessionRenewal> upgradeSession({required String userId}) async =>
+      _classic();
+
+  @override
+  Future<SessionRenewal> ensureFreshSession({
+    String? userId,
+    bool force = false,
+    String? refusedAccessToken,
+  }) async => _classic();
+
+  @override
+  Future<bool> logoutSession({String? userId, String? accessToken}) async {
+    logouts.add('logout:$userId:$accessToken');
+    return true;
+  }
+
+  @override
+  Future<SessionTerminationResult> clearSession({bool expired = false}) {
+    logouts.add('clear');
+    return super.clearSession(expired: expired);
   }
 }
 

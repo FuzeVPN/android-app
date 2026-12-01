@@ -386,7 +386,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'A kapcsolat megszakadt. A VPN megpróbál újracsatlakozni.';
+      'A kapcsolat megszakadt. Az adatforgalom blokkolva marad, amíg a VPN újra nem csatlakozik.';
 
   @override
   String get status_connecting => 'Csatlakozás folyamatban';
@@ -420,6 +420,10 @@ class AppLocalizationsHu extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Egy másik VPN aktív. Ha „Mindig bekapcsolt VPN”-ként van beállítva, kapcsolja ki ezt az Android VPN-beállításaiban.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'A VPN nincs csatlakoztatva: az adatforgalma nem védett.';
 
   @override
   String get status_idle => 'Nincs csatlakoztatva';

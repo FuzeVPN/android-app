@@ -370,7 +370,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get status_reconnecting => '再接続しています…';
 
   @override
-  String get status_reconnectingDetail => '接続が中断されました。VPNが再接続を試みています。';
+  String get status_reconnectingDetail => '接続が中断されました。VPNが再接続するまで通信はブロックされます。';
 
   @override
   String get status_connecting => '接続中';
@@ -403,6 +403,9 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       '別のVPNが有効になっています。「常時接続 VPN」に設定されている場合は、AndroidのVPN設定でオフにしてください。';
+
+  @override
+  String get status_unprotectedDetail => 'VPNに接続されていません。通信は保護されていません。';
 
   @override
   String get status_idle => '切断済み';

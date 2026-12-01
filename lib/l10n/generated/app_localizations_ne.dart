@@ -384,7 +384,7 @@ class AppLocalizationsNe extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'जडान बाधित भयो। VPN पुनः जडान गर्ने प्रयास गर्दै छ।';
+      'जडान बाधित भयो। VPN पुनः जडान नभएसम्म ट्राफिक अवरुद्ध रहनेछ।';
 
   @override
   String get status_connecting => 'जडान हुँदै';
@@ -418,6 +418,10 @@ class AppLocalizationsNe extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'अर्को VPN सक्रिय छ। यो “सधैँ VPN मा” को रूपमा सेट छ भने, Android को VPN सेटिङमा यसलाई बन्द गर्नुहोस्।';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN जडान भएको छैन: तपाईंको ट्राफिक सुरक्षित छैन।';
 
   @override
   String get status_idle => 'जडान विच्छेद भएको';

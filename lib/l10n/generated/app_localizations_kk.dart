@@ -383,7 +383,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get status_reconnectingDetail =>
-      'Қосылым үзілді. VPN қайта қосылуға тырысуда.';
+      'Қосылым үзілді. VPN қайта қосылғанша трафик бұғатталып тұрады.';
 
   @override
   String get status_connecting => 'Қосылып жатыр';
@@ -416,6 +416,10 @@ class AppLocalizationsKk extends AppLocalizations {
   @override
   String get status_otherVpnDetail =>
       'Басқа VPN белсенді. Ол «Әрқашан қосулы VPN» ретінде орнатылса, бұл параметрді Android-тің VPN параметрлерінде өшіріңіз.';
+
+  @override
+  String get status_unprotectedDetail =>
+      'VPN қосылмаған: трафигіңіз қорғалмаған.';
 
   @override
   String get status_idle => 'Ажыратылды';

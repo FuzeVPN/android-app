@@ -14,8 +14,9 @@
     <string name="vpn_tile_interrupted">%1$s terputus</string>
     <string name="vpn_tile_setup_required">Buka aplikasi terlebih dahulu</string>
     <string name="vpn_tile_working">Operasi VPN sedang berlangsung…</string>
-    <string name="vpn_notification_reconnecting">Menghubungkan kembali… · %1$s</string>
+    <string name="vpn_notification_reconnecting">Menghubungkan kembali… · %1$s · lalu lintas diblokir</string>
     <string name="vpn_system_action_required">Tindakan diperlukan di pengaturan Android</string>
+    <string name="vpn_notification_unprotected">%1$s tidak terhubung · lalu lintas tidak terlindungi</string>
     <string name="vpn_tile_reconnecting">Menghubungkan kembali… · %1$s</string>
     <string name="vpn_notification_waiting_network">Menunggu jaringan · %1$s</string>
     <string name="vpn_tile_waiting_network">Menunggu jaringan · %1$s</string>

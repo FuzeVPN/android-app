@@ -136,8 +136,8 @@ class ConnectivityBindRaceWiringTest {
         val loop = block(block(bridge, "private fun watchPhysicalNetworksWithoutCallback() = observerScope.launch {"),
             "while (true) {")
         val tick = block(loop, "synchronized(recoveryLock) {")
-        // Nothing else in the loop: the tick, then the delay.
-        assertEquals(loop, "while (true) { ${flat(tick)} delay(1_000L) }", flat(loop))
+        // Nothing else in the loop: the tick, the wake of a network wait (outside the lock), then the delay.
+        assertEquals(loop, "while (true) { ${flat(tick)} physicalNetworkSignal.nudge() delay(1_000L) }", flat(loop))
         assertFalse(tick, tick.contains("delay("))
         assertTrue(tick, after(tick, "synchronized(recoveryLock) {").startsWith("if (activeProtocol == VpnProtocol.OPENVPN) {"))
         for (part in listOf("physicalNetworkVanished()", "physicalLosses.incrementAndGet()", "signalOpenVpnNetworkLoss()",

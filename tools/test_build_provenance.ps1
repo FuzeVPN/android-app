@@ -66,4 +66,113 @@ try { Publish-NativeBundleStage $replacementStage $destination } catch { $reject
 if (-not $rejected) { throw 'Importer replaced an existing bundle.' }
 if ([IO.File]::ReadAllText((Join-Path $expected 'openvpn3-core/import-fixture.txt')) -ne 'isolated fixture') { throw 'Existing bundle changed during refused replacement.' }
 Write-Host 'PASS: existing native bundle is preserved when replacement is refused.'
+
+# OpenVPN 3 Core series (patches/openvpn3): the recorded patches are applied in
+# order to the pinned commit outside the checkout, and the exported tree must be
+# the reviewed one. A synthetic repository stands in for the upstream clone.
+function Invoke-FixtureGit([string]$Repository, [string[]]$Arguments) {
+    $output = & git -C $Repository -c user.name=fixture -c user.email=fixture@example.invalid -c core.autocrlf=false @Arguments 2>&1
+    if ($LASTEXITCODE -ne 0) { throw "Fixture git $($Arguments -join ' ') failed: $output" }
+    return ($output | Out-String).Trim()
+}
+$seriesFixture = Join-Path $OutputDirectory ('openvpn3-series-' + [guid]::NewGuid().ToString('N'))
+$seriesCore = Join-Path $seriesFixture 'core'
+$seriesDirectory = Join-Path $seriesFixture 'patches/openvpn3'
+New-Item -ItemType Directory -Path $seriesCore, $seriesDirectory -Force | Out-Null
+$null = Invoke-FixtureGit $seriesCore @('init', '--quiet')
+# As upstream's .gitattributes: headers stay LF in every export.
+[IO.File]::WriteAllText((Join-Path $seriesCore '.gitattributes'), "*.hpp eol=lf`n")
+[IO.File]::WriteAllText((Join-Path $seriesCore 'kuparse.hpp'), "remote_cert_tls();`nremote_cert_ku_clears();`n")
+$null = Invoke-FixtureGit $seriesCore @('add', '-A')
+$null = Invoke-FixtureGit $seriesCore @('commit', '--quiet', '-m', 'pinned')
+$seriesBase = Invoke-FixtureGit $seriesCore @('rev-parse', 'HEAD')
+[IO.File]::WriteAllText((Join-Path $seriesCore 'kuparse.hpp'), "remote_cert_tls();`nremote_cert_ku_keeps();`n")
+$null = Invoke-FixtureGit $seriesCore @('commit', '--quiet', '-am', 'fix')
+[IO.File]::WriteAllText((Join-Path $seriesCore 'fixture.crt'), "certificate`n")
+$null = Invoke-FixtureGit $seriesCore @('add', '-A')
+$null = Invoke-FixtureGit $seriesCore @('commit', '--quiet', '-m', 'fixture')
+$seriesTree = Invoke-FixtureGit $seriesCore @('rev-parse', 'HEAD^{tree}')
+$null = Invoke-FixtureGit $seriesCore @('format-patch', '--quiet', '--zero-commit', '--no-signature', '--full-index', '-o', $seriesDirectory, "$seriesBase..HEAD")
+$null = Invoke-FixtureGit $seriesCore @('checkout', '--quiet', '--detach', $seriesBase)
+$seriesNames = @(Get-ChildItem -LiteralPath $seriesDirectory -Filter '*.patch' | Sort-Object Name | ForEach-Object Name)
+[IO.File]::WriteAllText((Join-Path $seriesDirectory 'series'), (($seriesNames -join "`n") + "`n"))
+$seriesMetadata = [pscustomobject]@{ localPatches = @($seriesNames | ForEach-Object {
+    [pscustomobject]@{ path = "patches/openvpn3/$_"; sha256 = (Get-FileHash -LiteralPath (Join-Path $seriesDirectory $_) -Algorithm SHA256).Hash.ToLowerInvariant() }
+}) }
+$seriesObjects = (Get-ChildItem -LiteralPath (Join-Path $seriesCore '.git/objects') -Recurse -File).Count
+$seriesPatches = Get-OpenVpn3CoreSeries $seriesDirectory $seriesMetadata
+if ($seriesPatches.Count -ne 2) { throw 'The recorded series was not read in full.' }
+$seriesArchive = Join-Path $seriesFixture 'core.zip'
+# The export borrows git variables and must give them back as they were: an
+# absent variable left empty (PowerShell 7) makes git refuse every repository.
+$borrowedGitVariables = @('GIT_INDEX_FILE', 'GIT_OBJECT_DIRECTORY', 'GIT_ALTERNATE_OBJECT_DIRECTORIES', 'GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0')
+function Get-BorrowedGitVariables {
+    ($borrowedGitVariables | ForEach-Object {
+        if (Test-Path -LiteralPath "Env:$_") { "$_=[$((Get-Item -LiteralPath "Env:$_").Value)]" } else { "$_ absent" }
+    }) -join '; '
+}
+$gitVariablesBefore = Get-BorrowedGitVariables
+Export-OpenVpn3CoreTree -Core $seriesCore -BaseCommit $seriesBase -Patches $seriesPatches -ExpectedTree $seriesTree -Archive $seriesArchive
+if ((Get-BorrowedGitVariables) -cne $gitVariablesBefore) { throw "The Core export did not restore the git variables: $(Get-BorrowedGitVariables)" }
+$seriesExport = Join-Path $seriesFixture 'export'
+Expand-Archive -LiteralPath $seriesArchive -DestinationPath $seriesExport
+if (-not ([IO.File]::ReadAllText((Join-Path $seriesExport 'kuparse.hpp'))).Contains('remote_cert_ku_keeps') -or
+    -not (Test-Path -LiteralPath (Join-Path $seriesExport 'fixture.crt') -PathType Leaf)) {
+    throw 'The exported Core lacks the recorded series.'
+}
+if ((Invoke-FixtureGit $seriesCore @('status', '--porcelain')) -or (Invoke-FixtureGit $seriesCore @('rev-parse', 'HEAD')) -ne $seriesBase -or
+    (Get-ChildItem -LiteralPath (Join-Path $seriesCore '.git/objects') -Recurse -File).Count -ne $seriesObjects) {
+    throw 'Applying the series changed the upstream checkout or its object database.'
+}
+Write-Host 'PASS: the recorded series is applied in order outside the checkout and exports the reviewed tree.'
+# The locked Core bytes come from an export with core.autocrlf=true: the export
+# must write them whatever the workstation sets (LF for upstream's eol=lf
+# headers, CRLF for the other text files).
+$seriesConfigVariables = @('GIT_CONFIG_COUNT', 'GIT_CONFIG_KEY_0', 'GIT_CONFIG_VALUE_0')
+foreach ($workstationAutoCrlf in @('false', 'input', 'true')) {
+    $savedConfig = @{}
+    foreach ($name in $seriesConfigVariables) { $savedConfig[$name] = [Environment]::GetEnvironmentVariable($name, 'Process') }
+    $eolArchive = Join-Path $seriesFixture "core-autocrlf-$workstationAutoCrlf.zip"
+    try {
+        [Environment]::SetEnvironmentVariable('GIT_CONFIG_COUNT', '1', 'Process')
+        [Environment]::SetEnvironmentVariable('GIT_CONFIG_KEY_0', 'core.autocrlf', 'Process')
+        [Environment]::SetEnvironmentVariable('GIT_CONFIG_VALUE_0', $workstationAutoCrlf, 'Process')
+        Export-OpenVpn3CoreTree -Core $seriesCore -BaseCommit $seriesBase -Patches $seriesPatches -ExpectedTree $seriesTree -Archive $eolArchive
+    } finally {
+        foreach ($name in $seriesConfigVariables) {
+            if ($null -eq $savedConfig[$name]) { Remove-Item -LiteralPath "Env:$name" -ErrorAction SilentlyContinue }
+            else { [Environment]::SetEnvironmentVariable($name, $savedConfig[$name], 'Process') }
+        }
+    }
+    if ((Get-BorrowedGitVariables) -cne $gitVariablesBefore) { throw "The autocrlf case did not restore the git variables: $(Get-BorrowedGitVariables)" }
+    $eolExport = Join-Path $seriesFixture "export-autocrlf-$workstationAutoCrlf"
+    Expand-Archive -LiteralPath $eolArchive -DestinationPath $eolExport
+    if ([IO.File]::ReadAllText((Join-Path $eolExport 'kuparse.hpp')) -cne "remote_cert_tls();`nremote_cert_ku_keeps();`n" -or
+        [IO.File]::ReadAllText((Join-Path $eolExport 'fixture.crt')) -cne "certificate`r`n") {
+        throw "With core.autocrlf=$workstationAutoCrlf on the workstation, the Core export changes the locked line endings."
+    }
+}
+Write-Host 'PASS: the Core export writes the locked line endings whatever the workstation core.autocrlf.'
+$seriesRejections = [ordered]@{
+    'a tree other than the reviewed one' = { Export-OpenVpn3CoreTree -Core $seriesCore -BaseCommit $seriesBase -Patches $seriesPatches -ExpectedTree ('0' * 40) -Archive (Join-Path $seriesFixture 'wrong-tree.zip') }
+    'a skipped patch' = { Export-OpenVpn3CoreTree -Core $seriesCore -BaseCommit $seriesBase -Patches @($seriesPatches[1]) -ExpectedTree $seriesTree -Archive (Join-Path $seriesFixture 'skipped.zip') }
+    'a series longer than the metadata' = { Get-OpenVpn3CoreSeries $seriesDirectory ([pscustomobject]@{ localPatches = @($seriesMetadata.localPatches[0]) }) }
+    'patches in another order' = { Get-OpenVpn3CoreSeries $seriesDirectory ([pscustomobject]@{ localPatches = @($seriesMetadata.localPatches[1], $seriesMetadata.localPatches[0]) }) }
+    'a patch whose bytes changed' = {
+        $changed = Join-Path $seriesDirectory $seriesNames[0]
+        [IO.File]::AppendAllText($changed, "`n")
+        try { Get-OpenVpn3CoreSeries $seriesDirectory $seriesMetadata } finally {
+            $bytes = [IO.File]::ReadAllBytes($changed); [IO.File]::WriteAllBytes($changed, $bytes[0..($bytes.Length - 2)])
+        }
+    }
+}
+foreach ($case in $seriesRejections.GetEnumerator()) {
+    $rejected = $false
+    try { $null = & $case.Value } catch { $rejected = $true }
+    if (-not $rejected) { throw "The Core series accepted $($case.Key)." }
+    Write-Host "PASS: the Core series refuses $($case.Key)."
+}
+if ((Get-BorrowedGitVariables) -cne $gitVariablesBefore) { throw "A refused Core export did not restore the git variables: $(Get-BorrowedGitVariables)" }
+Write-Host 'PASS: every Core export, accepted or refused, restores the git variables it borrows.'
+if ((Get-OpenVpn3CoreSeries $seriesDirectory $seriesMetadata).Count -ne 2) { throw 'The restored series is refused.' }
 Write-Host "Build provenance checks passed. Fixtures: $OutputDirectory"
