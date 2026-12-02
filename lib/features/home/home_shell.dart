@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 
 import '../../app_controller.dart';
 import '../../app_theme.dart';
+import '../../core/device_profile.dart';
 import '../../core/diagnostics.dart';
 import '../../core/excluded_apps.dart';
 import '../../core/location_grouping.dart';

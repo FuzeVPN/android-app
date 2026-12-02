@@ -171,10 +171,13 @@ abstract final class AppCopy {
       'billing.restoreError' => localizations.billing_restoreError,
       'billing.managementError' => localizations.billing_managementError,
       'billing.storeUnavailable' => localizations.billing_storeUnavailable,
+      'billing.otherStore' => localizations.billing_otherStore,
       'externalLink.failed' => localizations.externalLink_failed,
       'externalLink.copy' => localizations.externalLink_copy,
       'externalLink.copied' => localizations.externalLink_copied,
       'externalLink.copyFailed' => localizations.externalLink_copyFailed,
+      'externalLink.scan' => localizations.externalLink_scan,
+      'externalLink.elsewhere' => localizations.externalLink_elsewhere,
       'settings.deleteAccount' => localizations.settings_deleteAccount,
       'settings.deleteAccountDetail' =>
         localizations.settings_deleteAccountDetail,

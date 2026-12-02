@@ -591,9 +591,11 @@
     },
     "locations_noCompatibleServer": "Nincs elérhető kompatibilis szerver.",
     "externalLink_failed": "A hivatkozást nem lehet megnyitni. Másolja ki, és nyissa meg a böngészőben.",
+    "externalLink_elsewhere": "Nyissa meg ezt a hivatkozást a telefonján vagy a számítógépén.",
     "externalLink_copy": "Hivatkozás másolása",
     "externalLink_copied": "Hivatkozás másolva",
     "externalLink_copyFailed": "A hivatkozást nem lehet másolni. Jelölje ki az alábbi címet.",
+    "externalLink_scan": "Vagy olvassa be ezt a kódot a telefonjával a hivatkozás megnyitásához.",
     "settings_deleteAccount": "Fiókom törlése",
     "settings_deleteAccountDetail": "A fióktörlési kérelem menetének megtekintése",
     "billing_title": "Fuze Premium",
@@ -635,6 +637,7 @@
     "billing_restoreError": "A vásárlásokat nem lehet visszaállítani. Próbálja újra.",
     "billing_managementError": "Az előfizetéskezelést nem lehet megnyitni. Próbálja újra.",
     "billing_storeUnavailable": "A Google Play nem érhető el ezen az eszközön.",
+    "billing_otherStore": "Ezen az eszközön nem lehet előfizetést vásárolni. Fizessen elő a FuzeVPN alkalmazásban egy androidos telefonon, majd jelentkezzen be itt ugyanazzal a fiókkal.",
     "@billing_accessUntil": {
       "placeholders": {
         "date": {

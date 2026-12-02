@@ -591,9 +591,11 @@
     },
     "locations_noCompatibleServer": "没有可用的兼容服务器。",
     "externalLink_failed": "无法打开此链接。您可以复制链接并在浏览器中打开。",
+    "externalLink_elsewhere": "请在手机或电脑上打开此链接。",
     "externalLink_copy": "复制链接",
     "externalLink_copied": "链接已复制",
     "externalLink_copyFailed": "无法复制链接。请选择下方地址。",
+    "externalLink_scan": "或用手机扫描此二维码打开链接。",
     "settings_deleteAccount": "删除我的账户",
     "settings_deleteAccountDetail": "查看申请删除账户的流程",
     "billing_title": "Fuze Premium",
@@ -635,6 +637,7 @@
     "billing_restoreError": "无法恢复购买。请重试。",
     "billing_managementError": "无法打开订阅管理。请重试。",
     "billing_storeUnavailable": "此设备无法使用 Google Play。",
+    "billing_otherStore": "无法在此设备上购买订阅。请在 Android 手机上的 FuzeVPN 应用中订阅，然后在此使用同一账号登录。",
     "@billing_accessUntil": {
       "placeholders": {
         "date": {

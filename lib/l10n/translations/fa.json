@@ -591,9 +591,11 @@
     },
     "locations_noCompatibleServer": "هیچ سرور سازگاری در دسترس نیست.",
     "externalLink_failed": "این پیوند باز نشد. می‌توانید آن را کپی کرده و در مرورگر خود باز کنید.",
+    "externalLink_elsewhere": "این پیوند را در تلفن یا رایانهٔ خود باز کنید.",
     "externalLink_copy": "کپی پیوند",
     "externalLink_copied": "پیوند کپی شد",
     "externalLink_copyFailed": "پیوند کپی نشد. نشانی زیر را انتخاب کنید.",
+    "externalLink_scan": "یا برای باز کردن پیوند، این کد را با تلفن خود اسکن کنید.",
     "settings_deleteAccount": "حذف حساب من",
     "settings_deleteAccountDetail": "مشاهده مراحل درخواست حذف حساب",
     "billing_title": "Fuze Premium",
@@ -635,6 +637,7 @@
     "billing_restoreError": "بازیابی خریدها ممکن نیست. دوباره تلاش کنید.",
     "billing_managementError": "باز کردن مدیریت اشتراک ممکن نیست. دوباره تلاش کنید.",
     "billing_storeUnavailable": "Google Play در این دستگاه در دسترس نیست.",
+    "billing_otherStore": "در این دستگاه نمی‌توان اشتراک خرید. در برنامه FuzeVPN روی یک تلفن Android مشترک شوید، سپس با همان حساب اینجا وارد شوید.",
     "@billing_accessUntil": {
       "placeholders": {
         "date": {

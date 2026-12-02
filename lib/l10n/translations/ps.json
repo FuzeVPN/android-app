@@ -591,9 +591,11 @@
     },
     "locations_noCompatibleServer": "هېڅ سازګار سرور شتون نلري.",
     "externalLink_failed": "دا لینک خلاص نشو. تاسو کولای شئ دا کاپي کړئ او په خپل براوزر کې یې خلاص کړئ.",
+    "externalLink_elsewhere": "دا لینک په خپل تلیفون یا کمپیوټر کې پرانیزئ.",
     "externalLink_copy": "لینک کاپي کړئ",
     "externalLink_copied": "لینک کاپي شو",
     "externalLink_copyFailed": "لینک کاپي نشو. لاندې پته وټاکئ.",
+    "externalLink_scan": "یا د لینک د خلاصولو لپاره دا کوډ په خپل تلیفون سکن کړئ.",
     "settings_deleteAccount": "خپل حساب حذف کړئ",
     "settings_deleteAccountDetail": "د حساب د حذف کولو د غوښتنې پروسه وګورئ",
     "billing_title": "Fuze Premium",
@@ -635,6 +637,7 @@
     "billing_restoreError": "پیرودنې بېرته راوړل نشوې. بیا هڅه وکړئ.",
     "billing_managementError": "د ګډون د اداره کولو پاڼه خلاصه نشوه. بیا هڅه وکړئ.",
     "billing_storeUnavailable": "Google Play پر دې وسیله شتون نلري.",
+    "billing_otherStore": "په دې وسیله کې ګډون نه شي اخیستل کېدای. د Android تلیفون په FuzeVPN اپ کې ګډون وکړئ، بیا دلته په همغه حساب ننوځئ.",
     "@billing_accessUntil": {
       "placeholders": {
         "date": {

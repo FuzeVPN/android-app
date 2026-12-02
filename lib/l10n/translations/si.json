@@ -591,9 +591,11 @@
     },
     "locations_noCompatibleServer": "අනුකූල සේවාදායකයක් ලබා ගත නොහැක.",
     "externalLink_failed": "මෙම සබැඳිය විවෘත කළ නොහැක. ඔබට එය පිටපත් කර ඔබේ බ්‍රවුසරයෙන් විවෘත කළ හැක.",
+    "externalLink_elsewhere": "මෙම සබැඳිය ඔබගේ දුරකථනයේ හෝ පරිගණකයේ විවෘත කරන්න.",
     "externalLink_copy": "සබැඳිය පිටපත් කරන්න",
     "externalLink_copied": "සබැඳිය පිටපත් කරන ලදී",
     "externalLink_copyFailed": "සබැඳිය පිටපත් කළ නොහැක. පහත ලිපිනය තෝරන්න.",
+    "externalLink_scan": "නැතහොත් සබැඳිය විවෘත කිරීමට ඔබේ දුරකථනයෙන් මෙම කේතය ස්කෑන් කරන්න.",
     "settings_deleteAccount": "මගේ ගිණුම මකන්න",
     "settings_deleteAccountDetail": "ගිණුම මැකීමේ ඉල්ලීම් ක්‍රියාපටිපාටිය බලන්න",
     "billing_title": "Fuze Premium",
@@ -635,6 +637,7 @@
     "billing_restoreError": "මිලදී ගැනීම් ප්‍රතිසාධනය කළ නොහැක. නැවත උත්සාහ කරන්න.",
     "billing_managementError": "දායකත්ව කළමනාකරණය විවෘත කළ නොහැක. නැවත උත්සාහ කරන්න.",
     "billing_storeUnavailable": "මෙම උපාංගයේ Google Play ලබා ගත නොහැක.",
+    "billing_otherStore": "මෙම උපාංගයෙන් දායකත්ව මිලදී ගත නොහැක. Android දුරකථනයක ඇති FuzeVPN යෙදුමෙන් දායක වී, පසුව එම ගිණුමෙන්ම මෙහි පිවිසෙන්න.",
     "@billing_accessUntil": {
       "placeholders": {
         "date": {

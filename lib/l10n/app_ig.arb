@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "Enweghị sava kwekọrọ dị.",
   "externalLink_failed": "Enweghị ike imepe njikọ a. Ị nwere ike ịkọpịa ya ma mepee ya na ihe nchọgharị gị.",
+  "externalLink_elsewhere": "Mepee njikọ a na ekwentị gị ma ọ bụ kọmputa gị.",
   "externalLink_copy": "Kọpịa njikọ",
   "externalLink_copied": "Ekọpịrị njikọ",
   "externalLink_copyFailed": "Enweghị ike ịkọpịa njikọ ahụ. Họrọ adreesị dị n’okpuru.",
+  "externalLink_scan": "Ma ọ bụ jiri ekwentị gị nyochaa koodu a iji mepee njikọ ahụ.",
   "settings_deleteAccount": "Hichapụ akaụntụ m",
   "settings_deleteAccountDetail": "Lee usoro arịrịọ ihichapụ akaụntụ",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "Enweghị ike iweghachi ihe ị zụtara. Nwaa ọzọ.",
   "billing_managementError": "Enweghị ike imepe njikwa ndebanye. Nwaa ọzọ.",
   "billing_storeUnavailable": "Google Play adịghị dị na ngwaọrụ a.",
+  "billing_otherStore": "Enweghị ike ịzụta ndebanye aha na ngwaọrụ a. Debanye aha na ngwa FuzeVPN na ekwentị Android, wee banye ebe a site na otu akaụntụ ahụ.",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

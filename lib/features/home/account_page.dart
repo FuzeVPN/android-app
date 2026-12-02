@@ -108,13 +108,16 @@ class AccountPage extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 24),
-      _AccountSectionLabel(
-        label: context.copy('settings.safety'),
-        icon: Icons.shield_outlined,
-      ),
-      _NetworkProtectionCard(controller: controller),
+      if (!DeviceProfile.of(context).television || controller.supportsAdBlocker)
+        _AccountSectionLabel(
+          label: context.copy('settings.safety'),
+          icon: Icons.shield_outlined,
+        ),
+      // A TV has no VPN settings to open: its permanent VPN is not the user's.
+      if (!DeviceProfile.of(context).television)
+        _NetworkProtectionCard(controller: controller),
       if (controller.supportsAdBlocker) ...<Widget>[
-        const SizedBox(height: 12),
+        if (!DeviceProfile.of(context).television) const SizedBox(height: 12),
         _AdBlockerCard(controller: controller),
       ],
       const SizedBox(height: 24),

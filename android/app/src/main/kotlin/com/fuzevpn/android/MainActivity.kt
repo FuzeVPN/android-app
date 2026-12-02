@@ -49,6 +49,7 @@ class MainActivity : FlutterActivity() {
         )
         googleAuthBridge = GoogleAuthBridge(this, flutterEngine.dartExecutor.binaryMessenger)
         turnstileBridge = NativeTurnstileBridge(this, flutterEngine.dartExecutor.binaryMessenger)
+        DeviceProfile.register(this, flutterEngine.dartExecutor.binaryMessenger)
     }
 
     override fun onResume() {

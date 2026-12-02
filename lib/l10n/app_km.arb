@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "គ្មានម៉ាស៊ីនមេដែលត្រូវគ្នាទេ។",
   "externalLink_failed": "មិនអាចបើកតំណនេះបានទេ។ អ្នកអាចចម្លងវា ហើយបើកក្នុងកម្មវិធីរុករកតាមអ៊ីនធឺណិតរបស់អ្នក។",
+  "externalLink_elsewhere": "បើកតំណនេះនៅលើទូរសព្ទ ឬកុំព្យូទ័ររបស់អ្នក។",
   "externalLink_copy": "ចម្លងតំណ",
   "externalLink_copied": "បានចម្លងតំណ",
   "externalLink_copyFailed": "មិនអាចចម្លងតំណបានទេ។ សូមជ្រើសរើសអាសយដ្ឋានខាងក្រោម។",
+  "externalLink_scan": "ឬស្កេនកូដនេះដោយប្រើទូរសព្ទរបស់អ្នក ដើម្បីបើកតំណ។",
   "settings_deleteAccount": "លុបគណនីរបស់ខ្ញុំ",
   "settings_deleteAccountDetail": "មើលនីតិវិធីស្នើសុំលុបគណនី",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "មិនអាចស្តារការទិញបានទេ។ សូមព្យាយាមម្តងទៀត។",
   "billing_managementError": "មិនអាចបើកការគ្រប់គ្រងការជាវបានទេ។ សូមព្យាយាមម្តងទៀត។",
   "billing_storeUnavailable": "Google Play មិនអាចប្រើបានលើឧបករណ៍នេះទេ។",
+  "billing_otherStore": "មិនអាចទិញការជាវនៅលើឧបករណ៍នេះបានទេ។ សូមជាវនៅក្នុងកម្មវិធី FuzeVPN លើទូរសព្ទ Android រួចចូលគណនីនៅទីនេះដោយប្រើគណនីដដែល។",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

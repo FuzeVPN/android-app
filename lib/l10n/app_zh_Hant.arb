@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "沒有可相容的伺服器。",
   "externalLink_failed": "無法開啟此連結。您可以複製連結並在瀏覽器中開啟。",
+  "externalLink_elsewhere": "請在手機或電腦上開啟此連結。",
   "externalLink_copy": "複製連結",
   "externalLink_copied": "連結已複製",
   "externalLink_copyFailed": "無法複製連結。請選取下方網址。",
+  "externalLink_scan": "或用手機掃描此 QR 碼開啟連結。",
   "settings_deleteAccount": "刪除我的帳戶",
   "settings_deleteAccountDetail": "查看申請刪除帳戶的流程",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "無法還原購買。請重試。",
   "billing_managementError": "無法開啟訂閱管理。請重試。",
   "billing_storeUnavailable": "此裝置無法使用 Google Play。",
+  "billing_otherStore": "無法在此裝置上購買訂閱。請在 Android 手機上的 FuzeVPN 應用程式中訂閱，然後在此使用同一帳戶登入。",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

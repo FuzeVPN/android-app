@@ -591,9 +591,11 @@
     },
     "locations_noCompatibleServer": "Nuk ka asnjë server të përputhshëm në dispozicion.",
     "externalLink_failed": "Kjo lidhje nuk mund të hapet. Mund ta kopjoni dhe ta hapni në shfletuesin tuaj.",
+    "externalLink_elsewhere": "Hapeni këtë lidhje në telefon ose kompjuter.",
     "externalLink_copy": "Kopjo lidhjen",
     "externalLink_copied": "Lidhja u kopjua",
     "externalLink_copyFailed": "Lidhja nuk mund të kopjohet. Zgjidhni adresën më poshtë.",
+    "externalLink_scan": "Ose skanojeni këtë kod me telefonin për të hapur lidhjen.",
     "settings_deleteAccount": "Fshi llogarinë time",
     "settings_deleteAccountDetail": "Shihni procedurën e kërkesës për fshirjen e llogarisë",
     "billing_title": "Fuze Premium",
@@ -635,6 +637,7 @@
     "billing_restoreError": "Nuk mund të rikthehen blerjet. Provoni përsëri.",
     "billing_managementError": "Nuk mund të hapet menaxhimi i abonimit. Provoni përsëri.",
     "billing_storeUnavailable": "Google Play nuk disponohet në këtë pajisje.",
+    "billing_otherStore": "Abonimet nuk mund të blihen në këtë pajisje. Abonohuni në aplikacionin FuzeVPN në një telefon Android, pastaj hyni këtu me të njëjtën llogari.",
     "@billing_accessUntil": {
       "placeholders": {
         "date": {

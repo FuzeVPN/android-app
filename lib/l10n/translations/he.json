@@ -591,9 +591,11 @@
     },
     "locations_noCompatibleServer": "אין שרת תואם זמין.",
     "externalLink_failed": "לא ניתן לפתוח את הקישור הזה. אפשר להעתיק אותו ולפתוח אותו בדפדפן.",
+    "externalLink_elsewhere": "פתחו את הקישור הזה בטלפון או במחשב.",
     "externalLink_copy": "העתק קישור",
     "externalLink_copied": "הקישור הועתק",
     "externalLink_copyFailed": "לא ניתן להעתיק את הקישור. בחר את הכתובת שלמטה.",
+    "externalLink_scan": "או לסרוק את הקוד הזה בטלפון כדי לפתוח את הקישור.",
     "settings_deleteAccount": "מחק את החשבון שלי",
     "settings_deleteAccountDetail": "הצג את הנוהל לבקשת מחיקת חשבון",
     "billing_title": "Fuze Premium",
@@ -635,6 +637,7 @@
     "billing_restoreError": "לא ניתן לשחזר רכישות. נסה שוב.",
     "billing_managementError": "לא ניתן לפתוח את ניהול המנויים. נסה שוב.",
     "billing_storeUnavailable": "Google Play אינו זמין במכשיר הזה.",
+    "billing_otherStore": "לא ניתן לרכוש מינוי במכשיר הזה. אפשר להירשם למינוי באפליקציית FuzeVPN בטלפון Android, ואז להתחבר כאן עם אותו חשבון.",
     "@billing_accessUntil": {
       "placeholders": {
         "date": {

@@ -1876,6 +1876,10 @@ class AppLocalizationsMg extends AppLocalizations {
       'Tsy afaka misokatra ity rohy ity. Afaka kopiana ary sokafana amin’ny mpitety tranonkala ianareo.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Sokafy aminʼny findainao na ordinateranao ity rohy ity.';
+
+  @override
   String get externalLink_copy => 'Kopio ny rohy';
 
   @override
@@ -1884,6 +1888,10 @@ class AppLocalizationsMg extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Tsy afaka mikopia ny rohy. Safidio ny adiresy eto ambany.';
+
+  @override
+  String get externalLink_scan =>
+      'Na skanio amin’ny findainareo ity kaody ity hanokafana ny rohy.';
 
   @override
   String get settings_deleteAccount => 'Hamafa ny kaontiko';
@@ -2030,6 +2038,10 @@ class AppLocalizationsMg extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Tsy azo ampiasaina amin’ity fitaovana ity ny Google Play.';
+
+  @override
+  String get billing_otherStore =>
+      'Tsy azo vidiana amin’ity fitaovana ity ny famandrihana. Manaova famandrihana ao amin’ny fampiharana FuzeVPN amin’ny finday Android, avy eo midira eto amin’ilay kaonty ihany.';
 
   @override
   String get welcome_title => 'Ny VPN-nareo, natao ho tsotra.';

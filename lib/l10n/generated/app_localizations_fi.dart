@@ -1853,6 +1853,10 @@ class AppLocalizationsFi extends AppLocalizations {
       'Linkkiä ei voi avata. Voit kopioida linkin ja avata sen selaimessa.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Avaa tämä linkki puhelimella tai tietokoneella.';
+
+  @override
   String get externalLink_copy => 'Kopioi linkki';
 
   @override
@@ -1861,6 +1865,10 @@ class AppLocalizationsFi extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Linkkiä ei voitu kopioida. Valitse alla oleva osoite.';
+
+  @override
+  String get externalLink_scan =>
+      'Tai skannaa tämä koodi puhelimella avataksesi linkin.';
 
   @override
   String get settings_deleteAccount => 'Poista tilini';
@@ -2004,6 +2012,10 @@ class AppLocalizationsFi extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play ei ole käytettävissä tällä laitteella.';
+
+  @override
+  String get billing_otherStore =>
+      'Tällä laitteella ei voi ostaa tilausta. Tilaa FuzeVPN-sovelluksessa Android-puhelimella ja kirjaudu sitten tähän samalla tilillä.';
 
   @override
   String get welcome_title => 'VPN-palvelusi, yksinkertaisesti.';

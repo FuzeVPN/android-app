@@ -67,7 +67,8 @@ class ConnectionPage extends StatelessWidget {
         if (controller.notice?.titleKey == 'notice.controller.title' &&
             controller.notice?.arguments['code'] ==
                 'vpn_permission_other_vpn' &&
-            controller.supportsSystemProtectionSettings) ...<Widget>[
+            controller.supportsSystemProtectionSettings &&
+            !DeviceProfile.of(context).television) ...<Widget>[
           const SizedBox(height: 8),
           Align(
             alignment: AlignmentDirectional.centerStart,

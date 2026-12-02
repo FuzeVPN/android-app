@@ -28,6 +28,7 @@ relevé des composants d’un APK donné.
 | url_launcher | 6.3.2 | BSD-3-Clause | Liens publics |
 | url_launcher_android | 6.3.32 | BSD-3-Clause | Implémentation Android |
 | url_launcher_platform_interface | 2.3.2 | BSD-3-Clause | Interface du plugin |
+| qr | 4.0.1 | BSD-3-Clause | QR code des liens publics (TV sans navigateur) |
 | WireGuard Android Tunnel local | 1.0.20260102-fuzevpn-fgs | Apache-2.0 pour le tunnel Java ; notices natives distinctes | Service VPN partagé et démarrage protégé |
 | wireguard-go | v0.0.0-20261024220952-b3bc704ef0ee (commit `b3bc704ef0ee21a36298601a9e1e5ff90377ac52`) | MIT | Moteur Go, via le pont natif modifié |
 | wireguard-tools | e2ecaaa739144997ccff89d6ad6ec81698ea6ced | GPL-2.0-only ; nombreux fichiers GPL-2.0-only OR MIT, netlink LGPL-2.1-or-later | Outils `libwg.so` / `libwg-quick.so` conservés dans l’AAR, exclus de l’APK et de l’AAB (`packaging.jniLibs.excludes`) : non livrés |

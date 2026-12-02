@@ -1088,6 +1088,9 @@ class PrimaryVpnAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final _PrimaryVpnMode mode = _primaryVpnMode(controller);
+    // On a TV the main action takes the focus each time it changes, so the
+    // remote's OK button acts on it at once.
+    final bool autofocus = DeviceProfile.of(context).television;
     final ButtonStyle actionStyle = FilledButton.styleFrom(
       minimumSize: const Size(double.infinity, 60),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
@@ -1102,6 +1105,7 @@ class PrimaryVpnAction extends StatelessWidget {
       case _PrimaryVpnMode.cancel:
         return FilledButton.icon(
           style: actionStyle,
+          autofocus: autofocus,
           onPressed: controller.tunnelState.isReconnecting
               ? controller.requestUserDisconnect
               : controller.cancelConnectionAttempt,
@@ -1115,6 +1119,7 @@ class PrimaryVpnAction extends StatelessWidget {
       case _PrimaryVpnMode.disconnect:
         final bool isStopping = mode == _PrimaryVpnMode.stopping;
         final Widget action = FilledButton.icon(
+          autofocus: autofocus,
           style: actionStyle.copyWith(
             backgroundColor: WidgetStateProperty.resolveWith(
               (states) => states.contains(WidgetState.disabled)
@@ -1148,6 +1153,7 @@ class PrimaryVpnAction extends StatelessWidget {
           children: <Widget>[
             action,
             if (controller.supportsSystemProtectionSettings &&
+                !DeviceProfile.of(context).television &&
                 controller.systemProtection.alwaysOn != false) ...<Widget>[
               const SizedBox(height: 12),
               Text(
@@ -1166,6 +1172,7 @@ class PrimaryVpnAction extends StatelessWidget {
         final bool busy = mode != _PrimaryVpnMode.connect;
         final Widget connect = FilledButton.icon(
           style: actionStyle,
+          autofocus: autofocus,
           onPressed: busy || controller.isIdentityBusy
               ? null
               : controller.connect,

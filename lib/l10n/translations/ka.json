@@ -591,9 +591,11 @@
     },
     "locations_noCompatibleServer": "თავსებადი სერვერი ხელმისაწვდომი არ არის.",
     "externalLink_failed": "ამ ბმულის გახსნა ვერ მოხერხდა. შეგიძლიათ დააკოპიროთ და ბრაუზერში გახსნათ.",
+    "externalLink_elsewhere": "გახსენით ეს ბმული ტელეფონზე ან კომპიუტერზე.",
     "externalLink_copy": "ბმულის კოპირება",
     "externalLink_copied": "ბმული კოპირებულია",
     "externalLink_copyFailed": "ბმულის კოპირება ვერ მოხერხდა. ქვემოთ მოცემული მისამართი მონიშნეთ.",
+    "externalLink_scan": "ან დაასკანერეთ ეს კოდი ტელეფონით ბმულის გასახსნელად.",
     "settings_deleteAccount": "ჩემი ანგარიშის წაშლა",
     "settings_deleteAccountDetail": "ანგარიშის წაშლის მოთხოვნის პროცედურის ნახვა",
     "billing_title": "Fuze Premium",
@@ -635,6 +637,7 @@
     "billing_restoreError": "შესყიდვების აღდგენა ვერ მოხერხდა. სცადეთ ხელახლა.",
     "billing_managementError": "გამოწერის მართვის გახსნა ვერ მოხერხდა. სცადეთ ხელახლა.",
     "billing_storeUnavailable": "Google Play ამ მოწყობილობაზე ხელმისაწვდომი არ არის.",
+    "billing_otherStore": "ამ მოწყობილობაზე გამოწერის შეძენა შეუძლებელია. გამოიწერეთ FuzeVPN აპში Android ტელეფონზე, შემდეგ კი აქ იმავე ანგარიშით შედით.",
     "@billing_accessUntil": {
       "placeholders": {
         "date": {

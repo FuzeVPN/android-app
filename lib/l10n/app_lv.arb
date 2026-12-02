@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "Nav pieejams neviens saderīgs serveris.",
   "externalLink_failed": "Nevar atvērt šo saiti. Varat to nokopēt un atvērt pārlūkprogrammā.",
+  "externalLink_elsewhere": "Atveriet šo saiti tālrunī vai datorā.",
   "externalLink_copy": "Kopēt saiti",
   "externalLink_copied": "Saite nokopēta",
   "externalLink_copyFailed": "Nevar nokopēt saiti. Atlasiet tālāk esošo adresi.",
+  "externalLink_scan": "Vai noskenējiet šo kodu ar tālruni, lai atvērtu saiti.",
   "settings_deleteAccount": "Dzēst manu kontu",
   "settings_deleteAccountDetail": "Skatīt konta dzēšanas pieprasījuma kārtību",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "Nevar atjaunot pirkumus. Mēģiniet vēlreiz.",
   "billing_managementError": "Nevar atvērt abonementa pārvaldību. Mēģiniet vēlreiz.",
   "billing_storeUnavailable": "Google Play šajā ierīcē nav pieejams.",
+  "billing_otherStore": "Šajā ierīcē nevar iegādāties abonementu. Abonējiet lietotnē FuzeVPN Android tālrunī un pēc tam pierakstieties šeit ar to pašu kontu.",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

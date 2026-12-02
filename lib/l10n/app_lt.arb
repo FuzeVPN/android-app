@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "Nėra suderinamo serverio.",
   "externalLink_failed": "Nepavyko atidaryti šios nuorodos. Ją galite nukopijuoti ir atidaryti naršyklėje.",
+  "externalLink_elsewhere": "Atidarykite šią nuorodą telefone arba kompiuteryje.",
   "externalLink_copy": "Kopijuoti nuorodą",
   "externalLink_copied": "Nuoroda nukopijuota",
   "externalLink_copyFailed": "Nepavyko nukopijuoti nuorodos. Pažymėkite toliau pateiktą adresą.",
+  "externalLink_scan": "Arba nuskaitykite šį kodą telefonu, kad atidarytumėte nuorodą.",
   "settings_deleteAccount": "Ištrinti mano paskyrą",
   "settings_deleteAccountDetail": "Peržiūrėkite paskyros ištrynimo prašymo tvarką",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "Nepavyko atkurti pirkinių. Bandykite dar kartą.",
   "billing_managementError": "Nepavyko atidaryti prenumeratos tvarkymo. Bandykite dar kartą.",
   "billing_storeUnavailable": "Šiame įrenginyje Google Play nepasiekiama.",
+  "billing_otherStore": "Šiame įrenginyje prenumeratos įsigyti negalima. Užsiprenumeruokite FuzeVPN programėlėje „Android“ telefone, tada prisijunkite čia ta pačia paskyra.",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

@@ -591,9 +591,11 @@
     },
     "locations_noCompatibleServer": "Nenhum servidor compatível disponível.",
     "externalLink_failed": "Não foi possível abrir este link. Você pode copiá-lo e abri-lo no navegador.",
+    "externalLink_elsewhere": "Abra este link no seu celular ou computador.",
     "externalLink_copy": "Copiar link",
     "externalLink_copied": "Link copiado",
     "externalLink_copyFailed": "Não foi possível copiar o link. Selecione o endereço abaixo.",
+    "externalLink_scan": "Ou escaneie este código com seu celular para abrir o link.",
     "settings_deleteAccount": "Excluir minha conta",
     "settings_deleteAccountDetail": "Consultar como solicitar a exclusão da conta",
     "billing_title": "Fuze Premium",
@@ -635,6 +637,7 @@
     "billing_restoreError": "Não foi possível restaurar as compras. Tente novamente.",
     "billing_managementError": "Não foi possível abrir o gerenciamento de assinaturas. Tente novamente.",
     "billing_storeUnavailable": "O Google Play não está disponível neste dispositivo.",
+    "billing_otherStore": "Não é possível comprar assinaturas neste dispositivo. Assine no app FuzeVPN de um celular Android e depois entre aqui com a mesma conta.",
     "@billing_accessUntil": {
       "placeholders": {
         "date": {

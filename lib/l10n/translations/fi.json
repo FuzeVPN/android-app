@@ -591,9 +591,11 @@
     },
     "locations_noCompatibleServer": "Yhteensopivaa palvelinta ei ole saatavilla.",
     "externalLink_failed": "Linkkiä ei voi avata. Voit kopioida linkin ja avata sen selaimessa.",
+    "externalLink_elsewhere": "Avaa tämä linkki puhelimella tai tietokoneella.",
     "externalLink_copy": "Kopioi linkki",
     "externalLink_copied": "Linkki kopioitu",
     "externalLink_copyFailed": "Linkkiä ei voitu kopioida. Valitse alla oleva osoite.",
+    "externalLink_scan": "Tai skannaa tämä koodi puhelimella avataksesi linkin.",
     "settings_deleteAccount": "Poista tilini",
     "settings_deleteAccountDetail": "Katso tilin poistopyynnön ohjeet",
     "billing_title": "Fuze Premium",
@@ -635,6 +637,7 @@
     "billing_restoreError": "Ostosten palauttaminen ei onnistunut. Yritä uudelleen.",
     "billing_managementError": "Tilauksen hallinnan avaaminen ei onnistunut. Yritä uudelleen.",
     "billing_storeUnavailable": "Google Play ei ole käytettävissä tällä laitteella.",
+    "billing_otherStore": "Tällä laitteella ei voi ostaa tilausta. Tilaa FuzeVPN-sovelluksessa Android-puhelimella ja kirjaudu sitten tähän samalla tilillä.",
     "@billing_accessUntil": {
       "placeholders": {
         "date": {

@@ -2394,6 +2394,12 @@ abstract class AppLocalizations {
   /// **'Impossible d’ouvrir ce lien. Vous pouvez le copier pour l’ouvrir dans votre navigateur.'**
   String get externalLink_failed;
 
+  /// No description provided for @externalLink_elsewhere.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ouvrez ce lien sur votre téléphone ou votre ordinateur.'**
+  String get externalLink_elsewhere;
+
   /// No description provided for @externalLink_copy.
   ///
   /// In fr, this message translates to:
@@ -2411,6 +2417,12 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Impossible de copier le lien. Sélectionnez l’adresse ci-dessous.'**
   String get externalLink_copyFailed;
+
+  /// No description provided for @externalLink_scan.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ou scannez ce code avec votre téléphone pour ouvrir le lien.'**
+  String get externalLink_scan;
 
   /// No description provided for @settings_deleteAccount.
   ///
@@ -2657,6 +2669,12 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Google Play n’est pas disponible sur cet appareil.'**
   String get billing_storeUnavailable;
+
+  /// No description provided for @billing_otherStore.
+  ///
+  /// In fr, this message translates to:
+  /// **'Les abonnements ne s’achètent pas sur cet appareil. Abonnez-vous dans l’app FuzeVPN d’un téléphone Android, puis connectez-vous ici avec le même compte.'**
+  String get billing_otherStore;
 
   /// No description provided for @welcome_title.
   ///

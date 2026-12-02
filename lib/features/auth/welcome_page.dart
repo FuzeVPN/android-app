@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../app_controller.dart';
 import '../../app_theme.dart';
+import '../../core/device_profile.dart';
 import '../../google_auth_controller.dart';
 import '../../l10n/app_copy.dart';
 import '../../widgets/fuze_brand.dart';
@@ -177,6 +178,7 @@ class WelcomePage extends StatelessWidget {
     final google = controller.googleAuth;
     final guestBusy = controller.isGuestActionBusy;
     final busy = guestBusy || google.hasPendingIntent;
+    final DeviceProfile device = DeviceProfile.of(context);
     final restoreFailed = const {
       'billing.restoreEmpty',
       'guest.restoreError',
@@ -233,6 +235,9 @@ class WelcomePage extends StatelessWidget {
         ],
         FilledButton(
           key: const ValueKey('welcome-start'),
+          // A remote acts at once on the screen's main action. Fire TV
+          // sells nothing: signing in is its main action.
+          autofocus: device.television && !device.amazon,
           onPressed: busy
               ? null
               : () => Navigator.of(context).push<void>(
@@ -249,6 +254,7 @@ class WelcomePage extends StatelessWidget {
         const SizedBox(height: 12),
         OutlinedButton(
           key: const ValueKey('welcome-sign-in'),
+          autofocus: device.television && device.amazon,
           onPressed: busy ? null : () => openFuzeSignIn(context, controller),
           child: Text(
             context.copy('action.login'),

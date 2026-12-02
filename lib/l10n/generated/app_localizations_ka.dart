@@ -1850,6 +1850,10 @@ class AppLocalizationsKa extends AppLocalizations {
       'ამ ბმულის გახსნა ვერ მოხერხდა. შეგიძლიათ დააკოპიროთ და ბრაუზერში გახსნათ.';
 
   @override
+  String get externalLink_elsewhere =>
+      'გახსენით ეს ბმული ტელეფონზე ან კომპიუტერზე.';
+
+  @override
   String get externalLink_copy => 'ბმულის კოპირება';
 
   @override
@@ -1858,6 +1862,10 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'ბმულის კოპირება ვერ მოხერხდა. ქვემოთ მოცემული მისამართი მონიშნეთ.';
+
+  @override
+  String get externalLink_scan =>
+      'ან დაასკანერეთ ეს კოდი ტელეფონით ბმულის გასახსნელად.';
 
   @override
   String get settings_deleteAccount => 'ჩემი ანგარიშის წაშლა';
@@ -2003,6 +2011,10 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play ამ მოწყობილობაზე ხელმისაწვდომი არ არის.';
+
+  @override
+  String get billing_otherStore =>
+      'ამ მოწყობილობაზე გამოწერის შეძენა შეუძლებელია. გამოიწერეთ FuzeVPN აპში Android ტელეფონზე, შემდეგ კი აქ იმავე ანგარიშით შედით.';
 
   @override
   String get welcome_title => 'თქვენი VPN, მარტივად.';

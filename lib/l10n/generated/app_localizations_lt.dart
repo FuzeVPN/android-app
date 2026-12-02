@@ -1843,6 +1843,10 @@ class AppLocalizationsLt extends AppLocalizations {
       'Nepavyko atidaryti šios nuorodos. Ją galite nukopijuoti ir atidaryti naršyklėje.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Atidarykite šią nuorodą telefone arba kompiuteryje.';
+
+  @override
   String get externalLink_copy => 'Kopijuoti nuorodą';
 
   @override
@@ -1851,6 +1855,10 @@ class AppLocalizationsLt extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Nepavyko nukopijuoti nuorodos. Pažymėkite toliau pateiktą adresą.';
+
+  @override
+  String get externalLink_scan =>
+      'Arba nuskaitykite šį kodą telefonu, kad atidarytumėte nuorodą.';
 
   @override
   String get settings_deleteAccount => 'Ištrinti mano paskyrą';
@@ -1996,6 +2004,10 @@ class AppLocalizationsLt extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Šiame įrenginyje Google Play nepasiekiama.';
+
+  @override
+  String get billing_otherStore =>
+      'Šiame įrenginyje prenumeratos įsigyti negalima. Užsiprenumeruokite FuzeVPN programėlėje „Android“ telefone, tada prisijunkite čia ta pačia paskyra.';
 
   @override
   String get welcome_title => 'Jūsų VPN – paprasta.';

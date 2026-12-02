@@ -523,11 +523,17 @@ class BillingController extends ChangeNotifier {
       if (_catalogCurrent(revision) && plans.isEmpty) {
         _publishOutcome(messageRevision, 'billing.unavailable');
       }
-    } catch (_) {
+    } catch (error) {
       if (_catalogCurrent(revision)) {
         plans = const [];
         catalogLoaded = true;
-        _publishOutcome(messageRevision, 'billing.storeUnavailable');
+        _publishOutcome(
+          messageRevision,
+          error is PlayBillingException &&
+                  error.code == UnavailablePlayBillingGateway.otherStoreCode
+              ? 'billing.otherStore'
+              : 'billing.storeUnavailable',
+        );
       }
     } finally {
       if (_catalogCurrent(revision)) {

@@ -1869,6 +1869,10 @@ class AppLocalizationsRw extends AppLocalizations {
       'Ntibyashobotse gufungura uyu murongo. Mushobora kuwukopera mukawufungurira muri mushakisha yanyu.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Fungura uyu murongo kuri telefoni cyangwa mudasobwa yawe.';
+
+  @override
   String get externalLink_copy => 'Gukopera umurongo';
 
   @override
@@ -1877,6 +1881,10 @@ class AppLocalizationsRw extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Ntibyashobotse gukopera umurongo. Muhitemo aderesi iri hasi.';
+
+  @override
+  String get externalLink_scan =>
+      'Cyangwa musikane iyi kode na telefoni yanyu kugira ngo mufungure umurongo.';
 
   @override
   String get settings_deleteAccount => 'Gusiba konti yanjye';
@@ -2023,6 +2031,10 @@ class AppLocalizationsRw extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play ntiboneka kuri iki gikoresho.';
+
+  @override
+  String get billing_otherStore =>
+      'Ntibishoboka kugurira ifatabuguzi kuri iki gikoresho. Mufate ifatabuguzi muri porogaramu ya FuzeVPN kuri telefoni ya Android, hanyuma mwinjire hano mukoresheje konti imwe.';
 
   @override
   String get welcome_title => 'VPN yanyu, mu buryo bworoshye.';

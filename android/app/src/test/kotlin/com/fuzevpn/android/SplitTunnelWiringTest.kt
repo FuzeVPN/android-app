@@ -19,15 +19,16 @@ class SplitTunnelWiringTest {
 
     private fun kotlin(name: String) = source("kotlin/com/fuzevpn/android/$name")
 
-    // Google Play reserves QUERY_ALL_PACKAGES to apps whose core purpose needs it: the launcher's
-    // apps are visible through this one intent instead.
+    // Google Play reserves QUERY_ALL_PACKAGES to apps whose core purpose needs it: the apps of the
+    // phone's and the TV's launchers are visible through these two intents instead.
     @Test fun theManifestSeesOnlyTheLaunchersApps() {
         val manifest = source("AndroidManifest.xml").replace(Regex("<!--.*?-->", RegexOption.DOT_MATCHES_ALL), "")
         assertFalse(manifest.contains("QUERY_ALL_PACKAGES"))
         val queries = Regex("<queries>(.*?)</queries>", RegexOption.DOT_MATCHES_ALL).findAll(manifest).toList()
         assertEquals(1, queries.size)
         val declared = queries.single().groupValues[1]
-        assertEquals(listOf("android.intent.action.MAIN", "android.intent.category.LAUNCHER"),
+        assertEquals(listOf("android.intent.action.MAIN", "android.intent.category.LAUNCHER",
+            "android.intent.action.MAIN", "android.intent.category.LEANBACK_LAUNCHER"),
             Regex("android:name=\"([^\"]+)\"").findAll(declared).map { it.groupValues[1] }.toList())
         assertFalse(declared.contains("<package"))
         assertFalse(declared.contains("<provider"))

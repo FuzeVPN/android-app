@@ -1872,6 +1872,10 @@ class AppLocalizationsTa extends AppLocalizations {
       'இந்த இணைப்பைத் திறக்க முடியவில்லை. அதை நகலெடுத்து உங்கள் உலாவியில் திறக்கலாம்.';
 
   @override
+  String get externalLink_elsewhere =>
+      'இந்த இணைப்பை உங்கள் ஃபோனில் அல்லது கணினியில் திறக்கவும்.';
+
+  @override
   String get externalLink_copy => 'இணைப்பை நகலெடுக்கவும்';
 
   @override
@@ -1880,6 +1884,10 @@ class AppLocalizationsTa extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'இணைப்பை நகலெடுக்க முடியவில்லை. கீழே உள்ள முகவரியைத் தேர்ந்தெடுக்கவும்.';
+
+  @override
+  String get externalLink_scan =>
+      'அல்லது இணைப்பைத் திறக்க உங்கள் ஃபோனில் இந்தக் குறியீட்டை ஸ்கேன் செய்யவும்.';
 
   @override
   String get settings_deleteAccount => 'எனது கணக்கை நீக்கவும்';
@@ -2026,6 +2034,10 @@ class AppLocalizationsTa extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'இந்தச் சாதனத்தில் Google Play கிடைக்கவில்லை.';
+
+  @override
+  String get billing_otherStore =>
+      'இந்தச் சாதனத்தில் சந்தாவை வாங்க முடியாது. Android ஃபோனில் உள்ள FuzeVPN ஆப்ஸில் சந்தா செலுத்தி, பிறகு அதே கணக்கில் இங்கே உள்நுழையவும்.';
 
   @override
   String get welcome_title => 'உங்கள் VPN, எளிமையாக.';

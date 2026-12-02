@@ -1798,6 +1798,10 @@ class AppLocalizationsIg extends AppLocalizations {
       'Enweghị ike imepe njikọ a. Ị nwere ike ịkọpịa ya ma mepee ya na ihe nchọgharị gị.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Mepee njikọ a na ekwentị gị ma ọ bụ kọmputa gị.';
+
+  @override
   String get externalLink_copy => 'Kọpịa njikọ';
 
   @override
@@ -1806,6 +1810,10 @@ class AppLocalizationsIg extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Enweghị ike ịkọpịa njikọ ahụ. Họrọ adreesị dị n’okpuru.';
+
+  @override
+  String get externalLink_scan =>
+      'Ma ọ bụ jiri ekwentị gị nyochaa koodu a iji mepee njikọ ahụ.';
 
   @override
   String get settings_deleteAccount => 'Hichapụ akaụntụ m';
@@ -1948,6 +1956,10 @@ class AppLocalizationsIg extends AppLocalizations {
 
   @override
   String get billing_storeUnavailable => 'Google Play adịghị dị na ngwaọrụ a.';
+
+  @override
+  String get billing_otherStore =>
+      'Enweghị ike ịzụta ndebanye aha na ngwaọrụ a. Debanye aha na ngwa FuzeVPN na ekwentị Android, wee banye ebe a site na otu akaụntụ ahụ.';
 
   @override
   String get welcome_title => 'VPN gị, dị mfe.';

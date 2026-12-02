@@ -1856,6 +1856,10 @@ class AppLocalizationsAz extends AppLocalizations {
       'Bu keçidi açmaq mümkün olmadı. Onu kopyalayıb brauzerinizdə aça bilərsiniz.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Bu keçidi telefonunuzda və ya kompüterinizdə açın.';
+
+  @override
   String get externalLink_copy => 'Keçidi kopyalayın';
 
   @override
@@ -1864,6 +1868,10 @@ class AppLocalizationsAz extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Keçidi kopyalamaq mümkün olmadı. Aşağıdakı ünvanı seçin.';
+
+  @override
+  String get externalLink_scan =>
+      'Və ya keçidi açmaq üçün bu kodu telefonunuzla skan edin.';
 
   @override
   String get settings_deleteAccount => 'Hesabımı silin';
@@ -2010,6 +2018,10 @@ class AppLocalizationsAz extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play bu cihazda əlçatan deyil.';
+
+  @override
+  String get billing_otherStore =>
+      'Bu cihazda abunə almaq mümkün deyil. Android telefondakı FuzeVPN tətbiqində abunə olun, sonra burada eyni hesabla daxil olun.';
 
   @override
   String get welcome_title => 'VPN-iniz sadə və rahatdır.';

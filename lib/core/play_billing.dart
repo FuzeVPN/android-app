@@ -387,23 +387,33 @@ abstract interface class BillingApiRepository {
 }
 
 class UnavailablePlayBillingGateway implements PlayBillingGateway {
-  const UnavailablePlayBillingGateway();
+  const UnavailablePlayBillingGateway({this.code = 'unavailable'});
+
+  /// A device sold through another store (Fire TV, Amazon Appstore), where no
+  /// subscription can be bought: an account subscribed elsewhere signs in.
+  const UnavailablePlayBillingGateway.otherStore() : code = otherStoreCode;
+
+  static const String otherStoreCode = 'other_store';
+
+  /// What every call fails with.
+  final String code;
+
   @override
   Stream<PlayBillingEvent> get events => const Stream.empty();
   @override
   Future<List<PlaySubscriptionPlan>> queryPlans() async =>
-      throw const PlayBillingException('unavailable');
+      throw PlayBillingException(code);
   @override
   Future<void> launchSubscription({
     required PlaySubscriptionPlan plan,
     required String obfuscatedAccountId,
-  }) async => throw const PlayBillingException('unavailable');
+  }) async => throw PlayBillingException(code);
   @override
   Future<List<PlayPurchase>> queryOwnedPurchases() async =>
-      throw const PlayBillingException('unavailable');
+      throw PlayBillingException(code);
   @override
   Future<void> openSubscriptionManagement() async =>
-      throw const PlayBillingException('unavailable');
+      throw PlayBillingException(code);
   @override
   void dispose() {}
 }

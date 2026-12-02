@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "Ingen kompatibel server er tilgjengelig.",
   "externalLink_failed": "Lenken kunne ikke åpnes. Du kan kopiere den og åpne den i nettleseren.",
+  "externalLink_elsewhere": "Åpne denne lenken på telefonen eller datamaskinen.",
   "externalLink_copy": "Kopier lenke",
   "externalLink_copied": "Lenke kopiert",
   "externalLink_copyFailed": "Lenken kunne ikke kopieres. Merk adressen nedenfor.",
+  "externalLink_scan": "Eller skann koden med telefonen for å åpne lenken.",
   "settings_deleteAccount": "Slett kontoen min",
   "settings_deleteAccountDetail": "Se hvordan du ber om å få slettet kontoen",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "Kunne ikke gjenopprette kjøp. Prøv igjen.",
   "billing_managementError": "Kunne ikke åpne abonnementsadministrasjonen. Prøv igjen.",
   "billing_storeUnavailable": "Google Play er utilgjengelig på denne enheten.",
+  "billing_otherStore": "Abonnementer kan ikke kjøpes på denne enheten. Abonner i FuzeVPN-appen på en Android-telefon, og logg deretter inn her med den samme kontoen.",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

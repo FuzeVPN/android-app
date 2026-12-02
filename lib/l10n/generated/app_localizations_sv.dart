@@ -1857,6 +1857,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det gick inte att öppna länken. Du kan kopiera den och öppna den i webbläsaren.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Öppna länken i din telefon eller dator.';
+
+  @override
   String get externalLink_copy => 'Kopiera länk';
 
   @override
@@ -1865,6 +1869,10 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Det gick inte att kopiera länken. Markera adressen nedan.';
+
+  @override
+  String get externalLink_scan =>
+      'Eller skanna koden med telefonen för att öppna länken.';
 
   @override
   String get settings_deleteAccount => 'Radera mitt konto';
@@ -2010,6 +2018,10 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play är inte tillgängligt på den här enheten.';
+
+  @override
+  String get billing_otherStore =>
+      'Prenumerationer kan inte köpas på den här enheten. Prenumerera i FuzeVPN-appen på en Android-telefon och logga sedan in här med samma konto.';
 
   @override
   String get welcome_title => 'Din VPN, enkelt och smidigt.';

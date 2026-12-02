@@ -1854,6 +1854,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఈ లింక్‌ను తెరవడం సాధ్యం కాలేదు. మీరు దీన్ని కాపీ చేసి మీ బ్రౌజర్‌లో తెరవవచ్చు.';
 
   @override
+  String get externalLink_elsewhere =>
+      'ఈ లింక్‌ను మీ ఫోన్ లేదా కంప్యూటర్‌లో తెరవండి.';
+
+  @override
   String get externalLink_copy => 'లింక్‌ను కాపీ చేయండి';
 
   @override
@@ -1862,6 +1866,10 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'లింక్‌ను కాపీ చేయడం సాధ్యం కాలేదు. దిగువన ఉన్న చిరునామాను ఎంచుకోండి.';
+
+  @override
+  String get externalLink_scan =>
+      'లేదా లింక్‌ను తెరవడానికి మీ ఫోన్‌తో ఈ కోడ్‌ను స్కాన్ చేయండి.';
 
   @override
   String get settings_deleteAccount => 'నా ఖాతాను తొలగించండి';
@@ -2008,6 +2016,10 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'ఈ పరికరంలో Google Play అందుబాటులో లేదు.';
+
+  @override
+  String get billing_otherStore =>
+      'ఈ పరికరంలో సబ్‌స్క్రిప్షన్‌లను కొనలేరు. Android ఫోన్‌లోని FuzeVPN యాప్‌లో సబ్‌స్క్రైబ్ చేసి, ఆపై అదే ఖాతాతో ఇక్కడ సైన్ ఇన్ చేయండి.';
 
   @override
   String get welcome_title => 'మీ VPN, సరళంగా.';

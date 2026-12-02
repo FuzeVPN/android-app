@@ -1859,6 +1859,10 @@ class AppLocalizationsMy extends AppLocalizations {
       'ဤလင့်ခ်ကို ဖွင့်၍ မရပါ။ ကူးယူပြီး သင့်ဘရောက်ဆာတွင် ဖွင့်နိုင်ပါသည်။';
 
   @override
+  String get externalLink_elsewhere =>
+      'ဤလင့်ခ်ကို သင့်ဖုန်း သို့မဟုတ် ကွန်ပျူတာတွင် ဖွင့်ပါ။';
+
+  @override
   String get externalLink_copy => 'လင့်ခ် ကူးယူရန်';
 
   @override
@@ -1867,6 +1871,10 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'လင့်ခ်ကို ကူး၍ မရပါ။ အောက်ရှိ လိပ်စာကို ရွေးချယ်ပါ။';
+
+  @override
+  String get externalLink_scan =>
+      'သို့မဟုတ် လင့်ခ်ကိုဖွင့်ရန် ဤကုဒ်ကို သင့်ဖုန်းဖြင့် စကင်ဖတ်ပါ။';
 
   @override
   String get settings_deleteAccount => 'ကျွန်ုပ်၏ အကောင့်ကို ဖျက်ရန်';
@@ -2011,6 +2019,10 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'ဤစက်ပစ္စည်းတွင် Google Play မရနိုင်ပါ။';
+
+  @override
+  String get billing_otherStore =>
+      'ဤစက်တွင် စာရင်းသွင်းမှုကို ဝယ်၍မရပါ။ Android ဖုန်းရှိ FuzeVPN အက်ပ်တွင် စာရင်းသွင်းပြီးနောက် တူညီသောအကောင့်ဖြင့် ဤနေရာတွင် အကောင့်ဝင်ပါ။';
 
   @override
   String get welcome_title => 'သင့် VPN၊ ရိုးရှင်းစွာ။';

@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "ไม่มีเซิร์ฟเวอร์ที่เข้ากันได้พร้อมใช้งาน",
   "externalLink_failed": "ไม่สามารถเปิดลิงก์นี้ได้ คุณสามารถคัดลอกแล้วเปิดในเบราว์เซอร์ได้",
+  "externalLink_elsewhere": "เปิดลิงก์นี้บนโทรศัพท์หรือคอมพิวเตอร์ของคุณ",
   "externalLink_copy": "คัดลอกลิงก์",
   "externalLink_copied": "คัดลอกลิงก์แล้ว",
   "externalLink_copyFailed": "ไม่สามารถคัดลอกลิงก์ได้ โปรดเลือกที่อยู่ด้านล่าง",
+  "externalLink_scan": "หรือสแกนโค้ดนี้ด้วยโทรศัพท์ของคุณเพื่อเปิดลิงก์",
   "settings_deleteAccount": "ลบบัญชีของฉัน",
   "settings_deleteAccountDetail": "ดูขั้นตอนการขอลบบัญชี",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "กู้คืนการซื้อไม่ได้ โปรดลองอีกครั้ง",
   "billing_managementError": "เปิดการจัดการการสมัครใช้บริการไม่ได้ โปรดลองอีกครั้ง",
   "billing_storeUnavailable": "Google Play ไม่พร้อมใช้งานบนอุปกรณ์นี้",
+  "billing_otherStore": "ไม่สามารถซื้อการสมัครสมาชิกบนอุปกรณ์นี้ได้ สมัครในแอป FuzeVPN บนโทรศัพท์ Android แล้วเข้าสู่ระบบที่นี่ด้วยบัญชีเดียวกัน",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

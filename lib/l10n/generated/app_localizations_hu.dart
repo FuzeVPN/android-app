@@ -1860,6 +1860,10 @@ class AppLocalizationsHu extends AppLocalizations {
       'A hivatkozást nem lehet megnyitni. Másolja ki, és nyissa meg a böngészőben.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Nyissa meg ezt a hivatkozást a telefonján vagy a számítógépén.';
+
+  @override
   String get externalLink_copy => 'Hivatkozás másolása';
 
   @override
@@ -1868,6 +1872,10 @@ class AppLocalizationsHu extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'A hivatkozást nem lehet másolni. Jelölje ki az alábbi címet.';
+
+  @override
+  String get externalLink_scan =>
+      'Vagy olvassa be ezt a kódot a telefonjával a hivatkozás megnyitásához.';
 
   @override
   String get settings_deleteAccount => 'Fiókom törlése';
@@ -2012,6 +2020,10 @@ class AppLocalizationsHu extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'A Google Play nem érhető el ezen az eszközön.';
+
+  @override
+  String get billing_otherStore =>
+      'Ezen az eszközön nem lehet előfizetést vásárolni. Fizessen elő a FuzeVPN alkalmazásban egy androidos telefonon, majd jelentkezzen be itt ugyanazzal a fiókkal.';
 
   @override
   String get welcome_title => 'Az Ön VPN-je, egyszerűen.';

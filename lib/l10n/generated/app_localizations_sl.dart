@@ -1863,6 +1863,10 @@ class AppLocalizationsSl extends AppLocalizations {
       'Te povezave ni mogoče odpreti. Lahko jo kopirate in odprete v brskalniku.';
 
   @override
+  String get externalLink_elsewhere =>
+      'To povezavo odprite v telefonu ali računalniku.';
+
+  @override
   String get externalLink_copy => 'Kopiraj povezavo';
 
   @override
@@ -1871,6 +1875,10 @@ class AppLocalizationsSl extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Povezave ni mogoče kopirati. Izberite naslov spodaj.';
+
+  @override
+  String get externalLink_scan =>
+      'Ali pa to kodo skenirajte s telefonom, da odprete povezavo.';
 
   @override
   String get settings_deleteAccount => 'Izbriši moj račun';
@@ -2016,6 +2024,10 @@ class AppLocalizationsSl extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play na tej napravi ni na voljo.';
+
+  @override
+  String get billing_otherStore =>
+      'V tej napravi ni mogoče kupiti naročnine. Naročite se v aplikaciji FuzeVPN v telefonu Android, nato se tukaj prijavite z istim računom.';
 
   @override
   String get welcome_title => 'Vaš VPN, brez zapletov.';

@@ -1847,6 +1847,10 @@ class AppLocalizationsNb extends AppLocalizations {
       'Lenken kunne ikke åpnes. Du kan kopiere den og åpne den i nettleseren.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Åpne denne lenken på telefonen eller datamaskinen.';
+
+  @override
   String get externalLink_copy => 'Kopier lenke';
 
   @override
@@ -1855,6 +1859,10 @@ class AppLocalizationsNb extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Lenken kunne ikke kopieres. Merk adressen nedenfor.';
+
+  @override
+  String get externalLink_scan =>
+      'Eller skann koden med telefonen for å åpne lenken.';
 
   @override
   String get settings_deleteAccount => 'Slett kontoen min';
@@ -2000,6 +2008,10 @@ class AppLocalizationsNb extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play er utilgjengelig på denne enheten.';
+
+  @override
+  String get billing_otherStore =>
+      'Abonnementer kan ikke kjøpes på denne enheten. Abonner i FuzeVPN-appen på en Android-telefon, og logg deretter inn her med den samme kontoen.';
 
   @override
   String get welcome_title => 'Din VPN, helt enkelt.';

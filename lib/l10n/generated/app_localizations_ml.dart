@@ -1856,6 +1856,10 @@ class AppLocalizationsMl extends AppLocalizations {
       'ഈ ലിങ്ക് തുറക്കാനായില്ല. ഇത് പകർത്തി നിങ്ങളുടെ ബ്രൗസറിൽ തുറക്കാം.';
 
   @override
+  String get externalLink_elsewhere =>
+      'ഈ ലിങ്ക് നിങ്ങളുടെ ഫോണിലോ കമ്പ്യൂട്ടറിലോ തുറക്കുക.';
+
+  @override
   String get externalLink_copy => 'ലിങ്ക് പകർത്തുക';
 
   @override
@@ -1864,6 +1868,10 @@ class AppLocalizationsMl extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'ലിങ്ക് പകർത്താനായില്ല. താഴെയുള്ള വിലാസം തിരഞ്ഞെടുക്കുക.';
+
+  @override
+  String get externalLink_scan =>
+      'അല്ലെങ്കിൽ ലിങ്ക് തുറക്കാൻ നിങ്ങളുടെ ഫോൺ ഉപയോഗിച്ച് ഈ കോഡ് സ്‌കാൻ ചെയ്യുക.';
 
   @override
   String get settings_deleteAccount => 'എന്റെ അക്കൗണ്ട് ഇല്ലാതാക്കുക';
@@ -2010,6 +2018,10 @@ class AppLocalizationsMl extends AppLocalizations {
 
   @override
   String get billing_storeUnavailable => 'ഈ ഉപകരണത്തിൽ Google Play ലഭ്യമല്ല.';
+
+  @override
+  String get billing_otherStore =>
+      'ഈ ഉപകരണത്തിൽ സബ്‌സ്‌ക്രിപ്‌ഷൻ വാങ്ങാനാകില്ല. ഒരു Android ഫോണിലെ FuzeVPN ആപ്പിൽ സബ്‌സ്‌ക്രൈബ് ചെയ്ത്, തുടർന്ന് അതേ അക്കൗണ്ട് ഉപയോഗിച്ച് ഇവിടെ സൈൻ ഇൻ ചെയ്യുക.';
 
   @override
   String get welcome_title => 'നിങ്ങളുടെ VPN, ലളിതമായി.';

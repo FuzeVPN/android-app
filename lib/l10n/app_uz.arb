@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "Mos keladigan server mavjud emas.",
   "externalLink_failed": "Bu havolani ochib boʻlmadi. Uni nusxalab, brauzeringizda ochishingiz mumkin.",
+  "externalLink_elsewhere": "Bu havolani telefoningiz yoki kompyuteringizda oching.",
   "externalLink_copy": "Havolani nusxalash",
   "externalLink_copied": "Havola nusxalandi",
   "externalLink_copyFailed": "Havolani nusxalab boʻlmadi. Quyidagi manzilni belgilang.",
+  "externalLink_scan": "Yoki havolani ochish uchun bu kodni telefoningiz bilan skanerlang.",
   "settings_deleteAccount": "Hisobimni oʻchirish",
   "settings_deleteAccountDetail": "Hisobni oʻchirish soʻrovi tartibini koʻrish",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "Xaridlarni tiklab boʻlmadi. Qayta urinib koʻring.",
   "billing_managementError": "Obunani boshqarishni ochib boʻlmadi. Qayta urinib koʻring.",
   "billing_storeUnavailable": "Bu qurilmada Google Play mavjud emas.",
+  "billing_otherStore": "Bu qurilmada obuna sotib olib boʻlmaydi. Android telefondagi FuzeVPN ilovasida obuna boʻling, soʻng shu yerda oʻsha hisob bilan kiring.",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

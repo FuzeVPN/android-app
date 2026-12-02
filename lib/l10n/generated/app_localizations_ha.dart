@@ -1848,6 +1848,10 @@ class AppLocalizationsHa extends AppLocalizations {
       'Ba a iya buɗe wannan hanyar haɗi ba. Kuna iya kwafa ta ku buɗe ta a burauzarku.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Buɗe wannan hanyar haɗi a wayarka ko kwamfutarka.';
+
+  @override
   String get externalLink_copy => 'Kwafi hanyar haɗi';
 
   @override
@@ -1856,6 +1860,10 @@ class AppLocalizationsHa extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Ba a iya kwafa hanyar haɗin ba. Ku zaɓi adireshin da ke ƙasa.';
+
+  @override
+  String get externalLink_scan =>
+      'Ko ku duba wannan lambar da wayarku don buɗe hanyar haɗin.';
 
   @override
   String get settings_deleteAccount => 'Goge asusuna';
@@ -2000,6 +2008,10 @@ class AppLocalizationsHa extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play ba ya samuwa a wannan na’ura.';
+
+  @override
+  String get billing_otherStore =>
+      'Ba za a iya sayen biyan kuɗi a wannan na’ura ba. Ku yi biyan kuɗi a manhajar FuzeVPN a wayar Android, sannan ku shiga nan da asusu ɗaya.';
 
   @override
   String get welcome_title => 'VPN ɗinku, cikin sauƙi.';

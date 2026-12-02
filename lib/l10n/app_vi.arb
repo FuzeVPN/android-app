@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "Không có máy chủ tương thích nào khả dụng.",
   "externalLink_failed": "Không thể mở liên kết này. Bạn có thể sao chép và mở liên kết trong trình duyệt.",
+  "externalLink_elsewhere": "Mở liên kết này trên điện thoại hoặc máy tính của bạn.",
   "externalLink_copy": "Sao chép liên kết",
   "externalLink_copied": "Đã sao chép liên kết",
   "externalLink_copyFailed": "Không thể sao chép liên kết. Hãy chọn địa chỉ bên dưới.",
+  "externalLink_scan": "Hoặc quét mã này bằng điện thoại để mở liên kết.",
   "settings_deleteAccount": "Xóa tài khoản của tôi",
   "settings_deleteAccountDetail": "Xem cách yêu cầu xóa tài khoản",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "Không thể khôi phục giao dịch mua. Vui lòng thử lại.",
   "billing_managementError": "Không thể mở phần quản lý gói đăng ký. Vui lòng thử lại.",
   "billing_storeUnavailable": "Google Play không khả dụng trên thiết bị này.",
+  "billing_otherStore": "Không thể mua gói đăng ký trên thiết bị này. Hãy đăng ký trong ứng dụng FuzeVPN trên điện thoại Android, sau đó đăng nhập tại đây bằng cùng tài khoản.",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

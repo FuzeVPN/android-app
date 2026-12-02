@@ -1,0 +1,62 @@
+package com.fuzevpn.android
+
+import android.app.UiModeManager
+import android.content.Context
+import android.content.pm.PackageManager
+import android.content.res.Configuration
+import android.os.Build
+import io.flutter.plugin.common.BinaryMessenger
+import io.flutter.plugin.common.MethodChannel
+
+/**
+ * What kind of device runs the app, read once by Dart at startup: a TV (driven by a remote, seen from
+ * afar) and the store the app may sell through. Fire TV has neither Google Play nor its billing.
+ */
+internal object DeviceProfile {
+    /** Amazon's own feature for Fire TV devices, and the Amazon Appstore's installer package. */
+    private const val FIRE_TV_FEATURE = "amazon.hardware.fire_tv"
+    private const val AMAZON_APPSTORE = "com.amazon.venezia"
+    private val HANDHELD: Map<String, Any> = mapOf("television" to false, "amazon" to false)
+
+    fun register(context: Context, messenger: BinaryMessenger) {
+        val appContext = context.applicationContext
+        MethodChannel(messenger, "com.fuzevpn/device").setMethodCallHandler { call, result ->
+            if (call.method != "getProfile" || call.arguments != null) {
+                result.notImplemented()
+                return@setMethodCallHandler
+            }
+            // Unreadable: a phone sold through Google Play, the app's usual behaviour. No error code.
+            val profile = try {
+                read(appContext)
+            } catch (_: RuntimeException) {
+                HANDHELD
+            }
+            result.success(profile)
+        }
+    }
+
+    fun read(context: Context): Map<String, Any> {
+        val packages = context.packageManager
+        val uiMode = (context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)?.currentModeType
+        val fireTv = packages.hasSystemFeature(FIRE_TV_FEATURE)
+        val television = uiMode == Configuration.UI_MODE_TYPE_TELEVISION ||
+            packages.hasSystemFeature(PackageManager.FEATURE_LEANBACK) || fireTv
+        return mapOf(
+            "television" to television,
+            "amazon" to (fireTv || installer(context) == AMAZON_APPSTORE),
+        )
+    }
+
+    /** The package that installed this app; null for a sideload or when Android does not say. */
+    private fun installer(context: Context): String? = try {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) {
+            context.packageManager.getInstallSourceInfo(context.packageName).installingPackageName
+        } else {
+            @Suppress("DEPRECATION") context.packageManager.getInstallerPackageName(context.packageName)
+        }
+    } catch (_: PackageManager.NameNotFoundException) {
+        null
+    } catch (_: IllegalArgumentException) {
+        null
+    }
+}

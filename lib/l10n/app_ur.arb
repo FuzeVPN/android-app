@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "کوئی مطابقت رکھنے والا سرور دستیاب نہیں ہے۔",
   "externalLink_failed": "یہ لنک نہیں کھل سکا۔ آپ اسے کاپی کرکے اپنے براؤزر میں کھول سکتے ہیں۔",
+  "externalLink_elsewhere": "یہ لنک اپنے فون یا کمپیوٹر پر کھولیں۔",
   "externalLink_copy": "لنک کاپی کریں",
   "externalLink_copied": "لنک کاپی ہوگیا",
   "externalLink_copyFailed": "لنک کاپی نہیں ہوسکا۔ نیچے دیا گیا پتہ منتخب کریں۔",
+  "externalLink_scan": "یا لنک کھولنے کے لیے یہ کوڈ اپنے فون سے اسکین کریں۔",
   "settings_deleteAccount": "میرا اکاؤنٹ حذف کریں",
   "settings_deleteAccountDetail": "اکاؤنٹ حذف کرنے کی درخواست کا طریقہ دیکھیں",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "خریداریاں بحال نہیں ہو سکیں۔ دوبارہ کوشش کریں۔",
   "billing_managementError": "رکنیت کا انتظام نہیں کھل سکا۔ دوبارہ کوشش کریں۔",
   "billing_storeUnavailable": "اس آلے پر Google Play دستیاب نہیں۔",
+  "billing_otherStore": "اس ڈیوائس پر سبسکرپشن نہیں خریدی جا سکتی۔ Android فون پر FuzeVPN ایپ میں سبسکرائب کریں، پھر اسی اکاؤنٹ سے یہاں سائن ان کریں۔",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

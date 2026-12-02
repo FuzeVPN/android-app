@@ -591,9 +591,11 @@
     },
     "locations_noCompatibleServer": "Համատեղելի սերվեր հասանելի չէ։",
     "externalLink_failed": "Այս հղումը չհաջողվեց բացել։ Կարող եք պատճենել այն և բացել բրաուզերում։",
+    "externalLink_elsewhere": "Բացեք այս հղումը ձեր հեռախոսում կամ համակարգչում։",
     "externalLink_copy": "Պատճենել հղումը",
     "externalLink_copied": "Հղումը պատճենվեց",
     "externalLink_copyFailed": "Հղումը չհաջողվեց պատճենել։ Ընտրեք ստորև եղած հասցեն։",
+    "externalLink_scan": "Կամ սկանավորեք այս կոդը ձեր հեռախոսով՝ հղումը բացելու համար։",
     "settings_deleteAccount": "Ջնջել իմ հաշիվը",
     "settings_deleteAccountDetail": "Դիտել հաշիվը ջնջելու հայտի ընթացակարգը",
     "billing_title": "Fuze Premium",
@@ -635,6 +637,7 @@
     "billing_restoreError": "Գնումները չհաջողվեց վերականգնել։ Նորից փորձեք։",
     "billing_managementError": "Բաժանորդագրության կառավարումը չհաջողվեց բացել։ Նորից փորձեք։",
     "billing_storeUnavailable": "Google Play-ն այս սարքում հասանելի չէ։",
+    "billing_otherStore": "Այս սարքում բաժանորդագրություն գնել հնարավոր չէ։ Բաժանորդագրվեք Android հեռախոսի FuzeVPN հավելվածում, ապա մուտք գործեք այստեղ նույն հաշվով։",
     "@billing_accessUntil": {
       "placeholders": {
         "date": {

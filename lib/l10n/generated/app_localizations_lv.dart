@@ -1854,6 +1854,9 @@ class AppLocalizationsLv extends AppLocalizations {
       'Nevar atvērt šo saiti. Varat to nokopēt un atvērt pārlūkprogrammā.';
 
   @override
+  String get externalLink_elsewhere => 'Atveriet šo saiti tālrunī vai datorā.';
+
+  @override
   String get externalLink_copy => 'Kopēt saiti';
 
   @override
@@ -1862,6 +1865,10 @@ class AppLocalizationsLv extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Nevar nokopēt saiti. Atlasiet tālāk esošo adresi.';
+
+  @override
+  String get externalLink_scan =>
+      'Vai noskenējiet šo kodu ar tālruni, lai atvērtu saiti.';
 
   @override
   String get settings_deleteAccount => 'Dzēst manu kontu';
@@ -2006,6 +2013,10 @@ class AppLocalizationsLv extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play šajā ierīcē nav pieejams.';
+
+  @override
+  String get billing_otherStore =>
+      'Šajā ierīcē nevar iegādāties abonementu. Abonējiet lietotnē FuzeVPN Android tālrunī un pēc tam pierakstieties šeit ar to pašu kontu.';
 
   @override
   String get welcome_title => 'Jūsu VPN — vienkārši.';

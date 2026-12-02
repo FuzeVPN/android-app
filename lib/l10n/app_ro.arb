@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "Nu există niciun server compatibil disponibil.",
   "externalLink_failed": "Acest link nu poate fi deschis. Îl poți copia și deschide în browser.",
+  "externalLink_elsewhere": "Deschideți acest link pe telefon sau pe computer.",
   "externalLink_copy": "Copiază linkul",
   "externalLink_copied": "Link copiat",
   "externalLink_copyFailed": "Linkul nu poate fi copiat. Selectează adresa de mai jos.",
+  "externalLink_scan": "Sau scanează acest cod cu telefonul pentru a deschide linkul.",
   "settings_deleteAccount": "Șterge contul meu",
   "settings_deleteAccountDetail": "Vezi cum poți solicita ștergerea contului",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "Achizițiile nu pot fi restabilite. Încearcă din nou.",
   "billing_managementError": "Gestionarea abonamentelor nu poate fi deschisă. Încearcă din nou.",
   "billing_storeUnavailable": "Google Play nu este disponibil pe acest dispozitiv.",
+  "billing_otherStore": "Abonamentele nu pot fi cumpărate pe acest dispozitiv. Abonează-te din aplicația FuzeVPN de pe un telefon Android, apoi conectează-te aici cu același cont.",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

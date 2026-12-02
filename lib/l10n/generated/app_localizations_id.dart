@@ -1843,6 +1843,10 @@ class AppLocalizationsId extends AppLocalizations {
       'Tautan ini tidak dapat dibuka. Anda dapat menyalinnya dan membukanya di peramban.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Buka tautan ini di ponsel atau komputer Anda.';
+
+  @override
   String get externalLink_copy => 'Salin tautan';
 
   @override
@@ -1851,6 +1855,10 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Tautan tidak dapat disalin. Pilih alamat di bawah.';
+
+  @override
+  String get externalLink_scan =>
+      'Atau pindai kode ini dengan ponsel Anda untuk membuka tautan.';
 
   @override
   String get settings_deleteAccount => 'Hapus akun saya';
@@ -1996,6 +2004,10 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play tidak tersedia di perangkat ini.';
+
+  @override
+  String get billing_otherStore =>
+      'Langganan tidak dapat dibeli di perangkat ini. Berlanggananlah di aplikasi FuzeVPN pada ponsel Android, lalu masuk di sini dengan akun yang sama.';
 
   @override
   String get welcome_title => 'VPN Anda, kini lebih mudah.';

@@ -1854,6 +1854,10 @@ class AppLocalizationsSk extends AppLocalizations {
       'Tento odkaz sa nepodarilo otvoriť. Môžete ho skopírovať a otvoriť vo svojom prehliadači.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Otvorte tento odkaz v telefóne alebo počítači.';
+
+  @override
   String get externalLink_copy => 'Kopírovať odkaz';
 
   @override
@@ -1862,6 +1866,10 @@ class AppLocalizationsSk extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Odkaz sa nepodarilo skopírovať. Označte adresu nižšie.';
+
+  @override
+  String get externalLink_scan =>
+      'Alebo tento kód naskenujte telefónom a otvorte odkaz.';
 
   @override
   String get settings_deleteAccount => 'Odstrániť môj účet';
@@ -2007,6 +2015,10 @@ class AppLocalizationsSk extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play nie je v tomto zariadení k dispozícii.';
+
+  @override
+  String get billing_otherStore =>
+      'Na tomto zariadení nie je možné kúpiť predplatné. Predplaťte si ho v aplikácii FuzeVPN v telefóne s Androidom a potom sa tu prihláste rovnakým účtom.';
 
   @override
   String get welcome_title => 'Vaša VPN, jednoducho.';

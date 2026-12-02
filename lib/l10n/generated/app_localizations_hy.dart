@@ -1845,6 +1845,10 @@ class AppLocalizationsHy extends AppLocalizations {
       'Այս հղումը չհաջողվեց բացել։ Կարող եք պատճենել այն և բացել բրաուզերում։';
 
   @override
+  String get externalLink_elsewhere =>
+      'Բացեք այս հղումը ձեր հեռախոսում կամ համակարգչում։';
+
+  @override
   String get externalLink_copy => 'Պատճենել հղումը';
 
   @override
@@ -1853,6 +1857,10 @@ class AppLocalizationsHy extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Հղումը չհաջողվեց պատճենել։ Ընտրեք ստորև եղած հասցեն։';
+
+  @override
+  String get externalLink_scan =>
+      'Կամ սկանավորեք այս կոդը ձեր հեռախոսով՝ հղումը բացելու համար։';
 
   @override
   String get settings_deleteAccount => 'Ջնջել իմ հաշիվը';
@@ -1998,6 +2006,10 @@ class AppLocalizationsHy extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play-ն այս սարքում հասանելի չէ։';
+
+  @override
+  String get billing_otherStore =>
+      'Այս սարքում բաժանորդագրություն գնել հնարավոր չէ։ Բաժանորդագրվեք Android հեռախոսի FuzeVPN հավելվածում, ապա մուտք գործեք այստեղ նույն հաշվով։';
 
   @override
   String get welcome_title => 'Ձեր VPN-ը՝ պարզ և հարմար։';

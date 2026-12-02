@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/app_controller.dart';
 import 'package:fuzevpn_android/app_theme.dart';
@@ -99,9 +100,14 @@ void main() {
         await tester.pumpAndSettle();
 
         expect(find.text('P2P'), findsWidgets);
-        expect(find.byKey(const ValueKey('locations-breadcrumb')), findsOneWidget);
         expect(
-          tester.widget<Text>(find.byKey(const ValueKey('locations-breadcrumb'))).data,
+          find.byKey(const ValueKey('locations-breadcrumb')),
+          findsOneWidget,
+        );
+        expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('locations-breadcrumb')))
+              .data,
           'P2P',
         );
         expect(find.byKey(const ValueKey('browse-country-FR')), findsNothing);
@@ -114,13 +120,16 @@ void main() {
         expect(badge('city-DE-frankfurt'), findsOneWidget);
         await _tap(tester, 'browse-city-DE-frankfurt');
         await tester.pumpAndSettle();
-        expect(find.byKey(const ValueKey('location-frankfurt-p2p')), findsOneWidget);
-        expect(find.byKey(const ValueKey('location-frankfurt-01')), findsNothing);
-        expect(badge('location-frankfurt-p2p'), findsOneWidget);
         expect(
-          find.text('P2P › Allemagne › Frankfurt'),
+          find.byKey(const ValueKey('location-frankfurt-p2p')),
           findsOneWidget,
         );
+        expect(
+          find.byKey(const ValueKey('location-frankfurt-01')),
+          findsNothing,
+        );
+        expect(badge('location-frankfurt-p2p'), findsOneWidget);
+        expect(find.text('P2P › Allemagne › Frankfurt'), findsOneWidget);
 
         // Back: city, country, then every location again.
         for (var i = 0; i < 3; i++) {
@@ -128,9 +137,11 @@ void main() {
           await tester.pumpAndSettle();
         }
         expect(
-          tester.widget<ChoiceChip>(
-            find.byKey(const ValueKey('locations-filter-all')),
-          ).selected,
+          tester
+              .widget<ChoiceChip>(
+                find.byKey(const ValueKey('locations-filter-all')),
+              )
+              .selected,
           isTrue,
         );
         expect(find.byKey(const ValueKey('browse-country-FR')), findsOneWidget);
@@ -177,7 +188,10 @@ void main() {
         expect(find.byKey(const ValueKey('p2p-country-FR')), findsNothing);
         await _tap(tester, 'locations-filter-p2p');
         await tester.pumpAndSettle();
-        expect(find.text('Aucun emplacement P2P pour l’instant'), findsOneWidget);
+        expect(
+          find.text('Aucun emplacement P2P pour l’instant'),
+          findsOneWidget,
+        );
         expect(
           find.text('Le P2P n’est autorisé sur aucun serveur pour le moment.'),
           findsOneWidget,
@@ -224,6 +238,55 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  _locationsTest('a remote keeps the focus in the confirmation', (
+    tester,
+    h,
+  ) async {
+    await h.mount(tester, searchAll: false);
+    final row = find.byKey(const ValueKey('select-country-BR'));
+    Focus.of(
+      tester.element(
+        find.descendant(of: row, matching: find.byType(Text)).first,
+      ),
+    ).requestFocus();
+    await tester.pump();
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    final dialog = find.byKey(const ValueKey('location-change-dialog'));
+    expect(dialog, findsOneWidget);
+
+    bool focusedIn(Finder target) {
+      final BuildContext? focused = FocusManager.instance.primaryFocus?.context;
+      return focused != null &&
+          find
+              .ancestor(
+                of: find.byElementPredicate((element) => element == focused),
+                matching: target,
+              )
+              .evaluate()
+              .isNotEmpty;
+    }
+
+    // The arrows reach the dialog's buttons, never the rows behind it.
+    for (final key in [
+      LogicalKeyboardKey.arrowDown,
+      LogicalKeyboardKey.arrowRight,
+    ]) {
+      await tester.sendKeyEvent(key);
+      await tester.pumpAndSettle();
+      expect(focusedIn(dialog), isTrue, reason: key.keyLabel);
+    }
+    expect(
+      focusedIn(find.byKey(const ValueKey('location-change-confirm'))),
+      isTrue,
+    );
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(dialog, findsNothing);
+    expect(h.controller.selectedLocation, same(_saoPaulo));
+    expect(tester.takeException(), isNull);
+  });
 
   for (final language in ['en', 'ar']) {
     for (final stacked in [false, true]) {
@@ -825,48 +888,48 @@ void main() {
 
   // On Android 16 the first keystroke puts Flutter's back callback above the
   // keyboard's, so back reaches the page while the keyboard is still shown.
-  _locationsTest('back with the keyboard shown only closes it and keeps the search', (
-    tester,
-    h,
-  ) async {
-    await h.mount(tester);
-    final search = find.byKey(const ValueKey('locations-search'));
-    await tester.tap(search);
-    await tester.enterText(search, 'Paris');
-    await tester.pumpAndSettle();
-    tester.view.viewInsets = const FakeViewPadding(bottom: 300);
-    addTearDown(tester.view.resetViewInsets);
-    await tester.pump();
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    final field = tester.widget<TextField>(search);
-    expect(field.controller!.text, 'Paris');
-    expect(field.focusNode!.hasFocus, isFalse);
-    expect(find.byKey(const ValueKey('location-paris-01')), findsOneWidget);
-    tester.view.resetViewInsets();
-    await tester.pump();
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(search).controller!.text, isEmpty);
-    expect(find.byType(CountryFlag), findsNWidgets(3));
-  });
+  _locationsTest(
+    'back with the keyboard shown only closes it and keeps the search',
+    (tester, h) async {
+      await h.mount(tester);
+      final search = find.byKey(const ValueKey('locations-search'));
+      await tester.tap(search);
+      await tester.enterText(search, 'Paris');
+      await tester.pumpAndSettle();
+      tester.view.viewInsets = const FakeViewPadding(bottom: 300);
+      addTearDown(tester.view.resetViewInsets);
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      final field = tester.widget<TextField>(search);
+      expect(field.controller!.text, 'Paris');
+      expect(field.focusNode!.hasFocus, isFalse);
+      expect(find.byKey(const ValueKey('location-paris-01')), findsOneWidget);
+      tester.view.resetViewInsets();
+      await tester.pump();
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+      expect(find.byType(CountryFlag), findsNWidgets(3));
+    },
+  );
 
-  _locationsTest('back in a focused search without keyboard clears it at once', (
-    tester,
-    h,
-  ) async {
-    // A hardware keyboard sets no inset: there is no keyboard to close first.
-    await h.mount(tester);
-    final search = find.byKey(const ValueKey('locations-search'));
-    await tester.tap(search);
-    await tester.enterText(search, 'Paris');
-    await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(search).focusNode!.hasFocus, isTrue);
-    await tester.binding.handlePopRoute();
-    await tester.pumpAndSettle();
-    expect(tester.widget<TextField>(search).controller!.text, isEmpty);
-    expect(find.byType(CountryFlag), findsNWidgets(3));
-  });
+  _locationsTest(
+    'back in a focused search without keyboard clears it at once',
+    (tester, h) async {
+      // A hardware keyboard sets no inset: there is no keyboard to close first.
+      await h.mount(tester);
+      final search = find.byKey(const ValueKey('locations-search'));
+      await tester.tap(search);
+      await tester.enterText(search, 'Paris');
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(search).focusNode!.hasFocus, isTrue);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+      expect(find.byType(CountryFlag), findsNWidgets(3));
+    },
+  );
 
   _locationsTest(
     'favorites filter adds removes and explains the empty state without selecting',

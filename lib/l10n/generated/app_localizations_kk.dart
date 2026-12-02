@@ -1839,6 +1839,10 @@ class AppLocalizationsKk extends AppLocalizations {
       'Бұл сілтемені ашу мүмкін емес. Оны көшіріп, браузеріңізде ашуыңызға болады.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Бұл сілтемені телефоныңызда немесе компьютеріңізде ашыңыз.';
+
+  @override
   String get externalLink_copy => 'Сілтемені көшіру';
 
   @override
@@ -1847,6 +1851,10 @@ class AppLocalizationsKk extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Сілтемені көшіру мүмкін болмады. Төмендегі мекенжайды таңдаңыз.';
+
+  @override
+  String get externalLink_scan =>
+      'Немесе сілтемені ашу үшін осы кодты телефоныңызбен сканерлеңіз.';
 
   @override
   String get settings_deleteAccount => 'Аккаунтымды жою';
@@ -1992,6 +2000,10 @@ class AppLocalizationsKk extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Бұл құрылғыда Google Play қолжетімсіз.';
+
+  @override
+  String get billing_otherStore =>
+      'Бұл құрылғыда жазылым сатып алу мүмкін емес. Android телефонындағы FuzeVPN қолданбасында жазылып, кейін осы жерге сол аккаунтпен кіріңіз.';
 
   @override
   String get welcome_title => 'Сіздің VPN — қарапайым әрі оңай.';

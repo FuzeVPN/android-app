@@ -1848,6 +1848,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Pautan ini tidak dapat dibuka. Anda boleh menyalinnya dan membukanya dalam pelayar.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Buka pautan ini pada telefon atau komputer anda.';
+
+  @override
   String get externalLink_copy => 'Salin pautan';
 
   @override
@@ -1856,6 +1860,10 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Pautan tidak dapat disalin. Pilih alamat di bawah.';
+
+  @override
+  String get externalLink_scan =>
+      'Atau imbas kod ini dengan telefon anda untuk membuka pautan.';
 
   @override
   String get settings_deleteAccount => 'Padam akaun saya';
@@ -2001,6 +2009,10 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play tidak tersedia pada peranti ini.';
+
+  @override
+  String get billing_otherStore =>
+      'Langganan tidak boleh dibeli pada peranti ini. Langgan dalam apl FuzeVPN pada telefon Android, kemudian log masuk di sini dengan akaun yang sama.';
 
   @override
   String get welcome_title => 'VPN anda, lebih mudah.';

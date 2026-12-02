@@ -17,6 +17,7 @@ dependencies:
   intl: any
   crypto: 3.0.7
   url_launcher: 6.3.2
+  qr: 4.0.1
 
 dev_dependencies:
   flutter_test:

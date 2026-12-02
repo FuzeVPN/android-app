@@ -20,18 +20,29 @@
     <uses-permission android:name="android.permission.USE_BIOMETRIC" tools:node="remove" />
     <uses-permission android:name="android.permission.USE_FINGERPRINT" tools:node="remove" />
 
-    <!-- Split tunneling lists the apps that have an icon in the launcher. This
-         intent alone is visible: never QUERY_ALL_PACKAGES. -->
+    <!-- Android TV and Google TV: the remote drives the app, and nothing needs a
+         touchscreen. Phones, tablets and TVs share one APK. -->
+    <uses-feature android:name="android.hardware.touchscreen" android:required="false" />
+    <uses-feature android:name="android.software.leanback" android:required="false" />
+
+    <!-- Split tunneling lists the apps that have an icon in a launcher: the phone's,
+         and the TV's, where many apps have no other entry. These intents alone are
+         visible: never QUERY_ALL_PACKAGES. -->
     <queries>
         <intent>
             <action android:name="android.intent.action.MAIN" />
             <category android:name="android.intent.category.LAUNCHER" />
+        </intent>
+        <intent>
+            <action android:name="android.intent.action.MAIN" />
+            <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
         </intent>
     </queries>
 
     <application
         android:name="com.fuzevpn.android.FuzeVpnApplication"
         android:allowBackup="false"
+        android:banner="@drawable/tv_banner"
         android:dataExtractionRules="@xml/data_extraction_rules"
         android:fullBackupContent="@xml/backup_rules"
         android:icon="@mipmap/ic_launcher"
@@ -44,7 +55,7 @@
              (empty affinity). MainActivity replaces the launch intent (no extras
              or data reach Flutter), fixes Flutter's settings and closes a copy
              started for a result, which Android keeps in the caller's task.
-             The app has no deep links. -->
+             The TV launcher starts it like the phone's. The app has no deep links. -->
         <activity
             android:name="com.fuzevpn.android.MainActivity"
             android:configChanges="orientation|keyboardHidden|keyboard|screenSize|smallestScreenSize|locale|layoutDirection|fontScale|screenLayout|density|uiMode"
@@ -63,6 +74,7 @@
             <intent-filter>
                 <action android:name="android.intent.action.MAIN" />
                 <category android:name="android.intent.category.LAUNCHER" />
+                <category android:name="android.intent.category.LEANBACK_LAUNCHER" />
             </intent-filter>
         </activity>
 

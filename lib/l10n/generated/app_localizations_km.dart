@@ -1832,6 +1832,10 @@ class AppLocalizationsKm extends AppLocalizations {
       'មិនអាចបើកតំណនេះបានទេ។ អ្នកអាចចម្លងវា ហើយបើកក្នុងកម្មវិធីរុករកតាមអ៊ីនធឺណិតរបស់អ្នក។';
 
   @override
+  String get externalLink_elsewhere =>
+      'បើកតំណនេះនៅលើទូរសព្ទ ឬកុំព្យូទ័ររបស់អ្នក។';
+
+  @override
   String get externalLink_copy => 'ចម្លងតំណ';
 
   @override
@@ -1840,6 +1844,10 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'មិនអាចចម្លងតំណបានទេ។ សូមជ្រើសរើសអាសយដ្ឋានខាងក្រោម។';
+
+  @override
+  String get externalLink_scan =>
+      'ឬស្កេនកូដនេះដោយប្រើទូរសព្ទរបស់អ្នក ដើម្បីបើកតំណ។';
 
   @override
   String get settings_deleteAccount => 'លុបគណនីរបស់ខ្ញុំ';
@@ -1984,6 +1992,10 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play មិនអាចប្រើបានលើឧបករណ៍នេះទេ។';
+
+  @override
+  String get billing_otherStore =>
+      'មិនអាចទិញការជាវនៅលើឧបករណ៍នេះបានទេ។ សូមជាវនៅក្នុងកម្មវិធី FuzeVPN លើទូរសព្ទ Android រួចចូលគណនីនៅទីនេះដោយប្រើគណនីដដែល។';
 
   @override
   String get welcome_title => 'VPN របស់អ្នក ធ្វើឱ្យសាមញ្ញ។';

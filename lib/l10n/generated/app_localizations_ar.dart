@@ -1815,6 +1815,9 @@ class AppLocalizationsAr extends AppLocalizations {
       'تعذر فتح هذا الرابط. يمكنك نسخه وفتحه في متصفحك.';
 
   @override
+  String get externalLink_elsewhere => 'افتح هذا الرابط على هاتفك أو حاسوبك.';
+
+  @override
   String get externalLink_copy => 'نسخ الرابط';
 
   @override
@@ -1822,6 +1825,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get externalLink_copyFailed => 'تعذر نسخ الرابط. حدد العنوان أدناه.';
+
+  @override
+  String get externalLink_scan => 'أو امسح هذا الرمز بهاتفك لفتح الرابط.';
 
   @override
   String get settings_deleteAccount => 'حذف حسابي';
@@ -1957,6 +1963,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get billing_storeUnavailable => 'Google Play غير متاح على هذا الجهاز.';
+
+  @override
+  String get billing_otherStore =>
+      'لا يمكن شراء الاشتراكات على هذا الجهاز. اشترك من تطبيق FuzeVPN على هاتف Android، ثم سجّل الدخول هنا بالحساب نفسه.';
 
   @override
   String get welcome_title => 'شبكتك الخاصة، بكل بساطة.';

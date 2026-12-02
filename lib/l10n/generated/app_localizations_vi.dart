@@ -1831,6 +1831,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Không thể mở liên kết này. Bạn có thể sao chép và mở liên kết trong trình duyệt.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Mở liên kết này trên điện thoại hoặc máy tính của bạn.';
+
+  @override
   String get externalLink_copy => 'Sao chép liên kết';
 
   @override
@@ -1839,6 +1843,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Không thể sao chép liên kết. Hãy chọn địa chỉ bên dưới.';
+
+  @override
+  String get externalLink_scan =>
+      'Hoặc quét mã này bằng điện thoại để mở liên kết.';
 
   @override
   String get settings_deleteAccount => 'Xóa tài khoản của tôi';
@@ -1983,6 +1991,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play không khả dụng trên thiết bị này.';
+
+  @override
+  String get billing_otherStore =>
+      'Không thể mua gói đăng ký trên thiết bị này. Hãy đăng ký trong ứng dụng FuzeVPN trên điện thoại Android, sau đó đăng nhập tại đây bằng cùng tài khoản.';
 
   @override
   String get welcome_title => 'VPN của bạn, thật đơn giản.';

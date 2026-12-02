@@ -1619,6 +1619,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get externalLink_failed => '无法打开此链接。您可以复制链接并在浏览器中打开。';
 
   @override
+  String get externalLink_elsewhere => '请在手机或电脑上打开此链接。';
+
+  @override
   String get externalLink_copy => '复制链接';
 
   @override
@@ -1626,6 +1629,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get externalLink_copyFailed => '无法复制链接。请选择下方地址。';
+
+  @override
+  String get externalLink_scan => '或用手机扫描此二维码打开链接。';
 
   @override
   String get settings_deleteAccount => '删除我的账户';
@@ -1755,6 +1761,10 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get billing_storeUnavailable => '此设备无法使用 Google Play。';
+
+  @override
+  String get billing_otherStore =>
+      '无法在此设备上购买订阅。请在 Android 手机上的 FuzeVPN 应用中订阅，然后在此使用同一账号登录。';
 
   @override
   String get welcome_title => '您的 VPN，简单易用。';
@@ -3683,6 +3693,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get externalLink_failed => '无法打开此链接。您可以复制链接并在浏览器中打开。';
 
   @override
+  String get externalLink_elsewhere => '请在手机或电脑上打开此链接。';
+
+  @override
   String get externalLink_copy => '复制链接';
 
   @override
@@ -3690,6 +3703,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get externalLink_copyFailed => '无法复制链接。请选择下方地址。';
+
+  @override
+  String get externalLink_scan => '或用手机扫描此二维码打开链接。';
 
   @override
   String get settings_deleteAccount => '删除我的账户';
@@ -3819,6 +3835,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get billing_storeUnavailable => '此设备无法使用 Google Play。';
+
+  @override
+  String get billing_otherStore =>
+      '无法在此设备上购买订阅。请在 Android 手机上的 FuzeVPN 应用中订阅，然后在此使用同一账号登录。';
 
   @override
   String get welcome_title => '您的 VPN，简单易用。';
@@ -5754,6 +5774,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get externalLink_failed => '無法開啟此連結。您可以複製連結並在瀏覽器中開啟。';
 
   @override
+  String get externalLink_elsewhere => '請在手機或電腦上開啟此連結。';
+
+  @override
   String get externalLink_copy => '複製連結';
 
   @override
@@ -5761,6 +5784,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get externalLink_copyFailed => '無法複製連結。請選取下方網址。';
+
+  @override
+  String get externalLink_scan => '或用手機掃描此 QR 碼開啟連結。';
 
   @override
   String get settings_deleteAccount => '刪除我的帳戶';
@@ -5890,6 +5916,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get billing_storeUnavailable => '此裝置無法使用 Google Play。';
+
+  @override
+  String get billing_otherStore =>
+      '無法在此裝置上購買訂閱。請在 Android 手機上的 FuzeVPN 應用程式中訂閱，然後在此使用同一帳戶登入。';
 
   @override
   String get welcome_title => '您的 VPN，簡單易用。';

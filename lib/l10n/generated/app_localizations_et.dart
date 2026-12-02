@@ -1844,6 +1844,10 @@ class AppLocalizationsEt extends AppLocalizations {
       'Linki ei õnnestunud avada. Saad selle kopeerida ja avada brauseris.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Ava see link oma telefonis või arvutis.';
+
+  @override
   String get externalLink_copy => 'Kopeeri link';
 
   @override
@@ -1852,6 +1856,10 @@ class AppLocalizationsEt extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Linki ei õnnestunud kopeerida. Vali allolev aadress.';
+
+  @override
+  String get externalLink_scan =>
+      'Või skanni seda koodi telefoniga, et link avada.';
 
   @override
   String get settings_deleteAccount => 'Kustuta minu konto';
@@ -1998,6 +2006,10 @@ class AppLocalizationsEt extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play pole selles seadmes saadaval.';
+
+  @override
+  String get billing_otherStore =>
+      'Selles seadmes ei saa tellimust osta. Telli FuzeVPN-i rakenduses Android-telefonis ja logi siis siin sama kontoga sisse.';
 
   @override
   String get welcome_title => 'Sinu VPN, lihtsaks tehtud.';

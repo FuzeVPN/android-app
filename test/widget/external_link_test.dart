@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/app_theme.dart';
+import 'package:fuzevpn_android/core/device_profile.dart';
 import 'package:fuzevpn_android/l10n/app_languages.dart';
 import 'package:fuzevpn_android/l10n/app_localization_delegates.dart';
 import 'package:fuzevpn_android/l10n/generated/app_localizations.dart';
@@ -56,6 +57,14 @@ void main() {
       expect(find.byType(AlertDialog), findsOneWidget);
       expect(
         find.widgetWithText(SelectableText, _url.toString()),
+        findsOneWidget,
+      );
+      // A TV has no browser: a phone scans the same address.
+      expect(find.byKey(const ValueKey('external-link-qr')), findsOneWidget);
+      expect(
+        find.text(
+          'Ou scannez ce code avec votre téléphone pour ouvrir le lien.',
+        ),
         findsOneWidget,
       );
       await tester.tap(find.byKey(const ValueKey('copy-external-link')));
@@ -118,6 +127,59 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('a TV shows the address and its code without launching', (
+    tester,
+  ) async {
+    // A 1080p TV inside its safe margins: 864 x 486 dp.
+    tester.view.physicalSize = const Size(1728, 972);
+    tester.view.devicePixelRatio = 2;
+    addTearDown(tester.view.reset);
+    var launches = 0;
+    tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(_launcher, (
+      _,
+    ) async {
+      launches++;
+      // Android TV's browser stub accepts every link and shows nothing.
+      return true;
+    });
+    addTearDown(
+      () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        _launcher,
+        null,
+      ),
+    );
+    await tester.pumpWidget(
+      _testApp(device: const DeviceProfile(television: true)),
+    );
+    await tester.tap(find.byKey(const ValueKey('open-link')));
+    await tester.pumpAndSettle();
+    expect(launches, 0);
+    expect(
+      find.text('Ouvrez ce lien sur votre téléphone ou votre ordinateur.'),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Impossible d’ouvrir ce lien'), findsNothing);
+    expect(find.byKey(const ValueKey('external-link-qr')), findsOneWidget);
+    expect(
+      find.widgetWithText(SelectableText, _url.toString()),
+      findsOneWidget,
+    );
+    // A remote cannot scroll to text: the explanation shows without scrolling.
+    final Rect visible = tester.getRect(
+      find
+          .descendant(
+            of: find.byType(AlertDialog),
+            matching: find.byType(Scrollable),
+          )
+          .first,
+    );
+    final Rect scan = tester.getRect(
+      find.text('Ou scannez ce code avec votre téléphone pour ouvrir le lien.'),
+    );
+    expect(visible.top <= scan.top && scan.bottom <= visible.bottom, isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('successful launch needs no fallback', (tester) async {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       _launcher,
@@ -161,12 +223,17 @@ void main() {
   });
 }
 
-Widget _testApp({Locale locale = const Locale('fr')}) => MaterialApp(
+Widget _testApp({
+  Locale locale = const Locale('fr'),
+  DeviceProfile device = DeviceProfile.handheld,
+}) => MaterialApp(
   locale: locale,
   supportedLocales: AppLanguages.supportedLocales,
   localeListResolutionCallback: AppLanguages.resolve,
   localizationsDelegates: AppLocalizationDelegates.all,
   theme: FuzeVpnTheme.light(),
+  builder: (context, child) =>
+      DeviceProfileScope(profile: device, child: child!),
   home: Scaffold(
     body: Builder(
       builder: (context) => Center(

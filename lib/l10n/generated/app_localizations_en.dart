@@ -1832,6 +1832,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'Unable to open this link. You can copy it and open it in your browser.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Open this link on your phone or computer.';
+
+  @override
   String get externalLink_copy => 'Copy link';
 
   @override
@@ -1840,6 +1844,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Unable to copy the link. Select the address below.';
+
+  @override
+  String get externalLink_scan =>
+      'Or scan this code with your phone to open the link.';
 
   @override
   String get settings_deleteAccount => 'Delete my account';
@@ -1984,6 +1992,10 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play is unavailable on this device.';
+
+  @override
+  String get billing_otherStore =>
+      'Subscriptions cannot be purchased on this device. Subscribe in the FuzeVPN app on an Android phone, then sign in here with the same account.';
 
   @override
   String get welcome_title => 'Your VPN, made simple.';

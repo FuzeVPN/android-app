@@ -1898,6 +1898,10 @@ class AppLocalizationsEl extends AppLocalizations {
       'Δεν ήταν δυνατό το άνοιγμα του συνδέσμου. Μπορείτε να τον αντιγράψετε και να τον ανοίξετε στο πρόγραμμα περιήγησης.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Ανοίξτε αυτόν τον σύνδεσμο στο τηλέφωνο ή στον υπολογιστή σας.';
+
+  @override
   String get externalLink_copy => 'Αντιγραφή συνδέσμου';
 
   @override
@@ -1906,6 +1910,10 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Δεν ήταν δυνατή η αντιγραφή του συνδέσμου. Επιλέξτε τη διεύθυνση παρακάτω.';
+
+  @override
+  String get externalLink_scan =>
+      'Ή σαρώστε αυτόν τον κωδικό με το τηλέφωνό σας για να ανοίξετε τον σύνδεσμο.';
 
   @override
   String get settings_deleteAccount => 'Διαγραφή του λογαριασμού μου';
@@ -2052,6 +2060,10 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Το Google Play δεν είναι διαθέσιμο σε αυτήν τη συσκευή.';
+
+  @override
+  String get billing_otherStore =>
+      'Δεν είναι δυνατή η αγορά συνδρομής σε αυτήν τη συσκευή. Εγγραφείτε στην εφαρμογή FuzeVPN σε ένα τηλέφωνο Android και, στη συνέχεια, συνδεθείτε εδώ με τον ίδιο λογαριασμό.';
 
   @override
   String get welcome_title => 'Το VPN σου, απλά.';

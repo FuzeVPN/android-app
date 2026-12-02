@@ -1877,6 +1877,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Acest link nu poate fi deschis. Îl poți copia și deschide în browser.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Deschideți acest link pe telefon sau pe computer.';
+
+  @override
   String get externalLink_copy => 'Copiază linkul';
 
   @override
@@ -1885,6 +1889,10 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Linkul nu poate fi copiat. Selectează adresa de mai jos.';
+
+  @override
+  String get externalLink_scan =>
+      'Sau scanează acest cod cu telefonul pentru a deschide linkul.';
 
   @override
   String get settings_deleteAccount => 'Șterge contul meu';
@@ -2031,6 +2039,10 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play nu este disponibil pe acest dispozitiv.';
+
+  @override
+  String get billing_otherStore =>
+      'Abonamentele nu pot fi cumpărate pe acest dispozitiv. Abonează-te din aplicația FuzeVPN de pe un telefon Android, apoi conectează-te aici cu același cont.';
 
   @override
   String get welcome_title => 'VPN-ul tău, fără complicații.';

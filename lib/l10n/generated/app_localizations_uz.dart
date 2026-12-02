@@ -1867,6 +1867,10 @@ class AppLocalizationsUz extends AppLocalizations {
       'Bu havolani ochib boʻlmadi. Uni nusxalab, brauzeringizda ochishingiz mumkin.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Bu havolani telefoningiz yoki kompyuteringizda oching.';
+
+  @override
   String get externalLink_copy => 'Havolani nusxalash';
 
   @override
@@ -1875,6 +1879,10 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Havolani nusxalab boʻlmadi. Quyidagi manzilni belgilang.';
+
+  @override
+  String get externalLink_scan =>
+      'Yoki havolani ochish uchun bu kodni telefoningiz bilan skanerlang.';
 
   @override
   String get settings_deleteAccount => 'Hisobimni oʻchirish';
@@ -2021,6 +2029,10 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Bu qurilmada Google Play mavjud emas.';
+
+  @override
+  String get billing_otherStore =>
+      'Bu qurilmada obuna sotib olib boʻlmaydi. Android telefondagi FuzeVPN ilovasida obuna boʻling, soʻng shu yerda oʻsha hisob bilan kiring.';
 
   @override
   String get welcome_title => 'VPN’ingiz — sodda va qulay.';

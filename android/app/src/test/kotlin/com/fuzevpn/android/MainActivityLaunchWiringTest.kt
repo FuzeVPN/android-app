@@ -46,7 +46,8 @@ class MainActivityLaunchWiringTest {
             .containsMatchIn(entry))
         val filters = Regex("(?s)<intent-filter>(.*?)</intent-filter>").findAll(entry).toList()
         assertEquals(1, filters.size)
-        assertEquals(listOf("android.intent.action.MAIN", "android.intent.category.LAUNCHER"),
+        assertEquals(listOf("android.intent.action.MAIN", "android.intent.category.LAUNCHER",
+            "android.intent.category.LEANBACK_LAUNCHER"),
             Regex("android:name=\"([^\"]+)\"").findAll(filters.single().groupValues[1]).map { it.groupValues[1] }.toList())
         assertFalse(entry, entry.contains("<data"))
         assertTrue(activityCode.contains("override fun shouldHandleDeeplinking(): Boolean = false"))
@@ -107,7 +108,8 @@ class MainActivityLaunchWiringTest {
         val configure = block(activityCode, "override fun configureFlutterEngine(flutterEngine: FlutterEngine)")
         val guard = configure.indexOf("if (!drivesApp) return")
         assertTrue(configure, guard > configure.indexOf("super.configureFlutterEngine(flutterEngine)"))
-        for (bridge in listOf("AndroidVpnBridge.obtain(", "PlayBillingBridge.attach(", "GoogleAuthBridge(", "NativeTurnstileBridge(")) {
+        for (bridge in listOf("AndroidVpnBridge.obtain(", "PlayBillingBridge.attach(", "GoogleAuthBridge(", "NativeTurnstileBridge(",
+            "DeviceProfile.register(")) {
             assertTrue(bridge, configure.indexOf(bridge) > guard)
             assertEquals(bridge, 1, activityCode.split(bridge).size - 1)
         }

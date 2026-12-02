@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "Uyumlu sunucu yok.",
   "externalLink_failed": "Bu bağlantı açılamadı. Bağlantıyı kopyalayıp tarayıcınızda açabilirsiniz.",
+  "externalLink_elsewhere": "Bu bağlantıyı telefonunuzda veya bilgisayarınızda açın.",
   "externalLink_copy": "Bağlantıyı kopyala",
   "externalLink_copied": "Bağlantı kopyalandı",
   "externalLink_copyFailed": "Bağlantı kopyalanamadı. Aşağıdaki adresi seçin.",
+  "externalLink_scan": "Veya bağlantıyı açmak için bu kodu telefonunuzla tarayın.",
   "settings_deleteAccount": "Hesabımı sil",
   "settings_deleteAccountDetail": "Hesap silme talebi adımlarını görüntüle",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "Satın alımlar geri yüklenemedi. Tekrar deneyin.",
   "billing_managementError": "Abonelik yönetimi açılamadı. Tekrar deneyin.",
   "billing_storeUnavailable": "Google Play bu cihazda kullanılamıyor.",
+  "billing_otherStore": "Bu cihazda abonelik satın alınamaz. Bir Android telefondaki FuzeVPN uygulamasından abone olun, ardından burada aynı hesapla giriş yapın.",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

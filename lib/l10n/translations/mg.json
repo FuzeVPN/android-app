@@ -591,9 +591,11 @@
     },
     "locations_noCompatibleServer": "Tsy misy mpizara mifanaraka.",
     "externalLink_failed": "Tsy afaka misokatra ity rohy ity. Afaka kopiana ary sokafana amin’ny mpitety tranonkala ianareo.",
+    "externalLink_elsewhere": "Sokafy aminʼny findainao na ordinateranao ity rohy ity.",
     "externalLink_copy": "Kopio ny rohy",
     "externalLink_copied": "Voakopia ny rohy",
     "externalLink_copyFailed": "Tsy afaka mikopia ny rohy. Safidio ny adiresy eto ambany.",
+    "externalLink_scan": "Na skanio amin’ny findainareo ity kaody ity hanokafana ny rohy.",
     "settings_deleteAccount": "Hamafa ny kaontiko",
     "settings_deleteAccountDetail": "Jereo ny fomba fangatahana famafana ny kaonty",
     "billing_title": "Fuze Premium",
@@ -635,6 +637,7 @@
     "billing_restoreError": "Tsy afaka namerina ny fividianana. Andramo indray.",
     "billing_managementError": "Tsy afaka nanokatra ny fitantanana famandrihana. Andramo indray.",
     "billing_storeUnavailable": "Tsy azo ampiasaina amin’ity fitaovana ity ny Google Play.",
+    "billing_otherStore": "Tsy azo vidiana amin’ity fitaovana ity ny famandrihana. Manaova famandrihana ao amin’ny fampiharana FuzeVPN amin’ny finday Android, avy eo midira eto amin’ilay kaonty ihany.",
     "@billing_accessUntil": {
       "placeholders": {
         "date": {

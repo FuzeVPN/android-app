@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "Nta seriveri ihuje iboneka.",
   "externalLink_failed": "Ntibyashobotse gufungura uyu murongo. Mushobora kuwukopera mukawufungurira muri mushakisha yanyu.",
+  "externalLink_elsewhere": "Fungura uyu murongo kuri telefoni cyangwa mudasobwa yawe.",
   "externalLink_copy": "Gukopera umurongo",
   "externalLink_copied": "Umurongo wakoperwe",
   "externalLink_copyFailed": "Ntibyashobotse gukopera umurongo. Muhitemo aderesi iri hasi.",
+  "externalLink_scan": "Cyangwa musikane iyi kode na telefoni yanyu kugira ngo mufungure umurongo.",
   "settings_deleteAccount": "Gusiba konti yanjye",
   "settings_deleteAccountDetail": "Kureba uburyo bwo gusaba gusiba konti",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "Ntibyashobotse gusubizaho ibyaguzwe. Mwongere mugerageze.",
   "billing_managementError": "Ntibyashobotse gufungura uburyo bwo gucunga ifatabuguzi. Mwongere mugerageze.",
   "billing_storeUnavailable": "Google Play ntiboneka kuri iki gikoresho.",
+  "billing_otherStore": "Ntibishoboka kugurira ifatabuguzi kuri iki gikoresho. Mufate ifatabuguzi muri porogaramu ya FuzeVPN kuri telefoni ya Android, hanyuma mwinjire hano mukoresheje konti imwe.",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

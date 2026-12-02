@@ -29,9 +29,11 @@ public final class AndroidManifestPolicy {
             "androidx.profileinstaller.ProfileInstallReceiver", "android.permission.DUMP",
             "com.google.android.gms.auth.api.signin.RevocationBoundService",
             "com.google.android.gms.auth.api.signin.permission.REVOCATION_NOTIFICATION");
-    // Each <queries> entry, written by describe(): split tunneling's launcher apps and Play Billing.
+    // Each <queries> entry, written by describe(): split tunneling's launcher apps (phone and TV
+    // launchers) and Play Billing.
     private static final Set<String> QUERIES = Set.of(
             "intent action=android.intent.action.MAIN category=android.intent.category.LAUNCHER",
+            "intent action=android.intent.action.MAIN category=android.intent.category.LEANBACK_LAUNCHER",
             "intent action=com.android.vending.billing.InAppBillingService.BIND",
             "intent action=com.google.android.apps.play.billingtestcompanion.BillingOverrideService.BIND");
     private static final Set<String> COMPONENTS = Set.of("activity", "activity-alias", "service", "receiver", "provider");

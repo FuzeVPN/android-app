@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "Geen compatibele server beschikbaar.",
   "externalLink_failed": "Deze link kan niet worden geopend. Je kunt hem kopiëren en in je browser openen.",
+  "externalLink_elsewhere": "Open deze link op je telefoon of computer.",
   "externalLink_copy": "Link kopiëren",
   "externalLink_copied": "Link gekopieerd",
   "externalLink_copyFailed": "De link kan niet worden gekopieerd. Selecteer het adres hieronder.",
+  "externalLink_scan": "Of scan deze code met je telefoon om de link te openen.",
   "settings_deleteAccount": "Mijn account verwijderen",
   "settings_deleteAccountDetail": "Bekijk hoe je accountverwijdering aanvraagt",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "Aankopen kunnen niet worden hersteld. Probeer het opnieuw.",
   "billing_managementError": "Abonnementbeheer kan niet worden geopend. Probeer het opnieuw.",
   "billing_storeUnavailable": "Google Play is niet beschikbaar op dit apparaat.",
+  "billing_otherStore": "Op dit apparaat kun je geen abonnement kopen. Neem een abonnement in de FuzeVPN-app op een Android-telefoon en log hier daarna in met hetzelfde account.",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

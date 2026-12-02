@@ -1820,6 +1820,10 @@ class AppLocalizationsYo extends AppLocalizations {
       'A kò lè ṣí ìjápọ̀ yìí. Ẹ lè dàkọ rẹ̀, kí ẹ sì ṣí i nínú aṣàwákiri yín.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Ṣí ìjápọ̀ yìí lórí fóònù tàbí kọ̀ǹpútà yín.';
+
+  @override
   String get externalLink_copy => 'Dàkọ ìjápọ̀';
 
   @override
@@ -1828,6 +1832,10 @@ class AppLocalizationsYo extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'A kò lè dàkọ ìjápọ̀ náà. Ẹ yan àdírẹ́sì tó wà nísàlẹ̀.';
+
+  @override
+  String get externalLink_scan =>
+      'Tàbí kí ẹ ṣàyẹ̀wò kóòdù yìí pẹ̀lú fóònù yín láti ṣí ìjápọ̀ náà.';
 
   @override
   String get settings_deleteAccount => 'Parẹ́ àkántì mi';
@@ -1971,6 +1979,10 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get billing_storeUnavailable => 'Google Play kò sí lórí ẹ̀rọ yìí.';
+
+  @override
+  String get billing_otherStore =>
+      'A kò lè ra ìforúkọsílẹ̀ lórí ẹ̀rọ yìí. Ẹ forúkọsílẹ̀ nínú áàpù FuzeVPN lórí fóònù Android, lẹ́yìn náà kí ẹ wọlé síbí pẹ̀lú àkáǹtì kan náà.';
 
   @override
   String get welcome_title => 'VPN yín, ní ọ̀nà tó rọrùn.';

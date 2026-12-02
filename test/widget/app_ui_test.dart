@@ -3,6 +3,7 @@ import 'dart:io';
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
+import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
@@ -11,6 +12,7 @@ import 'package:fuzevpn_android/app.dart';
 import 'package:fuzevpn_android/app_controller.dart';
 import 'package:fuzevpn_android/app_theme.dart';
 import 'package:fuzevpn_android/core/api_exception.dart';
+import 'package:fuzevpn_android/core/device_profile.dart';
 import 'package:fuzevpn_android/core/dns_filter.dart';
 import 'package:fuzevpn_android/core/excluded_apps.dart';
 import 'package:fuzevpn_android/core/guest_accounts.dart';
@@ -1686,7 +1688,10 @@ void main() {
     testWidgets('a second tap on Disconnect within one frame changes nothing '
         '(always-on read during the stop: $duringStop)', (tester) async {
       final tunnel = _UiStoppingTunnel()
-        ..duringStop = SystemVpnProtection(alwaysOn: duringStop, lockdown: false)
+        ..duringStop = SystemVpnProtection(
+          alwaysOn: duringStop,
+          lockdown: false,
+        )
         ..initialState = const VpnRuntimeState(
           phase: VpnRuntimePhase.connected,
           protocol: VpnProtocol.wireGuard,
@@ -3911,6 +3916,122 @@ void main() {
       await harness.controller.setLocale(null);
       expect(harness.preferences.locale, isNull);
     });
+  });
+
+  group('télévision', () {
+    Future<_UiHarness> showHome(
+      WidgetTester tester,
+      DeviceProfile device,
+    ) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final _UiHarness h = _UiHarness();
+      addTearDown(h.close);
+      h.store.session = _session;
+      await h.controller.initialize();
+      await h.controller.setLocale(const Locale('fr'));
+      await tester.pumpWidget(
+        FuzeVpnApp(
+          controller: h.controller,
+          autoInitialize: false,
+          device: device,
+        ),
+      );
+      await tester.pumpAndSettle();
+      return h;
+    }
+
+    Finder primaryAction() => find.ancestor(
+      of: find.byIcon(Icons.power_settings_new),
+      matching: find.byWidgetPredicate(
+        (Widget widget) => widget is FilledButton,
+      ),
+    );
+
+    bool primaryActionFocused() {
+      final BuildContext? focused = FocusManager.instance.primaryFocus?.context;
+      if (focused == null) return false;
+      return find
+          .ancestor(
+            of: find.byElementPredicate(
+              (Element element) => element == focused,
+            ),
+            matching: primaryAction(),
+          )
+          .evaluate()
+          .isNotEmpty;
+    }
+
+    testWidgets('l’action principale a le focus, dans les marges de la TV', (
+      WidgetTester tester,
+    ) async {
+      await showHome(tester, const DeviceProfile(television: true));
+      expect(primaryAction(), findsOneWidget);
+      expect(primaryActionFocused(), isTrue);
+      // 5 % of 960 x 540 dp stay empty around the app.
+      expect(tester.getTopLeft(find.byType(HomeShell)), const Offset(48, 27));
+      expect(
+        tester.getBottomRight(find.byType(HomeShell)),
+        const Offset(912, 513),
+      );
+      // The rail fits the TV's width.
+      expect(find.byType(NavigationRail), findsOneWidget);
+
+      // A remote has no touch to fall back on: the focus shows from the
+      // start, before any key, and stays.
+      expect(find.byKey(const ValueKey('remote-focus-ring')), findsOneWidget);
+      final TestGesture touch = await tester.startGesture(
+        Offset.zero,
+        kind: PointerDeviceKind.touch,
+      );
+      await touch.cancel();
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('remote-focus-ring')), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('un téléphone garde son écran plein et sans focus', (
+      WidgetTester tester,
+    ) async {
+      await showHome(tester, DeviceProfile.handheld);
+      expect(primaryAction(), findsOneWidget);
+      expect(primaryActionFocused(), isFalse);
+      expect(tester.getTopLeft(find.byType(HomeShell)), Offset.zero);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final bool television in <bool>[false, true]) {
+      testWidgets('réglages VPN d’Android proposés (TV : $television)', (
+        WidgetTester tester,
+      ) async {
+        await showHome(
+          tester,
+          television
+              ? const DeviceProfile(television: true)
+              : DeviceProfile.handheld,
+        );
+        await tester.tap(find.text('Compte').last);
+        await tester.pumpAndSettle();
+        // The protection card sits right above the ad blocker.
+        await _scrollTo(
+          tester,
+          find.byKey(
+            ValueKey(television ? 'ad-blocker' : 'protection-open-settings'),
+          ),
+        );
+        // Google TV and Fire TV have no VPN settings screen to send to.
+        expect(
+          find.byKey(const ValueKey('protection-open-settings')),
+          television ? findsNothing : findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('protection-guide-info')),
+          television ? findsNothing : findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      });
+    }
   });
 }
 

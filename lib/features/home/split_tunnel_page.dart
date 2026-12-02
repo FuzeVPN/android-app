@@ -145,11 +145,14 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
           icon: Icons.block_rounded,
           message: context.copy('splitTunnel.lockdownActive'),
           error: true,
-          action: TextButton(
-            key: const ValueKey('split-tunnel-open-settings'),
-            onPressed: controller.openSystemVpnSettings,
-            child: Text(context.copy('protection.openSettings')),
-          ),
+          // A TV has no VPN settings to open.
+          action: DeviceProfile.of(context).television
+              ? null
+              : TextButton(
+                  key: const ValueKey('split-tunnel-open-settings'),
+                  onPressed: controller.openSystemVpnSettings,
+                  child: Text(context.copy('protection.openSettings')),
+                ),
         )
       else
         _SplitTunnelNote(text: context.copy('splitTunnel.lockdownNote')),
@@ -320,13 +323,13 @@ class _SplitTunnelBanner extends StatelessWidget {
     super.key,
     required this.icon,
     required this.message,
-    required this.action,
+    this.action,
     this.error = false,
   });
 
   final IconData icon;
   final String message;
-  final Widget action;
+  final Widget? action;
   final bool error;
 
   @override
@@ -358,7 +361,8 @@ class _SplitTunnelBanner extends StatelessWidget {
                 ),
               ],
             ),
-            Align(alignment: AlignmentDirectional.centerEnd, child: action),
+            if (action case final Widget action)
+              Align(alignment: AlignmentDirectional.centerEnd, child: action),
           ],
         ),
       ),

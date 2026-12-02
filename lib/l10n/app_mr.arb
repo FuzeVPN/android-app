@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "कोणताही सुसंगत सर्व्हर उपलब्ध नाही.",
   "externalLink_failed": "ही लिंक उघडता आली नाही. तुम्ही ती कॉपी करून तुमच्या ब्राउझरमध्ये उघडू शकता.",
+  "externalLink_elsewhere": "ही लिंक तुमच्या फोनवर किंवा संगणकावर उघडा.",
   "externalLink_copy": "लिंक कॉपी करा",
   "externalLink_copied": "लिंक कॉपी झाली",
   "externalLink_copyFailed": "लिंक कॉपी करता आली नाही. खालील पत्ता निवडा.",
+  "externalLink_scan": "किंवा लिंक उघडण्यासाठी तुमच्या फोनने हा कोड स्कॅन करा.",
   "settings_deleteAccount": "माझे खाते हटवा",
   "settings_deleteAccountDetail": "खाते हटवण्याच्या विनंतीची प्रक्रिया पहा",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "खरेदी पुनर्संचयित करता आल्या नाहीत. पुन्हा प्रयत्न करा.",
   "billing_managementError": "सदस्यता व्यवस्थापन उघडता आले नाही. पुन्हा प्रयत्न करा.",
   "billing_storeUnavailable": "या डिव्हाइसवर Google Play उपलब्ध नाही.",
+  "billing_otherStore": "या डिव्हाइसवर सदस्यता खरेदी करता येत नाही. Android फोनवरील FuzeVPN ॲपमध्ये सदस्यता घ्या, नंतर त्याच खात्याने येथे साइन इन करा.",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

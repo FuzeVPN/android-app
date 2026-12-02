@@ -1859,6 +1859,10 @@ class AppLocalizationsSw extends AppLocalizations {
       'Imeshindwa kufungua kiungo hiki. Unaweza kukinakili na kukifungua kwenye kivinjari chako.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Fungua kiungo hiki kwenye simu au kompyuta yako.';
+
+  @override
   String get externalLink_copy => 'Nakili kiungo';
 
   @override
@@ -1867,6 +1871,10 @@ class AppLocalizationsSw extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Imeshindwa kunakili kiungo. Chagua anwani iliyo hapa chini.';
+
+  @override
+  String get externalLink_scan =>
+      'Au changanua msimbo huu kwa simu yako ili kufungua kiungo.';
 
   @override
   String get settings_deleteAccount => 'Futa akaunti yangu';
@@ -2010,6 +2018,10 @@ class AppLocalizationsSw extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play haipatikani kwenye kifaa hiki.';
+
+  @override
+  String get billing_otherStore =>
+      'Usajili hauwezi kununuliwa kwenye kifaa hiki. Jisajili kwenye programu ya FuzeVPN kwenye simu ya Android, kisha uingie hapa ukitumia akaunti ileile.';
 
   @override
   String get welcome_title => 'VPN yako, kwa urahisi.';

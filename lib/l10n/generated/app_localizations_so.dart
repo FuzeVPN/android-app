@@ -1881,6 +1881,10 @@ class AppLocalizationsSo extends AppLocalizations {
       'Xiriirkan lama furi karo. Waad koobiyeyn kartaa oo browser-kaaga ku furi kartaa.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Ku fur xiriirkan taleefankaaga ama kombiyuutarkaaga.';
+
+  @override
   String get externalLink_copy => 'Koobiyee xiriirka';
 
   @override
@@ -1889,6 +1893,10 @@ class AppLocalizationsSo extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Xiriirka lama koobiyeyn karo. Dooro cinwaanka hoose.';
+
+  @override
+  String get externalLink_scan =>
+      'Ama ku iskaan koodhkan taleefankaaga si aad u furto xiriirka.';
 
   @override
   String get settings_deleteAccount => 'Tirtir akoonkayga';
@@ -2036,6 +2044,10 @@ class AppLocalizationsSo extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play looma heli karo aaladdan.';
+
+  @override
+  String get billing_otherStore =>
+      'Qalabkan laguma iibsan karo rukummo. Ku biir rukummada app-ka FuzeVPN ee taleefan Android ah, kadibna halkan ku gal isla akoonkaas.';
 
   @override
   String get welcome_title => 'VPN-kaaga, si fudud.';

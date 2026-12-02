@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "Server la waafaqsan lama heli karo.",
   "externalLink_failed": "Xiriirkan lama furi karo. Waad koobiyeyn kartaa oo browser-kaaga ku furi kartaa.",
+  "externalLink_elsewhere": "Ku fur xiriirkan taleefankaaga ama kombiyuutarkaaga.",
   "externalLink_copy": "Koobiyee xiriirka",
   "externalLink_copied": "Xiriirka waa la koobiyeeyay",
   "externalLink_copyFailed": "Xiriirka lama koobiyeyn karo. Dooro cinwaanka hoose.",
+  "externalLink_scan": "Ama ku iskaan koodhkan taleefankaaga si aad u furto xiriirka.",
   "settings_deleteAccount": "Tirtir akoonkayga",
   "settings_deleteAccountDetail": "Eeg habka codsiga tirtirista akoonka",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "Iibsiyada lama soo celin karo. Isku day mar kale.",
   "billing_managementError": "Maamulka isdiiwaangelinta lama furi karo. Isku day mar kale.",
   "billing_storeUnavailable": "Google Play looma heli karo aaladdan.",
+  "billing_otherStore": "Qalabkan laguma iibsan karo rukummo. Ku biir rukummada app-ka FuzeVPN ee taleefan Android ah, kadibna halkan ku gal isla akoonkaas.",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

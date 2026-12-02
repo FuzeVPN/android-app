@@ -1898,6 +1898,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hindi mabuksan ang link na ito. Maaari mo itong kopyahin at buksan sa iyong browser.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Buksan ang link na ito sa iyong telepono o computer.';
+
+  @override
   String get externalLink_copy => 'Kopyahin ang link';
 
   @override
@@ -1906,6 +1910,10 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Hindi makopya ang link. Piliin ang address sa ibaba.';
+
+  @override
+  String get externalLink_scan =>
+      'O i-scan ang code na ito gamit ang iyong telepono para buksan ang link.';
 
   @override
   String get settings_deleteAccount => 'Burahin ang aking account';
@@ -2053,6 +2061,10 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Hindi available ang Google Play sa device na ito.';
+
+  @override
+  String get billing_otherStore =>
+      'Hindi makakabili ng subscription sa device na ito. Mag-subscribe sa FuzeVPN app sa isang Android phone, pagkatapos ay mag-sign in dito gamit ang parehong account.';
 
   @override
   String get welcome_title => 'Ang VPN mo, mas pinadali.';

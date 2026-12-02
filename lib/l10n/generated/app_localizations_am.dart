@@ -1752,6 +1752,9 @@ class AppLocalizationsAm extends AppLocalizations {
       'ይህን አገናኝ መክፈት አልተቻለም። ቀድተው በአሳሽዎ ውስጥ መክፈት ይችላሉ።';
 
   @override
+  String get externalLink_elsewhere => 'ይህን ሊንክ በስልክዎ ወይም በኮምፒውተርዎ ላይ ይክፈቱ።';
+
+  @override
   String get externalLink_copy => 'አገናኙን ይቅዱ';
 
   @override
@@ -1760,6 +1763,9 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'አገናኙን መቅዳት አልተቻለም። ከታች ያለውን አድራሻ ይምረጡ።';
+
+  @override
+  String get externalLink_scan => 'ወይም አገናኙን ለመክፈት ይህን ኮድ በስልክዎ ይቃኙ።';
 
   @override
   String get settings_deleteAccount => 'መለያዬን ይሰርዙ';
@@ -1897,6 +1903,10 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get billing_storeUnavailable => 'Google Play በዚህ መሣሪያ ላይ አይገኝም።';
+
+  @override
+  String get billing_otherStore =>
+      'በዚህ መሣሪያ ላይ የደንበኝነት ምዝገባ መግዛት አይቻልም። በAndroid ስልክ ላይ ባለው የFuzeVPN መተግበሪያ ይመዝገቡ፣ ከዚያ በተመሳሳዩ መለያ እዚህ ይግቡ።';
 
   @override
   String get welcome_title => 'የእርስዎ VPN፣ ቀላል ተደርጓል።';

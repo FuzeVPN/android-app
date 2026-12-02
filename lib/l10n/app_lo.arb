@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "ບໍ່ມີເຊີບເວີທີ່ເຂົ້າກັນໄດ້ໃຫ້ໃຊ້ງານ.",
   "externalLink_failed": "ບໍ່ສາມາດເປີດລິ້ງນີ້ໄດ້. ທ່ານສາມາດສຳເນົາລິ້ງ ແລ້ວເປີດໃນເວັບບຣາວເຊີຂອງທ່ານ.",
+  "externalLink_elsewhere": "ເປີດລິ້ງນີ້ຢູ່ໃນໂທລະສັບ ຫຼື ຄອມພິວເຕີຂອງທ່ານ.",
   "externalLink_copy": "ສຳເນົາລິ້ງ",
   "externalLink_copied": "ສຳເນົາລິ້ງແລ້ວ",
   "externalLink_copyFailed": "ບໍ່ສາມາດສຳເນົາລິ້ງໄດ້. ກະລຸນາເລືອກທີ່ຢູ່ຂ້າງລຸ່ມນີ້.",
+  "externalLink_scan": "ຫຼື ສະແກນລະຫັດນີ້ດ້ວຍໂທລະສັບຂອງທ່ານເພື່ອເປີດລິ້ງ.",
   "settings_deleteAccount": "ລຶບບັນຊີຂອງຂ້ອຍ",
   "settings_deleteAccountDetail": "ເບິ່ງຂັ້ນຕອນການຮ້ອງຂໍລຶບບັນຊີ",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "ບໍ່ສາມາດກູ້ຄືນການຊື້ໄດ້. ກະລຸນາລອງໃໝ່.",
   "billing_managementError": "ບໍ່ສາມາດເປີດການຈັດການການສະໝັກໃຊ້ງານໄດ້. ກະລຸນາລອງໃໝ່.",
   "billing_storeUnavailable": "Google Play ບໍ່ພ້ອມໃຊ້ງານໃນອຸປະກອນນີ້.",
+  "billing_otherStore": "ບໍ່ສາມາດຊື້ການສະໝັກໃຊ້ງານໃນອຸປະກອນນີ້ໄດ້. ສະໝັກໃນແອັບ FuzeVPN ເທິງໂທລະສັບ Android ແລ້ວເຂົ້າສູ່ລະບົບຢູ່ນີ້ດ້ວຍບັນຊີດຽວກັນ.",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

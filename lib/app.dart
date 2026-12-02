@@ -7,8 +7,10 @@ import 'package:flutter/services.dart';
 import 'app_controller.dart';
 import 'app_theme.dart';
 import 'core/api_client.dart';
+import 'core/device_profile.dart';
 import 'core/diagnostics.dart';
 import 'core/google_credentials.dart';
+import 'core/play_billing.dart';
 import 'features/auth/welcome_page.dart';
 import 'features/home/home_shell.dart';
 import 'l10n/app_copy.dart';
@@ -21,13 +23,21 @@ import 'widgets/fuze_brand.dart';
 import 'widgets/fuze_design.dart';
 import 'widgets/language_settings.dart';
 import 'widgets/notice_card.dart';
+import 'widgets/remote_focus.dart';
+import 'widgets/television_remote.dart';
 import 'widgets/vpn_disclosure_dialog.dart';
 
 class FuzeVpnApp extends StatefulWidget {
-  const FuzeVpnApp({super.key, this.controller, this.autoInitialize = true});
+  const FuzeVpnApp({
+    super.key,
+    this.controller,
+    this.autoInitialize = true,
+    this.device = DeviceProfile.handheld,
+  });
 
   final VpnAppController? controller;
   final bool autoInitialize;
+  final DeviceProfile device;
 
   @override
   State<FuzeVpnApp> createState() => _FuzeVpnAppState();
@@ -106,7 +116,10 @@ class _FuzeVpnAppState extends State<FuzeVpnApp> with WidgetsBindingObserver {
         sessionStore: store,
         preferences: store,
         tunnel: bridge,
-        billingGateway: NativePlayBillingGateway(),
+        // Fire TV has no Google Play: an account subscribed elsewhere signs in.
+        billingGateway: widget.device.amazon
+            ? const UnavailablePlayBillingGateway.otherStore()
+            : NativePlayBillingGateway(),
         googleGateway: google,
         googlePendingStore: google,
         diagnostics: DiagnosticService(
@@ -168,7 +181,14 @@ class _FuzeVpnAppState extends State<FuzeVpnApp> with WidgetsBindingObserver {
       themeMode: _controller.themeMode,
       builder: (context, child) => AnnotatedRegion<SystemUiOverlayStyle>(
         value: FuzeVpnTheme.systemUiOverlayStyle(Theme.of(context).brightness),
-        child: child!,
+        child: DeviceProfileScope(
+          profile: widget.device,
+          child: RemoteFocusHighlight(
+            child: widget.device.television
+                ? _TelevisionSafeArea(child: TelevisionRemote(child: child!))
+                : child!,
+          ),
+        ),
       ),
       home: switch (_rootScope) {
         _RootScope.sessionCleanup => _SessionTerminationPage(
@@ -188,6 +208,42 @@ class _FuzeVpnAppState extends State<FuzeVpnApp> with WidgetsBindingObserver {
       },
     ),
   );
+}
+
+/// Keeps the app inside the area every TV shows: 5% of the width and height
+/// stay empty, as Android TV recommends, in the app's background colour.
+class _TelevisionSafeArea extends StatelessWidget {
+  const _TelevisionSafeArea({required this.child});
+
+  final Widget child;
+
+  static const EdgeInsets margins = EdgeInsets.symmetric(
+    horizontal: 48,
+    vertical: 27,
+  );
+
+  @override
+  Widget build(BuildContext context) {
+    final MediaQueryData media = MediaQuery.of(context);
+    final Size size = media.size;
+    return ColoredBox(
+      color: Theme.of(context).scaffoldBackgroundColor,
+      child: Padding(
+        padding: margins,
+        child: MediaQuery(
+          data: media.copyWith(
+            size: Size(
+              (size.width - margins.horizontal).clamp(0, size.width),
+              (size.height - margins.vertical).clamp(0, size.height),
+            ),
+            padding: EdgeInsets.zero,
+            viewPadding: EdgeInsets.zero,
+          ),
+          child: child,
+        ),
+      ),
+    );
+  }
 }
 
 /// The three owners of the whole screen, each with its own navigator: [key]
@@ -269,11 +325,11 @@ class _AccountRestorationPage extends StatelessWidget {
               : const Icon(Icons.refresh),
           label: Text(context.copy('action.retry')),
         ),
-        if (controller.isGuestActionBusy && controller.guestRetryAfter != null)
-          ...[
-            const SizedBox(height: 8),
-            _RetryCountdown(deadline: controller.guestRetryAfter!),
-          ],
+        if (controller.isGuestActionBusy &&
+            controller.guestRetryAfter != null) ...[
+          const SizedBox(height: 8),
+          _RetryCountdown(deadline: controller.guestRetryAfter!),
+        ],
         // Something of this app to stop: a tunnel (or one that may still run),
         // or a VPN host native code keeps without one. An error that left
         // neither has nothing to stop.
@@ -302,7 +358,9 @@ class _AccountRestorationPage extends StatelessWidget {
             ),
           ),
         ],
-        if (controller.supportsSystemProtectionSettings) ...[
+        // A TV has no VPN settings to open.
+        if (controller.supportsSystemProtectionSettings &&
+            !DeviceProfile.of(context).television) ...[
           const SizedBox(height: 8),
           TextButton(
             onPressed: controller.openSystemVpnSettings,

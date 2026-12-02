@@ -1868,6 +1868,10 @@ class AppLocalizationsSq extends AppLocalizations {
       'Kjo lidhje nuk mund të hapet. Mund ta kopjoni dhe ta hapni në shfletuesin tuaj.';
 
   @override
+  String get externalLink_elsewhere =>
+      'Hapeni këtë lidhje në telefon ose kompjuter.';
+
+  @override
   String get externalLink_copy => 'Kopjo lidhjen';
 
   @override
@@ -1876,6 +1880,10 @@ class AppLocalizationsSq extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'Lidhja nuk mund të kopjohet. Zgjidhni adresën më poshtë.';
+
+  @override
+  String get externalLink_scan =>
+      'Ose skanojeni këtë kod me telefonin për të hapur lidhjen.';
 
   @override
   String get settings_deleteAccount => 'Fshi llogarinë time';
@@ -2021,6 +2029,10 @@ class AppLocalizationsSq extends AppLocalizations {
   @override
   String get billing_storeUnavailable =>
       'Google Play nuk disponohet në këtë pajisje.';
+
+  @override
+  String get billing_otherStore =>
+      'Abonimet nuk mund të blihen në këtë pajisje. Abonohuni në aplikacionin FuzeVPN në një telefon Android, pastaj hyni këtu me të njëjtën llogari.';
 
   @override
   String get welcome_title => 'VPN-ja juaj, e thjeshtë.';

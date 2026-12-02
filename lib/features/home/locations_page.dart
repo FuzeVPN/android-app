@@ -26,6 +26,10 @@ class _LocationsPageState extends State<LocationsPage> {
   final _scroll = ScrollController();
   _LocationFilter _filter = _LocationFilter.all;
   bool _confirmingChange = false;
+  // The confirmation is open. The rows stay enabled meanwhile: disabling the
+  // focused one hands the focus to this page, behind the dialog, and a TV
+  // remote then drives the page instead of the dialog.
+  bool _askingChange = false;
   // The country being browsed and, once one of them is opened, its city.
   ({String countryCode, String? cityKey})? _browsing;
 
@@ -141,6 +145,7 @@ class _LocationsPageState extends State<LocationsPage> {
   Future<void> _confirmLocationChange(Location location) async {
     final controller = widget.controller;
     if (_confirmingChange ||
+        _askingChange ||
         !controller.canChangeLocation ||
         _currentLocationId(controller) == location.id) {
       return;
@@ -153,7 +158,7 @@ class _LocationsPageState extends State<LocationsPage> {
     final current = _currentLocationId(controller);
     final protocol = controller.selectedProtocol;
     final active = controller.isTunnelActive;
-    setState(() => _confirmingChange = true);
+    _askingChange = true;
     try {
       var answered = false;
       void answer(BuildContext dialogContext, bool value) {
@@ -214,9 +219,11 @@ class _LocationsPageState extends State<LocationsPage> {
           !controller.locations.any((item) => item.id == location.id)) {
         return;
       }
+      setState(() => _confirmingChange = true);
       widget.onLocationSelected();
       await controller.changeLocationAndConnect(location);
     } finally {
+      _askingChange = false;
       if (mounted) setState(() => _confirmingChange = false);
     }
   }
@@ -258,7 +265,11 @@ class _LocationsPageState extends State<LocationsPage> {
       return PopScope<void>(
         canPop: !widget.isActive || !hasBack,
         onPopInvokedWithResult: (didPop, _) {
-          if (didPop || !widget.isActive || !hasBack || _confirmingChange) {
+          if (didPop ||
+              !widget.isActive ||
+              !hasBack ||
+              _confirmingChange ||
+              _askingChange) {
             return;
           }
           // From Android 16, typing puts this callback above the keyboard's,
@@ -904,7 +915,10 @@ class _NameWithP2pBadge extends StatelessWidget {
       spacing: 8,
       runSpacing: 4,
       crossAxisAlignment: WrapCrossAlignment.center,
-      children: [text, _P2pBadge(key: key)],
+      children: [
+        text,
+        _P2pBadge(key: key),
+      ],
     );
   }
 }

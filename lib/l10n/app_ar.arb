@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "لا يتوفر خادم متوافق.",
   "externalLink_failed": "تعذر فتح هذا الرابط. يمكنك نسخه وفتحه في متصفحك.",
+  "externalLink_elsewhere": "افتح هذا الرابط على هاتفك أو حاسوبك.",
   "externalLink_copy": "نسخ الرابط",
   "externalLink_copied": "تم نسخ الرابط",
   "externalLink_copyFailed": "تعذر نسخ الرابط. حدد العنوان أدناه.",
+  "externalLink_scan": "أو امسح هذا الرمز بهاتفك لفتح الرابط.",
   "settings_deleteAccount": "حذف حسابي",
   "settings_deleteAccountDetail": "عرض خطوات طلب حذف الحساب",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "تعذّرت استعادة المشتريات. حاول مرة أخرى.",
   "billing_managementError": "تعذّر فتح إدارة الاشتراكات. حاول مرة أخرى.",
   "billing_storeUnavailable": "Google Play غير متاح على هذا الجهاز.",
+  "billing_otherStore": "لا يمكن شراء الاشتراكات على هذا الجهاز. اشترك من تطبيق FuzeVPN على هاتف Android، ثم سجّل الدخول هنا بالحساب نفسه.",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

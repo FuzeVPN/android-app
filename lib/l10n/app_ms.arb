@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "Tiada pelayan serasi tersedia.",
   "externalLink_failed": "Pautan ini tidak dapat dibuka. Anda boleh menyalinnya dan membukanya dalam pelayar.",
+  "externalLink_elsewhere": "Buka pautan ini pada telefon atau komputer anda.",
   "externalLink_copy": "Salin pautan",
   "externalLink_copied": "Pautan disalin",
   "externalLink_copyFailed": "Pautan tidak dapat disalin. Pilih alamat di bawah.",
+  "externalLink_scan": "Atau imbas kod ini dengan telefon anda untuk membuka pautan.",
   "settings_deleteAccount": "Padam akaun saya",
   "settings_deleteAccountDetail": "Lihat cara memohon pemadaman akaun",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "Tidak dapat memulihkan pembelian. Cuba lagi.",
   "billing_managementError": "Tidak dapat membuka pengurusan langganan. Cuba lagi.",
   "billing_storeUnavailable": "Google Play tidak tersedia pada peranti ini.",
+  "billing_otherStore": "Langganan tidak boleh dibeli pada peranti ini. Langgan dalam apl FuzeVPN pada telefon Android, kemudian log masuk di sini dengan akaun yang sama.",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

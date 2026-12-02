@@ -589,9 +589,11 @@
   },
   "locations_noCompatibleServer": "Нема доступног компатибилног сервера.",
   "externalLink_failed": "Није могуће отворити овај линк. Можете га копирати и отворити у прегледачу.",
+  "externalLink_elsewhere": "Отворите овај линк на телефону или рачунару.",
   "externalLink_copy": "Копирај линк",
   "externalLink_copied": "Линк је копиран",
   "externalLink_copyFailed": "Није могуће копирати линк. Изаберите адресу испод.",
+  "externalLink_scan": "Или скенирајте овај код телефоном да бисте отворили линк.",
   "settings_deleteAccount": "Избриши мој налог",
   "settings_deleteAccountDetail": "Погледајте поступак за захтев за брисање налога",
   "billing_title": "Fuze Premium",
@@ -633,6 +635,7 @@
   "billing_restoreError": "Није могуће вратити куповине. Покушајте поново.",
   "billing_managementError": "Није могуће отворити управљање претплатама. Покушајте поново.",
   "billing_storeUnavailable": "Google Play није доступан на овом уређају.",
+  "billing_otherStore": "На овом уређају није могуће купити претплату. Претплатите се у апликацији FuzeVPN на Android телефону, а затим се овде пријавите истим налогом.",
   "@billing_accessUntil": {
     "placeholders": {
       "date": {

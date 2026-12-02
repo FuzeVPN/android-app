@@ -591,9 +591,11 @@
     },
     "locations_noCompatibleServer": "Walang available na compatible na server.",
     "externalLink_failed": "Hindi mabuksan ang link na ito. Maaari mo itong kopyahin at buksan sa iyong browser.",
+    "externalLink_elsewhere": "Buksan ang link na ito sa iyong telepono o computer.",
     "externalLink_copy": "Kopyahin ang link",
     "externalLink_copied": "Nakopya ang link",
     "externalLink_copyFailed": "Hindi makopya ang link. Piliin ang address sa ibaba.",
+    "externalLink_scan": "O i-scan ang code na ito gamit ang iyong telepono para buksan ang link.",
     "settings_deleteAccount": "Burahin ang aking account",
     "settings_deleteAccountDetail": "Tingnan kung paano humiling ng pagbura ng account",
     "billing_title": "Fuze Premium",
@@ -635,6 +637,7 @@
     "billing_restoreError": "Hindi maibalik ang mga pagbili. Subukan ulit.",
     "billing_managementError": "Hindi mabuksan ang pamamahala ng subscription. Subukan ulit.",
     "billing_storeUnavailable": "Hindi available ang Google Play sa device na ito.",
+    "billing_otherStore": "Hindi makakabili ng subscription sa device na ito. Mag-subscribe sa FuzeVPN app sa isang Android phone, pagkatapos ay mag-sign in dito gamit ang parehong account.",
     "@billing_accessUntil": {
       "placeholders": {
         "date": {

@@ -1805,6 +1805,10 @@ class AppLocalizationsPs extends AppLocalizations {
       'دا لینک خلاص نشو. تاسو کولای شئ دا کاپي کړئ او په خپل براوزر کې یې خلاص کړئ.';
 
   @override
+  String get externalLink_elsewhere =>
+      'دا لینک په خپل تلیفون یا کمپیوټر کې پرانیزئ.';
+
+  @override
   String get externalLink_copy => 'لینک کاپي کړئ';
 
   @override
@@ -1812,6 +1816,10 @@ class AppLocalizationsPs extends AppLocalizations {
 
   @override
   String get externalLink_copyFailed => 'لینک کاپي نشو. لاندې پته وټاکئ.';
+
+  @override
+  String get externalLink_scan =>
+      'یا د لینک د خلاصولو لپاره دا کوډ په خپل تلیفون سکن کړئ.';
 
   @override
   String get settings_deleteAccount => 'خپل حساب حذف کړئ';
@@ -1951,6 +1959,10 @@ class AppLocalizationsPs extends AppLocalizations {
 
   @override
   String get billing_storeUnavailable => 'Google Play پر دې وسیله شتون نلري.';
+
+  @override
+  String get billing_otherStore =>
+      'په دې وسیله کې ګډون نه شي اخیستل کېدای. د Android تلیفون په FuzeVPN اپ کې ګډون وکړئ، بیا دلته په همغه حساب ننوځئ.';
 
   @override
   String get welcome_title => 'ستاسو VPN، په ساده ډول.';

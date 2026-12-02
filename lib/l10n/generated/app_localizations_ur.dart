@@ -1844,6 +1844,9 @@ class AppLocalizationsUr extends AppLocalizations {
       'یہ لنک نہیں کھل سکا۔ آپ اسے کاپی کرکے اپنے براؤزر میں کھول سکتے ہیں۔';
 
   @override
+  String get externalLink_elsewhere => 'یہ لنک اپنے فون یا کمپیوٹر پر کھولیں۔';
+
+  @override
   String get externalLink_copy => 'لنک کاپی کریں';
 
   @override
@@ -1852,6 +1855,10 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'لنک کاپی نہیں ہوسکا۔ نیچے دیا گیا پتہ منتخب کریں۔';
+
+  @override
+  String get externalLink_scan =>
+      'یا لنک کھولنے کے لیے یہ کوڈ اپنے فون سے اسکین کریں۔';
 
   @override
   String get settings_deleteAccount => 'میرا اکاؤنٹ حذف کریں';
@@ -1996,6 +2003,10 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get billing_storeUnavailable => 'اس آلے پر Google Play دستیاب نہیں۔';
+
+  @override
+  String get billing_otherStore =>
+      'اس ڈیوائس پر سبسکرپشن نہیں خریدی جا سکتی۔ Android فون پر FuzeVPN ایپ میں سبسکرائب کریں، پھر اسی اکاؤنٹ سے یہاں سائن ان کریں۔';
 
   @override
   String get welcome_title => 'آپ کا VPN، بالکل آسان۔';

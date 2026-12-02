@@ -1781,6 +1781,9 @@ class AppLocalizationsHe extends AppLocalizations {
       'לא ניתן לפתוח את הקישור הזה. אפשר להעתיק אותו ולפתוח אותו בדפדפן.';
 
   @override
+  String get externalLink_elsewhere => 'פתחו את הקישור הזה בטלפון או במחשב.';
+
+  @override
   String get externalLink_copy => 'העתק קישור';
 
   @override
@@ -1789,6 +1792,10 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get externalLink_copyFailed =>
       'לא ניתן להעתיק את הקישור. בחר את הכתובת שלמטה.';
+
+  @override
+  String get externalLink_scan =>
+      'או לסרוק את הקוד הזה בטלפון כדי לפתוח את הקישור.';
 
   @override
   String get settings_deleteAccount => 'מחק את החשבון שלי';
@@ -1924,6 +1931,10 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get billing_storeUnavailable => 'Google Play אינו זמין במכשיר הזה.';
+
+  @override
+  String get billing_otherStore =>
+      'לא ניתן לרכוש מינוי במכשיר הזה. אפשר להירשם למינוי באפליקציית FuzeVPN בטלפון Android, ואז להתחבר כאן עם אותו חשבון.';
 
   @override
   String get welcome_title => 'ה-VPN שלך, בפשטות.';

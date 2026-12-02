@@ -591,9 +591,11 @@
     },
     "locations_noCompatibleServer": "Kò sí olùpín tó báramu.",
     "externalLink_failed": "A kò lè ṣí ìjápọ̀ yìí. Ẹ lè dàkọ rẹ̀, kí ẹ sì ṣí i nínú aṣàwákiri yín.",
+    "externalLink_elsewhere": "Ṣí ìjápọ̀ yìí lórí fóònù tàbí kọ̀ǹpútà yín.",
     "externalLink_copy": "Dàkọ ìjápọ̀",
     "externalLink_copied": "A ti dàkọ ìjápọ̀ náà",
     "externalLink_copyFailed": "A kò lè dàkọ ìjápọ̀ náà. Ẹ yan àdírẹ́sì tó wà nísàlẹ̀.",
+    "externalLink_scan": "Tàbí kí ẹ ṣàyẹ̀wò kóòdù yìí pẹ̀lú fóònù yín láti ṣí ìjápọ̀ náà.",
     "settings_deleteAccount": "Parẹ́ àkántì mi",
     "settings_deleteAccountDetail": "Wo ìlànà ìbéèrè fún píparẹ́ àkántì",
     "billing_title": "Fuze Premium",
@@ -635,6 +637,7 @@
     "billing_restoreError": "A kò lè mú àwọn ohun tí ẹ rà padà. Ẹ tún gbìyànjú.",
     "billing_managementError": "A kò lè ṣí ìṣàkóso ìforúkọsílẹ̀. Ẹ tún gbìyànjú.",
     "billing_storeUnavailable": "Google Play kò sí lórí ẹ̀rọ yìí.",
+    "billing_otherStore": "A kò lè ra ìforúkọsílẹ̀ lórí ẹ̀rọ yìí. Ẹ forúkọsílẹ̀ nínú áàpù FuzeVPN lórí fóònù Android, lẹ́yìn náà kí ẹ wọlé síbí pẹ̀lú àkáǹtì kan náà.",
     "@billing_accessUntil": {
       "placeholders": {
         "date": {

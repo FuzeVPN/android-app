@@ -11,21 +11,23 @@ import androidx.core.graphics.createBitmap
 import java.io.ByteArrayOutputStream
 
 /**
- * The installed apps that split tunneling can exclude: those with an icon in the launcher. The manifest
- * declares only that intent in its queries, so this app never needs the broad package visibility permission.
- * Never called on the main thread.
+ * The installed apps that split tunneling can exclude: those with an icon in the phone's launcher or in the
+ * TV's (many TV apps have only the latter). The manifest declares only these two intents in its queries, so
+ * this app never needs the broad package visibility permission. Never called on the main thread.
  */
 internal class InstalledApps(context: Context) {
     private val appContext = context.applicationContext
     private val packages: PackageManager get() = appContext.packageManager
 
-    /** Package name and label of each launchable app, FuzeVPN left out. */
+    /** Package name and label of each launchable app, once even when both launchers show it, FuzeVPN left out. */
     fun launchable(): List<Map<String, Any?>> {
-        val launcher = Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER)
-        val activities = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            packages.queryIntentActivities(launcher, PackageManager.ResolveInfoFlags.of(0))
-        } else {
-            @Suppress("DEPRECATION") packages.queryIntentActivities(launcher, 0)
+        val activities = LAUNCHER_CATEGORIES.flatMap { category ->
+            val launcher = Intent(Intent.ACTION_MAIN).addCategory(category)
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+                packages.queryIntentActivities(launcher, PackageManager.ResolveInfoFlags.of(0))
+            } else {
+                @Suppress("DEPRECATION") packages.queryIntentActivities(launcher, 0)
+            }
         }
         val own = appContext.packageName
         val apps = linkedMapOf<String, ApplicationInfo>()
@@ -75,6 +77,8 @@ internal class InstalledApps(context: Context) {
     }
 
     private companion object {
+        /** The manifest's queries name exactly these: any other category would list nothing. */
+        val LAUNCHER_CATEGORIES = listOf(Intent.CATEGORY_LAUNCHER, Intent.CATEGORY_LEANBACK_LAUNCHER)
         const val MAX_LABEL = 120
         const val MIN_ICON_PX = 16
         const val MAX_ICON_PX = 256
