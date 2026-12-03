@@ -165,7 +165,11 @@ def generate(args, parser):
             node = ET.SubElement(resources, 'string', name=key)
             node.text = value.replace('\\', '\\\\').replace("'", "\\'").replace('"', '\\"')
         ET.indent(resources, space='    ')
-        outputs[output] = ET.tostring(resources, encoding='unicode') + '\n'
+        text = ET.tostring(resources, encoding='unicode') + '\n'
+        if language == 'fr':
+            # The default resources are French: lint checks their spelling as such.
+            text = text.replace('<resources>', '<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">', 1)
+        outputs[output] = text
     outputs[ROOT / 'lib/l10n/translated_countries.dart'] = (
         '// Generated from lib/l10n/translations/*.json. Do not edit directly.\n'
         '// Run tools/generate_translations.py after editing the packs.\n'

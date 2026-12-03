@@ -1,3 +1,78 @@
+# Android 1.1.0+80100 — 2026-12-03
+
+## Français
+
+- Android TV, Google TV et Fire TV : l'app s'installe sur les téléviseurs et
+  se pilote à la télécommande. Le focus est toujours visible, le clavier de la
+  TV ne cache plus le champ, et les liens s'affichent avec un QR code à scanner
+  depuis un téléphone. Les apps propres à la TV peuvent passer hors du VPN.
+  Sur Fire TV, aucun abonnement ne s'achète dans l'app : on se connecte avec un
+  compte déjà abonné.
+- Bloqueur de publicité : dans Compte > Protection, un interrupteur fait
+  bloquer par les serveurs FuzeVPN les domaines de publicité et de pistage
+  connus, en WireGuard comme en OpenVPN, sans reconnexion.
+- OpenVPN : le certificat du serveur est de nouveau contrôlé
+  (remote-cert-tls server), et les clés, signatures et chiffrements faibles
+  sont refusés.
+- OpenVPN : après une coupure, le trafic reste bloqué jusqu'au retour d'un
+  réseau utilisable, puis le tunnel reprend.
+- VPN permanent : quand Android arrête l'app, le tunnel attend le réseau puis
+  revient seul ; la notification et la tuile affichent « En attente de
+  réseau ». « Se déconnecter » est proposé si le service VPN de l'app tourne
+  sans tunnel.
+- Déconnexion du compte : elle est confirmée auprès du serveur, même si le
+  téléphone était hors ligne au moment du geste.
+- Les réglages VPN d'Android sont cités sous le libellé exact qu'Android
+  affiche, dans 44 langues de plus.
+- Divers : les apps désinstallées quittent la liste des apps hors VPN, et les
+  champs de mot de passe n'ont plus de correction automatique.
+
+Limite : les traductions autres que le français et l'anglais n'ont pas toutes
+été relues par un locuteur natif.
+
+## English
+
+- Android TV, Google TV and Fire TV: the app installs on TVs and is driven
+  with the remote. The focus is always visible, the TV keyboard no longer hides
+  the field, and links appear with a QR code to scan from a phone. TV-only apps
+  can be kept outside the VPN. On Fire TV, no subscription is sold in the app:
+  sign in with an account that is already subscribed.
+- Ad blocker: in Account > Protection, a switch makes the FuzeVPN servers
+  block known advertising and tracking domains, with WireGuard and OpenVPN
+  alike, without reconnecting.
+- OpenVPN: the server certificate is checked again (remote-cert-tls server),
+  and weak keys, signatures and ciphers are refused.
+- OpenVPN: after a drop, traffic stays blocked until a usable network is back,
+  then the tunnel resumes.
+- Always-on VPN: when Android stops the app, the tunnel waits for the network
+  and comes back by itself; the notification and the tile show "Waiting for
+  network". Disconnect is offered when the app's VPN service runs without a
+  tunnel.
+- Signing out: it is confirmed with the server, even when the phone was
+  offline at the time.
+- The Android VPN settings are named with the exact label Android shows, in
+  44 more languages.
+- Also: uninstalled apps leave the list of apps outside the VPN, and password
+  fields no longer use autocorrection.
+
+Limit: translations other than French and English have not all been reviewed
+by a native speaker.
+
+## Qualification / Validation
+
+Local validation: 24 steps passed (4,141 Flutter, 616 JVM, 275 Python and 352
+bridge-host tests; lint without errors or warnings). The audit fixes were
+checked on Android 8.0 to 17 emulators (x86_64) with internal builds (26 and
+28 November, 1 December). On 2 December, a Google TV emulator (Android 16,
+x86_64) driven by a virtual remote passed WireGuard and OpenVPN connection,
+location change and disconnection, checked by the exit address, plus remote
+navigation, the TV keyboard, links and apps outside the VPN. Not tried: a Fire
+TV, a real TV, the TV home screen banner (the emulator's launcher needs a
+Google account) and the arm64-v8a and armeabi-v7a builds on a device. The 1.1.0
+build itself has not yet run on an emulator or a device.
+
+---
+
 # Android 1.0.0+80000 — 2026-11-25
 
 ## Français

@@ -1,4 +1,4 @@
-<resources>
+<resources xmlns:tools="http://schemas.android.com/tools" tools:locale="fr">
     <string name="vpn_notification_channel">Connexion VPN</string>
     <string name="vpn_notification_channel_description">Indique lorsqu’une connexion FuzeVPN est active.</string>
     <string name="vpn_notification_title">FuzeVPN</string>
