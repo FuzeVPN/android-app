@@ -4,6 +4,7 @@
 
 L'application FuzeVPN pour Android : tunnels WireGuard et OpenVPN, soixante-dix
 langues, abonnements Google Play et accès invité. Elle fonctionne sur
+téléphone, tablette et téléviseur (Android TV, Google TV, Fire TV), avec
 **Android 8.0 (API 26) ou ultérieur** ; son package est `com.fuzevpn`.
 
 Ce dépôt contient le code source de l'application et ses entrées natives de
@@ -12,7 +13,7 @@ services distincts, absents de ce dépôt.
 
 ## Télécharger
 
-Version actuelle : **1.0.0** (build 80000).
+Version actuelle : **1.1.0** (build 80100).
 
 Des APK signés sont joints à chaque
 [release GitHub](https://github.com/FuzeVPN/android-app/releases), avec leurs
@@ -24,24 +25,25 @@ Si vous avez installé FuzeVPN depuis Google Play, continuez à le mettre à jou
 par Google Play : les versions Google Play et GitHub sont signées avec des clés
 différentes, l'une ne peut pas mettre à jour l'autre.
 
-## Nouveautés de la 1.0.0
+## Nouveautés de la 1.1.0
 
-- Apps hors VPN (split tunneling) : dans « Options avancées », les apps
-  cochées passent par le réseau habituel, en WireGuard comme en OpenVPN.
-  FuzeVPN reste toujours dans le VPN.
-- Emplacements : la puce « P2P » ne garde que les serveurs qui autorisent le
-  P2P, et un badge doré les signale dans la liste.
-- OpenVPN : le certificat se renouvelle seul, y compris pendant une reprise
-  (changement de réseau, tuile, VPN permanent), sans ouvrir l'app. Un tunnel
-  resté « Connecté » sans trafic est détecté et repris.
-- Comptes personnels : la session se renouvelle seule, y compris en
-  arrière-plan.
-- Quand un autre VPN prend la place, « Connexion indisponible » en donne la
-  cause et, si besoin, ouvre les réglages Android.
-- 70 langues, dont 40 nouvelles ; toutes n'ont pas été relues par un locuteur
-  natif.
-- Les états de l'app et du pont VPN sont désormais explicites, ce qui corrige
-  plusieurs blocages rares.
+- Android TV, Google TV et Fire TV : l'app s'installe sur les téléviseurs et
+  se pilote à la télécommande. Les liens s'affichent avec un QR code à scanner
+  depuis un téléphone, et les apps propres à la TV peuvent passer hors du VPN.
+  Sur Fire TV, aucun abonnement ne s'achète dans l'app : on se connecte avec
+  un compte déjà abonné.
+- Bloqueur de publicité : dans Compte > Protection, un interrupteur fait
+  bloquer par les serveurs FuzeVPN les domaines de publicité et de pistage
+  connus, en WireGuard comme en OpenVPN, sans reconnexion.
+- OpenVPN : le certificat du serveur est de nouveau contrôlé, et les clés,
+  signatures et chiffrements faibles sont refusés. Après une coupure, le
+  trafic reste bloqué jusqu'à la reprise du tunnel.
+- VPN permanent : quand Android arrête l'app, le tunnel attend le réseau puis
+  revient seul.
+- La déconnexion du compte est confirmée auprès du serveur, même si le
+  téléphone était hors ligne.
+- Les réglages VPN d'Android sont cités sous le libellé exact qu'Android
+  affiche, dans 44 langues de plus.
 
 Détails dans les [notes de version](docs/RELEASE_NOTES.md).
 
@@ -53,6 +55,9 @@ Détails dans les [notes de version](docs/RELEASE_NOTES.md).
 - Emplacements par pays/ville, recherche, favoris et changement confirmé.
 - Apps hors VPN (split tunneling) : les apps choisies passent par le réseau
   habituel, en WireGuard comme en OpenVPN ; FuzeVPN reste toujours dans le VPN.
+- Bloqueur de publicité assuré par les serveurs FuzeVPN, à activer dans
+  Compte > Protection.
+- Android TV, Google TV et Fire TV, pilotés à la télécommande.
 - Soixante-dix langues, thèmes clair/sombre et interfaces de droite à gauche.
 - Diagnostics soumis au consentement et stockage local chiffré.
 - Abonnements Google Play, prix localisés et restauration des achats.

@@ -68,8 +68,11 @@ x86_64) driven by a virtual remote passed WireGuard and OpenVPN connection,
 location change and disconnection, checked by the exit address, plus remote
 navigation, the TV keyboard, links and apps outside the VPN. Not tried: a Fire
 TV, a real TV, the TV home screen banner (the emulator's launcher needs a
-Google account) and the arm64-v8a and armeabi-v7a builds on a device. The 1.1.0
-build itself has not yet run on an emulator or a device.
+Google account) and the arm64-v8a and armeabi-v7a builds on a device. On 4
+December, the 1.1.0 release build passed the same WireGuard and OpenVPN checks
+on the Google TV emulator: the universal APK derived from the Play bundle,
+re-signed with the debug key, whose code, assets and native libraries are
+identical to the bundle's.
 
 ---
 
