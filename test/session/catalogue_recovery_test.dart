@@ -498,5 +498,29 @@ void main() {
         reason: observe(h),
       );
     });
+
+    test('a startup notice dismissed while the reload runs leaves the slot '
+        'empty, without an error once the catalogue loads', () async {
+      final h = _offlineRegistered(meFails: false);
+      addTearDown(h.close);
+      final answer = Completer<void>();
+      h.api.onLocations = () async {
+        if (h.api.locationCalls != 2) return;
+        await answer.future;
+        h.api.locationsFailure = null;
+      };
+      await h.controller.initialize();
+      await pumpEventQueue();
+      expect(h.controller.isSignedIn, isTrue, reason: observe(h));
+      expect(h.api.locationCalls, 2);
+      expect(h.controller.notice?.arguments['code'], 'network_unavailable');
+      h.controller.clearNotice();
+      expect(h.controller.notice, isNull);
+      // An error thrown by the reload's callback would fail this test.
+      answer.complete();
+      await pumpEventQueue();
+      expect(h.controller.locations, isNotEmpty, reason: observe(h));
+      expect(h.controller.notice, isNull, reason: observe(h));
+    });
   });
 }

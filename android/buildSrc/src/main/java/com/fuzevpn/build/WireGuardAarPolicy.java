@@ -17,7 +17,7 @@ import java.util.zip.ZipInputStream;
 /** Distribution policy. The approved digest is code, never read from mutable artifact metadata. */
 public final class WireGuardAarPolicy {
     public static final String APPROVED_SHA256 =
-            "113906da8673ba573e012f408bc085e29036685099b0f59209908b419db242ca";
+            "0d85a2025d94154cab9669650c78239a7c3d19298f48eb210f025ea86614b9ac";
     private static final String BACKEND = "com/wireguard/android/backend/GoBackend";
     private static final String PROTECTED_START_SYMBOL = "Java_com_wireguard_android_backend_GoBackend_wgSetConfig";
     private static final String UAPI_SOCKET_DIRECTORY = "/data/data/com.fuzevpn/cache/wireguard";

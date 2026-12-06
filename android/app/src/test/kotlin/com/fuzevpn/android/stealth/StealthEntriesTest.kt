@@ -139,6 +139,9 @@ class StealthEntriesTest {
             "no policy" to body() - "policy",
             "unknown order" to body() + ("policy" to mapOf("max_parallel_connections" to 3, "order" to "random")),
             "no parallel connection" to body() + ("policy" to mapOf("max_parallel_connections" to 0, "order" to "as_listed")),
+            // stealth-api.md: "at most 3", as Flutter checks it.
+            "four parallel connections" to body() + ("policy" to mapOf("max_parallel_connections" to 4, "order" to "as_listed")),
+            "sixteen parallel connections" to body() + ("policy" to mapOf("max_parallel_connections" to 16, "order" to "as_listed")),
             "refresh after validity" to body(refreshAfter = "2026-12-19T10:00:01Z"),
             "offset" to body(validUntil = "2026-12-19T10:00:00+00:00"),
             "fraction of second" to body(validUntil = "2026-12-19T10:00:00.5Z"),
@@ -280,12 +283,36 @@ class StealthEntriesTest {
             "fingerprint" to "chrome"), plain(candidates[0].serverConfig()))
         assertEquals(mapOf("address" to "2001:db8::24", "port" to 443, "transport" to "vless-reality-xhttp", "uuid" to UUID,
             "server_name" to "www.exemple-voisin.test", "public_key" to KEY, "short_id" to "0123456789abcdef",
-            "fingerprint" to "chrome", "path" to "/a1_b-2/c", "mode" to "auto"), plain(candidates[3].serverConfig()))
+            "fingerprint" to "chrome", "path" to "/a1_b-2/c", "mode" to "auto"),
+            plain(candidates[3].serverConfig()))
         assertEquals(mapOf("wireguard_port" to 51_001, "destination" to DESTINATION, "server" to plain(candidates[0].serverConfig())),
             plain(StealthEngine.startConfig(51_001, DESTINATION, candidates[0])))
         for ((port, destination) in listOf(0 to DESTINATION, 65_536 to DESTINATION, 51_001 to "203.0.113.10:443")) {
             assertThrows(IllegalArgumentException::class.java) { StealthEngine.startConfig(port, destination, candidates[0]) }
         }
+    }
+
+    // policy.max_parallel_connections (1 to 3) reaches the engine with every candidate, and survives storage.
+    // The engine's default, 3, is not written: an engine older than the key decodes SERVER strictly and
+    // refuses any member it does not know, which would refuse every candidate of the API's usual policy.
+    @Test fun theParallelConnectionsOfThePolicyReachTheEngine() {
+        for (parallel in 1..3) {
+            val entries = import(body() + ("policy" to mapOf("max_parallel_connections" to parallel, "order" to "as_listed")))
+            assertEquals(parallel, entries.maxParallelConnections)
+            for (candidate in entries.candidates(ipv6Route = true)) {
+                val server = plain(candidate.serverConfig()) as Map<*, *>
+                if (parallel == 3) {
+                    assertTrue(server.keys.toString(), ENGINE_SERVER_MEMBERS_BEFORE_THE_KEY.containsAll(server.keys))
+                } else {
+                    assertEquals(parallel, server["max_parallel_connections"])
+                }
+            }
+            assertEquals(parallel, StealthEntries.decode(entries.encode())!!.maxParallelConnections)
+        }
+        val stored = import(body()).encode()
+        val beyond = stored.replace("\"max_parallel_connections\":3", "\"max_parallel_connections\":4")
+        assertNotEquals(stored, beyond)
+        assertNull("a record beyond the contract is not this version's", StealthEntries.decode(beyond))
     }
 
     // ----- helpers -----
@@ -343,6 +370,9 @@ class StealthEntriesTest {
         const val DESTINATION = "203.0.113.10:51820"
         const val UUID = "3f9a1c2e-5b7d-4e8f-9a0b-1c2d3e4f5a6b"
         const val OTHER_UUID = "3f9a1c2e-5b7d-4e8f-9a0b-1c2d3e4f5a6c"
+        /** The members of SERVER the engine of 6a5be19 decodes (stealth/config.go, serverJSON); it refuses any other. */
+        val ENGINE_SERVER_MEMBERS_BEFORE_THE_KEY = setOf("address", "port", "transport", "uuid", "server_name",
+            "public_key", "short_id", "fingerprint", "path", "mode")
         val NOW: Instant = Instant.parse("2026-12-05T09:30:00.750Z")
         val KEY: String = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32) { (it * 7 + 3).toByte() })
     }

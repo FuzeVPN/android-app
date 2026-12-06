@@ -42,6 +42,10 @@ const (
 
 var errInvalid = errors.New("invalid stealth configuration")
 
+// defaultMaxConnections is both the XMUX default of infra/conf and the largest
+// max_parallel_connections that the API may hand out.
+const defaultMaxConnections = 3
+
 // Server is one candidate: an entry and one of its transports.
 type Server struct {
 	Address    netip.Addr
@@ -52,6 +56,8 @@ type Server struct {
 	PublicKey  []byte
 	ShortID    string
 	Path       string
+	// MaxConnections caps the XMUX connections of an XHTTP transport (1 to 3).
+	MaxConnections int32
 }
 
 // AddrPort is the only address the dialer controller lets Xray reach for this candidate.
@@ -77,6 +83,8 @@ type serverJSON struct {
 	Fingerprint string  `json:"fingerprint"`
 	Path        *string `json:"path"`
 	Mode        *string `json:"mode"`
+	// Optional policy of the entry (1 to 3, 3 when absent); XHTTP only uses it.
+	MaxParallelConnections *int `json:"max_parallel_connections"`
 }
 
 type startJSON struct {
@@ -144,14 +152,22 @@ func validateServer(raw *serverJSON) (*Server, error) {
 	if len(shortID) > 16 || len(shortID)%2 != 0 || !isHex(shortID) {
 		return nil, errInvalid
 	}
+	maxConnections := defaultMaxConnections
+	if raw.MaxParallelConnections != nil {
+		if *raw.MaxParallelConnections < 1 || *raw.MaxParallelConnections > defaultMaxConnections {
+			return nil, errInvalid
+		}
+		maxConnections = *raw.MaxParallelConnections
+	}
 	server := &Server{
-		Address:    address,
-		Port:       uint16(raw.Port),
-		Transport:  raw.Transport,
-		UUID:       raw.UUID,
-		ServerName: raw.ServerName,
-		PublicKey:  publicKey,
-		ShortID:    shortID,
+		Address:        address,
+		Port:           uint16(raw.Port),
+		Transport:      raw.Transport,
+		UUID:           raw.UUID,
+		ServerName:     raw.ServerName,
+		PublicKey:      publicKey,
+		ShortID:        shortID,
+		MaxConnections: int32(maxConnections),
 	}
 	switch raw.Transport {
 	case TransportRaw:
@@ -245,7 +261,8 @@ func realityConfig(server *Server) *reality.Config {
 }
 
 // splitHTTPConfig is what infra/conf builds for {"path", "mode": "auto"},
-// including its default XMUX (at most 3 connections, rotated).
+// including its default XMUX (connections rotated), except that the number of
+// connections is the entry's max_parallel_connections (infra/conf's 3 by default).
 func splitHTTPConfig(server *Server) *splithttp.Config {
 	return &splithttp.Config{
 		Path:                 server.Path,
@@ -267,7 +284,7 @@ func splitHTTPConfig(server *Server) *splithttp.Config {
 		SessionIDLength:      &splithttp.RangeConfig{},
 		Xmux: &splithttp.XmuxConfig{
 			MaxConcurrency:   &splithttp.RangeConfig{},
-			MaxConnections:   &splithttp.RangeConfig{From: 3, To: 3},
+			MaxConnections:   &splithttp.RangeConfig{From: server.MaxConnections, To: server.MaxConnections},
 			CMaxReuseTimes:   &splithttp.RangeConfig{},
 			HMaxRequestTimes: &splithttp.RangeConfig{From: 600, To: 900},
 			HMaxReusableSecs: &splithttp.RangeConfig{From: 1800, To: 3000},

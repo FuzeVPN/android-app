@@ -64,14 +64,20 @@ class _StealthApi extends _FakeApi implements StealthApiRepository {
   /// A [StealthAvailability] or the [ApiFailure] GET answers.
   Object availabilityAnswer = _stealthOffered();
 
-  /// Queued answers of POST (entries or failures); fresh entries after.
+  /// Queued answers of POST (entries, failures, or a future of either);
+  /// fresh entries after.
   final List<Object> entriesAnswers = <Object>[];
   int availabilityCalls = 0;
   final List<String> entriesRequests = <String>[];
 
+  /// While set, GET answers only once it completes.
+  Completer<void>? availabilityGate;
+
   @override
   Future<StealthAvailability> stealthAvailability(String token) async {
     availabilityCalls++;
+    final Completer<void>? gate = availabilityGate;
+    if (gate != null) await gate.future;
     final Object answer = availabilityAnswer;
     if (answer is ApiFailure) throw answer;
     return answer as StealthAvailability;
@@ -87,9 +93,10 @@ class _StealthApi extends _FakeApi implements StealthApiRepository {
     entriesRequests.add(deviceId);
     expect(transports, stealthKnownTransports);
     expect(engineVersion.toString(), '26.11.9');
-    final Object answer = entriesAnswers.isEmpty
+    final Object queued = entriesAnswers.isEmpty
         ? _stealthEntriesFor(deviceId)
         : entriesAnswers.removeAt(0);
+    final Object answer = queued is Future<Object> ? await queued : queued;
     if (answer is ApiFailure) throw answer;
     return answer as StealthEntries;
   }
@@ -255,11 +262,34 @@ class _StealthHarness {
   }
 }
 
+/// The test's clock for the waits the controller bounds: a wait ends only
+/// when the test lets the time pass.
+class _StealthClock {
+  final List<Duration> waits = <Duration>[];
+  final List<Completer<void>> _pending = <Completer<void>>[];
+
+  Future<void> call(Duration duration) {
+    waits.add(duration);
+    final Completer<void> elapsed = Completer<void>();
+    _pending.add(elapsed);
+    return elapsed.future;
+  }
+
+  /// Lets every wait asked so far end.
+  void elapse() {
+    for (final Completer<void> elapsed in _pending) {
+      elapsed.complete();
+    }
+    _pending.clear();
+  }
+}
+
 /// A restored account with device-current at frankfurt-01, once the
 /// startup read of the mode has settled.
 Future<_StealthHarness> _stealthHarness({
   String? preference,
   void Function(_StealthApi, _StealthTunnel)? prepare,
+  _StealthClock? clock,
 }) async {
   final _StealthApi api = _StealthApi()
     ..profilesByToken['session-a'] = _profile('user-a')
@@ -277,6 +307,7 @@ Future<_StealthHarness> _stealthHarness({
     store: store,
     preferences: preferences,
     tunnel: tunnel,
+    stealthDelay: clock?.call,
   );
   await controller.initialize();
   await pumpEventQueue();
@@ -319,11 +350,181 @@ void stealthControllerTests() {
       addTearDown(h.close);
       expect(h.controller.stealthProposable, isFalse);
       await h.controller.connect();
-      expect(h.api.availabilityCalls, 2);
+      // The answer read at startup decides: the connection never reads it.
+      expect(h.api.availabilityCalls, 1);
       expect(h.api.entriesRequests, isEmpty);
       expect(h.tunnel.imports, isEmpty);
       expect(h.tunnel.wireGuardConnections, hasLength(1));
       expect(h.tunnel.transportConnections, isEmpty);
+      expect(h.controller.notice, isNull);
+    });
+
+    test('an availability still unknown is read once by the connection, '
+        'which waits for it two seconds at most, then connects directly',
+        () async {
+      final _StealthClock clock = _StealthClock();
+      final h = await _stealthHarness(
+        clock: clock,
+        prepare: (api, tunnel) => api.availabilityAnswer = const ApiException(
+          statusCode: 500,
+          errorCode: 'server_error',
+        ),
+      );
+      addTearDown(h.close);
+      expect(h.api.availabilityCalls, 1);
+      expect(h.controller.stealthProposable, isFalse);
+      // The connection's read gets no answer.
+      final Completer<void> gate = Completer<void>();
+      addTearDown(() {
+        if (!gate.isCompleted) gate.complete();
+      });
+      h.api
+        ..availabilityAnswer = _stealthOffered()
+        ..availabilityGate = gate;
+      var connected = false;
+      final Future<void> connecting = h.controller.connect().then(
+        (_) => connected = true,
+      );
+      await pumpEventQueue();
+      expect(h.api.availabilityCalls, 2);
+      expect(clock.waits, <Duration>[const Duration(seconds: 2)]);
+      expect(connected, isFalse);
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      // Two seconds later: the direct connection, without the mode.
+      clock.elapse();
+      await connecting;
+      expect(connected, isTrue);
+      expect(h.tunnel.wireGuardConnections, hasLength(1));
+      expect(h.tunnel.transportConnections, isEmpty);
+      expect(h.api.entriesRequests, isEmpty);
+      expect(h.controller.notice, isNull);
+      // The late answer is kept: the next connection reads nothing.
+      gate.complete();
+      await pumpEventQueue();
+      expect(h.controller.stealthProposable, isTrue);
+      h.api.availabilityGate = null;
+      await h.controller.connect();
+      expect(h.api.availabilityCalls, 2);
+      expect(h.tunnel.transportConnections, <WireGuardTransport>[
+        WireGuardTransport.auto,
+      ]);
+    });
+
+    test('a slow background read under way never holds the connection',
+        () async {
+      final _StealthClock clock = _StealthClock();
+      final h = await _stealthHarness(clock: clock);
+      addTearDown(h.close);
+      expect(h.api.availabilityCalls, 1);
+      final Completer<void> gate = Completer<void>();
+      addTearDown(() {
+        if (!gate.isCompleted) gate.complete();
+      });
+      h.api.availabilityGate = gate;
+      // A return to the foreground reads the mode again; no answer comes.
+      await h.controller.onAppResumed();
+      await pumpEventQueue();
+      expect(h.api.availabilityCalls, 2);
+      var connected = false;
+      final Future<void> connecting = h.controller.connect().then(
+        (_) => connected = true,
+      );
+      await pumpEventQueue();
+      expect(connected, isTrue);
+      await connecting;
+      // The mode known from startup decides, with no wait at all.
+      expect(clock.waits, isEmpty);
+      expect(h.api.availabilityCalls, 2);
+      expect(h.api.entriesRequests, <String>['device-current']);
+      expect(h.tunnel.transportConnections, <WireGuardTransport>[
+        WireGuardTransport.auto,
+      ]);
+      gate.complete();
+      await pumpEventQueue();
+    });
+
+    test('Automatic waits two seconds at most for entries renewed in the '
+        'background, then decides with the entries kept', () async {
+      final _StealthClock clock = _StealthClock();
+      final h = await _stealthHarness(clock: clock);
+      addTearDown(h.close);
+      final DateTime due = DateTime.now().toUtc().subtract(
+        const Duration(minutes: 1),
+      );
+      final Completer<Object> renewal = Completer<Object>();
+      addTearDown(() {
+        if (!renewal.isCompleted) {
+          renewal.complete(_stealthEntriesFor('device-current'));
+        }
+      });
+      // Entries already due once imported, then a renewal that hangs.
+      h.api.entriesAnswers.addAll(<Object>[
+        _stealthEntriesFor('device-current', refreshAfter: due),
+        renewal.future,
+      ]);
+      await h.controller.connect();
+      await h.controller.onAppResumed();
+      await pumpEventQueue();
+      expect(h.api.entriesRequests, hasLength(2));
+      var connected = false;
+      final Future<void> connecting = h.controller.connect().then(
+        (_) => connected = true,
+      );
+      await pumpEventQueue();
+      expect(clock.waits, <Duration>[const Duration(seconds: 2)]);
+      expect(connected, isFalse);
+      clock.elapse();
+      await connecting;
+      // Nothing more is asked; the entries kept still serve.
+      expect(h.api.entriesRequests, hasLength(2));
+      expect(h.tunnel.transportConnections, <WireGuardTransport>[
+        WireGuardTransport.auto,
+        WireGuardTransport.auto,
+      ]);
+      expect(h.tunnel.imports, hasLength(1));
+      renewal.complete(_stealthEntriesFor('device-current'));
+      await pumpEventQueue();
+      expect(h.tunnel.imports, hasLength(2));
+    });
+
+    test('Stealth waits for entries renewed in the background and connects '
+        'with them', () async {
+      final _StealthClock clock = _StealthClock();
+      final h = await _stealthHarness(preference: 'stealth', clock: clock);
+      addTearDown(h.close);
+      final DateTime due = DateTime.now().toUtc().subtract(
+        const Duration(minutes: 1),
+      );
+      final Completer<Object> renewal = Completer<Object>();
+      addTearDown(() {
+        if (!renewal.isCompleted) {
+          renewal.complete(_stealthEntriesFor('device-current'));
+        }
+      });
+      h.api.entriesAnswers.addAll(<Object>[
+        _stealthEntriesFor('device-current', refreshAfter: due),
+        renewal.future,
+      ]);
+      await h.controller.connect();
+      await h.controller.onAppResumed();
+      await pumpEventQueue();
+      expect(h.api.entriesRequests, hasLength(2));
+      var connected = false;
+      final Future<void> connecting = h.controller.connect().then(
+        (_) => connected = true,
+      );
+      await pumpEventQueue();
+      expect(connected, isFalse);
+      renewal.complete(_stealthEntriesFor('device-current'));
+      await connecting;
+      expect(clock.waits, isEmpty);
+      // The renewed entries serve: no third request.
+      expect(h.api.entriesRequests, hasLength(2));
+      expect(h.tunnel.imports, hasLength(2));
+      expect(h.tunnel.transportConnections, <WireGuardTransport>[
+        WireGuardTransport.stealth,
+        WireGuardTransport.stealth,
+      ]);
       expect(h.controller.notice, isNull);
     });
 
@@ -432,6 +633,54 @@ void stealthControllerTests() {
       expect(h.tunnel.wireGuardConnections, isEmpty);
       // The registration stays the one of WireGuard, fresh each time.
       expect(h.api.registerDeviceCalls, hasLength(2));
+    });
+
+    test('an availability still unknown is waited for, without the bound of '
+        'Automatic, then the entries are asked and Stealth connects',
+        () async {
+      final _StealthClock clock = _StealthClock();
+      final h = await _stealthHarness(
+        preference: 'stealth',
+        clock: clock,
+        prepare: (api, tunnel) => api.availabilityAnswer = const ApiException(
+          statusCode: 500,
+          errorCode: 'server_error',
+        ),
+      );
+      addTearDown(h.close);
+      expect(h.api.availabilityCalls, 1);
+      expect(h.controller.stealthProposable, isFalse);
+      // The connection's read answers late.
+      final Completer<void> gate = Completer<void>();
+      addTearDown(() {
+        if (!gate.isCompleted) gate.complete();
+      });
+      h.api
+        ..availabilityAnswer = _stealthOffered()
+        ..availabilityGate = gate;
+      var connected = false;
+      final Future<void> connecting = h.controller.connect().then(
+        (_) => connected = true,
+      );
+      await pumpEventQueue();
+      expect(h.api.availabilityCalls, 2);
+      // No bound: the time passing never sends the direct connection.
+      expect(clock.waits, isEmpty);
+      clock.elapse();
+      await pumpEventQueue();
+      expect(connected, isFalse);
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.api.entriesRequests, isEmpty);
+      gate.complete();
+      await connecting;
+      expect(h.api.availabilityCalls, 2);
+      expect(h.api.entriesRequests, <String>['device-current']);
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.tunnel.transportConnections, <WireGuardTransport>[
+        WireGuardTransport.stealth,
+      ]);
+      expect(clock.waits, isEmpty);
+      expect(h.controller.notice, isNull);
     });
 
     test('entries past their refresh date are asked again', () async {

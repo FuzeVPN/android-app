@@ -8224,11 +8224,175 @@ class AndroidVpnBridgeHostTest {
         assertEquals("nothing after the stop", restarts, HarnessControl.stealthRestarts.size)
     }
 
+    // Each restart of a connected stealth tunnel reads the stored entries again: a renewal imported through
+    // the tunnel since it connected (a new generation of credentials) is what the recovery tries, with its
+    // own persistent keepalive, and the physical network's IPv6 route is the current one, not the connection's.
+    @Test fun aStealthRecoveryTriesTheEntriesRenewedSinceTheConnection() {
+        signIn()
+        assertNull(stealthImport().await().error)
+        assertNull(call("connectWireGuard", wireGuardArguments() + ("transport" to "stealth")).await().error)
+        eventually("connected delivered") { sink.events.contains(WIREGUARD_CONNECTED) }
+        assertFalse("an IPv4-only network at the connection", HarnessControl.wireGuardStealthPlans.single()!!.ipv6Route)
+        assertEquals(25, HarnessControl.wireGuardStealthPlans.single()!!.entries.persistentKeepalive)
+        val renewed = "7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f"
+        assertNull(stealthImport(stealthPayload(uuid = renewed, keepalive = 15)).await().error)
+        routeIpv6()
+        loseAndRecoverThePhysicalNetwork()
+        eventually("outbound restarted") { HarnessControl.stealthRestarts.toList() == listOf("restart") }
+        val tried = HarnessControl.stealthRestartCandidates.single()
+        assertEquals(listOf(renewed, renewed), tried.map { it.settings.uuid })
+        assertEquals(listOf(StealthAddressFamily.IPV4, StealthAddressFamily.IPV6), tried.map { it.family })
+        assertEquals(listOf(15), HarnessControl.stealthRestartKeepalives.toList())
+        assertEquals(1, HarnessControl.wireGuardConnects)
+        assertEquals("connecting:stealth", sink.transports.last())
+        assertNull(call("disconnect").await().error)
+    }
+
+    // Past valid_until an entry is never tried again (stealth-api.md). A stealth tunnel still proven keeps
+    // its outbound, and so does the RESTART entering RECOVERING: that outbound may well reconnect on the new
+    // network. Once a whole window passed without proof (the NEXT) and nothing stored is usable, it ends as a
+    // connection without entries is refused: stealth_entries_unavailable, only the app can import new
+    // entries, and its imports go through this tunnel, which carries nothing while it recovers. The engine is
+    // never called.
+    @Test fun aStealthRecoveryWithoutUsableEntriesEndsTheTunnel() {
+        signIn()
+        assertNull(stealthImport().await().error)
+        assertNull(call("connectWireGuard", wireGuardArguments() + ("transport" to "stealth")).await().error)
+        eventually("connected delivered") { sink.events.contains(WIREGUARD_CONNECTED) }
+        assertNull(stealthImport(expiredStealthPayload()).await().error)
+        Thread.sleep(1_500) // the 1 Hz observer, connected: the tunnel stays as it is
+        assertEquals(WIREGUARD_CONNECTED, published())
+        // RECOVERING once the network is back: its RESTART keeps the outbound in place, the tunnel up.
+        loseAndRecoverThePhysicalNetwork()
+        Thread.sleep(1_500)
+        assertEquals("connecting/wireguard/wireguard_recovering", published())
+        assertEquals("connecting:stealth", sink.transports.last())
+        assertEquals(0, HarnessControl.wireGuardStops)
+        assertTrue(HarnessControl.wireGuardUp)
+        // A window without proof: the NEXT ends it.
+        android.os.SystemClock.advancedMillis += 21_000L
+        eventually("the tunnel ended", seconds = 4) { published() == "error/wireguard/stealth_entries_unavailable" }
+        assertTrue(HarnessControl.stealthRestarts.toList().toString(), HarnessControl.stealthRestarts.isEmpty())
+        assertTrue(HarnessControl.stealthReturnsToNode.isEmpty())
+        assertEquals(1, HarnessControl.wireGuardStops)
+        assertFalse(HarnessControl.wireGuardUp)
+        assertEquals(1, HarnessControl.wireGuardConnects)
+        assertNotNull("the expired record stays for Flutter to renew", storedStealth())
+        // Nothing more once it ended.
+        android.os.SystemClock.advancedMillis += 60_000L
+        Thread.sleep(1_200)
+        assertEquals("error/wireguard/stealth_entries_unavailable", published())
+        assertEquals(1, HarnessControl.wireGuardStops)
+        assertTrue(HarnessControl.stealthRestarts.isEmpty())
+    }
+
+    // Automatique whose stored entries are no longer usable during a recovery: the same tunnel goes back to
+    // its node, as an automatic connection without entries is direct, and the recovery follows it as a direct
+    // tunnel: published again without « Stealth », never stopped, the engine never called again.
+    @Test fun anAutomaticRecoveryWithoutUsableEntriesGoesBackToTheNode() {
+        signIn()
+        assertNull(stealthImport().await().error)
+        assertNull(call("connectWireGuard", wireGuardArguments() + ("transport" to "auto")).await().error)
+        eventually("connected delivered") { sink.events.contains(WIREGUARD_CONNECTED) }
+        assertEquals("connected:stealth", sink.transports.last())
+        val node = HarnessControl.wireGuardRequests.single().endpoint
+        assertNull(stealthImport(expiredStealthPayload()).await().error)
+        loseAndRecoverThePhysicalNetwork()
+        // The RESTART entering RECOVERING keeps the outbound in place.
+        Thread.sleep(1_500)
+        assertTrue(HarnessControl.stealthReturnsToNode.isEmpty())
+        assertEquals("connecting:stealth", sink.transports.last())
+        android.os.SystemClock.advancedMillis += 21_000L
+        eventually("back to the node", seconds = 4) { HarnessControl.stealthReturnsToNode.toList() == listOf(node) }
+        eventually("published without Stealth") { sink.transports.last() == "connecting:null" }
+        assertEquals("connecting/wireguard/wireguard_recovering", published())
+        assertTrue(HarnessControl.stealthRestarts.toList().toString(), HarnessControl.stealthRestarts.isEmpty())
+        android.os.SystemClock.advancedMillis += 60_000L
+        Thread.sleep(1_500)
+        assertEquals(listOf(node), HarnessControl.stealthReturnsToNode.toList())
+        assertTrue(HarnessControl.stealthRestarts.isEmpty())
+        assertEquals(0, HarnessControl.wireGuardStops)
+        assertEquals(1, HarnessControl.wireGuardConnects)
+        assertNull(call("disconnect").await().error)
+    }
+
+    // A stealth tunnel whose entries expired keeps its outbound through the RESTART entering RECOVERING; if
+    // that outbound reconnects on the new network before a window without proof ends, the tunnel is proven
+    // again and stays up, with its transport, whatever time passes afterwards.
+    @Test fun aStealthTunnelWithoutUsableEntriesProvenAgainDuringItsRecoveryStaysUp() {
+        signIn()
+        assertNull(stealthImport().await().error)
+        assertNull(call("connectWireGuard", wireGuardArguments() + ("transport" to "stealth")).await().error)
+        eventually("connected delivered") { sink.events.contains(WIREGUARD_CONNECTED) }
+        assertNull(stealthImport(expiredStealthPayload()).await().error)
+        loseAndRecoverThePhysicalNetwork()
+        // The outbound in place carries the tunnel's traffic again: each read sees more received.
+        val received = java.util.concurrent.atomic.AtomicLong()
+        HarnessControl.wireGuardStatistics = { TunnelStatistics(receivedBytes = received.incrementAndGet()) }
+        eventually("proven again", seconds = 5) { published() == WIREGUARD_CONNECTED }
+        assertEquals("connected:stealth", sink.transports.last())
+        android.os.SystemClock.advancedMillis += 60_000L
+        Thread.sleep(1_500)
+        assertEquals(WIREGUARD_CONNECTED, published())
+        assertEquals("connected:stealth", sink.transports.last())
+        assertEquals(0, HarnessControl.wireGuardStops)
+        assertTrue(HarnessControl.wireGuardUp)
+        assertTrue(HarnessControl.stealthRestarts.isEmpty())
+        assertNull(call("disconnect").await().error)
+    }
+
+    // Automatique: a return to the node whose call expired for the bridge while the engine worker completed it.
+    // The next refresh sees the tunnel without any stealth candidate: published without « Stealth », the
+    // outbound recovery stopped, nothing more asked of the engine; the tunnel then recovers as a direct one.
+    @Test fun anAutomaticReturnToTheNodeThatExpiredYetCompletedIsPublishedWithoutStealth() {
+        signIn()
+        assertNull(stealthImport().await().error)
+        assertNull(call("connectWireGuard", wireGuardArguments() + ("transport" to "auto")).await().error)
+        eventually("connected delivered") { sink.events.contains(WIREGUARD_CONNECTED) }
+        assertEquals("connected:stealth", sink.transports.last())
+        val node = HarnessControl.wireGuardRequests.single().endpoint
+        assertNull(stealthImport(expiredStealthPayload()).await().error)
+        HarnessControl.stealthReturnExpires = true
+        loseAndRecoverThePhysicalNetwork()
+        android.os.SystemClock.advancedMillis += 21_000L
+        eventually("back to the node", seconds = 4) { HarnessControl.stealthReturnsToNode.toList() == listOf(node) }
+        assertFalse("the call expired", HarnessControl.stealthReturnExpires)
+        eventually("published without Stealth", seconds = 4) { sink.transports.last() == "connecting:null" }
+        assertEquals("connecting/wireguard/wireguard_recovering", published())
+        android.os.SystemClock.advancedMillis += 60_000L
+        Thread.sleep(1_500)
+        assertEquals(listOf(node), HarnessControl.stealthReturnsToNode.toList())
+        assertTrue(HarnessControl.stealthRestarts.isEmpty())
+        // The direct tunnel proven again: connected, still without « Stealth ».
+        val received = java.util.concurrent.atomic.AtomicLong()
+        HarnessControl.wireGuardStatistics = { TunnelStatistics(receivedBytes = received.incrementAndGet()) }
+        eventually("proven again", seconds = 5) { published() == WIREGUARD_CONNECTED }
+        assertEquals("connected:null", sink.transports.last())
+        assertEquals(0, HarnessControl.wireGuardStops)
+        assertEquals(1, HarnessControl.wireGuardConnects)
+        assertNull(call("disconnect").await().error)
+    }
+
+    /** The default payload, its refresh_after and valid_until in the past. */
+    private fun expiredStealthPayload() = stealthPayload().replace("2099-01-01T00:00:00Z", "2020-01-01T00:00:00Z")
+        .replace("2099-01-10T00:00:00Z", "2020-01-10T00:00:00Z").also { assertNotEquals(stealthPayload(), it) }
+
+    /** The physical network goes away, then comes back: a connected WireGuard tunnel enters RECOVERING. */
+    private fun loseAndRecoverThePhysicalNetwork(awaitRecovering: Boolean = true) {
+        val callbacks = (context.services[ConnectivityManager::class.java] as ConnectivityManager).callbacks.toList()
+        ConnectivityManager.change { physicalNetworks.clear(); defaultNetwork = null }
+        callbacks.forEach { it.onLost(ConnectivityManager.physical) }
+        eventually("waiting for a network") { published() == "connecting/wireguard/wireguard_waiting_network" }
+        ConnectivityManager.change { physicalNetworks.add(ConnectivityManager.physical); defaultNetwork = ConnectivityManager.physical }
+        callbacks.forEach { it.onCapabilitiesChanged(ConnectivityManager.physical, NetworkCapabilities()) }
+        if (awaitRecovering) eventually("recovering") { published() == "connecting/wireguard/wireguard_recovering" }
+    }
+
     private fun storeTileProfile(transport: WireGuardTransport) = SecureKeystoreStore.put(SecureStorageKeyPolicy.quickTileProfile(),
         profile.copy(wireGuardRequest = profile.wireGuardRequest!!.copy(transport = transport)).encode())
 
-    private fun stealthPayload(device: String = DEVICE, uuid: String = STEALTH_UUID) = """{"device_id":"$device",
-        "wireguard":{"persistent_keepalive":25},
+    private fun stealthPayload(device: String = DEVICE, uuid: String = STEALTH_UUID, keepalive: Int = 25) = """{"device_id":"$device",
+        "wireguard":{"persistent_keepalive":$keepalive},
         "entries":[{"entry_id":"ent_a","address":"198.51.100.24","address_ipv6":"2001:db8::24","port":443,
           "transports":[{"type":"vless-reality-raw","uuid":"$uuid","server_name":"www.exemple-voisin.test",
             "public_key":"$STEALTH_KEY","short_id":"0123456789abcdef","fingerprint":"chrome"}]}],

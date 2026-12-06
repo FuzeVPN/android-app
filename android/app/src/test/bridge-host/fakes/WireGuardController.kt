@@ -87,12 +87,35 @@ internal class WireGuardController(
     @Volatile private var stealthCandidates: List<StealthCandidate> = emptyList()
     fun stealthAttempted(): Boolean = stealthAttempted
     fun stealthCandidate(): StealthCandidate? = stealthCandidate.takeIf { HarnessControl.wireGuardUp }
-    /** As the engine: RESTART goes back to the first candidate, NEXT to the one after, in a loop. */
-    fun restartStealthOutbound(next: Boolean): StealthCandidate? {
+    /**
+     * As the engine: RESTART goes back to the first candidate, NEXT to the one after, in a loop; a
+     * list other than the tunnel's replaces it from its first candidate, an empty one does nothing.
+     */
+    fun restartStealthOutbound(next: Boolean, candidates: List<StealthCandidate>, keepalive: Int): StealthCandidate? {
+        if (candidates.isEmpty()) return null
         HarnessControl.stealthRestarts += if (next) "next" else "restart"
+        HarnessControl.stealthRestartCandidates += candidates
+        HarnessControl.stealthRestartKeepalives += keepalive
         val current = stealthCandidate ?: return null
-        val index = if (next) (stealthCandidates.indexOf(current) + 1) % stealthCandidates.size else 0
-        return stealthCandidates[index].also { stealthCandidate = it }
+        val renewed = candidates != stealthCandidates
+        val index = if (next && !renewed) (stealthCandidates.indexOf(current) + 1) % candidates.size else 0
+        stealthCandidates = candidates
+        return candidates[index].also { stealthCandidate = it }
+    }
+    /**
+     * As the controller: the peer back on [endpoint], the engine stopped; false without an engine carrying
+     * the tunnel. With [HarnessControl.stealthReturnExpires], the return completes but the call expires.
+     */
+    fun returnStealthTunnelToNode(endpoint: String): Boolean {
+        if (stealthCandidate == null || !HarnessControl.wireGuardUp) return false
+        HarnessControl.stealthReturnsToNode += endpoint
+        stealthCandidate = null
+        stealthCandidates = emptyList()
+        if (HarnessControl.stealthReturnExpires) {
+            HarnessControl.stealthReturnExpires = false
+            throw java.util.concurrent.TimeoutException("stealth return expired")
+        }
+        return true
     }
     fun disconnect(timing: NativeConnectionTiming.TraceContext? = null): Boolean {
         HarnessControl.wireGuardStopGate?.let { gate -> HarnessControl.wireGuardStopGate = null; gate.hold() }
@@ -104,7 +127,7 @@ internal class WireGuardController(
     }
     fun isConnected(): Boolean = HarnessControl.wireGuardUp
     fun recoveryBaseline(): TunnelStatistics? = null
-    fun statistics(): TunnelStatistics = TunnelStatistics()
+    fun statistics(): TunnelStatistics = HarnessControl.wireGuardStatistics()
     fun clearAccountIdentity(accountId: String) {}
     fun close() {}
 

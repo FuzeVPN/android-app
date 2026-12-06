@@ -54,14 +54,22 @@ internal data class StealthEntry(
     override fun toString() = "StealthEntry(redacted)"
 }
 
-/** One attempt: an entry, one of its transports, one of its addresses. */
+/**
+ * One attempt: an entry, one of its transports, one of its addresses, and the entries' policy
+ * [maxParallelConnections] (1..3), which the engine applies to the connections it opens to it.
+ */
 internal data class StealthCandidate(
     val entryId: String,
     val family: StealthAddressFamily,
     val address: String,
     val port: Int,
     val settings: StealthTransportSettings,
+    val maxParallelConnections: Int,
 ) {
+    init {
+        require(maxParallelConnections in 1..StealthEntries.MAX_PARALLEL_CONNECTIONS)
+    }
+
     val transport: StealthTransport get() = settings.transport
 
     /** The SERVER object of xrayStart and xraySwitch (contract §1.2). */
@@ -76,6 +84,12 @@ internal data class StealthCandidate(
         put("fingerprint", StealthEntries.FINGERPRINT)
         settings.path?.let { put("path", it) }
         settings.mode?.let { put("mode", it) }
+        // The engine opens at most this many connections to the entry, 3 without the key. Only a
+        // smaller value is written: an engine older than the key refuses a SERVER that carries it
+        // (strict decoding), and still accepts the API's 3 this way.
+        if (maxParallelConnections != StealthEntries.MAX_PARALLEL_CONNECTIONS) {
+            put("max_parallel_connections", maxParallelConnections)
+        }
     })
 
     override fun toString() = "StealthCandidate(${transport.wireValue}, ${family.wireValue}, redacted)"
@@ -146,9 +160,11 @@ internal data class StealthEntries(
         for (entry in entries) {
             for (transport in StealthTransport.entries) {
                 val settings = entry.transports.firstOrNull { it.transport == transport } ?: continue
-                add(StealthCandidate(entry.entryId, StealthAddressFamily.IPV4, entry.address, entry.port, settings))
+                add(StealthCandidate(entry.entryId, StealthAddressFamily.IPV4, entry.address, entry.port, settings,
+                    maxParallelConnections))
                 val ipv6 = entry.addressIpv6?.takeIf { ipv6Route } ?: continue
-                add(StealthCandidate(entry.entryId, StealthAddressFamily.IPV6, ipv6, entry.port, settings))
+                add(StealthCandidate(entry.entryId, StealthAddressFamily.IPV6, ipv6, entry.port, settings,
+                    maxParallelConnections))
             }
         }
     }
@@ -211,6 +227,8 @@ internal data class StealthEntries(
     companion object {
         const val INVALID = "stealth_entries_invalid"
         const val FINGERPRINT = "chrome"
+        /** policy.max_parallel_connections: "at most 3" (stealth-api.md), as Flutter checks it. */
+        const val MAX_PARALLEL_CONNECTIONS = 3
         private const val ORDER_AS_LISTED = "as_listed"
         private const val FORMAT_VERSION = 1
         private const val FINGERPRINT_DOMAIN = "fuzevpn.stealth.entries.v1"
@@ -280,7 +298,7 @@ internal data class StealthEntries(
             val entries = root.list("entries", 1..3).mapNotNull { entry(it, strict) }
             require(entries.isNotEmpty() && entries.map { it.entryId }.toSet().size == entries.size)
             val policy = root.fields("policy")
-            val parallel = policy.int("max_parallel_connections", 1..16)
+            val parallel = policy.int("max_parallel_connections", 1..MAX_PARALLEL_CONNECTIONS)
             require(policy.text("order", maxLength = 32) == ORDER_AS_LISTED)
             policy.finish()
             val refreshAfter = instant(root.text("refresh_after", timestamp))

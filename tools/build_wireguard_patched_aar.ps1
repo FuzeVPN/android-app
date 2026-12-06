@@ -43,7 +43,7 @@ $runtimeUpdatePatch = Join-Path $root 'patches\wireguard-android\0003-go-runtime
 $copiedRuntimeUpdatePatch = Join-Path $sourceRoot 'patches\fuzevpn\0003-go-runtime-and-handshake-update.patch'
 $stealthEnginePatch = Join-Path $root 'patches\wireguard-android\0004-stealth-engine-xray-core.patch'
 $copiedStealthEnginePatch = Join-Path $sourceRoot 'patches\fuzevpn\0004-stealth-engine-xray-core.patch'
-$expectedStealthEnginePatchSha256 = 'e4e50147ffd32ef613af451c046e311bc1cd2cb0cf994b419f7a42a7a5e1f2ba'
+$expectedStealthEnginePatchSha256 = '79e60069aacffab2ff1418eb34477a04fedc09a2b1ec441a3b5b063b6f1449e4'
 $expectedXrayCore = [ordered]@{
     module = 'github.com/xtls/xray-core'
     version = 'v1.260327.1-0.20261109052709-676eaf66f8f0'
@@ -281,6 +281,9 @@ try {
     }
     if (-not ($goBackendJavap -match 'public synchronized void updatePeerEndpoint\(com\.wireguard\.android\.backend\.Tunnel, java\.lang\.String\) throws java\.lang\.Exception')) {
         throw 'Patched WireGuard AAR lacks GoBackend.updatePeerEndpoint.'
+    }
+    if (-not ($goBackendJavap -match 'public synchronized void updatePeerEndpoint\(com\.wireguard\.android\.backend\.Tunnel, java\.lang\.String, int\) throws java\.lang\.Exception')) {
+        throw 'Patched WireGuard AAR lacks GoBackend.updatePeerEndpoint with a persistent keepalive.'
     }
     $hostListenerJavap = & $javap -private -classpath (Join-Path $verifyDirectory 'classes.jar') 'com.wireguard.android.backend.GoBackend$HostLifecycleListener'
     if ($LASTEXITCODE -ne 0 -or

@@ -3845,12 +3845,14 @@ VpnAppController _controller({
   required _FakePreferences preferences,
   required _FakeTunnel tunnel,
   Future<void> Function(Duration)? migrationDelay,
+  Future<void> Function(Duration)? stealthDelay,
 }) => VpnAppController(
   api: api,
   sessionStore: store..tunnel = tunnel,
   preferences: preferences,
   tunnel: tunnel,
   migrationDelay: migrationDelay,
+  stealthDelay: stealthDelay,
 );
 
 Future<_SignedInHarness> _signedInHarness({

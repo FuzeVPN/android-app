@@ -9,6 +9,7 @@ import com.wireguard.android.backend.Statistics
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
 import com.wireguard.crypto.Key
+import java.io.File
 import java.time.Instant
 import java.util.Base64
 import java.util.concurrent.CopyOnWriteArrayList
@@ -43,7 +44,7 @@ class WireGuardStealthControllerTest {
 
     private fun controller(
         timeouts: WireGuardController.Timeouts = FAST,
-        endpoints: ((Backend) -> PeerEndpoints)? = { PeerEndpoints { _, endpoint -> backend.moveTo(endpoint) } },
+        endpoints: ((Backend) -> PeerEndpoints)? = { PeerEndpoints { _, endpoint, keepalive -> backend.moveTo(endpoint, keepalive) } },
         onDown: () -> Unit = {},
     ) = fixture.track(WireGuardController(fixture.context(), fixture.store(), onDown, { backend }, timeouts,
         { engine }, endpoints, ListenPorts({ LISTEN_PORT }, { true })))
@@ -115,7 +116,7 @@ class WireGuardStealthControllerTest {
     @Test fun automaticTriesTheNodeFirstThenMovesTheSameTunnelToTheEngine() {
         val controller = controller()
         winsThrough(A_XHTTP)
-        assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan()))
+        assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan(body = body(keepalive = 15))))
         assertEquals(listOf("xray:stopAll", "wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:endpoint $LOCAL_ENTRY",
             "xray:switch $A_XHTTP"), journal.toList())
         // One tunnel, never torn down: its direct configuration already fixed the source Xray accepts.
@@ -124,6 +125,8 @@ class WireGuardStealthControllerTest {
         assertEquals(LISTEN_PORT, configuration.`interface`.listenPort.get())
         assertEquals(DESTINATION, configuration.peers.single().endpoint.get().toString())
         assertEquals(25, configuration.peers.single().persistentKeepalive.get())
+        // The entries' keepalive from the move to the engine on (stealth-api.md: applied to the stealth profile).
+        assertEquals(listOf(15), backend.keepalives.toList())
         assertTrue(controller.stealthAttempted())
         assertEquals(A_XHTTP, controller.stealthCandidate()?.let(::name))
         assertTrue(controller.disconnect())
@@ -172,15 +175,17 @@ class WireGuardStealthControllerTest {
     // (the bridge then names no stealth transport).
     @Test fun automaticCreditsTheNodesReplyLandingAfterTheMoveToTheDirectPath() {
         val replied = AtomicBoolean(false)
-        val controller = controller(endpoints = { PeerEndpoints { _, endpoint ->
-            backend.moveTo(endpoint)
+        val controller = controller(endpoints = { PeerEndpoints { _, endpoint, keepalive ->
+            backend.moveTo(endpoint, keepalive)
             if (endpoint == LOCAL_ENTRY) replied.set(true)
         } })
         backend.handshakes = { replied.get() }
         engine.delivered = { 0L }
-        assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan()))
+        assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan(body = body(keepalive = 15))))
         assertEquals(listOf("xray:stopAll", "wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:endpoint $LOCAL_ENTRY",
             "wg:endpoint $DESTINATION", "xray:stop"), journal.toList())
+        // The entries' keepalive through the engine, the direct one back at the node.
+        assertEquals(listOf(15, 25), backend.keepalives.toList())
         assertEquals(DESTINATION, backend.endpoint)
         assertNull(engine.alive)
         assertFalse(controller.stealthAttempted())
@@ -193,8 +198,8 @@ class WireGuardStealthControllerTest {
     // The same handshake, with datagrams the engine delivered since its start: the candidate.
     @Test fun automaticCreditsAHandshakeTheEngineDeliveredToTheCurrentCandidate() {
         val replied = AtomicBoolean(false)
-        val controller = controller(endpoints = { PeerEndpoints { _, endpoint ->
-            backend.moveTo(endpoint)
+        val controller = controller(endpoints = { PeerEndpoints { _, endpoint, keepalive ->
+            backend.moveTo(endpoint, keepalive)
             if (endpoint == LOCAL_ENTRY) replied.set(true)
         } })
         backend.handshakes = { replied.get() }
@@ -289,24 +294,54 @@ class WireGuardStealthControllerTest {
         assertEquals(1 to 27_000L, WireGuardController.stealthBounds(production, 1, directFirst = false))
         assertEquals(1 to 39_000L, WireGuardController.stealthBounds(production, 1, directFirst = true))
         assertEquals(6 to 87_000L, WireGuardController.stealthBounds(production, 6, directFirst = false))
-        // Three entries, both transports, both families: what does not fit is left to the recovery.
+        // Three entries, both transports, both families: 8 of 12 fit (each entry's first among them).
         assertEquals(8 to 111_000L, WireGuardController.stealthBounds(production, 12, directFirst = false))
         assertEquals(7 to 111_000L, WireGuardController.stealthBounds(production, 12, directFirst = true))
         for (candidates in 1..12) for (auto in listOf(false, true)) {
             assertTrue(WireGuardController.stealthBounds(production, candidates, auto).second <= 120_000L)
         }
 
-        // The same cap with short windows: four of six candidates fit, those of ent_a (each
-        // transport over IPv4, then IPv6) before ent_b's.
+        // The same cap with short windows: four of six candidates fit. ent_b's first one is among
+        // them: the IPv6 candidates leave first, from the end of the list; the order stays.
         val capped = FAST.copy(stealthConnectLimitMillis = FAST.stealthStartMillis + 4 * FAST.stealthWindowMillis)
         val controller = controller(capped)
         backend.handshakes = { false }
         assertFalse(controller.connect(request(WireGuardTransport.STEALTH), stealth = plan(ipv6 = true,
             body = body(entries = listOf(entry("ent_a", ipv6 = "2001:db8::24", transports = listOf(RAW, XHTTP)),
                 entry("ent_b", address = "203.0.113.25", ipv6 = "2001:db8::25", transports = listOf(RAW)))))))
-        assertEquals(listOf(A_RAW, "2001:db8::24/vless-reality-raw", A_XHTTP, "2001:db8::24/vless-reality-xhttp"),
-            engine.servers)
+        assertEquals(listOf(A_RAW, "2001:db8::24/vless-reality-raw", A_XHTTP, B_RAW), engine.servers)
         assertNull(engine.alive)
+    }
+
+    // stealth-api.md, « Ordre d'essai »: a connection goes through `entries` in order. With three entries
+    // over both transports and both families (12 candidates), each entry's first candidate is tried within
+    // the two minutes: the IPv6 ones leave first, then the XHTTP ones, from the end; the order stays.
+    @Test fun everyEntryGetsItsFirstCandidateWithinTheConnectionsBound() {
+        val production = WireGuardController.Timeouts()
+        val three = StealthEntries.fromApi(body(entries = listOf(
+            entry("ent_a", ipv6 = "2001:db8::24", transports = listOf(RAW, XHTTP)),
+            entry("ent_b", address = "203.0.113.25", ipv6 = "2001:db8::25", transports = listOf(RAW, XHTTP)),
+            entry("ent_c", address = "203.0.113.26", ipv6 = "2001:db8::26", transports = listOf(RAW, XHTTP)))),
+            DEVICE, LOCATION, DESTINATION, Instant.now()).candidates(ipv6Route = true)
+        assertEquals(12, three.size)
+        fun tried(directFirst: Boolean) = WireGuardController.stealthConnectCandidates(three,
+            WireGuardController.stealthBounds(production, three.size, directFirst).first).map(::shortName)
+        assertEquals(listOf("a/raw/4", "a/raw/6", "a/xhttp/4", "a/xhttp/6", "b/raw/4", "b/xhttp/4", "c/raw/4", "c/xhttp/4"),
+            tried(directFirst = false))
+        assertEquals(listOf("a/raw/4", "a/raw/6", "a/xhttp/4", "b/raw/4", "b/xhttp/4", "c/raw/4", "c/xhttp/4"),
+            tried(directFirst = true))
+        // Fewer windows still: the XHTTP ones leave after the IPv6 ones, from the end; then whole entries.
+        assertEquals(listOf("a/raw/4", "a/xhttp/4", "b/raw/4", "c/raw/4"),
+            WireGuardController.stealthConnectCandidates(three, 4).map(::shortName))
+        assertEquals(listOf("a/raw/4", "b/raw/4", "c/raw/4"), WireGuardController.stealthConnectCandidates(three, 3).map(::shortName))
+        assertEquals(listOf("a/raw/4", "b/raw/4"), WireGuardController.stealthConnectCandidates(three, 2).map(::shortName))
+        // What fits is untouched.
+        assertEquals(three, WireGuardController.stealthConnectCandidates(three, 12))
+        for (most in 1..12) {
+            val kept = WireGuardController.stealthConnectCandidates(three, most)
+            assertEquals(most, kept.size)
+            assertEquals("order of $most", three.filter { it in kept }, kept)
+        }
     }
 
     // The first candidate's reply lands after its window's last poll, before the switch: it proves
@@ -354,23 +389,53 @@ class WireGuardStealthControllerTest {
         assertTrue(journal.indexOf("xray:stop") > journal.indexOf("wg:down"))
     }
 
+    // The AAR's variant with the keepalive is preferred; an AAR with the endpoint's only still moves the
+    // peer (its keepalive stays); without either the engine is unavailable.
     @Test fun thePatchedBackendsUpdatePeerEndpointIsCalledByReflection() {
+        val tunnel = object : Tunnel {
+            override fun getName() = "fuzevpn"
+            override fun onStateChange(newState: Tunnel.State) = Unit
+        }
         val moved = CopyOnWriteArrayList<String>()
-        val patched = object : StealthBackend(fixture.peer, journal) {
+        val both = object : StealthBackend(fixture.peer, journal) {
+            @Suppress("unused")
+            fun updatePeerEndpoint(tunnel: Tunnel, endpoint: String) { moved += "${tunnel.name} $endpoint" }
+            @Suppress("unused")
+            fun updatePeerEndpoint(tunnel: Tunnel, endpoint: String, persistentKeepalive: Int) {
+                moved += "${tunnel.name} $endpoint keepalive=$persistentKeepalive"
+            }
+        }
+        GoBackendPeerEndpoints(both).update(tunnel, LOCAL_ENTRY, 15)
+        GoBackendPeerEndpoints(both).update(tunnel, DESTINATION, 25)
+        assertEquals(listOf("fuzevpn $LOCAL_ENTRY keepalive=15", "fuzevpn $DESTINATION keepalive=25"), moved)
+        assertEquals("wireguard_configuration_invalid", code { GoBackendPeerEndpoints(both).update(tunnel, LOCAL_ENTRY, 0) })
+        assertEquals("wireguard_configuration_invalid", code { GoBackendPeerEndpoints(both).update(tunnel, LOCAL_ENTRY, 65_536) })
+        assertEquals(2, moved.size)
+
+        moved.clear()
+        val endpointOnly = object : StealthBackend(fixture.peer, journal) {
             @Suppress("unused")
             fun updatePeerEndpoint(tunnel: Tunnel, endpoint: String) { moved += "${tunnel.name} $endpoint" }
         }
-        GoBackendPeerEndpoints(patched).update(object : Tunnel {
-            override fun getName() = "fuzevpn"
-            override fun onStateChange(newState: Tunnel.State) = Unit
-        }, LOCAL_ENTRY)
+        GoBackendPeerEndpoints(endpointOnly).update(tunnel, LOCAL_ENTRY, 15)
         assertEquals(listOf("fuzevpn $LOCAL_ENTRY"), moved)
-        assertEquals(StealthEngine.UNAVAILABLE, code {
-            GoBackendPeerEndpoints(backend).update(object : Tunnel {
-                override fun getName() = "fuzevpn"
-                override fun onStateChange(newState: Tunnel.State) = Unit
-            }, LOCAL_ENTRY)
-        })
+
+        val failing = object : StealthBackend(fixture.peer, journal) {
+            @Suppress("unused")
+            fun updatePeerEndpoint(tunnel: Tunnel, endpoint: String, persistentKeepalive: Int) {
+                throw IllegalStateException("not current")
+            }
+        }
+        assertEquals(StealthEngine.UNAVAILABLE, code { GoBackendPeerEndpoints(failing).update(tunnel, LOCAL_ENTRY, 15) })
+        assertEquals(StealthEngine.UNAVAILABLE, code { GoBackendPeerEndpoints(backend).update(tunnel, LOCAL_ENTRY, 15) })
+    }
+
+    // R8 keeps both variants of the patched AAR's method: reflection finds them by name and descriptor.
+    @Test fun proguardKeepsBothVariantsOfUpdatePeerEndpoint() {
+        val rules = listOf("proguard-rules.pro", "android/app/proguard-rules.pro").map(::File).first { it.isFile }
+            .readLines().map { it.trim() }
+        assertTrue(rules.contains("public void updatePeerEndpoint(com.wireguard.android.backend.Tunnel, java.lang.String);"))
+        assertTrue(rules.contains("public void updatePeerEndpoint(com.wireguard.android.backend.Tunnel, java.lang.String, int);"))
     }
 
     @Test fun aTunnelThatFailsToStartStopsTheEngine() {
@@ -433,13 +498,14 @@ class WireGuardStealthControllerTest {
         assertTrue(controller.connect(request(WireGuardTransport.STEALTH), stealth = plan()))
         assertEquals(B_RAW, controller.stealthCandidate()?.let(::name))
         val handle = engine.alive
-        assertEquals(A_RAW, controller.restartStealthOutbound(next = false)?.let(::name))
+        val candidates = plan().candidates
+        assertEquals(A_RAW, controller.restartStealthOutbound(next = false, candidates, keepalive = 25)?.let(::name))
         assertEquals(A_RAW, controller.stealthCandidate()?.let(::name))
         // The first candidate already: the same outbound restarted.
-        assertEquals(A_RAW, controller.restartStealthOutbound(next = false)?.let(::name))
-        assertEquals(A_XHTTP, controller.restartStealthOutbound(next = true)?.let(::name))
-        assertEquals(B_RAW, controller.restartStealthOutbound(next = true)?.let(::name))
-        assertEquals(A_RAW, controller.restartStealthOutbound(next = true)?.let(::name))
+        assertEquals(A_RAW, controller.restartStealthOutbound(next = false, candidates, keepalive = 25)?.let(::name))
+        assertEquals(A_XHTTP, controller.restartStealthOutbound(next = true, candidates, keepalive = 25)?.let(::name))
+        assertEquals(B_RAW, controller.restartStealthOutbound(next = true, candidates, keepalive = 25)?.let(::name))
+        assertEquals(A_RAW, controller.restartStealthOutbound(next = true, candidates, keepalive = 25)?.let(::name))
         assertEquals(A_RAW, controller.stealthCandidate()?.let(::name))
         assertEquals(listOf(A_RAW, A_XHTTP, B_RAW, A_RAW, A_RAW, A_XHTTP, B_RAW, A_RAW), engine.servers)
         assertEquals(handle, engine.alive)
@@ -448,7 +514,128 @@ class WireGuardStealthControllerTest {
         assertTrue(controller.disconnect())
         backend.handshakes = { true }
         assertTrue(controller.connect(request(WireGuardTransport.DIRECT)))
-        assertNull(controller.restartStealthOutbound(next = true))
+        assertNull(controller.restartStealthOutbound(next = true, candidates, keepalive = 25))
+    }
+
+    // The bridge reads the stored entries again for each restart: a list other than the session's (a
+    // renewal, another IPv6 route) replaces it from its first candidate, even for a NEXT; the same list
+    // keeps its turn. An empty one (nothing usable now) calls nothing and keeps the outbound in place.
+    // The entries' persistent keepalive goes with them (stealth-api.md: applied to the stealth profile):
+    // the peer, still on the engine's local entry, takes it once it differs from the one in effect,
+    // whether the candidates changed or not, and only once.
+    @Test fun theRecoveryTriesTheCandidatesTheBridgeReadAgain() {
+        val controller = controller()
+        winsThrough(A_XHTTP)
+        assertTrue(controller.connect(request(WireGuardTransport.STEALTH), stealth = plan()))
+        assertEquals(A_XHTTP, controller.stealthCandidate()?.let(::name))
+        val handle = engine.alive
+        journal.clear()
+
+        assertNull(controller.restartStealthOutbound(next = true, emptyList(), keepalive = 15))
+        assertNull(controller.restartStealthOutbound(next = false, emptyList(), keepalive = 15))
+        assertTrue(journal.toString(), journal.isEmpty())
+        assertEquals(A_XHTTP, controller.stealthCandidate()?.let(::name))
+
+        val renewed = plan(body = BODY.replace(UUID, RENEWED_UUID)).candidates
+        val next = controller.restartStealthOutbound(next = true, renewed, keepalive = 25)
+        assertEquals(A_RAW, next?.let(::name))
+        assertEquals(RENEWED_UUID, next?.settings?.uuid)
+        assertEquals(RENEWED_UUID, plain(engine.lastSwitch!!)["uuid"])
+        assertEquals(renewed.first(), controller.stealthCandidate())
+        // The connection's keepalive already: the peer is left as it is.
+        assertTrue(backend.keepalives.isEmpty())
+        // The renewed list is the session's now: NEXT moves on within it. A renewal that only changed
+        // the keepalive (the same candidates) still gives it to the peer, on the engine's local entry.
+        assertEquals(renewed[1], controller.restartStealthOutbound(next = true, renewed, keepalive = 15))
+        assertEquals(listOf(15), backend.keepalives.toList())
+        assertEquals(LOCAL_ENTRY, backend.endpoint)
+        // An IPv6 route since the connection: the IPv6 candidates join, from the first again.
+        val withIpv6 = plan(ipv6 = true, body = body(entries = listOf(
+            entry("ent_a", ipv6 = "2001:db8::24", transports = listOf(RAW, XHTTP))))).candidates
+        assertEquals(withIpv6.first(), controller.restartStealthOutbound(next = true, withIpv6, keepalive = 15))
+        assertEquals(withIpv6[1], controller.restartStealthOutbound(next = true, withIpv6, keepalive = 15))
+        assertEquals("2001:db8::24/vless-reality-raw", controller.stealthCandidate()?.let(::name))
+        // The keepalive in effect is 15 now: nothing more to apply.
+        assertEquals(listOf(15), backend.keepalives.toList())
+        assertEquals(handle, engine.alive)
+        assertEquals(1, engine.starts.get())
+    }
+
+    // A keepalive the peer refused: the restart throws (the bridge's next refresh decides again), the
+    // keepalive in effect unchanged, so the next restart applies it again. Automatique through the engine
+    // starts from the entries' own keepalive, as its move to the engine set it.
+    @Test fun aKeepaliveThePeerRefusedIsAppliedAgainByTheNextRestart() {
+        val refusals = java.util.concurrent.atomic.AtomicInteger(0)
+        val controller = controller(endpoints = { PeerEndpoints { _, endpoint, keepalive ->
+            if (keepalive == 10 && refusals.getAndIncrement() == 0) throw VpnNativeException("wireguard_configuration_invalid")
+            backend.moveTo(endpoint, keepalive)
+        } })
+        winsThrough(A_RAW)
+        assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan(body = body(keepalive = 15))))
+        assertEquals(listOf(15), backend.keepalives.toList())
+        val candidates = plan().candidates
+        assertEquals(A_RAW, controller.restartStealthOutbound(next = false, candidates, keepalive = 15)?.let(::name))
+        assertEquals(listOf(15), backend.keepalives.toList())
+
+        assertEquals("wireguard_configuration_invalid",
+            code { controller.restartStealthOutbound(next = false, candidates, keepalive = 10) })
+        assertEquals(listOf(15), backend.keepalives.toList())
+        assertEquals(A_RAW, controller.restartStealthOutbound(next = false, candidates, keepalive = 10)?.let(::name))
+        assertEquals(listOf(15, 10), backend.keepalives.toList())
+        assertEquals(LOCAL_ENTRY, backend.endpoint)
+        assertEquals(A_RAW, controller.restartStealthOutbound(next = false, candidates, keepalive = 10)?.let(::name))
+        assertEquals(listOf(15, 10), backend.keepalives.toList())
+        assertTrue(controller.isConnected())
+        assertTrue(controller.disconnect())
+    }
+
+    // Automatique whose entries are no longer usable during a recovery: the same tunnel goes back to its
+    // node with the direct keepalive, then the engine stops; nothing is left to return afterwards.
+    @Test fun automaticGoesBackToItsNodeInTheSameTunnelWithoutUsableEntries() {
+        val controller = controller()
+        winsThrough(A_XHTTP)
+        assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan(body = body(keepalive = 15))))
+        assertEquals(A_XHTTP, controller.stealthCandidate()?.let(::name))
+        journal.clear()
+
+        assertTrue(controller.returnStealthTunnelToNode(DESTINATION))
+        assertEquals(listOf("wg:endpoint $DESTINATION", "xray:stop"), journal.toList())
+        assertEquals(listOf(15, 25), backend.keepalives.toList())
+        assertNull(engine.alive)
+        assertNull(controller.stealthCandidate())
+        assertTrue(controller.isConnected())
+        assertEquals(1, backend.ups.get())
+        // Direct from here: no engine to leave, no outbound to replace.
+        assertFalse(controller.returnStealthTunnelToNode(DESTINATION))
+        assertNull(controller.restartStealthOutbound(next = false, plan().candidates, keepalive = 25))
+        assertEquals(listOf("wg:endpoint $DESTINATION", "xray:stop"), journal.toList())
+        assertTrue(controller.disconnect())
+        assertFalse(controller.returnStealthTunnelToNode(DESTINATION))
+    }
+
+    // A return whose call expires while the worker still completes it (an update stuck in JNI, which ignores
+    // the interrupt): the caller gets the expiry, yet the live tunnel ends up at its node without any stealth
+    // candidate, which the bridge checks at its next refresh; a later return finds nothing to do.
+    @Test fun anExpiredReturnToTheNodeStillCompletesAndLeavesNoStealthCandidate() {
+        val slow = AtomicBoolean(false)
+        val controller = controller(endpoints = { PeerEndpoints { _, endpoint, keepalive ->
+            if (slow.get()) {
+                val end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(FAST.stealthSwitchMillis + 500)
+                while (System.nanoTime() < end) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L)
+            }
+            backend.moveTo(endpoint, keepalive)
+        } })
+        winsThrough(A_RAW)
+        assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan()))
+        assertEquals(A_RAW, controller.stealthCandidate()?.let(::name))
+        slow.set(true)
+        val outcome = runCatching { controller.returnStealthTunnelToNode(DESTINATION) }
+        assertTrue(outcome.toString(), outcome.exceptionOrNull() is java.util.concurrent.TimeoutException)
+        assertTrue(fixture.eventually { controller.stealthCandidate() == null && engine.alive == null })
+        assertEquals(DESTINATION, backend.endpoint)
+        assertTrue(controller.isConnected())
+        assertFalse(controller.returnStealthTunnelToNode(DESTINATION))
+        assertTrue(controller.disconnect())
     }
 
     @Test fun listenPortsAreDrawnInTheDynamicRangeUntilOneIsFree() {
@@ -459,6 +646,10 @@ class WireGuardStealthControllerTest {
     }
 
     private fun name(candidate: StealthCandidate) = "${candidate.address}/${candidate.transport.wireValue}"
+
+    /** "entry/raw|xhttp/4|6", the entry's id without its "ent_" prefix. */
+    private fun shortName(candidate: StealthCandidate) = "${candidate.entryId.removePrefix("ent_")}/" +
+        "${candidate.transport.wireValue.removePrefix("vless-reality-")}/${if (candidate.family.wireValue == "ipv4") 4 else 6}"
 
     private fun server(name: String): Map<*, *> = plain(when (name) {
         A_RAW, A_XHTTP, B_RAW -> plan().candidates.first { name(it) == name }.serverConfig()
@@ -476,6 +667,8 @@ class WireGuardStealthControllerTest {
         @Volatile var delivered: (server: String?) -> Long = { 0L }
         val configs = CopyOnWriteArrayList<String>()
         val servers = CopyOnWriteArrayList<String>()
+        /** The SERVER object of the last switch. */
+        @Volatile var lastSwitch: String? = null
         val starts = AtomicInteger()
         private val handles = AtomicInteger(1)
         private val started = AtomicInteger()
@@ -502,6 +695,7 @@ class WireGuardStealthControllerTest {
             val name = name(plain(server))
             journal += "xray:switch $name"
             if (handle != alive) return StealthEngine.UNKNOWN_HANDLE
+            lastSwitch = server
             servers += name
             this.server = name
             return 0
@@ -544,8 +738,12 @@ class WireGuardStealthControllerTest {
         val configurations = CopyOnWriteArrayList<Config>()
         val ups = AtomicInteger()
 
-        fun moveTo(endpoint: String) {
+        /** The keepalive each move of the peer set, in order. */
+        val keepalives = CopyOnWriteArrayList<Int>()
+
+        fun moveTo(endpoint: String, keepalive: Int) {
             journal += "wg:endpoint $endpoint"
+            keepalives += keepalive
             this.endpoint = endpoint
         }
 
@@ -597,6 +795,7 @@ class WireGuardStealthControllerTest {
         const val A_XHTTP = "203.0.113.24/vless-reality-xhttp"
         const val B_RAW = "203.0.113.25/vless-reality-raw"
         const val UUID = "3f9a1c2e-5b7d-4e8f-9a0b-1c2d3e4f5a6b"
+        const val RENEWED_UUID = "7c1d2e3f-4a5b-4c6d-8e9f-0a1b2c3d4e5f"
         val KEY: String = Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32) { (it * 7 + 3).toByte() })
         val RAW = mapOf("type" to "vless-reality-raw", "uuid" to UUID, "server_name" to "www.exemple-voisin.test",
             "public_key" to KEY, "short_id" to "0123456789abcdef", "fingerprint" to "chrome")

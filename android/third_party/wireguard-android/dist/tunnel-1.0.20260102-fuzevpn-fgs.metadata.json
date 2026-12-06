@@ -1,13 +1,13 @@
 {
   "schema": "https://fuzevpn.com/schemas/wireguard-patched-aar-v1.json",
   "artifact": "tunnel-1.0.20260102-fuzevpn-fgs.aar",
-  "sha256": "113906da8673ba573e012f408bc085e29036685099b0f59209908b419db242ca",
+  "sha256": "0d85a2025d94154cab9669650c78239a7c3d19298f48eb210f025ea86614b9ac",
   "upstreamAarSha256": "2b9c16db026496123e4db695d26d03d1958a201096c7c4c89b21077dc70f3119",
   "sourceCommit": "09b75c2bd37f749e2a8c85876394854113c74be7",
   "patchSha256": "777a8563e37ca11c4bf084820c3fd69e12280c5dd48af99274cf407dcfacd92c",
   "protectedStartPatchSha256": "e6861dba0b06e569b65119029c7d817adc98b4120e36d75c95af7ff4999e1ded",
   "nativeRuntimePatchSha256": "e95ea9af4db4be0b50dab879b143e87d56262cfbefe8cd0bbc8e9c68ed3ae21f",
-  "stealthEnginePatchSha256": "e4e50147ffd32ef613af451c046e311bc1cd2cb0cf994b419f7a42a7a5e1f2ba",
+  "stealthEnginePatchSha256": "79e60069aacffab2ff1418eb34477a04fedc09a2b1ec441a3b5b063b6f1449e4",
   "xrayCore": {
     "module": "github.com/xtls/xray-core",
     "version": "v1.260327.1-0.20261109052709-676eaf66f8f0",
@@ -30,7 +30,7 @@
   "nativeLibraries": "libwg-go rebuilt from pinned source with protected-start JNI and the Xray-core stealth engine; other libraries unchanged from official AAR.",
   "nativeBuild": {
     "schema": "https://fuzevpn.com/schemas/wireguard-native-build-v1.json",
-    "builtAtUtc": "2026-12-05T09:46:41.1870667Z",
+    "builtAtUtc": "2026-12-06T17:08:55.5538623Z",
     "go": "go version go1.27.4 windows/amd64",
     "goArchive": {
       "url": "https://dl.google.com/go/go1.27.4.windows-amd64.zip",
@@ -86,7 +86,7 @@
       "api-android.go": "53427a92d20e46e430fd7cfc855c4ac857c3e54a1dff8344f930665e4fa2876c",
       "jni.c": "4d0a9eace0a1ea7af435f7446ec563a99085287aa3d849664e6214afed035c5f",
       "xray-android.go": "b37f7685e289bc21a7ec510a1c0a02087d1dae23b33972e2f344ec65802b7659",
-      "stealth/config.go": "779702cbb53cd2a2191c5182e6f3cf244b28a79eceb06be4c5d39b6302ee34b1",
+      "stealth/config.go": "4ae9cc397b7183cc81e41d08a98d9fcc09ed3c55795fc05d53407cd3ab74e273",
       "stealth/stealth.go": "00f820b54a27697c71366d5208bf1acdbef9483fb8852d3a5c8362d6d7bc49b0",
       "go.mod": "4f8ea47040c42ebca8b9028490dd01f73efe1d758af19cbe9bc9a1320d4f58e5",
       "go.sum": "0bd9a92c671762d45111b223a72baff07ddffa79e548cb9ebbee5724a5b8d35b",
@@ -100,25 +100,25 @@
       {
         "name": "arm64-v8a",
         "file": "arm64-v8a/libwg-go.so",
-        "sha256": "c949b7e54788121b5f0e5dc421635136e484d2a9118e63cfede6e9ce934e0bc6",
+        "sha256": "c7adce842208b530b4e0bd67a7ad031c7033967760563df9cec75dc4370b5889",
         "log": "logs/arm64-v8a.log"
       },
       {
         "name": "armeabi-v7a",
         "file": "armeabi-v7a/libwg-go.so",
-        "sha256": "578a0b344ceba9f1facac3d2f88568a80a1ea3024902c2ae0a0abc6dbadd3c04",
+        "sha256": "a88dc93dfdca632717ebe80fa5f34bd63376f0df5e664058c0ce33e52635016e",
         "log": "logs/armeabi-v7a.log"
       },
       {
         "name": "x86_64",
         "file": "x86_64/libwg-go.so",
-        "sha256": "3cf23d3023da1aa00f52791ff0c37a06a0bf569c31c6ead05c3702a450c68fb4",
+        "sha256": "8448ee759e689109faeda6c2462f82a43a271a96348116cbfde265873418fdc1",
         "log": "logs/x86_64.log"
       },
       {
         "name": "x86",
         "file": "x86/libwg-go.so",
-        "sha256": "c0ad1f0d8c69ef3a16b24bb087960f301842690d83aa0cb83f57eb95389fb099",
+        "sha256": "88db5fa2252f989fb12cab9a4baac6aee528ef9e5fde35391a167682e4ff6af6",
         "log": "logs/x86.log"
       }
     ]

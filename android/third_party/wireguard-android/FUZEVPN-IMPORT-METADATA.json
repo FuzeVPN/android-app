@@ -40,7 +40,7 @@
   },
   "stealthEnginePatch": {
     "path": "patches/fuzevpn/0004-stealth-engine-xray-core.patch",
-    "sha256": "e4e50147ffd32ef613af451c046e311bc1cd2cb0cf994b419f7a42a7a5e1f2ba",
+    "sha256": "79e60069aacffab2ff1418eb34477a04fedc09a2b1ec441a3b5b063b6f1449e4",
     "purpose": "Link the Xray-core stealth engine into libwg-go with its JNI glue, and move the running peer to another endpoint without restarting the tunnel."
   },
   "stealthEngine": {

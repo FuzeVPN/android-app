@@ -330,6 +330,31 @@ public final class GoBackend implements Backend {
      *                   peer, or wireguard-go refuses the change.
      */
     public synchronized void updatePeerEndpoint(final Tunnel tunnel, final String endpoint) throws Exception {
+        updateRunningPeer(tunnel, endpoint, null);
+    }
+
+    /**
+     * Same as {@link #updatePeerEndpoint(Tunnel, String)}, and sets the persistent
+     * keepalive interval of that peer in the same UAPI operation (update_only):
+     * neither the private key nor the listen port is sent, so the protected sockets
+     * stay bound. The configuration object of the running tunnel is not changed.
+     *
+     * @param tunnel              The running tunnel.
+     * @param endpoint            The new endpoint, e.g. {@code 127.0.0.1:51001}.
+     * @param persistentKeepalive The interval in seconds, 0 to disable it (0 to 65535).
+     * @throws IllegalArgumentException If the interval is outside 0 to 65535.
+     * @throws Exception                If the tunnel is not the running one, has not
+     *                                  exactly one peer, or wireguard-go refuses the change.
+     */
+    public synchronized void updatePeerEndpoint(final Tunnel tunnel, final String endpoint,
+                                                final int persistentKeepalive) throws Exception {
+        if (persistentKeepalive < 0 || persistentKeepalive > 65535)
+            throw new IllegalArgumentException("Persistent keepalive out of range: " + persistentKeepalive);
+        updateRunningPeer(tunnel, endpoint, persistentKeepalive);
+    }
+
+    private void updateRunningPeer(final Tunnel tunnel, final String endpoint,
+                                   @Nullable final Integer persistentKeepalive) throws Exception {
         final Config config = currentConfig;
         if (tunnel != currentTunnel || currentTunnelHandle == -1 || config == null)
             throw new IllegalStateException("Tunnel " + tunnel.getName() + " is not running");
@@ -337,9 +362,11 @@ public final class GoBackend implements Backend {
             throw new IllegalStateException("Updating an endpoint requires exactly one peer");
         final InetEndpoint parsed = InetEndpoint.parse(endpoint);
         InetAddresses.parse(parsed.getHost());
-        final String settings = "public_key=" + config.getPeers().get(0).getPublicKey().toHex() + '\n' +
+        String settings = "public_key=" + config.getPeers().get(0).getPublicKey().toHex() + '\n' +
                 "update_only=true\n" +
                 "endpoint=" + parsed + '\n';
+        if (persistentKeepalive != null)
+            settings += "persistent_keepalive_interval=" + persistentKeepalive + '\n';
         final int ret = wgSetConfig(currentTunnelHandle, settings);
         if (ret < 0)
             throw new BackendException(Reason.GO_ACTIVATION_ERROR_CODE, ret);

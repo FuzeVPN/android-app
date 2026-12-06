@@ -333,7 +333,7 @@ HOST_BOUNDARY_FILES = {
 # on 6/12/2026 with the stealth mode): a run with fewer has lost
 # tests. A receipt with more is counted; tools/tests pins each floor to the @Test
 # count of its sources.
-HOST_JUNIT_MINIMUMS = {"turnstile-bridge": 44, "command-epochs": 28, "bridge-host": 374}
+HOST_JUNIT_MINIMUMS = {"turnstile-bridge": 44, "command-epochs": 28, "bridge-host": 379}
 TURNSTILE_JAVASCRIPT_MINIMUM = 20
 # Cases the complete local validation of 1.0.0+80000 executed in its Flutter, Gradle
 # JVM and Python suites: a run with fewer has lost tests or ran a subset. tools/tests

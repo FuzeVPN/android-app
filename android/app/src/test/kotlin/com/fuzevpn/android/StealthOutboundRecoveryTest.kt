@@ -76,6 +76,22 @@ class StealthOutboundRecoveryTest {
         assertEquals(Action.NEXT, at(135_000, State.RECOVERING, outage = 1))
     }
 
+    // No usable candidate (entries past valid_until): the RESTART entering RECOVERING keeps the outbound
+    // in place, so a NEXT must still come after a window without proof, for the bridge to end the tunnel
+    // there; a tunnel proven again in between gets none.
+    @Test fun withoutAnyCandidateANextStillFollowsAWindowWithoutProof() {
+        recovery.start(0)
+        assertEquals(Action.NONE, at(0, State.CONNECTED, candidates = 0))
+        assertEquals(Action.RESTART, at(1_000, State.RECOVERING, candidates = 0))
+        assertEquals(Action.NONE, at(20_999, State.RECOVERING, candidates = 0))
+        assertEquals(Action.NEXT, at(21_000, State.RECOVERING, candidates = 0))
+        assertEquals(Action.RESTART, at(30_000, State.RECOVERING, outage = 1, candidates = 0))
+        assertEquals(Action.NONE, at(40_000, State.CONNECTED, outage = 1, candidates = 0))
+        for (time in 41_000L..600_000L step 1_000L) {
+            assertEquals(Action.NONE, at(time, State.CONNECTED, outage = 1, candidates = 0))
+        }
+    }
+
     @Test fun stoppedItDecidesNothing() {
         recovery.start(0)
         recovery.stop()

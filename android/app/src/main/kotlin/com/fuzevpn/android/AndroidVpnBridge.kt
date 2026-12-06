@@ -26,6 +26,7 @@ import com.fuzevpn.android.openvpn.OpenVpnRequestGate
 import com.fuzevpn.android.openvpn.OpenVpnRevocationState
 import com.fuzevpn.android.openvpn.OpenVpnStartResult
 import com.fuzevpn.android.openvpn.RevokedOpenVpnIdentity
+import com.fuzevpn.android.stealth.StealthCandidate
 import com.fuzevpn.android.stealth.StealthEntries
 import io.flutter.plugin.common.BinaryMessenger
 import io.flutter.plugin.common.EventChannel
@@ -167,7 +168,10 @@ internal class AndroidVpnBridge private constructor(
     // outbound follows the recovery (refreshStealthOutboundLocked), under the tunnel mutex like it.
     @Volatile private var wireGuardStealth = false
     private val stealthOutbound = StealthOutboundRecovery(android.os.SystemClock::elapsedRealtime)
+    // Under the tunnel mutex: how many candidates the stored entries offered at the last reading, and
+    // the request of the tunnel through the stealth engine, whose entries each restart reads again.
     private var stealthCandidateCount = 0
+    @Volatile private var stealthRequest: WireGuardRequest? = null
     private val systemStartLock = Any()
     @Volatile private var systemStartJob: Job? = null
     @Volatile private var resumeState = ResumeState.UNAVAILABLE
@@ -467,11 +471,12 @@ internal class AndroidVpnBridge private constructor(
         if (physical.generation == after.generation) {
             wireGuardRecovery.observe(wireGuardRecoveryInstance, after.generation, statistics)
         }
-        if (wireGuardStealth) refreshStealthOutboundLocked(after)
+        // A tunnel of Automatique back on its node is published again: its state no longer says Stealth.
+        val leftEngine = wireGuardStealth && (refreshStealthOutboundLocked(after) || stealthAlreadyLeftLocked())
         val status = if (wireGuardRecovery.state == WireGuardRecoveryPolicy.State.CONNECTED)
             VpnStatus.CONNECTED else VpnStatus.CONNECTING
         val code = wireGuardRecovery.state.messageCode
-        if (currentState.status != status || currentState.messageCode != code) {
+        if (leftEngine || currentState.status != status || currentState.messageCode != code) {
             synchronized(sessionLifecycle) {
                 if (wireGuardRecoveryIsCurrent()) {
                     emitState(status, VpnProtocol.WIREGUARD, code)
@@ -533,22 +538,106 @@ internal class AndroidVpnBridge private constructor(
      * engine (furtif contract §2.4): its outbound restarts from the first candidate (the node's
      * entry, even when the relay carried the tunnel) on entering RECOVERING or at a new physical
      * outage, never twice within a few seconds; in RECOVERING without proof, the next candidate in
-     * the plan's order, back to the first after the last. The tunnel and its kill switch stay.
+     * the contract's order, back to the first after the last (a NEXT comes every window without proof
+     * even when no candidate is usable). The tunnel and its kill switch stay. True when the tunnel
+     * left the engine for its node (restartStealthOutboundLocked).
      */
-    private fun refreshStealthOutboundLocked(physical: PhysicalNetworkSnapshot) {
+    private fun refreshStealthOutboundLocked(physical: PhysicalNetworkSnapshot): Boolean =
         when (stealthOutbound.next(wireGuardRecovery.state, physical.outageGeneration, stealthCandidateCount)) {
-            StealthOutboundRecovery.Action.NONE -> Unit
-            StealthOutboundRecovery.Action.RESTART -> restartStealthOutbound(next = false)
-            StealthOutboundRecovery.Action.NEXT -> restartStealthOutbound(next = true)
+            StealthOutboundRecovery.Action.NONE -> false
+            StealthOutboundRecovery.Action.RESTART -> restartStealthOutboundLocked(next = false)
+            StealthOutboundRecovery.Action.NEXT -> restartStealthOutboundLocked(next = true)
         }
+
+    /**
+     * Each restart reads the stored entries again (stealth-api.md, « Ce que l'application garde en
+     * cache »): a renewal imported through the tunnel since it connected is tried from its first
+     * candidate, and an entry past its valid_until is never tried. Entries that cannot be read now
+     * change nothing: the next restart reads them again. The entries' persistent keepalive goes with
+     * their candidates: the peer takes it once the engine took one of them. Without any entry usable
+     * now (none stored, past valid_until, or for another device, location or node), the engine is not
+     * called and the outbound in place stays: a RESTART (entering RECOVERING, a new outage) never
+     * ends the tunnel, since that outbound may well reconnect on the new network. Only a NEXT, a
+     * window in RECOVERING without proof, ends it as a connection without entries would: Automatique
+     * goes back to its node, which the recovery then follows as a direct tunnel (true); Stealth ends
+     * with stealth_entries_unavailable, as a system start without entries does, since only the app can
+     * import new ones and its imports go through this tunnel, which carries nothing while it recovers.
+     */
+    private fun restartStealthOutboundLocked(next: Boolean): Boolean {
+        val request = stealthRequest ?: return false
+        val usable = usableStealthEntries(request) ?: return false
+        stealthCandidateCount = usable.candidates.size
+        if (usable.candidates.isNotEmpty()) {
+            try {
+                wireGuard.restartStealthOutbound(next, usable.candidates, usable.keepalive)
+            } catch (_: Exception) {
+                // A busy or uncertain engine worker, or a keepalive not applied: the next refresh decides again.
+            }
+            return false
+        }
+        // A RESTART, or a tunnel proven again, keeps the outbound it has: it ends, or goes back to its
+        // node, only at a NEXT, once it recovered a whole window without proof.
+        if (!next || wireGuardRecovery.state != WireGuardRecoveryPolicy.State.RECOVERING) return false
+        if (request.transport == WireGuardTransport.AUTO) {
+            val returned = try {
+                wireGuard.returnStealthTunnelToNode(request.endpoint)
+            } catch (_: Exception) {
+                // The engine still carries the tunnel: the next restart decides again.
+                false
+            }
+            if (!returned) return false
+            wireGuardStealth = false
+            stealthRequest = null
+            stealthCandidateCount = 0
+            stealthOutbound.stop()
+            return true
+        }
+        val instance = tunnelInstanceEpoch.get()
+        dispatchAsync { ticket ->
+            tunnelEndedUnexpectedly(VpnProtocol.WIREGUARD, STEALTH_ENTRIES_UNAVAILABLE, ticket) {
+                // Still this tunnel through the engine, still recovering, still without any usable entry.
+                tunnelInstanceEpoch.get() == instance && wireGuardStealth &&
+                    wireGuardRecovery.state == WireGuardRecoveryPolicy.State.RECOVERING &&
+                    stealthRequest?.let(::usableStealthEntries)?.candidates?.isEmpty() == true
+            }
+        }
+        return false
     }
 
-    private fun restartStealthOutbound(next: Boolean) {
-        try {
-            wireGuard.restartStealthOutbound(next)
-        } catch (_: Exception) {
-            // A busy or uncertain engine worker: the next refresh decides again.
-        }
+    /**
+     * Automatique, called under the tunnel mutex at each recovery refresh of a tunnel the bridge
+     * still names Stealth: a return to its node whose call expired while the engine worker still
+     * completed it (returnStealthTunnelToNode) leaves the live tunnel without any stealth candidate.
+     * The bridge then follows it as a direct tunnel, as after a return it saw (true). Stealth is left
+     * to its own end, and a tunnel no longer up to its own down report.
+     */
+    private fun stealthAlreadyLeftLocked(): Boolean {
+        val request = stealthRequest ?: return false
+        if (request.transport != WireGuardTransport.AUTO || wireGuard.stealthCandidate() != null ||
+            !wireGuard.isConnected()) return false
+        wireGuardStealth = false
+        stealthRequest = null
+        stealthCandidateCount = 0
+        stealthOutbound.stop()
+        return true
+    }
+
+    /** What a restart of the stealth outbound can try now; [keepalive] means nothing without [candidates]. */
+    private class UsableStealthEntries(val candidates: List<StealthCandidate>, val keepalive: Int)
+
+    /**
+     * The candidates of the account's stored entries usable now for [request]'s device, location
+     * and endpoint, in the contract's order (entries, transports, then families with the physical
+     * network's current IPv6 route), and those entries' persistent keepalive. No candidate when there
+     * are none usable; null when they cannot be read now. Never throws.
+     */
+    private fun usableStealthEntries(request: WireGuardRequest): UsableStealthEntries? = try {
+        storedStealthEntries(request.accountId)
+            ?.takeIf { it.usableFor(request.deviceId, request.locationId, request.endpoint, Instant.now()) }
+            ?.let { UsableStealthEntries(it.candidates(physicalIpv6Route()), it.persistentKeepalive) }
+            ?: UsableStealthEntries(emptyList(), 0)
+    } catch (_: Exception) {
+        null
     }
 
     private fun checkRequest(epoch: Long) {
@@ -2494,6 +2583,7 @@ internal class AndroidVpnBridge private constructor(
                 val candidate = wireGuard.stealthCandidate()
                 wireGuardStealth = candidate != null
                 stealthCandidateCount = stealthPlan?.candidates?.size ?: 0
+                stealthRequest = request.takeIf { candidate != null }
                 connectedAtMillis = System.currentTimeMillis()
                 emitState(VpnStatus.CONNECTED, VpnProtocol.WIREGUARD, null)
                 // « Stealth » as the state's transport says it, never the preference.
@@ -3564,13 +3654,20 @@ internal class AndroidVpnBridge private constructor(
         // starting another tunnel. Only a different account is rejected here.
     }
 
+    /**
+     * Ends [protocol]'s tunnel, which stopped without the user, with ERROR [cause]. [stillEnded], when
+     * given, is read under the tunnel mutex once the session and the protocol are checked: false
+     * leaves the tunnel as it is.
+     */
     private suspend fun tunnelEndedUnexpectedly(
         protocol: VpnProtocol,
         cause: String = "tunnel_disconnected",
         ticket: Long,
+        stillEnded: (() -> Boolean)? = null,
     ) = withTunnelOperation {
         if (!sessionLifecycle.isCurrent(ticket)) return@withTunnelOperation
         if (activeProtocol != protocol) return@withTunnelOperation
+        if (stillEnded?.invoke() == false) return@withTunnelOperation
         vpnNoLongerEstablished()
         if (stopMadeInSettings()) {
             endStopMadeInSettings(protocol, cause)
@@ -4144,6 +4241,7 @@ internal class AndroidVpnBridge private constructor(
         activeLocationName = locationName
         connectedAtMillis = null
         wireGuardStealth = false
+        stealthRequest = null
     }
 
     /**
@@ -4167,6 +4265,7 @@ internal class AndroidVpnBridge private constructor(
     private fun clearActiveMetadata() {
         stopWireGuardRecoveryLocked()
         wireGuardStealth = false
+        stealthRequest = null
         tunnelExclusions = null
         provenConnectionProfile = null
         activeAccountId = null

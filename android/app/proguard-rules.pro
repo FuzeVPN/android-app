@@ -44,8 +44,10 @@
     public static boolean startHost(android.content.Context);
     public static void stopHost();
     public static void setForegroundNotificationFactory(com.wireguard.android.backend.GoBackend$ForegroundNotificationFactory);
-    # Patched AAR only: WireGuardController moves the peer to the stealth engine through it.
+    # Patched AAR only: WireGuardController moves the peer to the stealth engine through it,
+    # with the keepalive of the path when the AAR has that variant.
     public void updatePeerEndpoint(com.wireguard.android.backend.Tunnel, java.lang.String);
+    public void updatePeerEndpoint(com.wireguard.android.backend.Tunnel, java.lang.String, int);
 }
 
 # The stealth engine (Xray-core in libwg-go) exports

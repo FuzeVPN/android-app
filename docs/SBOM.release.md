@@ -105,7 +105,7 @@ régénéré avec le générateur courant.
 ## Go : outil de compilation et runtime statique
 
 L'AAR courant porte le SHA-256
-`113906da8673ba573e012f408bc085e29036685099b0f59209908b419db242ca` (avec le
+`0d85a2025d94154cab9669650c78239a7c3d19298f48eb210f025ea86614b9ac` (avec le
 moteur du mode furtif, Xray-core ; assemblé à partir de l'AAR officiel, voir NATIVE_DEPENDENCIES.md).
 Le générateur vérifie son empreinte, celles des ABI et des entrées de sources Go
 énumérées par sa provenance. Les informations de chaque `libwg-go.so` sont

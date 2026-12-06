@@ -64,6 +64,7 @@ class VpnAppController extends ChangeNotifier {
     required AppPreferenceStore preferences,
     required VpnTunnelGateway tunnel,
     Future<void> Function(Duration)? migrationDelay,
+    Future<void> Function(Duration)? stealthDelay,
     int migrationMaxPollAttempts = 45,
     DiagnosticService? diagnostics,
     PlayBillingGateway? billingGateway,
@@ -77,6 +78,7 @@ class VpnAppController extends ChangeNotifier {
     preferences,
     tunnel,
     migrationDelay ?? ((Duration duration) => Future<void>.delayed(duration)),
+    stealthDelay ?? ((Duration duration) => Future<void>.delayed(duration)),
     migrationMaxPollAttempts,
     diagnostics,
     billingGateway,
@@ -92,6 +94,7 @@ class VpnAppController extends ChangeNotifier {
     this._preferences,
     this._tunnel,
     this._migrationDelay,
+    this._stealthDelay,
     this._migrationMaxPollAttempts,
     this._diagnostics,
     PlayBillingGateway? billingGateway,
@@ -177,6 +180,9 @@ class VpnAppController extends ChangeNotifier {
   final AppPreferenceStore _preferences;
   final VpnTunnelGateway _tunnel;
   final Future<void> Function(Duration) _migrationDelay;
+
+  /// Bounds what a connection waits for the stealth mode (tests replace it).
+  final Future<void> Function(Duration) _stealthDelay;
   final int _migrationMaxPollAttempts;
   final DiagnosticService? _diagnostics;
   ConnectionTimingObserver Function()? _timingObserver;
@@ -1530,12 +1536,16 @@ class VpnAppController extends ChangeNotifier {
     final int generation = _locationsRefreshGeneration;
     unawaited(
       reload.then<void>((_) {
+        // The notice may have been dismissed, or cleared by an attempt,
+        // while the reload ran.
+        final AppNotice? shown = notice;
         if (staleNotice != null &&
+            shown != null &&
             !_disposed &&
             _catalogueLoaded &&
             generation == _locationsRefreshGeneration &&
-            (identical(notice, staleNotice) ||
-                identical(_refinedNotices[notice!], staleNotice))) {
+            (identical(shown, staleNotice) ||
+                identical(_refinedNotices[shown], staleNotice))) {
           notice = null;
           notifyListeners();
         }

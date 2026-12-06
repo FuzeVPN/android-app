@@ -103,3 +103,57 @@ func TestStrictDecoding(t *testing.T) {
 		}
 	}
 }
+
+// max_parallel_connections is the entry's policy: it sets XMUX MaxConnections
+// of an XHTTP transport (1 to 3, infra/conf's 3 when absent).
+func TestMaxParallelConnectionsCapsXMUX(t *testing.T) {
+	xhttp := serverJSONText("198.51.100.24", 443, TransportXHTTP, "0123", `,"path":"/p","mode":"auto"`)
+	raw := serverJSONText("198.51.100.24", 443, TransportRaw, "0123", "")
+	withPolicy := func(server, value string) string {
+		return strings.Replace(server, `"fingerprint"`, `"max_parallel_connections":`+value+`,"fingerprint"`, 1)
+	}
+	for _, c := range []struct {
+		server string
+		want   int32
+	}{
+		{xhttp, 3},
+		{withPolicy(xhttp, "null"), 3},
+		{withPolicy(xhttp, "1"), 1},
+		{withPolicy(xhttp, "2"), 2},
+		{withPolicy(xhttp, "3"), 3},
+	} {
+		config, err := DecodeStart([]byte(startJSONText(c.server)))
+		if err != nil {
+			t.Errorf("refused %s: %v", c.server, err)
+			continue
+		}
+		switched, err := DecodeServer([]byte(c.server))
+		if err != nil {
+			t.Errorf("switch refused %s: %v", c.server, err)
+			continue
+		}
+		for _, server := range []*Server{config.Server, switched} {
+			got := splitHTTPConfig(server).Xmux.MaxConnections
+			if got.From != c.want || got.To != c.want {
+				t.Errorf("%s: XMUX MaxConnections %d-%d, want %d", c.server, got.From, got.To, c.want)
+			}
+		}
+	}
+	if _, err := DecodeStart([]byte(startJSONText(withPolicy(raw, "1")))); err != nil {
+		t.Errorf("raw refused the policy: %v", err)
+	}
+	for _, value := range []string{"0", "4", "-1", "16", "2.5", "3.0", "1e0", `"3"`, "true", "[]", "{}"} {
+		for _, server := range []string{withPolicy(xhttp, value), withPolicy(raw, value)} {
+			if _, err := DecodeStart([]byte(startJSONText(server))); err == nil {
+				t.Errorf("accepted %s", server)
+			}
+			if _, err := DecodeServer([]byte(server)); err == nil {
+				t.Errorf("switch accepted %s", server)
+			}
+		}
+	}
+	duplicate := strings.Replace(withPolicy(xhttp, "1"), `"fingerprint"`, `"max_parallel_connections":3,"fingerprint"`, 1)
+	if _, err := DecodeServer([]byte(duplicate)); err == nil {
+		t.Errorf("switch accepted %s", duplicate)
+	}
+}

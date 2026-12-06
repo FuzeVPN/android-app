@@ -75,6 +75,17 @@ internal object HarnessControl {
     @Volatile var wireGuardStealthWinner = 0
     /** Outbound changes asked of the engine by the recovery: "restart" (from the first candidate) or "next". */
     val stealthRestarts: MutableList<String> = Collections.synchronizedList(mutableListOf())
+    /** The candidates the bridge handed with each of those changes, as it read them again from the stored entries. */
+    val stealthRestartCandidates: MutableList<List<com.fuzevpn.android.stealth.StealthCandidate>> =
+        Collections.synchronizedList(mutableListOf())
+    /** The persistent keepalive of the entries the bridge handed with each of those changes. */
+    val stealthRestartKeepalives: MutableList<Int> = Collections.synchronizedList(mutableListOf())
+    /** The node endpoints a tunnel of Automatique went back to, its entries no longer usable. */
+    val stealthReturnsToNode: MutableList<String> = Collections.synchronizedList(mutableListOf())
+    /** The next return to the node completes, but its call expires for the bridge, as a late engine worker. */
+    @Volatile var stealthReturnExpires = false
+    /** What each read of the engine's statistics returns: a recovery sees its tunnel proven again once they grow. */
+    @Volatile var wireGuardStatistics: () -> TunnelStatistics = { TunnelStatistics() }
     /** Holds the next engine stop, after the bridge published DISCONNECTING. */
     @Volatile var wireGuardStopGate: Gate? = null
     /** Holds the next read of the tile profile, as a slow Keystore decrypt would. */
@@ -228,7 +239,9 @@ internal object HarnessControl {
         wireGuardConnects = 0; wireGuardStops = 0; wireGuardUp = false
         wireGuardStopResult = true; errorNotificationFailure = null; connectedNotificationRefused = false
         wireGuardRequests.clear(); wireGuardStealthPlans.clear(); wireGuardAutoDirectWins = false
-        wireGuardStealthWinner = 0; stealthRestarts.clear()
+        wireGuardStealthWinner = 0; stealthRestarts.clear(); stealthRestartCandidates.clear()
+        stealthReturnsToNode.clear(); stealthRestartKeepalives.clear(); stealthReturnExpires = false
+        wireGuardStatistics = { TunnelStatistics() }
         wireGuardStopGate = null; tileProfileReadGate = null
         openVpnConnects = 0; openVpnReconnects = 0; openVpnStops = 0; openVpnNetworkLosses = 0
         openVpnStopResult = true; openVpnStopGate = null

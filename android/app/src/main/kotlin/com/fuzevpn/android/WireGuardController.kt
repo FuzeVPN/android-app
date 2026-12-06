@@ -8,6 +8,7 @@ import com.wireguard.config.Config
 import com.wireguard.crypto.Key
 import com.wireguard.crypto.KeyPair
 import com.fuzevpn.android.stealth.JniStealthEngine
+import com.fuzevpn.android.stealth.StealthAddressFamily
 import com.fuzevpn.android.stealth.StealthCandidate
 import com.fuzevpn.android.stealth.StealthEngine
 import java.io.ByteArrayInputStream
@@ -361,7 +362,8 @@ internal class WireGuardController(
                 stealthAttempted = false
                 return direct
             }
-            peerEndpoints.update(tunnel, session.localEndpoint)
+            // The entries' keepalive from here on, as a stealth tunnel starts with it.
+            peerEndpoints.update(tunnel, session.localEndpoint, attempt.plan.entries.persistentKeepalive)
             session.carriesTunnel = true
         }
         val session = stealthSession?.takeIf { it.tunnel === tunnel } ?: return null
@@ -374,7 +376,7 @@ internal class WireGuardController(
             val handshake = latestHandshake(tunnel, peerKey) ?: return null
             if (stealthEngine.downlinkPackets(session.handle) > 0L) return handshake
             if (!directInFlight) return null
-            peerEndpoints.update(tunnel, request.endpoint)
+            peerEndpoints.update(tunnel, request.endpoint, DIRECT_KEEPALIVE_SECONDS)
             stopStealth(tunnel)
             stealthAttempted = false
             return handshake
@@ -388,12 +390,12 @@ internal class WireGuardController(
             // engine then keeps the outbound it had, so [StealthSession.index] still names it.
             var next = session.index + 1
             while (true) {
-                if (next >= attempt.candidateCount) return null
+                if (next >= attempt.candidates.size) return null
                 // A late reply proves the candidate that carries the tunnel now.
                 proven()?.let { return it }
-                val code = stealthEngine.switch(session.handle, session.candidates[next].serverConfig())
+                val code = stealthEngine.switch(session.handle, attempt.candidates[next].serverConfig())
                 if (code == 0) {
-                    session.index = next
+                    session.moveTo(next)
                     directInFlight = false
                     break
                 }
@@ -420,14 +422,15 @@ internal class WireGuardController(
         if (!isCurrent()) throw VpnNativeException("session_operation_cancelled")
         stopStealth()
         stealthEngine.stopAll()
-        val candidates = attempt.plan.candidates
+        val candidates = attempt.candidates
         var index = 0
         var instanceRetried = false
         while (true) {
             val handle = stealthEngine.start(StealthEngine.startConfig(listenPort, destination, candidates[index]))
             when {
                 handle >= 0 -> {
-                    val session = StealthSession(tunnel, handle, candidates, index)
+                    val session = StealthSession(tunnel, handle, candidates, index,
+                        attempt.plan.entries.persistentKeepalive)
                     stealthSession = session
                     try {
                         val port = stealthEngine.localPort(handle)
@@ -444,7 +447,7 @@ internal class WireGuardController(
                     instanceRetried = true
                     stealthEngine.stopAll()
                 }
-                handle == StealthEngine.CONFIG_INVALID && index + 1 < attempt.candidateCount -> index++
+                handle == StealthEngine.CONFIG_INVALID && index + 1 < candidates.size -> index++
                 else -> throw VpnNativeException(StealthEngine.UNAVAILABLE)
             }
         }
@@ -494,28 +497,67 @@ internal class WireGuardController(
     /**
      * Replaces the connected tunnel's stealth outbound: the first candidate again (the node's
      * entry, whatever carried the tunnel: the relay stays the last resort; the same outbound
-     * restarted when it is the first already), or the [next] one in the plan's order, back to the
-     * first after the last. Never touches the tunnel; null when it does not go through the engine,
-     * or the engine refused. Bounded; it never owns the TUN.
+     * restarted when it is the first already), or the [next] one in the order, back to the first
+     * after the last. Never touches the tunnel; null when it does not go through the engine, or
+     * the engine refused. Bounded; it never owns the TUN.
+     *
+     * [candidates]: those the stored entries offer now, in the contract's order, as the bridge
+     * read them again for this action (a renewal imported since the connection, their end, the
+     * physical network's IPv6 route). A list other than the session's replaces it from its first
+     * candidate, once the engine took one of them; an empty one calls nothing.
+     *
+     * [keepalive]: the persistent keepalive of those entries (stealth-api.md: applied to the stealth
+     * profile). Once the engine took a candidate, the peer gets it when it differs from the one in
+     * effect, whether the candidates changed or not; a failed update throws, the keepalive in effect
+     * unchanged, so the next restart tries again.
      */
-    fun restartStealthOutbound(next: Boolean): StealthCandidate? = runBackend(timeouts.stealthSwitchMillis) {
+    fun restartStealthOutbound(next: Boolean, candidates: List<StealthCandidate>, keepalive: Int): StealthCandidate? {
+        if (candidates.isEmpty()) return null
+        return runBackend(timeouts.stealthSwitchMillis) {
+            val tunnel = activeTunnel
+            val session = stealthSession
+            if (tunnel == null || session == null || session.tunnel !== tunnel || !session.carriesTunnel ||
+                operationUncertain || provenConnection?.identity == null) return@runBackend null
+            // The session's index names a candidate of its own list only.
+            val renewed = candidates != session.candidates
+            val count = candidates.size
+            var index = if (next && !renewed) (session.index + 1) % count else 0
+            repeat(count) {
+                when (stealthEngine.switch(session.handle, candidates[index].serverConfig())) {
+                    0 -> {
+                        session.moveTo(index, candidates)
+                        if (keepalive != session.keepalive) {
+                            peerEndpoints.update(tunnel, session.localEndpoint, keepalive)
+                            session.keepalive = keepalive
+                        }
+                        return@runBackend session.candidate
+                    }
+                    StealthEngine.CONFIG_INVALID -> index = (index + 1) % count
+                    // The engine kept the outbound it had: the session still names it.
+                    else -> return@runBackend null
+                }
+            }
+            null
+        }
+    }
+
+    /**
+     * Automatique, once no stored entry is usable any more: the connected tunnel's peer goes back to
+     * [endpoint] (its node, with the direct keepalive), then the engine stops, as a connection of
+     * Automatique without entries is direct. The tunnel and its kill switch stay. True when the peer
+     * points at the node and the engine is stopped; false when the tunnel does not go through the
+     * engine. Bounded; it never owns the TUN. A failed update throws, the engine still in place. An
+     * expiry throws as well, though the worker may still complete the return: false afterwards, as
+     * for any tunnel already back at its node, and [stealthCandidate] null.
+     */
+    fun returnStealthTunnelToNode(endpoint: String): Boolean = runBackend(timeouts.stealthSwitchMillis) {
         val tunnel = activeTunnel
         val session = stealthSession
         if (tunnel == null || session == null || session.tunnel !== tunnel || !session.carriesTunnel ||
-            operationUncertain || provenConnection?.identity == null) return@runBackend null
-        val count = session.candidates.size
-        var index = if (next) (session.index + 1) % count else 0
-        repeat(count) {
-            when (stealthEngine.switch(session.handle, session.candidates[index].serverConfig())) {
-                0 -> {
-                    session.index = index
-                    return@runBackend session.candidate
-                }
-                StealthEngine.CONFIG_INVALID -> index = (index + 1) % count
-                else -> return@runBackend null
-            }
-        }
-        null
+            operationUncertain || provenConnection?.identity == null) return@runBackend false
+        peerEndpoints.update(tunnel, endpoint, DIRECT_KEEPALIVE_SECONDS)
+        stopStealth(tunnel)
+        true
     }
 
     /** Does not start a second tunnel when the existing backend cannot stop. */
@@ -861,35 +903,60 @@ internal class WireGuardController(
     /**
      * The bounds of one connection that may use the stealth engine (furtif contract §2.4): its
      * start, Automatique's direct window, then one window per candidate, at most
-     * [Timeouts.stealthConnectLimitMillis] in all. Candidates beyond that are left to the
-     * connected tunnel's recovery and to the next connection.
+     * [Timeouts.stealthConnectLimitMillis] in all. When the plan offers more candidates than that
+     * allows, [candidates] keeps each entry's first one ([stealthConnectCandidates]); those left
+     * out are tried by the connected tunnel's recovery only, every connection starting over from
+     * the first candidate.
      */
     private class StealthAttempt(val plan: StealthPlan, val directFirst: Boolean, timeouts: Timeouts) {
-        val candidateCount: Int
+        /** What this connection tries, in the contract's order. */
+        val candidates: List<StealthCandidate>
         val boundMillis: Long
         /** The windows end by then (from the worker's start of the call): the final stop keeps its share. */
         val handshakeBudgetMillis: Long
 
         init {
-            val (count, bound) = stealthBounds(timeouts, plan.candidates.size, directFirst)
-            candidateCount = count
+            val offered = plan.candidates
+            val (count, bound) = stealthBounds(timeouts, offered.size, directFirst)
+            candidates = stealthConnectCandidates(offered, count)
             boundMillis = bound
             handshakeBudgetMillis = boundMillis - timeouts.stealthStartMillis / 3
         }
     }
 
-    /** The engine's instance for [tunnel]; worker only, except the volatile reads of [stealthCandidate]. */
+    /**
+     * The engine's instance for [tunnel]; worker only, except the volatile reads of [stealthCandidate].
+     * Its candidates and the index of the one in place change together ([moveTo]): a reader on
+     * another thread never sees the index of one list with the other list.
+     */
     private class StealthSession(
         val tunnel: ManagedTunnel,
         val handle: Int,
-        val candidates: List<StealthCandidate>,
-        @Volatile var index: Int,
+        candidates: List<StealthCandidate>,
+        index: Int,
+        keepalive: Int,
     ) {
+        private class Route(val candidates: List<StealthCandidate>, val index: Int)
+
+        @Volatile private var route = Route(candidates, index)
         @Volatile var localPort = 0
+        /**
+         * The persistent keepalive of the entries the engine's outbound comes from: the one the peer
+         * has once it points at the engine's local entry. Worker only.
+         */
+        @Volatile var keepalive = keepalive
         /** The tunnel's peer points at the engine's local entry. */
         @Volatile var carriesTunnel = false
-        val candidate: StealthCandidate get() = candidates[index]
+        val candidates: List<StealthCandidate> get() = route.candidates
+        val index: Int get() = route.index
+        val candidate: StealthCandidate get() = route.let { it.candidates[it.index] }
         val localEndpoint: String get() = "127.0.0.1:$localPort"
+
+        /** The engine's outbound is now [candidates]' [index]-th one. Worker only. */
+        fun moveTo(index: Int, candidates: List<StealthCandidate> = route.candidates) {
+            require(index in candidates.indices)
+            route = Route(candidates, index)
+        }
     }
 
     companion object {
@@ -925,21 +992,61 @@ internal class WireGuardController(
             val count = minOf(candidates.toLong(), most).toInt()
             return count to minOf(timeouts.stealthStartMillis + direct + count * window, timeouts.stealthConnectLimitMillis)
         }
+
+        /**
+         * The [most] of [candidates] (in the contract's order) one connection tries, each entry's
+         * first candidate (its raw transport over IPv4) always among them. Over that number, the
+         * others leave from the end of the list: the IPv6 ones first, then the other transports
+         * (XHTTP over IPv4); only with more entries than windows does an entry go, the last ones
+         * first. The order of those kept is unchanged.
+         */
+        internal fun stealthConnectCandidates(candidates: List<StealthCandidate>, most: Int): List<StealthCandidate> {
+            // stealthBounds gives at least one window; a smaller value still keeps one candidate.
+            val limit = most.coerceAtLeast(1)
+            if (candidates.size <= limit) return candidates
+            val firsts = candidates.withIndex().distinctBy { it.value.entryId }.map { it.index }.toSet()
+            val kept = BooleanArray(candidates.size) { true }
+            var excess = candidates.size - limit
+            fun drop(which: (StealthCandidate) -> Boolean) {
+                for (index in candidates.indices.reversed()) {
+                    if (excess == 0) return
+                    if (kept[index] && index !in firsts && which(candidates[index])) {
+                        kept[index] = false
+                        excess--
+                    }
+                }
+            }
+            drop { it.family == StealthAddressFamily.IPV6 }
+            drop { true }
+            return candidates.filterIndexed { index, _ -> kept[index] }.take(limit)
+        }
     }
 }
 
-/** Points the running tunnel's only peer at [endpoint] without tearing the tunnel down. */
+/**
+ * Points the running tunnel's only peer at [endpoint] without tearing the tunnel down, with
+ * [keepalive] (1..65535 s) as its persistent keepalive from then on.
+ */
 internal fun interface PeerEndpoints {
-    fun update(tunnel: Tunnel, endpoint: String)
+    fun update(tunnel: Tunnel, endpoint: String, keepalive: Int)
 }
 
 /**
  * GoBackend.updatePeerEndpoint of the patched AAR (furtif contract §1.3), by reflection: the
  * official Maven AAR of debug builds has no such method, nor a stealth engine. Missing, or
- * failing, the stealth engine is unavailable for this tunnel.
+ * failing, the stealth engine is unavailable for this tunnel. The variant that also sets the
+ * keepalive is preferred; an AAR with the endpoint's only leaves the keepalive as it was.
  */
 internal class GoBackendPeerEndpoints(private val backend: Backend) : PeerEndpoints {
-    private val method: Method? by lazy {
+    private val withKeepalive: Method? by lazy {
+        try {
+            backend.javaClass.getMethod("updatePeerEndpoint", Tunnel::class.java, String::class.java,
+                Int::class.javaPrimitiveType)
+        } catch (_: NoSuchMethodException) {
+            null
+        }
+    }
+    private val endpointOnly: Method? by lazy {
         try {
             backend.javaClass.getMethod("updatePeerEndpoint", Tunnel::class.java, String::class.java)
         } catch (_: NoSuchMethodException) {
@@ -947,10 +1054,12 @@ internal class GoBackendPeerEndpoints(private val backend: Backend) : PeerEndpoi
         }
     }
 
-    override fun update(tunnel: Tunnel, endpoint: String) {
-        val update = method ?: throw VpnNativeException(StealthEngine.UNAVAILABLE)
+    override fun update(tunnel: Tunnel, endpoint: String, keepalive: Int) {
+        if (keepalive !in 1..65_535) throw VpnNativeException("wireguard_configuration_invalid")
+        val both = withKeepalive
+        val update = both ?: endpointOnly ?: throw VpnNativeException(StealthEngine.UNAVAILABLE)
         try {
-            update.invoke(backend, tunnel, endpoint)
+            if (both != null) update.invoke(backend, tunnel, endpoint, keepalive) else update.invoke(backend, tunnel, endpoint)
         } catch (error: InvocationTargetException) {
             throw VpnNativeException(StealthEngine.UNAVAILABLE, error.targetException)
         }

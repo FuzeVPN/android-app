@@ -44,7 +44,7 @@ Les patches s’appliquent dans cet ordre :
    handshake du 6 octobre 2026 celui de la longueur des paquets IPv6.
 4. `0004-stealth-engine-xray-core.patch` lie Xray-core (moteur du mode furtif)
    à `libwg-go`, avec sa glue JNI pour `com.fuzevpn.android.stealth.XrayNative`,
-   et ajoute `GoBackend.updatePeerEndpoint`.
+   et ajoute `GoBackend.updatePeerEndpoint` (avec et sans keepalive persistant).
 
 `GoBackend$VpnService` héberge successivement WireGuard et OpenVPN. Le contrôleur
 Android décide de sa libération après l’arrêt confirmé du moteur. Les événements
@@ -87,7 +87,8 @@ emballe en VLESS + REALITY (TCP brut ou XHTTP) jusqu’à l’endpoint réel du 
 - La configuration est celle qu’`infra/conf` construit pour le client du LAB
   (forme 1) : `reality.Config` complet (`SpiderX "/"`, dix `SpiderY`, `ShortId`
   sur 8 octets ; sans `SpiderY`, un refus REALITY ferait paniquer le processus),
-  `splithttp.Config` avec le XMUX par défaut (3 connexions au plus), sans `flow`
+  `splithttp.Config` avec le XMUX par défaut, limité à `max_parallel_connections`
+  de la politique remise par l’API (1 à 3, 3 en l’absence de la clé), sans `flow`
   ni Mux, l’UDP passant en XUDP. `stealth/infraconf_test.go` le vérifie par
   `proto.Equal` sur toute la configuration, hors application de journal.
 - Une seule instance par processus, créée par `core.NewWithContext` sur un
@@ -293,7 +294,7 @@ sources et bibliothèques ; `WireGuardAarPolicy.java` fixe indépendamment
 l’empreinte de l’AAR approuvé. Produire un nouvel AAR ne l’approuve pas.
 
 L'AAR actuellement approuvé porte le SHA-256
-`113906da8673ba573e012f408bc085e29036685099b0f59209908b419db242ca`
+`0d85a2025d94154cab9669650c78239a7c3d19298f48eb210f025ea86614b9ac`
 (Go 1.27.4, Xray-core 26.11.9). Son manifeste conserve le minimum SDK 24 de
 l'artefact officiel ; le minimum de l'application reste Android 26. Il a été
 assemblé le 6 décembre 2026 par `build_wireguard_patched_aar.ps1` à partir de

@@ -779,7 +779,7 @@ découvertes par les tests JVM Gradle ; leurs reçus restent séparés et
 obligatoires. L'agrégateur exige au moins les cas exécutés le 30 octobre 2026
 (`HOST_JUNIT_MINIMUMS` de `tools/validation_support.py`) : 44 tests JUnit et
 20 scénarios JavaScript pour `turnstile-bridge`, 28 tests pour
-`command-epochs` et 374 pour `bridge-host` (6 décembre 2026, mode furtif). Chaque plancher
+`command-epochs` et 379 pour `bridge-host` (6 décembre 2026, mode furtif et ses revues). Chaque plancher
 JUnit est égal au
 nombre de `@Test` des sources de sa suite (contrôlé par `tools/tests`) : un
 cas ajouté doit relever le plancher dans le même changement. Aucun de ces

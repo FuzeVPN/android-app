@@ -231,7 +231,7 @@ l’artefact. Le sous-module `wireguard-tools` possède ses propres notices ; la
 licence Apache du tunnel Java ne décrit pas à elle seule tous les fichiers natifs.
 
 L'AAR approuvé a pour SHA-256
-`113906da8673ba573e012f408bc085e29036685099b0f59209908b419db242ca`
+`0d85a2025d94154cab9669650c78239a7c3d19298f48eb210f025ea86614b9ac`
 (`WireGuardAarPolicy.APPROVED_SHA256` et `tunnel-1.0.20260102-fuzevpn-fgs.metadata.json`).
 Les quatre versions de `libwg-go.so` fixent leur socket UAPI local à
 `/data/data/com.fuzevpn/cache/wireguard`. Les autres bibliothèques natives
