@@ -1,0 +1,29 @@
+{
+  "schema": 1,
+  "purpose": "Larger UDP queues for the local tunnel inbound (LAB 2026-12-02): pipe limit 16 KiB -> 1 MiB, UDP hub capacity 256 -> 2048.",
+  "module": "github.com/xtls/xray-core",
+  "version": "v1.260327.1-0.20261109052709-676eaf66f8f0",
+  "commit": "676eaf66f8f05d4d558ee7a74b4736623d3feeb9",
+  "license": "MPL-2.0",
+  "patch": "xray-udp-queue.patch",
+  "patch_sha256": "a28c858c5fb4afdb6d9976d6f3f61625bae0f67629154941e25041dcc2017abf",
+  "files": [
+    {
+      "path": "app/proxyman/inbound/worker.go",
+      "original_sha256": "670e88f15842e56b9b6cfd681618d2c737c34c4f9debf850935fb52fb6e196e6",
+      "patched_sha256": "111c19dfda5e299a091f0c66380a5d84a250c2cee1849a5636ae1795f016ca44",
+      "substitutions": [
+        {
+          "before": "pipe.New(pipe.DiscardOverflow(), pipe.WithSizeLimit(16*1024))",
+          "after": "pipe.New(pipe.DiscardOverflow(), pipe.WithSizeLimit(1024*1024))",
+          "count": 1
+        },
+        {
+          "before": "udp.HubCapacity(256)",
+          "after": "udp.HubCapacity(2048)",
+          "count": 1
+        }
+      ]
+    }
+  ]
+}

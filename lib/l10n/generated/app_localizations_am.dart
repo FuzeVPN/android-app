@@ -283,6 +283,28 @@ class AppLocalizationsAm extends AppLocalizations {
   String get connection_protocol => 'ፕሮቶኮል';
 
   @override
+  String get connection_protocolAutomatic => 'ራስ-ሰር';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'WireGuardን ይጠቀማል፣ WireGuard ከታገደ Stealthን ይሞክራል።';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'WireGuardን ይጠቀማል።';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'ፈጣን እና ደህንነቱ የተጠበቀ፦ ለዕለት ተዕለት ምርጡ ምርጫ።';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'የተፈተነ እና በሰፊው ተኳሃኝ፣ ከWireGuard ቀርፋፋ።';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'VPNን ለሚያግዱ አውታረ መረቦች እና አገሮች፦ ግንኙነትዎን እንደ መደበኛ የድር ትራፊክ ያስመስላል። ቀርፋፋ ነው፦ እንደ ተጠባባቂ ያቆዩት።';
+
+  @override
   String get connection_connect => 'ይገናኙ';
 
   @override
@@ -572,6 +594,9 @@ class AppLocalizationsAm extends AppLocalizations {
   String get action_renew => 'ያድሱ';
 
   @override
+  String get action_update => 'አዘምን';
+
+  @override
   String get action_signOut => 'ይውጡ';
 
   @override
@@ -711,6 +736,8 @@ class AppLocalizationsAm extends AppLocalizations {
       'location_migration_device_changed': 'በአካባቢ ለውጡ ወቅት መሣሪያው ተቀይሯል',
       'tunnel_stop_failed': 'የአካባቢ ለውጡ አይገኝም',
       'device_clock_ahead': 'የመሣሪያው ሰዓት ቀድሟል',
+      'stealth_preference_unavailable': 'Stealth አይገኝም',
+      'stealth_update_required': 'Stealth ዝማኔ ያስፈልገዋል',
       'other': 'ስራው አልተሳካም',
     });
     return '$_temp0';
@@ -760,6 +787,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'tunnel_stop_failed': 'ከአዲሱ ግንኙነት በፊት ቀደም ያለው ቱነል ሙሉ በሙሉ መቆም አለበት።',
       'device_clock_ahead':
           'የዚህ መሣሪያ ሰዓት ከትክክለኛው ሰዓት የቀደመ ይመስላል። ገብተው ለመቆየት ራስ-ሰር ቀን እና ሰዓት ያብሩ።',
+      'stealth_preference_unavailable':
+          'Stealth አሁን መጠቀም አይቻልም። FuzeVPN በራስ-ሰር ይገናኛል።',
+      'stealth_update_required':
+          'Stealth አዲስ የFuzeVPN ስሪት ያስፈልገዋል። መተግበሪያውን ከGoogle Play ያዘምኑ።',
       'other': 'ስራው ሊጠናቀቅ አልቻለም። እንደገና ይሞክሩ ወይም የምርመራ ኮዱን ለድጋፍ ቡድኑ ይላኩ።',
     });
     return '$_temp0';
@@ -806,6 +837,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 አይገኝም',
       'invalid_ip_families': 'የአውታረ መረብ ውቅር ውድቅ ተደርጓል',
       'openvpn_renewal_expired': 'የOpenVPN ሰርተፍኬት ጊዜው አልፎበታል',
+      'network_offline': 'የኢንተርኔት ግንኙነት የለም',
+      'network_captive_portal': 'ወደ አውታረ መረቡ መግባት ያስፈልጋል',
+      'network_unvalidated': 'ኢንተርኔት የሌለው አውታረ መረብ',
+      'api_unreachable': 'FuzeVPN ምላሽ አይሰጥም',
       'other': 'አገልግሎቱ አይገኝም',
     });
     return '$_temp0';
@@ -856,10 +891,21 @@ class AppLocalizationsAm extends AppLocalizations {
           'የቱነል ውቅሩ ያልተሟላ ነው ወይም ከተፈቀዱት አድራሻዎች ጋር አይዛመድም። ከመተግበሪያው እንደገና ይሞክሩ።',
       'openvpn_renewal_expired':
           'የOpenVPN ሰርተፍኬቱ ጊዜው አልፎበታል። ለማደስ በመተግበሪያው ውስጥ አዲስ ግንኙነት ይጀምሩ።',
+      'network_offline': 'Wi-Fi ወይም የሞባይል ዳታን ያረጋግጡ እና እንደገና ይሞክሩ።',
+      'network_captive_portal':
+          'ይህ አውታረ መረብ በድረ ገጹ ላይ እንዲገቡ ይጠይቃል። ይግቡ እና እንደገና ይሞክሩ።',
+      'network_unvalidated':
+          'ይህ አውታረ መረብ የኢንተርኔት መዳረሻ የማይሰጥ ይመስላል። ሌላ አውታረ መረብ ይሞክሩ።',
+      'api_unreachable':
+          'FuzeVPN ከዚህ አውታረ መረብ ምላሽ አይሰጥም። ቆይተው እንደገና ይሞክሩ ወይም ሌላ አውታረ መረብ ይጠቀሙ።',
       'other': 'የአገልጋይ ስህተት ተከስቷል። ቆይተው እንደገና ይሞክሩ።',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN ከዚህ አውታረ መረብ ምላሽ አይሰጥም። ቢሆንም ለመገናኘት ራስ-ሰር ወይም Stealth ፕሮቶኮልን ይምረጡ።';
 
   @override
   String get notice_retryLater => 'ከጥቂት ጊዜ በኋላ እንደገና ይሞክሩ።';
@@ -1003,6 +1049,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'openvpn_recovery_failed': 'የOpenVPN ራስ-ሰር መልሶ ማግኘት አልተሳካም',
       'openvpn_renewal_required': 'የOpenVPN ሰርተፍኬት ማደስ ያስፈልጋል',
       'openvpn_renewal_rate_limited': 'በጣም ብዙ ሙከራዎች',
+      'stealth_entries_unavailable': 'Stealth ዝግጁ አይደለም',
+      'stealth_engine_unavailable': 'Stealth አይገኝም',
+      'stealth_handshake_timeout': 'Stealth ምላሽ አልሰጠም',
+      'cached_profile_unavailable': 'የተቀመጠ ግንኙነት የለም',
       'other': 'ያልተመደበ ቤተኛ የVPN ስህተት',
     });
     return '$_temp0';
@@ -1190,6 +1240,14 @@ class AppLocalizationsAm extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore የOpenVPN P-256 CSR መፍጠር ወይም መፈረም አልቻለም።',
       'openvpn_renewal_rate_limited': 'እባክዎ እንደገና ከመሞከርዎ በፊት ይጠብቁ።',
+      'stealth_entries_unavailable':
+          'ይህ መሣሪያ የሚሰራ የStealth መረጃ የለውም። FuzeVPN ሲደረስ አንድ ጊዜ ይገናኙ፣ ወይም ራስ-ሰርን ይምረጡ።',
+      'stealth_engine_unavailable':
+          'Stealth በዚህ መሣሪያ ላይ መጀመር አይችልም። ራስ-ሰር ወይም WireGuardን ይምረጡ።',
+      'stealth_handshake_timeout':
+          'ዋሻው በStealth በኩል ምላሽ አልሰጠም። ቆይተው እንደገና ይሞክሩ ወይም ሌላ አካባቢ ይምረጡ።',
+      'cached_profile_unavailable':
+          'FuzeVPN ሊደረስ አይችልም፣ ከዚህ አካባቢ ጋር የሚዛመድ የተቀመጠ ግንኙነትም የለም። ቆይተው እንደገና ይሞክሩ።',
       'other': 'ያልተመዘገበ ቤተኛ ሂደት አልተሳካም። ከታች የሚታየውን የምርመራ ኮድ ለድጋፍ ቡድኑ ይላኩ።',
     });
     return '$_temp0';
@@ -1975,6 +2033,14 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'አገልግሎቱ ለጊዜው አይገኝም። ከጥቂት ጊዜ በኋላ እንደገና ይሞክሩ።';
+
+  @override
+  String get guest_networkOffline =>
+      'የኢንተርኔት ግንኙነት የለም። Wi-Fi ወይም የሞባይል ዳታን ያረጋግጡ እና እንደገና ይሞክሩ።';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN ከዚህ አውታረ መረብ ምላሽ አይሰጥም። ቆይተው እንደገና ይሞክሩ ወይም ሌላ አውታረ መረብ ይጠቀሙ።';
 
   @override
   String get guest_restoreError =>

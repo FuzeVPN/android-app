@@ -279,6 +279,27 @@ class AppLocalizationsJa extends AppLocalizations {
   String get connection_protocol => 'プロトコル';
 
   @override
+  String get connection_protocolAutomatic => '自動';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'WireGuard を使い、WireGuard がブロックされている場合は Stealth を試します。';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'WireGuard を使います。';
+
+  @override
+  String get connection_protocolWireGuardHint => '高速で安全。毎日の利用に最適です。';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      '実績があり互換性も高いものの、WireGuard より低速です。';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'VPN をブロックするネットワークや国向け：接続を通常の Web トラフィックのように見せます。低速なため、予備として使ってください。';
+
+  @override
   String get connection_connect => '接続';
 
   @override
@@ -566,6 +587,9 @@ class AppLocalizationsJa extends AppLocalizations {
   String get action_renew => '更新';
 
   @override
+  String get action_update => '更新';
+
+  @override
   String get action_signOut => 'サインアウト';
 
   @override
@@ -704,6 +728,8 @@ class AppLocalizationsJa extends AppLocalizations {
       'location_migration_device_changed': '場所の変更中にデバイスが変更されました',
       'tunnel_stop_failed': '場所を変更できません',
       'device_clock_ahead': '端末の時計が進んでいます',
+      'stealth_preference_unavailable': 'Stealth は利用できません',
+      'stealth_update_required': 'Stealth にはアップデートが必要です',
       'other': '操作に失敗しました',
     });
     return '$_temp0';
@@ -750,6 +776,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'tunnel_stop_failed': '新しい接続を開始する前に、以前のトンネルを完全に停止する必要があります。',
       'device_clock_ahead':
           'この端末の時計が進んでいるようです。サインインしたままにするには、日付と時刻の自動設定をオンにしてください。',
+      'stealth_preference_unavailable':
+          '現在 Stealth は使用できません。FuzeVPN は「自動」で接続します。',
+      'stealth_update_required':
+          'Stealth には新しいバージョンの FuzeVPN が必要です。Google Play からアプリをアップデートしてください。',
       'other': '操作を完了できませんでした。もう一度試すか、診断コードをサポートに送信してください。',
     });
     return '$_temp0';
@@ -796,6 +826,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'ipv6_unavailable': 'IPv6を利用できません',
       'invalid_ip_families': 'ネットワーク設定が拒否されました',
       'openvpn_renewal_expired': 'OpenVPN証明書の有効期限が切れています',
+      'network_offline': 'インターネットに接続されていません',
+      'network_captive_portal': 'ネットワークへのログインが必要です',
+      'network_unvalidated': 'インターネットに接続できないネットワーク',
+      'api_unreachable': 'FuzeVPN が応答しません',
       'other': 'サービスを利用できません',
     });
     return '$_temp0';
@@ -843,10 +877,20 @@ class AppLocalizationsJa extends AppLocalizations {
       'invalid_ip_families': 'トンネル設定が不完全か、認証済みアドレスと一致しません。アプリからもう一度試してください。',
       'openvpn_renewal_expired':
           'OpenVPN証明書の有効期限が切れています。更新するには、アプリで新しい接続を開始してください。',
+      'network_offline': 'Wi-Fi またはモバイルデータを確認して、もう一度お試しください。',
+      'network_captive_portal':
+          'このネットワークでは Web ページでのログインが必要です。ログインしてから、もう一度お試しください。',
+      'network_unvalidated': 'このネットワークはインターネットに接続できないようです。別のネットワークをお試しください。',
+      'api_unreachable':
+          'このネットワークから FuzeVPN が応答しません。しばらくしてからもう一度お試しいただくか、別のネットワークをご利用ください。',
       'other': 'サーバーエラーが発生しました。後でもう一度試してください。',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'このネットワークから FuzeVPN が応答しません。接続するには、プロトコルで「自動」または Stealth を選択してください。';
 
   @override
   String get notice_retryLater => 'しばらくしてからもう一度試してください。';
@@ -990,6 +1034,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPNの自動復旧に失敗しました',
       'openvpn_renewal_required': 'OpenVPN証明書の更新が必要です',
       'openvpn_renewal_rate_limited': '試行回数が多すぎます',
+      'stealth_entries_unavailable': 'Stealth の準備ができていません',
+      'stealth_engine_unavailable': 'Stealth は利用できません',
+      'stealth_handshake_timeout': 'Stealth が応答しませんでした',
+      'cached_profile_unavailable': '保存された接続がありません',
       'other': '分類されていないネイティブVPNエラー',
     });
     return '$_temp0';
@@ -1147,6 +1195,14 @@ class AppLocalizationsJa extends AppLocalizations {
       'csr_generation_failed':
           'Android KeystoreはOpenVPN P-256 CSRを作成または署名できませんでした。',
       'openvpn_renewal_rate_limited': 'しばらく待ってから再試行してください。',
+      'stealth_entries_unavailable':
+          'このデバイスには有効な Stealth 情報がありません。FuzeVPN に接続できるときに一度接続するか、「自動」を選択してください。',
+      'stealth_engine_unavailable':
+          'このデバイスでは Stealth を開始できません。「自動」または WireGuard を選択してください。',
+      'stealth_handshake_timeout':
+          'Stealth 経由でトンネルが応答しませんでした。しばらくしてからもう一度お試しいただくか、別のロケーションを選択してください。',
+      'cached_profile_unavailable':
+          'FuzeVPN に接続できず、このロケーションに一致する保存済みの接続もありません。しばらくしてからもう一度お試しください。',
       'other': '未文書化のネイティブ分岐が失敗しました。下に表示された診断コードをサポートに送信してください。',
     });
     return '$_temp0';
@@ -1915,6 +1971,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get guest_serviceUnavailable => 'サービスは一時的に利用できません。しばらくしてから再試行してください。';
+
+  @override
+  String get guest_networkOffline =>
+      'インターネットに接続されていません。Wi-Fi またはモバイルデータを確認して、もう一度お試しください。';
+
+  @override
+  String get guest_apiUnreachable =>
+      'このネットワークから FuzeVPN が応答しません。しばらくしてからもう一度お試しいただくか、別のネットワークをご利用ください。';
 
   @override
   String get guest_restoreError =>

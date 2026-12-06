@@ -288,6 +288,28 @@ class AppLocalizationsGu extends AppLocalizations {
   String get connection_protocol => 'પ્રોટોકોલ';
 
   @override
+  String get connection_protocolAutomatic => 'સ્વચાલિત';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'WireGuard વાપરે છે અને WireGuard અવરોધિત હોય તો Stealth અજમાવે છે.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'WireGuard વાપરે છે.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'ઝડપી અને સુરક્ષિત: રોજિંદા ઉપયોગ માટે શ્રેષ્ઠ પસંદગી.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'ચકાસાયેલ અને વ્યાપક રીતે સુસંગત, WireGuard કરતાં ધીમું.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'VPN અવરોધતા નેટવર્ક અને દેશો માટે: તમારા કનેક્શનને સામાન્ય વેબ ટ્રાફિક જેવું બતાવે છે. ધીમું: તેને વિકલ્પ તરીકે રાખો.';
+
+  @override
   String get connection_connect => 'કનેક્ટ કરો';
 
   @override
@@ -588,6 +610,9 @@ class AppLocalizationsGu extends AppLocalizations {
   String get action_renew => 'નવીકરણ કરો';
 
   @override
+  String get action_update => 'અપડેટ કરો';
+
+  @override
   String get action_signOut => 'સાઇન આઉટ કરો';
 
   @override
@@ -730,6 +755,8 @@ class AppLocalizationsGu extends AppLocalizations {
       'location_migration_device_changed': 'સ્થાન બદલાવ દરમિયાન ડિવાઇસ બદલાયું',
       'tunnel_stop_failed': 'સ્થાન બદલાવ ઉપલબ્ધ નથી',
       'device_clock_ahead': 'ડિવાઇસની ઘડિયાળ આગળ છે',
+      'stealth_preference_unavailable': 'Stealth ઉપલબ્ધ નથી',
+      'stealth_update_required': 'Stealth માટે અપડેટ જરૂરી છે',
       'other': 'કામગીરી નિષ્ફળ',
     });
     return '$_temp0';
@@ -784,6 +811,10 @@ class AppLocalizationsGu extends AppLocalizations {
           'નવું કનેક્શન શરૂ કરતાં પહેલાં અગાઉની ટનલ સંપૂર્ણપણે બંધ થવી જોઈએ.',
       'device_clock_ahead':
           'આ ડિવાઇસની ઘડિયાળ આગળ હોય એવું લાગે છે. સાઇન ઇન રહેવા માટે સ્વચાલિત તારીખ અને સમય ચાલુ કરો.',
+      'stealth_preference_unavailable':
+          'Stealth હમણાં વાપરી શકાતું નથી. FuzeVPN સ્વચાલિત મોડમાં કનેક્ટ થાય છે.',
+      'stealth_update_required':
+          'Stealthને FuzeVPNના નવા વર્ઝનની જરૂર છે. Google Play પરથી ઍપ અપડેટ કરો.',
       'other':
           'કામગીરી પૂર્ણ થઈ શકી નથી. ફરી પ્રયાસ કરો અથવા ડાયગ્નોસ્ટિક કોડ સપોર્ટને મોકલો.',
     });
@@ -831,6 +862,10 @@ class AppLocalizationsGu extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 ઉપલબ્ધ નથી',
       'invalid_ip_families': 'નેટવર્ક ગોઠવણી નકારાઈ',
       'openvpn_renewal_expired': 'OpenVPN સર્ટિફિકેટની મુદત પૂરી થઈ ગઈ',
+      'network_offline': 'ઇન્ટરનેટ કનેક્શન નથી',
+      'network_captive_portal': 'નેટવર્કમાં સાઇન ઇન જરૂરી છે',
+      'network_unvalidated': 'ઇન્ટરનેટ વિનાનું નેટવર્ક',
+      'api_unreachable': 'FuzeVPN જવાબ આપતું નથી',
       'other': 'સેવા ઉપલબ્ધ નથી',
     });
     return '$_temp0';
@@ -891,10 +926,21 @@ class AppLocalizationsGu extends AppLocalizations {
           'ટનલ ગોઠવણી અધૂરી છે અથવા અધિકૃત સરનામાં સાથે મેળ ખાતી નથી. ઍપમાંથી ફરી પ્રયાસ કરો.',
       'openvpn_renewal_expired':
           'OpenVPN સર્ટિફિકેટની મુદત પૂરી થઈ ગઈ છે. તેનું નવીકરણ કરવા માટે ઍપમાં નવું કનેક્શન શરૂ કરો.',
+      'network_offline': 'Wi-Fi અથવા મોબાઇલ ડેટા તપાસીને ફરી પ્રયાસ કરો.',
+      'network_captive_portal':
+          'આ નેટવર્ક તેના વેબ પેજ પર સાઇન ઇન કરવાનું કહે છે. સાઇન ઇન કરીને ફરી પ્રયાસ કરો.',
+      'network_unvalidated':
+          'આ નેટવર્ક ઇન્ટરનેટ ઍક્સેસ આપતું હોય તેવું લાગતું નથી. બીજું નેટવર્ક અજમાવો.',
+      'api_unreachable':
+          'FuzeVPN આ નેટવર્ક પરથી જવાબ આપતું નથી. પછીથી ફરી પ્રયાસ કરો અથવા બીજું નેટવર્ક વાપરો.',
       'other': 'સર્વરમાં ભૂલ આવી. પછીથી ફરી પ્રયાસ કરો.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN આ નેટવર્ક પરથી જવાબ આપતું નથી. તેમ છતાં કનેક્ટ થવા માટે સ્વચાલિત અથવા Stealth પ્રોટોકોલ પસંદ કરો.';
 
   @override
   String get notice_retryLater => 'થોડી ક્ષણો પછી ફરી પ્રયાસ કરો.';
@@ -1042,6 +1088,10 @@ class AppLocalizationsGu extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPN પુનઃપ્રાપ્તિ નિષ્ફળ ગઈ',
       'openvpn_renewal_required': 'OpenVPN સર્ટિફિકેટનું નવીકરણ જરૂરી છે',
       'openvpn_renewal_rate_limited': 'વધુ પડતા પ્રયાસો',
+      'stealth_entries_unavailable': 'Stealth તૈયાર નથી',
+      'stealth_engine_unavailable': 'Stealth ઉપલબ્ધ નથી',
+      'stealth_handshake_timeout': 'Stealthએ જવાબ આપ્યો નહીં',
+      'cached_profile_unavailable': 'કોઈ સાચવેલું કનેક્શન નથી',
       'other': 'વર્ગીકૃત ન થયેલી નેટિવ VPN ભૂલ',
     });
     return '$_temp0';
@@ -1248,6 +1298,14 @@ class AppLocalizationsGu extends AppLocalizations {
           'Android Keystore OpenVPN P-256 CSR બનાવી કે તેના પર સહી કરી શક્યું નથી.',
       'openvpn_renewal_rate_limited':
           'કૃપા કરીને ફરી પ્રયાસ કરતાં પહેલાં રાહ જુઓ.',
+      'stealth_entries_unavailable':
+          'આ ડિવાઇસમાં માન્ય Stealth માહિતી નથી. FuzeVPN ઉપલબ્ધ હોય ત્યારે એક વાર કનેક્ટ કરો, અથવા સ્વચાલિત પસંદ કરો.',
+      'stealth_engine_unavailable':
+          'Stealth આ ડિવાઇસ પર શરૂ થઈ શકતું નથી. સ્વચાલિત અથવા WireGuard પસંદ કરો.',
+      'stealth_handshake_timeout':
+          'ટનલે Stealth દ્વારા જવાબ આપ્યો નહીં. પછીથી ફરી પ્રયાસ કરો અથવા બીજું સ્થાન પસંદ કરો.',
+      'cached_profile_unavailable':
+          'FuzeVPN સુધી પહોંચી શકાતું નથી અને કોઈ સાચવેલું કનેક્શન આ સ્થાન સાથે મેળ ખાતું નથી. પછીથી ફરી પ્રયાસ કરો.',
       'other':
           'દસ્તાવેજીકૃત ન હોય તેવી નેટિવ શાખા નિષ્ફળ ગઈ. નીચે બતાવેલો ડાયગ્નોસ્ટિક કોડ સપોર્ટને મોકલો.',
     });
@@ -2060,6 +2118,14 @@ class AppLocalizationsGu extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'સેવા અસ્થાયી રૂપે ઉપલબ્ધ નથી. થોડી વારમાં ફરી પ્રયાસ કરો.';
+
+  @override
+  String get guest_networkOffline =>
+      'ઇન્ટરનેટ કનેક્શન નથી. Wi-Fi અથવા મોબાઇલ ડેટા તપાસીને ફરી પ્રયાસ કરો.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN આ નેટવર્ક પરથી જવાબ આપતું નથી. પછીથી ફરી પ્રયાસ કરો અથવા બીજું નેટવર્ક વાપરો.';
 
   @override
   String get guest_restoreError =>

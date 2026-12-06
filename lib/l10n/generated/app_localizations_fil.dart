@@ -293,6 +293,29 @@ class AppLocalizationsFil extends AppLocalizations {
   String get connection_protocol => 'Protocol';
 
   @override
+  String get connection_protocolAutomatic => 'Awtomatiko';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Gumagamit ng WireGuard at sinusubukan ang Stealth kapag naka-block ang WireGuard.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint =>
+      'Gumagamit ng WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Mabilis at ligtas: ang pinakamainam na pagpipilian sa araw-araw.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Subok na at malawak na compatible, mas mabagal kaysa WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Para sa mga network at bansang nagba-block ng VPN: pinapamukhang karaniwang web traffic ang iyong koneksyon. Mas mabagal: itabi ito bilang alternatibo.';
+
+  @override
   String get connection_connect => 'Kumonekta';
 
   @override
@@ -594,6 +617,9 @@ class AppLocalizationsFil extends AppLocalizations {
   String get action_renew => 'I-renew';
 
   @override
+  String get action_update => 'I-update';
+
+  @override
   String get action_signOut => 'Mag-sign out';
 
   @override
@@ -750,6 +776,8 @@ class AppLocalizationsFil extends AppLocalizations {
           'Nagbago ang device habang binabago ang lokasyon',
       'tunnel_stop_failed': 'Hindi magagamit ang pagbabago ng lokasyon',
       'device_clock_ahead': 'Nauuna ang orasan ng device',
+      'stealth_preference_unavailable': 'Hindi available ang Stealth',
+      'stealth_update_required': 'Kailangan ng update para sa Stealth',
       'other': 'Nabigo ang operasyon',
     });
     return '$_temp0';
@@ -804,6 +832,10 @@ class AppLocalizationsFil extends AppLocalizations {
           'Dapat lubusang mahinto ang dating tunnel bago ang bagong koneksyon.',
       'device_clock_ahead':
           'Mukhang nauuna ang orasan ng device na ito. I-on ang awtomatikong petsa at oras para manatiling naka-sign in.',
+      'stealth_preference_unavailable':
+          'Hindi magagamit ang Stealth sa ngayon. Kumokonekta ang FuzeVPN gamit ang Awtomatiko.',
+      'stealth_update_required':
+          'Kailangan ng Stealth ang mas bagong bersyon ng FuzeVPN. I-update ang app mula sa Google Play.',
       'other':
           'Hindi nakumpleto ang operasyon. Subukan muli o ipadala ang diagnostic code sa suporta.',
     });
@@ -854,6 +886,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'ipv6_unavailable': 'Hindi magagamit ang IPv6',
       'invalid_ip_families': 'Tinanggihan ang configuration ng network',
       'openvpn_renewal_expired': 'Nag-expire ang certificate ng OpenVPN',
+      'network_offline': 'Walang koneksyon sa internet',
+      'network_captive_portal': 'Kailangang mag-sign in sa network',
+      'network_unvalidated': 'Network na walang internet',
+      'api_unreachable': 'Hindi tumutugon ang FuzeVPN',
       'other': 'Hindi magagamit ang serbisyo',
     });
     return '$_temp0';
@@ -926,10 +962,22 @@ class AppLocalizationsFil extends AppLocalizations {
           'Hindi kumpleto ang configuration ng tunnel o hindi ito tumutugma sa mga awtorisadong address. Subukan muli mula sa app.',
       'openvpn_renewal_expired':
           'Nag-expire na ang certificate ng OpenVPN. Magsimula ng bagong koneksyon sa app upang i-renew ito.',
+      'network_offline':
+          'Suriin ang Wi-Fi o mobile data, pagkatapos ay subukan muli.',
+      'network_captive_portal':
+          'Hinihiling ng network na ito na mag-sign in ka sa web page nito. Mag-sign in, pagkatapos ay subukan muli.',
+      'network_unvalidated':
+          'Mukhang hindi nagbibigay ng access sa internet ang network na ito. Sumubok ng ibang network.',
+      'api_unreachable':
+          'Hindi tumutugon ang FuzeVPN mula sa network na ito. Subukan muli mamaya o gumamit ng ibang network.',
       'other': 'May naganap na error sa server. Subukan muli mamaya.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'Hindi tumutugon ang FuzeVPN mula sa network na ito. Piliin ang protocol na Awtomatiko o Stealth para makakonekta pa rin.';
 
   @override
   String get notice_retryLater => 'Subukan muli pagkalipas ng ilang sandali.';
@@ -1102,6 +1150,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'openvpn_renewal_required':
           'Kailangang i-renew ang certificate ng OpenVPN',
       'openvpn_renewal_rate_limited': 'Napakaraming pagtatangka',
+      'stealth_entries_unavailable': 'Hindi pa handa ang Stealth',
+      'stealth_engine_unavailable': 'Hindi available ang Stealth',
+      'stealth_handshake_timeout': 'Hindi tumugon ang Stealth',
+      'cached_profile_unavailable': 'Walang naka-save na koneksyon',
       'other': 'Hindi nauri na native VPN error',
     });
     return '$_temp0';
@@ -1313,6 +1365,14 @@ class AppLocalizationsFil extends AppLocalizations {
       'csr_generation_failed':
           'Hindi makagawa o maka-sign ang Android Keystore ng OpenVPN P-256 CSR.',
       'openvpn_renewal_rate_limited': 'Maghintay bago subukang muli.',
+      'stealth_entries_unavailable':
+          'Walang wastong detalye ng Stealth ang device na ito. Kumonekta nang isang beses habang naaabot ang FuzeVPN, o piliin ang Awtomatiko.',
+      'stealth_engine_unavailable':
+          'Hindi makapagsimula ang Stealth sa device na ito. Piliin ang Awtomatiko o WireGuard.',
+      'stealth_handshake_timeout':
+          'Hindi tumugon ang tunnel sa pamamagitan ng Stealth. Subukan muli mamaya o pumili ng ibang lokasyon.',
+      'cached_profile_unavailable':
+          'Hindi maabot ang FuzeVPN at walang naka-save na koneksyon na tugma sa lokasyong ito. Subukan muli mamaya.',
       'other':
           'Nabigo ang isang hindi dokumentadong native branch. Ipadala sa suporta ang diagnostic code na ipinapakita sa ibaba.',
     });
@@ -2137,6 +2197,14 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Pansamantalang hindi available ang serbisyo. Subukan muli pagkalipas ng ilang sandali.';
+
+  @override
+  String get guest_networkOffline =>
+      'Walang koneksyon sa internet. Suriin ang Wi-Fi o mobile data, pagkatapos ay subukan muli.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'Hindi tumutugon ang FuzeVPN mula sa network na ito. Subukan muli mamaya o gumamit ng ibang network.';
 
   @override
   String get guest_restoreError =>

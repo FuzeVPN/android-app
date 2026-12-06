@@ -291,6 +291,28 @@ class AppLocalizationsDa extends AppLocalizations {
   String get connection_protocol => 'Protokol';
 
   @override
+  String get connection_protocolAutomatic => 'Automatisk';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Bruger WireGuard og prøver Stealth, hvis WireGuard er blokeret.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Bruger WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Hurtig og sikker: det bedste valg til hverdag.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Gennemprøvet og bredt kompatibel, langsommere end WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Til netværk og lande, der blokerer VPN: får din forbindelse til at ligne almindelig webtrafik. Langsommere: brug den som reserve.';
+
+  @override
   String get connection_connect => 'Opret forbindelse';
 
   @override
@@ -591,6 +613,9 @@ class AppLocalizationsDa extends AppLocalizations {
   String get action_renew => 'Forny';
 
   @override
+  String get action_update => 'Opdater';
+
+  @override
   String get action_signOut => 'Log ud';
 
   @override
@@ -738,6 +763,8 @@ class AppLocalizationsDa extends AppLocalizations {
           'Enheden blev ændret under skift af placering',
       'tunnel_stop_failed': 'Skift af placering er ikke tilgængeligt',
       'device_clock_ahead': 'Enhedens ur går for hurtigt',
+      'stealth_preference_unavailable': 'Stealth er ikke tilgængelig',
+      'stealth_update_required': 'Opdatering påkrævet for Stealth',
       'other': 'Handlingen mislykkedes',
     });
     return '$_temp0';
@@ -790,6 +817,10 @@ class AppLocalizationsDa extends AppLocalizations {
           'Den tidligere tunnel skal stoppes helt, før den nye forbindelse kan oprettes.',
       'device_clock_ahead':
           'Uret på denne enhed ser ud til at gå for hurtigt. Slå automatisk dato og tid til for at forblive logget ind.',
+      'stealth_preference_unavailable':
+          'Stealth kan ikke bruges lige nu. FuzeVPN opretter forbindelse med Automatisk.',
+      'stealth_update_required':
+          'Stealth kræver en nyere version af FuzeVPN. Opdater appen via Google Play.',
       'other':
           'Handlingen kunne ikke gennemføres. Prøv igen, eller send diagnosticeringskoden til support.',
     });
@@ -837,6 +868,10 @@ class AppLocalizationsDa extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 ikke tilgængelig',
       'invalid_ip_families': 'Netværkskonfiguration afvist',
       'openvpn_renewal_expired': 'OpenVPN-certifikat udløbet',
+      'network_offline': 'Ingen internetforbindelse',
+      'network_captive_portal': 'Login på netværket påkrævet',
+      'network_unvalidated': 'Netværk uden internet',
+      'api_unreachable': 'FuzeVPN svarer ikke',
       'other': 'Tjenesten er utilgængelig',
     });
     return '$_temp0';
@@ -902,10 +937,21 @@ class AppLocalizationsDa extends AppLocalizations {
           'Tunnelkonfigurationen er ufuldstændig eller stemmer ikke overens med de godkendte adresser. Prøv igen fra appen.',
       'openvpn_renewal_expired':
           'OpenVPN-certifikatet er udløbet. Start en ny forbindelse i appen for at forny det.',
+      'network_offline': 'Kontrollér Wi-Fi eller mobildata, og prøv igen.',
+      'network_captive_portal':
+          'Dette netværk beder dig logge ind på dets webside. Log ind, og prøv igen.',
+      'network_unvalidated':
+          'Dette netværk ser ikke ud til at give adgang til internettet. Prøv et andet netværk.',
+      'api_unreachable':
+          'FuzeVPN svarer ikke fra dette netværk. Prøv igen senere, eller brug et andet netværk.',
       'other': 'Der opstod en serverfejl. Prøv igen senere.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN svarer ikke fra dette netværk. Vælg protokollen Automatisk eller Stealth for at oprette forbindelse alligevel.';
 
   @override
   String get notice_retryLater => 'Prøv igen om et øjeblik.';
@@ -1060,6 +1106,10 @@ class AppLocalizationsDa extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPN-gendannelse mislykkedes',
       'openvpn_renewal_required': 'OpenVPN-certifikatet skal fornyes',
       'openvpn_renewal_rate_limited': 'For mange forsøg',
+      'stealth_entries_unavailable': 'Stealth er ikke klar',
+      'stealth_engine_unavailable': 'Stealth er ikke tilgængelig',
+      'stealth_handshake_timeout': 'Stealth svarede ikke',
+      'cached_profile_unavailable': 'Ingen gemt forbindelse',
       'other': 'Uklassificeret indbygget VPN-fejl',
     });
     return '$_temp0';
@@ -1268,6 +1318,14 @@ class AppLocalizationsDa extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore kunne ikke oprette eller signere OpenVPN P-256-CSR\'en.',
       'openvpn_renewal_rate_limited': 'Vent før du prøver igen.',
+      'stealth_entries_unavailable':
+          'Denne enhed har ingen gyldige Stealth-oplysninger. Opret forbindelse én gang, mens FuzeVPN kan nås, eller vælg Automatisk.',
+      'stealth_engine_unavailable':
+          'Stealth kan ikke starte på denne enhed. Vælg Automatisk eller WireGuard.',
+      'stealth_handshake_timeout':
+          'Tunnelen svarede ikke via Stealth. Prøv igen senere, eller vælg en anden placering.',
+      'cached_profile_unavailable':
+          'FuzeVPN kan ikke nås, og ingen gemt forbindelse passer til denne placering. Prøv igen senere.',
       'other':
           'En udokumenteret indbygget gren mislykkedes. Send diagnosticeringskoden nedenfor til support.',
     });
@@ -2084,6 +2142,14 @@ class AppLocalizationsDa extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Tjenesten er midlertidigt utilgængelig. Prøv igen om lidt.';
+
+  @override
+  String get guest_networkOffline =>
+      'Ingen internetforbindelse. Kontrollér Wi-Fi eller mobildata, og prøv igen.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN svarer ikke fra dette netværk. Prøv igen senere, eller brug et andet netværk.';
 
   @override
   String get guest_restoreError =>

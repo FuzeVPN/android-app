@@ -289,6 +289,28 @@ class AppLocalizationsYo extends AppLocalizations {
   String get connection_protocol => 'Ìlànà';
 
   @override
+  String get connection_protocolAutomatic => 'Aládàáṣe';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Ó ń lo WireGuard, ó sì ń gbìyànjú Stealth tí wọ́n bá dí WireGuard.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Ó ń lo WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Ó yára, ó sì ní ààbò: àṣàyàn tó dára jù fún ojoojúmọ́.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'A ti dán an wò, ó sì bá ọ̀pọ̀ nǹkan mu, ṣùgbọ́n ó lọ́ra ju WireGuard lọ.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Fún àwọn nẹ́tíwọ̀ọ̀kì àti orílẹ̀-èdè tó ń dí VPN: ó ń jẹ́ kí ìsopọ̀ yín dà bí ìrìn wẹ́ẹ̀bù lásán. Ó lọ́ra jù: ẹ fi í pamọ́ fún ìgbà pàjáwìrì.';
+
+  @override
   String get connection_connect => 'Sopọ̀';
 
   @override
@@ -585,6 +607,9 @@ class AppLocalizationsYo extends AppLocalizations {
   String get action_renew => 'Sọdọ̀tun';
 
   @override
+  String get action_update => 'Ṣe àtúnṣe';
+
+  @override
   String get action_signOut => 'Jáde';
 
   @override
@@ -729,6 +754,8 @@ class AppLocalizationsYo extends AppLocalizations {
       'location_migration_device_changed': 'Ẹ̀rọ yípadà nígbà yíyí ibi padà',
       'tunnel_stop_failed': 'Yíyí ibi padà kò sí',
       'device_clock_ahead': 'Aago ẹ̀rọ ti yára ju',
+      'stealth_preference_unavailable': 'Stealth kò sí',
+      'stealth_update_required': 'Stealth nílò àtúnṣe',
       'other': 'Iṣẹ́ kùnà',
     });
     return '$_temp0';
@@ -782,6 +809,10 @@ class AppLocalizationsYo extends AppLocalizations {
           'Ọ̀nà ìsopọ̀ tó wà tẹ́lẹ̀ gbọ́dọ̀ dúró pátápátá kí àsopọ̀ tuntun tó lè bẹ̀rẹ̀.',
       'device_clock_ahead':
           'Ó dàbí pé aago ẹ̀rọ yìí ti yára jù. Ẹ tan ọjọ́ àti àkókò aládàáṣe kí ẹ lè máa wà ní ìwọlé.',
+      'stealth_preference_unavailable':
+          'A kò lè lo Stealth báyìí. FuzeVPN ń sopọ̀ pẹ̀lú Aládàáṣe.',
+      'stealth_update_required':
+          'Stealth nílò ẹ̀yà FuzeVPN tuntun. Ẹ ṣe àtúnṣe áàpù láti Google Play.',
       'other':
           'A kò lè parí iṣẹ́ náà. Ẹ tún gbìyànjú tàbí ẹ fi kóòdù àyẹ̀wò ránṣẹ́ sí ẹgbẹ́ atìlẹ́yìn.',
     });
@@ -829,6 +860,10 @@ class AppLocalizationsYo extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 kò sí',
       'invalid_ip_families': 'A kọ̀ ìṣètò nẹ́tíwọ́ọ̀kì',
       'openvpn_renewal_expired': 'Ìwé-ẹ̀rí OpenVPN ti parí',
+      'network_offline': 'Kò sí àsopọ̀ Íńtánẹ́ẹ̀tì',
+      'network_captive_portal': 'Ẹ gbọ́dọ̀ wọlé sí nẹ́tíwọ̀ọ̀kì',
+      'network_unvalidated': 'Nẹ́tíwọ̀ọ̀kì láìsí Íńtánẹ́ẹ̀tì',
+      'api_unreachable': 'FuzeVPN kò dáhùn',
       'other': 'Iṣẹ́ kò sí',
     });
     return '$_temp0';
@@ -897,10 +932,22 @@ class AppLocalizationsYo extends AppLocalizations {
           'Ìṣètò ọ̀nà ìsopọ̀ ààbò kò pé, tàbí kò bá àwọn àdírẹ́sì tí a fọwọ́sí mu. Ẹ tún gbìyànjú láti inú ohun èlò náà.',
       'openvpn_renewal_expired':
           'Ìwé-ẹ̀rí OpenVPN ti parí. Ẹ bẹ̀rẹ̀ àsopọ̀ tuntun nínú ohun èlò náà láti sọ ọ́ di tuntun.',
+      'network_offline':
+          'Ẹ ṣàyẹ̀wò Wi-Fi tàbí dátà alágbèéká yín, lẹ́yìn náà ẹ tún gbìyànjú.',
+      'network_captive_portal':
+          'Nẹ́tíwọ̀ọ̀kì yìí ń béèrè pé kí ẹ wọlé lórí ojú-ìwé wẹ́ẹ̀bù rẹ̀. Ẹ wọlé, lẹ́yìn náà ẹ tún gbìyànjú.',
+      'network_unvalidated':
+          'Ó dàbí pé nẹ́tíwọ̀ọ̀kì yìí kò fúnni ní ààyè sí Íńtánẹ́ẹ̀tì. Ẹ gbìyànjú nẹ́tíwọ̀ọ̀kì míì.',
+      'api_unreachable':
+          'FuzeVPN kò dáhùn láti inú nẹ́tíwọ̀ọ̀kì yìí. Ẹ tún gbìyànjú nígbà míì tàbí ẹ lo nẹ́tíwọ̀ọ̀kì míì.',
       'other': 'Àṣìṣe kan wáyé lórí olùpín. Ẹ tún gbìyànjú lẹ́yìn ìgbà díẹ̀.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN kò dáhùn láti inú nẹ́tíwọ̀ọ̀kì yìí. Ẹ yan ìlànà Aládàáṣe tàbí Stealth láti sopọ̀ bákan náà.';
 
   @override
   String get notice_retryLater => 'Ẹ tún gbìyànjú lẹ́yìn àkókò díẹ̀.';
@@ -1042,6 +1089,10 @@ class AppLocalizationsYo extends AppLocalizations {
       'key_generation_failed': 'A kò lè ṣẹ̀dá kọ́kọ́rọ́ WireGuard',
       'csr_generation_failed': 'A kò lè ṣẹ̀dá CSR OpenVPN',
       'openvpn_renewal_rate_limited': 'Ìgbìyànjú pọ̀ jù',
+      'stealth_entries_unavailable': 'Stealth kò tíì ṣetán',
+      'stealth_engine_unavailable': 'Stealth kò sí',
+      'stealth_handshake_timeout': 'Stealth kò dáhùn',
+      'cached_profile_unavailable': 'Kò sí àsopọ̀ tí a fi pamọ́',
       'other': 'Àṣìṣe VPN ti ẹ̀rọ tí a kò tíì pín sí ẹ̀ka',
     });
     return '$_temp0';
@@ -1245,6 +1296,14 @@ class AppLocalizationsYo extends AppLocalizations {
           'Android Keystore kò lè ṣẹ̀dá tàbí buwọ́lù CSR P-256 OpenVPN.',
       'openvpn_renewal_rate_limited':
           'Ẹ jọ̀wọ́ dúró díẹ̀ kí ẹ tó tún gbìyànjú.',
+      'stealth_entries_unavailable':
+          'Ẹ̀rọ yìí kò ní àlàyé Stealth tó wúlò. Ẹ sopọ̀ lẹ́ẹ̀kan nígbà tí FuzeVPN bá ṣeé dé, tàbí ẹ yan Aládàáṣe.',
+      'stealth_engine_unavailable':
+          'Stealth kò lè bẹ̀rẹ̀ lórí ẹ̀rọ yìí. Ẹ yan Aládàáṣe tàbí WireGuard.',
+      'stealth_handshake_timeout':
+          'Ọ̀nà àbẹ́lẹ̀ kò dáhùn nípasẹ̀ Stealth. Ẹ tún gbìyànjú nígbà míì tàbí ẹ yan ibòmíì.',
+      'cached_profile_unavailable':
+          'A kò lè dé FuzeVPN, kò sì sí àsopọ̀ tí a fi pamọ́ tó bá ibí yìí mu. Ẹ tún gbìyànjú nígbà míì.',
       'other':
           'Ẹ̀ka ẹ̀rọ kan tí a kò kọ sílẹ̀ kùnà. Ẹ fi kóòdù àyẹ̀wò tí a fihàn nísàlẹ̀ ránṣẹ́ sí ẹgbẹ́ atìlẹ́yìn.',
     });
@@ -2054,6 +2113,14 @@ class AppLocalizationsYo extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Iṣẹ́ náà kò sí fún ìgbà díẹ̀. Ẹ tún gbìyànjú láìpẹ́.';
+
+  @override
+  String get guest_networkOffline =>
+      'Kò sí àsopọ̀ Íńtánẹ́ẹ̀tì. Ẹ ṣàyẹ̀wò Wi-Fi tàbí dátà alágbèéká yín, lẹ́yìn náà ẹ tún gbìyànjú.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN kò dáhùn láti inú nẹ́tíwọ̀ọ̀kì yìí. Ẹ tún gbìyànjú nígbà míì tàbí ẹ lo nẹ́tíwọ̀ọ̀kì míì.';
 
   @override
   String get guest_restoreError =>

@@ -1,0 +1,5 @@
+a92f49abd3f15a3523b022a9b74fb885b53c228f8244c817add3a835427b10d9  github.com/juju/ratelimit@v1.0.2/LICENSE
+7535533a44d4b343d15fd56845a2de88b365caeadf2bda74a6bd670076c87514  github.com/juju/ratelimit@v1.0.2/README.md
+d199e65f813ae782edc5b5824a7afa1e86fb9d403072691af483de3acf0b796b  github.com/juju/ratelimit@v1.0.2/ratelimit.go
+8b2e2a898f847bd14313ea420213eda1bdef64dba2cf6091c5c4a343943e31db  github.com/juju/ratelimit@v1.0.2/ratelimit_test.go
+00458954cf6ce228c6ee6326c5662e2cd4489de382d88d819dd107a4f19961aa  github.com/juju/ratelimit@v1.0.2/reader.go

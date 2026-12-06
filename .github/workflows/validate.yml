@@ -28,7 +28,8 @@ jobs:
       FLUTTER_ROOT: ${{ vars.FUZEVPN_FLUTTER_ROOT }}
       JAVA_HOME: ${{ vars.FUZEVPN_JAVA_HOME }}
       ANDROID_SDK_ROOT: ${{ vars.FUZEVPN_ANDROID_SDK_ROOT }}
-      # go.exe for the offline wireguard-go test; when empty, the first go on the runner's PATH.
+      # go.exe for the offline wireguard-go test, Go 1.27 or newer (go directive of libwg-go/go.mod,
+      # required by Xray-core); when empty, the first go on the runner's PATH.
       FUZEVPN_GO: ${{ vars.FUZEVPN_GO }}
       FUZEVPN_CACHE_ROOT: ${{ vars.FUZEVPN_CACHE_ROOT }}
     steps:

@@ -290,6 +290,28 @@ class AppLocalizationsKa extends AppLocalizations {
   String get connection_protocol => 'პროტოკოლი';
 
   @override
+  String get connection_protocolAutomatic => 'ავტომატური';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'იყენებს WireGuard-ს და ცდის Stealth-ს, თუ WireGuard დაბლოკილია.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'იყენებს WireGuard-ს.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'სწრაფი და უსაფრთხო: საუკეთესო არჩევანი ყოველდღიურად.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'გამოცდილი და ფართოდ თავსებადი, WireGuard-ზე ნელი.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'ქსელებისა და ქვეყნებისთვის, რომლებიც VPN-ს ბლოკავენ: თქვენს კავშირს ჩვეულებრივ ვებტრაფიკს ამსგავსებს. უფრო ნელია: შეინახეთ სათადარიგოდ.';
+
+  @override
   String get connection_connect => 'დაკავშირება';
 
   @override
@@ -588,6 +610,9 @@ class AppLocalizationsKa extends AppLocalizations {
   String get action_renew => 'განახლება';
 
   @override
+  String get action_update => 'განახლება';
+
+  @override
   String get action_signOut => 'გასვლა';
 
   @override
@@ -733,6 +758,8 @@ class AppLocalizationsKa extends AppLocalizations {
           'მოწყობილობა შეიცვალა მდებარეობის შეცვლისას',
       'tunnel_stop_failed': 'მდებარეობის შეცვლა მიუწვდომელია',
       'device_clock_ahead': 'მოწყობილობის საათი წინ უსწრებს',
+      'stealth_preference_unavailable': 'Stealth მიუწვდომელია',
+      'stealth_update_required': 'Stealth-ს განახლება სჭირდება',
       'other': 'ოპერაცია ვერ შესრულდა',
     });
     return '$_temp0';
@@ -786,6 +813,10 @@ class AppLocalizationsKa extends AppLocalizations {
           'ახალ კავშირამდე წინა გვირაბი სრულად უნდა გაითიშოს.',
       'device_clock_ahead':
           'ამ მოწყობილობის საათი, როგორც ჩანს, წინ უსწრებს. ანგარიშში შესული რომ დარჩეთ, ჩართეთ ავტომატური თარიღი და დრო.',
+      'stealth_preference_unavailable':
+          'Stealth ახლა ვერ გამოიყენება. FuzeVPN უკავშირდება „ავტომატური“ რეჟიმით.',
+      'stealth_update_required':
+          'Stealth-ს FuzeVPN-ის უფრო ახალი ვერსია სჭირდება. განაახლეთ აპი Google Play-დან.',
       'other':
           'ოპერაციის დასრულება ვერ მოხერხდა. სცადეთ ხელახლა ან გაუგზავნეთ დიაგნოსტიკის კოდი მხარდაჭერას.',
     });
@@ -833,6 +864,10 @@ class AppLocalizationsKa extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 მიუწვდომელია',
       'invalid_ip_families': 'ქსელის კონფიგურაცია უარყოფილია',
       'openvpn_renewal_expired': 'OpenVPN-ის სერტიფიკატის ვადა ამოიწურა',
+      'network_offline': 'ინტერნეტ-კავშირი არ არის',
+      'network_captive_portal': 'საჭიროა ქსელში შესვლა',
+      'network_unvalidated': 'ქსელი ინტერნეტის გარეშე',
+      'api_unreachable': 'FuzeVPN არ პასუხობს',
       'other': 'სერვისი მიუწვდომელია',
     });
     return '$_temp0';
@@ -899,10 +934,22 @@ class AppLocalizationsKa extends AppLocalizations {
           'გვირაბის კონფიგურაცია არასრულია ან არ შეესაბამება ნებადართულ მისამართებს. სცადეთ აპიდან ხელახლა.',
       'openvpn_renewal_expired':
           'OpenVPN-ის სერტიფიკატის ვადა ამოიწურა. მის განსაახლებლად აპში დაამყარეთ ახალი კავშირი.',
+      'network_offline':
+          'შეამოწმეთ Wi-Fi ან მობილური ინტერნეტი და სცადეთ ხელახლა.',
+      'network_captive_portal':
+          'ეს ქსელი ითხოვს შესვლას თავის ვებგვერდზე. შედით და სცადეთ ხელახლა.',
+      'network_unvalidated':
+          'როგორც ჩანს, ეს ქსელი ინტერნეტზე წვდომას არ იძლევა. სცადეთ სხვა ქსელი.',
+      'api_unreachable':
+          'FuzeVPN ამ ქსელიდან არ პასუხობს. სცადეთ მოგვიანებით ან გამოიყენეთ სხვა ქსელი.',
       'other': 'მოხდა სერვერის შეცდომა. სცადეთ მოგვიანებით.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN ამ ქსელიდან არ პასუხობს. მაინც დასაკავშირებლად აირჩიეთ პროტოკოლი „ავტომატური“ ან Stealth.';
 
   @override
   String get notice_retryLater => 'ცოტა ხანში ხელახლა სცადეთ.';
@@ -1061,6 +1108,10 @@ class AppLocalizationsKa extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPN-ის აღდგენა ვერ მოხერხდა',
       'openvpn_renewal_required': 'OpenVPN-ის სერტიფიკატის განახლება საჭიროა',
       'openvpn_renewal_rate_limited': 'ძალიან ბევრი მცდელობა',
+      'stealth_entries_unavailable': 'Stealth მზად არ არის',
+      'stealth_engine_unavailable': 'Stealth მიუწვდომელია',
+      'stealth_handshake_timeout': 'Stealth-მა არ უპასუხა',
+      'cached_profile_unavailable': 'შენახული კავშირი არ არის',
       'other': 'არაკლასიფიცირებული ნატიური VPN შეცდომა',
     });
     return '$_temp0';
@@ -1272,6 +1323,14 @@ class AppLocalizationsKa extends AppLocalizations {
           'Android Keystore-მა ვერ შექმნა ან ხელი ვერ მოაწერა OpenVPN P-256 CSR-ს.',
       'openvpn_renewal_rate_limited':
           'გთხოვთ, ცოტა ხანს დაელოდეთ და ხელახლა სცადეთ.',
+      'stealth_entries_unavailable':
+          'ამ მოწყობილობას Stealth-ის მოქმედი მონაცემები არ აქვს. ერთხელ დაუკავშირდით, როცა FuzeVPN ხელმისაწვდომია, ან აირჩიეთ „ავტომატური“.',
+      'stealth_engine_unavailable':
+          'Stealth ამ მოწყობილობაზე ვერ ეშვება. აირჩიეთ „ავტომატური“ ან WireGuard.',
+      'stealth_handshake_timeout':
+          'გვირაბმა Stealth-ით არ უპასუხა. სცადეთ მოგვიანებით ან აირჩიეთ სხვა მდებარეობა.',
+      'cached_profile_unavailable':
+          'FuzeVPN მიუწვდომელია და არცერთი შენახული კავშირი ამ მდებარეობას არ შეესაბამება. სცადეთ მოგვიანებით.',
       'other':
           'მოხდა გაუთვალისწინებელი ნატიური შეცდომა. გაუგზავნეთ მხარდაჭერას ქვემოთ ნაჩვენები დიაგნოსტიკის კოდი.',
     });
@@ -2085,6 +2144,14 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'სერვისი დროებით ხელმისაწვდომი არ არის. ცოტა ხანში სცადეთ ხელახლა.';
+
+  @override
+  String get guest_networkOffline =>
+      'ინტერნეტ-კავშირი არ არის. შეამოწმეთ Wi-Fi ან მობილური ინტერნეტი და სცადეთ ხელახლა.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN ამ ქსელიდან არ პასუხობს. სცადეთ მოგვიანებით ან გამოიყენეთ სხვა ქსელი.';
 
   @override
   String get guest_restoreError =>

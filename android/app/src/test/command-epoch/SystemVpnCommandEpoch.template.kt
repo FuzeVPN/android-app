@@ -235,6 +235,9 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
     private fun renewalRetryAfterMillis(profile: QuickTileProfile, code: String): Long? = null
     private fun ensureVpnAuthorized(publishFailure: Boolean = true) {}
     private fun localSession(profile: QuickTileProfile): String = "synthetic-session"
+    // Direct profiles only: no stealth entries, and the validated network every start waited for before.
+    private fun stealthPlanFor(request: WireGuardRequest): Any? = null
+    private fun restoreHasNetwork(profile: QuickTileProfile): Boolean = openVpn.hasUsableNetwork()
     /** Runs inside the admission of connectWireGuard, in the caller's mutex hold. */
     @Volatile var sessionHook: () -> Unit = {}
     private fun localSession(accountId: String, deviceId: String): String { sessionHook(); return "synthetic-session" }
@@ -372,6 +375,7 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
         const val NOT_PERMANENT_VPN = "the permanent VPN is no longer this app"
         const val ALWAYS_ON_VPN_APP_SETTING = "always_on_vpn_app"
         const val HOST_RUNNING_WAIT_MS = 5_000L
+        const val STEALTH_ENTRIES_UNAVAILABLE = "stealth_entries_unavailable"
     }
 }
 

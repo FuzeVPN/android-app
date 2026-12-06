@@ -8,7 +8,8 @@ d'admission WireGuard/OpenVPN depuis `AndroidVpnBridge.kt`.
 Le template fournit seulement des frontières synthétiques pour Android, le
 registre durable, la session et les moteurs. Il ne démarre pas de TUN et ne lit
 aucun Keystore réel. Les deux connexions conservent leur vrai préfixe de garde
-dans le mutex de transition du harness.
+dans le mutex de transition du harness. Les profils y sont directs : le plan
+furtif est absent et la reprise attend, comme avant, un réseau validé.
 
 Exécution (28 tests JUnit) avec les dépendances déjà en cache :
 

@@ -26,6 +26,16 @@ internal data class QuickTileSnapshot(
     val revision: Long = 0L,
 )
 
+/**
+ * The protocol the tile names: the state's, else the profile's; « Stealth » while the state's
+ * WireGuard tunnel goes through the stealth engine, as the notification and the application say.
+ * Null without a protocol.
+ */
+internal fun quickTileProtocolLabel(state: VpnState, profileProtocol: VpnProtocol?): String? {
+    val protocol = state.protocol ?: profileProtocol ?: return null
+    return VpnNotificationText.protocolLabel(protocol, stealth = state.stealth && state.protocol == VpnProtocol.WIREGUARD)
+}
+
 /** Debug builds only: tile states and revisions, never account or location data. */
 private inline fun tileDebug(message: () -> String) {
     if (BuildConfig.DEBUG) Log.d("FuzeVpnTile", message())
@@ -183,13 +193,9 @@ class VpnQuickTileService : TileService() {
         val state = snapshot.state
         val profile = snapshot.profile
         val localized = VpnForegroundService.localizedContext(this)
-        val protocol = state.protocol ?: profile?.protocol
         val location = state.locationName ?: profile?.locationName
-        val protocolLabel = when (protocol) {
-            VpnProtocol.WIREGUARD -> "WireGuard"
-            VpnProtocol.OPENVPN -> "OpenVPN"
-            null -> localized.getString(R.string.vpn_notification_title)
-        }
+        val protocolLabel = quickTileProtocolLabel(state, profile?.protocol)
+            ?: localized.getString(R.string.vpn_notification_title)
         val detail = when (state.status) {
             VpnStatus.CONNECTED -> localized.getString(
                 R.string.vpn_tile_connected,

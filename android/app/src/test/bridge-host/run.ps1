@@ -68,6 +68,11 @@ $optional = @('SystemStartAuthority.kt')
 # renewable sessions, or than those words) has none: the repository's own is compiled so the doubles
 # still build. SessionRenewal.kt is also the bridge's own session owner when present.
 $doubleContracts = @('openvpn/OpenVpnRenewalContract.kt', 'SessionRenewal.kt', 'VpnNotificationText.kt')
+# The stealth mode's entries and network reading, which the bridge and the tests use. A checked source
+# older than that mode has none: the repository's own are compiled, and its bridge fails those tests.
+$doubleContracts += @('NetworkReachability.kt', 'stealth/StealthJson.kt', 'stealth/StealthEntries.kt')
+# Its transports and plans, which the bridge hands to the engine double, and the recovery of its outbound.
+$doubleContracts += @('WireGuardTransport.kt')
 $sources = @()
 foreach ($file in $production) {
     $path = Join-Path $SourceRoot $file

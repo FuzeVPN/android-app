@@ -16,6 +16,7 @@ SPEC.loader.exec_module(sbom)
 ROOT = Path(__file__).resolve().parents[2]
 CREATED = "2026-10-19T00:00:00Z"
 ENGINE = "69c8c61792f04cc809dfef0c910414fb9afc06cd"
+XRAY_VERSION = "v1.260327.1-0.20261109052709-676eaf66f8f0"
 NATIVE_DEPENDENCIES = {"sources": [
     {"name": "asio", "url": "https://github.com/chriskohlhoff/asio.git", "ref": "asio-1-36-0",
      "commit": "231cb29bab30f82712fcd54faaea42424cc6e710", "license": "BSL-1.0", "openvpnPatchDirectory": "deps/vcpkg-ports/asio"},
@@ -485,6 +486,96 @@ class ReleaseSbomTest(unittest.TestCase):
         aar_tools = [f for f in result["files"] if f["fileName"].endswith(("/libwg.so", "/libwg-quick.so"))]
         self.assertTrue(aar_tools)
         self.assertTrue(all(self.related(result, f["SPDXID"], "GENERATED_FROM", names["wireguard-tools"]["SPDXID"]) for f in aar_tools))
+        # The Xray-core file patched in every libwg-go.so of the approved AAR is attributed.
+        modified = annotation(result)["coverage"]["modifiedUpstreamFiles"]
+        self.assertEqual([("github.com/xtls/xray-core", "app/proxyman/inbound/worker.go", "MPL-2.0")],
+                         [(item["module"], item["file"], item["declaredLicense"]) for item in modified])
+        files = {f["fileName"]: f["SPDXID"] for f in result["files"]}
+        self.assertTrue((ROOT / modified[0]["path"]).is_file())
+        libraries = [name for name in files if name.endswith("/libwg-go.so")]
+        self.assertEqual(4, len(libraries))
+        self.assertTrue(all(self.related(result, files[name], "GENERATED_FROM", files[modified[0]["path"]]) for name in libraries))
+        self.assertEqual("MPL-2.0", names["github.com/xtls/xray-core"]["licenseDeclared"])
+
+    # Stealth engine: Xray-core is linked into libwg-go with one reviewed patched file.
+    def use_stealth_engine(self):
+        original, patched = b"pipe(16*1024)\nhub(256)\n", b"pipe(1024*1024)\nhub(2048)\n"
+        patch_bytes = b"-pipe(16*1024)\n+pipe(1024*1024)\n-hub(256)\n+hub(2048)\n"
+        record = {"module": sbom.XRAY_MODULE, "version": XRAY_VERSION, "commit": "c" * 40, "license": "MPL-2.0",
+                  "purpose": "fixture queues", "patch": "xray-udp-queue.patch", "patch_sha256": sbom.digest(patch_bytes),
+                  "files": [{"path": "app/worker.go", "original_sha256": sbom.digest(original),
+                             "patched_sha256": sbom.digest(patched),
+                             "substitutions": [{"before": "16*1024", "after": "1024*1024", "count": 1},
+                                               {"before": "hub(256)", "after": "hub(2048)", "count": 1}]}]}
+        manifest = json.dumps(record).encode()
+        libwg = Path(sbom.GO_MOD).parent
+        go_sum = f"fixture\n{sbom.XRAY_MODULE} {XRAY_VERSION} h1:xray-fixture=\n{sbom.XRAY_MODULE} {XRAY_VERSION}/go.mod h1:mod=\n".encode()
+        for name, data in (("xray-udp-queue.patch", patch_bytes), ("xray-udp-queue.json", manifest), ("go.sum", go_sum)):
+            self.write(str(libwg / name), data)
+            self.metadata["nativeBuild"]["sourceHashes"][name] = sbom.digest(data)
+        self.published = f"{sbom.MODIFIED_SOURCES}/{sbom.XRAY_MODULE}@{XRAY_VERSION}/app/worker.go"
+        self.write(self.published, patched)
+        # A -mod=vendor build records the module without its h1.
+        self.current_elf = elf(extra=f"dep\t{sbom.XRAY_MODULE}\t{XRAY_VERSION}\t\n")
+        self.aar_data = zipped({"jni/arm64-v8a/libwg-go.so": self.current_elf, "classes.jar": b"fixture Java input"})
+        self.metadata["nativeBuild"]["abi"][0]["sha256"] = sbom.digest(self.current_elf)
+        self.metadata["sha256"] = sbom.digest(self.aar_data)
+        self.metadata["xrayCore"] = {"module": sbom.XRAY_MODULE, "version": XRAY_VERSION, "commit": "c" * 40,
+            "engineVersion": "26.11.9", "license": "MPL-2.0", "patch": {
+                "manifest": "xray-udp-queue.json", "manifestSha256": sbom.digest(manifest),
+                "patch": "xray-udp-queue.patch", "patchSha256": sbom.digest(patch_bytes), "file": "app/worker.go",
+                "originalSha256": sbom.digest(original), "patchedSha256": sbom.digest(patched), "substitutions": 2,
+                "build": "go build -mod=vendor -overlay"}}
+        self.write(sbom.AAR_METADATA, json.dumps(self.metadata))
+        self.write(str(Path(sbom.AAR_METADATA).parent / self.metadata["artifact"]), self.aar_data)
+
+    def test_modified_xray_core_file_is_attributed_to_its_module_patch_and_libraries(self):
+        self.use_stealth_engine()
+        result = self.generate()
+        files = {f["fileName"]: f for f in result["files"]}
+        modified, upstream = files[self.published], files[f"{sbom.XRAY_MODULE}@{XRAY_VERSION}/app/worker.go"]
+        patch = files[str(Path(sbom.GO_MOD).parent.as_posix()) + "/xray-udp-queue.patch"]
+        self.assertIn({"algorithm": "SHA256", "checksumValue": sbom.digest(b"pipe(1024*1024)\nhub(2048)\n")}, modified["checksums"])
+        self.assertIn({"algorithm": "SHA256", "checksumValue": sbom.digest(b"pipe(16*1024)\nhub(256)\n")}, upstream["checksums"])
+        evidence = annotation(modified)
+        self.assertEqual(("modified-upstream-file", "MPL-2.0", sbom.XRAY_MODULE, "c" * 40, 2),
+                         (evidence["scope"], evidence["declaredLicense"], evidence["module"], evidence["commit"], evidence["substitutions"]))
+        self.assertTrue(self.related(result, modified["SPDXID"], "FILE_MODIFIED", upstream["SPDXID"]))
+        self.assertTrue(self.related(result, patch["SPDXID"], "PATCH_APPLIED", upstream["SPDXID"]))
+        self.assertTrue(self.related(result, files["jni/arm64-v8a/libwg-go.so"]["SPDXID"], "GENERATED_FROM", modified["SPDXID"]))
+        self.assertTrue(self.related(result, modified["SPDXID"], "BUILD_DEPENDENCY_OF", result["documentDescribes"][0]))
+        module = self.package(result, sbom.XRAY_MODULE)
+        self.assertEqual(("MPL-2.0", f"git+https://{sbom.XRAY_MODULE}@{'c' * 40}"), (module["licenseDeclared"], module["downloadLocation"]))
+        self.assertTrue(self.related(result, files["jni/arm64-v8a/libwg-go.so"]["SPDXID"], "STATIC_LINK", module["SPDXID"]))
+        self.assertEqual(("h1:xray-fixture=", "go.sum of the AAR provenance"),
+                         (annotation(module)["goSum"], annotation(module)["goSumSource"]))
+        self.assertEqual("build-info", annotation(self.package(result, "golang.zx2c4.com/wireguard"))["goSumSource"])
+        self.assertEqual([self.published], [item["path"] for item in annotation(result)["coverage"]["modifiedUpstreamFiles"]])
+        self.assertIn(self.published, [item["path"] for item in annotation(self.package(result, "FuzeVPN Android release source-input snapshot"))["inputs"]])
+
+    def test_linked_xray_core_without_its_exact_patch_provenance_is_refused(self):
+        self.use_stealth_engine()
+        cases = [("missing provenance", lambda metadata: metadata.pop("xrayCore"), "needs its recorded patch provenance"),
+                 ("other version", lambda metadata: metadata["xrayCore"].update(version="v1.0.0"), "Embedded Xray-core module differs"),
+                 ("other patch", lambda metadata: metadata["xrayCore"]["patch"].update(patchSha256="0" * 64), "patch differs from AAR provenance"),
+                 ("unhashed patch", lambda metadata: metadata["nativeBuild"]["sourceHashes"].pop("xray-udp-queue.patch"),
+                  "must identify the Xray-core patch"),
+                 ("other license", lambda metadata: metadata["xrayCore"].update(license="MIT"), "patch manifest differs")]
+        original = json.loads(json.dumps(self.metadata))
+        for label, mutate, message in cases:
+            metadata = json.loads(json.dumps(original))
+            mutate(metadata)
+            self.write(sbom.AAR_METADATA, json.dumps(metadata))
+            with self.subTest(case=label), self.assertRaisesRegex(ValueError, message):
+                self.generate()
+        self.write(sbom.AAR_METADATA, json.dumps(original))
+        self.write(self.published, b"pipe(1024*1024)\nhub(4096)\n")
+        with self.assertRaisesRegex(ValueError, "Published modified Xray-core file differs"):
+            self.generate()
+        self.write(self.published, b"")
+        (self.root / self.published).unlink()
+        with self.assertRaises(OSError):
+            self.generate()
 
     def test_cli_failure_does_not_overwrite_an_existing_output(self):
         output = self.root / "output.json"

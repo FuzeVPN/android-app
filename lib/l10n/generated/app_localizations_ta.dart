@@ -292,6 +292,29 @@ class AppLocalizationsTa extends AppLocalizations {
   String get connection_protocol => 'நெறிமுறை';
 
   @override
+  String get connection_protocolAutomatic => 'தானியங்கி';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'WireGuard-ஐப் பயன்படுத்துகிறது, WireGuard தடுக்கப்பட்டால் Stealth-ஐ முயல்கிறது.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint =>
+      'WireGuard-ஐப் பயன்படுத்துகிறது.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'வேகமானது, பாதுகாப்பானது: அன்றாடப் பயன்பாட்டுக்குச் சிறந்த தேர்வு.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'நம்பகமானது, பரவலாக இணக்கமானது, WireGuard-ஐ விட மெதுவானது.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'VPN-களைத் தடுக்கும் நெட்வொர்க்குகள், நாடுகளுக்கு: உங்கள் இணைப்பைச் சாதாரண இணையப் போக்குவரத்து போலக் காட்டுகிறது. மெதுவானது: மாற்று வழியாக வைத்திருங்கள்.';
+
+  @override
   String get connection_connect => 'இணைக்கவும்';
 
   @override
@@ -594,6 +617,9 @@ class AppLocalizationsTa extends AppLocalizations {
   String get action_renew => 'புதுப்பிக்கவும்';
 
   @override
+  String get action_update => 'புதுப்பி';
+
+  @override
   String get action_signOut => 'வெளியேறவும்';
 
   @override
@@ -742,6 +768,8 @@ class AppLocalizationsTa extends AppLocalizations {
       'location_migration_device_changed': 'இட மாற்றத்தின்போது சாதனம் மாறியது',
       'tunnel_stop_failed': 'இட மாற்றம் கிடைக்கவில்லை',
       'device_clock_ahead': 'சாதனக் கடிகாரம் முன்னதாக உள்ளது',
+      'stealth_preference_unavailable': 'Stealth கிடைக்கவில்லை',
+      'stealth_update_required': 'Stealth-க்குப் புதுப்பிப்பு தேவை',
       'other': 'செயல்பாடு தோல்வியடைந்தது',
     });
     return '$_temp0';
@@ -796,6 +824,10 @@ class AppLocalizationsTa extends AppLocalizations {
           'புதிய இணைப்புக்கு முன், முந்தைய சுரங்கப்பாதை முழுமையாக நிறுத்தப்பட வேண்டும்.',
       'device_clock_ahead':
           'இந்தச் சாதனத்தின் கடிகாரம் முன்னதாக இருப்பதாகத் தெரிகிறது. உள்நுழைந்திருக்க, தானியங்கி தேதி மற்றும் நேரத்தை இயக்கவும்.',
+      'stealth_preference_unavailable':
+          'Stealth-ஐ இப்போது பயன்படுத்த முடியாது. FuzeVPN தானியங்கி முறையில் இணைக்கிறது.',
+      'stealth_update_required':
+          'Stealth-க்கு FuzeVPN-இன் புதிய பதிப்பு தேவை. Google Play-இல் ஆப்ஸைப் புதுப்பிக்கவும்.',
       'other':
           'செயல்பாட்டை முடிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும் அல்லது கண்டறிதல் குறியீட்டை ஆதரவுக் குழுவுக்கு அனுப்பவும்.',
     });
@@ -843,6 +875,10 @@ class AppLocalizationsTa extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 கிடைக்கவில்லை',
       'invalid_ip_families': 'நெட்வொர்க் உள்ளமைவு நிராகரிக்கப்பட்டது',
       'openvpn_renewal_expired': 'OpenVPN சான்றிதழ் காலாவதியானது',
+      'network_offline': 'இணைய இணைப்பு இல்லை',
+      'network_captive_portal': 'நெட்வொர்க்கில் உள்நுழைவு தேவை',
+      'network_unvalidated': 'இணையம் இல்லாத நெட்வொர்க்',
+      'api_unreachable': 'FuzeVPN பதிலளிக்கவில்லை',
       'other': 'சேவை கிடைக்கவில்லை',
     });
     return '$_temp0';
@@ -914,10 +950,22 @@ class AppLocalizationsTa extends AppLocalizations {
           'சுரங்கப்பாதை உள்ளமைவு முழுமையடையவில்லை அல்லது அங்கீகரிக்கப்பட்ட முகவரிகளுடன் பொருந்தவில்லை. பயன்பாட்டிலிருந்து மீண்டும் முயற்சிக்கவும்.',
       'openvpn_renewal_expired':
           'OpenVPN சான்றிதழ் காலாவதியாகிவிட்டது. அதைப் புதுப்பிக்கப் பயன்பாட்டில் புதிய இணைப்பைத் தொடங்கவும்.',
+      'network_offline':
+          'Wi-Fi அல்லது மொபைல் டேட்டாவைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.',
+      'network_captive_portal':
+          'இந்த நெட்வொர்க் அதன் இணையப் பக்கத்தில் உள்நுழையச் சொல்கிறது. உள்நுழைந்து மீண்டும் முயற்சிக்கவும்.',
+      'network_unvalidated':
+          'இந்த நெட்வொர்க் இணைய அணுகலை வழங்கவில்லை போல் தெரிகிறது. வேறொரு நெட்வொர்க்கை முயற்சிக்கவும்.',
+      'api_unreachable':
+          'இந்த நெட்வொர்க்கிலிருந்து FuzeVPN பதிலளிக்கவில்லை. பிறகு மீண்டும் முயற்சிக்கவும் அல்லது வேறொரு நெட்வொர்க்கைப் பயன்படுத்தவும்.',
       'other': 'சர்வர் பிழை ஏற்பட்டது. பின்னர் மீண்டும் முயற்சிக்கவும்.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'இந்த நெட்வொர்க்கிலிருந்து FuzeVPN பதிலளிக்கவில்லை. எப்படியும் இணைக்க, தானியங்கி அல்லது Stealth நெறிமுறையைத் தேர்ந்தெடுக்கவும்.';
 
   @override
   String get notice_retryLater => 'சில கணங்களில் மீண்டும் முயற்சிக்கவும்.';
@@ -1075,6 +1123,10 @@ class AppLocalizationsTa extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPN மீட்பு தோல்வியடைந்தது',
       'openvpn_renewal_required': 'OpenVPN சான்றிதழைப் புதுப்பிக்க வேண்டும்',
       'openvpn_renewal_rate_limited': 'அளவுக்கு அதிகமான முயற்சிகள்',
+      'stealth_entries_unavailable': 'Stealth தயாராக இல்லை',
+      'stealth_engine_unavailable': 'Stealth கிடைக்கவில்லை',
+      'stealth_handshake_timeout': 'Stealth பதிலளிக்கவில்லை',
+      'cached_profile_unavailable': 'சேமித்த இணைப்பு இல்லை',
       'other': 'வகைப்படுத்தப்படாத நேட்டிவ் VPN பிழை',
     });
     return '$_temp0';
@@ -1288,6 +1340,14 @@ class AppLocalizationsTa extends AppLocalizations {
           'OpenVPN P-256 CSR-ஐ Android Keystore-ஆல் உருவாக்கவோ கையொப்பமிடவோ முடியவில்லை.',
       'openvpn_renewal_rate_limited':
           'மீண்டும் முயல்வதற்கு முன் சிறிது நேரம் காத்திருக்கவும்.',
+      'stealth_entries_unavailable':
+          'இந்தச் சாதனத்தில் சரியான Stealth விவரங்கள் இல்லை. FuzeVPN கிடைக்கும்போது ஒருமுறை இணைக்கவும், அல்லது தானியங்கியைத் தேர்ந்தெடுக்கவும்.',
+      'stealth_engine_unavailable':
+          'இந்தச் சாதனத்தில் Stealth தொடங்க முடியவில்லை. தானியங்கி அல்லது WireGuard-ஐத் தேர்ந்தெடுக்கவும்.',
+      'stealth_handshake_timeout':
+          'Stealth வழியாக டனல் பதிலளிக்கவில்லை. பிறகு மீண்டும் முயற்சிக்கவும் அல்லது வேறொரு இருப்பிடத்தைத் தேர்ந்தெடுக்கவும்.',
+      'cached_profile_unavailable':
+          'FuzeVPN-ஐ அணுக முடியவில்லை, மேலும் சேமித்த எந்த இணைப்பும் இந்த இருப்பிடத்துடன் பொருந்தவில்லை. பிறகு மீண்டும் முயற்சிக்கவும்.',
       'other':
           'ஆவணப்படுத்தப்படாத நேட்டிவ் கிளை தோல்வியடைந்தது. கீழே காட்டப்பட்டுள்ள கண்டறிதல் குறியீட்டை ஆதரவுக் குழுவுக்கு அனுப்பவும்.',
     });
@@ -2109,6 +2169,14 @@ class AppLocalizationsTa extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'சேவை தற்காலிகமாகக் கிடைக்கவில்லை. சிறிது நேரத்தில் மீண்டும் முயற்சிக்கவும்.';
+
+  @override
+  String get guest_networkOffline =>
+      'இணைய இணைப்பு இல்லை. Wi-Fi அல்லது மொபைல் டேட்டாவைச் சரிபார்த்து மீண்டும் முயற்சிக்கவும்.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'இந்த நெட்வொர்க்கிலிருந்து FuzeVPN பதிலளிக்கவில்லை. பிறகு மீண்டும் முயற்சிக்கவும் அல்லது வேறொரு நெட்வொர்க்கைப் பயன்படுத்தவும்.';
 
   @override
   String get guest_restoreError =>

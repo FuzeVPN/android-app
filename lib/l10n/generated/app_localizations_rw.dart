@@ -292,6 +292,28 @@ class AppLocalizationsRw extends AppLocalizations {
   String get connection_protocol => 'Protokole';
 
   @override
+  String get connection_protocolAutomatic => 'Byikora';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Ikoresha WireGuard kandi igerageza Stealth iyo WireGuard yahagaritswe.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Ikoresha WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Yihuta kandi irizewe: ihitamo ryiza rya buri munsi.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Yageragejwe kandi ihuzwa n’ibintu byinshi, ariko itinda kurusha WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Ku miyoboro n’ibihugu bihagarika VPN: ituma ihuza ryanyu risa n’urujya n’uruza rusanzwe rwa interineti. Itinda: muyibike nk’inzira y’inyunganizi.';
+
+  @override
   String get connection_connect => 'Guhuza';
 
   @override
@@ -593,6 +615,9 @@ class AppLocalizationsRw extends AppLocalizations {
   String get action_renew => 'Kuvugurura';
 
   @override
+  String get action_update => 'Kuvugurura';
+
+  @override
   String get action_signOut => 'Gusohoka';
 
   @override
@@ -744,6 +769,8 @@ class AppLocalizationsRw extends AppLocalizations {
           'Igikoresho cyahindutse mu gihe cyo guhindura ahantu',
       'tunnel_stop_failed': 'Guhindura ahantu ntibishoboka',
       'device_clock_ahead': 'Isaha y’igikoresho iri imbere',
+      'stealth_preference_unavailable': 'Stealth ntiboneka',
+      'stealth_update_required': 'Stealth ikeneye kuvugururwa',
       'other': 'Igikorwa ntikigenze neza',
     });
     return '$_temp0';
@@ -797,6 +824,10 @@ class AppLocalizationsRw extends AppLocalizations {
           'Umuyoboro wabanje ugomba guhagarikwa burundu mbere y’ihuza rishya.',
       'device_clock_ahead':
           'Isaha y’iki gikoresho isa n’iri imbere. Mufungure itariki n’isaha byikora kugira ngo mukomeze kwinjira.',
+      'stealth_preference_unavailable':
+          'Stealth ntishobora gukoreshwa ubu. FuzeVPN irihuza ikoresheje Byikora.',
+      'stealth_update_required':
+          'Stealth ikeneye verisiyo nshya ya FuzeVPN. Muvugurure porogaramu muri Google Play.',
       'other':
           'Igikorwa ntikirangiye. Mwongere mugerageze cyangwa mwohereze kode y’isuzuma ku bufasha.',
     });
@@ -844,6 +875,10 @@ class AppLocalizationsRw extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 ntiboneka',
       'invalid_ip_families': 'Igenamiterere ry’urusobe ryanzwe',
       'openvpn_renewal_expired': 'Icyemezo cya OpenVPN cyarangiye',
+      'network_offline': 'Nta huza ry’interineti',
+      'network_captive_portal': 'Birasaba kwinjira mu muyoboro',
+      'network_unvalidated': 'Umuyoboro udafite interineti',
+      'api_unreachable': 'FuzeVPN ntisubiza',
       'other': 'Serivisi ntiboneka',
     });
     return '$_temp0';
@@ -915,10 +950,22 @@ class AppLocalizationsRw extends AppLocalizations {
           'Igenamiterere ry’umuyoboro ntiryuzuye cyangwa ntirihuza n’aderesi zemewe. Mwongere mugerageze muri porogaramu.',
       'openvpn_renewal_expired':
           'Icyemezo cya OpenVPN cyarangiye. Mutangire ihuza rishya muri porogaramu kugira ngo kivugururwe.',
+      'network_offline':
+          'Mugenzure Wi-Fi cyangwa data ya telefoni, hanyuma mwongere mugerageze.',
+      'network_captive_portal':
+          'Uyu muyoboro urabasaba kwinjira ku rupapuro rwawo rwa interineti. Mwinjire, hanyuma mwongere mugerageze.',
+      'network_unvalidated':
+          'Bigaragara ko uyu muyoboro udatanga interineti. Mugerageze undi muyoboro.',
+      'api_unreachable':
+          'FuzeVPN ntisubiza kuri uyu muyoboro. Mwongere mugerageze nyuma cyangwa mukoreshe undi muyoboro.',
       'other': 'Habaye ikosa rya seriveri. Mwongere mugerageze nyuma.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN ntisubiza kuri uyu muyoboro. Muhitemo porotokole Byikora cyangwa Stealth kugira ngo mwihuze uko byagenda kose.';
 
   @override
   String get notice_retryLater => 'Mwongere mugerageze nyuma y’akanya gato.';
@@ -1079,6 +1126,10 @@ class AppLocalizationsRw extends AppLocalizations {
       'openvpn_recovery_failed': 'Kugarura OpenVPN ntibyashobotse',
       'openvpn_renewal_required': 'Kuvugurura icyemezo cya OpenVPN birakenewe',
       'openvpn_renewal_rate_limited': 'Mwagerageje inshuro nyinshi',
+      'stealth_entries_unavailable': 'Stealth ntiriteguye',
+      'stealth_engine_unavailable': 'Stealth ntiboneka',
+      'stealth_handshake_timeout': 'Stealth ntiyasubije',
+      'cached_profile_unavailable': 'Nta huza ryabitswe',
       'other': 'Ikosa kavukire rya VPN ritashyizwe mu byiciro',
     });
     return '$_temp0';
@@ -1287,6 +1338,14 @@ class AppLocalizationsRw extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore ntiyashoboye gukora cyangwa gusinya CSR ya OpenVPN P-256.',
       'openvpn_renewal_rate_limited': 'Mutegereze mbere yo kongera kugerageza.',
+      'stealth_entries_unavailable':
+          'Iki gikoresho nta makuru ya Stealth yemewe gifite. Mwihuze rimwe igihe FuzeVPN igerwaho, cyangwa muhitemo Byikora.',
+      'stealth_engine_unavailable':
+          'Stealth ntishobora gutangira kuri iki gikoresho. Muhitemo Byikora cyangwa WireGuard.',
+      'stealth_handshake_timeout':
+          'Umuyoboro w’ibanga ntiwasubije unyuze kuri Stealth. Mwongere mugerageze nyuma cyangwa muhitemo ahandi hantu.',
+      'cached_profile_unavailable':
+          'FuzeVPN ntigerwaho kandi nta huza ryabitswe rihuye n’aha hantu. Mwongere mugerageze nyuma.',
       'other':
           'Igice kavukire kitari cyanditswe ntikigenze neza. Mwohereze ku bufasha kode y’isuzuma iri hepfo.',
     });
@@ -2107,6 +2166,14 @@ class AppLocalizationsRw extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Serivisi ntiboneka by’agateganyo. Mwongere mugerageze mu kanya gato.';
+
+  @override
+  String get guest_networkOffline =>
+      'Nta huza ry’interineti. Mugenzure Wi-Fi cyangwa data ya telefoni, hanyuma mwongere mugerageze.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN ntisubiza kuri uyu muyoboro. Mwongere mugerageze nyuma cyangwa mukoreshe undi muyoboro.';
 
   @override
   String get guest_restoreError =>

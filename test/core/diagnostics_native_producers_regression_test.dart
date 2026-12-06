@@ -137,6 +137,13 @@ const _nativeFailureCategories = <String, String>{
   // (disconnectByUser); when they cannot open, the controller records the
   // code through _nativeNotice. The user's stop request failed.
   'vpn_settings_unavailable': 'tunnel_stop_failed',
+  // Stealth mode: the Xray engine, the cached entries, the handshake through
+  // the envelope, and the saved profile of a start without the API.
+  'cached_profile_unavailable': 'tunnel_start_failed',
+  'stealth_engine_unavailable': 'runtime_unavailable',
+  'stealth_entries_invalid': 'invalid_configuration',
+  'stealth_entries_unavailable': 'tunnel_start_failed',
+  'stealth_handshake_timeout': 'handshake_timeout',
   // System VPN resume record and its saved session.
   'system_vpn_resume_blocked': 'system_vpn_resume_failed',
   'system_vpn_resume_error_invalid': 'system_vpn_resume_corrupt',
@@ -191,6 +198,17 @@ const _swallowedNativeMessages = <String, String>{
   'system_vpn_request_replaced': 'cancellation token, text never read',
   'system_vpn_start_superseded': 'cancellation token, text never read',
   'wireguard_call_withdrawn': 'withdrawn worker call, text never read',
+  // Stealth entries (StealthEntries.kt, StealthJson.kt): the import catches
+  // every exception as stealth_entries_invalid, a stored record that does not
+  // read becomes absent (runCatching), and a JSON value this code wrote itself
+  // is a programming error whose text is never read.
+  'object': 'IllegalArgumentException, caught as stealth_entries_invalid',
+  'json_name': 'IllegalArgumentException, text never read',
+  'json_syntax': 'IllegalArgumentException, caught as stealth_entries_invalid',
+  'json_value': 'IllegalArgumentException, text never read',
+  // WireGuardController.stealthBounds: callers pass at least one candidate,
+  // after stealth_entries_unavailable when there is none.
+  'no_stealth_candidate': 'require message, caller reports its typed code',
 };
 
 // Native literals that are not failure causes. Each reason is enforced below:
@@ -280,6 +298,19 @@ const _nativeWireFields = <String>{
   // Error value of the OpenVPN renewal API: the bridge renews once more with a
   // new key, then reports its own code (openvpn_renewal_required).
   'openvpn_renewal_expired',
+  // Members of the stealth entries (API body and encrypted record) and of
+  // the Xray configuration native code writes; never a failure cause.
+  'address_ipv6',
+  'as_listed',
+  'entry_id',
+  'max_parallel_connections',
+  'persistent_keepalive',
+  'public_key',
+  'refresh_after',
+  'short_id',
+  'stored_at',
+  'valid_until',
+  'wireguard_port',
 };
 const _nativeTimingSpans = <String>{
   'openvpn_certificate_read',

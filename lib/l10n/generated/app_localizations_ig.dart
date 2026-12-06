@@ -288,6 +288,28 @@ class AppLocalizationsIg extends AppLocalizations {
   String get connection_protocol => 'Usoro';
 
   @override
+  String get connection_protocolAutomatic => 'Akpaaka';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Na-eji WireGuard ma na-anwale Stealth ma ọ bụrụ na egbochiri WireGuard.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Na-eji WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Ọ dị ọsọ ma dịkwa nchebe: nhọrọ kacha mma maka ụbọchị niile.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Anwalela ya ma ọ na-adaba n’ọtụtụ ebe, mana ọ dị nwayọ karịa WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Maka netwọk na mba ndị na-egbochi VPN: ọ na-eme ka njikọ gị yie okporo ụzọ weebụ nkịtị. Ọ dị nwayọ: debe ya ka ọ bụrụ ndabere.';
+
+  @override
   String get connection_connect => 'Jikọọ';
 
   @override
@@ -582,6 +604,9 @@ class AppLocalizationsIg extends AppLocalizations {
   String get action_renew => 'Megharịa';
 
   @override
+  String get action_update => 'Melite';
+
+  @override
   String get action_signOut => 'Pụọ n’akaụntụ';
 
   @override
@@ -724,6 +749,8 @@ class AppLocalizationsIg extends AppLocalizations {
           'Ngwaọrụ agbanwere n’oge mgbanwe ebe',
       'tunnel_stop_failed': 'Mgbanwe ebe adịghị dị',
       'device_clock_ahead': 'Elekere ngwaọrụ dị n’ihu',
+      'stealth_preference_unavailable': 'Stealth adịghị',
+      'stealth_update_required': 'Stealth chọrọ mmelite',
       'other': 'Ọrụ dara',
     });
     return '$_temp0';
@@ -776,6 +803,10 @@ class AppLocalizationsIg extends AppLocalizations {
           'A ghaghị ịkwụsị tunnel nke gara aga kpamkpam tupu njikọ ọhụrụ.',
       'device_clock_ahead':
           'Elekere ngwaọrụ a yiri ka ọ dị n’ihu oge. Gbanye ụbọchị na oge akpaaka iji nọgide n’akaụntụ gị.',
+      'stealth_preference_unavailable':
+          'Enweghị ike iji Stealth ugbu a. FuzeVPN na-ejikọ na Akpaaka.',
+      'stealth_update_required':
+          'Stealth chọrọ ụdị FuzeVPN ọhụrụ karị. Melite ngwa ahụ site na Google Play.',
       'other':
           'Enweghị ike imecha ọrụ ahụ. Nwaa ọzọ ma ọ bụ zipụrụ ndị nkwado koodu nyocha nsogbu ahụ.',
     });
@@ -823,6 +854,10 @@ class AppLocalizationsIg extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 adịghị dị',
       'invalid_ip_families': 'Ajụrụ nhazi netwọkụ',
       'openvpn_renewal_expired': 'Asambodo OpenVPN agwụla oge',
+      'network_offline': 'Enweghị njikọ ịntanetị',
+      'network_captive_portal': 'Ọ dị mkpa ịbanye na netwọk',
+      'network_unvalidated': 'Netwọk na-enweghị ịntanetị',
+      'api_unreachable': 'FuzeVPN anaghị aza',
       'other': 'Ọrụ adịghị dị',
     });
     return '$_temp0';
@@ -883,10 +918,21 @@ class AppLocalizationsIg extends AppLocalizations {
           'Nhazi tunnel ezughị oke ma ọ bụ ọ dabaghị na adreesị e nyere ikike. Nwaa ọzọ site na ngwa a.',
       'openvpn_renewal_expired':
           'Asambodo OpenVPN agwụla oge. Malite njikọ ọhụrụ na ngwa ahụ iji megharịa ya.',
+      'network_offline': 'Lelee Wi-Fi ma ọ bụ data ekwentị, wee nwaa ọzọ.',
+      'network_captive_portal':
+          'Netwọk a na-arịọ gị ka ị banye na ibe weebụ ya. Banye, wee nwaa ọzọ.',
+      'network_unvalidated':
+          'Ọ dị ka netwọk a anaghị enye ohere ịntanetị. Nwaa netwọk ọzọ.',
+      'api_unreachable':
+          'FuzeVPN anaghị aza site na netwọk a. Nwaa ọzọ ma emechaa ma ọ bụ jiri netwọk ọzọ.',
       'other': 'Njehie sava mere. Nwaa ọzọ mgbe e mesịrị.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN anaghị aza site na netwọk a. Họrọ protocol Akpaaka ma ọ bụ Stealth ka i jikọọ n’agbanyeghị.';
 
   @override
   String get notice_retryLater => 'Nwaa ọzọ n’oge na-adịghị anya.';
@@ -1030,6 +1076,10 @@ class AppLocalizationsIg extends AppLocalizations {
       'key_generation_failed': 'Enweghị ike imepụta igodo WireGuard',
       'csr_generation_failed': 'Enweghị ike imepụta CSR OpenVPN',
       'openvpn_renewal_rate_limited': 'Mbọ gafere oke',
+      'stealth_entries_unavailable': 'Stealth adịbeghị njikere',
+      'stealth_engine_unavailable': 'Stealth adịghị',
+      'stealth_handshake_timeout': 'Stealth azaghị',
+      'cached_profile_unavailable': 'Enweghị njikọ echekwara',
       'other': 'Njehie VPN nke injin amataghị ụdị ya',
     });
     return '$_temp0';
@@ -1229,6 +1279,14 @@ class AppLocalizationsIg extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore enweghị ike imepụta ma ọ bụ ibinye aka na CSR OpenVPN P-256.',
       'openvpn_renewal_rate_limited': 'Biko chere tupu ị nwaa ọzọ.',
+      'stealth_entries_unavailable':
+          'Ngwaọrụ a enweghị nkọwa Stealth ziri ezi. Jikọọ otu ugboro mgbe a ga-eru FuzeVPN, ma ọ bụ họrọ Akpaaka.',
+      'stealth_engine_unavailable':
+          'Stealth enweghị ike ịmalite na ngwaọrụ a. Họrọ Akpaaka ma ọ bụ WireGuard.',
+      'stealth_handshake_timeout':
+          'Ọwara ahụ azaghị site na Stealth. Nwaa ọzọ ma emechaa ma ọ bụ họrọ ọnọdụ ọzọ.',
+      'cached_profile_unavailable':
+          'Enweghị ike iru FuzeVPN, ọ dịghịkwa njikọ echekwara dabara na ọnọdụ a. Nwaa ọzọ ma emechaa.',
       'other':
           'Otu ngalaba injin nke enweghị akwụkwọ nkọwa dara. Zipụrụ ndị nkwado koodu nyocha nsogbu egosiri n’okpuru.',
     });
@@ -2030,6 +2088,14 @@ class AppLocalizationsIg extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Ọrụ ahụ adịghị dị nwa oge. Nwaa ọzọ n’oge na-adịghị anya.';
+
+  @override
+  String get guest_networkOffline =>
+      'Enweghị njikọ ịntanetị. Lelee Wi-Fi ma ọ bụ data ekwentị, wee nwaa ọzọ.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN anaghị aza site na netwọk a. Nwaa ọzọ ma emechaa ma ọ bụ jiri netwọk ọzọ.';
 
   @override
   String get guest_restoreError =>

@@ -139,6 +139,7 @@ class _LocationsPageState extends State<LocationsPage> {
           ? _currentLocationId(controller)
           : null,
       selectedLocationId: controller.selectedLocation?.id,
+      accepts: (server) => _locationServesEffectiveProtocol(controller, server),
     );
   }
 
@@ -156,7 +157,7 @@ class _LocationsPageState extends State<LocationsPage> {
     final device = controller.currentDeviceId;
     final selected = controller.selectedLocation?.id;
     final current = _currentLocationId(controller);
-    final protocol = controller.selectedProtocol;
+    final preference = controller.protocolPreference;
     final active = controller.isTunnelActive;
     _askingChange = true;
     try {
@@ -214,7 +215,7 @@ class _LocationsPageState extends State<LocationsPage> {
           controller.currentDeviceId != device ||
           controller.selectedLocation?.id != selected ||
           _currentLocationId(controller) != current ||
-          controller.selectedProtocol != protocol ||
+          controller.protocolPreference != preference ||
           !controller.canChangeLocation ||
           !controller.locations.any((item) => item.id == location.id)) {
         return;
@@ -1000,8 +1001,7 @@ class LocationRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selected = _currentLocationId(controller) == location.id;
-    final effectiveProtocol = _effectiveProtocol(controller);
-    final compatible = location.supports(effectiveProtocol);
+    final compatible = _locationServesEffectiveProtocol(controller, location);
     final locked =
         !selectionEnabled || !controller.canChangeLocation || !compatible;
     final favorite = controller.isFavoriteLocation(location.id);

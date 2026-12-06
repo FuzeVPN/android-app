@@ -291,6 +291,29 @@ class AppLocalizationsFa extends AppLocalizations {
   String get connection_protocol => 'پروتکل';
 
   @override
+  String get connection_protocolAutomatic => 'خودکار';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'از WireGuard استفاده می‌کند و اگر WireGuard مسدود باشد، Stealth را امتحان می‌کند.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint =>
+      'از WireGuard استفاده می‌کند.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'سریع و امن: بهترین انتخاب برای استفادهٔ روزمره.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'آزموده و سازگار با بیشتر شبکه‌ها، کندتر از WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'برای شبکه‌ها و کشورهایی که VPN را مسدود می‌کنند: اتصال شما را شبیه ترافیک عادی وب نشان می‌دهد. کندتر است: آن را برای مواقع لزوم نگه دارید.';
+
+  @override
   String get connection_connect => 'اتصال';
 
   @override
@@ -589,6 +612,9 @@ class AppLocalizationsFa extends AppLocalizations {
   String get action_renew => 'تمدید';
 
   @override
+  String get action_update => 'به‌روزرسانی';
+
+  @override
   String get action_signOut => 'خروج';
 
   @override
@@ -732,6 +758,8 @@ class AppLocalizationsFa extends AppLocalizations {
       'location_migration_device_changed': 'دستگاه هنگام تغییر مکان عوض شد',
       'tunnel_stop_failed': 'تغییر مکان در دسترس نیست',
       'device_clock_ahead': 'ساعت دستگاه جلو است',
+      'stealth_preference_unavailable': 'Stealth در دسترس نیست',
+      'stealth_update_required': 'Stealth به به‌روزرسانی نیاز دارد',
       'other': 'عملیات ناموفق بود',
     });
     return '$_temp0';
@@ -784,6 +812,10 @@ class AppLocalizationsFa extends AppLocalizations {
           'پیش از اتصال جدید، تونل قبلی باید کاملاً متوقف شود.',
       'device_clock_ahead':
           'به نظر می‌رسد ساعت این دستگاه جلو است. برای اینکه وارد حساب خود بمانید، تاریخ و زمان خودکار را روشن کنید.',
+      'stealth_preference_unavailable':
+          'فعلاً نمی‌توان از Stealth استفاده کرد. FuzeVPN در حالت خودکار وصل می‌شود.',
+      'stealth_update_required':
+          'Stealth به نسخه جدیدتری از FuzeVPN نیاز دارد. برنامه را از Google Play به‌روزرسانی کنید.',
       'other':
           'عملیات کامل نشد. دوباره تلاش کنید یا کد تشخیص را برای پشتیبانی ارسال کنید.',
     });
@@ -831,6 +863,10 @@ class AppLocalizationsFa extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 در دسترس نیست',
       'invalid_ip_families': 'پیکربندی شبکه رد شد',
       'openvpn_renewal_expired': 'گواهی OpenVPN منقضی شده است',
+      'network_offline': 'اتصال اینترنت وجود ندارد',
+      'network_captive_portal': 'ورود به شبکه لازم است',
+      'network_unvalidated': 'شبکه بدون اینترنت',
+      'api_unreachable': 'FuzeVPN پاسخ نمی‌دهد',
       'other': 'سرویس در دسترس نیست',
     });
     return '$_temp0';
@@ -892,10 +928,22 @@ class AppLocalizationsFa extends AppLocalizations {
           'پیکربندی تونل ناقص است یا با نشانی‌های مجاز مطابقت ندارد. از داخل برنامه دوباره تلاش کنید.',
       'openvpn_renewal_expired':
           'گواهی OpenVPN منقضی شده است. برای تمدید آن، اتصال جدیدی در برنامه آغاز کنید.',
+      'network_offline':
+          'Wi-Fi یا داده تلفن همراه را بررسی و دوباره تلاش کنید.',
+      'network_captive_portal':
+          'این شبکه از شما می‌خواهد در صفحه وب آن وارد شوید. وارد شوید و دوباره تلاش کنید.',
+      'network_unvalidated':
+          'به نظر می‌رسد این شبکه دسترسی به اینترنت نمی‌دهد. شبکه دیگری را امتحان کنید.',
+      'api_unreachable':
+          'FuzeVPN از این شبکه پاسخ نمی‌دهد. بعداً دوباره تلاش کنید یا از شبکه دیگری استفاده کنید.',
       'other': 'خطایی در سرور رخ داد. بعداً دوباره تلاش کنید.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN از این شبکه پاسخ نمی‌دهد. برای اتصال در هر حال، پروتکل خودکار یا Stealth را انتخاب کنید.';
 
   @override
   String get notice_retryLater => 'چند لحظه دیگر دوباره تلاش کنید.';
@@ -1042,6 +1090,10 @@ class AppLocalizationsFa extends AppLocalizations {
       'openvpn_recovery_failed': 'بازیابی OpenVPN ناموفق بود',
       'openvpn_renewal_required': 'تمدید گواهی OpenVPN لازم است',
       'openvpn_renewal_rate_limited': 'تلاش‌های بیش از حد',
+      'stealth_entries_unavailable': 'Stealth آماده نیست',
+      'stealth_engine_unavailable': 'Stealth در دسترس نیست',
+      'stealth_handshake_timeout': 'Stealth پاسخ نداد',
+      'cached_profile_unavailable': 'اتصال ذخیره‌شده‌ای وجود ندارد',
       'other': 'خطای طبقه‌بندی‌نشده وی‌پی‌ان محلی',
     });
     return '$_temp0';
@@ -1242,6 +1294,14 @@ class AppLocalizationsFa extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore نتوانست CSR مربوط به OpenVPN P-256 را ایجاد یا امضا کند.',
       'openvpn_renewal_rate_limited': 'پیش از تلاش دوباره کمی صبر کنید.',
+      'stealth_entries_unavailable':
+          'این دستگاه اطلاعات معتبر Stealth ندارد. یک بار وقتی FuzeVPN در دسترس است وصل شوید یا خودکار را انتخاب کنید.',
+      'stealth_engine_unavailable':
+          'Stealth روی این دستگاه اجرا نمی‌شود. خودکار یا WireGuard را انتخاب کنید.',
+      'stealth_handshake_timeout':
+          'تونل از طریق Stealth پاسخ نداد. بعداً دوباره تلاش کنید یا مکان دیگری را انتخاب کنید.',
+      'cached_profile_unavailable':
+          'FuzeVPN در دسترس نیست و هیچ اتصال ذخیره‌شده‌ای با این مکان مطابقت ندارد. بعداً دوباره تلاش کنید.',
       'other':
           'یک شاخه محلی مستندنشده ناموفق بود. کد تشخیص نمایش‌داده‌شده در زیر را برای پشتیبانی ارسال کنید.',
     });
@@ -2047,6 +2107,14 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'سرویس موقتاً در دسترس نیست. کمی بعد دوباره تلاش کنید.';
+
+  @override
+  String get guest_networkOffline =>
+      'اتصال اینترنت وجود ندارد. Wi-Fi یا داده تلفن همراه را بررسی و دوباره تلاش کنید.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN از این شبکه پاسخ نمی‌دهد. بعداً دوباره تلاش کنید یا از شبکه دیگری استفاده کنید.';
 
   @override
   String get guest_restoreError =>

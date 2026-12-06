@@ -2,6 +2,7 @@ package com.fuzevpn.android
 
 import org.json.JSONObject
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Test
@@ -45,6 +46,37 @@ class NativeInputContractTest {
         }
         assertEquals(32, TunnelNetworkSpec.cidr("10.20.0.2/32").prefix)
     }
+
+    // Format 1 unchanged: "transport" is optional in the WireGuard object, absent for a direct profile, and a
+    // version without the stealth mode ignores it (connecting directly). Anything else is not a profile.
+    @Test fun tileProfileTransportIsOptionalAndClosed() {
+        val direct = wireGuardProfile()
+        val stored = JSONObject(direct.encode())
+        assertEquals(1, stored.getInt("version"))
+        assertFalse(stored.getJSONObject("wireguard").has("transport"))
+        assertEquals(WireGuardTransport.DIRECT, QuickTileProfile.decode(stored.toString())?.wireGuardRequest?.transport)
+        for (transport in listOf(WireGuardTransport.AUTO, WireGuardTransport.STEALTH)) {
+            val asked = wireGuardProfile(transport)
+            val encoded = JSONObject(asked.encode())
+            assertEquals(1, encoded.getInt("version"))
+            assertEquals(transport.wireValue, encoded.getJSONObject("wireguard").getString("transport"))
+            assertEquals(asked, QuickTileProfile.decode(encoded.toString()))
+        }
+        assertEquals(direct, QuickTileProfile.decode(JSONObject(direct.encode()).apply {
+            getJSONObject("wireguard").put("transport", "direct")
+        }.toString()))
+        for (value in listOf("Stealth", "furtif", "", "xray", 1, JSONObject.NULL)) {
+            assertNull("$value", QuickTileProfile.decode(JSONObject(direct.encode()).apply {
+                getJSONObject("wireguard").put("transport", value)
+            }.toString()))
+        }
+    }
+
+    private fun wireGuardProfile(transport: WireGuardTransport = WireGuardTransport.DIRECT) = QuickTileProfile(
+        VpnProtocol.WIREGUARD, "account-1", "device-1", "paris-01", "Paris",
+        wireGuardRequest = WireGuardRequest("account-1", "device-1", "paris-01", "Paris", "10.8.0.2/32", listOf("10.8.0.1"),
+            "server-public-key", "203.0.113.10:51820", listOf("0.0.0.0/0"), transport = transport),
+    )
 
     private fun profile(label: String) =
         QuickTileProfile(VpnProtocol.OPENVPN, "account-1", "device-1", "paris-01", label)

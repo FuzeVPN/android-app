@@ -288,6 +288,28 @@ class AppLocalizationsPs extends AppLocalizations {
   String get connection_protocol => 'پروتوکول';
 
   @override
+  String get connection_protocolAutomatic => 'اتوماتیک';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'WireGuard کاروي او که WireGuard بند وي، Stealth هڅه کوي.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'WireGuard کاروي.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'چټک او خوندي: د ورځني کارونې لپاره غوره انتخاب.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'ازمویل شوی او په پراخه کچه سازګار، له WireGuard ورو.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'د هغو شبکو او هېوادونو لپاره چې VPN بندوي: ستاسو اړیکه د عادي ویب ترافیک په څېر ښیي. ورو دی: د بدیل په توګه یې وساتئ.';
+
+  @override
   String get connection_connect => 'وصل کړئ';
 
   @override
@@ -584,6 +606,9 @@ class AppLocalizationsPs extends AppLocalizations {
   String get action_renew => 'نوی کړئ';
 
   @override
+  String get action_update => 'تازه کول';
+
+  @override
   String get action_signOut => 'ووځئ';
 
   @override
@@ -727,6 +752,8 @@ class AppLocalizationsPs extends AppLocalizations {
       'location_migration_device_changed': 'د ځای بدلون پر مهال وسیله بدله شوه',
       'tunnel_stop_failed': 'د ځای بدلون شتون نلري',
       'device_clock_ahead': 'د وسیلې ساعت مخکې دی',
+      'stealth_preference_unavailable': 'Stealth شتون نلري',
+      'stealth_update_required': 'Stealth ته تازه کول اړین دي',
       'other': 'عملیه ناکامه شوه',
     });
     return '$_temp0';
@@ -779,6 +806,10 @@ class AppLocalizationsPs extends AppLocalizations {
           'پخوانی تونل باید له نوي اتصال مخکې په بشپړه توګه بند شي.',
       'device_clock_ahead':
           'د دې وسیلې ساعت مخکې ښکاري. ترڅو ننوتي پاتې شئ، د نېټې او وخت اتوماتیک تنظیم فعال کړئ.',
+      'stealth_preference_unavailable':
+          'Stealth اوس نشي کارېدای. FuzeVPN په اتوماتیک حالت کې وصلېږي.',
+      'stealth_update_required':
+          'Stealth د FuzeVPN نوې نسخې ته اړتیا لري. اپ له Google Play څخه تازه کړئ.',
       'other': 'عملیه بشپړه نشوه. بیا هڅه وکړئ یا د تشخیص کوډ ملاتړ ته ولېږئ.',
     });
     return '$_temp0';
@@ -825,6 +856,10 @@ class AppLocalizationsPs extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 شتون نلري',
       'invalid_ip_families': 'د شبکې تنظیمات رد شول',
       'openvpn_renewal_expired': 'د OpenVPN سرټیفیکېټ ختم شوی دی',
+      'network_offline': 'انټرنېټ اتصال نشته',
+      'network_captive_portal': 'شبکې ته ننوتل اړین دي',
+      'network_unvalidated': 'له انټرنېټ پرته شبکه',
+      'api_unreachable': 'FuzeVPN ځواب نه ورکوي',
       'other': 'خدمت شتون نلري',
     });
     return '$_temp0';
@@ -883,10 +918,21 @@ class AppLocalizationsPs extends AppLocalizations {
           'د تونل تنظیمات نابشپړ دي یا له اجازه ورکړل شویو پتو سره نه سمېږي. له اپلیکیشن څخه بیا هڅه وکړئ.',
       'openvpn_renewal_expired':
           'د OpenVPN سرټیفیکېټ ختم شوی دی. د نوي کولو لپاره یې په اپلیکیشن کې نوی اتصال پیل کړئ.',
+      'network_offline': 'Wi-Fi یا ګرځنده ډېټا وګورئ او بیا هڅه وکړئ.',
+      'network_captive_portal':
+          'دا شبکه غواړي چې د هغې په ویب پاڼه کې ننوځئ. ننوځئ او بیا هڅه وکړئ.',
+      'network_unvalidated':
+          'داسې ښکاري چې دا شبکه انټرنېټ ته لاسرسی نه ورکوي. بله شبکه وازمویئ.',
+      'api_unreachable':
+          'FuzeVPN له دې شبکې ځواب نه ورکوي. وروسته بیا هڅه وکړئ یا بله شبکه وکاروئ.',
       'other': 'د سرور تېروتنه رامنځته شوه. وروسته بیا هڅه وکړئ.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN له دې شبکې ځواب نه ورکوي. د دې لپاره چې بیا هم وصل شئ، اتوماتیک یا Stealth پروتوکول وټاکئ.';
 
   @override
   String get notice_retryLater => 'څو شېبې وروسته بیا هڅه وکړئ.';
@@ -1030,6 +1076,10 @@ class AppLocalizationsPs extends AppLocalizations {
       'openvpn_recovery_failed': 'د OpenVPN بیا رغونه ناکامه شوه',
       'openvpn_renewal_required': 'د OpenVPN سرټیفیکېټ نوي کول اړین دي',
       'openvpn_renewal_rate_limited': 'ډېرې هڅې',
+      'stealth_entries_unavailable': 'Stealth چمتو نه دی',
+      'stealth_engine_unavailable': 'Stealth شتون نلري',
+      'stealth_handshake_timeout': 'Stealth ځواب ورنکړ',
+      'cached_profile_unavailable': 'خوندي شوی اتصال نشته',
       'other': 'نامعلومه بومي VPN تېروتنه',
     });
     return '$_temp0';
@@ -1230,6 +1280,14 @@ class AppLocalizationsPs extends AppLocalizations {
           'Android Keystore ونه توانېد چې د OpenVPN P-256 CSR جوړ یا لاسلیک کړي.',
       'openvpn_renewal_rate_limited':
           'مهرباني وکړئ، له بیا هڅې مخکې یو څه انتظار وکړئ.',
+      'stealth_entries_unavailable':
+          'په دې وسیله کې د Stealth باوري معلومات نشته. یو ځل وصل شئ کله چې FuzeVPN د لاسرسي وړ وي، یا اتوماتیک وټاکئ.',
+      'stealth_engine_unavailable':
+          'Stealth په دې وسیله کې نشي پیل کېدای. اتوماتیک یا WireGuard وټاکئ.',
+      'stealth_handshake_timeout':
+          'تونل د Stealth له لارې ځواب ورنکړ. وروسته بیا هڅه وکړئ یا بل ځای وټاکئ.',
+      'cached_profile_unavailable':
+          'FuzeVPN ته لاسرسی نشته او هېڅ خوندي شوی اتصال له دې ځای سره سمون نه خوري. وروسته بیا هڅه وکړئ.',
       'other':
           'یوه نامستند بومي برخه ناکامه شوه. لاندې ښودل شوی د تشخیص کوډ ملاتړ ته ولېږئ.',
     });
@@ -2033,6 +2091,14 @@ class AppLocalizationsPs extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'دا خدمت د لنډ وخت لپاره شتون نلري. لږ وروسته بیا هڅه وکړئ.';
+
+  @override
+  String get guest_networkOffline =>
+      'انټرنېټ اتصال نشته. Wi-Fi یا ګرځنده ډېټا وګورئ او بیا هڅه وکړئ.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN له دې شبکې ځواب نه ورکوي. وروسته بیا هڅه وکړئ یا بله شبکه وکاروئ.';
 
   @override
   String get guest_restoreError =>

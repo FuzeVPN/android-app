@@ -48,6 +48,9 @@ internal data class QuickTileProfile(
                 put("allowed_ips", JSONArray(request.allowedIps))
                 put("addresses", JSONArray(request.network.addresses))
                 put("ip_families", JSONArray(request.network.ipFamilies))
+                // The preference, never the transport that won. Absent: direct, so a direct
+                // profile reads as it always did, and a version without the stealth mode ignores it.
+                if (request.transport != WireGuardTransport.DIRECT) put("transport", request.transport.wireValue)
             })
         }
     }.toString()
@@ -84,6 +87,9 @@ internal data class QuickTileProfile(
                         if (wireGuard.has("addresses")) put("addresses", wireGuard.requiredList("addresses", 2))
                         if (wireGuard.has("ip_families")) put("ip_families", wireGuard.requiredList("ip_families", 2))
                     }),
+                    transport = if (wireGuard.has("transport")) {
+                        requireNotNull(WireGuardTransport.fromWireValue(wireGuard.getString("transport")))
+                    } else WireGuardTransport.DIRECT,
                 )
             } else {
                 require(!root.has("wireguard"))

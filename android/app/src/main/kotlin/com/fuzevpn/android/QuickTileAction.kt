@@ -39,4 +39,6 @@ internal fun quickTileFailureOpensApplication(code: String?): Boolean = code in 
     "openvpn_certificate_identity_mismatch",
     "openvpn_certificate_expiry_mismatch",
     "openvpn_network_metadata_invalid",
+    // A stealth profile without usable entries: the app imports them again.
+    "stealth_entries_unavailable",
 )

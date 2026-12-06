@@ -8,6 +8,7 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import sys
 import tarfile
 import tempfile
 import unittest
@@ -363,7 +364,7 @@ class CommitBindingTests(unittest.TestCase):
         versions = {
             "application": "1.0.0+1", "flutter": "3.47.8", "gradle": "9.8.2", "android_gradle_plugin": "9.3.0",
             "kotlin": "2.3.20", "java": "17", "android_compile_sdk": "36", "android_min_sdk": "26",
-            "ndk": "28.2.13676358", "cmake": "3.22.1", "go_toolchain": "1.26.9", "native_dependencies": [],
+            "ndk": "28.2.13676358", "cmake": "3.22.1", "go_toolchain": "1.27.4", "native_dependencies": [],
             "go_modules": {}, "openvpn3": {"commit": "pinned-core"},
             "wireguard_android": {"tag": "1.0.20260102", "commit": "pinned-wireguard"},
             "openssl": {"version": "3.5.9", "sourceSha256": "official-hash", "androidApi": 26},
@@ -489,7 +490,7 @@ flutter:
         go_archive = self.archive("android/source-distribution/archives/go-fixture.src.tar.gz")
         self.addCleanup(patch.stopall)
         patch.object(package, "OPENSSL_SHA256", package.sha256_file(archive)).start()
-        patch.object(package, "GO_SOURCE_SHA256", package.sha256_file(go_archive)).start()
+        patch.object(package, "GO_SOURCE_SHA256", {"1.27.4": package.sha256_file(go_archive)}).start()
         self.write_json(f"{package.NATIVE_ROOT}/IMPORT-METADATA.json", {"openvpn3": {"commit": "fixture-core"}})
         self.write_json(f"{package.NATIVE_ROOT}/openssl/IMPORT-METADATA.json", {"version": "3.5.9", "sourceSha256": package.OPENSSL_SHA256, "androidApi": 26})
         self.write_json(f"{package.NATIVE_ROOT}/deps/DEPENDENCIES-METADATA.json", {"sources": []})
@@ -497,14 +498,14 @@ flutter:
             self.write(f"{package.NATIVE_ROOT}/openssl/source/{name}", "public fixture")
         self.write_json(f"{package.WIREGUARD_ROOT}/FUZEVPN-IMPORT-METADATA.json", {"source": {"tag": "fixture", "commit": "fixture-wireguard"}})
         aar = self.write(f"{package.WIREGUARD_ROOT}/dist/tunnel-1.0.20260102-fuzevpn-fgs.aar", "fixture AAR")
-        self.write_json(f"{package.WIREGUARD_ROOT}/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json", {"sha256": package.sha256_file(aar), "nativeBuild": {"go": "go version go1.26.9 windows/amd64"}})
+        self.write_json(f"{package.WIREGUARD_ROOT}/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json", {"sha256": package.sha256_file(aar), "nativeBuild": {"go": "go version go1.27.4 windows/amd64"}})
         for name in ("wireguard-tools/COPYING", "elf-cleaner/COPYING", "libwg-go/api-android.go", "libwg-go/go.mod", "libwg-go/go.sum"):
             self.write(f"{package.WIREGUARD_ROOT}/tunnel/tools/{name}", "" if name.endswith("go.sum") else "public source")
         self.write(f"{package.WIREGUARD_ROOT}/patches/fuzevpn/series", "0001-fixture.patch\n0002-fixture.patch\n")
         for name in ("android/gradle/verification-metadata.xml", "android/gradle/dependency-locks/app-maven.lockfile", "android/gradle/dependency-locks/app-patched.lockfile", "android/gradle/dependency-locks/url_launcher_android.lockfile", "docs/SOURCE_DISTRIBUTION.md", "tools/package_android_sources.py", "tools/tests/test_package_android_sources.py"):
             self.write(name, "# public fixture input" if name.endswith(".py") else "public fixture input")
         self.inventory(package.NATIVE_ROOT, package.NATIVE_LOCK)
-        self.write_json(package.EXTRA_MANIFEST, {"schema": 1, "components": [{"name": "go", "version": "1.26.9", "path": "android/source-distribution/archives/go-fixture.src.tar.gz", "sha256": package.GO_SOURCE_SHA256}], "missing_sources": []})
+        self.write_json(package.EXTRA_MANIFEST, {"schema": 1, "components": [{"name": "go", "version": "1.27.4", "path": "android/source-distribution/archives/go-fixture.src.tar.gz", "sha256": package.GO_SOURCE_SHA256["1.27.4"]}], "missing_sources": []})
         self.inventory("android/source-distribution", "android/source-distribution/SHA256SUMS")
 
     def write(self, name, content):
@@ -535,6 +536,26 @@ flutter:
         result = package.package_sources(self.root, check_only=True)
         self.assertEqual("required-project-native-inputs-present", result["coverage_status"])
         self.assertEqual([], result["missing_sources"])
+
+    def test_go_source_archive_is_the_official_one_of_the_aar_toolchain(self):
+        # The AAR provenance names the Go release whose official sources must be shipped.
+        aar = f"{package.WIREGUARD_ROOT}/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json"
+        metadata = json.loads((self.root / aar).read_text(encoding="utf-8"))
+        manifest = json.loads((self.root / package.EXTRA_MANIFEST).read_text(encoding="utf-8"))
+        for label, go, version, digest in (
+                ("older AAR toolchain", "go1.26.9", "1.27.4", package.GO_SOURCE_SHA256["1.27.4"]),
+                ("unreviewed toolchain", "go1.27.5", "1.27.5", package.GO_SOURCE_SHA256["1.27.4"]),
+                ("another archive", "go1.27.4", "1.27.4", "0" * 64)):
+            with self.subTest(case=label):
+                self.write_json(aar, dict(metadata, nativeBuild={"go": f"go version {go} windows/amd64"}))
+                component = dict(manifest["components"][0], version=version, sha256=digest)
+                self.write_json(package.EXTRA_MANIFEST, dict(manifest, components=[component]))
+                self.inventory("android/source-distribution", "android/source-distribution/SHA256SUMS")
+                # A digest other than the shipped archive's is refused before its identity is compared.
+                error = (rf"Official Go {go[2:]} source archive identity mismatch" if digest == manifest["components"][0]["sha256"]
+                         else "Supplementary source archive hash mismatch")
+                with self.assertRaisesRegex(package.PackageError, error):
+                    package.package_sources(self.root, check_only=True)
 
     def test_each_missing_entry_point_is_refused_and_explicit_partial_is_reported(self):
         for name in package.APPLICATION_INPUTS:
@@ -1009,7 +1030,7 @@ flutter:
         readme = package.source_readme(versions, [], []).decode("utf-8")
         self.assertIn("its 2 patches", readme)
         self.assertIn("`0001-fixture.patch`, then `0002-fixture.patch`", readme)
-        self.assertIn("Go 1.26.9", readme)
+        self.assertIn("Go 1.27.4", readme)
         self.assertNotIn("All required application/build/native source inputs are present", readme)
         self.assertIn("not a build of this archive", readme)
         # The coverage sentence names what is checked and what is not followed.
@@ -1058,6 +1079,149 @@ flutter:
         self.inventory(package.NATIVE_ROOT, package.NATIVE_LOCK)
         with self.assertRaisesRegex(package.PackageError, "OpenVPN 3 patch outside patches/openvpn3"):
             package.package_sources(self.root, check_only=True)
+
+    # Stealth engine (Xray-core in libwg-go): every go.sum entry ships for the offline
+    # proxy, and the upstream file changed by the compiled patch is published with it.
+    XRAY = "example.com/xray"
+    XRAY_VERSION = "v1.0.0"
+    WORKER = "app/worker.go"
+
+    def add_stealth_engine(self):
+        prefix = f"{self.XRAY}@{self.XRAY_VERSION}"
+        original = b"pipe(16*1024)\nhub(256)\n"
+        patched = b"pipe(1024*1024)\nhub(2048)\n"
+        go_mod = f"module {self.XRAY}\n".encode()
+        archive = self.root / "android/source-distribution/archives/example.com_xray@v1.0.0.zip"
+        with zipfile.ZipFile(archive, "w") as target:
+            for name, data in ((f"{prefix}/LICENSE", b"MPL fixture\n"), (f"{prefix}/go.mod", go_mod),
+                               (f"{prefix}/{self.WORKER}", original)):
+                target.writestr(zipfile.ZipInfo(name, date_time=(2026, 12, 5, 0, 0, 0)), data)
+        alone = b"module example.com/old\n"
+        metadata = "android/source-distribution/module-metadata/"
+        mod = self.write(metadata + "example.com_xray@v1.0.0.mod", go_mod)
+        info = self.write(metadata + "example.com_xray@v1.0.0.info", '{"Version":"v1.0.0"}')
+        only = self.write(metadata + "example.com_old@v0.1.0.mod", alone)
+        self.write(f"{package.WIREGUARD_ROOT}/tunnel/tools/libwg-go/go.sum",
+                   f"{self.XRAY} {self.XRAY_VERSION} {package.verify_source_archive(archive, go_module=prefix)}\n"
+                   f"{self.XRAY} {self.XRAY_VERSION}/go.mod {package.go_mod_h1(go_mod)}\n"
+                   f"example.com/old v0.1.0/go.mod {package.go_mod_h1(alone)}\n")
+        libwg = f"{package.WIREGUARD_ROOT}/tunnel/tools/libwg-go"
+        patch_file = self.write(f"{libwg}/xray-udp-queue.patch", "-pipe(16*1024)\n+pipe(1024*1024)\n")
+        record = {"module": self.XRAY, "version": self.XRAY_VERSION, "license": "MPL-2.0",
+                  "patch": "xray-udp-queue.patch", "patch_sha256": package.sha256_file(patch_file),
+                  "files": [{"path": self.WORKER, "original_sha256": hashlib.sha256(original).hexdigest(),
+                             "patched_sha256": hashlib.sha256(patched).hexdigest(),
+                             "substitutions": [{"before": "16*1024", "after": "1024*1024", "count": 1},
+                                               {"before": "hub(256)", "after": "hub(2048)", "count": 1}]}]}
+        patch_manifest = self.write_json(f"{libwg}/xray-udp-queue.json", record)
+        published = self.write(f"{package.MODIFIED_SOURCES_ROOT}{prefix}/{self.WORKER}", patched)
+        manifest = json.loads((self.root / package.EXTRA_MANIFEST).read_text(encoding="utf-8"))
+        manifest["components"].append({
+            "name": self.XRAY, "version": self.XRAY_VERSION, "path": archive.relative_to(self.root).as_posix(),
+            "sha256": package.sha256_file(archive), "go_sum": package.verify_source_archive(archive, go_module=prefix),
+            "go_mod_file": metadata + mod.name,
+            "go_mod_sha256": package.sha256_file(mod), "go_mod_sum": package.go_mod_h1(go_mod),
+            "version_info_file": metadata + info.name, "version_info_sha256": package.sha256_file(info)})
+        manifest["go_mod_only"] = [{"name": "example.com/old", "version": "v0.1.0", "go_mod_file": metadata + only.name,
+                                    "go_mod_sha256": package.sha256_file(only), "go_mod_sum": package.go_mod_h1(alone)}]
+        manifest["modified_files"] = [{
+            "module": self.XRAY, "version": self.XRAY_VERSION, "file": self.WORKER,
+            "path": published.relative_to(self.root).as_posix(), "license": "MPL-2.0",
+            "original_sha256": record["files"][0]["original_sha256"], "sha256": package.sha256_file(published),
+            "patch": f"{libwg}/xray-udp-queue.patch", "patch_sha256": record["patch_sha256"],
+            "patch_manifest": f"{libwg}/xray-udp-queue.json", "patch_manifest_sha256": package.sha256_file(patch_manifest)}]
+        self.write_json(package.EXTRA_MANIFEST, manifest)
+        aar = f"{package.WIREGUARD_ROOT}/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json"
+        self.write_json(aar, dict(json.loads((self.root / aar).read_text(encoding="utf-8")), xrayCore={
+            "module": self.XRAY, "version": self.XRAY_VERSION, "commit": "c" * 40, "engineVersion": "26.11.9",
+            "license": "MPL-2.0", "patch": {"file": self.WORKER, "patch": "xray-udp-queue.patch",
+                                            "patchSha256": record["patch_sha256"],
+                                            "manifestSha256": package.sha256_file(patch_manifest),
+                                            "originalSha256": record["files"][0]["original_sha256"],
+                                            "patchedSha256": record["files"][0]["patched_sha256"], "substitutions": 2}}))
+        self.inventory("android/source-distribution", "android/source-distribution/SHA256SUMS")
+        return manifest
+
+    def rewrite_manifest(self, manifest):
+        self.write_json(package.EXTRA_MANIFEST, manifest)
+        self.inventory("android/source-distribution", "android/source-distribution/SHA256SUMS")
+
+    def test_every_go_sum_entry_ships_the_go_mod_the_offline_proxy_serves(self):
+        manifest = self.add_stealth_engine()
+        self.assertEqual([], package.package_sources(self.root, check_only=True)["missing_sources"])
+        # A go.mod read alone by the pruned module graph must be shipped.
+        self.rewrite_manifest(dict(manifest, go_mod_only=[]))
+        self.assert_missing("Missing go.mod of example.com/old@v0.1.0")
+        # Its bytes must give the h1 of go.sum, even with a consistent SHA-256 record.
+        changed = self.write("android/source-distribution/module-metadata/example.com_old@v0.1.0.mod", "module example.com/other\n")
+        item = dict(manifest["go_mod_only"][0], go_mod_sha256=package.sha256_file(changed))
+        self.rewrite_manifest(dict(manifest, go_mod_only=[item]))
+        with self.assertRaisesRegex(package.PackageError, "go.mod checksum differs from go.sum: example.com/old@v0.1.0"):
+            package.package_sources(self.root, check_only=True)
+        # The .info of a module with a ZIP checksum is required too.
+        self.write("android/source-distribution/module-metadata/example.com_old@v0.1.0.mod", "module example.com/old\n")
+        (self.root / "android/source-distribution/module-metadata/example.com_xray@v1.0.0.info").unlink()
+        self.rewrite_manifest(manifest)
+        self.assert_missing("Missing Go module metadata: android/source-distribution/module-metadata/example.com_xray@v1.0.0.info")
+
+    def test_file_changed_by_the_compiled_xray_patch_is_published_with_it(self):
+        manifest = self.add_stealth_engine()
+        self.assertEqual([], package.package_sources(self.root, check_only=True)["missing_sources"])
+        readme = package.source_readme(package.collect_versions(self.root), [], []).decode("utf-8")
+        self.assertIn("android/source-distribution/modified/", readme)
+        self.assertIn("`xray-udp-queue.patch`", readme)
+        published = self.root / package.MODIFIED_SOURCES_ROOT / f"{self.XRAY}@{self.XRAY_VERSION}" / self.WORKER
+        # The file compiled into the AAR cannot be left out.
+        self.rewrite_manifest(dict(manifest, modified_files=[]))
+        with self.assertRaisesRegex(package.PackageError, "Unrecorded files in the modified sources"):
+            package.package_sources(self.root, check_only=True)
+        published.unlink()
+        self.inventory("android/source-distribution", "android/source-distribution/SHA256SUMS")
+        self.assert_missing(f"Missing modified source: {self.XRAY}@{self.XRAY_VERSION}/{self.WORKER}")
+        # Other bytes than the patched upstream file are refused, whatever their record says.
+        self.write(published.relative_to(self.root).as_posix(), b"pipe(1024*1024)\nhub(4096)\n")
+        record = dict(manifest["modified_files"][0], sha256=package.sha256_file(published))
+        self.rewrite_manifest(dict(manifest, modified_files=[record]))
+        with self.assertRaisesRegex(package.PackageError, "Modified source differs from its patch manifest"):
+            package.package_sources(self.root, check_only=True)
+        # A patch other than the one the AAR records is refused.
+        self.write(published.relative_to(self.root).as_posix(), b"pipe(1024*1024)\nhub(2048)\n")
+        self.rewrite_manifest(manifest)
+        self.assertEqual([], package.package_sources(self.root, check_only=True)["missing_sources"])
+        aar = f"{package.WIREGUARD_ROOT}/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json"
+        metadata = json.loads((self.root / aar).read_text(encoding="utf-8"))
+        metadata["xrayCore"]["patch"]["patchSha256"] = "0" * 64
+        self.write_json(aar, metadata)
+        with self.assertRaisesRegex(package.PackageError, "is not the patch compiled into the AAR"):
+            package.package_sources(self.root, check_only=True)
+
+    def test_offline_proxy_serves_go_mod_only_files_with_escaped_upper_case(self):
+        manifest = self.add_stealth_engine()
+        upper = self.write("android/source-distribution/module-metadata/example.com_Upper@v0.2.0-RC.mod", "module example.com/Upper\n")
+        manifest["go_mod_only"].append({"name": "example.com/Upper", "version": "v0.2.0-RC",
+                                        "go_mod_file": "android/source-distribution/module-metadata/" + upper.name,
+                                        "go_mod_sha256": package.sha256_file(upper)})
+        self.write_json(package.EXTRA_MANIFEST, manifest)
+        script = TOOL.parents[1] / "android/source-distribution/prepare_go_proxy.py"
+        copy = self.write("android/source-distribution/prepare_go_proxy.py", script.read_bytes())
+
+        def prepare(name):
+            return subprocess.run([sys.executable, "-B", str(copy), str(self.root.parent / name)],
+                                  capture_output=True, text=True)
+
+        result = prepare("proxy")
+        self.assertEqual(0, result.returncode, result.stderr)
+        proxy = self.root.parent / "proxy"
+        served = sorted(path.relative_to(proxy).as_posix() for path in proxy.rglob("*") if path.is_file())
+        self.assertEqual(["example.com/!upper/@v/v0.2.0-!r!c.mod", "example.com/old/@v/v0.1.0.mod",
+                          "example.com/xray/@v/v1.0.0.info", "example.com/xray/@v/v1.0.0.mod",
+                          "example.com/xray/@v/v1.0.0.zip"], served)
+        self.assertEqual(upper.read_bytes(), (proxy / "example.com/!upper/@v/v0.2.0-!r!c.mod").read_bytes())
+        # A changed byte or an existing output directory is refused.
+        upper.write_text("module example.com/Other\n", encoding="utf-8")
+        self.assertIn("Source hash mismatch", prepare("other").stderr)
+        self.assertFalse((self.root.parent / "other").exists())
+        self.assertIn("must not exist", prepare("proxy").stderr)
 
 
 class RepositoryExportCompletenessTests(unittest.TestCase):

@@ -290,6 +290,28 @@ class AppLocalizationsMs extends AppLocalizations {
   String get connection_protocol => 'Protokol';
 
   @override
+  String get connection_protocolAutomatic => 'Automatik';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Menggunakan WireGuard dan mencuba Stealth jika WireGuard disekat.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Menggunakan WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Pantas dan selamat: pilihan terbaik untuk kegunaan harian.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Terbukti dan serasi secara meluas, lebih perlahan daripada WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Untuk rangkaian dan negara yang menyekat VPN: menjadikan sambungan anda kelihatan seperti trafik web biasa. Lebih perlahan: simpan sebagai sandaran.';
+
+  @override
   String get connection_connect => 'Sambung';
 
   @override
@@ -589,6 +611,9 @@ class AppLocalizationsMs extends AppLocalizations {
   String get action_renew => 'Perbaharui';
 
   @override
+  String get action_update => 'Kemas kini';
+
+  @override
   String get action_signOut => 'Log keluar';
 
   @override
@@ -737,6 +762,8 @@ class AppLocalizationsMs extends AppLocalizations {
           'Peranti berubah semasa perubahan lokasi',
       'tunnel_stop_failed': 'Perubahan lokasi tidak tersedia',
       'device_clock_ahead': 'Jam peranti terlalu cepat',
+      'stealth_preference_unavailable': 'Stealth tidak tersedia',
+      'stealth_update_required': 'Kemas kini diperlukan untuk Stealth',
       'other': 'Operasi gagal',
     });
     return '$_temp0';
@@ -790,6 +817,10 @@ class AppLocalizationsMs extends AppLocalizations {
           'Terowong sebelumnya mesti dihentikan sepenuhnya sebelum sambungan baharu dibuat.',
       'device_clock_ahead':
           'Jam pada peranti ini nampaknya terlalu cepat. Hidupkan tarikh dan masa automatik untuk kekal log masuk.',
+      'stealth_preference_unavailable':
+          'Stealth tidak boleh digunakan buat masa ini. FuzeVPN menyambung dengan Automatik.',
+      'stealth_update_required':
+          'Stealth memerlukan versi FuzeVPN yang lebih baharu. Kemas kini apl daripada Google Play.',
       'other':
           'Operasi tidak dapat diselesaikan. Cuba lagi atau hantar kod diagnostik kepada sokongan.',
     });
@@ -837,6 +868,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 tidak tersedia',
       'invalid_ip_families': 'Konfigurasi rangkaian ditolak',
       'openvpn_renewal_expired': 'Sijil OpenVPN tamat tempoh',
+      'network_offline': 'Tiada sambungan Internet',
+      'network_captive_portal': 'Log masuk ke rangkaian diperlukan',
+      'network_unvalidated': 'Rangkaian tanpa Internet',
+      'api_unreachable': 'FuzeVPN tidak bertindak balas',
       'other': 'Perkhidmatan tidak tersedia',
     });
     return '$_temp0';
@@ -901,10 +936,22 @@ class AppLocalizationsMs extends AppLocalizations {
           'Konfigurasi terowong tidak lengkap atau tidak sepadan dengan alamat yang dibenarkan. Cuba lagi dari aplikasi.',
       'openvpn_renewal_expired':
           'Sijil OpenVPN telah tamat tempoh. Mulakan sambungan baharu dalam aplikasi untuk memperbaharuinya.',
+      'network_offline':
+          'Semak Wi-Fi atau data mudah alih, kemudian cuba lagi.',
+      'network_captive_portal':
+          'Rangkaian ini meminta anda log masuk di halaman webnya. Log masuk, kemudian cuba lagi.',
+      'network_unvalidated':
+          'Rangkaian ini nampaknya tidak memberi akses Internet. Cuba rangkaian lain.',
+      'api_unreachable':
+          'FuzeVPN tidak bertindak balas dari rangkaian ini. Cuba lagi nanti atau gunakan rangkaian lain.',
       'other': 'Ralat pelayan berlaku. Cuba lagi kemudian.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN tidak bertindak balas dari rangkaian ini. Pilih protokol Automatik atau Stealth untuk menyambung juga.';
 
   @override
   String get notice_retryLater => 'Cuba lagi dalam beberapa ketika.';
@@ -1057,6 +1104,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'openvpn_recovery_failed': 'Pemulihan OpenVPN gagal',
       'openvpn_renewal_required': 'Sijil OpenVPN perlu diperbaharui',
       'openvpn_renewal_rate_limited': 'Terlalu banyak percubaan',
+      'stealth_entries_unavailable': 'Stealth belum sedia',
+      'stealth_engine_unavailable': 'Stealth tidak tersedia',
+      'stealth_handshake_timeout': 'Stealth tidak bertindak balas',
+      'cached_profile_unavailable': 'Tiada sambungan disimpan',
       'other': 'Ralat VPN asli tidak diklasifikasikan',
     });
     return '$_temp0';
@@ -1268,6 +1319,14 @@ class AppLocalizationsMs extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore tidak dapat mencipta atau menandatangani CSR OpenVPN P-256.',
       'openvpn_renewal_rate_limited': 'Sila tunggu sebelum mencuba lagi.',
+      'stealth_entries_unavailable':
+          'Peranti ini tiada butiran Stealth yang sah. Sambung sekali semasa FuzeVPN boleh dicapai, atau pilih Automatik.',
+      'stealth_engine_unavailable':
+          'Stealth tidak dapat bermula pada peranti ini. Pilih Automatik atau WireGuard.',
+      'stealth_handshake_timeout':
+          'Terowong tidak bertindak balas melalui Stealth. Cuba lagi nanti atau pilih lokasi lain.',
+      'cached_profile_unavailable':
+          'FuzeVPN tidak dapat dicapai dan tiada sambungan disimpan yang sepadan dengan lokasi ini. Cuba lagi nanti.',
       'other':
           'Cabang asli yang tidak didokumenkan gagal. Hantar kod diagnostik yang dipaparkan di bawah kepada sokongan.',
     });
@@ -2084,6 +2143,14 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Perkhidmatan tidak tersedia buat sementara waktu. Cuba lagi sebentar.';
+
+  @override
+  String get guest_networkOffline =>
+      'Tiada sambungan Internet. Semak Wi-Fi atau data mudah alih, kemudian cuba lagi.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN tidak bertindak balas dari rangkaian ini. Cuba lagi nanti atau gunakan rangkaian lain.';
 
   @override
   String get guest_restoreError =>

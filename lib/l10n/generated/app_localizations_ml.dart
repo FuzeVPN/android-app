@@ -292,6 +292,29 @@ class AppLocalizationsMl extends AppLocalizations {
   String get connection_protocol => 'പ്രോട്ടോക്കോൾ';
 
   @override
+  String get connection_protocolAutomatic => 'സ്വയമേവ';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'WireGuard ഉപയോഗിക്കുന്നു, WireGuard തടഞ്ഞാൽ Stealth പരീക്ഷിക്കുന്നു.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint =>
+      'WireGuard ഉപയോഗിക്കുന്നു.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'വേഗമേറിയതും സുരക്ഷിതവും: ദിവസേനയുള്ള ഉപയോഗത്തിന് ഏറ്റവും മികച്ചത്.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'പരീക്ഷിച്ചുറപ്പിച്ചതും വ്യാപകമായി അനുയോജ്യവും, WireGuard-നെക്കാൾ വേഗം കുറവ്.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'VPN തടയുന്ന നെറ്റ്‌വർക്കുകൾക്കും രാജ്യങ്ങൾക്കും: നിങ്ങളുടെ കണക്ഷനെ സാധാരണ വെബ് ട്രാഫിക് പോലെ തോന്നിക്കുന്നു. വേഗം കുറവ്: ഒരു ബദലായി സൂക്ഷിക്കുക.';
+
+  @override
   String get connection_connect => 'ബന്ധിപ്പിക്കുക';
 
   @override
@@ -592,6 +615,9 @@ class AppLocalizationsMl extends AppLocalizations {
   String get action_renew => 'പുതുക്കുക';
 
   @override
+  String get action_update => 'അപ്ഡേറ്റ് ചെയ്യുക';
+
+  @override
   String get action_signOut => 'സൈൻ ഔട്ട് ചെയ്യുക';
 
   @override
@@ -737,6 +763,8 @@ class AppLocalizationsMl extends AppLocalizations {
       'location_migration_device_changed': 'ലൊക്കേഷൻ മാറ്റത്തിനിടെ ഉപകരണം മാറി',
       'tunnel_stop_failed': 'ലൊക്കേഷൻ മാറ്റം ലഭ്യമല്ല',
       'device_clock_ahead': 'ഉപകരണ ക്ലോക്ക് മുന്നിലാണ്',
+      'stealth_preference_unavailable': 'Stealth ലഭ്യമല്ല',
+      'stealth_update_required': 'Stealth-ന് അപ്ഡേറ്റ് ആവശ്യമാണ്',
       'other': 'പ്രവർത്തനം പരാജയപ്പെട്ടു',
     });
     return '$_temp0';
@@ -791,6 +819,10 @@ class AppLocalizationsMl extends AppLocalizations {
           'മുൻ ടണൽ പൂർണ്ണമായി നിർത്തിയ ശേഷമേ പുതിയ കണക്ഷൻ സാധ്യമാകൂ.',
       'device_clock_ahead':
           'ഈ ഉപകരണത്തിന്റെ ക്ലോക്ക് മുന്നിലാണെന്ന് തോന്നുന്നു. സൈൻ ഇൻ ചെയ്ത നിലയിൽ തുടരാൻ സ്വയമേവയുള്ള തീയതിയും സമയവും ഓണാക്കുക.',
+      'stealth_preference_unavailable':
+          'Stealth ഇപ്പോൾ ഉപയോഗിക്കാനാകില്ല. FuzeVPN സ്വയമേവ മോഡിൽ കണക്റ്റ് ചെയ്യുന്നു.',
+      'stealth_update_required':
+          'Stealth-ന് FuzeVPN-ന്റെ പുതിയ പതിപ്പ് വേണം. Google Play-ൽ നിന്ന് ആപ്പ് അപ്ഡേറ്റ് ചെയ്യുക.',
       'other':
           'പ്രവർത്തനം പൂർത്തിയാക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക അല്ലെങ്കിൽ ഡയഗ്നോസ്റ്റിക് കോഡ് പിന്തുണാ ടീമിന് അയയ്ക്കുക.',
     });
@@ -838,6 +870,10 @@ class AppLocalizationsMl extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 ലഭ്യമല്ല',
       'invalid_ip_families': 'നെറ്റ്‌വർക്ക് കോൺഫിഗറേഷൻ നിരസിച്ചു',
       'openvpn_renewal_expired': 'OpenVPN സർട്ടിഫിക്കറ്റിന്റെ കാലാവധി കഴിഞ്ഞു',
+      'network_offline': 'ഇന്റർനെറ്റ് കണക്ഷനില്ല',
+      'network_captive_portal': 'നെറ്റ്‌വർക്കിൽ സൈൻ ഇൻ ചെയ്യണം',
+      'network_unvalidated': 'ഇന്റർനെറ്റില്ലാത്ത നെറ്റ്‌വർക്ക്',
+      'api_unreachable': 'FuzeVPN പ്രതികരിക്കുന്നില്ല',
       'other': 'സേവനം ലഭ്യമല്ല',
     });
     return '$_temp0';
@@ -907,10 +943,22 @@ class AppLocalizationsMl extends AppLocalizations {
           'ടണൽ കോൺഫിഗറേഷൻ അപൂർണ്ണമാണ്, അല്ലെങ്കിൽ അനുവദിച്ച വിലാസങ്ങളുമായി പൊരുത്തപ്പെടുന്നില്ല. ആപ്പിൽ നിന്ന് വീണ്ടും ശ്രമിക്കുക.',
       'openvpn_renewal_expired':
           'OpenVPN സർട്ടിഫിക്കറ്റിന്റെ കാലാവധി കഴിഞ്ഞു. അത് പുതുക്കാൻ ആപ്പിൽ ഒരു പുതിയ കണക്ഷൻ ആരംഭിക്കുക.',
+      'network_offline':
+          'Wi-Fi അല്ലെങ്കിൽ മൊബൈൽ ഡാറ്റ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.',
+      'network_captive_portal':
+          'ഈ നെറ്റ്‌വർക്ക് അതിന്റെ വെബ് പേജിൽ സൈൻ ഇൻ ചെയ്യാൻ ആവശ്യപ്പെടുന്നു. സൈൻ ഇൻ ചെയ്ത് വീണ്ടും ശ്രമിക്കുക.',
+      'network_unvalidated':
+          'ഈ നെറ്റ്‌വർക്ക് ഇന്റർനെറ്റ് ആക്‌സസ് നൽകുന്നില്ലെന്ന് തോന്നുന്നു. മറ്റൊരു നെറ്റ്‌വർക്ക് പരീക്ഷിക്കുക.',
+      'api_unreachable':
+          'ഈ നെറ്റ്‌വർക്കിൽ നിന്ന് FuzeVPN പ്രതികരിക്കുന്നില്ല. പിന്നീട് വീണ്ടും ശ്രമിക്കുക അല്ലെങ്കിൽ മറ്റൊരു നെറ്റ്‌വർക്ക് ഉപയോഗിക്കുക.',
       'other': 'ഒരു സെർവർ പിശക് സംഭവിച്ചു. പിന്നീട് വീണ്ടും ശ്രമിക്കുക.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'ഈ നെറ്റ്‌വർക്കിൽ നിന്ന് FuzeVPN പ്രതികരിക്കുന്നില്ല. എന്നിട്ടും കണക്റ്റ് ചെയ്യാൻ സ്വയമേവ അല്ലെങ്കിൽ Stealth പ്രോട്ടോക്കോൾ തിരഞ്ഞെടുക്കുക.';
 
   @override
   String get notice_retryLater => 'കുറച്ച് സമയത്തിന് ശേഷം വീണ്ടും ശ്രമിക്കുക.';
@@ -1063,6 +1111,10 @@ class AppLocalizationsMl extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPN വീണ്ടെടുക്കൽ പരാജയപ്പെട്ടു',
       'openvpn_renewal_required': 'OpenVPN സർട്ടിഫിക്കറ്റ് പുതുക്കൽ ആവശ്യമാണ്',
       'openvpn_renewal_rate_limited': 'വളരെയധികം ശ്രമങ്ങൾ നടത്തി',
+      'stealth_entries_unavailable': 'Stealth തയ്യാറല്ല',
+      'stealth_engine_unavailable': 'Stealth ലഭ്യമല്ല',
+      'stealth_handshake_timeout': 'Stealth പ്രതികരിച്ചില്ല',
+      'cached_profile_unavailable': 'സംരക്ഷിച്ച കണക്ഷനില്ല',
       'other': 'തരംതിരിക്കാത്ത നേറ്റീവ് VPN പിശക്',
     });
     return '$_temp0';
@@ -1270,6 +1322,14 @@ class AppLocalizationsMl extends AppLocalizations {
           'OpenVPN P-256 CSR സൃഷ്ടിക്കാനോ ഒപ്പിടാനോ Android Keystore-ന് കഴിഞ്ഞില്ല.',
       'openvpn_renewal_rate_limited':
           'വീണ്ടും ശ്രമിക്കുന്നതിന് മുമ്പ് ദയവായി കാത്തിരിക്കുക.',
+      'stealth_entries_unavailable':
+          'ഈ ഉപകരണത്തിൽ സാധുവായ Stealth വിവരങ്ങളില്ല. FuzeVPN ലഭ്യമായിരിക്കുമ്പോൾ ഒരിക്കൽ കണക്റ്റ് ചെയ്യുക, അല്ലെങ്കിൽ സ്വയമേവ തിരഞ്ഞെടുക്കുക.',
+      'stealth_engine_unavailable':
+          'ഈ ഉപകരണത്തിൽ Stealth ആരംഭിക്കാനാകില്ല. സ്വയമേവ അല്ലെങ്കിൽ WireGuard തിരഞ്ഞെടുക്കുക.',
+      'stealth_handshake_timeout':
+          'Stealth വഴി ടണൽ പ്രതികരിച്ചില്ല. പിന്നീട് വീണ്ടും ശ്രമിക്കുക അല്ലെങ്കിൽ മറ്റൊരു ലൊക്കേഷൻ തിരഞ്ഞെടുക്കുക.',
+      'cached_profile_unavailable':
+          'FuzeVPN-ൽ എത്താനാകുന്നില്ല, ഈ ലൊക്കേഷനുമായി പൊരുത്തപ്പെടുന്ന സംരക്ഷിച്ച കണക്ഷനുമില്ല. പിന്നീട് വീണ്ടും ശ്രമിക്കുക.',
       'other':
           'ഡോക്യുമെന്റ് ചെയ്യാത്ത ഒരു നേറ്റീവ് കോഡ് ഭാഗം പരാജയപ്പെട്ടു. താഴെ കാണിച്ചിരിക്കുന്ന ഡയഗ്നോസ്റ്റിക് കോഡ് പിന്തുണാ ടീമിന് അയയ്ക്കുക.',
     });
@@ -2093,6 +2153,14 @@ class AppLocalizationsMl extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'സേവനം താൽക്കാലികമായി ലഭ്യമല്ല. കുറച്ച് സമയത്തിന് ശേഷം വീണ്ടും ശ്രമിക്കുക.';
+
+  @override
+  String get guest_networkOffline =>
+      'ഇന്റർനെറ്റ് കണക്ഷനില്ല. Wi-Fi അല്ലെങ്കിൽ മൊബൈൽ ഡാറ്റ പരിശോധിച്ച് വീണ്ടും ശ്രമിക്കുക.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'ഈ നെറ്റ്‌വർക്കിൽ നിന്ന് FuzeVPN പ്രതികരിക്കുന്നില്ല. പിന്നീട് വീണ്ടും ശ്രമിക്കുക അല്ലെങ്കിൽ മറ്റൊരു നെറ്റ്‌വർക്ക് ഉപയോഗിക്കുക.';
 
   @override
   String get guest_restoreError =>

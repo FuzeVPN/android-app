@@ -120,10 +120,17 @@ COMPILED_SOURCE_ROOTS = ("lib", "test", "tools", "android/app/src", "android/bui
 SOURCE_SUFFIXES = frozenset({".dart", ".kt", ".kts", ".java", ".c", ".cc", ".cpp", ".cxx", ".h", ".hpp",
                              ".cmake", ".ps1", ".py", ".cjs", ".js", ".gradle"})
 EXTRA_MANIFEST = "android/source-distribution/completeness.manifest.json"
+MODULE_METADATA_ROOT = "android/source-distribution/module-metadata/"
+# Upstream files changed by a reviewed patch, published at <module>@<version>/<file>.
+MODIFIED_SOURCES_ROOT = "android/source-distribution/modified/"
 WIREGUARD_ROOT = "android/third_party/wireguard-android"
 GO_SUM = f"{WIREGUARD_ROOT}/tunnel/tools/libwg-go/go.sum"
 OPENSSL_SHA256 = "603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a"
-GO_SOURCE_SHA256 = "9735d7dcdb65b35d3fa577f04064737c03b89cf1a2b71e6e69fe2f3c6f9fd4ca"
+# Official go.dev source archives of the reviewed toolchains. The approved AAR's provenance
+# selects the one the distribution must ship.
+GO_SOURCE_SHA256 = {
+    "1.27.4": "73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099",
+}
 
 
 class PackageError(ValueError):
@@ -1411,17 +1418,33 @@ def verify_source_archive(path: Path, *, go_module: str | None = None) -> str | 
     return None
 
 
+def go_mod_h1(data: bytes) -> str:
+    """go.sum checksum of a go.mod file: Go's dirhash.Hash1 over the single file "go.mod"."""
+    summary = f"{hashlib.sha256(data).hexdigest()}  go.mod\n".encode("utf-8")
+    return "h1:" + base64.b64encode(hashlib.sha256(summary).digest()).decode("ascii")
+
+
+def read_go_sum(root: Path) -> tuple[dict, dict]:
+    """Module ZIP checksums by module, and go.mod checksums by (module, version)."""
+    modules, go_mods = {}, {}
+    for line in (root / GO_SUM).read_text(encoding="utf-8").splitlines():
+        if not line.strip():
+            continue
+        name, version, expected = line.split()
+        if version.endswith("/go.mod"):
+            go_mods[(name, version.removesuffix("/go.mod"))] = expected
+        else:
+            modules[name] = {"version": version, "go_sum": expected}
+    return modules, go_mods
+
+
 def collect_versions(root: Path) -> dict:
     native = read_json(root, f"{NATIVE_ROOT}/IMPORT-METADATA.json")
     openssl = read_json(root, f"{NATIVE_ROOT}/openssl/IMPORT-METADATA.json")
     dependencies = read_json(root, f"{NATIVE_ROOT}/deps/DEPENDENCIES-METADATA.json")
     wireguard = read_json(root, f"{WIREGUARD_ROOT}/FUZEVPN-IMPORT-METADATA.json")
     aar = read_json(root, f"{WIREGUARD_ROOT}/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json")
-    go_sums = {}
-    for line in (root / GO_SUM).read_text(encoding="utf-8").splitlines():
-        name, version, expected = line.split()
-        if not version.endswith("/go.mod"):
-            go_sums[name] = {"version": version, "go_sum": expected}
+    go_sums, _ = read_go_sum(root)
     series_path = root / WIREGUARD_ROOT / "patches/fuzevpn/series"
     series = [line.strip() for line in series_path.read_text(encoding="utf-8").splitlines()
               if line.strip()] if series_path.is_file() else []
@@ -1444,6 +1467,8 @@ def collect_versions(root: Path) -> dict:
         "wireguard_aar_sha256": aar["sha256"],
         "go_toolchain": aar["nativeBuild"]["go"].split()[2].removeprefix("go"),
         "go_modules": go_sums,
+        # Xray-core linked into libwg-go and its reviewed patch, as the approved AAR records them.
+        "xray_core": aar.get("xrayCore"),
         "release_abis": ["arm64-v8a", "armeabi-v7a", "x86_64"],
     }
 
@@ -1479,6 +1504,119 @@ def verify_openvpn3_series(root: Path, entries: dict[str, dict], versions: dict)
     listed = [line.strip() for line in (root / series).read_text(encoding="utf-8").splitlines() if line.strip()]
     if listed != [PurePosixPath(item["path"]).name for item in patches]:
         raise PackageError("OpenVPN 3 patch series differs from the native import metadata")
+    return missing
+
+
+def verify_go_module_metadata(root: Path, entries: dict[str, dict], extras: dict, components: dict) -> list[str]:
+    """Every go.mod that go.sum authenticates is shipped for the offline proxy.
+
+    Modules with a ZIP checksum come with their .mod and .info; the other go.mod
+    files of the pruned module graph (go_mod_only) come alone. Each go.mod must
+    give the h1 that go.sum records for it.
+    """
+    zips, go_mods = read_go_sum(root)
+    alone = extras.get("go_mod_only", [])
+    if not isinstance(alone, list) or not all(isinstance(item, dict) for item in alone):
+        raise PackageError("Unsupported supplementary source manifest")
+    served = {(item["name"], item["version"]): item for item in components.values() if "go_mod_file" in item}
+    for item in alone:
+        key = (item.get("name"), item.get("version"))
+        if key in served:
+            raise PackageError(f"Duplicate Go module metadata: {key[0]}@{key[1]}")
+        served[key] = item
+    missing = []
+    for (name, version), expected in sorted(go_mods.items()):
+        item = served.get((name, version))
+        if item is None:
+            missing.append(f"Missing go.mod of {name}@{version} (go.sum)")
+            continue
+        fields = [("go_mod_file", "go_mod_sha256")]
+        if zips.get(name, {}).get("version") == version:
+            fields.append(("version_info_file", "version_info_sha256"))
+        absent = False
+        for field, digest in fields:
+            relative = str(safe_relative(str(item.get(field, ""))))
+            if not relative.startswith(MODULE_METADATA_ROOT):
+                raise PackageError(f"Go module metadata outside its allowlist: {relative}")
+            if relative not in entries:
+                missing.append(f"Missing Go module metadata: {relative}")
+                absent = True
+            elif entries[relative]["sha256"] != item.get(digest):
+                raise PackageError(f"Go module metadata hash mismatch: {relative}")
+        if absent:
+            continue
+        if item.get("go_mod_sum") != expected or go_mod_h1((root / item["go_mod_file"]).read_bytes()) != expected:
+            raise PackageError(f"go.mod checksum differs from go.sum: {name}@{version}")
+    return missing
+
+
+def verify_modified_sources(root: Path, entries: dict[str, dict], extras: dict, components: dict,
+                            versions: dict) -> list[str]:
+    """Upstream files changed by a reviewed patch are published with it.
+
+    The published bytes must be the file of the shipped module archive with the
+    substitutions of the patch manifest applied; the approved AAR's Xray-core patch
+    must be the one recorded, and every file it changes must be published.
+    """
+    records = extras.get("modified_files", [])
+    if not isinstance(records, list) or not all(isinstance(item, dict) for item in records):
+        raise PackageError("Unsupported supplementary source manifest")
+    missing, published, declared = [], set(), set()
+    for item in records:
+        module, version, name = item["module"], item["version"], str(safe_relative(item["file"]))
+        relative = str(safe_relative(item["path"]))
+        if relative != f"{MODIFIED_SOURCES_ROOT}{module}@{version}/{name}":
+            raise PackageError(f"Modified source outside its allowlist: {relative}")
+        published.add((module, version, name))
+        component = components.get(module)
+        if component is None or component.get("version") != version:
+            raise PackageError(f"Modified source without its upstream module archive: {module}@{version}")
+        absent = False
+        for field, digest in (("path", "sha256"), ("patch", "patch_sha256"), ("patch_manifest", "patch_manifest_sha256")):
+            path = str(safe_relative(item[field]))
+            if path not in entries:
+                missing.append(f"Missing modified source or its patch: {path}")
+                absent = True
+            elif entries[path]["sha256"] != item[digest]:
+                raise PackageError(f"Modified source or patch differs from its record: {path}")
+        if absent or component["path"] not in entries:
+            continue
+        manifest = read_json(root, item["patch_manifest"])
+        files = {entry.get("path"): entry for entry in manifest.get("files", []) if isinstance(entry, dict)}
+        declared |= {(manifest.get("module"), manifest.get("version"), path) for path in files}
+        record = files.get(name)
+        if (record is None or (manifest.get("module"), manifest.get("version"), manifest.get("license")) != (module, version, item.get("license"))
+                or manifest.get("patch_sha256") != item["patch_sha256"]
+                or (record.get("original_sha256"), record.get("patched_sha256")) != (item["original_sha256"], item["sha256"])):
+            raise PackageError(f"Modified source differs from its patch manifest: {module}/{name}")
+        with zipfile.ZipFile(root / component["path"]) as archive:
+            try:
+                original = archive.read(f"{module}@{version}/{name}")
+            except KeyError as error:
+                raise PackageError(f"Modified source absent from its module archive: {module}/{name}") from error
+        if hashlib.sha256(original).hexdigest() != item["original_sha256"]:
+            raise PackageError(f"Upstream file differs from the patch manifest: {module}/{name}")
+        text = original.decode("utf-8")
+        for substitution in record.get("substitutions", []):
+            if text.count(substitution["before"]) != substitution["count"]:
+                raise PackageError(f"Patch substitution does not match the upstream file: {module}/{name}")
+            text = text.replace(substitution["before"], substitution["after"])
+        if text.encode("utf-8") != (root / relative).read_bytes():
+            raise PackageError(f"Published modified source is not the patched upstream file: {relative}")
+    unrecorded = sorted(path for path in entries if path.startswith(MODIFIED_SOURCES_ROOT)
+                        and path not in {str(safe_relative(item["path"])) for item in records})
+    if unrecorded:
+        raise PackageError("Unrecorded files in the modified sources: " + ", ".join(unrecorded[:12]))
+    engine = versions.get("xray_core")
+    if engine:
+        patch = engine.get("patch") or {}
+        for item in records:
+            if item["module"] == engine.get("module") and (item["patch_sha256"], item["patch_manifest_sha256"]) != (
+                    patch.get("patchSha256"), patch.get("manifestSha256")):
+                raise PackageError(f"Modified source of {item['module']} is not the patch compiled into the AAR")
+        declared.add((engine.get("module"), engine.get("version"), patch.get("file")))
+    for module, version, name in sorted(declared - published, key=str):
+        missing.append(f"Missing modified source: {module}@{version}/{name}")
     return missing
 
 
@@ -1561,8 +1699,11 @@ def verify_inputs(root: Path, entries: dict[str, dict], versions: dict) -> list[
         if item and item.get("commit") != source["commit"]:
             raise PackageError(f"Native source commit differs from the compiled prefix: {source['name']}")
     go = components.get("go")
-    if go and (go.get("version") != versions["go_toolchain"] or go.get("sha256") != GO_SOURCE_SHA256):
-        raise PackageError("Official Go 1.26.9 source archive identity mismatch")
+    if go and (go.get("version") != versions["go_toolchain"] or
+               go.get("sha256") != GO_SOURCE_SHA256.get(versions["go_toolchain"])):
+        raise PackageError(f"Official Go {versions['go_toolchain']} source archive identity mismatch")
+    missing.extend(verify_go_module_metadata(root, entries, extras, components))
+    missing.extend(verify_modified_sources(root, entries, extras, components, versions))
     return sorted(set(missing))
 
 
@@ -1648,6 +1789,17 @@ def source_readme(versions: dict, apks: list[dict], missing: list[str]) -> bytes
     ]
     rows += [(item["name"], item["ref"] + " / " + item["commit"]) for item in versions["native_dependencies"]]
     rows += [(name, item["version"]) for name, item in sorted(versions["go_modules"].items())]
+    engine = versions.get("xray_core")
+    stealth = ""
+    if engine:
+        patch = engine.get("patch") or {}
+        rows.append(("Xray-core engine", f"{engine.get('engineVersion')} / {engine.get('commit')}"))
+        stealth = (
+            f"   libwg-go also links Xray-core `{engine.get('version')}` ({engine.get('license')}). The\n"
+            f"   native build compiles its `{patch.get('file')}` with the reviewed patch\n"
+            f"   `{patch.get('patch')}` (tunnel/tools/libwg-go, {patch.get('substitutions')} substitutions, SHA-256\n"
+            f"   `{patch.get('originalSha256')}` before and `{patch.get('patchedSha256')}` after); the\n"
+            "   modified file is published under android/source-distribution/modified/.\n")
     coverage = "PARTIAL: see missing source inputs below." if missing else (
         "No missing input was detected by the exporter's checks: declared build, validation and\n"
         "native inputs; Dart imports, goldens and files read by Dart tests; Android\n"
@@ -1710,11 +1862,12 @@ not repeat an OpenPGP trust decision.
    its {len(series)} patches in the order of
    android/third_party/wireguard-android/patches/fuzevpn/series: {patch_steps}
    (reviewed copies in patches/wireguard-android/); imported sources already
-   contain them. The series pins Go {versions['go_toolchain']} and wireguard-go
-   `{wireguard_go}` (FUZEVPN-IMPORT-METADATA.json, nativeRuntime) and adds the Go
-   runtime CLOCK_BOOTTIME patch kept in tunnel/tools/libwg-go. Both copies of
+   contain them. The approved AAR was compiled with Go {versions['go_toolchain']}; the
+   series pins the Go toolchain and wireguard-go `{wireguard_go}`
+   (FUZEVPN-IMPORT-METADATA.json, nativeRuntime) and adds the Go runtime
+   CLOCK_BOOTTIME patch kept in tunnel/tools/libwg-go. Both copies of
    each WireGuard patch and all build scripts are included.
-{core_series}5. Build ARM64, ARMv7 and x86_64 using the release commands in docs/DEVELOPMENT.md with
+{stealth}{core_series}5. Build ARM64, ARMv7 and x86_64 using the release commands in docs/DEVELOPMENT.md with
    `-Pfuzevpn.usePatchedWireGuardAar=true`. Keep dependency locking and checksum
    verification enabled. Signing is supplied separately in the release environment.
 

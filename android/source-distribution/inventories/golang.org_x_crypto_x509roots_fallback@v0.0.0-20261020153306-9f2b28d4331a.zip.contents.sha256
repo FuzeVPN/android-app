@@ -1,0 +1,11 @@
+911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad  golang.org/x/crypto/x509roots/fallback@v0.0.0-20261020153306-9f2b28d4331a/LICENSE
+4808febc8fea255323f1bc9848e0928b204dd82736d63b551b69d3c37ab95e57  golang.org/x/crypto/x509roots/fallback@v0.0.0-20261020153306-9f2b28d4331a/bundle/bundle.der
+7bd805437e6afd586d151838543f4d23966853970d960baa5e891096409e25c1  golang.org/x/crypto/x509roots/fallback@v0.0.0-20261020153306-9f2b28d4331a/bundle/bundle.go
+e1ba78048627c107eb309ac8b4345911bc7b48e7aaeeb7b202adc80f05d9bc44  golang.org/x/crypto/x509roots/fallback@v0.0.0-20261020153306-9f2b28d4331a/bundle/bundle126_test.go
+658f73222065f507c6e7b90005c5f7f92af3bb30b4dbbb58331c73c8f2df0bcd  golang.org/x/crypto/x509roots/fallback@v0.0.0-20261020153306-9f2b28d4331a/bundle/bundle127_test.go
+249b1ee1cf6aa39b23165ad942ace188fe48d4571ed7eee03414724c619ced42  golang.org/x/crypto/x509roots/fallback@v0.0.0-20261020153306-9f2b28d4331a/bundle/bundle_test.go
+692c7dcd059312d358c409d18fe2ea4a0f43d5f8968c940cce3ab811ac44080e  golang.org/x/crypto/x509roots/fallback@v0.0.0-20261020153306-9f2b28d4331a/bundle/roots.go
+f1f9916dbc7338b6b99a579b2a47bfeac25075a9f84d11733cb1c362ab5859df  golang.org/x/crypto/x509roots/fallback@v0.0.0-20261020153306-9f2b28d4331a/bundle/roots_test.go
+fbdd56cfc3383f8b84fc4035488fd7af50d2a186fcbe5c7e6e19f984ae6b6ce1  golang.org/x/crypto/x509roots/fallback@v0.0.0-20261020153306-9f2b28d4331a/fallback.go
+d2c876aca37f2e749977a0872159f850a55b2c36abcec83004e6d5624aa6a065  golang.org/x/crypto/x509roots/fallback@v0.0.0-20261020153306-9f2b28d4331a/fallback_test.go
+a28132572ab7a286be033b3852de145f25ee0d6a94f73d01ca221fdf6b7be825  golang.org/x/crypto/x509roots/fallback@v0.0.0-20261020153306-9f2b28d4331a/go.mod

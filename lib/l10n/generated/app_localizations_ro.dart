@@ -290,6 +290,28 @@ class AppLocalizationsRo extends AppLocalizations {
   String get connection_protocol => 'Protocol';
 
   @override
+  String get connection_protocolAutomatic => 'Automat';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Folosește WireGuard și încearcă Stealth dacă WireGuard este blocat.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Folosește WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Rapid și sigur: cea mai bună alegere pentru fiecare zi.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Verificat și larg compatibil, mai lent decât WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Pentru rețele și țări care blochează VPN-urile: conexiunea arată ca un trafic web obișnuit. Mai lent: păstrează-l ca rezervă.';
+
+  @override
   String get connection_connect => 'Conectează-te';
 
   @override
@@ -590,6 +612,9 @@ class AppLocalizationsRo extends AppLocalizations {
   String get action_renew => 'Reînnoiește';
 
   @override
+  String get action_update => 'Actualizează';
+
+  @override
   String get action_signOut => 'Deconectare';
 
   @override
@@ -742,6 +767,8 @@ class AppLocalizationsRo extends AppLocalizations {
           'Dispozitivul s-a schimbat în timpul schimbării locației',
       'tunnel_stop_failed': 'Schimbarea locației nu este disponibilă',
       'device_clock_ahead': 'Ceasul dispozitivului este înainte',
+      'stealth_preference_unavailable': 'Stealth indisponibil',
+      'stealth_update_required': 'Actualizare necesară pentru Stealth',
       'other': 'Operațiunea a eșuat',
     });
     return '$_temp0';
@@ -796,6 +823,10 @@ class AppLocalizationsRo extends AppLocalizations {
           'Tunelul anterior trebuie oprit complet înainte de noua conexiune.',
       'device_clock_ahead':
           'Se pare că ceasul acestui dispozitiv este înainte. Activează data și ora automate pentru a-ți păstra sesiunea.',
+      'stealth_preference_unavailable':
+          'Stealth nu poate fi folosit acum. FuzeVPN se conectează în modul Automat.',
+      'stealth_update_required':
+          'Stealth are nevoie de o versiune mai nouă a FuzeVPN. Actualizează aplicația din Google Play.',
       'other':
           'Operațiunea nu a putut fi finalizată. Încearcă din nou sau trimite codul de diagnosticare serviciului de asistență.',
     });
@@ -844,6 +875,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 indisponibil',
       'invalid_ip_families': 'Configurarea rețelei a fost respinsă',
       'openvpn_renewal_expired': 'Certificatul OpenVPN a expirat',
+      'network_offline': 'Nicio conexiune la internet',
+      'network_captive_portal': 'Este necesară autentificarea în rețea',
+      'network_unvalidated': 'Rețea fără internet',
+      'api_unreachable': 'FuzeVPN nu răspunde',
       'other': 'Serviciu indisponibil',
     });
     return '$_temp0';
@@ -915,10 +950,22 @@ class AppLocalizationsRo extends AppLocalizations {
           'Configurația tunelului este incompletă sau nu corespunde adreselor autorizate. Încearcă din nou din aplicație.',
       'openvpn_renewal_expired':
           'Certificatul OpenVPN a expirat. Pornește o conexiune nouă din aplicație pentru a-l reînnoi.',
+      'network_offline':
+          'Verifică Wi-Fi-ul sau datele mobile, apoi încearcă din nou.',
+      'network_captive_portal':
+          'Această rețea îți cere să te autentifici pe pagina ei web. Autentifică-te, apoi încearcă din nou.',
+      'network_unvalidated':
+          'Această rețea nu pare să ofere acces la internet. Încearcă altă rețea.',
+      'api_unreachable':
+          'FuzeVPN nu răspunde din această rețea. Încearcă mai târziu sau folosește altă rețea.',
       'other': 'A apărut o eroare a serverului. Încearcă din nou mai târziu.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN nu răspunde din această rețea. Alege protocolul Automat sau Stealth ca să te conectezi totuși.';
 
   @override
   String get notice_retryLater => 'Încearcă din nou peste câteva momente.';
@@ -1079,6 +1126,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'openvpn_recovery_failed': 'Recuperarea OpenVPN a eșuat',
       'openvpn_renewal_required': 'Certificatul OpenVPN trebuie reînnoit',
       'openvpn_renewal_rate_limited': 'Prea multe încercări',
+      'stealth_entries_unavailable': 'Stealth nu este pregătit',
+      'stealth_engine_unavailable': 'Stealth indisponibil',
+      'stealth_handshake_timeout': 'Stealth nu a răspuns',
+      'cached_profile_unavailable': 'Nicio conexiune salvată',
       'other': 'Eroare VPN nativă neclasificată',
     });
     return '$_temp0';
@@ -1290,6 +1341,14 @@ class AppLocalizationsRo extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore nu a putut crea sau semna CSR-ul OpenVPN P-256.',
       'openvpn_renewal_rate_limited': 'Așteaptă înainte de a încerca din nou.',
+      'stealth_entries_unavailable':
+          'Acest dispozitiv nu are date Stealth valabile. Conectează-te o dată cât FuzeVPN este accesibil sau alege Automat.',
+      'stealth_engine_unavailable':
+          'Stealth nu poate porni pe acest dispozitiv. Alege Automat sau WireGuard.',
+      'stealth_handshake_timeout':
+          'Tunelul nu a răspuns prin Stealth. Încearcă mai târziu sau alege altă locație.',
+      'cached_profile_unavailable':
+          'FuzeVPN nu poate fi accesat și nicio conexiune salvată nu corespunde acestei locații. Încearcă mai târziu.',
       'other':
           'O ramură nativă nedocumentată a eșuat. Trimite codul de diagnosticare afișat mai jos serviciului de asistență.',
     });
@@ -2115,6 +2174,14 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Serviciul este temporar indisponibil. Încearcă din nou în scurt timp.';
+
+  @override
+  String get guest_networkOffline =>
+      'Nicio conexiune la internet. Verifică Wi-Fi-ul sau datele mobile, apoi încearcă din nou.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN nu răspunde din această rețea. Încearcă mai târziu sau folosește altă rețea.';
 
   @override
   String get guest_restoreError =>

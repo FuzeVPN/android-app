@@ -287,6 +287,28 @@ class AppLocalizationsLo extends AppLocalizations {
   String get connection_protocol => 'ໂປຣໂຕຄໍ';
 
   @override
+  String get connection_protocolAutomatic => 'ອັດຕະໂນມັດ';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'ໃຊ້ WireGuard ແລະ ລອງໃຊ້ Stealth ຖ້າ WireGuard ຖືກບລັອກ.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'ໃຊ້ WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'ໄວ ແລະ ປອດໄພ: ທາງເລືອກທີ່ດີທີ່ສຸດສຳລັບທຸກມື້.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'ຜ່ານການພິສູດແລ້ວ ແລະ ເຂົ້າກັນໄດ້ຢ່າງກວ້າງຂວາງ, ຊ້າກວ່າ WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'ສຳລັບເຄືອຂ່າຍ ແລະ ປະເທດທີ່ບລັອກ VPN: ເຮັດໃຫ້ການເຊື່ອມຕໍ່ຂອງທ່ານເບິ່ງຄືການໃຊ້ເວັບທົ່ວໄປ. ຊ້າກວ່າ: ເກັບໄວ້ເປັນທາງສຳຮອງ.';
+
+  @override
   String get connection_connect => 'ເຊື່ອມຕໍ່';
 
   @override
@@ -587,6 +609,9 @@ class AppLocalizationsLo extends AppLocalizations {
   String get action_renew => 'ຕໍ່ອາຍຸ';
 
   @override
+  String get action_update => 'ອັບເດດ';
+
+  @override
   String get action_signOut => 'ອອກຈາກລະບົບ';
 
   @override
@@ -732,6 +757,8 @@ class AppLocalizationsLo extends AppLocalizations {
           'ອຸປະກອນປ່ຽນແປງໃນລະຫວ່າງການປ່ຽນສະຖານທີ່',
       'tunnel_stop_failed': 'ການປ່ຽນສະຖານທີ່ບໍ່ພ້ອມໃຊ້ງານ',
       'device_clock_ahead': 'ໂມງຂອງອຸປະກອນໄວເກີນໄປ',
+      'stealth_preference_unavailable': 'Stealth ບໍ່ພ້ອມໃຊ້ງານ',
+      'stealth_update_required': 'ຕ້ອງອັບເດດເພື່ອໃຊ້ Stealth',
       'other': 'ການດຳເນີນການລົ້ມເຫຼວ',
     });
     return '$_temp0';
@@ -783,6 +810,10 @@ class AppLocalizationsLo extends AppLocalizations {
       'tunnel_stop_failed': 'ອຸໂມງກ່ອນໜ້າຕ້ອງຢຸດໃຫ້ສົມບູນກ່ອນການເຊື່ອມຕໍ່ໃໝ່.',
       'device_clock_ahead':
           'ໂມງຂອງອຸປະກອນນີ້ເບິ່ງຄືວ່າໄວເກີນໄປ. ກະລຸນາເປີດວັນທີ ແລະ ເວລາອັດຕະໂນມັດ ເພື່ອບໍ່ໃຫ້ຖືກອອກຈາກລະບົບ.',
+      'stealth_preference_unavailable':
+          'ໃຊ້ Stealth ບໍ່ໄດ້ໃນຕອນນີ້. FuzeVPN ເຊື່ອມຕໍ່ແບບອັດຕະໂນມັດ.',
+      'stealth_update_required':
+          'Stealth ຕ້ອງໃຊ້ FuzeVPN ເວີຊັນໃໝ່ກວ່າ. ອັບເດດແອັບຈາກ Google Play.',
       'other':
           'ບໍ່ສາມາດດຳເນີນການໃຫ້ສຳເລັດໄດ້. ກະລຸນາລອງອີກຄັ້ງ ຫຼື ສົ່ງລະຫັດວິນິດໄສໃຫ້ຝ່າຍສະໜັບສະໜູນ.',
     });
@@ -830,6 +861,10 @@ class AppLocalizationsLo extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 ບໍ່ພ້ອມໃຊ້ງານ',
       'invalid_ip_families': 'ການຕັ້ງຄ່າເຄືອຂ່າຍຖືກປະຕິເສດ',
       'openvpn_renewal_expired': 'ໃບຮັບຮອງ OpenVPN ໝົດອາຍຸແລ້ວ',
+      'network_offline': 'ບໍ່ມີການເຊື່ອມຕໍ່ອິນເຕີເນັດ',
+      'network_captive_portal': 'ຕ້ອງເຂົ້າສູ່ລະບົບເຄືອຂ່າຍ',
+      'network_unvalidated': 'ເຄືອຂ່າຍທີ່ບໍ່ມີອິນເຕີເນັດ',
+      'api_unreachable': 'FuzeVPN ບໍ່ຕອບສະໜອງ',
       'other': 'ບໍລິການບໍ່ພ້ອມໃຊ້ງານ',
     });
     return '$_temp0';
@@ -891,10 +926,21 @@ class AppLocalizationsLo extends AppLocalizations {
           'ການຕັ້ງຄ່າອຸໂມງບໍ່ສົມບູນ ຫຼື ບໍ່ກົງກັບທີ່ຢູ່ທີ່ໄດ້ຮັບອະນຸຍາດ. ກະລຸນາລອງໃໝ່ຈາກແອັບ.',
       'openvpn_renewal_expired':
           'ໃບຮັບຮອງ OpenVPN ໝົດອາຍຸແລ້ວ. ກະລຸນາເລີ່ມການເຊື່ອມຕໍ່ໃໝ່ໃນແອັບເພື່ອຕໍ່ອາຍຸ.',
+      'network_offline': 'ກະລຸນາກວດສອບ Wi-Fi ຫຼື ຂໍ້ມູນມືຖື ແລ້ວລອງໃໝ່.',
+      'network_captive_portal':
+          'ເຄືອຂ່າຍນີ້ຂໍໃຫ້ເຂົ້າສູ່ລະບົບໃນໜ້າເວັບຂອງມັນ. ເຂົ້າສູ່ລະບົບ ແລ້ວລອງໃໝ່.',
+      'network_unvalidated':
+          'ເບິ່ງຄືວ່າເຄືອຂ່າຍນີ້ບໍ່ໃຫ້ການເຂົ້າເຖິງອິນເຕີເນັດ. ລອງໃຊ້ເຄືອຂ່າຍອື່ນ.',
+      'api_unreachable':
+          'FuzeVPN ບໍ່ຕອບສະໜອງຈາກເຄືອຂ່າຍນີ້. ລອງໃໝ່ພາຍຫຼັງ ຫຼື ໃຊ້ເຄືອຂ່າຍອື່ນ.',
       'other': 'ເກີດຂໍ້ຜິດພາດຂອງເຊີບເວີ. ກະລຸນາລອງໃໝ່ໃນພາຍຫຼັງ.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN ບໍ່ຕອບສະໜອງຈາກເຄືອຂ່າຍນີ້. ເລືອກໂປຣໂຕຄອນອັດຕະໂນມັດ ຫຼື Stealth ເພື່ອເຊື່ອມຕໍ່ຢູ່ດີ.';
 
   @override
   String get notice_retryLater => 'ກະລຸນາລອງໃໝ່ໃນອີກບໍ່ດົນ.';
@@ -1038,6 +1084,10 @@ class AppLocalizationsLo extends AppLocalizations {
       'openvpn_recovery_failed': 'ການກູ້ຄືນ OpenVPN ລົ້ມເຫຼວ',
       'openvpn_renewal_required': 'ຕ້ອງຕໍ່ອາຍຸໃບຮັບຮອງ OpenVPN',
       'openvpn_renewal_rate_limited': 'ພະຍາຍາມຫຼາຍເກີນໄປ',
+      'stealth_entries_unavailable': 'Stealth ຍັງບໍ່ພ້ອມ',
+      'stealth_engine_unavailable': 'Stealth ບໍ່ພ້ອມໃຊ້ງານ',
+      'stealth_handshake_timeout': 'Stealth ບໍ່ຕອບສະໜອງ',
+      'cached_profile_unavailable': 'ບໍ່ມີການເຊື່ອມຕໍ່ທີ່ບັນທຶກໄວ້',
       'other': 'ຂໍ້ຜິດພາດ VPN ເນທີຟທີ່ບໍ່ໄດ້ຈັດປະເພດ',
     });
     return '$_temp0';
@@ -1241,6 +1291,14 @@ class AppLocalizationsLo extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore ບໍ່ສາມາດສ້າງ ຫຼື ເຊັນ CSR P-256 ຂອງ OpenVPN ໄດ້.',
       'openvpn_renewal_rate_limited': 'ກະລຸນາລໍຖ້າກ່ອນລອງໃໝ່.',
+      'stealth_entries_unavailable':
+          'ອຸປະກອນນີ້ບໍ່ມີຂໍ້ມູນ Stealth ທີ່ໃຊ້ໄດ້. ເຊື່ອມຕໍ່ໜຶ່ງເທື່ອໃນຂະນະທີ່ເຂົ້າເຖິງ FuzeVPN ໄດ້ ຫຼື ເລືອກອັດຕະໂນມັດ.',
+      'stealth_engine_unavailable':
+          'Stealth ບໍ່ສາມາດເລີ່ມໃນອຸປະກອນນີ້ໄດ້. ເລືອກອັດຕະໂນມັດ ຫຼື WireGuard.',
+      'stealth_handshake_timeout':
+          'ອຸໂມງບໍ່ຕອບສະໜອງຜ່ານ Stealth. ລອງໃໝ່ພາຍຫຼັງ ຫຼື ເລືອກສະຖານທີ່ອື່ນ.',
+      'cached_profile_unavailable':
+          'ເຂົ້າເຖິງ FuzeVPN ບໍ່ໄດ້ ແລະ ບໍ່ມີການເຊື່ອມຕໍ່ທີ່ບັນທຶກໄວ້ທີ່ກົງກັບສະຖານທີ່ນີ້. ລອງໃໝ່ພາຍຫຼັງ.',
       'other':
           'ເສັ້ນທາງໂຄດເນທີຟທີ່ບໍ່ມີໃນເອກະສານລົ້ມເຫຼວ. ກະລຸນາສົ່ງລະຫັດວິນິດໄສທີ່ສະແດງດ້ານລຸ່ມໃຫ້ຝ່າຍສະໜັບສະໜູນ.',
     });
@@ -2048,6 +2106,14 @@ class AppLocalizationsLo extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'ບໍລິການບໍ່ພ້ອມໃຊ້ງານຊົ່ວຄາວ. ກະລຸນາລອງໃໝ່ໃນບໍ່ດົນນີ້.';
+
+  @override
+  String get guest_networkOffline =>
+      'ບໍ່ມີການເຊື່ອມຕໍ່ອິນເຕີເນັດ. ກະລຸນາກວດສອບ Wi-Fi ຫຼື ຂໍ້ມູນມືຖື ແລ້ວລອງໃໝ່.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN ບໍ່ຕອບສະໜອງຈາກເຄືອຂ່າຍນີ້. ລອງໃໝ່ພາຍຫຼັງ ຫຼື ໃຊ້ເຄືອຂ່າຍອື່ນ.';
 
   @override
   String get guest_restoreError =>

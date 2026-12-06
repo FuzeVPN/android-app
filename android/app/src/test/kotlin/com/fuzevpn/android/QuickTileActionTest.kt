@@ -30,6 +30,8 @@ class QuickTileActionTest {
             "openvpn_profile_unavailable", "openvpn_identity_cleanup_pending", "openvpn_renewal_required",
             "openvpn_certificate_expired", "openvpn_certificate_identity_mismatch",
             "openvpn_certificate_expiry_mismatch", "openvpn_network_metadata_invalid",
+            // A stealth profile without usable entries: only the app imports them.
+            "stealth_entries_unavailable",
         )) {
             assertTrue(code, quickTileFailureOpensApplication(code))
         }
@@ -37,7 +39,8 @@ class QuickTileActionTest {
 
     @Test fun successfulClicksAndTransportFailuresKeepTheTileVisible() {
         for (code in listOf(null, "tunnel_disconnected", "openvpn_connect_timeout", "wireguard_stop_timeout",
-            "quick_tile_operation_failed", "unknown_failure")) {
+            "quick_tile_operation_failed", "unknown_failure", "stealth_handshake_timeout", "stealth_engine_unavailable",
+            "network_unavailable")) {
             assertFalse(code, quickTileFailureOpensApplication(code))
         }
     }

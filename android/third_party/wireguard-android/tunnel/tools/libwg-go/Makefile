@@ -20,12 +20,12 @@ export GOARCH := $(NDK_GO_ARCH_MAP_$(ANDROID_ARCH_NAME))
 export GOOS := android
 export CGO_ENABLED := 1
 
-GO_VERSION := 1.26.9
+GO_VERSION := 1.27.4
 GO_PLATFORM := $(shell uname -s | tr '[:upper:]' '[:lower:]')-$(NDK_GO_ARCH_MAP_$(shell uname -m))
 GO_TARBALL := go$(GO_VERSION).$(GO_PLATFORM).tar.gz
-GO_HASH_darwin-amd64 := 00c29e3d4c8562f547410daa18d2959b641bd691ab00c4a525ea817a0253d4bd
-GO_HASH_darwin-arm64 := f9bb7c0a02506c5d9bf0d1eb1f7ee6c7684f844ae49558308a0427b830e022cc
-GO_HASH_linux-amd64 := 42d158b4d8f7b61ac0a830567c940a86098fb7aac52e467a5ebec03ef5cc2f8d
+GO_HASH_darwin-amd64 := 2b799377704ef12db39bd254995d5c348c9cc8d86562ca817724390e56c38f43
+GO_HASH_darwin-arm64 := 91a44a2b8a716600ad94a4f143e156116620db8828086a6e3602291be9bd0bb4
+GO_HASH_linux-amd64 := 7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
 
 default: $(DESTDIR)/libwg-go.so
 
@@ -42,11 +42,17 @@ $(BUILDDIR)/go-$(GO_VERSION)/.prepared: $(GRADLE_USER_HOME)/caches/golang/$(GO_T
 	flock "$@.lock" -c ' \
 	[ -f "$@" ] && exit 0; \
 	tar -C "$(dir $@)" --strip-components=1 -xzf "$^" && \
-	patch -p1 -f -N -r- -d "$(dir $@)" < goruntime-go1.26.9-boottime.diff && \
+	patch -p1 -f -N -r- -d "$(dir $@)" < goruntime-go1.27.4-boottime.diff && \
 	touch "$@"'
 
-$(DESTDIR)/libwg-go.so: export PATH := $(BUILDDIR)/go-$(GO_VERSION)/bin/:$(PATH)
-$(DESTDIR)/libwg-go.so: $(BUILDDIR)/go-$(GO_VERSION)/.prepared go.mod
-	go build -tags linux -ldflags="-X golang.zx2c4.com/wireguard/ipc.socketDirectory=/data/data/$(ANDROID_PACKAGE_NAME)/cache/wireguard -buildid=" -v -trimpath -buildvcs=false -o "$@" -buildmode c-shared
+# FuzeVPN: libwg-go.so links Xray-core with xray-udp-queue.patch, which
+# tools/build_wireguard_native.ps1 of the FuzeVPN repository applies to the
+# vendored module (go mod vendor, go build -mod=vendor -overlay). A plain
+# module build here would link the unpatched Xray-core: this target refuses,
+# before any Go download, instead of producing another library.
+$(DESTDIR)/libwg-go.so:
+	@echo 'libwg-go.so: this Makefile does not apply xray-udp-queue.patch to Xray-core.' >&2
+	@echo 'Build libwg-go.so with tools/build_wireguard_native.ps1 (FuzeVPN repository).' >&2
+	@exit 1
 
 .DELETE_ON_ERROR:

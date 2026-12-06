@@ -284,6 +284,28 @@ class AppLocalizationsHe extends AppLocalizations {
   String get connection_protocol => 'פרוטוקול';
 
   @override
+  String get connection_protocolAutomatic => 'אוטומטי';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'משתמש ב-WireGuard ומנסה Stealth אם WireGuard חסום.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'משתמש ב-WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'מהיר ומאובטח: הבחירה הטובה ביותר לשימוש יומיומי.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'מוכח ותואם במגוון רחב, איטי יותר מ-WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'לרשתות ולמדינות שחוסמות VPN: גורם לחיבור להיראות כמו תעבורת אינטרנט רגילה. איטי יותר: שמור אותו כגיבוי.';
+
+  @override
   String get connection_connect => 'התחבר';
 
   @override
@@ -577,6 +599,9 @@ class AppLocalizationsHe extends AppLocalizations {
   String get action_renew => 'חדש עכשיו';
 
   @override
+  String get action_update => 'עדכון';
+
+  @override
   String get action_signOut => 'התנתק מהחשבון';
 
   @override
@@ -716,6 +741,8 @@ class AppLocalizationsHe extends AppLocalizations {
       'location_migration_device_changed': 'המכשיר השתנה במהלך שינוי המיקום',
       'tunnel_stop_failed': 'שינוי המיקום אינו זמין',
       'device_clock_ahead': 'השעון במכשיר מקדים',
+      'stealth_preference_unavailable': 'Stealth לא זמין',
+      'stealth_update_required': 'נדרש עדכון עבור Stealth',
       'other': 'הפעולה נכשלה',
     });
     return '$_temp0';
@@ -767,6 +794,10 @@ class AppLocalizationsHe extends AppLocalizations {
       'tunnel_stop_failed': 'יש לעצור לגמרי את המנהרה הקודמת לפני החיבור החדש.',
       'device_clock_ahead':
           'נראה שהשעון של המכשיר הזה מקדים. הפעל תאריך ושעה אוטומטיים כדי להישאר מחובר.',
+      'stealth_preference_unavailable':
+          'לא ניתן להשתמש ב-Stealth כרגע. FuzeVPN מתחבר במצב אוטומטי.',
+      'stealth_update_required':
+          'Stealth דורש גרסה חדשה יותר של FuzeVPN. עדכן את האפליקציה מ-Google Play.',
       'other':
           'לא ניתן היה להשלים את הפעולה. נסה שוב או שלח את קוד האבחון לתמיכה.',
     });
@@ -814,6 +845,10 @@ class AppLocalizationsHe extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 אינו זמין',
       'invalid_ip_families': 'הגדרות הרשת נדחו',
       'openvpn_renewal_expired': 'פג תוקף תעודת OpenVPN',
+      'network_offline': 'אין חיבור לאינטרנט',
+      'network_captive_portal': 'נדרשת התחברות לרשת',
+      'network_unvalidated': 'רשת בלי אינטרנט',
+      'api_unreachable': 'FuzeVPN לא מגיב',
       'other': 'השירות אינו זמין',
     });
     return '$_temp0';
@@ -867,10 +902,21 @@ class AppLocalizationsHe extends AppLocalizations {
           'הגדרות המנהרה חסרות או אינן תואמות לכתובות המורשות. נסה שוב מהאפליקציה.',
       'openvpn_renewal_expired':
           'פג תוקף תעודת OpenVPN. התחל חיבור חדש באפליקציה כדי לחדש אותה.',
+      'network_offline': 'בדוק את ה-Wi-Fi או את נתוני הסלולר ונסה שוב.',
+      'network_captive_portal':
+          'הרשת הזו מבקשת להתחבר בדף האינטרנט שלה. התחבר ונסה שוב.',
+      'network_unvalidated':
+          'נראה שהרשת הזו לא מספקת גישה לאינטרנט. נסה רשת אחרת.',
+      'api_unreachable':
+          'FuzeVPN לא מגיב מהרשת הזו. נסה שוב מאוחר יותר או השתמש ברשת אחרת.',
       'other': 'אירעה שגיאה בשרת. נסה שוב מאוחר יותר.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN לא מגיב מהרשת הזו. בחר בפרוטוקול אוטומטי או Stealth כדי להתחבר בכל זאת.';
 
   @override
   String get notice_retryLater => 'נסה שוב בעוד כמה רגעים.';
@@ -1017,6 +1063,10 @@ class AppLocalizationsHe extends AppLocalizations {
       'openvpn_recovery_failed': 'שחזור OpenVPN נכשל',
       'openvpn_renewal_required': 'נדרש חידוש של תעודת OpenVPN',
       'openvpn_renewal_rate_limited': 'יותר מדי ניסיונות',
+      'stealth_entries_unavailable': 'Stealth לא מוכן',
+      'stealth_engine_unavailable': 'Stealth לא זמין',
+      'stealth_handshake_timeout': 'Stealth לא הגיב',
+      'cached_profile_unavailable': 'אין חיבור שמור',
       'other': 'שגיאת VPN מקומית לא מסווגת',
     });
     return '$_temp0';
@@ -1207,6 +1257,14 @@ class AppLocalizationsHe extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore לא הצליח ליצור או לחתום על CSR P-256 של OpenVPN.',
       'openvpn_renewal_rate_limited': 'המתן לפני שתנסה שוב.',
+      'stealth_entries_unavailable':
+          'אין במכשיר הזה פרטי Stealth תקפים. התחבר פעם אחת כש-FuzeVPN זמין, או בחר אוטומטי.',
+      'stealth_engine_unavailable':
+          'לא ניתן להפעיל את Stealth במכשיר הזה. בחר אוטומטי או WireGuard.',
+      'stealth_handshake_timeout':
+          'המנהרה לא הגיבה דרך Stealth. נסה שוב מאוחר יותר או בחר מיקום אחר.',
+      'cached_profile_unavailable':
+          'אין גישה ל-FuzeVPN ואף חיבור שמור לא מתאים למיקום הזה. נסה שוב מאוחר יותר.',
       'other':
           'אירעה שגיאה מקומית לא מתועדת. שלח לתמיכה את קוד האבחון המוצג למטה.',
     });
@@ -2005,6 +2063,14 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'השירות אינו זמין כרגע. נסה שוב בעוד רגע.';
+
+  @override
+  String get guest_networkOffline =>
+      'אין חיבור לאינטרנט. בדוק את ה-Wi-Fi או את נתוני הסלולר ונסה שוב.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN לא מגיב מהרשת הזו. נסה שוב מאוחר יותר או השתמש ברשת אחרת.';
 
   @override
   String get guest_restoreError =>

@@ -35,7 +35,13 @@ série OpenVPN 3 (`patches/openvpn3`) et leur ordre contre les empreintes des
 métadonnées d’import du bundle, l’archive officielle
 OpenSSL 3.5.9, l’AAR WireGuard et les archives sources complémentaires. Les
 modules Go sont comparés aux empreintes `h1:` du `go.sum` importé, en
-recalculant l’empreinte de leur contenu. Il ne lance aucune compilation.
+recalculant l’empreinte de leur contenu. Chaque `go.mod` que ce `go.sum`
+authentifie, y compris les cinq que le graphe de modules élagué lit sans leurs
+sources, doit être livré et redonner son `h1:`. Le fichier d’Xray-core que
+modifie le correctif compilé dans l’AAR approuvé doit être publié sous
+`android/source-distribution/modified/` et égal au fichier de l’archive du
+module, corrigé par les substitutions du manifeste du correctif. Il ne lance
+aucune compilation.
 
 Il vérifie aussi, de façon statique, les entrées qu’exigent la compilation et
 le runner de validation :
@@ -166,7 +172,7 @@ de secrets arbitrairement cachés dans du code.
 
 La matrice actuelle utilise Flutter **3.47.8**, Java **17**, Gradle **9.8.2**,
 Android Gradle Plugin **9.3.0**, Kotlin **2.3.20**, Android Platform **36**,
-NDK **28.2.13676358**, CMake **3.22.1** et Go **1.26.9**. Les versions sont
+NDK **28.2.13676358**, CMake **3.22.1** et Go **1.27.4**. Les versions sont
 relues depuis les fichiers de configuration ou les métadonnées de l’AAR,
 puis inscrites dans chaque archive ; `README-SOURCE.md` reprend la série de
 patches WireGuard depuis `android/third_party/wireguard-android/patches/fuzevpn/series`
@@ -180,17 +186,19 @@ Les entrées natives actuellement revues sont :
 | OpenVPN 3 Core | Arbre complet `28469efe3ae770268b2b5c6aa607ed1489e101f0` et la série amont ordonnée de `patches/openvpn3/series` (rétroportage de CVE-2026-106017 depuis `release/3.11.8` : `0001-test-Add-key-usage-certificate-fixtures.patch`, `0002-ssl-Apply-the-OpenVPN-2.x-key-usage-rules.patch`, `0003-ssl-Stop-load-discarding-remote-cert-tls.patch` ; arbre obtenu `ad06ceab5d00ad3abafec223d53c66fb371d4cc7`), option MPL-2.0, XKey amont |
 | OpenSSL | Archive officielle signée 3.5.9, commit `45e844fa2a14ec92d146bd8f5778ac130b6625fb`, SHA-256 `603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a` |
 | Asio / fmt / lz4 | Sources complètes aux commits des métadonnées du préfixe, patches Asio amont, en-têtes et archives importés |
-| WireGuard Android | Tag `1.0.20260102`, commit `09b75c2bd37f749e2a8c85876394854113c74be7`, trois patches FuzeVPN appliqués dans l’ordre du fichier `series` : `0001-go-backend-real-foreground-service.patch`, `0002-go-backend-protected-start.patch`, `0003-go-runtime-and-handshake-update.patch` |
+| WireGuard Android | Tag `1.0.20260102`, commit `09b75c2bd37f749e2a8c85876394854113c74be7`, quatre patches FuzeVPN appliqués dans l’ordre du fichier `series` : `0001-go-backend-real-foreground-service.patch`, `0002-go-backend-protected-start.patch`, `0003-go-runtime-and-handshake-update.patch`, `0004-stealth-engine-xray-core.patch` |
 | wireguard-tools / elf-cleaner | Sous-modules exportés aux commits revus, licences et fichiers de construction |
 | wireguard-go | Module `v0.0.0-20261024220952-b3bc704ef0ee` (commit `b3bc704ef0ee21a36298601a9e1e5ff90377ac52`), ZIP canonique vérifié contre `go.sum` |
-| Modules Go | ZIPs exacts de toutes les entrées de `go.sum`, y compris les dépendances nécessaires aux fonctionnalités et tests amont |
-| Runtime Go | Source officielle 1.26.9 (`go1.26.9.src.tar.gz`) et patch `goruntime-go1.26.9-boottime.diff` avec son manifeste `goruntime-go1.26.9-boottime.json`, ajoutés par le patch 0003, sans binaire de compilateur |
-| AAR WireGuard approuvé | `tunnel-1.0.20260102-fuzevpn-fgs.aar`, SHA-256 `bf563b779e670647e7d47751e7f4ff5d90299272640af7814c52f74bfe8c4b73` (`WireGuardAarPolicy.APPROVED_SHA256`) |
+| Xray-core (mode furtif) | Module `v1.260327.1-0.20261109052709-676eaf66f8f0` (commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, 26.11.9), MPL-2.0, ZIP canonique vérifié contre `go.sum` ; `app/proxyman/inbound/worker.go` compilé avec le correctif `xray-udp-queue.patch` (`tunnel/tools/libwg-go`), publié modifié sous `android/source-distribution/modified/` |
+| Modules Go | ZIP exact de chaque module qui a une empreinte de ZIP dans `go.sum` (28, dont les 27 liés dans `libwg-go.so`), avec ses `.mod` et `.info` ; `.mod` seuls des cinq modules que le graphe élagué lit sans leurs sources ; btree, time et gVisor accompagnent le module WireGuard complet |
+| Runtime Go | Source officielle 1.27.4 (`go1.27.4.src.tar.gz`) de l’AAR approuvé et son patch `goruntime-go1.27.4-boottime.diff` avec son manifeste `goruntime-go1.27.4-boottime.json`, conservés dans `tunnel/tools/libwg-go` et épinglés par le patch 0003 (recette dans `android/source-distribution/README.md`) ; sans binaire de compilateur |
+| AAR WireGuard approuvé | `tunnel-1.0.20260102-fuzevpn-fgs.aar`, SHA-256 `113906da8673ba573e012f408bc085e29036685099b0f59209908b419db242ca` (`WireGuardAarPolicy.APPROVED_SHA256`), avec Xray-core ; assemblé à partir de l’AAR officiel (voir NATIVE_DEPENDENCIES.md) |
 
 `tools/import_wireguard_android.ps1` exporte l’étiquette amont avec
 `core.autocrlf=false` puis applique la série par
 `tools/wireguard_patch_series.ps1`, indépendamment des fins de ligne : les
-patches revus mélangent des préimages CRLF (0001, 0003) et LF (0002). Les
+patches revus mélangent des préimages CRLF (0001, 0003, une partie de 0004) et
+LF (0002, le reste de 0004). Les
 octets et empreintes des patches ne changent pas. Une réimportation n’est pas
 identique à l’octet : elle écrit les octets commités et des fichiers en LF là
 où l’arbre versionné, exporté en `core.autocrlf=true`, est en CRLF ; les
@@ -236,10 +244,14 @@ de clés de production.
 
 ## Taille et hébergement
 
-Les sources et entrées natives représentent environ **215 Mio non compressés**.
-L’archive OpenSSL conservée représente environ **51 Mio** ; une archive complète
-de sources peut dépasser **100 Mio**. GitHub avertit pour les fichiers Git
-supérieurs à 50 Mio et refuse les fichiers supérieurs à 100 Mio. Ne pas ajouter
+Les sources et entrées natives représentent environ **412 Mio non compressés**
+(`uncompressed_bytes` de `--check`, 5 décembre 2026), surtout des archives
+déjà compressées : une archive complète de sources dépasse largement
+**100 Mio**. L’archive OpenSSL conservée représente environ **51 Mio**, l’AAR
+WireGuard avec Xray-core **53 Mio** (53 196 275 octets) et l’archive du module
+`klauspost/compress` **40 Mio** ; les ZIP des modules ajoutés avec Xray-core
+totalisent 64 Mio. GitHub avertit pour les fichiers Git supérieurs à 50 Mio
+(l’AAR dépasse ce seuil) et refuse les fichiers supérieurs à 100 Mio. Ne pas ajouter
 l’archive générée, les APK/AAB ou les caches à l’historique Git. Git LFS peut
 servir à un futur besoin de gros fichiers, avec sa configuration et sa méthode
 de récupération documentées ; il ne remplace pas la mise à disposition des

@@ -36,4 +36,11 @@ void main() {
       'https://fuzevpn.com/fr/privacy.html#rights-deletion',
     );
   });
+
+  test('opens the app page on Google Play for an update', () {
+    expect(
+      PublicLinks.playListing.toString(),
+      'https://play.google.com/store/apps/details?id=com.fuzevpn',
+    );
+  });
 }

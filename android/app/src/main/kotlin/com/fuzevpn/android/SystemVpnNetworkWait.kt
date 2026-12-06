@@ -114,7 +114,7 @@ internal class ReconnectBackoff(private val changes: () -> Long) {
 
 private val TRANSIENT_START_FAILURES = setOf(
     "network_unavailable", "openvpn_connection_timeout", "openvpn_reconnect_required", "wireguard_handshake_timeout",
-    "openvpn_renewal_rate_limited",
+    "openvpn_renewal_rate_limited", "stealth_handshake_timeout",
 )
 private val RECONNECT_BACKOFF_MS = longArrayOf(5_000L, 10_000L, 20_000L, 40_000L, 60_000L)
 

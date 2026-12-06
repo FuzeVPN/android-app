@@ -292,6 +292,29 @@ class AppLocalizationsSo extends AppLocalizations {
   String get connection_protocol => 'Protokol';
 
   @override
+  String get connection_protocolAutomatic => 'Toos ah';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Wuxuu isticmaalaa WireGuard wuxuuna isku dayaa Stealth haddii WireGuard la xannibo.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint =>
+      'Wuxuu isticmaalaa WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Degdeg iyo ammaan: doorashada ugu fiican maalin kasta.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'La tijaabiyay oo si ballaaran ula jaanqaada, ka gaabis badan WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Shabakadaha iyo dalalka xannibaya VPN: xidhiidhkaaga wuxuu u ekaysiiyaa taraafikada caadiga ah ee websaydhka. Ka gaabis badan: u hayso kayd ahaan.';
+
+  @override
   String get connection_connect => 'Ku xidh';
 
   @override
@@ -593,6 +616,9 @@ class AppLocalizationsSo extends AppLocalizations {
   String get action_renew => 'Cusboonaysii';
 
   @override
+  String get action_update => 'Cusboonaysii';
+
+  @override
   String get action_signOut => 'Ka bax';
 
   @override
@@ -743,6 +769,8 @@ class AppLocalizationsSo extends AppLocalizations {
           'Aaladda way is beddeshay inta beddelka goobta socday',
       'tunnel_stop_failed': 'Beddelka goobta lama heli karo',
       'device_clock_ahead': 'Saacadda aaladda way hore u socotaa',
+      'stealth_preference_unavailable': 'Stealth lama heli karo',
+      'stealth_update_required': 'Stealth wuxuu u baahan yahay cusboonaysiin',
       'other': 'Hawshu way guuldareysatay',
     });
     return '$_temp0';
@@ -796,6 +824,10 @@ class AppLocalizationsSo extends AppLocalizations {
           'Tunnel-kii hore waa in si buuxda loo joojiyaa ka hor xidhiidhka cusub.',
       'device_clock_ahead':
           'Saacadda aaladdan waxay u muuqataa inay hore u socoto. Shid taariikhda iyo waqtiga toos ah si aanad akoonkaaga ka bixin.',
+      'stealth_preference_unavailable':
+          'Stealth hadda lama isticmaali karo. FuzeVPN wuxuu ku xidhmayaa Toos ah.',
+      'stealth_update_required':
+          'Stealth wuxuu u baahan yahay nooc cusub oo FuzeVPN ah. Ka cusboonaysii abka Google Play.',
       'other':
           'Hawsha lama dhammaystiri karin. Isku day mar kale ama u dir koodhka baaritaanka kooxda taageerada.',
     });
@@ -845,6 +877,10 @@ class AppLocalizationsSo extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 lama heli karo',
       'invalid_ip_families': 'Habaynta shabakadda waa la diiday',
       'openvpn_renewal_expired': 'Shahaadada OpenVPN way dhacday',
+      'network_offline': 'Xidhiidh internet ma jiro',
+      'network_captive_portal': 'Waa inaad gasho shabakadda',
+      'network_unvalidated': 'Shabakad aan internet lahayn',
+      'api_unreachable': 'FuzeVPN ma jawaabayso',
       'other': 'Adeegga lama heli karo',
     });
     return '$_temp0';
@@ -917,10 +953,22 @@ class AppLocalizationsSo extends AppLocalizations {
           'Habaynta tunnel-ka ma dhammaystirna ama ma waafaqsana cinwaannada la oggolaaday. Barnaamijka ka isku day mar kale.',
       'openvpn_renewal_expired':
           'Shahaadada OpenVPN way dhacday. Barnaamijka ka bilow xidhiidh cusub si loo cusboonaysiiyo.',
+      'network_offline':
+          'Hubi Wi-Fi ama xogta moobaylka, kadibna isku day mar kale.',
+      'network_captive_portal':
+          'Shabakaddan waxay kaa codsanaysaa inaad ku gasho boggeeda internetka. Gal, kadibna isku day mar kale.',
+      'network_unvalidated':
+          'Waxay u muuqataa in shabakaddan aysan bixin gelitaanka internetka. Isku day shabakad kale.',
+      'api_unreachable':
+          'FuzeVPN kama jawaabayso shabakaddan. Isku day mar dambe ama isticmaal shabakad kale.',
       'other': 'Khalad dhinaca server-ka ah ayaa dhacay. Mar dambe isku day.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN kama jawaabayso shabakaddan. Dooro borotokoolka Toos ah ama Stealth si aad u xidhiidho si kastaba ha ahaatee.';
 
   @override
   String get notice_retryLater => 'Wax yar ka dib mar kale isku day.';
@@ -1086,6 +1134,10 @@ class AppLocalizationsSo extends AppLocalizations {
       'openvpn_renewal_required':
           'Cusboonaysiinta shahaadada OpenVPN ayaa loo baahan yahay',
       'openvpn_renewal_rate_limited': 'Isku dayo aad u badan',
+      'stealth_entries_unavailable': 'Stealth diyaar ma aha',
+      'stealth_engine_unavailable': 'Stealth lama heli karo',
+      'stealth_handshake_timeout': 'Stealth ma jawaabin',
+      'cached_profile_unavailable': 'Xidhiidh la keydiyay ma jiro',
       'other': 'Khalad VPN oo aan la kala saarin',
     });
     return '$_temp0';
@@ -1299,6 +1351,14 @@ class AppLocalizationsSo extends AppLocalizations {
           'Android Keystore ma abuuri karin ama ma saxiixi karin CSR-ka OpenVPN P-256.',
       'openvpn_renewal_rate_limited':
           'Fadlan sug ka hor intaadan mar kale isku dayin.',
+      'stealth_entries_unavailable':
+          'Qalabkani ma laha xog Stealth oo sax ah. Hal mar ku xidh marka FuzeVPN la heli karo, ama dooro Toos ah.',
+      'stealth_engine_unavailable':
+          'Stealth kuma bilaabmi karo qalabkan. Dooro Toos ah ama WireGuard.',
+      'stealth_handshake_timeout':
+          'Tunnelku kama jawaabin Stealth. Isku day mar dambe ama dooro goob kale.',
+      'cached_profile_unavailable':
+          'FuzeVPN lama gaadhi karo, mana jiro xidhiidh la keydiyay oo goobtan ku habboon. Isku day mar dambe.',
       'other':
           'Qayb asal ah oo aan la dukumeentiyin ayaa guuldareysatay. U dir koodhka baaritaanka ee hoos ku muuqda kooxda taageerada.',
     });
@@ -2120,6 +2180,14 @@ class AppLocalizationsSo extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Adeegga si ku meel gaar ah looma heli karo. Wax yar ka dib isku day mar kale.';
+
+  @override
+  String get guest_networkOffline =>
+      'Xidhiidh internet ma jiro. Hubi Wi-Fi ama xogta moobaylka, kadibna isku day mar kale.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN kama jawaabayso shabakaddan. Isku day mar dambe ama isticmaal shabakad kale.';
 
   @override
   String get guest_restoreError =>

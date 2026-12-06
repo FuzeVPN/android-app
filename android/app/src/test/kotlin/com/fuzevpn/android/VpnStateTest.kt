@@ -65,6 +65,19 @@ class VpnStateTest {
         assertFalse(VpnState(status = VpnStatus.CONNECTED).toChannelMap().containsKey("excluded_apps"))
     }
 
+    // A WireGuard tunnel through the stealth engine says so; its protocol stays WireGuard.
+    @Test fun aTunnelThroughTheStealthEngineIsNamedAsSuch() {
+        for (status in VpnStatus.entries) {
+            val map = VpnState(status = status, protocol = VpnProtocol.WIREGUARD, stealth = true).toChannelMap()
+            assertEquals(status.name, "stealth", map["transport"])
+            assertEquals("wireguard", map["protocol"])
+        }
+        assertFalse(VpnState(status = VpnStatus.CONNECTED, protocol = VpnProtocol.WIREGUARD).toChannelMap().containsKey("transport"))
+        assertFalse(VpnState(status = VpnStatus.CONNECTED, protocol = VpnProtocol.OPENVPN, stealth = true).toChannelMap()
+            .containsKey("transport"))
+        assertFalse(VpnState(stealth = true).toChannelMap().containsKey("transport"))
+    }
+
     // VM campaign of 28/11, E2: an ERROR says that a VPN host of this app runs without a tunnel, and nothing else does.
     @Test fun aHostWithoutATunnelIsNamedOnlyByAnError() {
         assertEquals(true, VpnState(status = VpnStatus.ERROR, hostWithoutTunnel = true).toChannelMap()["host_without_tunnel"])

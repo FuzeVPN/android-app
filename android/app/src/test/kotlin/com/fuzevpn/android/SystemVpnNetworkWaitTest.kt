@@ -149,11 +149,13 @@ class SystemVpnNetworkWaitTest {
     // A renewal the API holds (429) is waited out too: its Retry-After, not a definitive refusal.
     @Test fun onlyAPathToTheServerInDoubtIsTransientAndTheBackoffIsBounded() {
         for (code in listOf("network_unavailable", "openvpn_connection_timeout", "openvpn_reconnect_required",
-            "wireguard_handshake_timeout", "openvpn_renewal_rate_limited")) assertTrue(code, startFailureIsTransient(code))
+            "wireguard_handshake_timeout", "openvpn_renewal_rate_limited", "stealth_handshake_timeout",
+        )) assertTrue(code, startFailureIsTransient(code))
         for (code in listOf(null, "tls_certificate_revoked", "openvpn_auth_failed", "openvpn_profile_unavailable",
             "openvpn_renewal_required", "vpn_permission_required", "openvpn_stop_timeout",
             "wireguard_stop_timeout", "system_vpn_resume_identity_changed", "session_operation_cancelled",
-            "tun_establish_failed", "connection_failed")) assertFalse("$code", startFailureIsTransient(code))
+            "tun_establish_failed", "connection_failed", "stealth_entries_unavailable", "stealth_engine_unavailable",
+            "cached_profile_unavailable")) assertFalse("$code", startFailureIsTransient(code))
         assertEquals(listOf(5_000L, 10_000L, 20_000L, 40_000L, 60_000L, 60_000L),
             (0..5).map { reconnectBackoffMillis(it) })
         assertEquals(5_000L, reconnectBackoffMillis(-1))

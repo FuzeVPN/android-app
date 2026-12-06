@@ -44,6 +44,22 @@
     public static boolean startHost(android.content.Context);
     public static void stopHost();
     public static void setForegroundNotificationFactory(com.wireguard.android.backend.GoBackend$ForegroundNotificationFactory);
+    # Patched AAR only: WireGuardController moves the peer to the stealth engine through it.
+    public void updatePeerEndpoint(com.wireguard.android.backend.Tunnel, java.lang.String);
+}
+
+# The stealth engine (Xray-core in libwg-go) exports
+# Java_com_fuzevpn_android_stealth_XrayNative_* for these static natives, and
+# its socket dialer calls protectSocket back by name and descriptor.
+-keep,includedescriptorclasses class com.fuzevpn.android.stealth.XrayNative {
+    public static native java.lang.String xrayVersion();
+    public static native int xrayStart(java.lang.String);
+    public static native int xrayLocalPort(int);
+    public static native int xraySwitch(int, java.lang.String);
+    public static native void xrayStop(int);
+    public static native void xrayStopAll();
+    public static native long xrayDownlinkPackets(int);
+    public static boolean protectSocket(int);
 }
 
 # Proxy invocation handlers dispatch by Method.getName(); those names must stay.

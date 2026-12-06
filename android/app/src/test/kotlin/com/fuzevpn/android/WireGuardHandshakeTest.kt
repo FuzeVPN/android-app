@@ -15,8 +15,9 @@ class WireGuardHandshakeTest {
     private val unsafe = unsafeClass.getDeclaredField("theUnsafe").apply { isAccessible = true }.get(null)
     private val peerKey = Key.fromBytes(ByteArray(32) { (it + 1).toByte() })
     private val managedTunnelClass = Class.forName("com.fuzevpn.android.WireGuardController\$ManagedTunnel")
-    private val tunnel = managedTunnelClass.getDeclaredConstructor(String::class.java, kotlin.jvm.functions.Function0::class.java)
-        .apply { isAccessible = true }.newInstance("test", { Unit }) as Tunnel
+    private val tunnel = managedTunnelClass.getDeclaredConstructor(String::class.java,
+        kotlin.jvm.functions.Function1::class.java, kotlin.jvm.functions.Function0::class.java)
+        .apply { isAccessible = true }.newInstance("test", { _: Any? -> Unit }, { Unit }) as Tunnel
 
     private fun <T> allocate(type: Class<T>): T = type.cast(
         unsafeClass.getMethod("allocateInstance", Class::class.java).invoke(unsafe, type),
@@ -54,8 +55,8 @@ class WireGuardHandshakeTest {
     private fun activation(controller: WireGuardController, isCurrent: () -> Boolean): TunnelStatistics? =
         WireGuardController::class.java.getDeclaredMethod(
             "waitForHandshake", managedTunnelClass, Key::class.java,
-            kotlin.jvm.functions.Function0::class.java,
-        ).apply { isAccessible = true }.invoke(controller, tunnel, peerKey, isCurrent) as TunnelStatistics?
+            kotlin.jvm.functions.Function0::class.java, Long::class.javaPrimitiveType,
+        ).apply { isAccessible = true }.invoke(controller, tunnel, peerKey, isCurrent, 30_000L) as TunnelStatistics?
 
     private fun waitForHandshake(controller: WireGuardController, isCurrent: () -> Boolean): Boolean =
         activation(controller, isCurrent) != null

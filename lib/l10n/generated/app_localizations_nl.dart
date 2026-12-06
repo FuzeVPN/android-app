@@ -291,6 +291,28 @@ class AppLocalizationsNl extends AppLocalizations {
   String get connection_protocol => 'Protocol';
 
   @override
+  String get connection_protocolAutomatic => 'Automatisch';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Gebruikt WireGuard en probeert Stealth als WireGuard wordt geblokkeerd.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Gebruikt WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Snel en veilig: de beste keuze voor elke dag.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Beproefd en breed compatibel, trager dan WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Voor netwerken en landen die VPN’s blokkeren: laat je verbinding eruitzien als gewoon webverkeer. Trager: houd het achter de hand.';
+
+  @override
   String get connection_connect => 'Verbinden';
 
   @override
@@ -590,6 +612,9 @@ class AppLocalizationsNl extends AppLocalizations {
   String get action_renew => 'Vernieuwen';
 
   @override
+  String get action_update => 'Bijwerken';
+
+  @override
   String get action_signOut => 'Afmelden';
 
   @override
@@ -742,6 +767,8 @@ class AppLocalizationsNl extends AppLocalizations {
           'Apparaat gewijzigd tijdens locatiewijziging',
       'tunnel_stop_failed': 'Locatiewijziging niet beschikbaar',
       'device_clock_ahead': 'Apparaatklok loopt voor',
+      'stealth_preference_unavailable': 'Stealth niet beschikbaar',
+      'stealth_update_required': 'Update nodig voor Stealth',
       'other': 'Bewerking mislukt',
     });
     return '$_temp0';
@@ -796,6 +823,10 @@ class AppLocalizationsNl extends AppLocalizations {
           'De vorige tunnel moet volledig zijn gestopt voordat de nieuwe verbinding wordt gemaakt.',
       'device_clock_ahead':
           'De klok van dit apparaat lijkt voor te lopen. Zet automatische datum en tijd aan om aangemeld te blijven.',
+      'stealth_preference_unavailable':
+          'Stealth kan nu niet worden gebruikt. FuzeVPN maakt verbinding met Automatisch.',
+      'stealth_update_required':
+          'Stealth heeft een nieuwere versie van FuzeVPN nodig. Werk de app bij via Google Play.',
       'other':
           'De bewerking kon niet worden voltooid. Probeer het opnieuw of stuur de diagnosecode naar de ondersteuning.',
     });
@@ -843,6 +874,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 niet beschikbaar',
       'invalid_ip_families': 'Netwerkconfiguratie geweigerd',
       'openvpn_renewal_expired': 'OpenVPN-certificaat verlopen',
+      'network_offline': 'Geen internetverbinding',
+      'network_captive_portal': 'Aanmelden bij netwerk vereist',
+      'network_unvalidated': 'Netwerk zonder internet',
+      'api_unreachable': 'FuzeVPN reageert niet',
       'other': 'Service niet beschikbaar',
     });
     return '$_temp0';
@@ -916,10 +951,22 @@ class AppLocalizationsNl extends AppLocalizations {
           'De tunnelconfiguratie is onvolledig of komt niet overeen met de geautoriseerde adressen. Probeer het opnieuw vanuit de app.',
       'openvpn_renewal_expired':
           'Het OpenVPN-certificaat is verlopen. Start een nieuwe verbinding in de app om het te vernieuwen.',
+      'network_offline':
+          'Controleer wifi of mobiele data en probeer het opnieuw.',
+      'network_captive_portal':
+          'Dit netwerk vraagt je om je aan te melden op de webpagina. Meld je aan en probeer het opnieuw.',
+      'network_unvalidated':
+          'Dit netwerk lijkt geen toegang tot internet te geven. Probeer een ander netwerk.',
+      'api_unreachable':
+          'FuzeVPN reageert niet vanaf dit netwerk. Probeer het later opnieuw of gebruik een ander netwerk.',
       'other': 'Er is een serverfout opgetreden. Probeer het later opnieuw.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN reageert niet vanaf dit netwerk. Kies het protocol Automatisch of Stealth om toch verbinding te maken.';
 
   @override
   String get notice_retryLater =>
@@ -1078,6 +1125,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPN-herstel mislukt',
       'openvpn_renewal_required': 'OpenVPN-certificaat moet worden vernieuwd',
       'openvpn_renewal_rate_limited': 'Te veel pogingen',
+      'stealth_entries_unavailable': 'Stealth niet klaar',
+      'stealth_engine_unavailable': 'Stealth niet beschikbaar',
+      'stealth_handshake_timeout': 'Stealth reageerde niet',
+      'cached_profile_unavailable': 'Geen opgeslagen verbinding',
       'other': 'Niet-geclassificeerde native VPN-fout',
     });
     return '$_temp0';
@@ -1288,6 +1339,14 @@ class AppLocalizationsNl extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore kon de OpenVPN P-256-CSR niet aanmaken of ondertekenen.',
       'openvpn_renewal_rate_limited': 'Wacht even voordat u opnieuw probeert.',
+      'stealth_entries_unavailable':
+          'Dit apparaat heeft geen geldige Stealth-gegevens. Maak één keer verbinding terwijl FuzeVPN bereikbaar is, of kies Automatisch.',
+      'stealth_engine_unavailable':
+          'Stealth kan niet starten op dit apparaat. Kies Automatisch of WireGuard.',
+      'stealth_handshake_timeout':
+          'De tunnel reageerde niet via Stealth. Probeer het later opnieuw of kies een andere locatie.',
+      'cached_profile_unavailable':
+          'FuzeVPN is niet bereikbaar en geen opgeslagen verbinding past bij deze locatie. Probeer het later opnieuw.',
       'other':
           'Een niet-gedocumenteerde native tak is mislukt. Stuur de hieronder weergegeven diagnosecode naar de ondersteuning.',
     });
@@ -2107,6 +2166,14 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'De dienst is tijdelijk niet beschikbaar. Probeer het zo nog eens.';
+
+  @override
+  String get guest_networkOffline =>
+      'Geen internetverbinding. Controleer wifi of mobiele data en probeer het opnieuw.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN reageert niet vanaf dit netwerk. Probeer het later opnieuw of gebruik een ander netwerk.';
 
   @override
   String get guest_restoreError =>

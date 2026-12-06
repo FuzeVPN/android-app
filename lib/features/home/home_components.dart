@@ -152,6 +152,71 @@ VpnProtocol _effectiveProtocol(VpnAppController controller) =>
     ? controller.tunnelState.protocol ?? controller.selectedProtocol
     : controller.selectedProtocol;
 
+/// WireGuard, OpenVPN and Stealth stay as they are; Automatic is translated.
+String _protocolPreferenceLabel(
+  BuildContext context,
+  ProtocolPreference preference,
+) => switch (preference) {
+  ProtocolPreference.automatic => context.copy('connection.protocolAutomatic'),
+  ProtocolPreference.wireGuard => _protocolLabel(VpnProtocol.wireGuard),
+  ProtocolPreference.openVpn => _protocolLabel(VpnProtocol.openVpn),
+  ProtocolPreference.stealth => 'Stealth',
+};
+
+/// The protocol shown in the banner and the subtitles: the running tunnel's
+/// (Stealth when it goes through the Stealth envelope) while one is active,
+/// the choice the next connection follows otherwise.
+String _effectiveProtocolLabel(
+  BuildContext context,
+  VpnAppController controller,
+) {
+  if (!controller.isTunnelActive) {
+    return _protocolPreferenceLabel(
+      context,
+      controller.effectiveProtocolPreference,
+    );
+  }
+  final VpnProtocol protocol = _effectiveProtocol(controller);
+  return protocol == VpnProtocol.wireGuard &&
+          controller.tunnelState.transport == VpnTransport.stealth
+      ? 'Stealth'
+      : _protocolLabel(protocol);
+}
+
+/// The option shown selected: the choice the next connection follows, or the
+/// running tunnel's engine when it is not the engine of that choice (a tunnel
+/// started by the quick tile or the always-on VPN, for example).
+ProtocolPreference _displayedProtocolPreference(VpnAppController controller) {
+  final ProtocolPreference preference = controller.effectiveProtocolPreference;
+  final VpnProtocol protocol = _effectiveProtocol(controller);
+  return protocol == preference.engine
+      ? preference
+      : ProtocolPreference.ofEngine(protocol);
+}
+
+/// [location] can serve [preference]: Automatic needs WireGuard, Stealth also
+/// needs a location open to the device's Stealth entries (the entries request
+/// decides in the end).
+bool _locationServesPreference(
+  VpnAppController controller,
+  Location location,
+  ProtocolPreference preference,
+) => preference == ProtocolPreference.stealth
+    ? controller.isStealthLocation(location)
+    : location.supports(preference.engine);
+
+/// [location] can serve the protocol in effect (see [_effectiveProtocol]).
+bool _locationServesEffectiveProtocol(
+  VpnAppController controller,
+  Location location,
+) {
+  final VpnProtocol protocol = _effectiveProtocol(controller);
+  final ProtocolPreference preference = controller.effectiveProtocolPreference;
+  return protocol == preference.engine
+      ? _locationServesPreference(controller, location, preference)
+      : location.supports(protocol);
+}
+
 String _themeLabel(BuildContext context, ThemeMode mode) => switch (mode) {
   ThemeMode.system => context.copy('theme.system'),
   ThemeMode.light => context.copy('theme.light'),

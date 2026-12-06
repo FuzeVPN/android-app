@@ -289,6 +289,29 @@ class AppLocalizationsTe extends AppLocalizations {
   String get connection_protocol => 'ప్రోటోకాల్';
 
   @override
+  String get connection_protocolAutomatic => 'స్వయంచాలక';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'WireGuardను ఉపయోగిస్తుంది, WireGuard బ్లాక్ అయితే Stealthను ప్రయత్నిస్తుంది.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint =>
+      'WireGuardను ఉపయోగిస్తుంది.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'వేగవంతం, సురక్షితం: రోజువారీ ఉపయోగానికి ఉత్తమ ఎంపిక.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'పరీక్షించబడినది, విస్తృతంగా అనుకూలమైనది, WireGuard కంటే నెమ్మది.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'VPNలను బ్లాక్ చేసే నెట్‌వర్క్‌లు, దేశాల కోసం: మీ కనెక్షన్‌ను సాధారణ వెబ్ ట్రాఫిక్‌లా కనిపించేలా చేస్తుంది. నెమ్మది: ప్రత్యామ్నాయంగా ఉంచుకోండి.';
+
+  @override
   String get connection_connect => 'కనెక్ట్ చేయండి';
 
   @override
@@ -587,6 +610,9 @@ class AppLocalizationsTe extends AppLocalizations {
   String get action_renew => 'పునరుద్ధరించండి';
 
   @override
+  String get action_update => 'అప్‌డేట్ చేయండి';
+
+  @override
   String get action_signOut => 'సైన్ అవుట్ చేయండి';
 
   @override
@@ -734,6 +760,8 @@ class AppLocalizationsTe extends AppLocalizations {
       'location_migration_device_changed': 'స్థాన మార్పు సమయంలో పరికరం మారింది',
       'tunnel_stop_failed': 'స్థాన మార్పు అందుబాటులో లేదు',
       'device_clock_ahead': 'పరికర సమయం ముందుగా ఉంది',
+      'stealth_preference_unavailable': 'Stealth అందుబాటులో లేదు',
+      'stealth_update_required': 'Stealth కోసం అప్‌డేట్ అవసరం',
       'other': 'ఆపరేషన్ విఫలమైంది',
     });
     return '$_temp0';
@@ -787,6 +815,10 @@ class AppLocalizationsTe extends AppLocalizations {
           'కొత్త కనెక్షన్‌కు ముందు మునుపటి టన్నెల్ పూర్తిగా ఆగిపోవాలి.',
       'device_clock_ahead':
           'ఈ పరికరం సమయం ముందుగా ఉన్నట్లు కనిపిస్తోంది. సైన్ ఇన్ అయి ఉండటానికి ఆటోమేటిక్ తేదీ మరియు సమయాన్ని ఆన్ చేయండి.',
+      'stealth_preference_unavailable':
+          'Stealthను ప్రస్తుతం ఉపయోగించలేరు. FuzeVPN స్వయంచాలక మోడ్‌లో కనెక్ట్ అవుతుంది.',
+      'stealth_update_required':
+          'Stealth కోసం FuzeVPN కొత్త వెర్షన్ అవసరం. Google Play నుండి యాప్‌ను అప్‌డేట్ చేయండి.',
       'other':
           'ఆపరేషన్ పూర్తి చేయడం సాధ్యం కాలేదు. మళ్లీ ప్రయత్నించండి లేదా డయాగ్నస్టిక్ కోడ్‌ను సపోర్ట్ బృందానికి పంపండి.',
     });
@@ -834,6 +866,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 అందుబాటులో లేదు',
       'invalid_ip_families': 'నెట్‌వర్క్ కాన్ఫిగరేషన్ తిరస్కరించబడింది',
       'openvpn_renewal_expired': 'OpenVPN సర్టిఫికెట్ గడువు ముగిసింది',
+      'network_offline': 'ఇంటర్నెట్ కనెక్షన్ లేదు',
+      'network_captive_portal': 'నెట్‌వర్క్‌కు సైన్ ఇన్ అవసరం',
+      'network_unvalidated': 'ఇంటర్నెట్ లేని నెట్‌వర్క్',
+      'api_unreachable': 'FuzeVPN స్పందించడం లేదు',
       'other': 'సేవ అందుబాటులో లేదు',
     });
     return '$_temp0';
@@ -904,10 +940,22 @@ class AppLocalizationsTe extends AppLocalizations {
           'టన్నెల్ కాన్ఫిగరేషన్ అసంపూర్ణంగా ఉంది లేదా అనుమతించబడిన చిరునామాలతో సరిపోలడం లేదు. యాప్ నుండి మళ్లీ ప్రయత్నించండి.',
       'openvpn_renewal_expired':
           'OpenVPN సర్టిఫికెట్ గడువు ముగిసింది. దాన్ని పునరుద్ధరించడానికి యాప్‌లో కొత్త కనెక్షన్‌ను ప్రారంభించండి.',
+      'network_offline':
+          'Wi-Fi లేదా మొబైల్ డేటాను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.',
+      'network_captive_portal':
+          'ఈ నెట్‌వర్క్ దాని వెబ్ పేజీలో సైన్ ఇన్ చేయమని అడుగుతోంది. సైన్ ఇన్ చేసి, మళ్లీ ప్రయత్నించండి.',
+      'network_unvalidated':
+          'ఈ నెట్‌వర్క్ ఇంటర్నెట్ యాక్సెస్ ఇవ్వడం లేదనిపిస్తోంది. మరో నెట్‌వర్క్‌ను ప్రయత్నించండి.',
+      'api_unreachable':
+          'ఈ నెట్‌వర్క్ నుండి FuzeVPN స్పందించడం లేదు. తర్వాత మళ్లీ ప్రయత్నించండి లేదా మరో నెట్‌వర్క్‌ను ఉపయోగించండి.',
       'other': 'సర్వర్ లోపం ఏర్పడింది. కొంత సేపటి తర్వాత మళ్లీ ప్రయత్నించండి.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'ఈ నెట్‌వర్క్ నుండి FuzeVPN స్పందించడం లేదు. అయినా కనెక్ట్ కావడానికి స్వయంచాలక లేదా Stealth ప్రోటోకాల్‌ను ఎంచుకోండి.';
 
   @override
   String get notice_retryLater => 'కొద్ది క్షణాల తర్వాత మళ్లీ ప్రయత్నించండి.';
@@ -1059,6 +1107,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPN రికవరీ విఫలమైంది',
       'openvpn_renewal_required': 'OpenVPN సర్టిఫికెట్ పునరుద్ధరణ అవసరం',
       'openvpn_renewal_rate_limited': 'చాలాసార్లు ప్రయత్నించారు',
+      'stealth_entries_unavailable': 'Stealth సిద్ధంగా లేదు',
+      'stealth_engine_unavailable': 'Stealth అందుబాటులో లేదు',
+      'stealth_handshake_timeout': 'Stealth స్పందించలేదు',
+      'cached_profile_unavailable': 'సేవ్ చేసిన కనెక్షన్ లేదు',
       'other': 'వర్గీకరించని నేటివ్ VPN లోపం',
     });
     return '$_temp0';
@@ -1269,6 +1321,14 @@ class AppLocalizationsTe extends AppLocalizations {
           'Android Keystore OpenVPN P-256 CSRను సృష్టించలేకపోయింది లేదా దానిపై సంతకం చేయలేకపోయింది.',
       'openvpn_renewal_rate_limited':
           'దయచేసి మళ్లీ ప్రయత్నించే ముందు వేచి ఉండండి.',
+      'stealth_entries_unavailable':
+          'ఈ పరికరంలో చెల్లుబాటయ్యే Stealth వివరాలు లేవు. FuzeVPN అందుబాటులో ఉన్నప్పుడు ఒకసారి కనెక్ట్ చేయండి, లేదా స్వయంచాలకను ఎంచుకోండి.',
+      'stealth_engine_unavailable':
+          'ఈ పరికరంలో Stealth ప్రారంభం కాదు. స్వయంచాలక లేదా WireGuard ఎంచుకోండి.',
+      'stealth_handshake_timeout':
+          'టన్నెల్ Stealth ద్వారా స్పందించలేదు. తర్వాత మళ్లీ ప్రయత్నించండి లేదా మరో లొకేషన్ ఎంచుకోండి.',
+      'cached_profile_unavailable':
+          'FuzeVPN అందుబాటులో లేదు, ఈ లొకేషన్‌కు సరిపోయే సేవ్ చేసిన కనెక్షన్ ఏదీ లేదు. తర్వాత మళ్లీ ప్రయత్నించండి.',
       'other':
           'డాక్యుమెంట్ చేయని నేటివ్ బ్రాంచ్ విఫలమైంది. దిగువ చూపిన డయాగ్నస్టిక్ కోడ్‌ను సపోర్ట్ బృందానికి పంపండి.',
     });
@@ -2091,6 +2151,14 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'సేవ తాత్కాలికంగా అందుబాటులో లేదు. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get guest_networkOffline =>
+      'ఇంటర్నెట్ కనెక్షన్ లేదు. Wi-Fi లేదా మొబైల్ డేటాను తనిఖీ చేసి, మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'ఈ నెట్‌వర్క్ నుండి FuzeVPN స్పందించడం లేదు. తర్వాత మళ్లీ ప్రయత్నించండి లేదా మరో నెట్‌వర్క్‌ను ఉపయోగించండి.';
 
   @override
   String get guest_restoreError =>

@@ -276,6 +276,26 @@ class AppLocalizationsZh extends AppLocalizations {
   String get connection_protocol => '协议';
 
   @override
+  String get connection_protocolAutomatic => '自动';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      '使用 WireGuard，WireGuard 被封锁时尝试 Stealth。';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => '使用 WireGuard。';
+
+  @override
+  String get connection_protocolWireGuardHint => '快速安全：日常使用的最佳选择。';
+
+  @override
+  String get connection_protocolOpenVpnHint => '久经考验、兼容性广，但比 WireGuard 慢。';
+
+  @override
+  String get connection_protocolStealthHint =>
+      '适用于封锁 VPN 的网络和国家：让你的连接看起来像普通网页流量。速度较慢：建议作为备用。';
+
+  @override
   String get connection_connect => '连接';
 
   @override
@@ -561,6 +581,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get action_renew => '更新';
 
   @override
+  String get action_update => '更新';
+
+  @override
   String get action_signOut => '退出登录';
 
   @override
@@ -692,6 +715,8 @@ class AppLocalizationsZh extends AppLocalizations {
       'location_migration_device_changed': '位置更改期间设备发生变化',
       'tunnel_stop_failed': '位置更改不可用',
       'device_clock_ahead': '设备时钟偏快',
+      'stealth_preference_unavailable': 'Stealth 不可用',
+      'stealth_update_required': 'Stealth 需要更新',
       'other': '操作失败',
     });
     return '$_temp0';
@@ -725,6 +750,8 @@ class AppLocalizationsZh extends AppLocalizations {
       'location_migration_device_changed': '服务器返回的设备与正在更改的设备不再匹配。请刷新设备后重试。',
       'tunnel_stop_failed': '建立新连接前，必须完全停止之前的隧道。',
       'device_clock_ahead': '此设备的时钟似乎偏快。请开启自动设置日期和时间，以保持登录状态。',
+      'stealth_preference_unavailable': '目前无法使用 Stealth。FuzeVPN 将以“自动”方式连接。',
+      'stealth_update_required': 'Stealth 需要更新版本的 FuzeVPN。请从 Google Play 更新应用。',
       'other': '无法完成操作。请重试，或将诊断代码发送给支持人员。',
     });
     return '$_temp0';
@@ -771,6 +798,10 @@ class AppLocalizationsZh extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 不可用',
       'invalid_ip_families': '网络配置被拒绝',
       'openvpn_renewal_expired': 'OpenVPN 证书已过期',
+      'network_offline': '无互联网连接',
+      'network_captive_portal': '需要登录网络',
+      'network_unvalidated': '网络无法访问互联网',
+      'api_unreachable': 'FuzeVPN 无响应',
       'other': '服务不可用',
     });
     return '$_temp0';
@@ -815,10 +846,18 @@ class AppLocalizationsZh extends AppLocalizations {
       'ipv6_unavailable': '服务器目前无法启用 IPv6。请稍后重试。',
       'invalid_ip_families': '隧道配置不完整，或与已授权的地址不匹配。请从应用中重试。',
       'openvpn_renewal_expired': 'OpenVPN 证书已过期。请在应用中开始新的连接以更新证书。',
+      'network_offline': '请检查 Wi-Fi 或移动数据后重试。',
+      'network_captive_portal': '此网络要求您在其网页上登录。请登录后重试。',
+      'network_unvalidated': '此网络似乎无法访问互联网。请尝试其他网络。',
+      'api_unreachable': 'FuzeVPN 在此网络上无响应。请稍后重试或使用其他网络。',
       'other': '发生服务器错误。请稍后重试。',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN 在此网络上无响应。请选择“自动”或 Stealth 协议以继续连接。';
 
   @override
   String get notice_retryLater => '请过一会儿再重试。';
@@ -962,6 +1001,10 @@ class AppLocalizationsZh extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPN 自动恢复失败',
       'openvpn_renewal_required': '需要更新 OpenVPN 证书',
       'openvpn_renewal_rate_limited': '尝试次数过多',
+      'stealth_entries_unavailable': 'Stealth 尚未就绪',
+      'stealth_engine_unavailable': 'Stealth 不可用',
+      'stealth_handshake_timeout': 'Stealth 无响应',
+      'cached_profile_unavailable': '没有已保存的连接',
       'other': '未分类的原生 VPN 错误',
     });
     return '$_temp0';
@@ -1078,6 +1121,11 @@ class AppLocalizationsZh extends AppLocalizations {
       'key_generation_failed': 'Android 无法在安全存储中创建或读取 WireGuard 密钥。',
       'csr_generation_failed': 'Android 密钥库无法创建或签署 OpenVPN P-256 CSR。',
       'openvpn_renewal_rate_limited': '请稍等后重试。',
+      'stealth_entries_unavailable':
+          '此设备没有有效的 Stealth 信息。请在可以访问 FuzeVPN 时连接一次，或选择“自动”。',
+      'stealth_engine_unavailable': 'Stealth 无法在此设备上启动。请选择“自动”或 WireGuard。',
+      'stealth_handshake_timeout': '隧道通过 Stealth 无响应。请稍后重试或选择其他位置。',
+      'cached_profile_unavailable': '无法访问 FuzeVPN，且没有与此位置匹配的已保存连接。请稍后重试。',
       'other': '未记录的原生分支失败。请将下方显示的诊断代码发送给支持人员。',
     });
     return '$_temp0';
@@ -1826,6 +1874,12 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get guest_serviceUnavailable => '服务暂时不可用。请稍后重试。';
+
+  @override
+  String get guest_networkOffline => '无互联网连接。请检查 Wi-Fi 或移动数据后重试。';
+
+  @override
+  String get guest_apiUnreachable => 'FuzeVPN 在此网络上无响应。请稍后重试或使用其他网络。';
 
   @override
   String get guest_restoreError => '无法恢复您的购买。请使用购买时的 Google Play 账户重试。';
@@ -2350,6 +2404,26 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get connection_protocol => '协议';
 
   @override
+  String get connection_protocolAutomatic => '自动';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      '使用 WireGuard，WireGuard 被封锁时尝试 Stealth。';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => '使用 WireGuard。';
+
+  @override
+  String get connection_protocolWireGuardHint => '快速安全：日常使用的最佳选择。';
+
+  @override
+  String get connection_protocolOpenVpnHint => '久经考验、兼容性广，但比 WireGuard 慢。';
+
+  @override
+  String get connection_protocolStealthHint =>
+      '适用于封锁 VPN 的网络和国家：让你的连接看起来像普通网页流量。速度较慢：建议作为备用。';
+
+  @override
   String get connection_connect => '连接';
 
   @override
@@ -2635,6 +2709,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get action_renew => '更新';
 
   @override
+  String get action_update => '更新';
+
+  @override
   String get action_signOut => '退出登录';
 
   @override
@@ -2766,6 +2843,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       'location_migration_device_changed': '位置更改期间设备发生变化',
       'tunnel_stop_failed': '位置更改不可用',
       'device_clock_ahead': '设备时钟偏快',
+      'stealth_preference_unavailable': 'Stealth 不可用',
+      'stealth_update_required': 'Stealth 需要更新',
       'other': '操作失败',
     });
     return '$_temp0';
@@ -2799,6 +2878,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       'location_migration_device_changed': '服务器返回的设备与正在更改的设备不再匹配。请刷新设备后重试。',
       'tunnel_stop_failed': '建立新连接前，必须完全停止之前的隧道。',
       'device_clock_ahead': '此设备的时钟似乎偏快。请开启自动设置日期和时间，以保持登录状态。',
+      'stealth_preference_unavailable': '目前无法使用 Stealth。FuzeVPN 将以“自动”方式连接。',
+      'stealth_update_required': 'Stealth 需要更新版本的 FuzeVPN。请从 Google Play 更新应用。',
       'other': '无法完成操作。请重试，或将诊断代码发送给支持人员。',
     });
     return '$_temp0';
@@ -2845,6 +2926,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       'ipv6_unavailable': 'IPv6 不可用',
       'invalid_ip_families': '网络配置被拒绝',
       'openvpn_renewal_expired': 'OpenVPN 证书已过期',
+      'network_offline': '无互联网连接',
+      'network_captive_portal': '需要登录网络',
+      'network_unvalidated': '网络无法访问互联网',
+      'api_unreachable': 'FuzeVPN 无响应',
       'other': '服务不可用',
     });
     return '$_temp0';
@@ -2889,10 +2974,18 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       'ipv6_unavailable': '服务器目前无法启用 IPv6。请稍后重试。',
       'invalid_ip_families': '隧道配置不完整，或与已授权的地址不匹配。请从应用中重试。',
       'openvpn_renewal_expired': 'OpenVPN 证书已过期。请在应用中开始新的连接以更新证书。',
+      'network_offline': '请检查 Wi-Fi 或移动数据后重试。',
+      'network_captive_portal': '此网络要求您在其网页上登录。请登录后重试。',
+      'network_unvalidated': '此网络似乎无法访问互联网。请尝试其他网络。',
+      'api_unreachable': 'FuzeVPN 在此网络上无响应。请稍后重试或使用其他网络。',
       'other': '发生服务器错误。请稍后重试。',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN 在此网络上无响应。请选择“自动”或 Stealth 协议以继续连接。';
 
   @override
   String get notice_retryLater => '请过一会儿再重试。';
@@ -3036,6 +3129,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       'openvpn_recovery_failed': 'OpenVPN 自动恢复失败',
       'openvpn_renewal_required': '需要更新 OpenVPN 证书',
       'openvpn_renewal_rate_limited': '尝试次数过多',
+      'stealth_entries_unavailable': 'Stealth 尚未就绪',
+      'stealth_engine_unavailable': 'Stealth 不可用',
+      'stealth_handshake_timeout': 'Stealth 无响应',
+      'cached_profile_unavailable': '没有已保存的连接',
       'other': '未分类的原生 VPN 错误',
     });
     return '$_temp0';
@@ -3152,6 +3249,11 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       'key_generation_failed': 'Android 无法在安全存储中创建或读取 WireGuard 密钥。',
       'csr_generation_failed': 'Android 密钥库无法创建或签署 OpenVPN P-256 CSR。',
       'openvpn_renewal_rate_limited': '请稍等后重试。',
+      'stealth_entries_unavailable':
+          '此设备没有有效的 Stealth 信息。请在可以访问 FuzeVPN 时连接一次，或选择“自动”。',
+      'stealth_engine_unavailable': 'Stealth 无法在此设备上启动。请选择“自动”或 WireGuard。',
+      'stealth_handshake_timeout': '隧道通过 Stealth 无响应。请稍后重试或选择其他位置。',
+      'cached_profile_unavailable': '无法访问 FuzeVPN，且没有与此位置匹配的已保存连接。请稍后重试。',
       'other': '未记录的原生分支失败。请将下方显示的诊断代码发送给支持人员。',
     });
     return '$_temp0';
@@ -3902,6 +4004,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get guest_serviceUnavailable => '服务暂时不可用。请稍后重试。';
 
   @override
+  String get guest_networkOffline => '无互联网连接。请检查 Wi-Fi 或移动数据后重试。';
+
+  @override
+  String get guest_apiUnreachable => 'FuzeVPN 在此网络上无响应。请稍后重试或使用其他网络。';
+
+  @override
   String get guest_restoreError => '无法恢复您的购买。请使用购买时的 Google Play 账户重试。';
 
   @override
@@ -4424,6 +4532,26 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get connection_protocol => '通訊協定';
 
   @override
+  String get connection_protocolAutomatic => '自動';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      '使用 WireGuard，WireGuard 遭封鎖時嘗試 Stealth。';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => '使用 WireGuard。';
+
+  @override
+  String get connection_protocolWireGuardHint => '快速安全：日常使用的最佳選擇。';
+
+  @override
+  String get connection_protocolOpenVpnHint => '久經考驗、相容性廣，但比 WireGuard 慢。';
+
+  @override
+  String get connection_protocolStealthHint =>
+      '適用於封鎖 VPN 的網路和國家：讓你的連線看起來像一般網頁流量。速度較慢：建議作為備用。';
+
+  @override
   String get connection_connect => '連線';
 
   @override
@@ -4710,6 +4838,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get action_renew => '更新';
 
   @override
+  String get action_update => '更新';
+
+  @override
   String get action_signOut => '登出';
 
   @override
@@ -4842,6 +4973,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       'location_migration_device_changed': '位置變更期間裝置已變更',
       'tunnel_stop_failed': '位置變更無法使用',
       'device_clock_ahead': '裝置時鐘偏快',
+      'stealth_preference_unavailable': '無法使用 Stealth',
+      'stealth_update_required': 'Stealth 需要更新',
       'other': '操作失敗',
     });
     return '$_temp0';
@@ -4875,6 +5008,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       'location_migration_device_changed': '伺服器傳回的裝置已不再符合正在變更的裝置。請重新整理裝置後再試一次。',
       'tunnel_stop_failed': '必須先完全停止先前的通道，才能建立新連線。',
       'device_clock_ahead': '這部裝置的時鐘似乎偏快。請開啟自動設定日期和時間，以維持登入狀態。',
+      'stealth_preference_unavailable': '目前無法使用 Stealth。FuzeVPN 將以「自動」模式連線。',
+      'stealth_update_required':
+          'Stealth 需要較新版本的 FuzeVPN。請從 Google Play 更新應用程式。',
       'other': '無法完成操作。請再試一次，或將診斷代碼傳送給支援人員。',
     });
     return '$_temp0';
@@ -4921,6 +5057,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       'ipv6_unavailable': 'IPv6 無法使用',
       'invalid_ip_families': '網路設定遭拒',
       'openvpn_renewal_expired': 'OpenVPN 憑證已過期',
+      'network_offline': '沒有網際網路連線',
+      'network_captive_portal': '需要登入網路',
+      'network_unvalidated': '網路無法連上網際網路',
+      'api_unreachable': 'FuzeVPN 沒有回應',
       'other': '服務無法使用',
     });
     return '$_temp0';
@@ -4965,10 +5105,18 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       'ipv6_unavailable': '伺服器目前無法啟用 IPv6。請稍後再試。',
       'invalid_ip_families': '通道設定不完整，或與授權地址不相符。請從應用程式再試一次。',
       'openvpn_renewal_expired': 'OpenVPN 憑證已過期。請在應用程式中開始新的連線以更新憑證。',
+      'network_offline': '請檢查 Wi-Fi 或行動數據後再試一次。',
+      'network_captive_portal': '此網路要求您在其網頁上登入。請登入後再試一次。',
+      'network_unvalidated': '此網路似乎無法連上網際網路。請改用其他網路。',
+      'api_unreachable': 'FuzeVPN 在此網路上沒有回應。請稍後再試或改用其他網路。',
       'other': '發生伺服器錯誤。請稍後再試。',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN 在此網路上沒有回應。請選擇「自動」或 Stealth 通訊協定以繼續連線。';
 
   @override
   String get notice_retryLater => '請稍候片刻再試一次。';
@@ -5112,6 +5260,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       'openvpn_recovery_failed': 'OpenVPN 自動復原失敗',
       'openvpn_renewal_required': '需要更新 OpenVPN 憑證',
       'openvpn_renewal_rate_limited': '嘗試次數過多',
+      'stealth_entries_unavailable': 'Stealth 尚未就緒',
+      'stealth_engine_unavailable': '無法使用 Stealth',
+      'stealth_handshake_timeout': 'Stealth 沒有回應',
+      'cached_profile_unavailable': '沒有已儲存的連線',
       'other': '未分類的原生 VPN 錯誤',
     });
     return '$_temp0';
@@ -5232,6 +5384,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       'key_generation_failed': 'Android 無法在安全儲存空間中建立或讀取 WireGuard 金鑰。',
       'csr_generation_failed': 'Android Keystore 無法建立或簽署 OpenVPN P-256 CSR。',
       'openvpn_renewal_rate_limited': '請稍候再重試。',
+      'stealth_entries_unavailable':
+          '此裝置沒有有效的 Stealth 資訊。請在可連上 FuzeVPN 時連線一次，或選擇「自動」。',
+      'stealth_engine_unavailable': 'Stealth 無法在此裝置上啟動。請選擇「自動」或 WireGuard。',
+      'stealth_handshake_timeout': '通道透過 Stealth 沒有回應。請稍後再試或選擇其他位置。',
+      'cached_profile_unavailable': '無法連上 FuzeVPN，且沒有符合此位置的已儲存連線。請稍後再試。',
       'other': '未記錄的原生分支失敗。請將下方顯示的診斷代碼傳送給支援人員。',
     });
     return '$_temp0';
@@ -5981,6 +6138,12 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get guest_serviceUnavailable => '服務暫時無法使用。請稍後再試。';
+
+  @override
+  String get guest_networkOffline => '沒有網際網路連線。請檢查 Wi-Fi 或行動數據後再試一次。';
+
+  @override
+  String get guest_apiUnreachable => 'FuzeVPN 在此網路上沒有回應。請稍後再試或改用其他網路。';
 
   @override
   String get guest_restoreError => '無法還原您的購買項目。請使用購買時的 Google Play 帳戶重試。';

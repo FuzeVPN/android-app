@@ -153,7 +153,34 @@ class WireGuardConfigurationTest {
         }
     }
 
-    private fun configuration(request: WireGuardRequest, excludedApplications: List<String> = emptyList()): Config {
+    // Through the stealth engine: ListenPort fixed (Xray accepts that source only), the peer at the engine's
+    // entry on the loopback with the entries' keepalive. No other endpoint than the node's is ever written.
+    @Test fun aStealthConfigurationFixesTheListenPortAndPointsThePeerAtTheLoopbackOnly() {
+        val config = configuration(request(), listenPort = 51_001, endpoint = "127.0.0.1:41234", keepalive = 15)
+        assertEquals(51_001, config.`interface`.listenPort.get())
+        assertEquals("127.0.0.1:41234", config.peers.single().endpoint.get().toString())
+        assertEquals(15, config.peers.single().persistentKeepalive.get())
+        assertEquals(51_001, configuration(request(), listenPort = 51_001).`interface`.listenPort.get())
+        assertEquals(endpoint, configuration(request(), listenPort = 51_001).peers.single().endpoint.get().toString())
+        for ((port, entry, keepalive) in listOf(
+            Triple(0, "127.0.0.1:41234", 25), Triple(65_536, "127.0.0.1:41234", 25), Triple(51_001, "127.0.0.1:41234", 0),
+            Triple(51_001, "127.0.0.2:41234", 25), Triple(51_001, "198.51.100.2:51820", 25),
+            Triple(51_001, "127.0.0.1:41234\nEndpoint = 198.51.100.9:51820", 25), Triple(51_001, "localhost:41234", 25),
+        )) {
+            val failure = assertThrows(VpnNativeException::class.java) {
+                configuration(request(), listenPort = port, endpoint = entry, keepalive = keepalive)
+            }
+            assertEquals("$port $entry $keepalive", "wireguard_configuration_invalid", failure.code)
+        }
+    }
+
+    private fun configuration(
+        request: WireGuardRequest,
+        excludedApplications: List<String> = emptyList(),
+        listenPort: Int? = null,
+        endpoint: String = request.endpoint,
+        keepalive: Int = 25,
+    ): Config {
         // The private writer is pure but lives on a controller whose constructor
         // starts Android backend setup. Allocate only for this method so the test
         // executes production code without replacing it or loading native code.
@@ -163,9 +190,11 @@ class WireGuardConfigurationTest {
             .invoke(unsafeField.get(null), WireGuardController::class.java)
         val writer = WireGuardController::class.java.getDeclaredMethod(
             "buildConfiguration", WireGuardRequest::class.java, String::class.java, List::class.java,
+            Integer::class.java, String::class.java, Int::class.javaPrimitiveType,
         ).apply { isAccessible = true }
         return try {
-            writer.invoke(controller, request, client.privateKey.toBase64(), excludedApplications) as Config
+            writer.invoke(controller, request, client.privateKey.toBase64(), excludedApplications, listenPort, endpoint,
+                keepalive) as Config
         } catch (error: InvocationTargetException) {
             throw error.targetException
         }

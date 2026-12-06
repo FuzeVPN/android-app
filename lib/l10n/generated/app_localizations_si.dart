@@ -289,6 +289,28 @@ class AppLocalizationsSi extends AppLocalizations {
   String get connection_protocol => 'ප්‍රොටොකෝලය';
 
   @override
+  String get connection_protocolAutomatic => 'ස්වයංක්‍රීය';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'WireGuard භාවිත කරන අතර WireGuard අවහිර නම් Stealth උත්සාහ කරයි.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'WireGuard භාවිත කරයි.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'වේගවත් සහ ආරක්ෂිත: දිනපතා භාවිතයට හොඳම තේරීම.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'පරීක්ෂා කළ සහ පුළුල් ලෙස ගැළපෙන, WireGuard ට වඩා මන්දගාමී.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'VPN අවහිර කරන ජාල සහ රටවල් සඳහා: ඔබගේ සම්බන්ධතාවය සාමාන්‍ය වෙබ් තදබදයක් ලෙස පෙන්වයි. මන්දගාමී: විකල්පයක් ලෙස තබා ගන්න.';
+
+  @override
   String get connection_connect => 'සම්බන්ධ වන්න';
 
   @override
@@ -587,6 +609,9 @@ class AppLocalizationsSi extends AppLocalizations {
   String get action_renew => 'නවීකරණය කරන්න';
 
   @override
+  String get action_update => 'යාවත්කාලීන කරන්න';
+
+  @override
   String get action_signOut => 'ගිණුමෙන් ඉවත් වන්න';
 
   @override
@@ -737,6 +762,8 @@ class AppLocalizationsSi extends AppLocalizations {
           'ස්ථානය වෙනස් කිරීමේදී උපාංගය වෙනස් විය',
       'tunnel_stop_failed': 'ස්ථානය වෙනස් කිරීම ලබා ගත නොහැකිය',
       'device_clock_ahead': 'උපාංගයේ ඔරලෝසුව ඉදිරියෙන් ඇත',
+      'stealth_preference_unavailable': 'Stealth ලබා ගත නොහැක',
+      'stealth_update_required': 'Stealth සඳහා යාවත්කාලීනයක් අවශ්‍යයි',
       'other': 'මෙහෙයුම අසාර්ථකයි',
     });
     return '$_temp0';
@@ -790,6 +817,10 @@ class AppLocalizationsSi extends AppLocalizations {
           'නව සම්බන්ධතාවට පෙර පැරණි ටනලය සම්පූර්ණයෙන් නැවතිය යුතුයි.',
       'device_clock_ahead':
           'මෙම උපාංගයේ ඔරලෝසුව ඉදිරියට ගොස් ඇති සේ පෙනේ. ගිණුමට පිවිසී සිටීමට ස්වයංක්‍රීය දිනය සහ වේලාව ක්‍රියාත්මක කරන්න.',
+      'stealth_preference_unavailable':
+          'Stealth දැන් භාවිත කළ නොහැක. FuzeVPN ස්වයංක්‍රීය ප්‍රකාරයෙන් සම්බන්ධ වේ.',
+      'stealth_update_required':
+          'Stealth සඳහා FuzeVPN හි නව අනුවාදයක් අවශ්‍යයි. Google Play වෙතින් යෙදුම යාවත්කාලීන කරන්න.',
       'other':
           'මෙහෙයුම සම්පූර්ණ කළ නොහැකි විය. නැවත උත්සාහ කරන්න හෝ රෝග විනිශ්චය කේතය සහාය අංශයට යවන්න.',
     });
@@ -837,6 +868,10 @@ class AppLocalizationsSi extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 ලබා ගත නොහැක',
       'invalid_ip_families': 'ජාල වින්‍යාසය ප්‍රතික්ෂේප විය',
       'openvpn_renewal_expired': 'OpenVPN සහතිකය කල් ඉකුත් විය',
+      'network_offline': 'අන්තර්ජාල සම්බන්ධතාවක් නැත',
+      'network_captive_portal': 'ජාලයට පුරනය වීම අවශ්‍යයි',
+      'network_unvalidated': 'අන්තර්ජාලය නැති ජාලය',
+      'api_unreachable': 'FuzeVPN ප්‍රතිචාර නොදක්වයි',
       'other': 'සේවාව ලබා ගත නොහැක',
     });
     return '$_temp0';
@@ -902,10 +937,21 @@ class AppLocalizationsSi extends AppLocalizations {
           'ටනලයේ වින්‍යාසය අසම්පූර්ණයි හෝ අනුමත ලිපින සමඟ නොගැළපේ. යෙදුමෙන් නැවත උත්සාහ කරන්න.',
       'openvpn_renewal_expired':
           'OpenVPN සහතිකය කල් ඉකුත් වී ඇත. එය නවීකරණය කිරීමට යෙදුමේ නව සම්බන්ධතාවක් ආරම්භ කරන්න.',
+      'network_offline': 'Wi-Fi හෝ ජංගම දත්ත පරීක්ෂා කර නැවත උත්සාහ කරන්න.',
+      'network_captive_portal':
+          'මෙම ජාලය එහි වෙබ් පිටුවේ පුරනය වන ලෙස ඉල්ලයි. පුරනය වී නැවත උත්සාහ කරන්න.',
+      'network_unvalidated':
+          'මෙම ජාලය අන්තර්ජාල ප්‍රවේශය ලබා නොදෙන බව පෙනේ. වෙනත් ජාලයක් උත්සාහ කරන්න.',
+      'api_unreachable':
+          'මෙම ජාලයෙන් FuzeVPN ප්‍රතිචාර නොදක්වයි. පසුව නැවත උත්සාහ කරන්න හෝ වෙනත් ජාලයක් භාවිත කරන්න.',
       'other': 'සේවාදායක දෝෂයක් ඇති විය. පසුව නැවත උත්සාහ කරන්න.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'මෙම ජාලයෙන් FuzeVPN ප්‍රතිචාර නොදක්වයි. කෙසේ වෙතත් සම්බන්ධ වීමට ස්වයංක්‍රීය හෝ Stealth ප්‍රොටෝකෝලය තෝරන්න.';
 
   @override
   String get notice_retryLater => 'මොහොතකින් නැවත උත්සාහ කරන්න.';
@@ -1057,6 +1103,10 @@ class AppLocalizationsSi extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPN ප්‍රකෘතිමත් කිරීම අසාර්ථක විය',
       'openvpn_renewal_required': 'OpenVPN සහතික නවීකරණය අවශ්‍යයි',
       'openvpn_renewal_rate_limited': 'උත්සාහ ගණන ඉතා වැඩියි',
+      'stealth_entries_unavailable': 'Stealth සූදානම් නැත',
+      'stealth_engine_unavailable': 'Stealth ලබා ගත නොහැක',
+      'stealth_handshake_timeout': 'Stealth ප්‍රතිචාර දැක්වූයේ නැත',
+      'cached_profile_unavailable': 'සුරැකි සම්බන්ධතාවක් නැත',
       'other': 'වර්ගීකරණය නොකළ නේටිව් VPN දෝෂය',
     });
     return '$_temp0';
@@ -1265,6 +1315,14 @@ class AppLocalizationsSi extends AppLocalizations {
           'OpenVPN P-256 CSR සෑදීමට හෝ අත්සන් කිරීමට Android Keystore හට නොහැකි විය.',
       'openvpn_renewal_rate_limited':
           'නැවත උත්සාහ කිරීමට පෙර කරුණාකර රැඳී සිටින්න.',
+      'stealth_entries_unavailable':
+          'මෙම උපාංගයේ වලංගු Stealth විස්තර නැත. FuzeVPN ලබා ගත හැකි විට එක් වරක් සම්බන්ධ වන්න, නැතහොත් ස්වයංක්‍රීය තෝරන්න.',
+      'stealth_engine_unavailable':
+          'මෙම උපාංගයේ Stealth ආරම්භ කළ නොහැක. ස්වයංක්‍රීය හෝ WireGuard තෝරන්න.',
+      'stealth_handshake_timeout':
+          'Stealth හරහා උමග ප්‍රතිචාර දැක්වූයේ නැත. පසුව නැවත උත්සාහ කරන්න හෝ වෙනත් ස්ථානයක් තෝරන්න.',
+      'cached_profile_unavailable':
+          'FuzeVPN වෙත ළඟා විය නොහැකි අතර කිසිදු සුරැකි සම්බන්ධතාවක් මෙම ස්ථානයට නොගැළපේ. පසුව නැවත උත්සාහ කරන්න.',
       'other':
           'ලේඛනගත නොකළ නේටිව් ශාඛාවක් අසාර්ථක විය. පහත පෙන්වා ඇති රෝග විනිශ්චය කේතය සහාය අංශයට යවන්න.',
     });
@@ -2081,6 +2139,14 @@ class AppLocalizationsSi extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'සේවාව තාවකාලිකව ලබා ගත නොහැක. ඉක්මනින් නැවත උත්සාහ කරන්න.';
+
+  @override
+  String get guest_networkOffline =>
+      'අන්තර්ජාල සම්බන්ධතාවක් නැත. Wi-Fi හෝ ජංගම දත්ත පරීක්ෂා කර නැවත උත්සාහ කරන්න.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'මෙම ජාලයෙන් FuzeVPN ප්‍රතිචාර නොදක්වයි. පසුව නැවත උත්සාහ කරන්න හෝ වෙනත් ජාලයක් භාවිත කරන්න.';
 
   @override
   String get guest_restoreError =>

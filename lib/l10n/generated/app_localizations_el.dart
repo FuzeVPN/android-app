@@ -294,6 +294,29 @@ class AppLocalizationsEl extends AppLocalizations {
   String get connection_protocol => 'Πρωτόκολλο';
 
   @override
+  String get connection_protocolAutomatic => 'Αυτόματο';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Χρησιμοποιεί WireGuard και δοκιμάζει Stealth αν το WireGuard είναι αποκλεισμένο.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint =>
+      'Χρησιμοποιεί WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Γρήγορο και ασφαλές: η καλύτερη επιλογή για κάθε μέρα.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Δοκιμασμένο και ευρέως συμβατό, πιο αργό από το WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Για δίκτυα και χώρες που αποκλείουν τα VPN: κάνει τη σύνδεσή σας να μοιάζει με συνηθισμένη κίνηση ιστού. Πιο αργό: κρατήστε το ως εφεδρεία.';
+
+  @override
   String get connection_connect => 'Σύνδεση';
 
   @override
@@ -598,6 +621,9 @@ class AppLocalizationsEl extends AppLocalizations {
   String get action_renew => 'Ανανέωση';
 
   @override
+  String get action_update => 'Ενημέρωση';
+
+  @override
   String get action_signOut => 'Αποσύνδεση';
 
   @override
@@ -753,6 +779,8 @@ class AppLocalizationsEl extends AppLocalizations {
           'Η συσκευή άλλαξε κατά την αλλαγή τοποθεσίας',
       'tunnel_stop_failed': 'Η αλλαγή τοποθεσίας δεν είναι διαθέσιμη',
       'device_clock_ahead': 'Το ρολόι της συσκευής πάει μπροστά',
+      'stealth_preference_unavailable': 'Το Stealth δεν είναι διαθέσιμο',
+      'stealth_update_required': 'Απαιτείται ενημέρωση για το Stealth',
       'other': 'Η λειτουργία απέτυχε',
     });
     return '$_temp0';
@@ -806,6 +834,10 @@ class AppLocalizationsEl extends AppLocalizations {
           'Η προηγούμενη σήραγγα πρέπει να σταματήσει πλήρως πριν από τη νέα σύνδεση.',
       'device_clock_ahead':
           'Το ρολόι αυτής της συσκευής φαίνεται να πηγαίνει μπροστά. Ενεργοποιήστε την αυτόματη ημερομηνία και ώρα για να παραμείνετε συνδεδεμένοι.',
+      'stealth_preference_unavailable':
+          'Το Stealth δεν μπορεί να χρησιμοποιηθεί προς το παρόν. Το FuzeVPN συνδέεται με Αυτόματο.',
+      'stealth_update_required':
+          'Το Stealth χρειάζεται νεότερη έκδοση του FuzeVPN. Ενημερώστε την εφαρμογή από το Google Play.',
       'other':
           'Δεν ήταν δυνατή η ολοκλήρωση της λειτουργίας. Δοκιμάστε ξανά ή στείλτε τον κωδικό διαγνωστικού ελέγχου στην υποστήριξη.',
     });
@@ -855,6 +887,10 @@ class AppLocalizationsEl extends AppLocalizations {
       'ipv6_unavailable': 'Το IPv6 δεν είναι διαθέσιμο',
       'invalid_ip_families': 'Η διαμόρφωση δικτύου απορρίφθηκε',
       'openvpn_renewal_expired': 'Το πιστοποιητικό OpenVPN έληξε',
+      'network_offline': 'Δεν υπάρχει σύνδεση στο διαδίκτυο',
+      'network_captive_portal': 'Απαιτείται σύνδεση στο δίκτυο',
+      'network_unvalidated': 'Δίκτυο χωρίς διαδίκτυο',
+      'api_unreachable': 'Το FuzeVPN δεν αποκρίνεται',
       'other': 'Η υπηρεσία δεν είναι διαθέσιμη',
     });
     return '$_temp0';
@@ -931,10 +967,22 @@ class AppLocalizationsEl extends AppLocalizations {
           'Η διαμόρφωση της σήραγγας είναι ελλιπής ή δεν αντιστοιχεί στις εγκεκριμένες διευθύνσεις. Δοκιμάστε ξανά από την εφαρμογή.',
       'openvpn_renewal_expired':
           'Το πιστοποιητικό OpenVPN έχει λήξει. Ξεκινήστε νέα σύνδεση στην εφαρμογή για να το ανανεώσετε.',
+      'network_offline':
+          'Ελέγξτε το Wi-Fi ή τα δεδομένα κινητής και δοκιμάστε ξανά.',
+      'network_captive_portal':
+          'Αυτό το δίκτυο ζητά να συνδεθείτε από τη σελίδα του. Συνδεθείτε και δοκιμάστε ξανά.',
+      'network_unvalidated':
+          'Αυτό το δίκτυο δεν φαίνεται να δίνει πρόσβαση στο διαδίκτυο. Δοκιμάστε άλλο δίκτυο.',
+      'api_unreachable':
+          'Το FuzeVPN δεν αποκρίνεται από αυτό το δίκτυο. Δοκιμάστε αργότερα ή χρησιμοποιήστε άλλο δίκτυο.',
       'other': 'Παρουσιάστηκε σφάλμα διακομιστή. Δοκιμάστε ξανά αργότερα.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'Το FuzeVPN δεν αποκρίνεται από αυτό το δίκτυο. Επιλέξτε το πρωτόκολλο Αυτόματο ή Stealth για να συνδεθείτε παρ’ όλα αυτά.';
 
   @override
   String get notice_retryLater => 'Δοκιμάστε ξανά σε λίγα λεπτά.';
@@ -1102,6 +1150,10 @@ class AppLocalizationsEl extends AppLocalizations {
       'openvpn_renewal_required':
           'Απαιτείται ανανέωση του πιστοποιητικού OpenVPN',
       'openvpn_renewal_rate_limited': 'Υπερβολικά πολλές προσπάθειες',
+      'stealth_entries_unavailable': 'Το Stealth δεν είναι έτοιμο',
+      'stealth_engine_unavailable': 'Το Stealth δεν είναι διαθέσιμο',
+      'stealth_handshake_timeout': 'Το Stealth δεν απάντησε',
+      'cached_profile_unavailable': 'Καμία αποθηκευμένη σύνδεση',
       'other': 'Μη ταξινομημένο εγγενές σφάλμα VPN',
     });
     return '$_temp0';
@@ -1313,6 +1365,14 @@ class AppLocalizationsEl extends AppLocalizations {
       'csr_generation_failed':
           'Το Android Keystore δεν μπόρεσε να δημιουργήσει ή να υπογράψει το CSR OpenVPN P-256.',
       'openvpn_renewal_rate_limited': 'Περιμένετε πριν δοκιμάσετε ξανά.',
+      'stealth_entries_unavailable':
+          'Αυτή η συσκευή δεν έχει έγκυρα στοιχεία Stealth. Συνδεθείτε μία φορά όσο το FuzeVPN είναι προσβάσιμο ή επιλέξτε Αυτόματο.',
+      'stealth_engine_unavailable':
+          'Το Stealth δεν μπορεί να ξεκινήσει σε αυτή τη συσκευή. Επιλέξτε Αυτόματο ή WireGuard.',
+      'stealth_handshake_timeout':
+          'Η σήραγγα δεν απάντησε μέσω Stealth. Δοκιμάστε αργότερα ή επιλέξτε άλλη τοποθεσία.',
+      'cached_profile_unavailable':
+          'Το FuzeVPN δεν είναι προσβάσιμο και καμία αποθηκευμένη σύνδεση δεν ταιριάζει σε αυτή την τοποθεσία. Δοκιμάστε αργότερα.',
       'other':
           'Απέτυχε ένας μη τεκμηριωμένος εγγενής κλάδος. Στείλτε στην υποστήριξη τον διαγνωστικό κωδικό που εμφανίζεται παρακάτω.',
     });
@@ -2135,6 +2195,14 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Η υπηρεσία δεν είναι διαθέσιμη προσωρινά. Δοκίμασε ξανά σε λίγο.';
+
+  @override
+  String get guest_networkOffline =>
+      'Δεν υπάρχει σύνδεση στο διαδίκτυο. Ελέγξτε το Wi-Fi ή τα δεδομένα κινητής και δοκιμάστε ξανά.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'Το FuzeVPN δεν αποκρίνεται από αυτό το δίκτυο. Δοκιμάστε αργότερα ή χρησιμοποιήστε άλλο δίκτυο.';
 
   @override
   String get guest_restoreError =>

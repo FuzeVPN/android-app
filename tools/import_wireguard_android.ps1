@@ -22,7 +22,10 @@ param(
     [string]$ProtectedStartPatch = (Join-Path $PSScriptRoot '..\patches\wireguard-android\0002-go-backend-protected-start.patch'),
 
     [ValidateScript({ Test-Path -LiteralPath $_ -PathType Leaf })]
-    [string]$NativeRuntimePatch = (Join-Path $PSScriptRoot '..\patches\wireguard-android\0003-go-runtime-and-handshake-update.patch')
+    [string]$NativeRuntimePatch = (Join-Path $PSScriptRoot '..\patches\wireguard-android\0003-go-runtime-and-handshake-update.patch'),
+
+    [ValidateScript({ Test-Path -LiteralPath $_ -PathType Leaf })]
+    [string]$StealthEnginePatch = (Join-Path $PSScriptRoot '..\patches\wireguard-android\0004-stealth-engine-xray-core.patch')
 )
 
 Set-StrictMode -Version Latest
@@ -140,7 +143,8 @@ try {
     $patches = @(
         [ordered]@{ path = $ForegroundServicePatch; purpose = 'Expose the shared Android VPN host, its foreground notification and lifecycle callbacks.' },
         [ordered]@{ path = $ProtectedStartPatch; purpose = 'Start wireguard-go without peers, protect its bound sockets, then install peer-only configuration.' },
-        [ordered]@{ path = $NativeRuntimePatch; purpose = 'Update the pinned Go toolchain, reviewed CLOCK_BOOTTIME adaptation and upstream WireGuard handshake concurrency and IPv6 length fixes.' }
+        [ordered]@{ path = $NativeRuntimePatch; purpose = 'Update the pinned Go toolchain, reviewed CLOCK_BOOTTIME adaptation and upstream WireGuard handshake concurrency and IPv6 length fixes.' },
+        [ordered]@{ path = $StealthEnginePatch; purpose = 'Link the Xray-core stealth engine into libwg-go with its JNI glue, and move the running peer to another endpoint without restarting the tunnel.' }
     )
     # The reviewed patches mix CRLF and LF preimages: apply them independently of
     # line endings (tools/wireguard_patch_series.ps1). Files they touch end in LF.
@@ -179,16 +183,33 @@ try {
             sha256 = $patches[2].sha256
             purpose = $patches[2].purpose
         }
+        stealthEnginePatch = [ordered]@{
+            path = "patches/fuzevpn/$($patches[3].name)"
+            sha256 = $patches[3].sha256
+            purpose = $patches[3].purpose
+        }
+        stealthEngine = [ordered]@{
+            module = 'github.com/xtls/xray-core'
+            version = 'v1.260327.1-0.20261109052709-676eaf66f8f0'
+            commit = '676eaf66f8f05d4d558ee7a74b4736623d3feeb9'
+            engineVersion = '26.11.9'
+            license = 'MPL-2.0'
+            patch = 'tunnel/tools/libwg-go/xray-udp-queue.patch'
+            patchSha256 = 'a28c858c5fb4afdb6d9976d6f3f61625bae0f67629154941e25041dcc2017abf'
+            patchManifest = 'tunnel/tools/libwg-go/xray-udp-queue.json'
+            patchManifestSha256 = '3e3f17d99b43622e9fe5f4d2faf9756c46fbcd64f9c26cf4aac0299b1f6c16f2'
+            purpose = 'VLESS + REALITY envelope of WireGuard (raw TCP or XHTTP), with larger UDP queues for the local tunnel inbound.'
+        }
         nativeRuntime = [ordered]@{
-            goVersion = '1.26.9'
+            goVersion = '1.27.4'
             wireguardModule = 'v0.0.0-20261024220952-b3bc704ef0ee'
             wireguardCommit = 'b3bc704ef0ee21a36298601a9e1e5ff90377ac52'
             reviewedAt = '2026-10-29'
             reviewedChanges = @('device: noise: reject response consumption after intermediate initiation', 'tun: clear virtioNetHdr when deleting item from tcpGROTable', "device: don't overflow uint16 when adding v4 header length")
-            runtimePatch = 'tunnel/tools/libwg-go/goruntime-go1.26.9-boottime.diff'
-            runtimePatchSha256 = 'd0b1fc4c89ea06186c5a3926efd12ea0a570fd65e111e699fb1b55de5e483d4a'
-            runtimePatchManifest = 'tunnel/tools/libwg-go/goruntime-go1.26.9-boottime.json'
-            runtimePatchManifestSha256 = '9580d03064a6c0247bd543ae6311991b330dd94ff6352e2fd0e09761ab9d0127'
+            runtimePatch = 'tunnel/tools/libwg-go/goruntime-go1.27.4-boottime.diff'
+            runtimePatchSha256 = '8da409e78eb0ba5fa6ea5584f0e7608ab68efcfff2829ea8646b77e44bf9fe54'
+            runtimePatchManifest = 'tunnel/tools/libwg-go/goruntime-go1.27.4-boottime.json'
+            runtimePatchManifestSha256 = 'd91f7f4fe3410eff447e4845a8af2431db8114eae13a0c90cd36e062cdadfc54'
             purpose = 'Use a maintained Go release and the upstream handshake concurrency and IPv6 length corrections while preserving the reviewed CLOCK_BOOTTIME semantics, extended to time.now on linux/amd64, and protected-start JNI.'
         }
     } | ConvertTo-Json -Depth 5

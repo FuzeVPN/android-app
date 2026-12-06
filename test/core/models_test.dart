@@ -23,6 +23,49 @@ Map<String, dynamic> openVpnActivation({
 };
 
 void main() {
+  group('ProtocolPreference', () {
+    test('une valeur absente ou inconnue est Automatique', () {
+      for (final String? value in <String?>[
+        null,
+        '',
+        'WireGuard',
+        'auto',
+        'automatique',
+        'ikev2',
+      ]) {
+        expect(
+          ProtocolPreference.fromStorage(value),
+          ProtocolPreference.automatic,
+          reason: '$value',
+        );
+      }
+      for (final ProtocolPreference preference in ProtocolPreference.values) {
+        expect(
+          ProtocolPreference.fromStorage(preference.storageValue),
+          preference,
+        );
+      }
+      expect(
+        ProtocolPreference.values.map((item) => item.storageValue),
+        <String>['automatic', 'wireguard', 'openvpn', 'stealth'],
+      );
+    });
+
+    test('seul OpenVPN démarre le moteur OpenVPN', () {
+      expect(ProtocolPreference.automatic.engine, VpnProtocol.wireGuard);
+      expect(ProtocolPreference.wireGuard.engine, VpnProtocol.wireGuard);
+      expect(ProtocolPreference.stealth.engine, VpnProtocol.wireGuard);
+      expect(ProtocolPreference.openVpn.engine, VpnProtocol.openVpn);
+      for (final VpnProtocol protocol in VpnProtocol.values) {
+        final ProtocolPreference preference = ProtocolPreference.ofEngine(
+          protocol,
+        );
+        expect(preference.engine, protocol);
+        expect(preference.storageValue, protocol.apiValue);
+      }
+    });
+  });
+
   group('Location', () {
     test('respecte uniquement les protocoles annoncés par le serveur', () {
       final Location location = Location.fromJson(<String, dynamic>{

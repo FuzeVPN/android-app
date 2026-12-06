@@ -290,6 +290,28 @@ class AppLocalizationsSw extends AppLocalizations {
   String get connection_protocol => 'Itifaki';
 
   @override
+  String get connection_protocolAutomatic => 'Kiotomatiki';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Hutumia WireGuard na hujaribu Stealth ikiwa WireGuard imezuiwa.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Hutumia WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Haraka na salama: chaguo bora kwa kila siku.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Imethibitishwa na inaoana kwa upana, ni polepole kuliko WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Kwa mitandao na nchi zinazozuia VPN: hufanya muunganisho wako uonekane kama trafiki ya kawaida ya wavuti. Ni polepole: iweke kama chaguo la akiba.';
+
+  @override
   String get connection_connect => 'Unganisha';
 
   @override
@@ -589,6 +611,9 @@ class AppLocalizationsSw extends AppLocalizations {
   String get action_renew => 'Fanya upya';
 
   @override
+  String get action_update => 'Sasisha';
+
+  @override
   String get action_signOut => 'Ondoka';
 
   @override
@@ -739,6 +764,8 @@ class AppLocalizationsSw extends AppLocalizations {
           'Kifaa kimebadilika wakati wa mabadiliko ya eneo',
       'tunnel_stop_failed': 'Mabadiliko ya eneo hayapatikani',
       'device_clock_ahead': 'Saa ya kifaa iko mbele',
+      'stealth_preference_unavailable': 'Stealth haipatikani',
+      'stealth_update_required': 'Stealth inahitaji sasisho',
       'other': 'Operesheni imeshindwa',
     });
     return '$_temp0';
@@ -793,6 +820,10 @@ class AppLocalizationsSw extends AppLocalizations {
           'Handaki lililotangulia lazima lisimamishwe kikamilifu kabla ya muunganisho mpya.',
       'device_clock_ahead':
           'Saa ya kifaa hiki inaonekana iko mbele. Washa tarehe na saa otomatiki ili ubaki umeingia.',
+      'stealth_preference_unavailable':
+          'Stealth haiwezi kutumika kwa sasa. FuzeVPN inaunganisha kwa Kiotomatiki.',
+      'stealth_update_required':
+          'Stealth inahitaji toleo jipya zaidi la FuzeVPN. Sasisha programu kutoka Google Play.',
       'other':
           'Operesheni haikuweza kukamilika. Jaribu tena au tuma msimbo wa uchunguzi kwa usaidizi.',
     });
@@ -841,6 +872,10 @@ class AppLocalizationsSw extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 haipatikani',
       'invalid_ip_families': 'Usanidi wa mtandao umekataliwa',
       'openvpn_renewal_expired': 'Cheti cha OpenVPN kimeisha muda',
+      'network_offline': 'Hakuna muunganisho wa intaneti',
+      'network_captive_portal': 'Unahitaji kuingia kwenye mtandao',
+      'network_unvalidated': 'Mtandao usio na intaneti',
+      'api_unreachable': 'FuzeVPN haijibu',
       'other': 'Huduma haipatikani',
     });
     return '$_temp0';
@@ -906,10 +941,21 @@ class AppLocalizationsSw extends AppLocalizations {
           'Usanidi wa handaki haujakamilika au hauendani na anwani zilizoidhinishwa. Jaribu tena kutoka kwenye programu.',
       'openvpn_renewal_expired':
           'Cheti cha OpenVPN kimeisha muda. Anzisha muunganisho mpya kwenye programu ili kukifanya upya.',
+      'network_offline': 'Angalia Wi-Fi au data ya simu, kisha ujaribu tena.',
+      'network_captive_portal':
+          'Mtandao huu unakuomba uingie kwenye ukurasa wake wa wavuti. Ingia, kisha ujaribu tena.',
+      'network_unvalidated':
+          'Inaonekana mtandao huu hautoi ufikiaji wa intaneti. Jaribu mtandao mwingine.',
+      'api_unreachable':
+          'FuzeVPN haijibu kutoka kwenye mtandao huu. Jaribu tena baadaye au tumia mtandao mwingine.',
       'other': 'Hitilafu ya seva imetokea. Jaribu tena baadaye.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN haijibu kutoka kwenye mtandao huu. Chagua itifaki ya Kiotomatiki au Stealth ili uunganishe hata hivyo.';
 
   @override
   String get notice_retryLater => 'Jaribu tena baada ya muda mfupi.';
@@ -1069,6 +1115,10 @@ class AppLocalizationsSw extends AppLocalizations {
       'openvpn_recovery_failed': 'Urejeshaji wa OpenVPN umeshindwa',
       'openvpn_renewal_required': 'Cheti cha OpenVPN kinahitaji kufanywa upya',
       'openvpn_renewal_rate_limited': 'Majaribio mengi mno',
+      'stealth_entries_unavailable': 'Stealth haiko tayari',
+      'stealth_engine_unavailable': 'Stealth haipatikani',
+      'stealth_handshake_timeout': 'Stealth haikujibu',
+      'cached_profile_unavailable': 'Hakuna muunganisho uliohifadhiwa',
       'other': 'Hitilafu asilia ya VPN isiyoainishwa',
     });
     return '$_temp0';
@@ -1279,6 +1329,14 @@ class AppLocalizationsSw extends AppLocalizations {
           'Android Keystore haikuweza kuunda au kutia saini CSR ya OpenVPN P-256.',
       'openvpn_renewal_rate_limited':
           'Tafadhali subiri kabla ya kujaribu tena.',
+      'stealth_entries_unavailable':
+          'Kifaa hiki hakina maelezo halali ya Stealth. Unganisha mara moja FuzeVPN inapofikika, au chagua Kiotomatiki.',
+      'stealth_engine_unavailable':
+          'Stealth haiwezi kuanza kwenye kifaa hiki. Chagua Kiotomatiki au WireGuard.',
+      'stealth_handshake_timeout':
+          'Handaki halikujibu kupitia Stealth. Jaribu tena baadaye au chagua eneo lingine.',
+      'cached_profile_unavailable':
+          'FuzeVPN haifikiki na hakuna muunganisho uliohifadhiwa unaolingana na eneo hili. Jaribu tena baadaye.',
       'other':
           'Hitilafu isiyoandikiwa nyaraka imetokea kwenye sehemu asilia. Tuma msimbo wa uchunguzi ulioonyeshwa hapa chini kwa usaidizi.',
     });
@@ -2092,6 +2150,14 @@ class AppLocalizationsSw extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Huduma haipatikani kwa muda. Jaribu tena baadaye kidogo.';
+
+  @override
+  String get guest_networkOffline =>
+      'Hakuna muunganisho wa intaneti. Angalia Wi-Fi au data ya simu, kisha ujaribu tena.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN haijibu kutoka kwenye mtandao huu. Jaribu tena baadaye au tumia mtandao mwingine.';
 
   @override
   String get guest_restoreError =>

@@ -2,9 +2,11 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fuzevpn_android/core/connection_timing.dart';
 import 'package:fuzevpn_android/core/excluded_apps.dart';
 import 'package:fuzevpn_android/core/models.dart';
 import 'package:fuzevpn_android/core/repositories.dart';
+import 'package:fuzevpn_android/core/stealth.dart';
 import 'package:fuzevpn_android/native_vpn_bridge.dart';
 
 void main() {
@@ -698,6 +700,369 @@ void main() {
     expect(await store.readStoredSessionIsPendingAdmission(), isFalse);
   });
 
+  group('stealth mode', () {
+    const String uuid = '3f9a0c4e-5b1d-4e2a-9c7b-0d1e2f3a4b5c';
+    const String publicKey = 'Q2hhbmdlTWVDaGFuZ2VNZUNoYW5nZU1lQ2hhbmdlTWU';
+    const String shortId = '0a1b2c3d';
+    final String body = jsonEncode(<String, Object?>{
+      'device_id': 'device-a',
+      'wireguard': <String, Object?>{'persistent_keepalive': 25},
+      'entries': <Object?>[
+        <String, Object?>{
+          'entry_id': 'ent_3f9a',
+          'address': '203.0.113.24',
+          'port': 443,
+          'transports': <Object?>[
+            <String, Object?>{
+              'type': 'vless-reality-raw',
+              'uuid': uuid,
+              'server_name': 'www.exemple-voisin.test',
+              'public_key': publicKey,
+              'short_id': shortId,
+              'fingerprint': 'chrome',
+            },
+          ],
+        },
+      ],
+      'policy': <String, Object?>{
+        'max_parallel_connections': 3,
+        'order': 'as_listed',
+      },
+      'refresh_after': '2026-12-05T10:00:00Z',
+      'valid_until': '2026-12-16T10:00:00Z',
+    });
+    final int refreshAfter = DateTime.utc(
+      2026,
+      12,
+      5,
+      10,
+    ).millisecondsSinceEpoch;
+    final int validUntil = DateTime.utc(
+      2026,
+      12,
+      16,
+      10,
+    ).millisecondsSinceEpoch;
+    const DeviceConfiguration configuration = DeviceConfiguration(
+      deviceId: 'device-a',
+      address: '10.10.0.2/32',
+      dns: <String>['1.1.1.1'],
+      serverPublicKey: 'server-public-key-only',
+      endpoint: '198.51.100.10:51820',
+      allowedIps: <String>['0.0.0.0/0'],
+    );
+    const Location location = Location(
+      id: 'frankfurt-01',
+      city: 'Frankfurt',
+      countryCode: 'DE',
+      displayName: 'Frankfurt 1',
+      supportedProtocols: <VpnProtocol>{VpnProtocol.wireGuard},
+    );
+
+    Matcher nativeCode(String code) => isA<NativeVpnException>().having(
+      (NativeVpnException error) => error.code,
+      'code',
+      code,
+    );
+
+    test('the bridge offers the optional gateways', () {
+      expect(bridge, isA<StealthNativeGateway>());
+      expect(bridge, isA<NetworkReachabilityProbe>());
+    });
+
+    test('the engine is read from its build constant, checked', () async {
+      responses['stealthEngine'] = <String, Object?>{
+        'available': true,
+        'version': '26.11.9',
+      };
+      final StealthEngineStatus linked = await bridge.stealthEngine();
+      expect(linked.available, isTrue);
+      expect(linked.version, StealthEngineVersion.tryParse('26.11.9'));
+
+      responses['stealthEngine'] = <String, Object?>{
+        'available': false,
+        'version': null,
+      };
+      expect((await bridge.stealthEngine()).available, isFalse);
+
+      for (final Object? invalid in <Object?>[
+        null,
+        <String, Object?>{'available': true, 'version': null},
+        <String, Object?>{'available': true, 'version': '26.11'},
+        <String, Object?>{'available': false, 'version': '26.11.9'},
+        <String, Object?>{'available': 'true', 'version': '26.11.9'},
+      ]) {
+        responses['stealthEngine'] = invalid;
+        await expectLater(
+          bridge.stealthEngine(),
+          throwsA(nativeCode('native_operation_failed')),
+          reason: '$invalid',
+        );
+      }
+      expect(calls.first.arguments, isNull);
+    });
+
+    test('entries cross the channel once, as the raw body, through a '
+        'dedicated operation', () async {
+      final StealthEntries entries = StealthEntries.parse(
+        body,
+        jsonDecode(body) as Map<String, dynamic>,
+      );
+      responses['storageImportStealthEntries'] = <String, Object?>{
+        'refresh_after': refreshAfter,
+        'valid_until': validUntil,
+        'fingerprint': '0123456789abcdef',
+      };
+
+      final StealthCacheStatus status = await bridge.importStealthEntries(
+        accountId: 'user-a',
+        locationId: 'frankfurt-01',
+        destination: '198.51.100.10:51820',
+        entries: entries,
+      );
+
+      expect(calls.single.method, 'storageImportStealthEntries');
+      expect(calls.single.arguments, <String, Object?>{
+        'account_id': 'user-a',
+        'device_id': 'device-a',
+        'location_id': 'frankfurt-01',
+        'destination': '198.51.100.10:51820',
+        'payload': body,
+      });
+      expect(status.refreshAfter, DateTime.utc(2026, 12, 5, 10));
+      expect(status.validUntil, DateTime.utc(2026, 12, 16, 10));
+      expect(status.fingerprint, '0123456789abcdef');
+      expect(status.locationId, isNull);
+      _expectNoFreeStorageKeys(calls);
+    });
+
+    test('an import answer is metadata only', () async {
+      final StealthEntries entries = StealthEntries.parse(
+        body,
+        jsonDecode(body) as Map<String, dynamic>,
+      );
+      final Map<String, Object?> answer = <String, Object?>{
+        'refresh_after': refreshAfter,
+        'valid_until': validUntil,
+        'fingerprint': '0123456789abcdef',
+      };
+      for (final Object? invalid in <Object?>[
+        null,
+        <String, Object?>{...answer, 'uuid': uuid},
+        <String, Object?>{...answer, 'location_id': 'frankfurt-01'},
+        <String, Object?>{...answer, 'fingerprint': 'ABCDEF0123456789'},
+        <String, Object?>{...answer, 'fingerprint': '0123'},
+        <String, Object?>{...answer, 'refresh_after': validUntil + 1},
+        <String, Object?>{...answer, 'valid_until': '2026-12-16T10:00:00Z'},
+      ]) {
+        responses['storageImportStealthEntries'] = invalid;
+        await expectLater(
+          bridge.importStealthEntries(
+            accountId: 'user-a',
+            locationId: 'frankfurt-01',
+            destination: '198.51.100.10:51820',
+            entries: entries,
+          ),
+          throwsA(nativeCode('secure_storage_corrupt')),
+          reason: '$invalid',
+        );
+      }
+    });
+
+    test('the cache status names no secret', () async {
+      expect(
+        await bridge.stealthStatus(accountId: 'user-a', deviceId: 'device-a'),
+        isNull,
+      );
+      final Map<String, Object?> answer = <String, Object?>{
+        'location_id': 'frankfurt-01',
+        'destination': '198.51.100.10:51820',
+        'refresh_after': refreshAfter,
+        'valid_until': validUntil,
+        'fingerprint': '0123456789abcdef',
+      };
+      responses['stealthStatus'] = answer;
+
+      final StealthCacheStatus? status = await bridge.stealthStatus(
+        accountId: 'user-a',
+        deviceId: 'device-a',
+      );
+
+      expect(status?.locationId, 'frankfurt-01');
+      // The node's public endpoint, never an entry's: exactly five members.
+      expect(status?.destination, '198.51.100.10:51820');
+      expect(status?.usableAt(DateTime.utc(2026, 12, 16, 9)), isTrue);
+      expect(status?.usableAt(DateTime.utc(2026, 12, 16, 10)), isFalse);
+      expect(status?.refreshDueAt(DateTime.utc(2026, 12, 5, 9)), isFalse);
+      expect(status?.refreshDueAt(DateTime.utc(2026, 12, 5, 10)), isTrue);
+      expect(calls.last.arguments, <String, Object?>{
+        'account_id': 'user-a',
+        'device_id': 'device-a',
+      });
+      for (final Object? invalid in <Object?>[
+        <String, Object?>{...answer, 'short_id': shortId},
+        <String, Object?>{...answer, 'entries': <Object?>[]},
+        <String, Object?>{...answer}..remove('location_id'),
+        <String, Object?>{...answer, 'location_id': '../x'},
+        // The answer of an older bridge, without the destination.
+        <String, Object?>{...answer}..remove('destination'),
+        <String, Object?>{...answer, 'destination': '198.51.100.10:443'},
+        <String, Object?>{...answer, 'destination': '198.051.100.10:51820'},
+        <String, Object?>{...answer, 'destination': '[2001:db8::1]:51820'},
+        <String, Object?>{...answer, 'destination': 51820},
+        'frankfurt-01',
+      ]) {
+        responses['stealthStatus'] = invalid;
+        await expectLater(
+          bridge.stealthStatus(accountId: 'user-a', deviceId: 'device-a'),
+          throwsA(nativeCode('secure_storage_corrupt')),
+          reason: '$invalid',
+        );
+      }
+
+      await bridge.clearStealthEntries(accountId: 'user-a');
+      expect(calls.last.method, 'storageClearStealthEntries');
+      expect(calls.last.arguments, <String, Object?>{'account_id': 'user-a'});
+      _expectNoFreeStorageKeys(calls);
+    });
+
+    test('network reachability is one of five fixed answers', () async {
+      for (final NetworkReachability value in NetworkReachability.values) {
+        responses['networkReachability'] = value.wireValue;
+        expect(await bridge.networkReachability(), value);
+      }
+      for (final Object? other in <Object?>[null, 'ONLINE', 'vpn', 1]) {
+        responses['networkReachability'] = other;
+        expect(
+          await bridge.networkReachability(),
+          NetworkReachability.unknown,
+          reason: '$other',
+        );
+      }
+      expect(calls.first.arguments, isNull);
+    });
+
+    test('a direct WireGuard request is unchanged; the others name their '
+        'transport', () async {
+      await bridge.connectWireGuard(
+        accountId: 'user-a',
+        configuration: configuration,
+        location: location,
+      );
+      await bridge.connectWireGuardTransport(
+        accountId: 'user-a',
+        configuration: configuration,
+        location: location,
+        transport: WireGuardTransport.direct,
+      );
+      for (final WireGuardTransport transport in <WireGuardTransport>[
+        WireGuardTransport.stealth,
+        WireGuardTransport.auto,
+      ]) {
+        await bridge.connectWireGuardTransport(
+          accountId: 'user-a',
+          configuration: configuration,
+          location: location,
+          transport: transport,
+        );
+      }
+
+      expect(calls.map((MethodCall call) => call.method).toSet(), <String>{
+        'connectWireGuard',
+      });
+      final Map<Object?, Object?> direct =
+          calls[0].arguments as Map<Object?, Object?>;
+      expect(direct.containsKey('transport'), isFalse);
+      expect(calls[1].arguments, direct);
+      expect(calls[2].arguments, <Object?, Object?>{
+        ...direct,
+        'transport': 'stealth',
+      });
+      expect(calls[3].arguments, <Object?, Object?>{
+        ...direct,
+        'transport': 'auto',
+      });
+    });
+
+    test(
+      'a cached WireGuard profile is asked for by its identifiers only',
+      () async {
+        await bridge.connectCachedWireGuard(
+          accountId: 'user-a',
+          deviceId: 'device-a',
+          locationId: 'frankfurt-01',
+          transport: WireGuardTransport.auto,
+        );
+
+        expect(calls.single.method, 'connectCachedWireGuard');
+        expect(calls.single.arguments, <String, Object?>{
+          'account_id': 'user-a',
+          'device_id': 'device-a',
+          'location_id': 'frankfurt-01',
+          'transport': 'auto',
+        });
+      },
+    );
+
+    test('the six new operations have their own timing stage', () async {
+      responses['stealthEngine'] = <String, Object?>{
+        'available': false,
+        'version': null,
+      };
+      responses['storageImportStealthEntries'] = <String, Object?>{
+        'refresh_after': refreshAfter,
+        'valid_until': validUntil,
+        'fingerprint': '0123456789abcdef',
+      };
+      final List<String> lines = <String>[];
+      await ConnectionTiming.run('connection', () async {
+        await bridge.stealthEngine();
+        await bridge.importStealthEntries(
+          accountId: 'user-a',
+          locationId: 'frankfurt-01',
+          destination: '198.51.100.10:51820',
+          entries: StealthEntries.parse(
+            body,
+            jsonDecode(body) as Map<String, dynamic>,
+          ),
+        );
+        await bridge.stealthStatus(accountId: 'user-a', deviceId: 'device-a');
+        await bridge.clearStealthEntries(accountId: 'user-a');
+        await bridge.networkReachability();
+        await bridge.connectCachedWireGuard(
+          accountId: 'user-a',
+          deviceId: 'device-a',
+          locationId: 'frankfurt-01',
+          transport: WireGuardTransport.stealth,
+        );
+      }, sink: lines.add);
+
+      final Set<Object?> stages = lines
+          .map(
+            (String line) =>
+                (jsonDecode(line.substring('FuzeVpnTiming '.length))
+                    as Map<String, dynamic>)['stage'],
+          )
+          .toSet();
+      expect(
+        stages,
+        containsAll(<String>[
+          'rpc.stealthEngine',
+          'rpc.storageImportStealthEntries',
+          'rpc.stealthStatus',
+          'rpc.storageClearStealthEntries',
+          'rpc.networkReachability',
+          'rpc.connectCachedWireGuard',
+        ]),
+      );
+      expect(stages, isNot(contains('rpc.other')));
+      final String output = lines.join('\n');
+      for (final String secret in <String>[uuid, publicKey, 'user-a']) {
+        expect(output, isNot(contains(secret)));
+      }
+    });
+  });
+
   // C3-01: "system language" is an explicit null code, never an empty map.
   test('notification locale always carries its language code', () async {
     await bridge.setNotificationLocale(null);
@@ -722,6 +1087,7 @@ void _expectNoFreeStorageKeys(List<MethodCall> calls) {
     'device.current',
     'device.location_migration.',
     'preference.',
+    'stealth.current',
   ];
   for (final MethodCall call in calls) {
     final String encodedArguments = jsonEncode(call.arguments);

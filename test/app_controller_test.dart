@@ -19,6 +19,7 @@ import 'package:fuzevpn_android/core/guest_accounts.dart';
 import 'package:fuzevpn_android/core/models.dart';
 import 'package:fuzevpn_android/core/repositories.dart';
 import 'package:fuzevpn_android/core/review_prompt.dart';
+import 'package:fuzevpn_android/core/stealth.dart';
 import 'package:fuzevpn_android/features/home/home_shell.dart';
 import 'package:fuzevpn_android/google_auth_controller.dart';
 import 'package:fuzevpn_android/l10n/app_copy.dart';
@@ -36,6 +37,8 @@ part 'support/location_capacity_controller_cases.dart';
 part 'support/openvpn_certificate_cases.dart';
 part 'support/openvpn_profile_limit_cases.dart';
 part 'support/split_tunnel_controller_cases.dart';
+part 'support/stealth_controller_cases.dart';
+part 'support/stealth_interface_cases.dart';
 part 'support/wireguard_roaming_cases.dart';
 
 const Location _frankfurt = Location(
@@ -148,6 +151,8 @@ void main() {
   openVpnCertificateTests();
   openVpnProfileLimitTests();
   splitTunnelControllerTests();
+  stealthControllerTests();
+  stealthInterfaceTests();
   group('VPN disclosure cancellation', () {
     test(
       'WireGuard cancellation is silent and leaves identity ready for retry',

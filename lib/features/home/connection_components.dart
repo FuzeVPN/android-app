@@ -80,7 +80,6 @@ class TunnelHero extends StatelessWidget {
       controller.tunnelState,
       phase,
     );
-    final VpnProtocol displayedProtocol = _effectiveProtocol(controller);
     final Color statusColor = switch (phase) {
       VpnRuntimePhase.connected => FuzeVpnTheme.successDark,
       VpnRuntimePhase.error => FuzeVpnTheme.errorDark,
@@ -111,7 +110,7 @@ class TunnelHero extends StatelessWidget {
                 children: <Widget>[
                   Text(
                     '${context.copy('connection.protocol')} · '
-                    '${_protocolLabel(displayedProtocol)}',
+                    '${_effectiveProtocolLabel(context, controller)}',
                     textAlign: TextAlign.center,
                     style: FuzeVpnTheme.mono(
                       fontSize: 11,
@@ -487,9 +486,7 @@ class TunnelMetricsCard extends StatelessWidget {
       leading: const _ConnectionOptionIcon(icon: Icons.insights_outlined),
       title: Text(context.copy('connection.details')),
       subtitle: Text(
-        _protocolLabel(
-          controller.tunnelState.protocol ?? controller.selectedProtocol,
-        ),
+        _effectiveProtocolLabel(context, controller),
         style: FuzeVpnTheme.mono(
           fontSize: 11,
           color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -877,7 +874,10 @@ class ProtocolOptions extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final Location? selected = controller.selectedLocation;
-    final VpnProtocol displayedProtocol = _effectiveProtocol(controller);
+    final ProtocolPreference displayed = _displayedProtocolPreference(
+      controller,
+    );
+    final bool stealth = controller.stealthProposable;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
@@ -885,7 +885,8 @@ class ProtocolOptions extends StatelessWidget {
         leading: const _ConnectionOptionIcon(icon: Icons.tune_outlined),
         title: Text(context.copy('connection.advancedOptions')),
         subtitle: Text(
-          '${context.copy('connection.protocol')} · ${_protocolLabel(displayedProtocol)}',
+          '${context.copy('connection.protocol')} · '
+          '${_effectiveProtocolLabel(context, controller)}',
           style: FuzeVpnTheme.mono(
             fontSize: 11,
             fontWeight: FontWeight.w400,
@@ -901,44 +902,28 @@ class ProtocolOptions extends StatelessWidget {
               style: Theme.of(context).textTheme.labelLarge,
             ),
           ),
-          const SizedBox(height: 10),
-          Align(
-            alignment: AlignmentDirectional.centerStart,
-            child: Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: VpnProtocol.values
-                  .map((VpnProtocol protocol) {
-                    final bool available =
-                        selected?.supports(protocol) ?? false;
-                    return ChoiceChip(
-                      selected: displayedProtocol == protocol,
-                      onSelected: !controller.canSelectProtocol || !available
-                          ? null
-                          : (bool enabled) {
-                              if (enabled) controller.selectProtocol(protocol);
-                            },
-                      avatar: Icon(
-                        protocol == VpnProtocol.wireGuard
-                            ? Icons.bolt
-                            : Icons.key_outlined,
-                      ),
-                      label: Text(
-                        available
-                            ? _protocolLabel(protocol)
-                            : context.copy(
-                                'connection.unavailable',
-                                arguments: <String, Object?>{
-                                  'protocol': _protocolLabel(protocol),
-                                },
-                              ),
-                      ),
-                    );
-                  })
-                  .toList(growable: false),
+          const SizedBox(height: 6),
+          // One choice among the options, each with what it is for. Stealth
+          // is listed only while the mode can be offered.
+          Semantics(
+            container: true,
+            explicitChildNodes: true,
+            label: context.copy('connection.protocol'),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                for (final ProtocolPreference preference
+                    in ProtocolPreference.values)
+                  if (preference != ProtocolPreference.stealth || stealth)
+                    _protocolOption(context, preference, selected, displayed),
+              ],
             ),
           ),
-          if (displayedProtocol == VpnProtocol.openVpn &&
+          if (controller.stealthUpdateRequired) ...<Widget>[
+            const SizedBox(height: 12),
+            const _StealthUpdate(),
+          ],
+          if (displayed == ProtocolPreference.openVpn &&
               controller.openVpnCertificate?.notAfter != null) ...<Widget>[
             const SizedBox(height: 18),
             Align(
@@ -954,6 +939,162 @@ class ProtocolOptions extends StatelessWidget {
       ),
     );
   }
+
+  Widget _protocolOption(
+    BuildContext context,
+    ProtocolPreference preference,
+    Location? location,
+    ProtocolPreference displayed,
+  ) {
+    final bool available =
+        location != null &&
+        _locationServesPreference(controller, location, preference);
+    final String label = _protocolPreferenceLabel(context, preference);
+    return ProtocolOptionTile(
+      key: ValueKey<String>('protocol-option-${preference.storageValue}'),
+      label: available
+          ? label
+          : context.copy(
+              'connection.unavailable',
+              arguments: <String, Object?>{'protocol': label},
+            ),
+      description: context.copy(switch (preference) {
+        ProtocolPreference.automatic when controller.stealthProposable =>
+          'connection.protocolAutomaticHint',
+        ProtocolPreference.automatic =>
+          'connection.protocolAutomaticDirectHint',
+        ProtocolPreference.wireGuard => 'connection.protocolWireGuardHint',
+        ProtocolPreference.openVpn => 'connection.protocolOpenVpnHint',
+        ProtocolPreference.stealth => 'connection.protocolStealthHint',
+      }),
+      selected: displayed == preference,
+      onSelected: !controller.canSelectProtocol || !available
+          ? null
+          : () {
+              if (displayed != preference) {
+                controller.selectProtocolPreference(preference);
+              }
+            },
+    );
+  }
+}
+
+/// One protocol of the single-choice list: its name, and below it what it is
+/// for. The whole row is the target; its text wraps with large fonts and
+/// follows the reading direction.
+class ProtocolOptionTile extends StatelessWidget {
+  const ProtocolOptionTile({
+    super.key,
+    required this.label,
+    required this.description,
+    required this.selected,
+    required this.onSelected,
+  });
+
+  final String label;
+  final String description;
+  final bool selected;
+
+  /// Null while the protocol cannot be chosen: a connection is under way, or
+  /// the selected location does not offer it.
+  final VoidCallback? onSelected;
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final ColorScheme scheme = theme.colorScheme;
+    final bool enabled = onSelected != null;
+    final Color foreground = enabled || selected
+        ? scheme.onSurface
+        : scheme.onSurface.withValues(alpha: 0.5);
+    return MergeSemantics(
+      child: Semantics(
+        selected: selected,
+        inMutuallyExclusiveGroup: true,
+        button: true,
+        enabled: enabled,
+        child: InkWell(
+          onTap: onSelected,
+          borderRadius: BorderRadius.circular(8),
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(minHeight: 48),
+            child: Padding(
+              padding: const EdgeInsetsDirectional.fromSTEB(4, 10, 8, 10),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: <Widget>[
+                  ExcludeSemantics(
+                    child: Icon(
+                      selected
+                          ? Icons.radio_button_checked
+                          : Icons.radio_button_unchecked,
+                      size: 22,
+                      color: selected ? scheme.secondary : foreground,
+                    ),
+                  ),
+                  const SizedBox(width: 12),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(
+                          label,
+                          style: theme.textTheme.titleSmall?.copyWith(
+                            color: foreground,
+                            fontWeight: selected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                          ),
+                        ),
+                        const SizedBox(height: 2),
+                        Text(
+                          description,
+                          style: theme.textTheme.bodySmall?.copyWith(
+                            color: enabled || selected
+                                ? scheme.onSurfaceVariant
+                                : scheme.onSurfaceVariant.withValues(
+                                    alpha: 0.6,
+                                  ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// Stealth needs a newer engine, so a newer app: its Google Play page.
+class _StealthUpdate extends StatelessWidget {
+  const _StealthUpdate();
+
+  @override
+  Widget build(BuildContext context) => Column(
+    crossAxisAlignment: CrossAxisAlignment.start,
+    children: <Widget>[
+      Text(
+        context.copy(
+          'notice.controller.message',
+          arguments: const <String, Object?>{'code': 'stealth_update_required'},
+        ),
+        style: Theme.of(context).textTheme.bodySmall?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
+      ),
+      TextButton.icon(
+        key: const ValueKey('stealth-update'),
+        onPressed: () => openExternalLink(context, PublicLinks.playListing),
+        icon: const Icon(Icons.open_in_new),
+        label: Text(context.copy('action.update')),
+      ),
+    ],
+  );
 }
 
 /// Lifetime of the stored OpenVPN certificate. Connections and the native

@@ -292,6 +292,28 @@ class AppLocalizationsOr extends AppLocalizations {
   String get connection_protocol => 'ପ୍ରୋଟୋକଲ';
 
   @override
+  String get connection_protocolAutomatic => 'ସ୍ୱୟଂଚାଳିତ';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'WireGuard ବ୍ୟବହାର କରେ ଏବଂ WireGuard ଅବରୋଧିତ ହେଲେ Stealth ଚେଷ୍ଟା କରେ।';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'WireGuard ବ୍ୟବହାର କରେ।';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'ଦ୍ରୁତ ଓ ସୁରକ୍ଷିତ: ଦୈନନ୍ଦିନ ବ୍ୟବହାର ପାଇଁ ସର୍ବୋତ୍ତମ ବିକଳ୍ପ।';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'ପରୀକ୍ଷିତ ଓ ବ୍ୟାପକ ଭାବେ ସୁସଙ୍ଗତ, WireGuard ଠାରୁ ଧୀର।';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'VPN ଅବରୋଧ କରୁଥିବା ନେଟୱାର୍କ ଓ ଦେଶ ପାଇଁ: ଆପଣଙ୍କ ସଂଯୋଗକୁ ସାଧାରଣ ୱେବ୍ ଟ୍ରାଫିକ୍ ପରି ଦେଖାଏ। ଧୀର: ଏହାକୁ ବିକଳ୍ପ ଭାବେ ରଖନ୍ତୁ।';
+
+  @override
   String get connection_connect => 'ସଂଯୋଗ କରନ୍ତୁ';
 
   @override
@@ -590,6 +612,9 @@ class AppLocalizationsOr extends AppLocalizations {
   String get action_renew => 'ନବୀକରଣ କରନ୍ତୁ';
 
   @override
+  String get action_update => 'ଅପଡେଟ୍ କରନ୍ତୁ';
+
+  @override
   String get action_signOut => 'ସାଇନ୍ ଆଉଟ୍ କରନ୍ତୁ';
 
   @override
@@ -738,6 +763,8 @@ class AppLocalizationsOr extends AppLocalizations {
           'ଅବସ୍ଥାନ ପରିବର୍ତ୍ତନ ସମୟରେ ଡିଭାଇସ୍ ବଦଳିଛି',
       'tunnel_stop_failed': 'ଅବସ୍ଥାନ ପରିବର୍ତ୍ତନ ଉପଲବ୍ଧ ନାହିଁ',
       'device_clock_ahead': 'ଡିଭାଇସ୍ ଘଡ଼ି ଆଗରେ ଅଛି',
+      'stealth_preference_unavailable': 'Stealth ଉପଲବ୍ଧ ନାହିଁ',
+      'stealth_update_required': 'Stealth ପାଇଁ ଅପଡେଟ୍ ଆବଶ୍ୟକ',
       'other': 'କାର୍ଯ୍ୟ ବିଫଳ ହେଲା',
     });
     return '$_temp0';
@@ -791,6 +818,10 @@ class AppLocalizationsOr extends AppLocalizations {
           'ନୂଆ ସଂଯୋଗ ପୂର୍ବରୁ ପୂର୍ବ ଟନେଲ ସମ୍ପୂର୍ଣ୍ଣ ଭାବେ ବନ୍ଦ ହେବା ଆବଶ୍ୟକ।',
       'device_clock_ahead':
           'ଏହି ଡିଭାଇସ୍‌ର ଘଡ଼ି ଆଗରେ ଥିବା ପରି ମନେ ହେଉଛି। ସାଇନ୍ ଇନ୍ ରହିବା ପାଇଁ ସ୍ୱୟଂଚାଳିତ ତାରିଖ ଓ ସମୟ ଚାଲୁ କରନ୍ତୁ।',
+      'stealth_preference_unavailable':
+          'Stealth ବର୍ତ୍ତମାନ ବ୍ୟବହାର କରିହେବ ନାହିଁ। FuzeVPN ସ୍ୱୟଂଚାଳିତ ମୋଡରେ ସଂଯୋଗ କରେ।',
+      'stealth_update_required':
+          'Stealth ପାଇଁ FuzeVPN ର ନୂଆ ସଂସ୍କରଣ ଦରକାର। Google Play ରୁ ଆପ୍ ଅପଡେଟ୍ କରନ୍ତୁ।',
       'other':
           'କାର୍ଯ୍ୟ ସମାପ୍ତ କରାଯାଇପାରିଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ କିମ୍ବା ଡାଏଗ୍ନୋଷ୍ଟିକ୍ କୋଡ୍ ସହାୟତା ଦଳକୁ ପଠାନ୍ତୁ।',
     });
@@ -838,6 +869,10 @@ class AppLocalizationsOr extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 ଉପଲବ୍ଧ ନାହିଁ',
       'invalid_ip_families': 'ନେଟୱର୍କ ବିନ୍ୟାସ ପ୍ରତ୍ୟାଖ୍ୟାନ ହୋଇଛି',
       'openvpn_renewal_expired': 'OpenVPN ସାର୍ଟିଫିକେଟ୍‌ର ମିଆଦ ଶେଷ ହୋଇଛି',
+      'network_offline': 'ଇଣ୍ଟରନେଟ୍ ସଂଯୋଗ ନାହିଁ',
+      'network_captive_portal': 'ନେଟୱାର୍କରେ ସାଇନ୍ ଇନ୍ ଆବଶ୍ୟକ',
+      'network_unvalidated': 'ଇଣ୍ଟରନେଟ୍ ବିନା ନେଟୱାର୍କ',
+      'api_unreachable': 'FuzeVPN ଉତ୍ତର ଦେଉନାହିଁ',
       'other': 'ସେବା ଉପଲବ୍ଧ ନାହିଁ',
     });
     return '$_temp0';
@@ -906,10 +941,22 @@ class AppLocalizationsOr extends AppLocalizations {
           'ଟନେଲ ବିନ୍ୟାସ ଅସମ୍ପୂର୍ଣ୍ଣ କିମ୍ବା ଅନୁମୋଦିତ ଠିକଣା ସହ ମେଳ ଖାଉନାହିଁ। ଆପ୍‌ରୁ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।',
       'openvpn_renewal_expired':
           'OpenVPN ସାର୍ଟିଫିକେଟ୍‌ର ମିଆଦ ଶେଷ ହୋଇଛି। ଏହାକୁ ନବୀକରଣ କରିବାକୁ ଆପ୍‌ରେ ଏକ ନୂଆ ସଂଯୋଗ ଆରମ୍ଭ କରନ୍ତୁ।',
+      'network_offline':
+          'Wi-Fi କିମ୍ବା ମୋବାଇଲ୍ ଡାଟା ଯାଞ୍ଚ କରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।',
+      'network_captive_portal':
+          'ଏହି ନେଟୱାର୍କ ଏହାର ୱେବ୍ ପୃଷ୍ଠାରେ ସାଇନ୍ ଇନ୍ କରିବାକୁ କହୁଛି। ସାଇନ୍ ଇନ୍ କରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।',
+      'network_unvalidated':
+          'ଏହି ନେଟୱାର୍କ ଇଣ୍ଟରନେଟ୍ ଆକ୍ସେସ୍ ଦେଉନଥିବା ପରି ଲାଗୁଛି। ଅନ୍ୟ ଏକ ନେଟୱାର୍କ ଚେଷ୍ଟା କରନ୍ତୁ।',
+      'api_unreachable':
+          'ଏହି ନେଟୱାର୍କରୁ FuzeVPN ଉତ୍ତର ଦେଉନାହିଁ। ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ କିମ୍ବା ଅନ୍ୟ ନେଟୱାର୍କ ବ୍ୟବହାର କରନ୍ତୁ।',
       'other': 'ସର୍ଭରରେ ଏକ ତ୍ରୁଟି ଘଟିଛି। ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'ଏହି ନେଟୱାର୍କରୁ FuzeVPN ଉତ୍ତର ଦେଉନାହିଁ। ତଥାପି ସଂଯୋଗ କରିବାକୁ ସ୍ୱୟଂଚାଳିତ କିମ୍ବା Stealth ପ୍ରୋଟୋକଲ୍ ବାଛନ୍ତୁ।';
 
   @override
   String get notice_retryLater => 'କିଛି ସମୟ ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
@@ -1060,6 +1107,10 @@ class AppLocalizationsOr extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPN ପୁନରୁଦ୍ଧାର ବିଫଳ ହୋଇଛି',
       'openvpn_renewal_required': 'OpenVPN ସାର୍ଟିଫିକେଟ୍ ନବୀକରଣ ଆବଶ୍ୟକ',
       'openvpn_renewal_rate_limited': 'ବହୁତ ଥର ଚେଷ୍ଟା କରାଯାଇଛି',
+      'stealth_entries_unavailable': 'Stealth ପ୍ରସ୍ତୁତ ନାହିଁ',
+      'stealth_engine_unavailable': 'Stealth ଉପଲବ୍ଧ ନାହିଁ',
+      'stealth_handshake_timeout': 'Stealth ଉତ୍ତର ଦେଲା ନାହିଁ',
+      'cached_profile_unavailable': 'କୌଣସି ସଞ୍ଚିତ ସଂଯୋଗ ନାହିଁ',
       'other': 'ଅବର୍ଗୀକୃତ ନେଟିଭ୍ VPN ତ୍ରୁଟି',
     });
     return '$_temp0';
@@ -1268,6 +1319,14 @@ class AppLocalizationsOr extends AppLocalizations {
           'Android Keystore OpenVPN P-256 CSR ସୃଷ୍ଟି କିମ୍ବା ସ୍ୱାକ୍ଷର କରିପାରିଲା ନାହିଁ।',
       'openvpn_renewal_rate_limited':
           'ପୁଣି ଚେଷ୍ଟା କରିବା ପୂର୍ବରୁ ଦୟାକରି ଅପେକ୍ଷା କରନ୍ତୁ।',
+      'stealth_entries_unavailable':
+          'ଏହି ଡିଭାଇସରେ ବୈଧ Stealth ସୂଚନା ନାହିଁ। FuzeVPN ଉପଲବ୍ଧ ଥିବାବେଳେ ଥରେ ସଂଯୋଗ କରନ୍ତୁ, କିମ୍ବା ସ୍ୱୟଂଚାଳିତ ବାଛନ୍ତୁ।',
+      'stealth_engine_unavailable':
+          'ଏହି ଡିଭାଇସରେ Stealth ଆରମ୍ଭ ହୋଇପାରୁନାହିଁ। ସ୍ୱୟଂଚାଳିତ କିମ୍ବା WireGuard ବାଛନ୍ତୁ।',
+      'stealth_handshake_timeout':
+          'ଟନେଲ୍ Stealth ମାଧ୍ୟମରେ ଉତ୍ତର ଦେଲା ନାହିଁ। ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ କିମ୍ବା ଅନ୍ୟ ସ୍ଥାନ ବାଛନ୍ତୁ।',
+      'cached_profile_unavailable':
+          'FuzeVPN ପର୍ଯ୍ୟନ୍ତ ପହଞ୍ଚି ହେଉନାହିଁ ଏବଂ କୌଣସି ସଞ୍ଚିତ ସଂଯୋଗ ଏହି ସ୍ଥାନ ସହ ମେଳ ଖାଉନାହିଁ। ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।',
       'other':
           'ଡକ୍ୟୁମେଣ୍ଟ ହୋଇନଥିବା ଏକ ନେଟିଭ୍ ଶାଖା ବିଫଳ ହୋଇଛି। ତଳେ ଦେଖାଯାଇଥିବା ଡାଏଗ୍ନୋଷ୍ଟିକ୍ କୋଡ୍ ସହାୟତା ଦଳକୁ ପଠାନ୍ତୁ।',
     });
@@ -2088,6 +2147,14 @@ class AppLocalizationsOr extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'ସେବା ଅସ୍ଥାୟୀ ଭାବେ ଉପଲବ୍ଧ ନାହିଁ। ଅଳ୍ପ ସମୟ ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
+
+  @override
+  String get guest_networkOffline =>
+      'ଇଣ୍ଟରନେଟ୍ ସଂଯୋଗ ନାହିଁ। Wi-Fi କିମ୍ବା ମୋବାଇଲ୍ ଡାଟା ଯାଞ୍ଚ କରି ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
+
+  @override
+  String get guest_apiUnreachable =>
+      'ଏହି ନେଟୱାର୍କରୁ FuzeVPN ଉତ୍ତର ଦେଉନାହିଁ। ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ କିମ୍ବା ଅନ୍ୟ ନେଟୱାର୍କ ବ୍ୟବହାର କରନ୍ତୁ।';
 
   @override
   String get guest_restoreError =>

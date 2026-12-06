@@ -22,6 +22,7 @@ import com.wireguard.android.backend.BackendException.Reason;
 import com.wireguard.android.backend.Tunnel.State;
 import com.wireguard.android.util.SharedLibraryLoader;
 import com.wireguard.config.Config;
+import com.wireguard.config.InetAddresses;
 import com.wireguard.config.InetEndpoint;
 import com.wireguard.config.InetNetwork;
 import com.wireguard.config.Peer;
@@ -316,6 +317,32 @@ public final class GoBackend implements Backend {
             setStateInternal(tunnel, null, State.DOWN);
         }
         return getState(tunnel);
+    }
+
+    /**
+     * Points the only peer of the running tunnel at another endpoint, through UAPI
+     * (update_only), without restarting the device: the TUN, its routes and the
+     * protected sockets stay. The endpoint is a numeric address, never resolved here.
+     *
+     * @param tunnel   The running tunnel.
+     * @param endpoint The new endpoint, e.g. {@code 127.0.0.1:51001}.
+     * @throws Exception If the tunnel is not the running one, has not exactly one
+     *                   peer, or wireguard-go refuses the change.
+     */
+    public synchronized void updatePeerEndpoint(final Tunnel tunnel, final String endpoint) throws Exception {
+        final Config config = currentConfig;
+        if (tunnel != currentTunnel || currentTunnelHandle == -1 || config == null)
+            throw new IllegalStateException("Tunnel " + tunnel.getName() + " is not running");
+        if (config.getPeers().size() != 1)
+            throw new IllegalStateException("Updating an endpoint requires exactly one peer");
+        final InetEndpoint parsed = InetEndpoint.parse(endpoint);
+        InetAddresses.parse(parsed.getHost());
+        final String settings = "public_key=" + config.getPeers().get(0).getPublicKey().toHex() + '\n' +
+                "update_only=true\n" +
+                "endpoint=" + parsed + '\n';
+        final int ret = wgSetConfig(currentTunnelHandle, settings);
+        if (ret < 0)
+            throw new BackendException(Reason.GO_ACTIVATION_ERROR_CODE, ret);
     }
 
     private void setStateInternal(final Tunnel tunnel, @Nullable final Config config, final State state)

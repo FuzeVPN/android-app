@@ -289,6 +289,28 @@ class AppLocalizationsKk extends AppLocalizations {
   String get connection_protocol => 'Протокол';
 
   @override
+  String get connection_protocolAutomatic => 'Автоматты';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'WireGuard қолданады, WireGuard бұғатталса, Stealth-ті байқап көреді.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'WireGuard қолданады.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Жылдам әрі қауіпсіз: күнделікті ең жақсы таңдау.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Сыналған және кең үйлесімді, WireGuard-тан баяуырақ.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'VPN бұғаттайтын желілер мен елдерге: қосылымыңызды қарапайым веб-трафик сияқты көрсетеді. Баяуырақ: қосалқы нұсқа ретінде сақтаңыз.';
+
+  @override
   String get connection_connect => 'Қосылу';
 
   @override
@@ -584,6 +606,9 @@ class AppLocalizationsKk extends AppLocalizations {
   String get action_renew => 'Жаңарту';
 
   @override
+  String get action_update => 'Жаңарту';
+
+  @override
   String get action_signOut => 'Шығу';
 
   @override
@@ -731,6 +756,8 @@ class AppLocalizationsKk extends AppLocalizations {
           'Орынды өзгерту кезінде құрылғы өзгерді',
       'tunnel_stop_failed': 'Орынды өзгерту қолжетімсіз',
       'device_clock_ahead': 'Құрылғы уақыты алға кеткен',
+      'stealth_preference_unavailable': 'Stealth қолжетімсіз',
+      'stealth_update_required': 'Stealth үшін жаңарту қажет',
       'other': 'Операция орындалмады',
     });
     return '$_temp0';
@@ -783,6 +810,10 @@ class AppLocalizationsKk extends AppLocalizations {
           'Жаңа қосылымға дейін алдыңғы туннель толық тоқтатылуы керек.',
       'device_clock_ahead':
           'Бұл құрылғының уақыты алға кеткен сияқты. Аккаунттан шығып қалмау үшін күн мен уақытты автоматты түрде орнатуды қосыңыз.',
+      'stealth_preference_unavailable':
+          'Stealth қазір пайдаланылмайды. FuzeVPN «Автоматты» режимде қосылады.',
+      'stealth_update_required':
+          'Stealth үшін FuzeVPN-нің жаңарақ нұсқасы керек. Қолданбаны Google Play арқылы жаңартыңыз.',
       'other':
           'Операцияны аяқтау мүмкін болмады. Қайталап көріңіз немесе диагностика кодын қолдау қызметіне жіберіңіз.',
     });
@@ -830,6 +861,10 @@ class AppLocalizationsKk extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 қолжетімсіз',
       'invalid_ip_families': 'Желі конфигурациясы қабылданбады',
       'openvpn_renewal_expired': 'OpenVPN сертификатының мерзімі аяқталды',
+      'network_offline': 'Интернет қосылымы жоқ',
+      'network_captive_portal': 'Желіге кіру қажет',
+      'network_unvalidated': 'Интернетсіз желі',
+      'api_unreachable': 'FuzeVPN жауап бермейді',
       'other': 'Қызмет қолжетімсіз',
     });
     return '$_temp0';
@@ -899,10 +934,22 @@ class AppLocalizationsKk extends AppLocalizations {
           'Туннель конфигурациясы толық емес немесе рұқсат етілген мекенжайларға сәйкес келмейді. Қолданбадан қайталап көріңіз.',
       'openvpn_renewal_expired':
           'OpenVPN сертификатының мерзімі аяқталды. Оны жаңарту үшін қолданбада жаңа қосылымды бастаңыз.',
+      'network_offline':
+          'Wi-Fi немесе мобильді деректерді тексеріп, қайталап көріңіз.',
+      'network_captive_portal':
+          'Бұл желі өз веб-бетінде кіруді сұрайды. Кіріп, қайталап көріңіз.',
+      'network_unvalidated':
+          'Бұл желі интернетке қол жеткізу бермейтін сияқты. Басқа желіні қолданып көріңіз.',
+      'api_unreachable':
+          'FuzeVPN бұл желіден жауап бермейді. Кейінірек қайталаңыз немесе басқа желіні пайдаланыңыз.',
       'other': 'Сервер қатесі орын алды. Кейінірек қайталап көріңіз.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN бұл желіден жауап бермейді. Бәрібір қосылу үшін «Автоматты» немесе Stealth протоколын таңдаңыз.';
 
   @override
   String get notice_retryLater => 'Бірнеше сәттен кейін қайталап көріңіз.';
@@ -1056,6 +1103,10 @@ class AppLocalizationsKk extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPN қалпына келтіру сәтсіз аяқталды',
       'openvpn_renewal_required': 'OpenVPN сертификатын жаңарту қажет',
       'openvpn_renewal_rate_limited': 'Тым көп әрекет жасалды',
+      'stealth_entries_unavailable': 'Stealth дайын емес',
+      'stealth_engine_unavailable': 'Stealth қолжетімсіз',
+      'stealth_handshake_timeout': 'Stealth жауап бермеді',
+      'cached_profile_unavailable': 'Сақталған қосылым жоқ',
       'other': 'Жіктелмеген VPN қатесі',
     });
     return '$_temp0';
@@ -1263,6 +1314,14 @@ class AppLocalizationsKk extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore OpenVPN P-256 CSR жасай немесе қол қоя алмады.',
       'openvpn_renewal_rate_limited': 'Қайтадан әрекет жасамас бұрын күтіңіз.',
+      'stealth_entries_unavailable':
+          'Бұл құрылғыда жарамды Stealth деректері жоқ. FuzeVPN қолжетімді кезде бір рет қосылыңыз немесе «Автоматты» таңдаңыз.',
+      'stealth_engine_unavailable':
+          'Stealth бұл құрылғыда іске қосыла алмайды. «Автоматты» немесе WireGuard таңдаңыз.',
+      'stealth_handshake_timeout':
+          'Туннель Stealth арқылы жауап бермеді. Кейінірек қайталаңыз немесе басқа орынды таңдаңыз.',
+      'cached_profile_unavailable':
+          'FuzeVPN қолжетімсіз және ешбір сақталған қосылым бұл орынға сәйкес келмейді. Кейінірек қайталаңыз.',
       'other':
           'Құжатталмаған жергілікті бөлім сәтсіз аяқталды. Төменде көрсетілген диагностика кодын қолдау қызметіне жіберіңіз.',
     });
@@ -2074,6 +2133,14 @@ class AppLocalizationsKk extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Қызмет уақытша қолжетімсіз. Біраздан кейін қайталап көріңіз.';
+
+  @override
+  String get guest_networkOffline =>
+      'Интернет қосылымы жоқ. Wi-Fi немесе мобильді деректерді тексеріп, қайталап көріңіз.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN бұл желіден жауап бермейді. Кейінірек қайталаңыз немесе басқа желіні пайдаланыңыз.';
 
   @override
   String get guest_restoreError =>

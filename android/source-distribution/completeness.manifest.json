@@ -75,6 +75,39 @@
       "contents_inventory_sha256": "620574f1f0916209880eaccbf3514cc215ce06890079f1bed50e46ca6995fa18"
     },
     {
+      "name": "github.com/apernet/quic-go",
+      "version": "v0.61.1-0.20260806010916-184d081eef3e",
+      "path": "android/source-distribution/archives/github.com_apernet_quic-go@v0.61.1-0.20260806010916-184d081eef3e.zip",
+      "sha256": "44106844bd31ddc1abadb584e6e99e8c033625a9444af727a22600f3c10af861",
+      "origin": "https://proxy.golang.org/github.com/apernet/quic-go/@v/v0.61.1-0.20260806010916-184d081eef3e.zip",
+      "go_sum": "h1:5mgtR5gwIgBKMiGI1QdXldZZ+SNor06Nbu1wCBulQBg=",
+      "go_mod_sum": "h1:x7qxEvX6MCVtDuBKHj3E+88+BtrbEMuAL5qGUKItjW8=",
+      "repository": "https://github.com/apernet/quic-go",
+      "commit": "184d081eef3e9edd5cb7c0ddf2460c91f2e6adb1",
+      "license": "MIT",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_apernet_quic-go@v0.61.1-0.20260806010916-184d081eef3e.mod",
+      "version_info_file": "android/source-distribution/module-metadata/github.com_apernet_quic-go@v0.61.1-0.20260806010916-184d081eef3e.info",
+      "android_runtime_dependency": true,
+      "file_count": 507,
+      "archive_roots": [
+        "github.com"
+      ],
+      "licenses": [
+        {
+          "path": "github.com/apernet/quic-go@v0.61.1-0.20260806010916-184d081eef3e/LICENSE",
+          "sha256": "77d0b7b53e8abb84cf4dd3f9945a7fdf27044240d2e8023966a721a9a46fe96e"
+        },
+        {
+          "path": "github.com/apernet/quic-go@v0.61.1-0.20260806010916-184d081eef3e/assets/LICENSE.md",
+          "sha256": "2c8d4ff4244edf09d99dcd428d278e47a059d24f0030b38c1ab38e93b1c8030c"
+        }
+      ],
+      "go_mod_sha256": "63da98224a95f25200bcd91eb96c65c2adc21faccdac2e1bed957b94867e1ab7",
+      "version_info_sha256": "57a4fffffd7e6492e4b1e55bb05320607fb1b611ee9ad084967c2bea2709421a",
+      "contents_inventory": "android/source-distribution/inventories/github.com_apernet_quic-go@v0.61.1-0.20260806010916-184d081eef3e.zip.contents.sha256",
+      "contents_inventory_sha256": "e6682d47983022004a322188d5075795d659f92368af4e8d6eed70081ba54018"
+    },
+    {
       "name": "github.com/google/btree",
       "version": "v1.1.2",
       "path": "android/source-distribution/archives/github.com_google_btree@v1.1.2.zip",
@@ -104,18 +137,447 @@
       "contents_inventory_sha256": "c5fe2fe3570b23667a1716ca9bef01bbe9bc89f863d7926e67db1ad236423145"
     },
     {
-      "name": "go",
-      "version": "1.26.9",
-      "path": "android/source-distribution/archives/go1.26.9.src.tar.gz",
-      "origin": "https://dl.google.com/go/go1.26.9.src.tar.gz",
-      "official_checksum_source": "https://go.dev/dl/?mode=json&include=all",
-      "official_sha256": "9735d7dcdb65b35d3fa577f04064737c03b89cf1a2b71e6e69fe2f3c6f9fd4ca",
+      "name": "github.com/google/uuid",
+      "version": "v1.6.0",
+      "path": "android/source-distribution/archives/github.com_google_uuid@v1.6.0.zip",
+      "sha256": "d0f02f377217f42702e259684e06441edbf5140dddcc34ba9bea56038b38a6ed",
+      "origin": "https://proxy.golang.org/github.com/google/uuid/@v/v1.6.0.zip",
+      "go_sum": "h1:NIvaJDMOsjHA8n1jAhLSgzrAzy1Hgr+hNrb57e+94F0=",
+      "go_mod_sum": "h1:TIyPZe4MgqvfeYDBFedMoGGpEw/LqOeaOT+nhxU+yHo=",
+      "repository": "https://github.com/google/uuid",
+      "commit": "0f11ee6918f41a04c201eceeadf612a377bc7fbc",
       "license": "BSD-3-Clause",
-      "runtime_patch": "android/third_party/wireguard-android/tunnel/tools/libwg-go/goruntime-go1.26.9-boottime.diff",
-      "runtime_patch_sha256": "d0b1fc4c89ea06186c5a3926efd12ea0a570fd65e111e699fb1b55de5e483d4a",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_google_uuid@v1.6.0.mod",
+      "version_info_file": "android/source-distribution/module-metadata/github.com_google_uuid@v1.6.0.info",
+      "android_runtime_dependency": true,
+      "file_count": 31,
+      "archive_roots": [
+        "github.com"
+      ],
+      "licenses": [
+        {
+          "path": "github.com/google/uuid@v1.6.0/LICENSE",
+          "sha256": "0a8d61ed3cbfd5312326e8126c31ce9c627a283adc99131b56896d29ada04b2d"
+        }
+      ],
+      "go_mod_sha256": "73da47b6338b00a082fd451aa35a3273d3adc09b8e9bba98dab01091e402af6e",
+      "version_info_sha256": "3703c19d7d948a8bc5354b7e515d5297d3c5a8316958bcdd69eec2a7629513d7",
+      "contents_inventory": "android/source-distribution/inventories/github.com_google_uuid@v1.6.0.zip.contents.sha256",
+      "contents_inventory_sha256": "348bda24330eb231c0f27d630212d2833ac0cf2d4782bfa136b6f9edefbde05d"
+    },
+    {
+      "name": "github.com/gorilla/websocket",
+      "version": "v1.5.3",
+      "path": "android/source-distribution/archives/github.com_gorilla_websocket@v1.5.3.zip",
+      "sha256": "dbbd31dd0f08548c5dc43e4c2f12bbba66abff5252b224b1cd06afbb72783a76",
+      "origin": "https://proxy.golang.org/github.com/gorilla/websocket/@v/v1.5.3.zip",
+      "go_sum": "h1:saDtZ6Pbx/0u+bgYQ3q96pZgCzfhKXGPqt7kZ72aNNg=",
+      "go_mod_sum": "h1:YR8l580nyteQvAITg2hZ9XVh4b55+EU/adAjf1fMHhE=",
+      "repository": "https://github.com/gorilla/websocket",
+      "commit": "ce903f6d1d961af3a8602f2842c8b1c3fca58c4d",
+      "license": "BSD-2-Clause",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_gorilla_websocket@v1.5.3.mod",
+      "version_info_file": "android/source-distribution/module-metadata/github.com_gorilla_websocket@v1.5.3.info",
+      "android_runtime_dependency": true,
+      "file_count": 51,
+      "archive_roots": [
+        "github.com"
+      ],
+      "licenses": [
+        {
+          "path": "github.com/gorilla/websocket@v1.5.3/LICENSE",
+          "sha256": "2be1b548b0387ca8948e1bb9434e709126904d15f622cc2d0d8e7f186e4d122d"
+        }
+      ],
+      "go_mod_sha256": "09dc8a9227a54c1069ea065d610a5f2ca195f1f5fba6e7dbb2d7eb0fd6e01df6",
+      "version_info_sha256": "961f5d37ceef95128a9a5c1853de4457ea61945597266eb8dcdb405a0f268c0d",
+      "contents_inventory": "android/source-distribution/inventories/github.com_gorilla_websocket@v1.5.3.zip.contents.sha256",
+      "contents_inventory_sha256": "b1a0ed67a3dbc7fd2ef9b818437abdea96600b37e129718faadee467bd9a34d8"
+    },
+    {
+      "name": "github.com/juju/ratelimit",
+      "version": "v1.0.2",
+      "path": "android/source-distribution/archives/github.com_juju_ratelimit@v1.0.2.zip",
+      "sha256": "881dd22b8ec7dadbbb1e9d08ed7eb2c1f1ce8b6b4c48f739bb65f4c7d2ec12ed",
+      "origin": "https://proxy.golang.org/github.com/juju/ratelimit/@v/v1.0.2.zip",
+      "go_sum": "h1:sRxmtRiajbvrcLQT7S+JbqU0ntsb9W2yhSdNN8tWfaI=",
+      "go_mod_sum": "h1:qapgC/Gy+xNh9UxzV13HGGl/6UXNN+ct+vwSgWNm/qk=",
+      "repository": null,
+      "commit": null,
+      "license": "LGPL-3.0-only WITH LGPL-3.0-linking-exception",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_juju_ratelimit@v1.0.2.mod",
+      "version_info_file": "android/source-distribution/module-metadata/github.com_juju_ratelimit@v1.0.2.info",
+      "android_runtime_dependency": true,
+      "file_count": 5,
+      "archive_roots": [
+        "github.com"
+      ],
+      "licenses": [
+        {
+          "path": "github.com/juju/ratelimit@v1.0.2/LICENSE",
+          "sha256": "a92f49abd3f15a3523b022a9b74fb885b53c228f8244c817add3a835427b10d9"
+        }
+      ],
+      "go_mod_sha256": "d1de645d0f52d3fa34260d9d073ac1b4bf060bf9536d966c8255040b8f091adf",
+      "version_info_sha256": "635e8695aa4cf8759fba5f5d1ffe10281ff52c8bd3f38b69685b1ed1f0ba3d84",
+      "contents_inventory": "android/source-distribution/inventories/github.com_juju_ratelimit@v1.0.2.zip.contents.sha256",
+      "contents_inventory_sha256": "b11c66b5189a8dbbeb70b413ed2f896ea5349edb1bf56db285274d37cb567da2"
+    },
+    {
+      "name": "github.com/klauspost/compress",
+      "version": "v1.20.1",
+      "path": "android/source-distribution/archives/github.com_klauspost_compress@v1.20.1.zip",
+      "sha256": "eedb58d7e4a65669f9a290536646cbfe4188112368424b56a8c75cfdadb27dea",
+      "origin": "https://proxy.golang.org/github.com/klauspost/compress/@v/v1.20.1.zip",
+      "go_sum": "h1:T7kKElXUMXrUJ2E9QhQhxFtcK5rPyLdsGZvdbLMPdiQ=",
+      "go_mod_sum": "h1:LUdAzn7YLVvxLpc7y3V1m40wESHTgc1422pwwBSKYuI=",
+      "repository": "https://github.com/klauspost/compress",
+      "commit": "5d880f230c38a0fc806b9ca1613103a44feff0ac",
+      "license": "BSD-3-Clause AND Apache-2.0 AND MIT",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_klauspost_compress@v1.20.1.mod",
+      "version_info_file": "android/source-distribution/module-metadata/github.com_klauspost_compress@v1.20.1.info",
+      "android_runtime_dependency": true,
+      "file_count": 471,
+      "archive_roots": [
+        "github.com"
+      ],
+      "licenses": [
+        {
+          "path": "github.com/klauspost/compress@v1.20.1/LICENSE",
+          "sha256": "0d9e582ee4bff57bf1189c9e514e6da7ce277f9cd3bc2d488b22fbb39a6d87cf"
+        },
+        {
+          "path": "github.com/klauspost/compress@v1.20.1/gzhttp/LICENSE",
+          "sha256": "2252a5b1e2b1d3663b53ea77051b8ed065cb9270a3d1174d5d6ead8a2de051b6"
+        },
+        {
+          "path": "github.com/klauspost/compress@v1.20.1/internal/lz4ref/LICENSE",
+          "sha256": "6a358d2540ca14048f02d366f23787c0a480157e58f058113f0e27168dd4e447"
+        },
+        {
+          "path": "github.com/klauspost/compress@v1.20.1/internal/snapref/LICENSE",
+          "sha256": "f69f157b0be75da373605dbc8bbf142e8924ee82d8f44f11bcaf351335bf98cf"
+        },
+        {
+          "path": "github.com/klauspost/compress@v1.20.1/s2/LICENSE",
+          "sha256": "08683b14bda8ae3538abf19e1879e853a39e3b8276a8d673363b529d15a61c1a"
+        },
+        {
+          "path": "github.com/klauspost/compress@v1.20.1/s2/cmd/internal/filepathx/LICENSE",
+          "sha256": "8582c87d9a6baa28f7827c5205b7d16c3179bc794ebd4c7cc287c49a89b7eaa1"
+        },
+        {
+          "path": "github.com/klauspost/compress@v1.20.1/s2/cmd/internal/readahead/LICENSE",
+          "sha256": "10fa24a602fde465db603cd5d546e37e33642a73cd24ddf5910be81724fec8b2"
+        },
+        {
+          "path": "github.com/klauspost/compress@v1.20.1/snappy/LICENSE",
+          "sha256": "f69f157b0be75da373605dbc8bbf142e8924ee82d8f44f11bcaf351335bf98cf"
+        },
+        {
+          "path": "github.com/klauspost/compress@v1.20.1/snappy/xerial/LICENSE",
+          "sha256": "d4ff111fa30ac75e28dca3868de957a3b73ff50b76bc4b8fe5c3a1f008d26703"
+        },
+        {
+          "path": "github.com/klauspost/compress@v1.20.1/zstd/internal/xxhash/LICENSE.txt",
+          "sha256": "f566a9f97bacdaf00d9f21dd991e81dc11201c4e016c86b470799429a1c9a79c"
+        }
+      ],
+      "go_mod_sha256": "0d4e90d99acbc19eea5706e7390f8c925b26b1f5861385bb4f1321d454a1d48c",
+      "version_info_sha256": "4bc5a0f397e38630cc8de511a6912c6749b6558558f9d9c61ce572d7c8841250",
+      "contents_inventory": "android/source-distribution/inventories/github.com_klauspost_compress@v1.20.1.zip.contents.sha256",
+      "contents_inventory_sha256": "4fb90a1255d4317ad427613d421421c45b5c2b9acfc8b76c199bdd6cb30f7624"
+    },
+    {
+      "name": "github.com/klauspost/cpuid/v2",
+      "version": "v2.4.2",
+      "path": "android/source-distribution/archives/github.com_klauspost_cpuid_v2@v2.4.2.zip",
+      "sha256": "4cd77a9cc99022734e2efdaaab8c1b6459c55490d75b954dc4d2560f50b178a3",
+      "origin": "https://proxy.golang.org/github.com/klauspost/cpuid/v2/@v/v2.4.2.zip",
+      "go_sum": "h1:xRw7IZEsAgVCp6trS/DgWbTAqpixhmywgVgBjYGg1bQ=",
+      "go_mod_sum": "h1:19jmZ9mjzoF//ddRSUsv0zfBTJWh3QJh9FNxZTMrGxU=",
+      "repository": "https://github.com/klauspost/cpuid",
+      "commit": "bfc3f7b141cbd14932a6d326c06ef7c173724f75",
+      "license": "MIT",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_klauspost_cpuid_v2@v2.4.2.mod",
+      "version_info_file": "android/source-distribution/module-metadata/github.com_klauspost_cpuid_v2@v2.4.2.info",
+      "android_runtime_dependency": true,
+      "file_count": 42,
+      "archive_roots": [
+        "github.com"
+      ],
+      "licenses": [
+        {
+          "path": "github.com/klauspost/cpuid/v2@v2.4.2/LICENSE",
+          "sha256": "5d966570d7a442d4e969892860a914e542c97f262c873baee8f0aa48e1f40212"
+        }
+      ],
+      "go_mod_sha256": "4bd71f7c099dbf6aa86987c62ab49004366200ace82b8cf557694ccb3ddbed2d",
+      "version_info_sha256": "98c0fe260f7b0586b3146787775dd938c0ec41b5598d45b17f209919dad22fde",
+      "contents_inventory": "android/source-distribution/inventories/github.com_klauspost_cpuid_v2@v2.4.2.zip.contents.sha256",
+      "contents_inventory_sha256": "c51c3b21912c020542a7ab6b4bf0e059b4c0aa98b1866cb08158018d81a0d5b4"
+    },
+    {
+      "name": "github.com/miekg/dns",
+      "version": "v1.1.73",
+      "path": "android/source-distribution/archives/github.com_miekg_dns@v1.1.73.zip",
+      "sha256": "bbed3c53b503db53002598615bf9bdb59918a6f9d72bd9151e0c52ab19e22a6f",
+      "origin": "https://proxy.golang.org/github.com/miekg/dns/@v/v1.1.73.zip",
+      "go_sum": "h1:uhT8nJxmTrPJYClxVxTCX+CVn6qnzSiybRk72Z6DgrE=",
+      "go_mod_sum": "h1:RW2Obtfd5NZHvOFe3zYG0W8koWOQtAzyHaLo8vASBuQ=",
+      "repository": "https://github.com/miekg/dns",
+      "commit": "d854399da1ee385b432e8b07f79e53bbfc1ab1b0",
+      "license": "BSD-3-Clause",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_miekg_dns@v1.1.73.mod",
+      "version_info_file": "android/source-distribution/module-metadata/github.com_miekg_dns@v1.1.73.info",
+      "android_runtime_dependency": true,
+      "file_count": 104,
+      "archive_roots": [
+        "github.com"
+      ],
+      "licenses": [
+        {
+          "path": "github.com/miekg/dns@v1.1.73/COPYRIGHT",
+          "sha256": "66550c0ad5ca7ec1e08683e5f872cc45c741f311eee3b8ee484206ecbf9c740d"
+        },
+        {
+          "path": "github.com/miekg/dns@v1.1.73/LICENSE",
+          "sha256": "f200ff9bad73385db2ed81e23ee2c1fe069eb5776e17fae4ee85ad0a9e1361a5"
+        }
+      ],
+      "go_mod_sha256": "6fff101d9257c75ca97ac59ac8f30141eea883992ae44937157412f7d1119b84",
+      "version_info_sha256": "fa9d8a90037fdc0621b482d0762adf9b8543cb78490f33ce591d570a581ec492",
+      "contents_inventory": "android/source-distribution/inventories/github.com_miekg_dns@v1.1.73.zip.contents.sha256",
+      "contents_inventory_sha256": "ba14fc9c9c664eb3c96029715714c25fe0959faaa7cd28b26d193bd99e8382b1"
+    },
+    {
+      "name": "github.com/molecule-man/go-brrr",
+      "version": "v1.2.0",
+      "path": "android/source-distribution/archives/github.com_molecule-man_go-brrr@v1.2.0.zip",
+      "sha256": "8616b7b25491246ffe45ebc785510dc5b1b6d66b8390de3af3c26eeb7bb36a80",
+      "origin": "https://proxy.golang.org/github.com/molecule-man/go-brrr/@v/v1.2.0.zip",
+      "go_sum": "h1:dOJU45BC3Gc2WXoxAW0rgCAgVuu2gruAOGncfieA0Jw=",
+      "go_mod_sum": "h1:7ybW6/7gA3oKY45jOfVNjSJDtrr6ea4tzbsTkjmQDC4=",
+      "repository": "https://github.com/molecule-man/go-brrr",
+      "commit": "14592e54becfc8d4c6bf6c33f0340d6c059b4321",
+      "license": "MIT",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_molecule-man_go-brrr@v1.2.0.mod",
+      "version_info_file": "android/source-distribution/module-metadata/github.com_molecule-man_go-brrr@v1.2.0.info",
+      "android_runtime_dependency": true,
+      "file_count": 213,
+      "archive_roots": [
+        "github.com"
+      ],
+      "licenses": [
+        {
+          "path": "github.com/molecule-man/go-brrr@v1.2.0/LICENSE",
+          "sha256": "a12fbad03be79cbaf575982d5dfa5ba515d42ffa4c08a42da137fe938e28e851"
+        }
+      ],
+      "go_mod_sha256": "4ea4df75b85b0a557b661a35471598f3d7b6f8a8ca214acd04ad27e03d54bb8a",
+      "version_info_sha256": "7d13493bf93c5cc7e784a507d1800c15a452e10f6f03bab55e575af1006d7c0b",
+      "contents_inventory": "android/source-distribution/inventories/github.com_molecule-man_go-brrr@v1.2.0.zip.contents.sha256",
+      "contents_inventory_sha256": "74e254e39042dc6736597a31016d2b80202056ebb682bb803869dc7e2780d09c"
+    },
+    {
+      "name": "github.com/pires/go-proxyproto",
+      "version": "v0.16.0",
+      "path": "android/source-distribution/archives/github.com_pires_go-proxyproto@v0.16.0.zip",
+      "sha256": "f32871a7ca8d6a0d09f700962bc9489f98f410cb0c32581e6da7b67d2eaba309",
+      "origin": "https://proxy.golang.org/github.com/pires/go-proxyproto/@v/v0.16.0.zip",
+      "go_sum": "h1:9KYT/fM3wpjT8bdMEj/7FBcoiUG1KyzEjRYnPu+vz7A=",
+      "go_mod_sum": "h1:n7yhg8yIfNl3KgYDCwBzmeUHNpKTVnUhcWpc7rV4RW4=",
+      "repository": "https://github.com/pires/go-proxyproto",
+      "commit": "32ab3555fc278d55ee172d3b201a88dc5bfd689f",
+      "license": "Apache-2.0",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_pires_go-proxyproto@v0.16.0.mod",
+      "version_info_file": "android/source-distribution/module-metadata/github.com_pires_go-proxyproto@v0.16.0.info",
+      "android_runtime_dependency": true,
+      "file_count": 57,
+      "archive_roots": [
+        "github.com"
+      ],
+      "licenses": [
+        {
+          "path": "github.com/pires/go-proxyproto@v0.16.0/LICENSE",
+          "sha256": "666f1951be1d543e744818d232bb311a4a310fd1d344288642c796fca39af3c7"
+        }
+      ],
+      "go_mod_sha256": "0c346cdec539ae46422b99503589548c26a571f4ba0f9627abc9af1c0ac62873",
+      "version_info_sha256": "e3ce2f2c722f13a8eb5e49b4569ab5aa69a7f1547b173cc05bf27769f451ab95",
+      "contents_inventory": "android/source-distribution/inventories/github.com_pires_go-proxyproto@v0.16.0.zip.contents.sha256",
+      "contents_inventory_sha256": "f4a613fdf337c298d3f1b74c123ffb1417288941b52b2cc48d16273eefafcfb0"
+    },
+    {
+      "name": "github.com/quic-go/qpack",
+      "version": "v0.6.0",
+      "path": "android/source-distribution/archives/github.com_quic-go_qpack@v0.6.0.zip",
+      "sha256": "3ac037cd1747420bc00bd6a793b4b197a2359fc354de12dc2187477417564914",
+      "origin": "https://proxy.golang.org/github.com/quic-go/qpack/@v/v0.6.0.zip",
+      "go_sum": "h1:g7W+BMYynC1LbYLSqRt8PBg5Tgwxn214ZZR34VIOjz8=",
+      "go_mod_sum": "h1:lUpLKChi8njB4ty2bFLX2x4gzDqXwUpaO1DP9qMDZII=",
+      "repository": "https://github.com/quic-go/qpack",
+      "commit": "1661efa70093a118695f62e222b94ce192119092",
+      "license": "MIT",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_quic-go_qpack@v0.6.0.mod",
+      "version_info_file": "android/source-distribution/module-metadata/github.com_quic-go_qpack@v0.6.0.info",
+      "android_runtime_dependency": true,
+      "file_count": 30,
+      "archive_roots": [
+        "github.com"
+      ],
+      "licenses": [
+        {
+          "path": "github.com/quic-go/qpack@v0.6.0/LICENSE.md",
+          "sha256": "1b6a897efd39b20b3cdce8cd306160d115dbded39d855ceeffe21dc11e4d53df"
+        }
+      ],
+      "go_mod_sha256": "7cdce4a0772f217deb859f405b7d58c84d909fcdab5e547e3e3d3aeb1148e641",
+      "version_info_sha256": "2eb2df18c1b82af40726754086b2a9b5e000bab70d34653b3d70849f2f391fdc",
+      "contents_inventory": "android/source-distribution/inventories/github.com_quic-go_qpack@v0.6.0.zip.contents.sha256",
+      "contents_inventory_sha256": "83b5be04c6329c2d4b6d82d2a91b7c3c18394e0c319f6d78659477e1520e8f3f"
+    },
+    {
+      "name": "github.com/refraction-networking/utls",
+      "version": "v1.8.3-0.20261108164504-a13c59ffe98b",
+      "path": "android/source-distribution/archives/github.com_refraction-networking_utls@v1.8.3-0.20261108164504-a13c59ffe98b.zip",
+      "sha256": "d0c332eec14903d8f9b13a4371a61e35e93ea121fa5a48878483eedc00be9c51",
+      "origin": "https://proxy.golang.org/github.com/refraction-networking/utls/@v/v1.8.3-0.20261108164504-a13c59ffe98b.zip",
+      "go_sum": "h1:Mi/DuaTxHeNIQ9g1ylZicAqa6Cb9wkHRiNtQH9uZ7Ts=",
+      "go_mod_sum": "h1:rc/ctWeKlh9LSk5k90KlSPcwF7P6D31mn/9GI2NAfBI=",
+      "repository": "https://github.com/refraction-networking/utls",
+      "commit": "a13c59ffe98bb01b2ca14143eb2e887664b1f138",
+      "license": "BSD-3-Clause",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_refraction-networking_utls@v1.8.3-0.20261108164504-a13c59ffe98b.mod",
+      "version_info_file": "android/source-distribution/module-metadata/github.com_refraction-networking_utls@v1.8.3-0.20261108164504-a13c59ffe98b.info",
+      "android_runtime_dependency": true,
+      "file_count": 333,
+      "archive_roots": [
+        "github.com"
+      ],
+      "licenses": [
+        {
+          "path": "github.com/refraction-networking/utls@v1.8.3-0.20261108164504-a13c59ffe98b/LICENSE",
+          "sha256": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067"
+        },
+        {
+          "path": "github.com/refraction-networking/utls@v1.8.3-0.20261108164504-a13c59ffe98b/dicttls/LICENSE",
+          "sha256": "ac089a3cb515b32ba1c8c2b401646527f55815a9022013693d515f2e2e4fb6ec"
+        }
+      ],
+      "go_mod_sha256": "28d5cfe0f0555ab986a80552e058b00de4f85eb06b9ceff22ee8fc46a22939d6",
+      "version_info_sha256": "c422104aafef602fc81e9ed45e687be8b5aa91ebee1e033e117e855c64381f97",
+      "contents_inventory": "android/source-distribution/inventories/github.com_refraction-networking_utls@v1.8.3-0.20261108164504-a13c59ffe98b.zip.contents.sha256",
+      "contents_inventory_sha256": "322fc3b9a4f11de34843d835ca5662700a9ae826fdc241d188db501fdb99ed3b"
+    },
+    {
+      "name": "github.com/xtls/reality",
+      "version": "v0.0.0-20261108101329-4bb46b2afd8b",
+      "path": "android/source-distribution/archives/github.com_xtls_reality@v0.0.0-20261108101329-4bb46b2afd8b.zip",
+      "sha256": "3430f4d39e2419dc94a383903f243762f0afda533517a6d308438c7fe00b96bd",
+      "origin": "https://proxy.golang.org/github.com/xtls/reality/@v/v0.0.0-20261108101329-4bb46b2afd8b.zip",
+      "go_sum": "h1:fAn11r21QiUY2oAGwENWb5ummjhWwMcs2WzkbjDMh+k=",
+      "go_mod_sum": "h1:ptlSkJ8k/7IDauNH0SA96JPOo+nYGLTv2Y3UMpwvAsY=",
+      "repository": "https://github.com/xtls/reality",
+      "commit": "4bb46b2afd8b4f1f082fbaccae34fd3c7a3f8973",
+      "license": "MPL-2.0 AND BSD-3-Clause",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_xtls_reality@v0.0.0-20261108101329-4bb46b2afd8b.mod",
+      "version_info_file": "android/source-distribution/module-metadata/github.com_xtls_reality@v0.0.0-20261108101329-4bb46b2afd8b.info",
+      "android_runtime_dependency": true,
+      "file_count": 33,
+      "archive_roots": [
+        "github.com"
+      ],
+      "licenses": [
+        {
+          "path": "github.com/xtls/reality@v0.0.0-20261108101329-4bb46b2afd8b/LICENSE",
+          "sha256": "7c1bcfe5b0a8009ffae73984bad8e3b5f6bc562f67d6d67bafb600a3b8c08c5e"
+        },
+        {
+          "path": "github.com/xtls/reality@v0.0.0-20261108101329-4bb46b2afd8b/LICENSE-Go",
+          "sha256": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067"
+        }
+      ],
+      "go_mod_sha256": "2aefe02d90a7a34e64bcc795a1927044cf9a9b8a97080582225c619d331beddd",
+      "version_info_sha256": "dc9963cea60c94cb0574e6326653f3a78dd1bc25c31e9ff22676bca426a3948a",
+      "contents_inventory": "android/source-distribution/inventories/github.com_xtls_reality@v0.0.0-20261108101329-4bb46b2afd8b.zip.contents.sha256",
+      "contents_inventory_sha256": "7c09f5d6bdb5422518da8006c043566f9ba69a3856c0c72cd96ce46e30cc87e9"
+    },
+    {
+      "name": "github.com/xtls/xray-core",
+      "version": "v1.260327.1-0.20261109052709-676eaf66f8f0",
+      "path": "android/source-distribution/archives/github.com_xtls_xray-core@v1.260327.1-0.20261109052709-676eaf66f8f0.zip",
+      "sha256": "9f50f855c16aef90e6095823803586f66a0ecac9ac5d254098e88096043c8c01",
+      "origin": "https://proxy.golang.org/github.com/xtls/xray-core/@v/v1.260327.1-0.20261109052709-676eaf66f8f0.zip",
+      "go_sum": "h1:p2uoadP+ulClbJ9dn+QioF2SfBqRly6VoKJosHqwcRo=",
+      "go_mod_sum": "h1:qOpfp0I7DlfhmEHyiv0OV+6jbalzb41EFGegv0UfzBE=",
+      "repository": "https://github.com/xtls/xray-core",
+      "commit": "676eaf66f8f05d4d558ee7a74b4736623d3feeb9",
+      "license": "MPL-2.0",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_xtls_xray-core@v1.260327.1-0.20261109052709-676eaf66f8f0.mod",
+      "version_info_file": "android/source-distribution/module-metadata/github.com_xtls_xray-core@v1.260327.1-0.20261109052709-676eaf66f8f0.info",
+      "android_runtime_dependency": true,
+      "file_count": 1197,
+      "archive_roots": [
+        "github.com"
+      ],
+      "licenses": [
+        {
+          "path": "github.com/xtls/xray-core@v1.260327.1-0.20261109052709-676eaf66f8f0/LICENSE",
+          "sha256": "1f256ecad192880510e84ad60474eab7589218784b9a50bc7ceee34c2b91f1d5"
+        },
+        {
+          "path": "github.com/xtls/xray-core@v1.260327.1-0.20261109052709-676eaf66f8f0/transport/internet/masque/connectip/LICENSE",
+          "sha256": "8bcbabf56e2d09741d209292f583cc1d0fe3c894040a03b972a656da87beeddf"
+        }
+      ],
+      "go_mod_sha256": "05b5ec4430acb5898c9c95e3886a41b4399a4e05d605165833498432baa4ade9",
+      "version_info_sha256": "51d5ab8540d9896b1962a98cca95b866e30d0ac650d73377344cd34ec5c13d83",
+      "contents_inventory": "android/source-distribution/inventories/github.com_xtls_xray-core@v1.260327.1-0.20261109052709-676eaf66f8f0.zip.contents.sha256",
+      "contents_inventory_sha256": "a76ba869d3feba50a56c9f5d9fe422a05d927c1a91972e95a0a268b07ab0711a"
+    },
+    {
+      "name": "github.com/yuin/gopher-lua",
+      "version": "v1.1.2",
+      "path": "android/source-distribution/archives/github.com_yuin_gopher-lua@v1.1.2.zip",
+      "sha256": "7f7008875ea6784d67236c4598961001b546db2ec25ec19614619c83855681fd",
+      "origin": "https://proxy.golang.org/github.com/yuin/gopher-lua/@v/v1.1.2.zip",
+      "go_sum": "h1:yF/FjE3hD65tBbt0VXLE13HWS9h34fdzJmrWRXwobGA=",
+      "go_mod_sum": "h1:7aRmXIWl37SqRf0koeyylBEzJ+aPt8A+mmkQ4f1ntR8=",
+      "repository": "https://github.com/yuin/gopher-lua",
+      "commit": "b87eac29661715e48e1a2868d76b853e0e757c4c",
+      "license": "MIT",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_yuin_gopher-lua@v1.1.2.mod",
+      "version_info_file": "android/source-distribution/module-metadata/github.com_yuin_gopher-lua@v1.1.2.info",
+      "android_runtime_dependency": true,
+      "file_count": 92,
+      "archive_roots": [
+        "github.com"
+      ],
+      "licenses": [
+        {
+          "path": "github.com/yuin/gopher-lua@v1.1.2/LICENSE",
+          "sha256": "260ffdb7a4ba43069407382e611dab0797bcdabad46deb3d25b36af7f8204f66"
+        }
+      ],
+      "go_mod_sha256": "884bf35053f72fce2326c84ea57c2f44b74ff680ee7b3231fce6786e75421206",
+      "version_info_sha256": "d74f237358b93c5421856623280b85514d8a280e0a922207a154563149131a44",
+      "contents_inventory": "android/source-distribution/inventories/github.com_yuin_gopher-lua@v1.1.2.zip.contents.sha256",
+      "contents_inventory_sha256": "c85fc58c4de10fae6d05bb745572c4d771d64bd877e1f773266ad6457c286c60"
+    },
+    {
+      "name": "go",
+      "version": "1.27.4",
+      "path": "android/source-distribution/archives/go1.27.4.src.tar.gz",
+      "origin": "https://dl.google.com/go/go1.27.4.src.tar.gz",
+      "official_checksum_source": "https://go.dev/dl/?mode=json&include=all",
+      "official_sha256": "73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099",
+      "license": "BSD-3-Clause",
+      "runtime_patch": "android/third_party/wireguard-android/tunnel/tools/libwg-go/goruntime-go1.27.4-boottime.diff",
+      "runtime_patch_sha256": "8da409e78eb0ba5fa6ea5584f0e7608ab68efcfff2829ea8646b77e44bf9fe54",
       "runtime_patch_application": "tools/build_wireguard_native.ps1",
-      "sha256": "9735d7dcdb65b35d3fa577f04064737c03b89cf1a2b71e6e69fe2f3c6f9fd4ca",
-      "file_count": 15024,
+      "sha256": "73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099",
+      "file_count": 15638,
       "archive_roots": [
         "go"
       ],
@@ -205,97 +667,242 @@
           "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
         }
       ],
-      "contents_inventory": "android/source-distribution/inventories/go1.26.9.src.tar.gz.contents.sha256",
-      "contents_inventory_sha256": "be80127de482e900d0f638f2bb311aee0837f0a6197440633bfd49af4242b900",
-      "runtime_patch_validation": "android/source-distribution/go1.26.9-runtime-patch-validation.json",
-      "runtime_source_correspondence": "android/source-distribution/go1.26.9-source-correspondence-validation.json"
+      "contents_inventory": "android/source-distribution/inventories/go1.27.4.src.tar.gz.contents.sha256",
+      "contents_inventory_sha256": "546ef748ff4a80c75fdcceb13fc927bb232c247919b234eb5bc57f54ffde02be",
+      "runtime_patch_validation": "android/source-distribution/go1.27.4-runtime-patch-validation.json",
+      "runtime_source_correspondence": "android/source-distribution/go1.27.4-source-correspondence-validation.json"
+    },
+    {
+      "name": "go4.org/netipx",
+      "version": "v0.0.0-20231129151722-fdeea329fbba",
+      "path": "android/source-distribution/archives/go4.org_netipx@v0.0.0-20231129151722-fdeea329fbba.zip",
+      "sha256": "e15f57de368c92b826010181906f26112ba3a0d7fde7d94c8a8c60c525dc4044",
+      "origin": "https://proxy.golang.org/go4.org/netipx/@v/v0.0.0-20231129151722-fdeea329fbba.zip",
+      "go_sum": "h1:0b9z3AuHCjxk0x/opv64kcgZLBseWJUpBw5I82+2U4M=",
+      "go_mod_sum": "h1:PLyyIXexvUFg3Owu6p/WfdlivPbZJsZdgWZlrGope/Y=",
+      "repository": "https://github.com/go4org/netipx",
+      "commit": "fdeea329fbbac19fb83c9cfda32c4fcac39bbaab",
+      "license": "BSD-3-Clause",
+      "go_mod_file": "android/source-distribution/module-metadata/go4.org_netipx@v0.0.0-20231129151722-fdeea329fbba.mod",
+      "version_info_file": "android/source-distribution/module-metadata/go4.org_netipx@v0.0.0-20231129151722-fdeea329fbba.info",
+      "android_runtime_dependency": true,
+      "file_count": 18,
+      "archive_roots": [
+        "go4.org"
+      ],
+      "licenses": [
+        {
+          "path": "go4.org/netipx@v0.0.0-20231129151722-fdeea329fbba/LICENSE",
+          "sha256": "1bfc4f32f4ec8ca8fce54bd2d97784f003786753a69a78ca74ffae1574037fb9"
+        }
+      ],
+      "go_mod_sha256": "567ffe55c30a5346e382d4e54ef8a82a80704c9a3979e30bb66309a9a244a70b",
+      "version_info_sha256": "b2df55e564ad2d96f0216bc6722b7fdcd4d053325174662defe1367287a571ff",
+      "contents_inventory": "android/source-distribution/inventories/go4.org_netipx@v0.0.0-20231129151722-fdeea329fbba.zip.contents.sha256",
+      "contents_inventory_sha256": "d1bf73dc0b870a3c64d31fe8a6feb891c8192c1b1e589529070e48f36fb65383"
     },
     {
       "name": "golang.org/x/crypto",
-      "version": "v0.38.0",
-      "path": "android/source-distribution/archives/golang.org_x_crypto@v0.38.0.zip",
-      "sha256": "02824dd62fa3241946a2ac14fdadbd393514d76cebbfbd8bddcddbfc80c7f94b",
-      "origin": "https://proxy.golang.org/golang.org/x/crypto/@v/v0.38.0.zip",
-      "go_sum": "h1:jt+WWG8IZlBnVbomuhg2Mdq0+BBQaHbtqHEFEigjUV8=",
-      "go_mod_sum": "h1:MvrbAqul58NNYPKnOra203SB9vpuZW0e+RRZV+Ggqjw=",
+      "version": "v0.58.0",
+      "path": "android/source-distribution/archives/golang.org_x_crypto@v0.58.0.zip",
+      "sha256": "b0a45594cda20ddb4264d84aeff9b588b8570bf6a2833c51a0b821734a298d95",
+      "origin": "https://proxy.golang.org/golang.org/x/crypto/@v/v0.58.0.zip",
+      "go_sum": "h1:COkYLr4k7nDI4r6QtMML2AfzeIswWHAJthLS6K/M/54=",
+      "go_mod_sum": "h1:Xh+kl5A+M0gMiWDytH2Hhr5Z7WbNCpv/eB/EFgfSk+w=",
       "repository": "https://go.googlesource.com/crypto",
-      "commit": "aae6e61070421a51c1ba3bd9bba4b9b3979ed488",
+      "commit": "8fdf07b3114278fb3b78c1cf1814e08bd851eb4c",
       "license": "BSD-3-Clause",
-      "go_mod_file": "android/source-distribution/module-metadata/golang.org_x_crypto@v0.38.0.mod",
-      "version_info_file": "android/source-distribution/module-metadata/golang.org_x_crypto@v0.38.0.info",
+      "go_mod_file": "android/source-distribution/module-metadata/golang.org_x_crypto@v0.58.0.mod",
+      "version_info_file": "android/source-distribution/module-metadata/golang.org_x_crypto@v0.58.0.info",
       "android_runtime_dependency": true,
-      "file_count": 391,
+      "file_count": 388,
       "archive_roots": [
         "golang.org"
       ],
       "licenses": [
         {
-          "path": "golang.org/x/crypto@v0.38.0/LICENSE",
+          "path": "golang.org/x/crypto@v0.58.0/LICENSE",
           "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
         }
       ],
-      "go_mod_sha256": "e9c23d3613ad3c29e18552f90d02798b7295419dd47d4f667d5843d7dc1673b3",
-      "version_info_sha256": "3a571af9841e8fe464e8e83f96987e3ddefbdf7334cf216f3807029ed36ac5aa",
-      "contents_inventory": "android/source-distribution/inventories/golang.org_x_crypto@v0.38.0.zip.contents.sha256",
-      "contents_inventory_sha256": "8edf96586f0866506755ba26ba183631dab4f810506876eda87105122823515f"
+      "go_mod_sha256": "938883ec4a74e7fc05c46269e924dda334c2b7ca7ca219e4d27ca56d1891ccd3",
+      "version_info_sha256": "b11aa615962a25256853dcf67838352d2f5523f6719a8d75181ebcbb7ce615ec",
+      "contents_inventory": "android/source-distribution/inventories/golang.org_x_crypto@v0.58.0.zip.contents.sha256",
+      "contents_inventory_sha256": "08e9182ebe24ee70c8e2be90b4c30bd807f3788b30587009b612d2e8afccff9e"
+    },
+    {
+      "name": "golang.org/x/crypto/x509roots/fallback",
+      "version": "v0.0.0-20261020153306-9f2b28d4331a",
+      "path": "android/source-distribution/archives/golang.org_x_crypto_x509roots_fallback@v0.0.0-20261020153306-9f2b28d4331a.zip",
+      "sha256": "23a2f7fd5e693c276e8920ea60d7ed2c977d5f66dd933e6f0d021812e1964ed7",
+      "origin": "https://proxy.golang.org/golang.org/x/crypto/x509roots/fallback/@v/v0.0.0-20261020153306-9f2b28d4331a.zip",
+      "go_sum": "h1:V5oicZXS0oqZx30gY/apgSVD7YvNBfrIOdcMnlelJY4=",
+      "go_mod_sum": "h1:HPze8vhfG6fO06AM+VSvxRm4E3+5Yk375mgrJ5M2z1E=",
+      "repository": "https://go.googlesource.com/crypto",
+      "commit": "9f2b28d4331a80cb1ffd8fd7f1cf6207b696281b",
+      "license": "BSD-3-Clause",
+      "go_mod_file": "android/source-distribution/module-metadata/golang.org_x_crypto_x509roots_fallback@v0.0.0-20261020153306-9f2b28d4331a.mod",
+      "version_info_file": "android/source-distribution/module-metadata/golang.org_x_crypto_x509roots_fallback@v0.0.0-20261020153306-9f2b28d4331a.info",
+      "android_runtime_dependency": true,
+      "file_count": 11,
+      "archive_roots": [
+        "golang.org"
+      ],
+      "licenses": [
+        {
+          "path": "golang.org/x/crypto/x509roots/fallback@v0.0.0-20261020153306-9f2b28d4331a/LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+        }
+      ],
+      "go_mod_sha256": "a28132572ab7a286be033b3852de145f25ee0d6a94f73d01ca221fdf6b7be825",
+      "version_info_sha256": "e8191a8356a7349e3f2284dd00d601b67cf7e586e0a71e84bd48ef5bbcb5604f",
+      "contents_inventory": "android/source-distribution/inventories/golang.org_x_crypto_x509roots_fallback@v0.0.0-20261020153306-9f2b28d4331a.zip.contents.sha256",
+      "contents_inventory_sha256": "579a227195d2d28a99c77d2063f6a9812543ed8bcd05fac839d70c9e57a5258e"
+    },
+    {
+      "name": "golang.org/x/exp",
+      "version": "v0.0.0-20240506185415-9bf2ced13842",
+      "path": "android/source-distribution/archives/golang.org_x_exp@v0.0.0-20240506185415-9bf2ced13842.zip",
+      "sha256": "6b4a2c206c65da1945186e59b9fdf8da26f13db40ee18a37f963c6ea053a665c",
+      "origin": "https://proxy.golang.org/golang.org/x/exp/@v/v0.0.0-20240506185415-9bf2ced13842.zip",
+      "go_sum": "h1:vr/HnozRka3pE4EsMEg1lgkXJkTFJCVUX+S/ZT6wYzM=",
+      "go_mod_sum": "h1:XtvwrStGgqGPLc4cjQfWqZHG1YFdYs6swckp8vpsjnc=",
+      "repository": "https://go.googlesource.com/exp",
+      "commit": "9bf2ced1384209783ea226f8182292578dbf0d6d",
+      "license": "BSD-3-Clause",
+      "go_mod_file": "android/source-distribution/module-metadata/golang.org_x_exp@v0.0.0-20240506185415-9bf2ced13842.mod",
+      "version_info_file": "android/source-distribution/module-metadata/golang.org_x_exp@v0.0.0-20240506185415-9bf2ced13842.info",
+      "android_runtime_dependency": true,
+      "file_count": 494,
+      "archive_roots": [
+        "golang.org"
+      ],
+      "licenses": [
+        {
+          "path": "golang.org/x/exp@v0.0.0-20240506185415-9bf2ced13842/LICENSE",
+          "sha256": "2d36597f7117c38b006835ae7f537487207d8ec407aa9d9980794b2030cbc067"
+        }
+      ],
+      "go_mod_sha256": "e418ec6dab79a2878e66866513c61f87bf8178f85fcb78756708efd635580ca0",
+      "version_info_sha256": "5452f4dffa2d0fcfac68a904ccbd4e998dc5f7eb4d3e8ac2b61a33c3f16e41c5",
+      "contents_inventory": "android/source-distribution/inventories/golang.org_x_exp@v0.0.0-20240506185415-9bf2ced13842.zip.contents.sha256",
+      "contents_inventory_sha256": "bebfc79e8cd191ade913812c3048359609172644c52425545fe4bf653eb06333"
     },
     {
       "name": "golang.org/x/net",
-      "version": "v0.40.0",
-      "path": "android/source-distribution/archives/golang.org_x_net@v0.40.0.zip",
-      "sha256": "388e4a624f48990057f1a2a2cc5f3e0f81e41b99dd2036247d98c931c59d44d4",
-      "origin": "https://proxy.golang.org/golang.org/x/net/@v/v0.40.0.zip",
-      "go_sum": "h1:79Xs7wF06Gbdcg4kdCCIQArK11Z1hr5POQ6+fIYHNuY=",
-      "go_mod_sum": "h1:y0hY0exeL2Pku80/zKK7tpntoX23cqL3Oa6njdgRtds=",
+      "version": "v0.62.0",
+      "path": "android/source-distribution/archives/golang.org_x_net@v0.62.0.zip",
+      "sha256": "50e869800f4921e910eb6550369f937c7187d130a7f7f78a26ef9b589a7071a6",
+      "origin": "https://proxy.golang.org/golang.org/x/net/@v/v0.62.0.zip",
+      "go_sum": "h1:18ELalfM5+XNRwzM2nYqXsZQ9ByS1uhj2O/U7+5jqRY=",
+      "go_mod_sum": "h1:WgDCOTH8iwtB66T4/GfI94AHo/hhdb7Hah9NDseQfiI=",
       "repository": "https://go.googlesource.com/net",
-      "commit": "7d6e62ace5ed100018bd82d1967d2d98cff6fbae",
+      "commit": "3de643db506517b3e652a13cc0b56034cea6b8e6",
       "license": "BSD-3-Clause",
-      "go_mod_file": "android/source-distribution/module-metadata/golang.org_x_net@v0.40.0.mod",
-      "version_info_file": "android/source-distribution/module-metadata/golang.org_x_net@v0.40.0.info",
+      "go_mod_file": "android/source-distribution/module-metadata/golang.org_x_net@v0.62.0.mod",
+      "version_info_file": "android/source-distribution/module-metadata/golang.org_x_net@v0.62.0.info",
       "android_runtime_dependency": true,
-      "file_count": 819,
+      "file_count": 836,
       "archive_roots": [
         "golang.org"
       ],
       "licenses": [
         {
-          "path": "golang.org/x/net@v0.40.0/LICENSE",
+          "path": "golang.org/x/net@v0.62.0/LICENSE",
           "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
         }
       ],
-      "go_mod_sha256": "3258ec9e17abe2bf1053d0b176d3d50367815237a7701eb373c38152bbd6b9a0",
-      "version_info_sha256": "5d38920b05dfafeffb5f33b602912299a7359360fcdb92c6f167175756ae4a13",
-      "contents_inventory": "android/source-distribution/inventories/golang.org_x_net@v0.40.0.zip.contents.sha256",
-      "contents_inventory_sha256": "efd5ecef0174e866dd720e24742088400acad7567586be4f390ebe7c860736e6"
+      "go_mod_sha256": "7bbcec6b6af859939ec01bbe5234e556c867bf80e171abc23ad16c2c8e3951fe",
+      "version_info_sha256": "6adc90d9df36b729ca3e6bb697f9743faf486b09dce49afffb731f724b508c7d",
+      "contents_inventory": "android/source-distribution/inventories/golang.org_x_net@v0.62.0.zip.contents.sha256",
+      "contents_inventory_sha256": "d7c10b6a57cce7e5cd470cccda762a5ec650f41c92d6e863d8efd4efee63a916"
+    },
+    {
+      "name": "golang.org/x/sync",
+      "version": "v0.24.0",
+      "path": "android/source-distribution/archives/golang.org_x_sync@v0.24.0.zip",
+      "sha256": "ca3fcf3ea8259e75891f7947e1a816a5b89402c542d45d8bbbd9e061b0c58019",
+      "origin": "https://proxy.golang.org/golang.org/x/sync/@v/v0.24.0.zip",
+      "go_sum": "h1:iqiDrGoDgyuvAKrhLQthUEzU/R378N78gXbBjxed7oA=",
+      "go_mod_sum": "h1:sUUOizhqBxiL6pEWpqNLUiaJn1ShEbZ6BBqskPbjZm0=",
+      "repository": "https://go.googlesource.com/sync",
+      "commit": "36f2d70ecde9857dc4e363242a1369c7645d6770",
+      "license": "BSD-3-Clause",
+      "go_mod_file": "android/source-distribution/module-metadata/golang.org_x_sync@v0.24.0.mod",
+      "version_info_file": "android/source-distribution/module-metadata/golang.org_x_sync@v0.24.0.info",
+      "android_runtime_dependency": true,
+      "file_count": 19,
+      "archive_roots": [
+        "golang.org"
+      ],
+      "licenses": [
+        {
+          "path": "golang.org/x/sync@v0.24.0/LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+        }
+      ],
+      "go_mod_sha256": "febf4fed5dc12c0de24528f7065bf071cc74a2424070194aaf24617b91066cda",
+      "version_info_sha256": "d12e1a2d422a79235baceab349c3c55ab3de707214338884cade9af3bb1a5b70",
+      "contents_inventory": "android/source-distribution/inventories/golang.org_x_sync@v0.24.0.zip.contents.sha256",
+      "contents_inventory_sha256": "8aa883ac6a03832baf00aae12d0b61504cd4fd1dfbf0defc8176c18f179dee80"
     },
     {
       "name": "golang.org/x/sys",
-      "version": "v0.33.0",
-      "path": "android/source-distribution/archives/golang.org_x_sys@v0.33.0.zip",
-      "sha256": "182df79c87135f6dbd0d45656b6527e9221e28899ee44cc6cc7e7a396aedaef9",
-      "origin": "https://proxy.golang.org/golang.org/x/sys/@v/v0.33.0.zip",
-      "go_sum": "h1:q3i8TbbEz+JRD9ywIRlyRAQbM0qF7hu24q3teo2hbuw=",
-      "go_mod_sum": "h1:BJP2sWEmIv4KK5OTEluFJCKSidICx8ciO85XgH3Ak8k=",
+      "version": "v0.49.0",
+      "path": "android/source-distribution/archives/golang.org_x_sys@v0.49.0.zip",
+      "sha256": "e73a06591ca0d7016ce3ccb45c36a8ed7128468aecc1a357f94d815c760c6b31",
+      "origin": "https://proxy.golang.org/golang.org/x/sys/@v/v0.49.0.zip",
+      "go_sum": "h1:XbzkgYJHdqh/8m2Uu0W/dQv8nktxx4BFHp1M0gROTXA=",
+      "go_mod_sum": "h1:hNLxWAXmnKAxqDtdwIYC4bM9oQPEecfsnNMuSxOs3og=",
       "repository": "https://go.googlesource.com/sys",
-      "commit": "3d9a6b80792a3911da1fa665c959a5ede3abf476",
+      "commit": "b6b8557e8e2974925aec7a136ba0e323eedc5f43",
       "license": "BSD-3-Clause",
-      "go_mod_file": "android/source-distribution/module-metadata/golang.org_x_sys@v0.33.0.mod",
-      "version_info_file": "android/source-distribution/module-metadata/golang.org_x_sys@v0.33.0.info",
+      "go_mod_file": "android/source-distribution/module-metadata/golang.org_x_sys@v0.49.0.mod",
+      "version_info_file": "android/source-distribution/module-metadata/golang.org_x_sys@v0.49.0.info",
       "android_runtime_dependency": true,
-      "file_count": 539,
+      "file_count": 555,
       "archive_roots": [
         "golang.org"
       ],
       "licenses": [
         {
-          "path": "golang.org/x/sys@v0.33.0/LICENSE",
+          "path": "golang.org/x/sys@v0.49.0/LICENSE",
           "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
         }
       ],
-      "go_mod_sha256": "f67e3e18f4c08e60a7e80726ab36b691fdcea5b81ae1c696ff64caf518bcfe3d",
-      "version_info_sha256": "81319c4430e6979198af6e0ae330cd7fa141979c11871559bc37f573590a2e51",
-      "contents_inventory": "android/source-distribution/inventories/golang.org_x_sys@v0.33.0.zip.contents.sha256",
-      "contents_inventory_sha256": "ab78bc4db6c4cfe2510fdcb021197244041b334a85ee1bb6e2aded7a8da16eec"
+      "go_mod_sha256": "9522f4c9806d1c26586ea80fa56292929bd295865e71981927f52996c6b1c831",
+      "version_info_sha256": "b1eeba05824e4c555cee0454171f3dbc0b9bce51e322237b5bd98ceb14a62346",
+      "contents_inventory": "android/source-distribution/inventories/golang.org_x_sys@v0.49.0.zip.contents.sha256",
+      "contents_inventory_sha256": "5dbce481824776a87ff26d94bb45bf750bfc9e4b71c780451e9d4cd2044e4d70"
+    },
+    {
+      "name": "golang.org/x/text",
+      "version": "v0.43.0",
+      "path": "android/source-distribution/archives/golang.org_x_text@v0.43.0.zip",
+      "sha256": "b75131f628f6e2e4892fd638d33127e952a5027775e0162b94ba069cb4e13863",
+      "origin": "https://proxy.golang.org/golang.org/x/text/@v/v0.43.0.zip",
+      "go_sum": "h1:1QivrlhwAsnMOcqgOdl9my7s9OyZl8O5/UGUTJVXoWc=",
+      "go_mod_sum": "h1:hbSIYA/amXcRXTFSZqh8tWHEoqRvvbKPJ2uz/KU+a+s=",
+      "repository": "https://go.googlesource.com/text",
+      "commit": "ac40b0f06c159afb5bfca4d1860f8b4b60dbc160",
+      "license": "BSD-3-Clause",
+      "go_mod_file": "android/source-distribution/module-metadata/golang.org_x_text@v0.43.0.mod",
+      "version_info_file": "android/source-distribution/module-metadata/golang.org_x_text@v0.43.0.info",
+      "android_runtime_dependency": true,
+      "file_count": 487,
+      "archive_roots": [
+        "golang.org"
+      ],
+      "licenses": [
+        {
+          "path": "golang.org/x/text@v0.43.0/LICENSE",
+          "sha256": "911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad"
+        }
+      ],
+      "go_mod_sha256": "63270b8ca6290a720212e1d6e58b8d12a8aa315a1cb960411d7ec2998c0aab59",
+      "version_info_sha256": "9bcbfda1bbd803b06a02932a06d8a1ba56e2bc944ce30674e415e010b48580fb",
+      "contents_inventory": "android/source-distribution/inventories/golang.org_x_text@v0.43.0.zip.contents.sha256",
+      "contents_inventory_sha256": "d508afae587002c9cc39caa039d97d9b2eecf4ec9997c3b9fd41944c9557a167"
     },
     {
       "name": "golang.org/x/time",
@@ -385,6 +992,68 @@
       "contents_inventory_sha256": "841c813cdfcffc1573279f75ac97ef3617682fde2f981b516e7570efb4092f6d"
     },
     {
+      "name": "google.golang.org/grpc",
+      "version": "v1.85.0",
+      "path": "android/source-distribution/archives/google.golang.org_grpc@v1.85.0.zip",
+      "sha256": "bd1ce651075f55e5bad492f9e1ee7cc013f1b96770981556d2a9cb5ee2c31e1e",
+      "origin": "https://proxy.golang.org/google.golang.org/grpc/@v/v1.85.0.zip",
+      "go_sum": "h1:BPBCfuVRQ1qvBhKDOq9uvQllMvO59rKsYhXpp7Dd8vw=",
+      "go_mod_sum": "h1:0rQrOD58yjal/0EaVbGBANindixsCZNQPDV3VKtaKuQ=",
+      "repository": "https://github.com/grpc/grpc-go",
+      "commit": "c9ab42cdb0a2b3e7b9d5510ebbc999638ee41eb7",
+      "license": "Apache-2.0",
+      "go_mod_file": "android/source-distribution/module-metadata/google.golang.org_grpc@v1.85.0.mod",
+      "version_info_file": "android/source-distribution/module-metadata/google.golang.org_grpc@v1.85.0.info",
+      "android_runtime_dependency": true,
+      "file_count": 1098,
+      "archive_roots": [
+        "google.golang.org"
+      ],
+      "licenses": [
+        {
+          "path": "google.golang.org/grpc@v1.85.0/LICENSE",
+          "sha256": "cfc7749b96f63bd31c3c42b5c471bf756814053e847c10f3eb003417bc523d30"
+        },
+        {
+          "path": "google.golang.org/grpc@v1.85.0/NOTICE.txt",
+          "sha256": "693ff28ec216d5112ac1bbfe64ef539005867d1c7bd427b57d579683293b947f"
+        }
+      ],
+      "go_mod_sha256": "cefeec472544b4affa46dcf08a02af961f421f57d4514373713a2d7fd54dcaed",
+      "version_info_sha256": "ffd2a76523eacaef63716e117aa6825a71cd390e8bdceb77d00ead2f151201a3",
+      "contents_inventory": "android/source-distribution/inventories/google.golang.org_grpc@v1.85.0.zip.contents.sha256",
+      "contents_inventory_sha256": "04f0427ee551435aaf0612833aaf6ebd096532f3b9f6b2ac6215e9a7b0ddf2fc"
+    },
+    {
+      "name": "google.golang.org/protobuf",
+      "version": "v1.36.12",
+      "path": "android/source-distribution/archives/google.golang.org_protobuf@v1.36.12.zip",
+      "sha256": "68f8a3174aff42950fd9bd02c11b45c6986eb8060508d124d1c3dd6bf86b9be6",
+      "origin": "https://proxy.golang.org/google.golang.org/protobuf/@v/v1.36.12.zip",
+      "go_sum": "h1:pJOKDDOyeXErUroCihFAd5LQuwXBSpVnKGrj5o/fwxc=",
+      "go_mod_sum": "h1:HTf+CrKn2C3g5S8VImy6tdcUvCska2kB7j23XfzDpco=",
+      "repository": "https://go.googlesource.com/protobuf",
+      "commit": "cdd4c5f7406e82462949c7a65defa9f3029c162d",
+      "license": "BSD-3-Clause",
+      "go_mod_file": "android/source-distribution/module-metadata/google.golang.org_protobuf@v1.36.12.mod",
+      "version_info_file": "android/source-distribution/module-metadata/google.golang.org_protobuf@v1.36.12.info",
+      "android_runtime_dependency": true,
+      "file_count": 649,
+      "archive_roots": [
+        "google.golang.org"
+      ],
+      "licenses": [
+        {
+          "path": "google.golang.org/protobuf@v1.36.12/LICENSE",
+          "sha256": "4835612df0098ca95f8e7d9e3bffcb02358d435dbb38057c844c99d7f725eb20"
+        }
+      ],
+      "go_mod_sha256": "a75c105a852fbd8da8d8cfac09c2eab9a206cfd27ed37c973737e23f632ca96e",
+      "version_info_sha256": "adcdfa99465b9d87edd7d05d540d6e0ce94a04824fe283552410f2c50188f51d",
+      "contents_inventory": "android/source-distribution/inventories/google.golang.org_protobuf@v1.36.12.zip.contents.sha256",
+      "contents_inventory_sha256": "a4938a0c33b279712b52ba028a11407792d0bb05c14a9567286ae3e68fdfc317"
+    },
+    {
       "name": "gvisor.dev/gvisor",
       "version": "v0.0.0-20250503011706-39ed1f5ac29c",
       "path": "android/source-distribution/archives/gvisor.dev_gvisor@v0.0.0-20250503011706-39ed1f5ac29c.zip",
@@ -412,6 +1081,64 @@
       "version_info_sha256": "136e734e4a3f96039282e054f13e5cb9b1a9fc1d0521862c7c2c586a49f0d5c6",
       "contents_inventory": "android/source-distribution/inventories/gvisor.dev_gvisor@v0.0.0-20250503011706-39ed1f5ac29c.zip.contents.sha256",
       "contents_inventory_sha256": "9bfafb38cf98d93cb5b20050ed06f6ed58083015bc659853e202e75320c88732"
+    },
+    {
+      "name": "layeh.com/gopher-luar",
+      "version": "v1.0.11",
+      "path": "android/source-distribution/archives/layeh.com_gopher-luar@v1.0.11.zip",
+      "sha256": "f782e0d530ab4f5eaed187c5531528b1ca2eee81618e18673d968c4bb8330cb2",
+      "origin": "https://proxy.golang.org/layeh.com/gopher-luar/@v/v1.0.11.zip",
+      "go_sum": "h1:8zJudpKI6HWkoh9eyyNFaTM79PY6CAPcIr6X/KTiliw=",
+      "go_mod_sum": "h1:TPnIVCZ2RJBndm7ohXyaqfhzjlZ+OA2SZR/YwL8tECk=",
+      "repository": "https://github.com/layeh/gopher-luar",
+      "commit": "2aa5885def8a7168875e5d2e469e4116584707c0",
+      "license": "MPL-2.0",
+      "go_mod_file": "android/source-distribution/module-metadata/layeh.com_gopher-luar@v1.0.11.mod",
+      "version_info_file": "android/source-distribution/module-metadata/layeh.com_gopher-luar@v1.0.11.info",
+      "android_runtime_dependency": true,
+      "file_count": 36,
+      "archive_roots": [
+        "layeh.com"
+      ],
+      "licenses": [
+        {
+          "path": "layeh.com/gopher-luar@v1.0.11/LICENSE",
+          "sha256": "fab3dd6bdab226f1c08630b1dd917e11fcb4ec5e1e020e2c16f83a0a13863e85"
+        }
+      ],
+      "go_mod_sha256": "c21d94fe76f52cecc4895673baaf3d79464cc565d438d91382342b35b361d8bc",
+      "version_info_sha256": "76ac224c872f32dddd4126c2002eda3bd6c6d566e046a90a81c228f7911fd25a",
+      "contents_inventory": "android/source-distribution/inventories/layeh.com_gopher-luar@v1.0.11.zip.contents.sha256",
+      "contents_inventory_sha256": "f3326e769288e875a4a21f5ecb234569333bf4f63a0803dc22be97fca4e2962c"
+    },
+    {
+      "name": "lukechampine.com/blake3",
+      "version": "v1.4.1",
+      "path": "android/source-distribution/archives/lukechampine.com_blake3@v1.4.1.zip",
+      "sha256": "b3a3338a6e830b79fb2ff1d263f07f3fe0adcfbafd04b65e5fe14415613e2e4d",
+      "origin": "https://proxy.golang.org/lukechampine.com/blake3/@v/v1.4.1.zip",
+      "go_sum": "h1:I3Smz7gso8w4/TunLKec6K2fn+kyKtDxr/xcQEN84Wg=",
+      "go_mod_sum": "h1:QFosUxmjB8mnrWFSNwKmvxHpfY72bmD2tQ0kBMM3kwo=",
+      "repository": "https://github.com/lukechampine/blake3",
+      "commit": "dd9ffb94dc48974796a2c1aa2082d0c8cc284098",
+      "license": "MIT",
+      "go_mod_file": "android/source-distribution/module-metadata/lukechampine.com_blake3@v1.4.1.mod",
+      "version_info_file": "android/source-distribution/module-metadata/lukechampine.com_blake3@v1.4.1.info",
+      "android_runtime_dependency": true,
+      "file_count": 19,
+      "archive_roots": [
+        "lukechampine.com"
+      ],
+      "licenses": [
+        {
+          "path": "lukechampine.com/blake3@v1.4.1/LICENSE",
+          "sha256": "7a576402565d51f9c0c7ee5a639aa91d49ed1a54c21a8d0b56f0d25e72d8b2f1"
+        }
+      ],
+      "go_mod_sha256": "7b41d59c762222bd8c5f250c8507175ce8c0eafc7082bfbcaf568c8d1b604bd3",
+      "version_info_sha256": "a8f74b389931d326cec0fb3cab9f78459b85266c183a24b2dd2ac51a8a163894",
+      "contents_inventory": "android/source-distribution/inventories/lukechampine.com_blake3@v1.4.1.zip.contents.sha256",
+      "contents_inventory_sha256": "2374a6cfb82ca3cc38fd3ba72ca79ce8ad9f9fe9322ad0f1affc5c40437ce168"
     },
     {
       "name": "lz4",
@@ -461,8 +1188,65 @@
       "contents_inventory_sha256": "265867ceb881a113085b740c741abeedc04bb6d5f5fef570686619de86918a91"
     }
   ],
+  "go_mod_only": [
+    {
+      "name": "github.com/chzyer/logex",
+      "version": "v1.1.10",
+      "go_mod_sum": "h1:+Ywpsq7O8HXn0nuIou7OrIPyXbp3wmkHB+jjWRnGsAI=",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_chzyer_logex@v1.1.10.mod",
+      "go_mod_sha256": "f7d3104eac4c5674dc4847cf5b1193c2e03bd24fe521243a34d72c709ad83a3a",
+      "origin": "https://proxy.golang.org/github.com/chzyer/logex/@v/v1.1.10.mod"
+    },
+    {
+      "name": "github.com/chzyer/readline",
+      "version": "v0.0.0-20180603132655-2972be24d48e",
+      "go_mod_sum": "h1:nSuG5e5PlCu98SY8svDHJxuZscDgtXS6KTTbou5AhLI=",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_chzyer_readline@v0.0.0-20180603132655-2972be24d48e.mod",
+      "go_mod_sha256": "900b797c531f2df182e431a895ecd3109aacfedfdddab23a48f7c0a9d5a75659",
+      "origin": "https://proxy.golang.org/github.com/chzyer/readline/@v/v0.0.0-20180603132655-2972be24d48e.mod"
+    },
+    {
+      "name": "github.com/chzyer/test",
+      "version": "v0.0.0-20180213035817-a1ea475d72b1",
+      "go_mod_sum": "h1:Q3SI9o4m/ZMnBNeIyt5eFwwo7qiLfzFZmjNmxjkiQlU=",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_chzyer_test@v0.0.0-20180213035817-a1ea475d72b1.mod",
+      "go_mod_sha256": "d075c4e4b6624ea6f8031883c8d66ff430abc2ffe1fb4e89c3b9115699f29c3b",
+      "origin": "https://proxy.golang.org/github.com/chzyer/test/@v/v0.0.0-20180213035817-a1ea475d72b1.mod"
+    },
+    {
+      "name": "github.com/yuin/gopher-lua",
+      "version": "v0.0.0-20190206043414-8bfc7677f583",
+      "go_mod_sum": "h1:gqRgreBUhTSL0GeU64rtZ3Uq3wtjOa/TB2YfrtkCbVQ=",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_yuin_gopher-lua@v0.0.0-20190206043414-8bfc7677f583.mod",
+      "go_mod_sha256": "cdf84fecd5a9bcc57fd41c220a86544c453a071f0863d6fc14c6546605e5ac51",
+      "origin": "https://proxy.golang.org/github.com/yuin/gopher-lua/@v/v0.0.0-20190206043414-8bfc7677f583.mod"
+    },
+    {
+      "name": "golang.org/x/sys",
+      "version": "v0.0.0-20190204203706-41f3e6584952",
+      "go_mod_sum": "h1:STP8DvDyc/dI5b8T5hshtkjS+E42TnysNCUPdjciGhY=",
+      "go_mod_file": "android/source-distribution/module-metadata/golang.org_x_sys@v0.0.0-20190204203706-41f3e6584952.mod",
+      "go_mod_sha256": "8969115e4a39108848324e79a1bd8a8445230e6e3aaccbe9f8057fb50fffc8c1",
+      "origin": "https://proxy.golang.org/golang.org/x/sys/@v/v0.0.0-20190204203706-41f3e6584952.mod"
+    }
+  ],
+  "modified_files": [
+    {
+      "module": "github.com/xtls/xray-core",
+      "version": "v1.260327.1-0.20261109052709-676eaf66f8f0",
+      "file": "app/proxyman/inbound/worker.go",
+      "path": "android/source-distribution/modified/github.com/xtls/xray-core@v1.260327.1-0.20261109052709-676eaf66f8f0/app/proxyman/inbound/worker.go",
+      "license": "MPL-2.0",
+      "original_sha256": "670e88f15842e56b9b6cfd681618d2c737c34c4f9debf850935fb52fb6e196e6",
+      "sha256": "111c19dfda5e299a091f0c66380a5d84a250c2cee1849a5636ae1795f016ca44",
+      "patch": "android/third_party/wireguard-android/tunnel/tools/libwg-go/xray-udp-queue.patch",
+      "patch_sha256": "a28c858c5fb4afdb6d9976d6f3f61625bae0f67629154941e25041dcc2017abf",
+      "patch_manifest": "android/third_party/wireguard-android/tunnel/tools/libwg-go/xray-udp-queue.json",
+      "patch_manifest_sha256": "3e3f17d99b43622e9fe5f4d2faf9756c46fbcd64f9c26cf4aac0299b1f6c16f2"
+    }
+  ],
   "missing_sources": [],
-  "scope": "Complete upstream source archives for native runtime dependencies missing from vendored trees. SDK archive contains source and public test fixtures, without compiler binaries. Public Go modules not used by Android runtime are retained to accompany the complete WireGuard module.",
+  "scope": "Complete upstream source archives for native runtime dependencies missing from vendored trees. SDK archive contains source and public test fixtures, without compiler binaries. Every module with a zip hash in libwg-go/go.sum is shipped; go.mod files of the pruned module graph are shipped alone. Public Go modules not used by the Android runtime are retained to accompany the complete WireGuard module. Files modified by a reviewed patch are published next to it.",
   "existing_sources": [
     "android/app/src/main/cpp/third_party/openvpn3-core",
     "android/app/src/main/cpp/third_party/openssl/source",

@@ -100,12 +100,13 @@ extension VpnLocationChange on VpnAppController {
         selectedLocation?.id;
     if (!reconnect && isConnected && activeLocation == target.id) return;
     // Renew a guest token about to expire while the current tunnel still
-    // runs: a refused renewal leaves that tunnel untouched, with a notice.
+    // runs: a refused renewal leaves that tunnel untouched, with a notice
+    // that names the phone's network when it is the cause.
     if (_guestSessionNearExpiry) {
       if (await _renewGuestSession() != _GuestRecovery.admitted) {
-        notice = const AppNotice(
+        notice = AppNotice(
           titleKey: 'billing.title',
-          messageKey: 'guest.serviceUnavailable',
+          messageKey: _guestNetworkMessageKey ?? 'guest.serviceUnavailable',
         );
         notifyListeners();
         return;
@@ -148,17 +149,15 @@ extension VpnLocationChange on VpnAppController {
       }
       change.check();
       _resetMigration();
-      if (selectedProtocol != protocol) {
-        await _selectProtocol(protocol);
-        change.check();
-      }
+      // The change keeps the engine of the tunnel it replaces, for this
+      // attempt only: a tunnel of another engine (OpenVPN started by the
+      // tile under Automatic, for example) never rewrites the saved choice.
       await _selectLocation(target);
       change.check();
       if (isIdentityBusy ||
           isConnecting ||
           _disconnectsInFlight > 0 ||
           selectedLocation?.id != target.id ||
-          selectedProtocol != protocol ||
           tunnelState.phase != VpnRuntimePhase.idle) {
         return;
       }
@@ -167,8 +166,12 @@ extension VpnLocationChange on VpnAppController {
       // Existing connect owns device creation/migration from this point onward;
       // its identity and network-attempt guards validate those expected changes.
       change.connecting = true;
-      if (await _connect(locationChange: change)) {
-        await _connect(locationChange: change, afterGuestRenewal: true);
+      if (await _connect(locationChange: change, engineOverride: protocol)) {
+        await _connect(
+          locationChange: change,
+          engineOverride: protocol,
+          afterGuestRenewal: true,
+        );
       }
       change.check();
       if (notice == null && preferenceNotice != null) notice = preferenceNotice;

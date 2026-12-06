@@ -1,0 +1,562 @@
+/* SPDX-License-Identifier: Apache-2.0
+ *
+ * The one Xray-core instance of the process. libwg-go's JNI glue
+ * (xray-android.go) exposes it to com.fuzevpn.android.stealth.XrayNative.
+ *
+ * - One instance per process: its local UDP entry (127.0.0.1, port chosen
+ *   here) is never released while the tunnel lives. A change of candidate
+ *   replaces the outbound only.
+ * - Only the datagrams of 127.0.0.1:<wireguard_port> are carried; at most one
+ *   outbound session is active.
+ * - Closed by default: the dialer controller refuses every socket without an
+ *   active instance, or towards another address than the current candidate's,
+ *   and every other socket must be protected (VpnService.protect) or fails.
+ * - Stopping cancels the instance's context first, so that no session dials
+ *   again after Close.
+ * - Every connection the dialer opens is tracked: stopping or switching
+ *   closes those of the previous candidate, including the ones a transport
+ *   keeps in a pool beyond its sessions (XHTTP's HTTP/2 connections).
+ * - The datagrams handed to the WireGuard source are counted from the last
+ *   Start or Switch (DownlinkPackets), each before it is written: a handshake
+ *   WireGuard sees while the count is 0 did not come through the current
+ *   candidate (a reply to a direct initiation, for instance).
+ * - Nothing of Xray's text reaches the system log: it contains addresses.
+ */
+
+package stealth
+
+import (
+	"context"
+	"errors"
+	"math"
+	"net"
+	"net/netip"
+	"sync"
+	"sync/atomic"
+	"syscall"
+	"time"
+
+	"github.com/xtls/xray-core/common"
+	"github.com/xtls/xray-core/common/buf"
+	xlog "github.com/xtls/xray-core/common/log"
+	xnet "github.com/xtls/xray-core/common/net"
+	"github.com/xtls/xray-core/common/session"
+	"github.com/xtls/xray-core/core"
+	"github.com/xtls/xray-core/features/outbound"
+	"github.com/xtls/xray-core/transport"
+	"github.com/xtls/xray-core/transport/internet"
+
+	// The features the configuration names, and nothing else (no main/distro/all).
+	_ "github.com/xtls/xray-core/app/dispatcher"
+	_ "github.com/xtls/xray-core/app/proxyman/inbound"
+	_ "github.com/xtls/xray-core/app/proxyman/outbound"
+	_ "github.com/xtls/xray-core/proxy/dokodemo"
+	_ "github.com/xtls/xray-core/proxy/vless/outbound"
+	_ "github.com/xtls/xray-core/transport/internet/reality"
+	_ "github.com/xtls/xray-core/transport/internet/splithttp"
+	_ "github.com/xtls/xray-core/transport/internet/tcp"
+)
+
+// Codes of XrayNative (furtif contract §1.2).
+const (
+	CodeConfigInvalid      = -1
+	CodePortUnavailable    = -2
+	CodeStartFailed        = -3
+	CodeProtectUnavailable = -4
+	CodeInstanceExists     = -5
+	CodeUnknownHandle      = -6
+)
+
+// Fixed codes written to the system log, never Xray's text.
+const (
+	LogXrayError       = "xray_error"
+	LogXrayWarning     = "xray_warning"
+	LogSourceRefused   = "xray_source_refused"
+	LogDialRefused     = "xray_dial_refused"
+	LogProtectFailed   = "xray_protect_failed"
+	LogStopTimeout     = "xray_stop_timeout"
+	LogControllerError = "xray_controller_unavailable"
+)
+
+const (
+	stopTimeout   = 2 * time.Second
+	portAttempts  = 3
+	logRateWindow = time.Second
+)
+
+// Protect takes a socket out of the VPN (VpnService.protect): true once done.
+// Replaced by the JNI glue; nothing is protected until then.
+var Protect = func(fd uintptr) bool { return false }
+
+// Report writes one fixed code to the system log. Replaced by the JNI glue.
+var Report = func(code string) {}
+
+// pickPort chooses the local UDP port of the entry; replaced by tests.
+var pickPort = func() (uint16, error) {
+	conn, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
+	if err != nil {
+		return 0, err
+	}
+	defer conn.Close()
+	return uint16(conn.LocalAddr().(*net.UDPAddr).Port), nil
+}
+
+type instance struct {
+	handle        int32
+	cancel        context.CancelFunc
+	xray          *core.Instance
+	outbounds     outbound.Manager
+	localPort     uint16
+	wireGuardPort uint16
+	guard         *guard
+}
+
+var (
+	lock       sync.Mutex
+	current    *instance
+	nextHandle int32
+	// The only address any Xray socket may reach; nil without an instance.
+	allowed        atomic.Pointer[netip.AddrPort]
+	controllerOnce sync.Once
+	controllerErr  error
+)
+
+func init() {
+	// Without a handler of ours, Xray logs everything to stdout at Debug,
+	// addresses included. This holds for the whole process.
+	xlog.RegisterHandler(quietLog{})
+}
+
+type quietLog struct{}
+
+var lastLog atomic.Int64
+
+func (quietLog) Handle(message xlog.Message) {
+	general, ok := message.(*xlog.GeneralMessage)
+	if !ok || general.Severity > xlog.Severity_Warning {
+		return // access messages and anything below Warning
+	}
+	now := time.Now().UnixNano()
+	last := lastLog.Load()
+	if now-last < int64(logRateWindow) || !lastLog.CompareAndSwap(last, now) {
+		return
+	}
+	if general.Severity == xlog.Severity_Error {
+		Report(LogXrayError)
+	} else {
+		Report(LogXrayWarning)
+	}
+}
+
+// Severity makes Xray skip formatting below Warning.
+func (quietLog) Severity() xlog.Severity { return xlog.Severity_Warning }
+
+// control is the process-wide dialer controller of Xray.
+func control(network, address string, conn syscall.RawConn) error {
+	target := allowed.Load()
+	destination, err := netip.ParseAddrPort(address)
+	if target == nil || err != nil ||
+		netip.AddrPortFrom(destination.Addr().Unmap(), destination.Port()) != *target {
+		Report(LogDialRefused)
+		return errors.New("stealth: socket refused")
+	}
+	protected := false
+	if err := conn.Control(func(fd uintptr) { protected = Protect(fd) }); err != nil || !protected {
+		Report(LogProtectFailed)
+		return errors.New("stealth: socket not protected")
+	}
+	return nil
+}
+
+func registerController() error {
+	controllerOnce.Do(func() {
+		controllerErr = internet.RegisterDialerController(control)
+		if controllerErr != nil {
+			Report(LogControllerError)
+			return
+		}
+		// Registered after the controller: Xray accepts a controller only while
+		// its default dialer is in place, and the tracking dialer still dials
+		// through it, controllers included.
+		internet.UseAlternativeSystemDialer(&trackingDialer{})
+	})
+	return controllerErr
+}
+
+// connections are the sockets the dialer opened for the current candidate.
+// Sessions are cancelled by their context, but a transport may keep a
+// connection beyond them: XHTTP pools its HTTP/2 connections in a table global
+// to the process, idle for up to 300 s with keepalive pings. Each change of
+// candidate (switch, stop) starts a new generation and closes the connections
+// of the previous one.
+var connections struct {
+	lock       sync.Mutex
+	generation uint64
+	open       map[net.Conn]struct{}
+}
+
+// newConnectionGeneration starts a new generation and returns the connections
+// of the previous one, for the caller to close once their sessions are
+// cancelled (a session whose connection breaks first may dial again). A
+// connection still being dialled for the previous generation is closed when its
+// dial returns.
+func newConnectionGeneration() map[net.Conn]struct{} {
+	connections.lock.Lock()
+	defer connections.lock.Unlock()
+	connections.generation++
+	previous := connections.open
+	connections.open = nil
+	return previous
+}
+
+func closeAll(previous map[net.Conn]struct{}) {
+	for conn := range previous {
+		conn.Close()
+	}
+}
+
+func connectionGeneration() uint64 {
+	connections.lock.Lock()
+	defer connections.lock.Unlock()
+	return connections.generation
+}
+
+// isClosed tells whether conn was closed already (by its transport).
+func isClosed(conn net.Conn) bool {
+	raw, ok := conn.(syscall.Conn)
+	if !ok {
+		return false
+	}
+	control, err := raw.SyscallConn()
+	return err != nil || control.Control(func(uintptr) {}) != nil
+}
+
+// track keeps conn until the next change of candidate, or closes it if that
+// change already happened while it was being dialled.
+func track(generation uint64, conn net.Conn) bool {
+	connections.lock.Lock()
+	defer connections.lock.Unlock()
+	if generation != connections.generation {
+		conn.Close()
+		return false
+	}
+	if connections.open == nil {
+		connections.open = make(map[net.Conn]struct{})
+	}
+	// Connections their transport closed leave the table here: it holds only
+	// live connections of the current candidate.
+	for open := range connections.open {
+		if isClosed(open) {
+			delete(connections.open, open)
+		}
+	}
+	connections.open[conn] = struct{}{}
+	return true
+}
+
+// trackingDialer is Xray's default system dialer whose connections are
+// tracked. They are returned unwrapped: transports type-assert them.
+type trackingDialer struct {
+	internet.DefaultSystemDialer
+}
+
+func (d *trackingDialer) Dial(ctx context.Context, source xnet.Address, destination xnet.Destination,
+	options *internet.SocketConfig) (net.Conn, error) {
+	generation := connectionGeneration()
+	conn, err := d.DefaultSystemDialer.Dial(ctx, source, destination, options)
+	if err != nil {
+		return nil, err
+	}
+	if !track(generation, conn) {
+		return nil, errors.New("stealth: candidate changed while dialling")
+	}
+	return conn, nil
+}
+
+// guard is the outbound handler as the manager sees it: it carries the
+// sessions of the WireGuard source only, at most one at a time, and its Close
+// cancels them, so that a switch leaves nothing towards the old candidate.
+// Each guard counts the datagrams its sessions hand to the WireGuard source:
+// a new guard at Start and at Switch is a count that starts from 0, and a late
+// datagram of the previous candidate never adds to the current count.
+type guard struct {
+	outbound.Handler
+	source   xnet.Destination
+	downlink atomic.Int64
+
+	lock    sync.Mutex
+	closed  bool
+	session uint64
+	cancel  context.CancelFunc
+}
+
+// downlinkWriter is the writer of a session towards the WireGuard source
+// (dokodemo writes each buffer as one datagram, synchronously): every datagram
+// is counted before it is written, so that WireGuard cannot see a reply that
+// DownlinkPackets does not count yet.
+type downlinkWriter struct {
+	buf.Writer
+	packets *atomic.Int64
+}
+
+func (w *downlinkWriter) WriteMultiBuffer(mb buf.MultiBuffer) error {
+	for _, b := range mb {
+		if b != nil && !b.IsEmpty() {
+			w.packets.Add(1)
+		}
+	}
+	return w.Writer.WriteMultiBuffer(mb)
+}
+
+// Close and Interrupt reach the inbound's writer, as without the counter.
+func (w *downlinkWriter) Close() error { return common.Close(w.Writer) }
+
+func (w *downlinkWriter) Interrupt() { common.Interrupt(w.Writer) }
+
+func newGuard(handler outbound.Handler, wireGuardPort uint16) *guard {
+	return &guard{Handler: handler, source: xnet.UDPDestination(xnet.LocalHostIP, xnet.Port(wireGuardPort))}
+}
+
+func drop(link *transport.Link) {
+	common.Interrupt(link.Writer)
+	common.Interrupt(link.Reader)
+}
+
+func (g *guard) Dispatch(ctx context.Context, link *transport.Link) {
+	inbound := session.InboundFromContext(ctx)
+	if inbound == nil || inbound.Source.Network != g.source.Network || inbound.Source.Port != g.source.Port ||
+		inbound.Source.Address == nil || !inbound.Source.Address.Family().IsIP() ||
+		!inbound.Source.Address.IP().Equal(g.source.Address.IP()) {
+		Report(LogSourceRefused)
+		drop(link)
+		return
+	}
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel()
+	g.lock.Lock()
+	if g.closed {
+		g.lock.Unlock()
+		drop(link)
+		return
+	}
+	if g.cancel != nil {
+		g.cancel() // a newer session replaces the older one
+	}
+	g.session++
+	session := g.session
+	g.cancel = cancel
+	g.lock.Unlock()
+	defer func() {
+		g.lock.Lock()
+		if g.session == session {
+			g.cancel = nil
+		}
+		g.lock.Unlock()
+	}()
+	g.Handler.Dispatch(ctx, &transport.Link{Reader: link.Reader, Writer: &downlinkWriter{Writer: link.Writer, packets: &g.downlink}})
+}
+
+func (g *guard) Close() error {
+	g.lock.Lock()
+	g.closed = true
+	if g.cancel != nil {
+		g.cancel()
+		g.cancel = nil
+	}
+	g.lock.Unlock()
+	return g.Handler.Close()
+}
+
+func isAddressInUse(err error) bool {
+	var errno syscall.Errno
+	// 10048 is WSAEADDRINUSE, for tests on a Windows host.
+	return errors.As(err, &errno) && (errno == syscall.EADDRINUSE || errno == 10048)
+}
+
+func newInstance(config *StartConfig, localPort uint16) (*instance, error) {
+	ctx, cancel := context.WithCancel(context.Background())
+	xray, err := core.NewWithContext(ctx, InstanceConfig(config, localPort))
+	if err != nil {
+		cancel()
+		return nil, err
+	}
+	created := &instance{cancel: cancel, xray: xray, localPort: localPort, wireGuardPort: config.WireGuardPort}
+	created.outbounds, _ = xray.GetFeature(outbound.ManagerType()).(outbound.Manager)
+	handler := (outbound.Handler)(nil)
+	if created.outbounds != nil {
+		handler = created.outbounds.GetHandler(outboundTag)
+	}
+	if handler == nil {
+		created.shutdown()
+		return nil, errors.New("stealth: no outbound")
+	}
+	created.guard = newGuard(handler, config.WireGuardPort)
+	created.outbounds.RemoveHandler(ctx, outboundTag)
+	if err := created.outbounds.AddHandler(ctx, created.guard); err != nil {
+		created.shutdown()
+		return nil, err
+	}
+	if err := xray.Start(); err != nil {
+		created.shutdown()
+		return nil, err
+	}
+	return created, nil
+}
+
+// shutdown cancels every session, then closes the instance within stopTimeout.
+func (i *instance) shutdown() {
+	i.cancel()
+	done := make(chan struct{})
+	go func() {
+		i.xray.Close()
+		close(done)
+	}()
+	select {
+	case <-done:
+	case <-time.After(stopTimeout):
+		Report(LogStopTimeout)
+	}
+}
+
+// Start starts the process's only instance from the JSON of xrayStart.
+func Start(data []byte) int32 {
+	config, err := DecodeStart(data)
+	if err != nil {
+		return CodeConfigInvalid
+	}
+	lock.Lock()
+	defer lock.Unlock()
+	if current != nil {
+		return CodeInstanceExists
+	}
+	if registerController() != nil {
+		return CodeStartFailed
+	}
+	target := config.Server.AddrPort()
+	allowed.Store(&target)
+	closeAll(newConnectionGeneration())
+	for attempt := 0; attempt < portAttempts; attempt++ {
+		port, err := pickPort()
+		// WireGuard binds its ListenPort after this entry: the kernel may have
+		// given the entry that port, chosen free and released by the caller.
+		if err != nil || port == 0 || port == config.WireGuardPort {
+			continue
+		}
+		created, err := newInstance(config, port)
+		if err != nil {
+			if isAddressInUse(err) {
+				continue
+			}
+			allowed.Store(nil)
+			return CodeStartFailed
+		}
+		created.handle = nextHandle
+		if nextHandle == math.MaxInt32 {
+			nextHandle = 0
+		} else {
+			nextHandle++
+		}
+		current = created
+		return created.handle
+	}
+	allowed.Store(nil)
+	return CodePortUnavailable
+}
+
+// LocalPort is the UDP port of the instance's entry on 127.0.0.1.
+func LocalPort(handle int32) int32 {
+	lock.Lock()
+	defer lock.Unlock()
+	if current == nil || current.handle != handle {
+		return CodeUnknownHandle
+	}
+	return int32(current.localPort)
+}
+
+// DownlinkPackets is the number of datagrams the instance handed to the
+// WireGuard source since its Start or its last Switch: 0 until the current
+// candidate answers.
+func DownlinkPackets(handle int32) int64 {
+	lock.Lock()
+	defer lock.Unlock()
+	if current == nil || current.handle != handle {
+		return CodeUnknownHandle
+	}
+	if current.guard == nil {
+		return 0 // a failed switch: no candidate carries anything
+	}
+	return current.guard.downlink.Load()
+}
+
+// Switch replaces the outbound with another candidate, in the same instance.
+func Switch(handle int32, data []byte) int32 {
+	server, err := DecodeServer(data)
+	if err != nil {
+		return CodeConfigInvalid
+	}
+	lock.Lock()
+	defer lock.Unlock()
+	if current == nil || current.handle != handle {
+		return CodeUnknownHandle
+	}
+	created, err := core.CreateObject(current.xray, OutboundConfig(server))
+	handler, ok := created.(outbound.Handler)
+	if err != nil || !ok {
+		return CodeStartFailed
+	}
+	replacement := newGuard(handler, current.wireGuardPort)
+	previous := current.guard
+	target := server.AddrPort()
+	// From here on, the previous candidate cannot be dialled again, and its
+	// connections, pooled ones included, are closed once its sessions are.
+	allowed.Store(&target)
+	previousConnections := newConnectionGeneration()
+	ctx := context.Background()
+	current.outbounds.RemoveHandler(ctx, outboundTag)
+	err = current.outbounds.AddHandler(ctx, replacement)
+	if previous != nil {
+		previous.Close()
+	}
+	closeAll(previousConnections)
+	if err != nil {
+		allowed.Store(nil)
+		replacement.Close()
+		current.guard = nil
+		return CodeStartFailed
+	}
+	current.guard = replacement
+	return 0
+}
+
+// Stop stops the instance of handle; anything else is ignored.
+func Stop(handle int32) {
+	lock.Lock()
+	defer lock.Unlock()
+	if current != nil && current.handle == handle {
+		stopCurrent()
+	}
+}
+
+// StopAll stops any instance of the process.
+func StopAll() {
+	lock.Lock()
+	defer lock.Unlock()
+	if current != nil {
+		stopCurrent()
+	}
+}
+
+func stopCurrent() {
+	stopping := current
+	current = nil
+	allowed.Store(nil)
+	previousConnections := newConnectionGeneration()
+	stopping.cancel() // sessions first, then their connections
+	closeAll(previousConnections)
+	stopping.shutdown()
+}
+
+// Version is the version of the linked Xray-core, for the API's engine_version.
+func Version() string {
+	return core.Version()
+}

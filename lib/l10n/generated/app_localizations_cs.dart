@@ -290,6 +290,28 @@ class AppLocalizationsCs extends AppLocalizations {
   String get connection_protocol => 'Protokol';
 
   @override
+  String get connection_protocolAutomatic => 'Automaticky';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Používá WireGuard a zkusí Stealth, pokud je WireGuard blokován.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Používá WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Rychlý a bezpečný: nejlepší volba na každý den.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Osvědčený a široce kompatibilní, pomalejší než WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Pro sítě a země, které blokují VPN: připojení vypadá jako běžný webový provoz. Pomalejší: mějte ho jako zálohu.';
+
+  @override
   String get connection_connect => 'Připojit';
 
   @override
@@ -588,6 +610,9 @@ class AppLocalizationsCs extends AppLocalizations {
   String get action_renew => 'Obnovit';
 
   @override
+  String get action_update => 'Aktualizovat';
+
+  @override
   String get action_signOut => 'Odhlásit se';
 
   @override
@@ -733,6 +758,8 @@ class AppLocalizationsCs extends AppLocalizations {
           'Během změny lokality se zařízení změnilo',
       'tunnel_stop_failed': 'Změna lokality není k dispozici',
       'device_clock_ahead': 'Hodiny zařízení se předbíhají',
+      'stealth_preference_unavailable': 'Stealth není dostupný',
+      'stealth_update_required': 'Pro Stealth je nutná aktualizace',
       'other': 'Operace se nezdařila',
     });
     return '$_temp0';
@@ -785,6 +812,10 @@ class AppLocalizationsCs extends AppLocalizations {
           'Předchozí tunel musí být před novým připojením zcela zastaven.',
       'device_clock_ahead':
           'Zdá se, že hodiny tohoto zařízení se předbíhají. Zapněte automatické datum a čas, abyste zůstali přihlášeni.',
+      'stealth_preference_unavailable':
+          'Stealth teď nelze použít. FuzeVPN se připojí v režimu Automaticky.',
+      'stealth_update_required':
+          'Stealth vyžaduje novější verzi FuzeVPN. Aktualizujte aplikaci z Google Play.',
       'other':
           'Operaci se nepodařilo dokončit. Zkuste to znovu nebo odešlete diagnostický kód podpoře.',
     });
@@ -832,6 +863,10 @@ class AppLocalizationsCs extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 není k dispozici',
       'invalid_ip_families': 'Konfigurace sítě odmítnuta',
       'openvpn_renewal_expired': 'Platnost certifikátu OpenVPN vypršela',
+      'network_offline': 'Žádné připojení k internetu',
+      'network_captive_portal': 'Vyžadováno přihlášení do sítě',
+      'network_unvalidated': 'Síť bez internetu',
+      'api_unreachable': 'FuzeVPN neodpovídá',
       'other': 'Služba není k dispozici',
     });
     return '$_temp0';
@@ -898,10 +933,22 @@ class AppLocalizationsCs extends AppLocalizations {
           'Konfigurace tunelu je neúplná nebo neodpovídá autorizovaným adresám. Zkuste to znovu z aplikace.',
       'openvpn_renewal_expired':
           'Platnost certifikátu OpenVPN vypršela. Spusťte nové připojení v aplikaci a certifikát se obnoví.',
+      'network_offline':
+          'Zkontrolujte Wi-Fi nebo mobilní data a zkuste to znovu.',
+      'network_captive_portal':
+          'Tato síť vyžaduje přihlášení na své webové stránce. Přihlaste se a zkuste to znovu.',
+      'network_unvalidated':
+          'Zdá se, že tato síť neposkytuje přístup k internetu. Zkuste jinou síť.',
+      'api_unreachable':
+          'FuzeVPN z této sítě neodpovídá. Zkuste to později nebo použijte jinou síť.',
       'other': 'Došlo k chybě serveru. Zkuste to později.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN z této sítě neodpovídá. Zvolte protokol Automaticky nebo Stealth a připojte se i tak.';
 
   @override
   String get notice_retryLater => 'Zkuste to znovu za chvíli.';
@@ -1055,6 +1102,10 @@ class AppLocalizationsCs extends AppLocalizations {
       'openvpn_recovery_failed': 'Obnovení OpenVPN se nezdařilo',
       'openvpn_renewal_required': 'Je nutné obnovit certifikát OpenVPN',
       'openvpn_renewal_rate_limited': 'Příliš mnoho pokusů',
+      'stealth_entries_unavailable': 'Stealth není připraven',
+      'stealth_engine_unavailable': 'Stealth není dostupný',
+      'stealth_handshake_timeout': 'Stealth neodpověděl',
+      'cached_profile_unavailable': 'Žádné uložené připojení',
       'other': 'Neklasifikovaná nativní chyba VPN',
     });
     return '$_temp0';
@@ -1257,6 +1308,14 @@ class AppLocalizationsCs extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore nemohl vytvořit ani podepsat CSR OpenVPN P-256.',
       'openvpn_renewal_rate_limited': 'Před dalším pokusem vyčkejte.',
+      'stealth_entries_unavailable':
+          'Toto zařízení nemá platné údaje pro Stealth. Jednou se připojte, když je FuzeVPN dostupný, nebo zvolte Automaticky.',
+      'stealth_engine_unavailable':
+          'Stealth nelze na tomto zařízení spustit. Zvolte Automaticky nebo WireGuard.',
+      'stealth_handshake_timeout':
+          'Tunel přes Stealth neodpověděl. Zkuste to později nebo zvolte jiné umístění.',
+      'cached_profile_unavailable':
+          'FuzeVPN je nedostupný a žádné uložené připojení neodpovídá tomuto umístění. Zkuste to později.',
       'other':
           'Selhala nezdokumentovaná nativní větev. Odešlete níže zobrazený diagnostický kód podpoře.',
     });
@@ -2076,6 +2135,14 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Služba je dočasně nedostupná. Zkuste to znovu za chvíli.';
+
+  @override
+  String get guest_networkOffline =>
+      'Žádné připojení k internetu. Zkontrolujte Wi-Fi nebo mobilní data a zkuste to znovu.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN z této sítě neodpovídá. Zkuste to později nebo použijte jinou síť.';
 
   @override
   String get guest_restoreError =>

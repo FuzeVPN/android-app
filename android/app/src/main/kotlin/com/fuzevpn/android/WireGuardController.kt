@@ -7,17 +7,30 @@ import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
 import com.wireguard.crypto.Key
 import com.wireguard.crypto.KeyPair
+import com.fuzevpn.android.stealth.JniStealthEngine
+import com.fuzevpn.android.stealth.StealthCandidate
+import com.fuzevpn.android.stealth.StealthEngine
 import java.io.ByteArrayInputStream
+import java.lang.reflect.InvocationTargetException
+import java.lang.reflect.Method
+import java.net.DatagramSocket
+import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.util.concurrent.CancellationException
 import java.util.concurrent.Executors
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.RejectedExecutionException
+import java.util.concurrent.ThreadLocalRandom
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
 
-/** Remote configuration passed by Flutter only for the duration of a connect. */
+/**
+ * Remote configuration passed by Flutter only for the duration of a connect. [endpoint] stays the
+ * node's real endpoint whatever the [transport]: only the configuration given to wireguard-go
+ * points at the stealth engine's local entry.
+ */
 internal data class WireGuardRequest(
     val accountId: String,
     val deviceId: String,
@@ -29,6 +42,7 @@ internal data class WireGuardRequest(
     val endpoint: String,
     val allowedIps: List<String>,
     val network: TunnelNetworkSpec = TunnelNetworkSpec.ipv4(address, allowedIps),
+    val transport: WireGuardTransport = WireGuardTransport.DIRECT,
 ) {
     init {
         require(TunnelNetworkSpec.numericAddress(address.substringBefore('/')).address.size == 4)
@@ -50,6 +64,9 @@ internal class WireGuardController(
     private val onUnexpectedTunnelDown: () -> Unit,
     backendFactory: (() -> Backend)? = null,
     private val timeouts: Timeouts = Timeouts(),
+    stealthEngineFactory: (() -> StealthEngine)? = null,
+    peerEndpointsFactory: ((Backend) -> PeerEndpoints)? = null,
+    private val listenPorts: ListenPorts = ListenPorts(),
 ) {
     /** Upper bound of each call on the engine worker; tests may shorten them. */
     internal data class Timeouts(
@@ -57,6 +74,19 @@ internal class WireGuardController(
         val stopMillis: Long = STOP_TIMEOUT_MS,
         val statisticsMillis: Long = STATISTICS_TIMEOUT_MS,
         val identityMillis: Long = IDENTITY_TIMEOUT_MS,
+        /** The handshake wait of a direct connection, and of Automatique without stealth entries. */
+        val handshakeMillis: Long = HANDSHAKE_TIMEOUT_MS,
+        /**
+         * Each window of a connection that may use the stealth engine: Automatique's direct try, then
+         * each candidate. wireguard-go sends an initiation every 5 s: a window sees at least two.
+         */
+        val stealthWindowMillis: Long = STEALTH_WINDOW_MS,
+        /** What such a connection allows beside its windows: the start, the engine's included, and the final stop. */
+        val stealthStartMillis: Long = STEALTH_START_MS,
+        /** The most such a connection may last, all its windows included. */
+        val stealthConnectLimitMillis: Long = STEALTH_CONNECT_LIMIT_MS,
+        /** A change of outbound of the connected tunnel's engine (its recovery). */
+        val stealthSwitchMillis: Long = STEALTH_SWITCH_TIMEOUT_MS,
     )
 
     private val appContext = context.applicationContext
@@ -64,11 +94,36 @@ internal class WireGuardController(
     // Keep idle/startup/OpenVPN paths independent of that native engine. The
     // first UP operation evaluates this thread-safe lazy value on our worker.
     private val backend: Backend by lazy { backendFactory?.invoke() ?: GoBackend(appContext) }
-    private val backendExecutor = Executors.newSingleThreadExecutor { runnable ->
-        Thread(runnable, "fuzevpn-wireguard").apply { isDaemon = true }
+    // The stealth engine's symbols live in libwg-go: it is used only once [backend] has loaded it.
+    private val stealthEngine: StealthEngine by lazy {
+        stealthEngineFactory?.invoke() ?: JniStealthEngine(BuildConfig.STEALTH_ENGINE_VERSION)
     }
+    private val peerEndpoints: PeerEndpoints by lazy {
+        peerEndpointsFactory?.invoke(backend) ?: GoBackendPeerEndpoints(backend)
+    }
+    private val backendExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "fuzevpn-wireguard").apply { isDaemon = true }.also { worker = it }
+    }
+    @Volatile private var worker: Thread? = null
     @Volatile
     private var activeTunnel: ManagedTunnel? = null
+
+    /**
+     * The stealth engine's instance and the tunnel it serves. Engine worker only: set as soon as a
+     * start returns its handle, so that no instance is ever left without a stop; cleared by that stop.
+     */
+    @Volatile
+    private var stealthSession: StealthSession? = null
+
+    /** Whether the last connect tried the stealth engine (its handshake timeout is then stealth's). */
+    @Volatile
+    private var stealthAttempted = false
+
+    init {
+        // A safety net: no instance of an earlier controller can outlive this one's start. Without
+        // the engine, or before GoBackend loaded it, this calls nothing that could load it.
+        postToWorker { stealthEngine.stopAll() }
+    }
 
     /**
      * What the first handshake of [activeTunnel] proved. Written on the engine worker only:
@@ -143,6 +198,11 @@ internal class WireGuardController(
      * Brings WireGuard up and returns only after a fresh handshake is observed.
      * A merely established Android TUN interface is never reported as connected.
      * [excludedApplications] are installed packages kept out of the tunnel (split tunneling).
+     *
+     * [stealth]: the entries the request's transport may use. STEALTH requires them; AUTO without
+     * them, and DIRECT, connect exactly as a direct connection. Through the stealth engine, the
+     * tunnel is never torn down between two tries: only its peer's endpoint and the engine's
+     * outbound change (furtif contract §2.4).
      */
     fun connect(
         request: WireGuardRequest,
@@ -150,7 +210,27 @@ internal class WireGuardController(
         isCurrent: () -> Boolean = { true },
         requireExistingIdentity: Boolean = false,
         timing: NativeConnectionTiming.TraceContext? = null,
-    ): Boolean = runBackend(timeouts.connectMillis, ownsTunnel = true) {
+        stealth: StealthPlan? = null,
+    ): Boolean {
+        val plan = stealth?.takeIf { request.transport != WireGuardTransport.DIRECT && it.candidates.isNotEmpty() }
+        if (request.transport == WireGuardTransport.STEALTH && plan == null) {
+            throw VpnNativeException(STEALTH_ENTRIES_UNAVAILABLE)
+        }
+        val attempt = plan?.let { StealthAttempt(it, request.transport == WireGuardTransport.AUTO, timeouts) }
+        return runBackend(attempt?.boundMillis ?: timeouts.connectMillis, ownsTunnel = true) {
+            connectOnWorker(request, excludedApplications, isCurrent, requireExistingIdentity, timing, attempt)
+        }
+    }
+
+    private fun connectOnWorker(
+        request: WireGuardRequest,
+        excludedApplications: List<String>,
+        isCurrent: () -> Boolean,
+        requireExistingIdentity: Boolean,
+        timing: NativeConnectionTiming.TraceContext?,
+        attempt: StealthAttempt?,
+    ): Boolean {
+        val entered = System.nanoTime()
         if (!isCurrent()) throw VpnNativeException("session_operation_cancelled")
         if (operationUncertain) throw VpnNativeException("wireguard_operation_pending")
         // Refuse before touching the active tunnel's proof.
@@ -158,16 +238,34 @@ internal class WireGuardController(
             throw VpnNativeException("tunnel_already_active")
         }
         provenConnection = null
+        stealthAttempted = false
         val privateKey = NativeConnectionTiming.span(timing, "wireguard_identity_config") {
             privateKeyFor(request.accountId, requireExistingIdentity)
         }
-        val configuration = NativeConnectionTiming.span(timing, "wireguard_identity_config") {
-            buildConfiguration(request, privateKey, excludedApplications)
+        // Xray accepts on its local entry the datagrams of 127.0.0.1:<ListenPort> only: fixed as
+        // soon as a stealth try is possible, the direct one of Automatique included.
+        val listenPort = attempt?.let { listenPorts.pick() }
+        val directConfiguration = NativeConnectionTiming.span(timing, "wireguard_identity_config") {
+            buildConfiguration(request, privateKey, excludedApplications, listenPort = listenPort)
         }
         val identityFingerprint = fingerprint(KeyPair(Key.fromBase64(privateKey)).publicKey.toBase64())
-        val tunnel = ManagedTunnel(TUNNEL_NAME) {
+        val tunnel = ManagedTunnel(TUNNEL_NAME, onDown = ::tunnelDown) {
             if (!stopping && isCurrent()) onUnexpectedTunnelDown()
         }
+        // STEALTH starts the engine before the tunnel; AUTO only when its direct window ends.
+        val configuration = if (attempt != null && !attempt.directFirst) {
+            stealthAttempted = true
+            val session = startStealth(tunnel, attempt, listenPort!!, request.endpoint, isCurrent)
+            val throughEngine = try {
+                buildConfiguration(request, privateKey, excludedApplications, listenPort = listenPort,
+                    endpoint = session.localEndpoint, keepalive = attempt.plan.entries.persistentKeepalive)
+            } catch (error: Exception) {
+                stopStealth(tunnel)
+                throw error
+            }
+            session.carriesTunnel = true
+            throughEngine
+        } else directConfiguration
         try {
             NativeConnectionTiming.span(timing, "wireguard_native_start") {
                 activateBackend(tunnel, configuration, isCurrent)
@@ -182,6 +280,9 @@ internal class WireGuardController(
                 backend.getState(tunnel) == Tunnel.State.DOWN
             } catch (_: Exception) {
                 false
+            } finally {
+                // Whether DOWN was confirmed or not: the engine carries nothing from here.
+                stopStealth(tunnel)
             }
             activeTunnel = if (stopped) null else tunnel
             operationUncertain = !stopped
@@ -194,10 +295,20 @@ internal class WireGuardController(
             safeStop(tunnel)
             throw VpnNativeException("wireguard_configuration_invalid", error)
         }
-        val activation = NativeConnectionTiming.span(timing, "wireguard_handshake_wait") {
-            waitForHandshake(tunnel, peerKey, isCurrent)
+        val activation = try {
+            NativeConnectionTiming.span(timing, "wireguard_handshake_wait") {
+                if (attempt == null) {
+                    waitForHandshake(tunnel, peerKey, isCurrent, timeouts.handshakeMillis)
+                } else {
+                    awaitStealthHandshake(tunnel, peerKey, request, attempt, listenPort!!, isCurrent,
+                        entered + TimeUnit.MILLISECONDS.toNanos(attempt.handshakeBudgetMillis))
+                }
+            }
+        } catch (error: Exception) {
+            safeStop(tunnel)
+            throw error
         }
-        if (activation == null) {
+        return if (activation == null) {
             safeStop(tunnel)
             false
         } else {
@@ -205,6 +316,206 @@ internal class WireGuardController(
             operationUncertain = false
             true
         }
+    }
+
+    /**
+     * AUTO: the direct window, then, without a handshake and with a physical network present, the
+     * stealth engine in the same tunnel (its peer's endpoint updated). STEALTH: the candidates in
+     * turn. Each candidate has its window; the next one replaces the engine's outbound only.
+     *
+     * wireguard-go accepts the reply to its last initiation from any source until the next one
+     * (REKEY_TIMEOUT), and a window ends up to one poll after its last reading: the statistics
+     * are read once more before each change of path, so that a handshake already there is
+     * credited to the path that obtained it, never to the next one.
+     *
+     * Once the peer points at the engine, a handshake proves the current candidate only if the
+     * engine delivered datagrams to WireGuard since its last start or switch (it counts each one
+     * before WireGuard can read it). Without any, in Automatique and before the first switch, the
+     * reply was the node's to the last direct initiation: the peer goes back to the node, the
+     * engine stops and the connection is direct. Anywhere else, the handshake proves nothing (a
+     * reply of the previous candidate, counted on its own outbound): the window goes on.
+     */
+    private fun awaitStealthHandshake(
+        tunnel: ManagedTunnel,
+        peerKey: Key,
+        request: WireGuardRequest,
+        attempt: StealthAttempt,
+        listenPort: Int,
+        isCurrent: () -> Boolean,
+        deadline: Long,
+    ): TunnelStatistics? {
+        fun window(): Long = minOf(timeouts.stealthWindowMillis,
+            TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())).coerceAtLeast(0L)
+
+        if (attempt.directFirst) {
+            waitForHandshake(tunnel, peerKey, isCurrent, window())?.let { return it }
+            if (!isCurrent() || !attempt.plan.networkPresent()) return null
+            // The node's late reply: a direct connection, the engine never started.
+            latestHandshake(tunnel, peerKey)?.let { return it }
+            stealthAttempted = true
+            val session = startStealth(tunnel, attempt, listenPort, request.endpoint, isCurrent)
+            // Still direct while the peer points at the node: the engine carried nothing, no
+            // candidate is retained. A failure here stops the engine with the tunnel (safeStop).
+            latestHandshake(tunnel, peerKey)?.let { direct ->
+                stopStealth(tunnel)
+                stealthAttempted = false
+                return direct
+            }
+            peerEndpoints.update(tunnel, session.localEndpoint)
+            session.carriesTunnel = true
+        }
+        val session = stealthSession?.takeIf { it.tunnel === tunnel } ?: return null
+        // The last direct initiation may still be answered until the engine's first switch: the
+        // next initiations go through the engine.
+        var directInFlight = attempt.directFirst
+
+        /** One reading: the statistics of a handshake whose path is proven, or null. */
+        fun proven(): TunnelStatistics? {
+            val handshake = latestHandshake(tunnel, peerKey) ?: return null
+            if (stealthEngine.downlinkPackets(session.handle) > 0L) return handshake
+            if (!directInFlight) return null
+            peerEndpoints.update(tunnel, request.endpoint)
+            stopStealth(tunnel)
+            stealthAttempted = false
+            return handshake
+        }
+
+        while (true) {
+            poll(isCurrent, window(), ::proven)?.let { return it }
+            // Checked between two candidates: a newer command or a session end stops the round.
+            if (!isCurrent() || window() <= 0L) return null
+            // A candidate the engine refuses as configured is passed over without a window; the
+            // engine then keeps the outbound it had, so [StealthSession.index] still names it.
+            var next = session.index + 1
+            while (true) {
+                if (next >= attempt.candidateCount) return null
+                // A late reply proves the candidate that carries the tunnel now.
+                proven()?.let { return it }
+                val code = stealthEngine.switch(session.handle, session.candidates[next].serverConfig())
+                if (code == 0) {
+                    session.index = next
+                    directInFlight = false
+                    break
+                }
+                if (code != StealthEngine.CONFIG_INVALID) throw VpnNativeException(StealthEngine.UNAVAILABLE)
+                next++
+            }
+        }
+    }
+
+    /**
+     * Starts the engine's only instance for [tunnel], its first usable candidate as outbound.
+     * Engine worker only. The instance is recorded as soon as its handle is known, and stopped
+     * here if anything after fails.
+     */
+    private fun startStealth(
+        tunnel: ManagedTunnel,
+        attempt: StealthAttempt,
+        listenPort: Int,
+        destination: String,
+        isCurrent: () -> Boolean,
+    ): StealthSession {
+        // Loads libwg-go, where the engine's symbols live.
+        backend
+        if (!isCurrent()) throw VpnNativeException("session_operation_cancelled")
+        stopStealth()
+        stealthEngine.stopAll()
+        val candidates = attempt.plan.candidates
+        var index = 0
+        var instanceRetried = false
+        while (true) {
+            val handle = stealthEngine.start(StealthEngine.startConfig(listenPort, destination, candidates[index]))
+            when {
+                handle >= 0 -> {
+                    val session = StealthSession(tunnel, handle, candidates, index)
+                    stealthSession = session
+                    try {
+                        val port = stealthEngine.localPort(handle)
+                        if (port !in 1..MAX_PORT) throw VpnNativeException(StealthEngine.UNAVAILABLE)
+                        session.localPort = port
+                    } catch (error: Exception) {
+                        stopStealth(tunnel)
+                        throw error
+                    }
+                    return session
+                }
+                // An instance no stop reached: the safety net, once.
+                handle == StealthEngine.INSTANCE_EXISTS && !instanceRetried -> {
+                    instanceRetried = true
+                    stealthEngine.stopAll()
+                }
+                handle == StealthEngine.CONFIG_INVALID && index + 1 < attempt.candidateCount -> index++
+                else -> throw VpnNativeException(StealthEngine.UNAVAILABLE)
+            }
+        }
+    }
+
+    /**
+     * Stops the engine's instance: [tunnel]'s only, or any when null. Engine worker only, never
+     * under this controller's monitor (a bounded JNI call), and it never throws.
+     */
+    private fun stopStealth(tunnel: ManagedTunnel? = null) {
+        val session = stealthSession ?: return
+        if (tunnel != null && session.tunnel !== tunnel) return
+        stealthSession = null
+        try {
+            stealthEngine.stop(session.handle)
+        } catch (_: Exception) {
+            // The engine's stop is bounded and idempotent; the next start's stopAll is the net.
+        }
+    }
+
+    /** DOWN reported by the backend, on whatever thread: the engine stops on the worker. */
+    private fun tunnelDown(tunnel: ManagedTunnel) = postToWorker { stopStealth(tunnel) }
+
+    private fun postToWorker(block: () -> Unit) {
+        try {
+            backendExecutor.execute {
+                try {
+                    block()
+                } catch (_: Exception) {
+                    // A stop never fails a later call.
+                } catch (_: LinkageError) {
+                    // Nor does an engine this process cannot link: no instance of it runs.
+                }
+            }
+        } catch (_: RejectedExecutionException) {
+            // Closed: close() stopped the engine already.
+        }
+    }
+
+    /** Whether the last connect tried the stealth engine (the code of its timeout depends on it). */
+    fun stealthAttempted(): Boolean = stealthAttempted
+
+    /** The candidate the active tunnel goes through, or null when it reaches its node directly. */
+    fun stealthCandidate(): StealthCandidate? =
+        stealthSession?.takeIf { it.carriesTunnel && it.tunnel === activeTunnel }?.candidate
+
+    /**
+     * Replaces the connected tunnel's stealth outbound: the first candidate again (the node's
+     * entry, whatever carried the tunnel: the relay stays the last resort; the same outbound
+     * restarted when it is the first already), or the [next] one in the plan's order, back to the
+     * first after the last. Never touches the tunnel; null when it does not go through the engine,
+     * or the engine refused. Bounded; it never owns the TUN.
+     */
+    fun restartStealthOutbound(next: Boolean): StealthCandidate? = runBackend(timeouts.stealthSwitchMillis) {
+        val tunnel = activeTunnel
+        val session = stealthSession
+        if (tunnel == null || session == null || session.tunnel !== tunnel || !session.carriesTunnel ||
+            operationUncertain || provenConnection?.identity == null) return@runBackend null
+        val count = session.candidates.size
+        var index = if (next) (session.index + 1) % count else 0
+        repeat(count) {
+            when (stealthEngine.switch(session.handle, session.candidates[index].serverConfig())) {
+                0 -> {
+                    session.index = index
+                    return@runBackend session.candidate
+                }
+                StealthEngine.CONFIG_INVALID -> index = (index + 1) % count
+                else -> return@runBackend null
+            }
+        }
+        null
     }
 
     /** Does not start a second tunnel when the existing backend cannot stop. */
@@ -227,6 +538,8 @@ internal class WireGuardController(
                     stopped
                 } finally {
                     stopping = false
+                    // DOWN confirmed or not, outside releaseTunnel's monitor.
+                    stopStealth()
                 }
             } }
         } catch (_: Exception) {
@@ -266,8 +579,11 @@ internal class WireGuardController(
         secureStore.delete(scope, PRIVATE_KEY_SLOT)
     }
 
+    /** The engine stops on the worker, after the call it runs (interrupted) and before the worker ends. */
     fun close() {
-        backendExecutor.shutdownNow()
+        postToWorker { stopStealth() }
+        backendExecutor.shutdown()
+        worker?.interrupt()
     }
 
     private fun privateKeyFor(accountId: String, requireExistingIdentity: Boolean): String {
@@ -301,7 +617,19 @@ internal class WireGuardController(
         .digest(value.toByteArray(StandardCharsets.UTF_8))
         .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 
-    private fun buildConfiguration(request: WireGuardRequest, privateKey: String, excludedApplications: List<String>): Config {
+    /**
+     * [endpoint]: the node's own, or the stealth engine's local entry; [listenPort]: fixed when the
+     * engine may carry the tunnel, which accepts that source only; [keepalive]: the entries' own
+     * through the engine.
+     */
+    private fun buildConfiguration(
+        request: WireGuardRequest,
+        privateKey: String,
+        excludedApplications: List<String>,
+        listenPort: Int? = null,
+        endpoint: String = request.endpoint,
+        keepalive: Int = DIRECT_KEEPALIVE_SECONDS,
+    ): Config {
         fun clean(value: String, field: String): String {
             if (value.isBlank() || value.length > MAX_CONFIGURATION_FIELD || value.any { it == '\n' || it == '\r' || it == '\u0000' }) {
                 throw VpnNativeException("wireguard_configuration_invalid", IllegalArgumentException(field))
@@ -311,7 +639,10 @@ internal class WireGuardController(
 
         if (request.dns.isEmpty() || request.allowedIps.isEmpty() ||
             excludedApplications.size > SplitTunnelPolicy.MAX_APPS ||
-            excludedApplications.any { !SplitTunnelPolicy.isPackageName(it) }) {
+            excludedApplications.any { !SplitTunnelPolicy.isPackageName(it) } ||
+            listenPort?.let { it !in 1..MAX_PORT } == true || keepalive !in 1..MAX_PORT ||
+            // Only the node's endpoint, or the engine's entry on the loopback.
+            (endpoint != request.endpoint && !LOCAL_ENTRY.matches(endpoint))) {
             throw VpnNativeException("wireguard_configuration_invalid")
         }
 
@@ -323,6 +654,7 @@ internal class WireGuardController(
             append("PrivateKey = ").append(clean(privateKey, "private_key")).appendLine()
             append("Address = ").append(request.network.addresses.joinToString(", ")).appendLine()
             append("DNS = ").append(request.dns.joinToString(", ") { clean(it, "dns") }).appendLine()
+            listenPort?.let { append("ListenPort = ").append(it).appendLine() }
             // GoBackend passes each one to VpnService.Builder.addDisallowedApplication.
             if (excludedApplications.isNotEmpty()) {
                 append("ExcludedApplications = ").append(excludedApplications.joinToString(", ")).appendLine()
@@ -330,9 +662,9 @@ internal class WireGuardController(
             appendLine()
             appendLine("[Peer]")
             append("PublicKey = ").append(clean(request.serverPublicKey, "server_public_key")).appendLine()
-            append("Endpoint = ").append(clean(request.endpoint, "endpoint")).appendLine()
+            append("Endpoint = ").append(clean(endpoint, "endpoint")).appendLine()
             append("AllowedIPs = ").append(request.allowedIps.joinToString(", ") { clean(it, "allowed_ips") }).appendLine()
-            appendLine("PersistentKeepalive = 25")
+            append("PersistentKeepalive = ").append(keepalive).appendLine()
         }
         return try {
             ByteArrayInputStream(text.toByteArray(StandardCharsets.UTF_8)).use(Config::parse)
@@ -350,24 +682,15 @@ internal class WireGuardController(
     }
 
     /** The statistics that show the peer's first handshake, or null when none was seen. */
-    private fun waitForHandshake(tunnel: ManagedTunnel, peerKey: Key, isCurrent: () -> Boolean): TunnelStatistics? {
-        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(HANDSHAKE_TIMEOUT_MS)
+    private fun waitForHandshake(tunnel: ManagedTunnel, peerKey: Key, isCurrent: () -> Boolean, millis: Long): TunnelStatistics? =
+        poll(isCurrent, millis) { latestHandshake(tunnel, peerKey) }
+
+    /** The first non-null [reading] within [millis], polled; null at the end or once not current. */
+    private fun poll(isCurrent: () -> Boolean, millis: Long, reading: () -> TunnelStatistics?): TunnelStatistics? {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(millis)
         while (System.nanoTime() < deadline) {
             if (!isCurrent()) return null
-            val stats = backend.getStatistics(tunnel).peer(peerKey)
-            val latestHandshake = stats?.latestHandshakeEpochMillis() ?: 0L
-            // connect rejects an active/uncertain tunnel before activation, so
-            // this new native instance cannot contain an earlier handshake.
-            // Its statistics are scoped to this tunnel and the requested peer.
-            // Any positive handshake proves this instance even if the local
-            // wall clock moved or activation returned long after negotiation.
-            if (latestHandshake > 0L) {
-                return TunnelStatistics(
-                    receivedBytes = stats!!.rxBytes().coerceAtLeast(0L),
-                    sentBytes = stats.txBytes().coerceAtLeast(0L),
-                    latestHandshakeMillis = latestHandshake,
-                )
-            }
+            reading()?.let { return it }
             try {
                 Thread.sleep(HANDSHAKE_POLL_MS)
             } catch (_: InterruptedException) {
@@ -376,6 +699,23 @@ internal class WireGuardController(
             }
         }
         return null
+    }
+
+    /** One reading of the peer's statistics: those of its first handshake, or null before it. */
+    private fun latestHandshake(tunnel: ManagedTunnel, peerKey: Key): TunnelStatistics? {
+        val stats = backend.getStatistics(tunnel).peer(peerKey)
+        val latestHandshake = stats?.latestHandshakeEpochMillis() ?: 0L
+        // connect rejects an active/uncertain tunnel before activation, so
+        // this new native instance cannot contain an earlier handshake.
+        // Its statistics are scoped to this tunnel and the requested peer.
+        // Any positive handshake proves this instance even if the local
+        // wall clock moved or activation returned long after negotiation.
+        if (latestHandshake <= 0L) return null
+        return TunnelStatistics(
+            receivedBytes = stats!!.rxBytes().coerceAtLeast(0L),
+            sentBytes = stats.txBytes().coerceAtLeast(0L),
+            latestHandshakeMillis = latestHandshake,
+        )
     }
 
     /**
@@ -395,6 +735,7 @@ internal class WireGuardController(
             false
         } finally {
             stopping = false
+            stopStealth(tunnel)
         }
         if (stopped) {
             releaseTunnel()
@@ -501,6 +842,7 @@ internal class WireGuardController(
 
     private class ManagedTunnel(
         private val name: String,
+        private val onDown: (ManagedTunnel) -> Unit,
         private val onUnexpectedDown: () -> Unit,
     ) : Tunnel {
         @Volatile
@@ -511,20 +853,137 @@ internal class WireGuardController(
         override fun onStateChange(newState: Tunnel.State) {
             val wasUp = state == Tunnel.State.UP
             state = newState
+            if (newState == Tunnel.State.DOWN) onDown(this)
             if (wasUp && newState == Tunnel.State.DOWN) onUnexpectedDown()
         }
+    }
+
+    /**
+     * The bounds of one connection that may use the stealth engine (furtif contract §2.4): its
+     * start, Automatique's direct window, then one window per candidate, at most
+     * [Timeouts.stealthConnectLimitMillis] in all. Candidates beyond that are left to the
+     * connected tunnel's recovery and to the next connection.
+     */
+    private class StealthAttempt(val plan: StealthPlan, val directFirst: Boolean, timeouts: Timeouts) {
+        val candidateCount: Int
+        val boundMillis: Long
+        /** The windows end by then (from the worker's start of the call): the final stop keeps its share. */
+        val handshakeBudgetMillis: Long
+
+        init {
+            val (count, bound) = stealthBounds(timeouts, plan.candidates.size, directFirst)
+            candidateCount = count
+            boundMillis = bound
+            handshakeBudgetMillis = boundMillis - timeouts.stealthStartMillis / 3
+        }
+    }
+
+    /** The engine's instance for [tunnel]; worker only, except the volatile reads of [stealthCandidate]. */
+    private class StealthSession(
+        val tunnel: ManagedTunnel,
+        val handle: Int,
+        val candidates: List<StealthCandidate>,
+        @Volatile var index: Int,
+    ) {
+        @Volatile var localPort = 0
+        /** The tunnel's peer points at the engine's local entry. */
+        @Volatile var carriesTunnel = false
+        val candidate: StealthCandidate get() = candidates[index]
+        val localEndpoint: String get() = "127.0.0.1:$localPort"
     }
 
     companion object {
         private const val TUNNEL_NAME = "fuzevpn"
         private const val PRIVATE_KEY_SLOT = "fuzevpn.wireguard.private"
         private const val MAX_CONFIGURATION_FIELD = 512
+        private const val MAX_PORT = 65_535
+        private const val DIRECT_KEEPALIVE_SECONDS = 25
         private const val STOP_TIMEOUT_MS = 10_000L
         private const val STATISTICS_TIMEOUT_MS = 2_000L
         private const val CONNECT_TIMEOUT_MS = 45_000L
         private const val HANDSHAKE_TIMEOUT_MS = 30_000L
         private const val HANDSHAKE_POLL_MS = 100L
         private const val IDENTITY_TIMEOUT_MS = 10_000L
+        private const val STEALTH_WINDOW_MS = 12_000L
+        // As a direct connection's: its bound less its handshake wait.
+        private const val STEALTH_START_MS = CONNECT_TIMEOUT_MS - HANDSHAKE_TIMEOUT_MS
+        private const val STEALTH_CONNECT_LIMIT_MS = 120_000L
+        private const val STEALTH_SWITCH_TIMEOUT_MS = 5_000L
+        const val STEALTH_ENTRIES_UNAVAILABLE = "stealth_entries_unavailable"
+        private val LOCAL_ENTRY = Regex("127\\.0\\.0\\.1:[1-9][0-9]{0,4}")
+
+        /**
+         * How many of [candidates] one connection tries, and its bound: the start, Automatique's
+         * direct window ([directFirst]), then one window per candidate tried, at most the limit.
+         */
+        internal fun stealthBounds(timeouts: Timeouts, candidates: Int, directFirst: Boolean): Pair<Int, Long> {
+            require(candidates >= 1) { "no_stealth_candidate" }
+            val window = timeouts.stealthWindowMillis
+            val direct = if (directFirst) window else 0L
+            val most = ((timeouts.stealthConnectLimitMillis - timeouts.stealthStartMillis - direct) / window)
+                .coerceAtLeast(1L)
+            val count = minOf(candidates.toLong(), most).toInt()
+            return count to minOf(timeouts.stealthStartMillis + direct + count * window, timeouts.stealthConnectLimitMillis)
+        }
+    }
+}
+
+/** Points the running tunnel's only peer at [endpoint] without tearing the tunnel down. */
+internal fun interface PeerEndpoints {
+    fun update(tunnel: Tunnel, endpoint: String)
+}
+
+/**
+ * GoBackend.updatePeerEndpoint of the patched AAR (furtif contract §1.3), by reflection: the
+ * official Maven AAR of debug builds has no such method, nor a stealth engine. Missing, or
+ * failing, the stealth engine is unavailable for this tunnel.
+ */
+internal class GoBackendPeerEndpoints(private val backend: Backend) : PeerEndpoints {
+    private val method: Method? by lazy {
+        try {
+            backend.javaClass.getMethod("updatePeerEndpoint", Tunnel::class.java, String::class.java)
+        } catch (_: NoSuchMethodException) {
+            null
+        }
+    }
+
+    override fun update(tunnel: Tunnel, endpoint: String) {
+        val update = method ?: throw VpnNativeException(StealthEngine.UNAVAILABLE)
+        try {
+            update.invoke(backend, tunnel, endpoint)
+        } catch (error: InvocationTargetException) {
+            throw VpnNativeException(StealthEngine.UNAVAILABLE, error.targetException)
+        }
+    }
+}
+
+/**
+ * WireGuard's ListenPort when the stealth engine may carry the tunnel: random in the dynamic range
+ * (49152-65535), another one while the drawn one is taken. wireguard-go binds it on every address.
+ */
+internal class ListenPorts(
+    private val draw: () -> Int = { ThreadLocalRandom.current().nextInt(FIRST, LAST + 1) },
+    private val free: (Int) -> Boolean = ::udpPortFree,
+) {
+    fun pick(): Int {
+        repeat(ATTEMPTS) {
+            val port = draw()
+            if (port in FIRST..LAST && free(port)) return port
+        }
+        throw VpnNativeException("wireguard_start_failed")
+    }
+
+    companion object {
+        const val FIRST = 49_152
+        const val LAST = 65_535
+        private const val ATTEMPTS = 16
+
+        private fun udpPortFree(port: Int): Boolean = try {
+            DatagramSocket(InetSocketAddress(port)).close()
+            true
+        } catch (_: Exception) {
+            false
+        }
     }
 }
 

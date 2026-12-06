@@ -66,6 +66,15 @@ internal object HarnessControl {
     @Volatile var wireGuardStops = 0
     @Volatile var wireGuardUp = false
     @Volatile var wireGuardStopResult = true
+    /** Every WireGuard request the engine received, and the stealth plan it came with (null: none). */
+    val wireGuardRequests: MutableList<WireGuardRequest> = Collections.synchronizedList(mutableListOf())
+    val wireGuardStealthPlans: MutableList<StealthPlan?> = Collections.synchronizedList(mutableListOf())
+    /** AUTO with entries: true when its direct window gets the handshake (the engine is never tried). */
+    @Volatile var wireGuardAutoDirectWins = false
+    /** The index of the candidate that gets the handshake through the stealth engine. */
+    @Volatile var wireGuardStealthWinner = 0
+    /** Outbound changes asked of the engine by the recovery: "restart" (from the first candidate) or "next". */
+    val stealthRestarts: MutableList<String> = Collections.synchronizedList(mutableListOf())
     /** Holds the next engine stop, after the bridge published DISCONNECTING. */
     @Volatile var wireGuardStopGate: Gate? = null
     /** Holds the next read of the tile profile, as a slow Keystore decrypt would. */
@@ -218,6 +227,8 @@ internal object HarnessControl {
         wireGuardConnect = { true }; wireGuardConnectGate = null
         wireGuardConnects = 0; wireGuardStops = 0; wireGuardUp = false
         wireGuardStopResult = true; errorNotificationFailure = null; connectedNotificationRefused = false
+        wireGuardRequests.clear(); wireGuardStealthPlans.clear(); wireGuardAutoDirectWins = false
+        wireGuardStealthWinner = 0; stealthRestarts.clear()
         wireGuardStopGate = null; tileProfileReadGate = null
         openVpnConnects = 0; openVpnReconnects = 0; openVpnStops = 0; openVpnNetworkLosses = 0
         openVpnStopResult = true; openVpnStopGate = null
@@ -235,5 +246,6 @@ internal object HarnessControl {
         reviewLaunches = 0; reviewLaunched = true
         installedApps.clear(); wireGuardExclusions.clear(); openVpnExclusions.clear()
         networkReport = null
+        BuildConfig.STEALTH_ENGINE_VERSION = "26.11.9"
     }
 }

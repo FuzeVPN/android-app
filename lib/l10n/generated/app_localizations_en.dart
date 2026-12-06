@@ -289,6 +289,28 @@ class AppLocalizationsEn extends AppLocalizations {
   String get connection_protocol => 'Protocol';
 
   @override
+  String get connection_protocolAutomatic => 'Automatic';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Uses WireGuard and tries Stealth if WireGuard is blocked.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Uses WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Fast and secure: the best everyday choice.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Proven and widely compatible, slower than WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'For networks and countries that block VPNs: makes your connection look like ordinary web traffic. Slower: keep it as a fallback.';
+
+  @override
   String get connection_connect => 'Connect';
 
   @override
@@ -586,6 +608,9 @@ class AppLocalizationsEn extends AppLocalizations {
   String get action_renew => 'Renew';
 
   @override
+  String get action_update => 'Update';
+
+  @override
   String get action_signOut => 'Sign out';
 
   @override
@@ -731,6 +756,8 @@ class AppLocalizationsEn extends AppLocalizations {
           'Device changed during location change',
       'tunnel_stop_failed': 'Location change unavailable',
       'device_clock_ahead': 'Device clock ahead',
+      'stealth_preference_unavailable': 'Stealth unavailable',
+      'stealth_update_required': 'Update needed for Stealth',
       'other': 'Operation failed',
     });
     return '$_temp0';
@@ -784,6 +811,10 @@ class AppLocalizationsEn extends AppLocalizations {
           'The previous tunnel must be completely stopped before the new connection.',
       'device_clock_ahead':
           'This device’s clock seems to be ahead. Turn on automatic date and time to stay signed in.',
+      'stealth_preference_unavailable':
+          'Stealth cannot be used for now. FuzeVPN connects with Automatic.',
+      'stealth_update_required':
+          'Stealth needs a newer version of FuzeVPN. Update the app from Google Play.',
       'other':
           'The operation could not be completed. Try again or send the diagnostic code to support.',
     });
@@ -831,6 +862,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 unavailable',
       'invalid_ip_families': 'Network configuration rejected',
       'openvpn_renewal_expired': 'OpenVPN certificate expired',
+      'network_offline': 'No Internet connection',
+      'network_captive_portal': 'Network sign-in required',
+      'network_unvalidated': 'Network without Internet',
+      'api_unreachable': 'FuzeVPN not responding',
       'other': 'Service unavailable',
     });
     return '$_temp0';
@@ -896,10 +931,21 @@ class AppLocalizationsEn extends AppLocalizations {
           'The tunnel configuration is incomplete or does not match the authorized addresses. Try again from the app.',
       'openvpn_renewal_expired':
           'The OpenVPN certificate has expired. Start a new connection in the app to renew it.',
+      'network_offline': 'Check Wi-Fi or mobile data, then try again.',
+      'network_captive_portal':
+          'This network asks you to sign in on its web page. Sign in, then try again.',
+      'network_unvalidated':
+          'This network does not seem to give access to the Internet. Try another network.',
+      'api_unreachable':
+          'FuzeVPN is not responding from this network. Try again later or use another network.',
       'other': 'A server error occurred. Try again later.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN is not responding from this network. Choose the Automatic or Stealth protocol to connect anyway.';
 
   @override
   String get notice_retryLater => 'Try again in a few moments.';
@@ -1045,6 +1091,10 @@ class AppLocalizationsEn extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPN recovery failed',
       'openvpn_renewal_required': 'OpenVPN certificate renewal required',
       'openvpn_renewal_rate_limited': 'Too many attempts',
+      'stealth_entries_unavailable': 'Stealth not ready',
+      'stealth_engine_unavailable': 'Stealth unavailable',
+      'stealth_handshake_timeout': 'Stealth did not respond',
+      'cached_profile_unavailable': 'No saved connection',
       'other': 'Unclassified native VPN error',
     });
     return '$_temp0';
@@ -1253,6 +1303,14 @@ class AppLocalizationsEn extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore could not create or sign the OpenVPN P-256 CSR.',
       'openvpn_renewal_rate_limited': 'Please wait before trying again.',
+      'stealth_entries_unavailable':
+          'This device has no valid Stealth details. Connect once while FuzeVPN is reachable, or choose Automatic.',
+      'stealth_engine_unavailable':
+          'Stealth cannot start on this device. Choose Automatic or WireGuard.',
+      'stealth_handshake_timeout':
+          'The tunnel did not respond through Stealth. Try again later or choose another location.',
+      'cached_profile_unavailable':
+          'FuzeVPN cannot be reached and no saved connection matches this location. Try again later.',
       'other':
           'An undocumented native branch failed. Send the diagnostic code shown below to support.',
     });
@@ -2066,6 +2124,14 @@ class AppLocalizationsEn extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'The service is temporarily unavailable. Try again shortly.';
+
+  @override
+  String get guest_networkOffline =>
+      'No Internet connection. Check Wi-Fi or mobile data, then try again.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN is not responding from this network. Try again later or use another network.';
 
   @override
   String get guest_restoreError =>

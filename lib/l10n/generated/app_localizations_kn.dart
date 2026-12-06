@@ -290,6 +290,28 @@ class AppLocalizationsKn extends AppLocalizations {
   String get connection_protocol => 'ಪ್ರೋಟೋಕಾಲ್';
 
   @override
+  String get connection_protocolAutomatic => 'ಸ್ವಯಂಚಾಲಿತ';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'WireGuard ಬಳಸುತ್ತದೆ ಮತ್ತು WireGuard ನಿರ್ಬಂಧಿಸಿದ್ದರೆ Stealth ಪ್ರಯತ್ನಿಸುತ್ತದೆ.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'WireGuard ಬಳಸುತ್ತದೆ.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'ವೇಗವಾದ ಮತ್ತು ಸುರಕ್ಷಿತ: ದೈನಂದಿನ ಬಳಕೆಗೆ ಅತ್ಯುತ್ತಮ ಆಯ್ಕೆ.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'ಪರೀಕ್ಷಿತ ಮತ್ತು ವ್ಯಾಪಕವಾಗಿ ಹೊಂದಿಕೊಳ್ಳುವ, WireGuard ಗಿಂತ ನಿಧಾನ.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'VPN ನಿರ್ಬಂಧಿಸುವ ನೆಟ್‌ವರ್ಕ್‌ಗಳು ಮತ್ತು ದೇಶಗಳಿಗಾಗಿ: ನಿಮ್ಮ ಸಂಪರ್ಕವನ್ನು ಸಾಮಾನ್ಯ ವೆಬ್ ಟ್ರಾಫಿಕ್‌ನಂತೆ ತೋರಿಸುತ್ತದೆ. ನಿಧಾನ: ಪರ್ಯಾಯವಾಗಿ ಇಟ್ಟುಕೊಳ್ಳಿ.';
+
+  @override
   String get connection_connect => 'ಸಂಪರ್ಕಿಸಿ';
 
   @override
@@ -588,6 +610,9 @@ class AppLocalizationsKn extends AppLocalizations {
   String get action_renew => 'ನವೀಕರಿಸಿ';
 
   @override
+  String get action_update => 'ಅಪ್‌ಡೇಟ್ ಮಾಡಿ';
+
+  @override
   String get action_signOut => 'ಸೈನ್ ಔಟ್';
 
   @override
@@ -734,6 +759,8 @@ class AppLocalizationsKn extends AppLocalizations {
       'location_migration_device_changed': 'ಸ್ಥಳ ಬದಲಾವಣೆಯ ವೇಳೆ ಸಾಧನ ಬದಲಾಗಿದೆ',
       'tunnel_stop_failed': 'ಸ್ಥಳ ಬದಲಾವಣೆ ಲಭ್ಯವಿಲ್ಲ',
       'device_clock_ahead': 'ಸಾಧನದ ಗಡಿಯಾರ ಮುಂದಿದೆ',
+      'stealth_preference_unavailable': 'Stealth ಲಭ್ಯವಿಲ್ಲ',
+      'stealth_update_required': 'Stealth ಗೆ ಅಪ್‌ಡೇಟ್ ಅಗತ್ಯವಿದೆ',
       'other': 'ಕಾರ್ಯಾಚರಣೆ ವಿಫಲವಾಗಿದೆ',
     });
     return '$_temp0';
@@ -787,6 +814,10 @@ class AppLocalizationsKn extends AppLocalizations {
           'ಹೊಸ ಸಂಪರ್ಕಕ್ಕೆ ಮೊದಲು ಹಿಂದಿನ ಟನಲ್ ಸಂಪೂರ್ಣವಾಗಿ ನಿಲ್ಲಬೇಕು.',
       'device_clock_ahead':
           'ಈ ಸಾಧನದ ಗಡಿಯಾರ ಮುಂದಿರುವಂತಿದೆ. ಸೈನ್ ಇನ್ ಆಗಿರಲು ಸ್ವಯಂಚಾಲಿತ ದಿನಾಂಕ ಮತ್ತು ಸಮಯವನ್ನು ಆನ್ ಮಾಡಿ.',
+      'stealth_preference_unavailable':
+          'Stealth ಅನ್ನು ಈಗ ಬಳಸಲಾಗುವುದಿಲ್ಲ. FuzeVPN ಸ್ವಯಂಚಾಲಿತ ಮೋಡ್‌ನಲ್ಲಿ ಸಂಪರ್ಕಿಸುತ್ತದೆ.',
+      'stealth_update_required':
+          'Stealth ಗೆ FuzeVPN ನ ಹೊಸ ಆವೃತ್ತಿ ಬೇಕು. Google Play ನಿಂದ ಆ್ಯಪ್ ಅಪ್‌ಡೇಟ್ ಮಾಡಿ.',
       'other':
           'ಕಾರ್ಯಾಚರಣೆಯನ್ನು ಪೂರ್ಣಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಡಯಾಗ್ನೋಸ್ಟಿಕ್ ಕೋಡ್ ಅನ್ನು ಬೆಂಬಲ ತಂಡಕ್ಕೆ ಕಳುಹಿಸಿ.',
     });
@@ -834,6 +865,10 @@ class AppLocalizationsKn extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 ಲಭ್ಯವಿಲ್ಲ',
       'invalid_ip_families': 'ನೆಟ್‌ವರ್ಕ್ ಸಂರಚನೆ ತಿರಸ್ಕರಿಸಲಾಗಿದೆ',
       'openvpn_renewal_expired': 'OpenVPN ಪ್ರಮಾಣಪತ್ರದ ಅವಧಿ ಮುಗಿದಿದೆ',
+      'network_offline': 'ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕವಿಲ್ಲ',
+      'network_captive_portal': 'ನೆಟ್‌ವರ್ಕ್‌ಗೆ ಸೈನ್ ಇನ್ ಅಗತ್ಯವಿದೆ',
+      'network_unvalidated': 'ಇಂಟರ್ನೆಟ್ ಇಲ್ಲದ ನೆಟ್‌ವರ್ಕ್',
+      'api_unreachable': 'FuzeVPN ಪ್ರತಿಕ್ರಿಯಿಸುತ್ತಿಲ್ಲ',
       'other': 'ಸೇವೆ ಲಭ್ಯವಿಲ್ಲ',
     });
     return '$_temp0';
@@ -897,10 +932,22 @@ class AppLocalizationsKn extends AppLocalizations {
           'ಟನಲ್ ಸಂರಚನೆ ಅಪೂರ್ಣವಾಗಿದೆ ಅಥವಾ ಅಧಿಕೃತ ವಿಳಾಸಗಳಿಗೆ ಹೊಂದಿಕೆಯಾಗುವುದಿಲ್ಲ. ಆ್ಯಪ್ ಮೂಲಕ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
       'openvpn_renewal_expired':
           'OpenVPN ಪ್ರಮಾಣಪತ್ರದ ಅವಧಿ ಮುಗಿದಿದೆ. ಅದನ್ನು ನವೀಕರಿಸಲು ಆ್ಯಪ್‌ನಲ್ಲಿ ಹೊಸ ಸಂಪರ್ಕವನ್ನು ಪ್ರಾರಂಭಿಸಿ.',
+      'network_offline':
+          'Wi-Fi ಅಥವಾ ಮೊಬೈಲ್ ಡೇಟಾವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+      'network_captive_portal':
+          'ಈ ನೆಟ್‌ವರ್ಕ್ ತನ್ನ ವೆಬ್ ಪುಟದಲ್ಲಿ ಸೈನ್ ಇನ್ ಮಾಡಲು ಕೇಳುತ್ತಿದೆ. ಸೈನ್ ಇನ್ ಮಾಡಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
+      'network_unvalidated':
+          'ಈ ನೆಟ್‌ವರ್ಕ್ ಇಂಟರ್ನೆಟ್ ಪ್ರವೇಶ ನೀಡುತ್ತಿಲ್ಲವೆಂದು ತೋರುತ್ತದೆ. ಬೇರೆ ನೆಟ್‌ವರ್ಕ್ ಪ್ರಯತ್ನಿಸಿ.',
+      'api_unreachable':
+          'ಈ ನೆಟ್‌ವರ್ಕ್‌ನಿಂದ FuzeVPN ಪ್ರತಿಕ್ರಿಯಿಸುತ್ತಿಲ್ಲ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಬೇರೆ ನೆಟ್‌ವರ್ಕ್ ಬಳಸಿ.',
       'other': 'ಸರ್ವರ್ ದೋಷ ಸಂಭವಿಸಿದೆ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'ಈ ನೆಟ್‌ವರ್ಕ್‌ನಿಂದ FuzeVPN ಪ್ರತಿಕ್ರಿಯಿಸುತ್ತಿಲ್ಲ. ಆದರೂ ಸಂಪರ್ಕಿಸಲು ಸ್ವಯಂಚಾಲಿತ ಅಥವಾ Stealth ಪ್ರೋಟೋಕಾಲ್ ಆಯ್ಕೆಮಾಡಿ.';
 
   @override
   String get notice_retryLater => 'ಕೆಲವು ಕ್ಷಣಗಳ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
@@ -1046,6 +1093,10 @@ class AppLocalizationsKn extends AppLocalizations {
       'key_generation_failed': 'WireGuard ಕೀ ರಚಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ',
       'csr_generation_failed': 'OpenVPN CSR ರಚಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ',
       'openvpn_renewal_rate_limited': 'ಹಲವು ಬಾರಿ ಪ್ರಯತ್ನಿಸಲಾಗಿದೆ',
+      'stealth_entries_unavailable': 'Stealth ಸಿದ್ಧವಾಗಿಲ್ಲ',
+      'stealth_engine_unavailable': 'Stealth ಲಭ್ಯವಿಲ್ಲ',
+      'stealth_handshake_timeout': 'Stealth ಪ್ರತಿಕ್ರಿಯಿಸಲಿಲ್ಲ',
+      'cached_profile_unavailable': 'ಉಳಿಸಿದ ಸಂಪರ್ಕವಿಲ್ಲ',
       'other': 'ವರ್ಗೀಕರಿಸದ ನೇಟಿವ್ VPN ದೋಷ',
     });
     return '$_temp0';
@@ -1254,6 +1305,14 @@ class AppLocalizationsKn extends AppLocalizations {
           'OpenVPN P-256 CSR ಅನ್ನು ರಚಿಸಲು ಅಥವಾ ಸಹಿ ಮಾಡಲು Android Keystore ಗೆ ಸಾಧ್ಯವಾಗಲಿಲ್ಲ.',
       'openvpn_renewal_rate_limited':
           'ಮತ್ತೆ ಪ್ರಯತ್ನಿಸುವ ಮೊದಲು ದಯವಿಟ್ಟು ಕಾಯಿರಿ.',
+      'stealth_entries_unavailable':
+          'ಈ ಸಾಧನದಲ್ಲಿ ಮಾನ್ಯ Stealth ವಿವರಗಳಿಲ್ಲ. FuzeVPN ಲಭ್ಯವಿರುವಾಗ ಒಮ್ಮೆ ಸಂಪರ್ಕಿಸಿ, ಅಥವಾ ಸ್ವಯಂಚಾಲಿತ ಆಯ್ಕೆಮಾಡಿ.',
+      'stealth_engine_unavailable':
+          'ಈ ಸಾಧನದಲ್ಲಿ Stealth ಪ್ರಾರಂಭವಾಗುವುದಿಲ್ಲ. ಸ್ವಯಂಚಾಲಿತ ಅಥವಾ WireGuard ಆಯ್ಕೆಮಾಡಿ.',
+      'stealth_handshake_timeout':
+          'ಟನಲ್ Stealth ಮೂಲಕ ಪ್ರತಿಕ್ರಿಯಿಸಲಿಲ್ಲ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಬೇರೆ ಸ್ಥಳ ಆಯ್ಕೆಮಾಡಿ.',
+      'cached_profile_unavailable':
+          'FuzeVPN ತಲುಪಲಾಗುತ್ತಿಲ್ಲ ಮತ್ತು ಯಾವುದೇ ಉಳಿಸಿದ ಸಂಪರ್ಕ ಈ ಸ್ಥಳಕ್ಕೆ ಹೊಂದುತ್ತಿಲ್ಲ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
       'other':
           'ದಾಖಲಿಸದ ನೇಟಿವ್ ಶಾಖೆ ವಿಫಲವಾಗಿದೆ. ಕೆಳಗೆ ತೋರಿಸಿರುವ ಡಯಾಗ್ನೋಸ್ಟಿಕ್ ಕೋಡ್ ಅನ್ನು ಬೆಂಬಲ ತಂಡಕ್ಕೆ ಕಳುಹಿಸಿ.',
     });
@@ -2074,6 +2133,14 @@ class AppLocalizationsKn extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'ಸೇವೆ ತಾತ್ಕಾಲಿಕವಾಗಿ ಲಭ್ಯವಿಲ್ಲ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
+
+  @override
+  String get guest_networkOffline =>
+      'ಇಂಟರ್ನೆಟ್ ಸಂಪರ್ಕವಿಲ್ಲ. Wi-Fi ಅಥವಾ ಮೊಬೈಲ್ ಡೇಟಾವನ್ನು ಪರಿಶೀಲಿಸಿ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'ಈ ನೆಟ್‌ವರ್ಕ್‌ನಿಂದ FuzeVPN ಪ್ರತಿಕ್ರಿಯಿಸುತ್ತಿಲ್ಲ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಬೇರೆ ನೆಟ್‌ವರ್ಕ್ ಬಳಸಿ.';
 
   @override
   String get guest_restoreError =>

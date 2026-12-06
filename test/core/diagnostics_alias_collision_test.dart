@@ -294,6 +294,37 @@ void main() {
     await service.retryPending();
     expect(transport.bodies, hasLength(1));
   });
+
+  test('stealth: the network notices only change the localized text; the '
+      'recorded code stays the failure\'s', () {
+    const networkCodes = <String>{
+      'network_offline',
+      'network_captive_portal',
+      'network_unvalidated',
+      'api_unreachable',
+    };
+    // Selector cases of the API notice, never recorded codes nor aliases.
+    expect(_apiCodes(), containsAll(networkCodes));
+    for (final code in networkCodes) {
+      expect(diagnosticCodeAliases, isNot(contains(code)), reason: code);
+      expect(diagnosticCodes, isNot(contains(code)), reason: code);
+    }
+    for (final reachability in NetworkReachability.values) {
+      final message = ApiErrorMessages.fromFailure(
+        const ApiNetworkException(stage: 'dns'),
+        reachability: reachability,
+      );
+      expect(message.machineCode, 'network_unavailable');
+      expect(diagnosticCode(message.machineCode), 'network_unavailable');
+    }
+    // The stealth native codes keep v1 categories, the WireGuard engine's.
+    expect(diagnosticCode('stealth_handshake_timeout'), 'handshake_timeout');
+    expect(diagnosticCode('stealth_entries_unavailable'), 'tunnel_start_failed');
+    expect(diagnosticCode('stealth_entries_invalid'), 'invalid_configuration');
+    expect(diagnosticCode('stealth_engine_unavailable'), 'runtime_unavailable');
+    expect(diagnosticCode('cached_profile_unavailable'), 'tunnel_start_failed');
+    expect(diagnosticProtocols, {'unknown', 'wireguard', 'openvpn'});
+  });
 }
 
 DiagnosticService _service(

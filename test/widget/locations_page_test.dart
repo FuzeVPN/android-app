@@ -476,7 +476,7 @@ void main() {
   _locationsTest(
     'incompatible groups stay browsable without offering a connection',
     (tester, h) async {
-      h.controller.selectedProtocol = VpnProtocol.openVpn;
+      h.controller.protocolPreference = ProtocolPreference.openVpn;
       await h.mount(tester, searchAll: false);
       expect(
         tester
@@ -542,9 +542,10 @@ void main() {
     _locationsTest(
       'group and server compatibility follow the native protocol (${nativeProtocol.name})',
       (tester, h) async {
-        h.controller.selectedProtocol = nativeProtocol == VpnProtocol.wireGuard
-            ? VpnProtocol.openVpn
-            : VpnProtocol.wireGuard;
+        h.controller.protocolPreference =
+            nativeProtocol == VpnProtocol.wireGuard
+            ? ProtocolPreference.openVpn
+            : ProtocolPreference.wireGuard;
         h.controller.tunnelState = VpnRuntimeState(
           phase: VpnRuntimePhase.connected,
           protocol: nativeProtocol,
@@ -1348,7 +1349,7 @@ void main() {
         case 'device':
           h.controller.currentDeviceId = 'other-device';
         case 'protocol':
-          h.controller.selectedProtocol = VpnProtocol.openVpn;
+          h.controller.protocolPreference = ProtocolPreference.openVpn;
         case 'native-location':
           h.controller.tunnelState = const VpnRuntimeState(
             phase: VpnRuntimePhase.connected,

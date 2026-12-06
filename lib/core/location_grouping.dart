@@ -635,18 +635,26 @@ String _sortKey(String value, String language) {
 /// not a latency/load ranking, and makes no network requests.
 ///
 /// Supply [activeProtocol] only while a tunnel is active, so country/city choices
-/// retain the running tunnel's actual protocol. A compatible active server wins,
-/// followed by a compatible saved selection, then the first readable label.
+/// retain the running tunnel's actual protocol. [accepts], when given, narrows
+/// the compatible servers further (Stealth serves only some of the WireGuard
+/// locations). A compatible active server wins, followed by a compatible saved
+/// selection, then the first readable label.
 Location? chooseLocationServer(
   Iterable<Location> servers, {
   required VpnProtocol selectedProtocol,
   VpnProtocol? activeProtocol,
   String? activeLocationId,
   String? selectedLocationId,
+  bool Function(Location server)? accepts,
 }) {
   final protocol = activeProtocol ?? selectedProtocol;
   final candidates =
-      servers.where((server) => server.supports(protocol)).toList()
+      servers
+          .where(
+            (server) =>
+                server.supports(protocol) && (accepts?.call(server) ?? true),
+          )
+          .toList()
         ..sort(_compareServers);
   for (final preferred in [activeLocationId, selectedLocationId]) {
     if (preferred == null) continue;

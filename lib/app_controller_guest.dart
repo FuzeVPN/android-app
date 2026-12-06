@@ -109,6 +109,57 @@ extension GuestAccountsController on VpnAppController {
     }
   }
 
+  /// The guest message for a failure that may come from the phone's
+  /// network, once native code has said what it sees: no Internet, a
+  /// captive portal whose page asks to sign in, or an API that does not
+  /// answer from a present network. A network that Android could not
+  /// validate is present (censored networks often block its check): the
+  /// API does not answer from it. Null without a probe: the caller then
+  /// keeps its message, at once as before. The answer is kept for
+  /// [_guestConnectsFromCache].
+  Future<String?>? _guestNetworkMessage(Object error) {
+    if (error is! ApiFailure) return null;
+    final Future<NetworkReachability?>? probe = _reachabilityProbe(error);
+    if (probe == null) return null;
+    return probe.then((NetworkReachability? reachability) {
+      _guestReachability = reachability;
+      return switch (reachability) {
+        NetworkReachability.online ||
+        NetworkReachability.unvalidated => 'guest.apiUnreachable',
+        NetworkReachability.offline => 'guest.networkOffline',
+        NetworkReachability.captive => 'guest.captivePortal',
+        _ => null,
+      };
+    });
+  }
+
+  /// The guest network message last shown, for the notices that repeat it.
+  String? get _guestNetworkMessageKey => switch (_guestMessage) {
+    'guest.networkOffline' ||
+    'guest.captivePortal' ||
+    'guest.apiUnreachable' => _guestMessage,
+    _ => null,
+  };
+
+  /// A guest token that could not be renewed near its expiry may still
+  /// connect: it is valid, a network is present but the API does not answer,
+  /// and the mode is offered with entries this device keeps. The connection
+  /// then reaches its cached profile once the API fails again.
+  Future<bool> _guestConnectsFromCache() async {
+    final AuthSession? session = _session;
+    final NetworkReachability? reachability = _guestReachability;
+    final ProtocolPreference preference = effectiveProtocolPreference;
+    if (session == null ||
+        !session.expiresAt.isAfter(DateTime.now()) ||
+        (reachability != NetworkReachability.online &&
+            reachability != NetworkReachability.unvalidated) ||
+        (preference != ProtocolPreference.automatic &&
+            preference != ProtocolPreference.stealth)) {
+      return false;
+    }
+    return _stealthCacheProposable();
+  }
+
   void _guestFailure(Object error, {required String fallback}) {
     _guestMessage = switch (error) {
       ApiFailure(code: 'account_login_required') => 'guest.loginRequired',
@@ -207,8 +258,13 @@ extension GuestAccountsController on VpnAppController {
     } on SessionOperationCancelled {
       return false;
     } catch (error) {
+      final Future<String?>? network = _guestNetworkMessage(error);
+      final String? networkMessage = network == null ? null : await network;
       if (_guestCurrent(owner, operation)) {
-        _guestFailure(error, fallback: 'billing.purchaseError');
+        _guestFailure(
+          error,
+          fallback: networkMessage ?? 'billing.purchaseError',
+        );
       }
       return false;
     } finally {
@@ -249,8 +305,10 @@ extension GuestAccountsController on VpnAppController {
     } on SessionOperationCancelled {
       return false;
     } catch (error) {
+      final Future<String?>? network = _guestNetworkMessage(error);
+      final String? networkMessage = network == null ? null : await network;
       if (_guestCurrent(owner, operation)) {
-        _guestFailure(error, fallback: 'guest.restoreError');
+        _guestFailure(error, fallback: networkMessage ?? 'guest.restoreError');
       }
       return false;
     } finally {
@@ -500,6 +558,7 @@ extension GuestAccountsController on VpnAppController {
       if (!next.isGuest || !next.canClaimAccount) {
         _guestMessage = 'guest.loginRequired';
       } else {
+        // The API has just answered: its message stays, without a probe.
         _guestFailure(
           failure ?? const ApiProtocolException(),
           fallback: 'guest.claimError',
@@ -509,8 +568,13 @@ extension GuestAccountsController on VpnAppController {
     } on SessionOperationCancelled {
       return false;
     } catch (error) {
+      // When the phone's network is the cause, it is said rather than a
+      // failed creation.
+      final Object cause = failure ?? error;
+      final Future<String?>? network = _guestNetworkMessage(cause);
+      final String? networkMessage = network == null ? null : await network;
       if (_guestCurrent(owner, operation)) {
-        _guestFailure(failure ?? error, fallback: 'guest.claimError');
+        _guestFailure(cause, fallback: networkMessage ?? 'guest.claimError');
       }
       return false;
     } finally {
@@ -701,12 +765,17 @@ extension GuestAccountsController on VpnAppController {
       await reconcileSubmittedWrite();
       rethrow;
     } catch (error) {
+      final Future<String?>? network = _guestNetworkMessage(error);
+      final String? networkMessage = network == null ? null : await network;
       if (!authorizationCurrent()) {
         await reconcileSubmittedWrite();
         return _GuestRecovery.refused;
       }
       // Published first: an abandoned admission's purge keeps this message.
-      _guestFailure(error, fallback: 'guest.serviceUnavailable');
+      _guestFailure(
+        error,
+        fallback: networkMessage ?? 'guest.serviceUnavailable',
+      );
       if (!sessionWriteSubmitted && _isTransientFailure(error)) {
         _guestRecoveryDeferral = _GuestRecoveryDeferral(previous);
         return _GuestRecovery.deferred;
@@ -819,8 +888,13 @@ extension GuestAccountsController on VpnAppController {
     } on SessionOperationCancelled {
       return _GuestRecovery.refused;
     } catch (error) {
+      final Future<String?>? network = _guestNetworkMessage(error);
+      final String? networkMessage = network == null ? null : await network;
       if (!_disposed) {
-        _guestFailure(error, fallback: 'guest.serviceUnavailable');
+        _guestFailure(
+          error,
+          fallback: networkMessage ?? 'guest.serviceUnavailable',
+        );
       }
       if (!oldOperation.isCurrent &&
           !_disposed &&
@@ -904,7 +978,7 @@ extension GuestAccountsController on VpnAppController {
       return false;
     } on ApiFailure catch (error) {
       if (_ownsAuthentication(owner)) {
-        _setNotice(ApiErrorMessages.fromFailure(error));
+        _setApiFailureNotice(error);
       }
       return false;
     } catch (error) {

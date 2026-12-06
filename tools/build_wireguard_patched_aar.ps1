@@ -3,8 +3,9 @@
 Builds the reviewed local WireGuard AAR used by release builds.
 
 Recompiles the reviewed Java/manifest patches and packages libwg-go rebuilt by
-build_wireguard_native.ps1. The protected-start JNI contract must be available
-on every ABI. Other native libraries remain identical to the official AAR.
+build_wireguard_native.ps1. The protected-start JNI contract and the stealth
+engine (Xray-core, XrayNative JNI, GoBackend.updatePeerEndpoint) must be
+available on every ABI. Other native libraries remain identical to the official AAR.
 
 AGP 9.3 throws while transforming a file-dependency AAR containing an empty
 R.txt. WireGuard's tunnel library deliberately has no Android resources, so
@@ -40,6 +41,16 @@ $startupPatch = Join-Path $root 'patches\wireguard-android\0002-go-backend-prote
 $copiedStartupPatch = Join-Path $sourceRoot 'patches\fuzevpn\0002-go-backend-protected-start.patch'
 $runtimeUpdatePatch = Join-Path $root 'patches\wireguard-android\0003-go-runtime-and-handshake-update.patch'
 $copiedRuntimeUpdatePatch = Join-Path $sourceRoot 'patches\fuzevpn\0003-go-runtime-and-handshake-update.patch'
+$stealthEnginePatch = Join-Path $root 'patches\wireguard-android\0004-stealth-engine-xray-core.patch'
+$copiedStealthEnginePatch = Join-Path $sourceRoot 'patches\fuzevpn\0004-stealth-engine-xray-core.patch'
+$expectedStealthEnginePatchSha256 = 'e4e50147ffd32ef613af451c046e311bc1cd2cb0cf994b419f7a42a7a5e1f2ba'
+$expectedXrayCore = [ordered]@{
+    module = 'github.com/xtls/xray-core'
+    version = 'v1.260327.1-0.20261109052709-676eaf66f8f0'
+    commit = '676eaf66f8f05d4d558ee7a74b4736623d3feeb9'
+    engineVersion = '26.11.9'
+}
+$expectedXrayPatchManifestSha256 = '3e3f17d99b43622e9fe5f4d2faf9756c46fbcd64f9c26cf4aac0299b1f6c16f2'
 $outputDirectory = Join-Path $sourceRoot 'dist'
 $outputAar = Join-Path $outputDirectory "tunnel-$version-fuzevpn-fgs.aar"
 $outputMetadata = Join-Path $outputDirectory "tunnel-$version-fuzevpn-fgs.metadata.json"
@@ -81,16 +92,25 @@ Require-Path $startupPatch 'Protected-start WireGuard patch'
 Require-Path $copiedStartupPatch 'Copied protected-start patch'
 Require-Path $runtimeUpdatePatch 'Go runtime and handshake update patch'
 Require-Path $copiedRuntimeUpdatePatch 'Copied Go runtime and handshake update patch'
+Require-Path $stealthEnginePatch 'Stealth engine patch'
+Require-Path $copiedStealthEnginePatch 'Copied stealth engine patch'
 
 $importMetadata = Get-Content -LiteralPath $importMetadataPath -Raw | ConvertFrom-Json
 if ($importMetadata.source.commit -ne $expectedCommit) {
     throw "Unexpected WireGuard source commit: $($importMetadata.source.commit)"
 }
 $runtimeUpdatePatchHash = (Get-FileHash -LiteralPath $runtimeUpdatePatch -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($runtimeUpdatePatchHash -ne 'cc6624be2e950edef4e15c9d232581e1242525d96f437e693e82f03f9310ffd4' -or
+if ($runtimeUpdatePatchHash -ne 'e95ea9af4db4be0b50dab879b143e87d56262cfbefe8cd0bbc8e9c68ed3ae21f' -or
     $runtimeUpdatePatchHash -ne $importMetadata.nativeRuntimePatch.sha256 -or
     $runtimeUpdatePatchHash -ne (Get-FileHash -LiteralPath $copiedRuntimeUpdatePatch -Algorithm SHA256).Hash.ToLowerInvariant()) {
     throw 'Go runtime and handshake source patch does not match its reviewed metadata.'
+}
+
+$stealthEnginePatchHash = (Get-FileHash -LiteralPath $stealthEnginePatch -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($stealthEnginePatchHash -ne $expectedStealthEnginePatchSha256 -or
+    $stealthEnginePatchHash -ne $importMetadata.stealthEnginePatch.sha256 -or
+    $stealthEnginePatchHash -ne (Get-FileHash -LiteralPath $copiedStealthEnginePatch -Algorithm SHA256).Hash.ToLowerInvariant()) {
+    throw 'Stealth engine source patch does not match its reviewed metadata.'
 }
 
 $startupPatchHash = (Get-FileHash -LiteralPath $startupPatch -Algorithm SHA256).Hash.ToLowerInvariant()
@@ -102,10 +122,18 @@ if (-not $NativeDirectory) { $NativeDirectory = Join-Path $root 'build\wireguard
 $nativeMetadataPath = Join-Path $NativeDirectory 'metadata.json'
 Require-Path $nativeMetadataPath 'Rebuilt WireGuard native metadata'
 $nativeMetadata = Get-Content -LiteralPath $nativeMetadataPath -Raw | ConvertFrom-Json
-if ($nativeMetadata.go -ne 'go version go1.26.9 windows/amd64' -or
+if ($nativeMetadata.go -ne 'go version go1.27.4 windows/amd64' -or
     $nativeMetadata.module -ne 'golang.zx2c4.com/wireguard v0.0.0-20261024220952-b3bc704ef0ee' -or
-    $nativeMetadata.runtimePatchManifestSha256 -ne '9580d03064a6c0247bd543ae6311991b330dd94ff6352e2fd0e09761ab9d0127') {
-    throw 'Native metadata does not identify the reviewed Go 1.26.9 runtime and WireGuard handshake and IPv6 length corrections.'
+    $nativeMetadata.runtimePatchManifestSha256 -ne 'd91f7f4fe3410eff447e4845a8af2431db8114eae13a0c90cd36e062cdadfc54') {
+    throw 'Native metadata does not identify the reviewed Go 1.27.4 runtime and WireGuard handshake and IPv6 length corrections.'
+}
+$nativeXray = $nativeMetadata.PSObject.Properties['xrayCore']
+if (-not $nativeXray) { throw 'Native metadata does not identify the linked Xray-core.' }
+foreach ($key in $expectedXrayCore.Keys) {
+    if ($nativeXray.Value.$key -ne $expectedXrayCore[$key]) { throw "Native metadata names another Xray-core ($key)." }
+}
+if ($nativeXray.Value.patch.manifestSha256 -ne $expectedXrayPatchManifestSha256 -or $nativeXray.Value.patch.substitutions -ne 2) {
+    throw 'Native metadata does not identify the reviewed Xray-core change.'
 }
 foreach ($inputFile in $nativeMetadata.sourceHashes.PSObject.Properties) {
     $inputPath = Join-Path $sourceRoot ("tunnel\tools\libwg-go\" + $inputFile.Name)
@@ -251,6 +279,9 @@ try {
         -not ($goBackendJavap -match 'wgSetConfig')) {
         throw 'Patched WireGuard AAR lacks the audited shared VPN host lifecycle API.'
     }
+    if (-not ($goBackendJavap -match 'public synchronized void updatePeerEndpoint\(com\.wireguard\.android\.backend\.Tunnel, java\.lang\.String\) throws java\.lang\.Exception')) {
+        throw 'Patched WireGuard AAR lacks GoBackend.updatePeerEndpoint.'
+    }
     $hostListenerJavap = & $javap -private -classpath (Join-Path $verifyDirectory 'classes.jar') 'com.wireguard.android.backend.GoBackend$HostLifecycleListener'
     if ($LASTEXITCODE -ne 0 -or
         -not ($hostListenerJavap -match 'onSystemStart') -or
@@ -273,6 +304,12 @@ try {
         $verifiedNativeDirectory = Join-Path $verifyDirectory "jni\$abi"
         $nativeLibraries = @(Get-ChildItem -LiteralPath $nativeDirectory -Filter '*.so' -File)
         if ($nativeLibraries.Count -eq 0) { throw "WireGuard native libraries are missing for $abi" }
+        $packagedGo = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes((Join-Path $verifiedNativeDirectory 'libwg-go.so')))
+        foreach ($method in @('xrayVersion', 'xrayStart', 'xrayLocalPort', 'xraySwitch', 'xrayStop', 'xrayStopAll', 'xrayDownlinkPackets')) {
+            if (-not $packagedGo.Contains("Java_com_fuzevpn_android_stealth_XrayNative_$method")) {
+                throw "Patched WireGuard AAR lacks the stealth engine JNI for ${abi}: $method"
+            }
+        }
         foreach ($native in $nativeLibraries) {
             $verifiedNative = Join-Path $verifiedNativeDirectory $native.Name
             Require-Path $verifiedNative "Packaged WireGuard native library for $abi"
@@ -291,8 +328,10 @@ try {
         patchSha256 = $expectedPatchSha256
         protectedStartPatchSha256 = $startupPatchHash
         nativeRuntimePatchSha256 = $runtimeUpdatePatchHash
+        stealthEnginePatchSha256 = $stealthEnginePatchHash
+        xrayCore = $nativeXray.Value
         jdk = (& (Join-Path $JavaHome 'bin\java.exe') -version 2>&1 | Select-Object -First 1).ToString()
-        nativeLibraries = 'libwg-go rebuilt from pinned source with protected-start JNI; other libraries unchanged from official AAR.'
+        nativeLibraries = 'libwg-go rebuilt from pinned source with protected-start JNI and the Xray-core stealth engine; other libraries unchanged from official AAR.'
         nativeBuild = $nativeMetadata
         emptyRTxt = 'Excluded because AGP 9.3 fails transforming a local AAR with empty R.txt.'
         abi = @('arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64')

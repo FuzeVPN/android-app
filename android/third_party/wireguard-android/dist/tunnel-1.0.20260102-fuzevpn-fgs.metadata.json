@@ -1,66 +1,124 @@
 {
   "schema": "https://fuzevpn.com/schemas/wireguard-patched-aar-v1.json",
   "artifact": "tunnel-1.0.20260102-fuzevpn-fgs.aar",
-  "sha256": "bf563b779e670647e7d47751e7f4ff5d90299272640af7814c52f74bfe8c4b73",
+  "sha256": "113906da8673ba573e012f408bc085e29036685099b0f59209908b419db242ca",
   "upstreamAarSha256": "2b9c16db026496123e4db695d26d03d1958a201096c7c4c89b21077dc70f3119",
   "sourceCommit": "09b75c2bd37f749e2a8c85876394854113c74be7",
   "patchSha256": "777a8563e37ca11c4bf084820c3fd69e12280c5dd48af99274cf407dcfacd92c",
   "protectedStartPatchSha256": "e6861dba0b06e569b65119029c7d817adc98b4120e36d75c95af7ff4999e1ded",
-  "nativeRuntimePatchSha256": "cc6624be2e950edef4e15c9d232581e1242525d96f437e693e82f03f9310ffd4",
+  "nativeRuntimePatchSha256": "e95ea9af4db4be0b50dab879b143e87d56262cfbefe8cd0bbc8e9c68ed3ae21f",
+  "stealthEnginePatchSha256": "e4e50147ffd32ef613af451c046e311bc1cd2cb0cf994b419f7a42a7a5e1f2ba",
+  "xrayCore": {
+    "module": "github.com/xtls/xray-core",
+    "version": "v1.260327.1-0.20261109052709-676eaf66f8f0",
+    "commit": "676eaf66f8f05d4d558ee7a74b4736623d3feeb9",
+    "engineVersion": "26.11.9",
+    "license": "MPL-2.0",
+    "patch": {
+      "manifest": "xray-udp-queue.json",
+      "manifestSha256": "3e3f17d99b43622e9fe5f4d2faf9756c46fbcd64f9c26cf4aac0299b1f6c16f2",
+      "patch": "xray-udp-queue.patch",
+      "patchSha256": "a28c858c5fb4afdb6d9976d6f3f61625bae0f67629154941e25041dcc2017abf",
+      "file": "app/proxyman/inbound/worker.go",
+      "originalSha256": "670e88f15842e56b9b6cfd681618d2c737c34c4f9debf850935fb52fb6e196e6",
+      "patchedSha256": "111c19dfda5e299a091f0c66380a5d84a250c2cee1849a5636ae1795f016ca44",
+      "substitutions": 2,
+      "build": "go mod vendor in a temporary copy of the verified module cache, then go build -mod=vendor -overlay"
+    }
+  },
   "jdk": "openjdk version \"17.0.20.1\" 2026-08-18",
-  "nativeLibraries": "libwg-go rebuilt from pinned source with protected-start JNI; other libraries unchanged from official AAR.",
+  "nativeLibraries": "libwg-go rebuilt from pinned source with protected-start JNI and the Xray-core stealth engine; other libraries unchanged from official AAR.",
   "nativeBuild": {
     "schema": "https://fuzevpn.com/schemas/wireguard-native-build-v1.json",
-    "builtAtUtc": "2026-10-29T16:29:33.5157096Z",
-    "go": "go version go1.26.9 windows/amd64",
+    "builtAtUtc": "2026-12-05T09:46:41.1870667Z",
+    "go": "go version go1.27.4 windows/amd64",
     "goArchive": {
-      "sha256": "d722201a9c0c086d1610e111c48203009af690892ed708072bd5ae20160e7a59",
-      "url": "https://dl.google.com/go/go1.26.9.windows-amd64.zip"
+      "url": "https://dl.google.com/go/go1.27.4.windows-amd64.zip",
+      "sha256": "178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1e7e"
+    },
+    "goToolchainVerification": {
+      "comparedWith": "goArchive",
+      "files": 15659,
+      "exceptions": "reviewed runtime patch targets and marker"
+    },
+    "goModules": {
+      "goFlags": "-mod=readonly",
+      "goWork": "off",
+      "verify": "all modules verified",
+      "log": "logs/go-mod-verify.log",
+      "build": "-mod=vendor",
+      "vendorLog": "logs/go-mod-vendor.log",
+      "vendoredFilesComparedWithModuleCache": 2139
     },
     "goSourceArchive": {
-      "sha256": "9735d7dcdb65b35d3fa577f04064737c03b89cf1a2b71e6e69fe2f3c6f9fd4ca",
-      "url": "https://dl.google.com/go/go1.26.9.src.tar.gz"
+      "url": "https://dl.google.com/go/go1.27.4.src.tar.gz",
+      "sha256": "73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099"
     },
-    "runtimePatchManifestSha256": "9580d03064a6c0247bd543ae6311991b330dd94ff6352e2fd0e09761ab9d0127",
-    "runtimePatchSha256": "d0b1fc4c89ea06186c5a3926efd12ea0a570fd65e111e699fb1b55de5e483d4a",
+    "runtimePatchManifestSha256": "d91f7f4fe3410eff447e4845a8af2431db8114eae13a0c90cd36e062cdadfc54",
+    "runtimePatchSha256": "8da409e78eb0ba5fa6ea5584f0e7608ab68efcfff2829ea8646b77e44bf9fe54",
     "ndk": {
       "version": "28.2.13676358",
+      "revision": "28.2.13676358",
+      "sourcePropertiesSha256": "c00aa236fdb205e9be9edd9e2169763e48aca52735efff4e16f34205d49783b5",
       "path": "C:\\Users\\Tak\\.codex\\toolchains\\android-sdk\\ndk\\28.2.13676358"
     },
     "api": 21,
     "module": "golang.zx2c4.com/wireguard v0.0.0-20261024220952-b3bc704ef0ee",
+    "xrayCore": {
+      "module": "github.com/xtls/xray-core",
+      "version": "v1.260327.1-0.20261109052709-676eaf66f8f0",
+      "commit": "676eaf66f8f05d4d558ee7a74b4736623d3feeb9",
+      "engineVersion": "26.11.9",
+      "license": "MPL-2.0",
+      "patch": {
+        "manifest": "xray-udp-queue.json",
+        "manifestSha256": "3e3f17d99b43622e9fe5f4d2faf9756c46fbcd64f9c26cf4aac0299b1f6c16f2",
+        "patch": "xray-udp-queue.patch",
+        "patchSha256": "a28c858c5fb4afdb6d9976d6f3f61625bae0f67629154941e25041dcc2017abf",
+        "file": "app/proxyman/inbound/worker.go",
+        "originalSha256": "670e88f15842e56b9b6cfd681618d2c737c34c4f9debf850935fb52fb6e196e6",
+        "patchedSha256": "111c19dfda5e299a091f0c66380a5d84a250c2cee1849a5636ae1795f016ca44",
+        "substitutions": 2,
+        "build": "go mod vendor in a temporary copy of the verified module cache, then go build -mod=vendor -overlay"
+      }
+    },
     "sourceHashes": {
       "api-android.go": "53427a92d20e46e430fd7cfc855c4ac857c3e54a1dff8344f930665e4fa2876c",
-      "jni.c": "60496563d5ff416de4ad5eae76951a2ade16352bda473c2a54cffac23cdf7057",
-      "go.mod": "0662241a2ffb13094a8cdd93ec09a329cd87759e34309063137622dbeb8a455c",
-      "go.sum": "8860837f0c1ad66404d75869cf682563e3cdcbb87fa5091de830d83ea3bd598b",
+      "jni.c": "4d0a9eace0a1ea7af435f7446ec563a99085287aa3d849664e6214afed035c5f",
+      "xray-android.go": "b37f7685e289bc21a7ec510a1c0a02087d1dae23b33972e2f344ec65802b7659",
+      "stealth/config.go": "779702cbb53cd2a2191c5182e6f3cf244b28a79eceb06be4c5d39b6302ee34b1",
+      "stealth/stealth.go": "00f820b54a27697c71366d5208bf1acdbef9483fb8852d3a5c8362d6d7bc49b0",
+      "go.mod": "4f8ea47040c42ebca8b9028490dd01f73efe1d758af19cbe9bc9a1320d4f58e5",
+      "go.sum": "0bd9a92c671762d45111b223a72baff07ddffa79e548cb9ebbee5724a5b8d35b",
       "goruntime-boottime-over-monotonic.diff": "ec9a55d3bca1ec38195469c5c863cf3323dff9eb6531383f12c36b9c75acb395",
-      "goruntime-go1.26.9-boottime.diff": "d0b1fc4c89ea06186c5a3926efd12ea0a570fd65e111e699fb1b55de5e483d4a",
-      "goruntime-go1.26.9-boottime.json": "9580d03064a6c0247bd543ae6311991b330dd94ff6352e2fd0e09761ab9d0127"
+      "goruntime-go1.27.4-boottime.diff": "8da409e78eb0ba5fa6ea5584f0e7608ab68efcfff2829ea8646b77e44bf9fe54",
+      "goruntime-go1.27.4-boottime.json": "d91f7f4fe3410eff447e4845a8af2431db8114eae13a0c90cd36e062cdadfc54",
+      "xray-udp-queue.json": "3e3f17d99b43622e9fe5f4d2faf9756c46fbcd64f9c26cf4aac0299b1f6c16f2",
+      "xray-udp-queue.patch": "a28c858c5fb4afdb6d9976d6f3f61625bae0f67629154941e25041dcc2017abf"
     },
     "abi": [
       {
         "name": "arm64-v8a",
         "file": "arm64-v8a/libwg-go.so",
-        "sha256": "96babb07d34d48f1fa20e44181b4bd46f4c88ade29c07899f2c22b02a465ef6f",
+        "sha256": "c949b7e54788121b5f0e5dc421635136e484d2a9118e63cfede6e9ce934e0bc6",
         "log": "logs/arm64-v8a.log"
       },
       {
         "name": "armeabi-v7a",
         "file": "armeabi-v7a/libwg-go.so",
-        "sha256": "a07c7f4de50400929272e021a76b0274be800f73a669f4fc1004a9d6d4479cdd",
+        "sha256": "578a0b344ceba9f1facac3d2f88568a80a1ea3024902c2ae0a0abc6dbadd3c04",
         "log": "logs/armeabi-v7a.log"
       },
       {
         "name": "x86_64",
         "file": "x86_64/libwg-go.so",
-        "sha256": "aa42b6d8dc36309819979de3eef10e6049aced0ee27ded81240643f5ce9dae33",
+        "sha256": "3cf23d3023da1aa00f52791ff0c37a06a0bf569c31c6ead05c3702a450c68fb4",
         "log": "logs/x86_64.log"
       },
       {
         "name": "x86",
         "file": "x86/libwg-go.so",
-        "sha256": "058121b257e3a42ee1090c2502cdf0955e8aa11c56e5571732cc8a738ba1642d",
+        "sha256": "c0ad1f0d8c69ef3a16b24bb087960f301842690d83aa0cb83f57eb95389fb099",
         "log": "logs/x86.log"
       }
     ]

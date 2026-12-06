@@ -294,6 +294,32 @@ void main() {
       );
     });
 
+    test('a narrower choice (Stealth) keeps only the servers it accepts', () {
+      final first = server('a');
+      final selected = server('b');
+      final stealth = server('c');
+      final openvpn = server('d', protocols: {VpnProtocol.openVpn});
+      bool accepts(Location server) =>
+          server.id == stealth.id || server.id == openvpn.id;
+      expect(
+        chooseLocationServer(
+          [first, selected, stealth, openvpn],
+          selectedProtocol: VpnProtocol.wireGuard,
+          selectedLocationId: selected.id,
+          accepts: accepts,
+        ),
+        same(stealth),
+      );
+      expect(
+        chooseLocationServer(
+          [first, selected, openvpn],
+          selectedProtocol: VpnProtocol.wireGuard,
+          accepts: accepts,
+        ),
+        isNull,
+      );
+    });
+
     test('choosing a country or city never escapes its current members', () {
       final paris = server('a-paris');
       final lyon = server('b-lyon', city: 'Lyon');

@@ -290,6 +290,28 @@ class AppLocalizationsSr extends AppLocalizations {
   String get connection_protocol => 'Протокол';
 
   @override
+  String get connection_protocolAutomatic => 'Аутоматски';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Користи WireGuard и покушава Stealth ако је WireGuard блокиран.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Користи WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Брз и безбедан: најбољи избор за сваки дан.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Проверен и широко компатибилан, спорији од WireGuard-а.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'За мреже и земље које блокирају VPN: веза изгледа као обичан веб-саобраћај. Спорији: чувајте га као резерву.';
+
+  @override
   String get connection_connect => 'Повежи се';
 
   @override
@@ -586,6 +608,9 @@ class AppLocalizationsSr extends AppLocalizations {
   String get action_renew => 'Обнови';
 
   @override
+  String get action_update => 'Ажурирај';
+
+  @override
   String get action_signOut => 'Одјави се';
 
   @override
@@ -734,6 +759,8 @@ class AppLocalizationsSr extends AppLocalizations {
           'Уређај је промењен током промене локације',
       'tunnel_stop_failed': 'Промена локације није доступна',
       'device_clock_ahead': 'Сат уређаја је испред',
+      'stealth_preference_unavailable': 'Stealth није доступан',
+      'stealth_update_required': 'За Stealth је потребно ажурирање',
       'other': 'Операција није успела',
     });
     return '$_temp0';
@@ -786,6 +813,10 @@ class AppLocalizationsSr extends AppLocalizations {
           'Претходни тунел мора да буде потпуно заустављен пре нове везе.',
       'device_clock_ahead':
           'Чини се да је сат овог уређаја испред стварног времена. Укључите аутоматски датум и време да бисте остали пријављени.',
+      'stealth_preference_unavailable':
+          'Stealth тренутно не може да се користи. FuzeVPN се повезује у режиму Аутоматски.',
+      'stealth_update_required':
+          'Stealth захтева новију верзију FuzeVPN-а. Ажурирајте апликацију преко Google Play-а.',
       'other':
           'Операција није могла да се заврши. Покушајте поново или пошаљите дијагностички код подршци.',
     });
@@ -833,6 +864,10 @@ class AppLocalizationsSr extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 није доступан',
       'invalid_ip_families': 'Мрежна конфигурација је одбијена',
       'openvpn_renewal_expired': 'OpenVPN сертификат је истекао',
+      'network_offline': 'Нема интернет везе',
+      'network_captive_portal': 'Потребна је пријава на мрежу',
+      'network_unvalidated': 'Мрежа без интернета',
+      'api_unreachable': 'FuzeVPN не одговара',
       'other': 'Услуга није доступна',
     });
     return '$_temp0';
@@ -895,10 +930,22 @@ class AppLocalizationsSr extends AppLocalizations {
           'Конфигурација тунела је непотпуна или не одговара овлашћеним адресама. Покушајте поново из апликације.',
       'openvpn_renewal_expired':
           'OpenVPN сертификат је истекао. Покрените нову везу у апликацији да бисте га обновили.',
+      'network_offline':
+          'Проверите Wi-Fi или мобилне податке и покушајте поново.',
+      'network_captive_portal':
+          'Ова мрежа тражи пријаву на својој веб-страници. Пријавите се и покушајте поново.',
+      'network_unvalidated':
+          'Изгледа да ова мрежа не даје приступ интернету. Пробајте другу мрежу.',
+      'api_unreachable':
+          'FuzeVPN не одговара са ове мреже. Покушајте касније или користите другу мрежу.',
       'other': 'Дошло је до грешке на серверу. Покушајте поново касније.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN не одговара са ове мреже. Изаберите протокол Аутоматски или Stealth да бисте се ипак повезали.';
 
   @override
   String get notice_retryLater => 'Покушајте поново за неколико тренутака.';
@@ -1051,6 +1098,10 @@ class AppLocalizationsSr extends AppLocalizations {
       'openvpn_recovery_failed': 'Опоравак OpenVPN-а није успео',
       'openvpn_renewal_required': 'Потребно је обнављање OpenVPN сертификата',
       'openvpn_renewal_rate_limited': 'Превише покушаја',
+      'stealth_entries_unavailable': 'Stealth није спреман',
+      'stealth_engine_unavailable': 'Stealth није доступан',
+      'stealth_handshake_timeout': 'Stealth није одговорио',
+      'cached_profile_unavailable': 'Нема сачуване везе',
       'other': 'Неразврстана нативна VPN грешка',
     });
     return '$_temp0';
@@ -1258,6 +1309,14 @@ class AppLocalizationsSr extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore није могао да креира или потпише OpenVPN P-256 CSR.',
       'openvpn_renewal_rate_limited': 'Сачекајте пре него што покушате поново.',
+      'stealth_entries_unavailable':
+          'Овај уређај нема важеће податке за Stealth. Повежите се једном док је FuzeVPN доступан или изаберите Аутоматски.',
+      'stealth_engine_unavailable':
+          'Stealth не може да се покрене на овом уређају. Изаберите Аутоматски или WireGuard.',
+      'stealth_handshake_timeout':
+          'Тунел није одговорио преко Stealth-а. Покушајте касније или изаберите другу локацију.',
+      'cached_profile_unavailable':
+          'FuzeVPN није доступан и ниједна сачувана веза не одговара овој локацији. Покушајте касније.',
       'other':
           'Недокументована нативна грана није успела. Пошаљите дијагностички код приказан испод подршци.',
     });
@@ -2080,6 +2139,14 @@ class AppLocalizationsSr extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Услуга је привремено недоступна. Покушајте поново за који тренутак.';
+
+  @override
+  String get guest_networkOffline =>
+      'Нема интернет везе. Проверите Wi-Fi или мобилне податке и покушајте поново.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN не одговара са ове мреже. Покушајте касније или користите другу мрежу.';
 
   @override
   String get guest_restoreError =>

@@ -291,6 +291,28 @@ class AppLocalizationsHu extends AppLocalizations {
   String get connection_protocol => 'Protokoll';
 
   @override
+  String get connection_protocolAutomatic => 'Automatikus';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'WireGuardot használ, és megpróbálja a Stealth-et, ha a WireGuard le van tiltva.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'WireGuardot használ.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Gyors és biztonságos: a legjobb választás minden napra.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Bevált és széles körben kompatibilis, lassabb a WireGuardnál.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'VPN-t tiltó hálózatokhoz és országokhoz: a kapcsolat hétköznapi webes forgalomnak látszik. Lassabb: tartsa tartaléknak.';
+
+  @override
   String get connection_connect => 'Csatlakozás';
 
   @override
@@ -589,6 +611,9 @@ class AppLocalizationsHu extends AppLocalizations {
   String get action_renew => 'Megújítás';
 
   @override
+  String get action_update => 'Frissítés';
+
+  @override
   String get action_signOut => 'Kijelentkezés';
 
   @override
@@ -740,6 +765,8 @@ class AppLocalizationsHu extends AppLocalizations {
           'Az eszköz megváltozott a hely váltása közben',
       'tunnel_stop_failed': 'Hely váltása nem lehetséges',
       'device_clock_ahead': 'Az eszköz órája siet',
+      'stealth_preference_unavailable': 'A Stealth nem érhető el',
+      'stealth_update_required': 'A Stealthhez frissítés szükséges',
       'other': 'A művelet sikertelen',
     });
     return '$_temp0';
@@ -793,6 +820,10 @@ class AppLocalizationsHu extends AppLocalizations {
           'Az új csatlakozás előtt az előző alagutat teljesen le kell állítani.',
       'device_clock_ahead':
           'Ennek az eszköznek az órája sietni látszik. Kapcsolja be az automatikus dátum és idő beállítást, hogy bejelentkezve maradhasson.',
+      'stealth_preference_unavailable':
+          'A Stealth most nem használható. A FuzeVPN Automatikus módban csatlakozik.',
+      'stealth_update_required':
+          'A Stealthhez a FuzeVPN újabb verziója kell. Frissítse az alkalmazást a Google Playen.',
       'other':
           'A műveletet nem sikerült befejezni. Próbálja újra, vagy küldje el a diagnosztikai kódot az ügyfélszolgálatnak.',
     });
@@ -840,6 +871,10 @@ class AppLocalizationsHu extends AppLocalizations {
       'ipv6_unavailable': 'Az IPv6 nem érhető el',
       'invalid_ip_families': 'A hálózati konfigurációt elutasították',
       'openvpn_renewal_expired': 'Az OpenVPN-tanúsítvány lejárt',
+      'network_offline': 'Nincs internetkapcsolat',
+      'network_captive_portal': 'Bejelentkezés szükséges a hálózatba',
+      'network_unvalidated': 'Internet nélküli hálózat',
+      'api_unreachable': 'A FuzeVPN nem válaszol',
       'other': 'A szolgáltatás nem érhető el',
     });
     return '$_temp0';
@@ -908,10 +943,22 @@ class AppLocalizationsHu extends AppLocalizations {
           'Az alagút beállítása hiányos, vagy nem egyezik a jóváhagyott címekkel. Próbálja újra az alkalmazásból.',
       'openvpn_renewal_expired':
           'Az OpenVPN-tanúsítvány lejárt. A megújításához indítson új kapcsolatot az alkalmazásban.',
+      'network_offline':
+          'Ellenőrizze a Wi-Fi-t vagy a mobiladatot, majd próbálja újra.',
+      'network_captive_portal':
+          'Ez a hálózat a weboldalán kéri a bejelentkezést. Jelentkezzen be, majd próbálja újra.',
+      'network_unvalidated':
+          'Úgy tűnik, ez a hálózat nem ad hozzáférést az internethez. Próbáljon másik hálózatot.',
+      'api_unreachable':
+          'A FuzeVPN nem válaszol erről a hálózatról. Próbálja újra később, vagy használjon másik hálózatot.',
       'other': 'Szerverhiba történt. Próbálja újra később.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'A FuzeVPN nem válaszol erről a hálózatról. Válassza az Automatikus vagy a Stealth protokollt, hogy mégis csatlakozzon.';
 
   @override
   String get notice_retryLater => 'Próbálja újra néhány pillanat múlva.';
@@ -1068,6 +1115,10 @@ class AppLocalizationsHu extends AppLocalizations {
       'openvpn_recovery_failed': 'Az OpenVPN-helyreállítás sikertelen',
       'openvpn_renewal_required': 'Az OpenVPN-tanúsítványt meg kell újítani',
       'openvpn_renewal_rate_limited': 'Túl sok próbálkozás',
+      'stealth_entries_unavailable': 'A Stealth nem áll készen',
+      'stealth_engine_unavailable': 'A Stealth nem érhető el',
+      'stealth_handshake_timeout': 'A Stealth nem válaszolt',
+      'cached_profile_unavailable': 'Nincs mentett kapcsolat',
       'other': 'Besorolatlan natív VPN-hiba',
     });
     return '$_temp0';
@@ -1279,6 +1330,14 @@ class AppLocalizationsHu extends AppLocalizations {
           'Az Android Keystore nem tudta létrehozni vagy aláírni az OpenVPN P-256 CSR-t.',
       'openvpn_renewal_rate_limited':
           'Kérjük, várjon, mielőtt újra megpróbálja.',
+      'stealth_entries_unavailable':
+          'Ezen az eszközön nincsenek érvényes Stealth-adatok. Csatlakozzon egyszer, amíg a FuzeVPN elérhető, vagy válassza az Automatikus lehetőséget.',
+      'stealth_engine_unavailable':
+          'A Stealth nem indítható el ezen az eszközön. Válassza az Automatikus vagy a WireGuard lehetőséget.',
+      'stealth_handshake_timeout':
+          'Az alagút nem válaszolt a Stealthen keresztül. Próbálja újra később, vagy válasszon másik helyszínt.',
+      'cached_profile_unavailable':
+          'A FuzeVPN nem érhető el, és egyik mentett kapcsolat sem felel meg ennek a helyszínnek. Próbálja újra később.',
       'other':
           'Egy dokumentálatlan natív ágban hiba történt. Küldje el az alábbi diagnosztikai kódot az ügyfélszolgálatnak.',
     });
@@ -2095,6 +2154,14 @@ class AppLocalizationsHu extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'A szolgáltatás átmenetileg nem érhető el. Próbálja újra kis idő múlva.';
+
+  @override
+  String get guest_networkOffline =>
+      'Nincs internetkapcsolat. Ellenőrizze a Wi-Fi-t vagy a mobiladatot, majd próbálja újra.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'A FuzeVPN nem válaszol erről a hálózatról. Próbálja újra később, vagy használjon másik hálózatot.';
 
   @override
   String get guest_restoreError =>

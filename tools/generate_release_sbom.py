@@ -4,7 +4,10 @@
 
 The source-input snapshot and an optional inspected AAB are separate subjects.
 Lockfile selection is never promoted to proof of retention after R8. Go runtime
-and module composition is read from the ELF Go build-info record, not strings.
+and module composition is read from the ELF Go build-info record, not strings;
+a -mod=vendor build takes its module h1 from the go.sum of the AAR provenance, and
+the Xray-core file changed by the reviewed patch is attributed from that provenance
+and the copy the source distribution publishes.
 Only Python's standard library is required. No artifact is executed/extracted.
 """
 from __future__ import annotations
@@ -21,9 +24,13 @@ import xml.etree.ElementTree as ET
 import zipfile
 
 TOOL = "FuzeVPN generate_release_sbom.py/1"
+XRAY_MODULE = "github.com/xtls/xray-core"
 LOCK = "android/gradle/dependency-locks/app-patched.lockfile"
 AAR_METADATA = "android/third_party/wireguard-android/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json"
 GO_MOD = "android/third_party/wireguard-android/tunnel/tools/libwg-go/go.mod"
+# Upstream files changed by a reviewed patch, published at <module>@<version>/<file>
+# (android/source-distribution/README.md); the AAR provenance records the patch.
+MODIFIED_SOURCES = "android/source-distribution/modified"
 RELEASE_CONFIGS = {"releaseCompileClasspath", "releaseRuntimeClasspath"}
 NATIVE_DEPENDENCIES = "android/app/src/main/cpp/third_party/deps/DEPENDENCIES-METADATA.json"
 VERIFICATION = "android/gradle/verification-metadata.xml"
@@ -238,8 +245,18 @@ class Inventory:
         if item not in self.relationships:
             self.relationships.append(item)
 
+    def file(self, key: str, name: str, payload: bytes, evidence: dict) -> str:
+        """A source file described outside any inspected archive (a modified upstream file)."""
+        ref = identifier("File", key)
+        self.files[ref] = {"SPDXID": ref, "fileName": name,
+            "checksums": [{"algorithm": "SHA256", "checksumValue": digest(payload)},
+                {"algorithm": "SHA1", "checksumValue": digest(payload, "sha1")}],
+            "licenseConcluded": "NOASSERTION", "licenseInfoInFiles": ["NOASSERTION"],
+            "copyrightText": "NOASSERTION", "annotations": self.annotation(evidence)}
+        return ref
+
     def archive(self, data: bytes, label: str, origin: str, kind: str,
-                engine_revisions: tuple[str, ...] = ()) -> tuple[str, list[dict]]:
+                engine_revisions: tuple[str, ...] = (), go_sums: dict | None = None) -> tuple[str, list[dict]]:
         import io
         archive_hash = digest(data)
         ref = self.package("Archive", archive_hash, label, evidence={"scope": kind,
@@ -287,16 +304,94 @@ class Inventory:
                             {"scope": "statically-linked-runtime", "evidence": "Go ELF build-info; per-package symbol reachability not asserted"})
                         self.link(file_ref, "STATIC_LINK", runtime_id)
                         for module in info["modules"]:
+                            # A -mod=vendor build records no h1: the go.sum of its provenance gives it.
+                            locked = (go_sums or {}).get((module["path"], module["version"]))
                             module_id = self.package("GoModule", module["path"] + "@" + module["version"],
                                 module["path"], module["version"],
                                 "pkg:golang/" + quote(module["path"], safe="/") + "@" + quote(module["version"], safe=""),
-                                {"scope": "Go-linked-module-record", "goSum": module["goSum"],
+                                {"scope": "Go-linked-module-record", "goSum": module["goSum"] or locked,
+                                 "goSumSource": "build-info" if module["goSum"] else "go.sum of the AAR provenance" if locked else None,
                                  "limitation": "Module record does not establish every package or vulnerable symbol is linked"})
                             self.link(file_ref, "STATIC_LINK", module_id)
                 entries.append(entry)
         package["filesAnalyzed"] = True
         package["packageVerificationCode"] = {"packageVerificationCodeValue": digest("".join(sorted(sha1s)).encode(), "sha1")}
         return ref, entries
+
+
+def read_modified_xray_files(xray: dict, read, go_source_dir: str, source_hashes: dict) -> dict:
+    """Read and check each Xray-core file changed by the reviewed patch compiled into libwg-go.
+
+    The -mod=vendor -overlay build leaves no trace in Go build-info: the AAR provenance
+    (xrayCore.patch) names the patch and its manifest, both among the hashed Go source
+    inputs. The modified file is read where the source distribution publishes it, and
+    the upstream file is its exact inverse under the manifest's substitutions.
+    """
+    patch = xray.get("patch") or {}
+    module, version, commit, license_id = (xray.get(key) for key in ("module", "version", "commit", "license"))
+    if module != XRAY_MODULE or not {patch.get("manifest"), patch.get("patch")} <= source_hashes.keys():
+        raise ValueError("AAR provenance must identify the Xray-core patch among its Go source inputs")
+    manifest_bytes = read(go_source_dir + "/" + patch["manifest"])
+    patch_bytes = read(go_source_dir + "/" + patch["patch"])
+    if (digest(manifest_bytes), digest(patch_bytes)) != (patch.get("manifestSha256"), patch.get("patchSha256")):
+        raise ValueError("Xray-core patch differs from AAR provenance")
+    record = json.loads(manifest_bytes.decode("utf-8-sig"))
+    if (record.get("module"), record.get("version"), record.get("commit"), record.get("license"),
+            record.get("patch_sha256")) != (module, version, commit, license_id, patch["patchSha256"]):
+        raise ValueError("Xray-core patch manifest differs from AAR provenance")
+    files = []
+    for entry in record.get("files", []):
+        upstream = f"{module}@{version}/{entry['path']}"
+        published = f"{MODIFIED_SOURCES}/{upstream}"
+        patched = read(published)
+        if digest(patched) != entry.get("patched_sha256"):
+            raise ValueError("Published modified Xray-core file differs from its patch manifest: " + published)
+        text = patched.decode("utf-8")
+        for substitution in reversed(entry.get("substitutions", [])):
+            if text.count(substitution["after"]) != substitution["count"]:
+                raise ValueError("Xray-core patch substitution does not match the published file: " + published)
+            text = text.replace(substitution["after"], substitution["before"])
+        original = text.encode("utf-8")
+        if digest(original) != entry.get("original_sha256"):
+            raise ValueError("Upstream Xray-core file differs from its patch manifest: " + upstream)
+        files.append({"path": entry["path"], "upstream": upstream, "published": published, "original": original,
+                      "patched": patched, "substitutions": len(entry.get("substitutions", []))})
+    if not any(item["path"] == patch.get("file") for item in files):
+        raise ValueError("The Xray-core file recorded by the AAR provenance is not in its patch manifest")
+    return {"module": module, "version": version, "commit": commit, "license": license_id, "patch": patch,
+            "patchName": go_source_dir + "/" + patch["patch"], "patchBytes": patch_bytes,
+            "manifestName": go_source_dir + "/" + patch["manifest"], "purpose": record.get("purpose"), "files": files}
+
+
+def attribute_modified_xray_files(inventory: Inventory, prepared: dict, go_libraries: list[dict], source_id: str,
+                                  declare) -> list[dict]:
+    """Attribute the modified Xray-core files to their module, patch and libraries."""
+    module, version, commit, license_id = (prepared[key] for key in ("module", "version", "commit", "license"))
+    patch = prepared["patch"]
+    declare(identifier("GoModule", module + "@" + version), license_id, f"git+https://{module}@{commit}")
+    patch_id = inventory.file(prepared["patchName"], prepared["patchName"], prepared["patchBytes"],
+        {"scope": "reviewed-patch-of-an-upstream-module", "module": module, "version": version,
+         "manifest": prepared["manifestName"], "manifestSha256": patch["manifestSha256"], "purpose": prepared["purpose"]})
+    inventory.link(patch_id, "BUILD_DEPENDENCY_OF", source_id)
+    attributed = []
+    for item in prepared["files"]:
+        evidence = {"module": module, "version": version, "commit": commit, "path": item["path"],
+                    "declaredLicense": license_id, "licenseSource": "module LICENSE and AAR provenance (xrayCore.license)"}
+        original_id = inventory.file(item["upstream"], item["upstream"], item["original"],
+                                     dict(evidence, scope="upstream-file-replaced-at-build"))
+        modified_id = inventory.file(item["published"], item["published"], item["patched"], dict(evidence,
+            scope="modified-upstream-file", modification="reviewed patch " + patch["patch"],
+            substitutions=item["substitutions"], originalSha256=digest(item["original"]), build=patch.get("build")))
+        inventory.link(modified_id, "FILE_MODIFIED", original_id, "Upstream file of the module archive, patched")
+        inventory.link(patch_id, "PATCH_APPLIED", original_id)
+        inventory.link(modified_id, "BUILD_DEPENDENCY_OF", source_id)
+        for library in go_libraries:
+            inventory.link(library["id"], "GENERATED_FROM", modified_id,
+                           "Compiled in place of the upstream file (go build -mod=vendor -overlay)")
+        attributed.append({"module": module, "version": version, "file": item["path"], "path": item["published"],
+                           "sha256": digest(item["patched"]), "originalSha256": digest(item["original"]),
+                           "declaredLicense": license_id})
+    return attributed
 
 
 def generate(root: Path, *, created: str, lock: str = LOCK, aab: Path | None = None,
@@ -349,10 +444,15 @@ def generate(root: Path, *, created: str, lock: str = LOCK, aab: Path | None = N
     if digest(aar) != metadata["sha256"]:
         raise ValueError("Current WireGuard AAR differs from its metadata SHA-256")
 
+    go_sums = {}
+    for line in inputs[go_source_dir + "/go.sum"].decode("utf-8").splitlines():
+        fields = line.split()
+        if len(fields) == 3 and not fields[1].endswith("/go.mod"):
+            go_sums[fields[0], fields[1]] = fields[2]
     inventory = Inventory(created)
     engine_revisions = tuple(sorted({component["engineRevision"] for component in engine}))
     aar_id, aar_entries = inventory.archive(aar, metadata["artifact"], aar_path, "current-source-build-input-aar",
-                                            engine_revisions)
+                                            engine_revisions, go_sums)
     declared_go = re.search(r"\bgo(\d+\.\d+(?:\.\d+)?)\b", metadata["nativeBuild"]["go"])
     if not declared_go:
         raise ValueError("Unrecognized Go compiler version in AAR provenance")
@@ -371,6 +471,16 @@ def generate(root: Path, *, created: str, lock: str = LOCK, aab: Path | None = N
                 raise ValueError("Embedded WireGuard module differs from AAR provenance")
     if expected_abis:
         raise ValueError("WireGuard AAR is missing an ABI recorded in its provenance")
+    xray = metadata.get("xrayCore")
+    go_libraries = [entry for entry in aar_entries if "goBuildInfo" in entry]
+    linked_xray = {(m["path"], m["version"]) for entry in go_libraries for m in entry["goBuildInfo"]["modules"]
+                   if m["path"] == XRAY_MODULE}
+    if xray is None and linked_xray:
+        raise ValueError("Embedded Xray-core needs its recorded patch provenance (xrayCore)")
+    if xray is not None and (linked_xray != {(xray.get("module"), xray.get("version"))} or not all(
+            any(m["path"] == XRAY_MODULE for m in entry["goBuildInfo"]["modules"]) for entry in go_libraries)):
+        raise ValueError("Embedded Xray-core module differs from AAR provenance")
+    modified_xray = None if xray is None else read_modified_xray_files(xray, read, go_source_dir, source_hashes)
 
     input_fingerprints = [{"path": path, "sha256": digest(payload)} for path, payload in sorted(inputs.items())]
     input_id = digest(canonical(input_fingerprints).encode())
@@ -420,6 +530,8 @@ def generate(root: Path, *, created: str, lock: str = LOCK, aab: Path | None = N
         declare(ref, item.get("license"), f"git+{item['url']}@{commit}" if item.get("url") else None)
         inventory.link(ref, "BUILD_DEPENDENCY_OF", source_id)
         native_components.append(name)
+    modified_files = [] if modified_xray is None else attribute_modified_xray_files(
+        inventory, modified_xray, go_libraries, source_id, declare)
     # libwg.so and libwg-quick.so are upstream wireguard-tools binaries kept in the AAR.
     tools_commit = submodules["wireguard-tools"]
     tool_entries = [entry for entry in aar_entries if PurePosixPath(entry["path"]).name in {"libwg.so", "libwg-quick.so"}]
@@ -468,6 +580,7 @@ def generate(root: Path, *, created: str, lock: str = LOCK, aab: Path | None = N
     coverage = {"releaseRuntimeCoordinates": len(runtime_purls),
         "nativeComponents": ["openvpn3", "openssl"] + native_components + ["wireguard-tools"],
         "flutterEngineArtifacts": [component["name"] + "@" + component["version"] for component in engine],
+        "modifiedUpstreamFiles": modified_files,
         "exactRuntimePurlsMissingFromLimitedSourceSbom": sorted(set(runtime_purls) - old_purls),
         "modulesAbsentFromLimitedSourceSbom": sorted(purl for purl in runtime_purls
             if purl.rsplit("@", 1)[0] not in old_maven_modules),

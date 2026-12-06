@@ -91,6 +91,10 @@ typedef GoogleClaimAdmission =
       bool Function() isCurrent,
     );
 
+/// The message that says what the phone's network shows after a failure
+/// that may come from it, or null (no future) when it cannot say more.
+typedef GoogleNetworkMessage = Future<String?>? Function(Object error);
+
 /// Owns one explicit Google intent. Pending tickets are encrypted by Android;
 /// Google ID tokens only exist while the native result is exchanged with API.
 class GoogleAuthController extends ChangeNotifier {
@@ -105,6 +109,7 @@ class GoogleAuthController extends ChangeNotifier {
     GoogleClaimAdmission? admitClaim,
     DateTime Function()? now,
     SecurityChallengeGateway? challengeGateway,
+    GoogleNetworkMessage? networkMessage,
   }) : // Public named injection deliberately keeps implementation fields private.
        // ignore: prefer_initializing_formals
        _api = api,
@@ -117,7 +122,8 @@ class GoogleAuthController extends ChangeNotifier {
        _admitSession = admitSession ?? ((_, _, _) async => false),
        _admitClaim = admitClaim ?? ((_, _) async => false),
        _now = now ?? DateTime.now,
-       _challengeGateway = challengeGateway ?? NativeSecurityChallengeGateway();
+       _challengeGateway = challengeGateway ?? NativeSecurityChallengeGateway(),
+       _networkMessage = networkMessage ?? ((_) => null);
 
   static const serverClientId =
       '77017033563-bs6rpo2dro8mi19guaoq4ppdb9khqj6q.apps.googleusercontent.com';
@@ -132,6 +138,7 @@ class GoogleAuthController extends ChangeNotifier {
   final GoogleClaimAdmission _admitClaim;
   final DateTime Function() _now;
   final SecurityChallengeGateway _challengeGateway;
+  final GoogleNetworkMessage _networkMessage;
   DateTime get now => _now();
   GoogleAuthState _state = const GoogleAuthState();
   GoogleAuthState get state => _state;
@@ -977,6 +984,38 @@ class GoogleAuthController extends ChangeNotifier {
         messageKey: message,
         context: _state.context,
         emailRequested: _state.emailRequested,
+      ),
+    );
+    if (_state.messageKey == 'google.unavailable') {
+      _refineNetworkFailure(error);
+    }
+  }
+
+  /// Google is not unavailable when the phone's network is the cause: the
+  /// failure shown, still current, then says what that network shows. An
+  /// uncertain intent keeps its own message, which says what to do with it.
+  void _refineNetworkFailure(Object error) {
+    final Future<String?>? network = _networkMessage(error);
+    if (network == null) return;
+    final GoogleAuthState shown = _state;
+    unawaited(
+      network.then<void>(
+        (String? key) {
+          if (key == null || _disposed || !identical(_state, shown)) return;
+          _state = GoogleAuthState(
+            step: shown.step,
+            messageKey: key,
+            context: shown.context,
+            emailRequested: shown.emailRequested,
+            retryAfter: shown.retryAfter,
+            emailRetryAfter: shown.emailRetryAfter,
+            block: shown.block,
+            securityChallengeRequired: shown.securityChallengeRequired,
+            challengeExpiresAt: shown.challengeExpiresAt,
+          );
+          notifyListeners();
+        },
+        onError: (Object _) {},
       ),
     );
   }

@@ -57,7 +57,10 @@ class ConnectivityBindRaceWiringTest {
         val outside = postProof.replace(guarded, "")
         for (line in listOf(
             "wireGuardRecoveryInstance = tunnelInstanceEpoch.get()",
-            "wireGuardRecovery.start(wireGuardRecoveryInstance, reconcilePhysicalNetworksLocked(), wireGuard.recoveryBaseline())",
+            "val physical = reconcilePhysicalNetworksLocked()",
+            "wireGuardRecovery.start(wireGuardRecoveryInstance, physical, wireGuard.recoveryBaseline())",
+            // The stealth outbound follows the same recovery, and only it.
+            "if (candidate != null) stealthOutbound.start(physical.outageGeneration)",
             "refreshWireGuardRecoveryLocked(sample = false)",
             "startWireGuardRecoveryObserverLocked()",
         )) {

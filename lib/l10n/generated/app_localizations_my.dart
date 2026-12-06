@@ -291,6 +291,28 @@ class AppLocalizationsMy extends AppLocalizations {
   String get connection_protocol => 'ပရိုတိုကော';
 
   @override
+  String get connection_protocolAutomatic => 'အလိုအလျောက်';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'WireGuard ကို သုံးပြီး WireGuard ပိတ်ဆို့ခံရပါက Stealth ကို စမ်းသုံးသည်။';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'WireGuard ကို သုံးသည်။';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'မြန်ဆန်ပြီး လုံခြုံသည်- နေ့စဉ်အသုံးပြုရန် အကောင်းဆုံးရွေးချယ်မှု။';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'စမ်းသပ်ပြီးဖြစ်ကာ ကျယ်ကျယ်ပြန့်ပြန့် တွဲသုံးနိုင်သော်လည်း WireGuard ထက် နှေးသည်။';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'VPN ကို ပိတ်ဆို့သော ကွန်ရက်များနှင့် နိုင်ငံများအတွက်- သင့်ချိတ်ဆက်မှုကို သာမန်ဝဘ်အသွားအလာကဲ့သို့ ထင်ရစေသည်။ ပိုနှေးသည်- အရန်အဖြစ် ထားပါ။';
+
+  @override
   String get connection_connect => 'ချိတ်ဆက်ရန်';
 
   @override
@@ -592,6 +614,9 @@ class AppLocalizationsMy extends AppLocalizations {
   String get action_renew => 'သက်တမ်းတိုးရန်';
 
   @override
+  String get action_update => 'အပ်ဒိတ်လုပ်ရန်';
+
+  @override
   String get action_signOut => 'အကောင့်မှ ထွက်ရန်';
 
   @override
@@ -744,6 +769,8 @@ class AppLocalizationsMy extends AppLocalizations {
           'တည်နေရာ ပြောင်းနေစဉ် စက်ပစ္စည်း ပြောင်းလဲသွားသည်',
       'tunnel_stop_failed': 'တည်နေရာ ပြောင်းခြင်း မရနိုင်ပါ',
       'device_clock_ahead': 'စက်ပစ္စည်း နာရီ ရှေ့ရောက်နေသည်',
+      'stealth_preference_unavailable': 'Stealth မရနိုင်ပါ',
+      'stealth_update_required': 'Stealth အတွက် အပ်ဒိတ် လိုအပ်သည်',
       'other': 'လုပ်ဆောင်ချက် မအောင်မြင်ပါ',
     });
     return '$_temp0';
@@ -796,6 +823,10 @@ class AppLocalizationsMy extends AppLocalizations {
           'ချိတ်ဆက်မှုအသစ် မစတင်မီ ယခင် တန်နယ်ကို အပြည့်အဝ ရပ်တန့်ရပါမည်။',
       'device_clock_ahead':
           'ဤစက်ပစ္စည်း၏ နာရီသည် ရှေ့ရောက်နေပုံရပါသည်။ အကောင့်ဝင်ထားရန် အလိုအလျောက် ရက်စွဲနှင့် အချိန်ကို ဖွင့်ပါ။',
+      'stealth_preference_unavailable':
+          'Stealth ကို ယခု အသုံးပြု၍ မရပါ။ FuzeVPN သည် အလိုအလျောက် မုဒ်ဖြင့် ချိတ်ဆက်သည်။',
+      'stealth_update_required':
+          'Stealth အတွက် FuzeVPN ဗားရှင်းအသစ် လိုအပ်သည်။ Google Play မှ အက်ပ်ကို အပ်ဒိတ်လုပ်ပါ။',
       'other':
           'လုပ်ဆောင်ချက်ကို ပြီးမြောက်အောင် မလုပ်နိုင်ပါ။ ထပ်ကြိုးစားပါ သို့မဟုတ် ပြဿနာ ရှာဖွေမှု ကုဒ်ကို ပံ့ပိုးမှု အဖွဲ့သို့ ပို့ပါ။',
     });
@@ -845,6 +876,10 @@ class AppLocalizationsMy extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 မရရှိနိုင်ပါ',
       'invalid_ip_families': 'ကွန်ရက် ဖွဲ့စည်းပုံ ပယ်ချခံရသည်',
       'openvpn_renewal_expired': 'OpenVPN လက်မှတ် သက်တမ်းကုန်သွားသည်',
+      'network_offline': 'အင်တာနက် ချိတ်ဆက်မှု မရှိပါ',
+      'network_captive_portal': 'ကွန်ရက်သို့ ဝင်ရောက်ရန် လိုအပ်သည်',
+      'network_unvalidated': 'အင်တာနက်မရှိသော ကွန်ရက်',
+      'api_unreachable': 'FuzeVPN တုံ့ပြန်မှု မရှိပါ',
       'other': 'ဝန်ဆောင်မှု မရရှိနိုင်ပါ',
     });
     return '$_temp0';
@@ -917,10 +952,22 @@ class AppLocalizationsMy extends AppLocalizations {
           'တန်နယ် ဖွဲ့စည်းပုံ မပြည့်စုံပါ သို့မဟုတ် ခွင့်ပြုထားသော လိပ်စာများနှင့် မကိုက်ညီပါ။ အက်ပ်မှ ထပ်မံ ကြိုးစားပါ။',
       'openvpn_renewal_expired':
           'OpenVPN လက်မှတ် သက်တမ်းကုန်သွားပါပြီ။ သက်တမ်းတိုးရန် အက်ပ်တွင် ချိတ်ဆက်မှုအသစ် စတင်ပါ။',
+      'network_offline':
+          'Wi-Fi သို့မဟုတ် မိုဘိုင်းဒေတာကို စစ်ဆေးပြီး ထပ်ကြိုးစားပါ။',
+      'network_captive_portal':
+          'ဤကွန်ရက်က ၎င်း၏ ဝဘ်စာမျက်နှာတွင် ဝင်ရောက်ရန် တောင်းဆိုနေသည်။ ဝင်ရောက်ပြီး ထပ်ကြိုးစားပါ။',
+      'network_unvalidated':
+          'ဤကွန်ရက်သည် အင်တာနက်ကို အသုံးပြုခွင့် မပေးပုံရသည်။ အခြားကွန်ရက်ကို စမ်းကြည့်ပါ။',
+      'api_unreachable':
+          'ဤကွန်ရက်မှ FuzeVPN တုံ့ပြန်မှု မရှိပါ။ နောက်မှ ထပ်ကြိုးစားပါ သို့မဟုတ် အခြားကွန်ရက်ကို သုံးပါ။',
       'other': 'ဆာဗာ အမှား ဖြစ်ပွားခဲ့သည်။ နောက်မှ ထပ်ကြိုးစားပါ။',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'ဤကွန်ရက်မှ FuzeVPN တုံ့ပြန်မှု မရှိပါ။ မည်သို့ပင်ဖြစ်စေ ချိတ်ဆက်ရန် အလိုအလျောက် သို့မဟုတ် Stealth ပရိုတိုကောကို ရွေးပါ။';
 
   @override
   String get notice_retryLater => 'ခဏအကြာတွင် ထပ်ကြိုးစားပါ။';
@@ -1072,6 +1119,10 @@ class AppLocalizationsMy extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPN ပြန်လည်ရယူမှု မအောင်မြင်ပါ',
       'openvpn_renewal_required': 'OpenVPN လက်မှတ် သက်တမ်းတိုးခြင်း လိုအပ်သည်',
       'openvpn_renewal_rate_limited': 'ကြိုးစားမှု များလွန်းသည်',
+      'stealth_entries_unavailable': 'Stealth အဆင်သင့် မဖြစ်သေးပါ',
+      'stealth_engine_unavailable': 'Stealth မရနိုင်ပါ',
+      'stealth_handshake_timeout': 'Stealth တုံ့ပြန်မှု မရှိခဲ့ပါ',
+      'cached_profile_unavailable': 'သိမ်းထားသော ချိတ်ဆက်မှု မရှိပါ',
       'other': 'အမျိုးအစားခွဲခြားမထားသော အတွင်းပိုင်း VPN အမှား',
     });
     return '$_temp0';
@@ -1282,6 +1333,14 @@ class AppLocalizationsMy extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore သည် OpenVPN P-256 CSR ကို ဖန်တီးခြင်း သို့မဟုတ် လက်မှတ်ရေးထိုးခြင်း မပြုနိုင်ပါ။',
       'openvpn_renewal_rate_limited': 'ထပ်ကြိုးစားမီ ခဏစောင့်ပါ။',
+      'stealth_entries_unavailable':
+          'ဤစက်တွင် တရားဝင် Stealth အချက်အလက် မရှိပါ။ FuzeVPN ရောက်ရှိနိုင်စဉ် တစ်ကြိမ် ချိတ်ဆက်ပါ သို့မဟုတ် အလိုအလျောက်ကို ရွေးပါ။',
+      'stealth_engine_unavailable':
+          'ဤစက်ပေါ်တွင် Stealth စတင်၍ မရပါ။ အလိုအလျောက် သို့မဟုတ် WireGuard ကို ရွေးပါ။',
+      'stealth_handshake_timeout':
+          'Stealth မှတစ်ဆင့် ဥမင်လိုဏ်ခေါင်း တုံ့ပြန်မှု မရှိခဲ့ပါ။ နောက်မှ ထပ်ကြိုးစားပါ သို့မဟုတ် အခြားတည်နေရာကို ရွေးပါ။',
+      'cached_profile_unavailable':
+          'FuzeVPN ကို ဆက်သွယ်၍ မရပါ၊ ဤတည်နေရာနှင့် ကိုက်ညီသော သိမ်းထားသည့် ချိတ်ဆက်မှုလည်း မရှိပါ။ နောက်မှ ထပ်ကြိုးစားပါ။',
       'other':
           'မှတ်တမ်းမတင်ထားသော အတွင်းပိုင်း လုပ်ငန်းစဉ်လမ်းကြောင်း တစ်ခု မအောင်မြင်ပါ။ အောက်တွင် ပြထားသော ပြဿနာ ရှာဖွေမှု ကုဒ်ကို ပံ့ပိုးမှု အဖွဲ့သို့ ပို့ပါ။',
     });
@@ -2094,6 +2153,14 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'ဝန်ဆောင်မှု ယာယီ မရရှိနိုင်ပါ။ မကြာမီ ထပ်ကြိုးစားပါ။';
+
+  @override
+  String get guest_networkOffline =>
+      'အင်တာနက် ချိတ်ဆက်မှု မရှိပါ။ Wi-Fi သို့မဟုတ် မိုဘိုင်းဒေတာကို စစ်ဆေးပြီး ထပ်ကြိုးစားပါ။';
+
+  @override
+  String get guest_apiUnreachable =>
+      'ဤကွန်ရက်မှ FuzeVPN တုံ့ပြန်မှု မရှိပါ။ နောက်မှ ထပ်ကြိုးစားပါ သို့မဟုတ် အခြားကွန်ရက်ကို သုံးပါ။';
 
   @override
   String get guest_restoreError =>

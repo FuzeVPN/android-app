@@ -292,6 +292,28 @@ class AppLocalizationsDe extends AppLocalizations {
   String get connection_protocol => 'Protokoll';
 
   @override
+  String get connection_protocolAutomatic => 'Automatisch';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Nutzt WireGuard und versucht Stealth, wenn WireGuard blockiert ist.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Nutzt WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Schnell und sicher: die beste Wahl für jeden Tag.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Bewährt und sehr kompatibel, langsamer als WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Für Netzwerke und Länder, die VPNs blockieren: Ihre Verbindung sieht wie gewöhnlicher Webverkehr aus. Langsamer: als Ausweichlösung gedacht.';
+
+  @override
   String get connection_connect => 'Verbinden';
 
   @override
@@ -593,6 +615,9 @@ class AppLocalizationsDe extends AppLocalizations {
   String get action_renew => 'Erneuern';
 
   @override
+  String get action_update => 'Aktualisieren';
+
+  @override
   String get action_signOut => 'Abmelden';
 
   @override
@@ -745,6 +770,8 @@ class AppLocalizationsDe extends AppLocalizations {
           'Gerät während des Wechsels geändert',
       'tunnel_stop_failed': 'Wechsel nicht möglich',
       'device_clock_ahead': 'Geräteuhr geht vor',
+      'stealth_preference_unavailable': 'Stealth nicht verfügbar',
+      'stealth_update_required': 'Update für Stealth erforderlich',
       'other': 'Vorgang fehlgeschlagen',
     });
     return '$_temp0';
@@ -798,6 +825,10 @@ class AppLocalizationsDe extends AppLocalizations {
           'Der vorherige Tunnel muss vor der neuen Verbindung vollständig beendet sein.',
       'device_clock_ahead':
           'Die Uhr dieses Geräts scheint vorzugehen. Aktivieren Sie die automatische Datums- und Uhrzeiteinstellung, um angemeldet zu bleiben.',
+      'stealth_preference_unavailable':
+          'Stealth kann derzeit nicht verwendet werden. FuzeVPN verbindet sich mit Automatisch.',
+      'stealth_update_required':
+          'Stealth benötigt eine neuere Version von FuzeVPN. Aktualisieren Sie die App über Google Play.',
       'other':
           'Der Vorgang konnte nicht abgeschlossen werden. Versuchen Sie es erneut oder senden Sie den Diagnosecode an den Support.',
     });
@@ -845,6 +876,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 nicht verfügbar',
       'invalid_ip_families': 'Netzwerkkonfiguration abgelehnt',
       'openvpn_renewal_expired': 'OpenVPN-Zertifikat abgelaufen',
+      'network_offline': 'Keine Internetverbindung',
+      'network_captive_portal': 'Anmeldung im Netzwerk erforderlich',
+      'network_unvalidated': 'Netzwerk ohne Internet',
+      'api_unreachable': 'FuzeVPN antwortet nicht',
       'other': 'Dienst nicht verfügbar',
     });
     return '$_temp0';
@@ -918,11 +953,23 @@ class AppLocalizationsDe extends AppLocalizations {
           'Die Tunnelkonfiguration ist unvollständig oder entspricht nicht den autorisierten Adressen. Versuchen Sie es erneut in der App.',
       'openvpn_renewal_expired':
           'Das OpenVPN-Zertifikat ist abgelaufen. Starte eine neue Verbindung in der App, um es zu erneuern.',
+      'network_offline':
+          'Prüfen Sie WLAN oder mobile Daten und versuchen Sie es erneut.',
+      'network_captive_portal':
+          'Dieses Netzwerk verlangt eine Anmeldung auf seiner Webseite. Melden Sie sich an und versuchen Sie es erneut.',
+      'network_unvalidated':
+          'Dieses Netzwerk scheint keinen Internetzugang zu bieten. Versuchen Sie ein anderes Netzwerk.',
+      'api_unreachable':
+          'FuzeVPN antwortet in diesem Netzwerk nicht. Versuchen Sie es später erneut oder nutzen Sie ein anderes Netzwerk.',
       'other':
           'Ein Serverfehler ist aufgetreten. Versuchen Sie es später erneut.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN antwortet in diesem Netzwerk nicht. Wählen Sie das Protokoll Automatisch oder Stealth, um sich trotzdem zu verbinden.';
 
   @override
   String get notice_retryLater => 'Versuchen Sie es in Kürze erneut.';
@@ -1085,6 +1132,10 @@ class AppLocalizationsDe extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPN-Wiederverbindung fehlgeschlagen',
       'openvpn_renewal_required': 'OpenVPN-Zertifikat muss erneuert werden',
       'openvpn_renewal_rate_limited': 'Zu viele Versuche',
+      'stealth_entries_unavailable': 'Stealth nicht bereit',
+      'stealth_engine_unavailable': 'Stealth nicht verfügbar',
+      'stealth_handshake_timeout': 'Stealth hat nicht geantwortet',
+      'cached_profile_unavailable': 'Keine gespeicherte Verbindung',
       'other': 'Nicht klassifizierter nativer VPN-Fehler',
     });
     return '$_temp0';
@@ -1299,6 +1350,14 @@ class AppLocalizationsDe extends AppLocalizations {
           'Android Keystore konnte den OpenVPN-P-256-CSR nicht erstellen oder signieren.',
       'openvpn_renewal_rate_limited':
           'Bitte warten Sie vor einem neuen Versuch.',
+      'stealth_entries_unavailable':
+          'Dieses Gerät hat keine gültigen Stealth-Zugangsdaten. Verbinden Sie sich einmal, während FuzeVPN erreichbar ist, oder wählen Sie Automatisch.',
+      'stealth_engine_unavailable':
+          'Stealth kann auf diesem Gerät nicht starten. Wählen Sie Automatisch oder WireGuard.',
+      'stealth_handshake_timeout':
+          'Der Tunnel hat über Stealth nicht geantwortet. Versuchen Sie es später erneut oder wählen Sie einen anderen Standort.',
+      'cached_profile_unavailable':
+          'FuzeVPN ist nicht erreichbar und keine gespeicherte Verbindung passt zu diesem Standort. Versuchen Sie es später erneut.',
       'other':
           'Ein nicht dokumentierter nativer Zweig ist fehlgeschlagen. Senden Sie den unten angezeigten Diagnosecode an den Support.',
     });
@@ -2118,6 +2177,14 @@ class AppLocalizationsDe extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Der Dienst ist vorübergehend nicht verfügbar. Versuche es gleich noch einmal.';
+
+  @override
+  String get guest_networkOffline =>
+      'Keine Internetverbindung. Prüfen Sie WLAN oder mobile Daten und versuchen Sie es erneut.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN antwortet in diesem Netzwerk nicht. Versuchen Sie es später erneut oder nutzen Sie ein anderes Netzwerk.';
 
   @override
   String get guest_restoreError =>

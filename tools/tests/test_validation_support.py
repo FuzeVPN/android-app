@@ -460,7 +460,7 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
         self.assertEqual(44, data['checks']['turnstile-bridge']['junit']['passed'])
         self.assertEqual(20, data['checks']['turnstile-bridge']['javascript']['passed'])
         self.assertEqual(28, data['checks']['command-epochs']['junit']['passed'])
-        self.assertEqual(352, data['checks']['bridge-host']['junit']['passed'])
+        self.assertEqual(374, data['checks']['bridge-host']['junit']['passed'])
 
     def test_runs_below_the_cases_executed_on_30_october_are_refused(self):
         # Integration of corrections-20261029: Turnstile 44 JUnit + 20 JavaScript
@@ -577,12 +577,14 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
         # (Android 9, Android 14 its control), of a restore's pause and of an OpenVPN recovery; a stop click on the
         # tile of an OpenVPN recovery or of a connected tunnel that ends for good meanwhile, connecting nothing; an
         # explicit connection's error that keeps the host its engine started, saying no host on Android 9 and 8; and
-        # the host kept after a reboot without an account, stopped in the app.
+        # the host kept after a reboot without an account, stopped in the app;
+        # then 374 with the stealth mode (6/12): stealth and automatic connections, the cached profile, the tile and
+        # the recovery by their transport, the stealth outbound's restart from the node, and stored entries.
         # The former floors (35, 15, 14, 26, 27, then 26, 33 and 43), their « +1 » runs or one lost case no longer qualify.
         for name, filename, count in [('turnstile-bridge','junit.log',35), ('turnstile-bridge','junit.log',43),
                                       ('command-epochs','result.log',14), ('command-epochs','result.log',26),
                                       ('command-epochs','result.log',27),
-                                      ('bridge-host','result.log',351), ('bridge-host','result.log',344),
+                                      ('bridge-host','result.log',373), ('bridge-host','result.log',352), ('bridge-host','result.log',351), ('bridge-host','result.log',344),
                                       ('bridge-host','result.log',343),
                                       ('bridge-host','result.log',342), ('bridge-host','result.log',318),
                                       ('bridge-host','result.log',317),
@@ -632,7 +634,7 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
             with self.subTest(javascript=count), self.assertRaisesRegex(support.ValidationError, 'scenarios'):
                 support.summarize(self.directory)
         path.write_text(original)
-        self.assertEqual({'turnstile-bridge': 44, 'command-epochs': 28, 'bridge-host': 352}, support.HOST_JUNIT_MINIMUMS)
+        self.assertEqual({'turnstile-bridge': 44, 'command-epochs': 28, 'bridge-host': 374}, support.HOST_JUNIT_MINIMUMS)
         self.assertEqual(20, support.TURNSTILE_JAVASCRIPT_MINIMUM)
 
     def test_each_floor_is_the_number_of_cases_versioned_in_its_suite(self):
@@ -788,7 +790,7 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
 
     def test_host_junit_rejects_skips_missing_cases_and_duplicate_success(self):
         for name, filename, count in [('turnstile-bridge','junit.log',44),('command-epochs','result.log',28),
-                                      ('bridge-host','result.log',352)]:
+                                      ('bridge-host','result.log',374)]:
             path = self.directory/name/filename
             original = path.read_text()
             variations = [original.replace('.'*count, '.'*(count-1)+'I'),
@@ -811,14 +813,14 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
 
     def test_future_added_cases_are_counted_without_raising_a_fixed_ceiling(self):
         for name, filename, count in [('turnstile-bridge','junit.log',45),('command-epochs','result.log',29),
-                                      ('bridge-host','result.log',353)]:
+                                      ('bridge-host','result.log',375)]:
             (self.directory/name/filename).write_text('JUnit version 4.13.2\n'+'.'*count+'\nTime: 0.01\n\nOK ('+str(count)+' tests)\n')
         (self.directory/'turnstile-bridge/javascript.log').write_text('Generated HTML/JavaScript: PASS (21 scenarios, no network)\n')
         data = support.summarize(self.directory)
         self.assertEqual(45,data['checks']['turnstile-bridge']['junit']['passed'])
         self.assertEqual(21,data['checks']['turnstile-bridge']['javascript']['passed'])
         self.assertEqual(29,data['checks']['command-epochs']['junit']['passed'])
-        self.assertEqual(353,data['checks']['bridge-host']['junit']['passed'])
+        self.assertEqual(375,data['checks']['bridge-host']['junit']['passed'])
 
     def test_duplicate_step_names_cannot_hide_ambiguous_execution_receipts(self):
         self.steps_path.write_text(json.dumps(self.steps+[next(s for s in self.steps if s['name']=='command-epochs')]))
@@ -902,19 +904,19 @@ class GoToolchainReceiptTests(unittest.TestCase):
         directive = re.search(r'(?m)^go ([0-9]+)\.([0-9]+)(?:\.([0-9]+))?\s*$', go_mod)
         self.assertIsNotNone(directive)
         self.assertEqual(tuple(int(part or 0) for part in directive.groups()), support.GO_MINIMUM)
-        self.assertEqual((1, 23, 1), support.GO_MINIMUM)
+        self.assertEqual((1, 27, 0), support.GO_MINIMUM)
 
     def test_go_versions_below_the_minimum_or_unreadable_are_refused(self):
-        for output, expected in [('go version go1.23.1 windows/amd64\n', '1.23.1'),
-                                 ('go version go1.26.3 windows/amd64\r\n', '1.26.3'),
+        for output, expected in [('go version go1.27.0 windows/amd64\n', '1.27.0'),
+                                 ('go version go1.27.4 windows/amd64\r\n', '1.27.4'),
                                  ('go version go1.100.0 linux/arm64', '1.100.0'),
-                                 ('go version go1.24rc1 darwin/arm64', '1.24rc1'),
-                                 ('go version go1.26.3 X:nodwarf5 windows/amd64', '1.26.3')]:
+                                 ('go version go1.28rc1 darwin/arm64', '1.28rc1'),
+                                 ('go version go1.27.4 X:nodwarf5 windows/amd64', '1.27.4')]:
             with self.subTest(output=output):
                 self.assertEqual(expected, support.go_version(output))
-        for output in ['go version go1.23.0 windows/amd64', 'go version go1.22.12 windows/amd64',
-                       'go version go1.9 windows/amd64', 'go version go1.23rc2 windows/amd64',
-                       'go version go1.23 windows/amd64', 'go version devel go1.27-abcdef Mon Oct 26 windows/amd64',
+        for output in ['go version go1.26.9 windows/amd64', 'go version go1.23.1 windows/amd64',
+                       'go version go1.9 windows/amd64', 'go version go1.27rc2 windows/amd64',
+                       'go version go1.26 windows/amd64', 'go version devel go1.27-abcdef Mon Oct 26 windows/amd64',
                        'go version go2 windows/amd64', 'go1.26.3', '']:
             with self.subTest(output=output), self.assertRaises(support.ValidationError):
                 support.go_version(output)
@@ -965,19 +967,19 @@ class GoToolchainReceiptTests(unittest.TestCase):
                            environment=dict(os.environ, FUZEVPN_GO=str(go), GOTOOLCHAIN='go1.99.0', GOFLAGS='-mod=mod'))
 
     def test_accepted_go_is_recorded_without_the_callers_go_overrides(self):
-        go = self.fake_go('go version go1.26.3 windows/amd64')
+        go = self.fake_go('go version go1.27.4 windows/amd64')
         output = self.root/'go-version.txt'
         result = self.go_toolchain(go, output)
         self.assertEqual(0, result.returncode, result.stdout + result.stderr)
         receipt = json.loads(result.stdout)
-        self.assertEqual((str(go), '1.26.3', '1.23.1'), (receipt['executable'], receipt['version'], receipt['minimum']))
-        self.assertEqual(['go version go1.26.3 windows/amd64', f'executable: {go}'],
+        self.assertEqual((str(go), '1.27.4', '1.27.0'), (receipt['executable'], receipt['version'], receipt['minimum']))
+        self.assertEqual(['go version go1.27.4 windows/amd64', f'executable: {go}'],
                          output.read_text(encoding='utf-8').splitlines())
         self.assertEqual('toolchain=local flags= arguments=version', (go.parent/'environment.txt').read_text().strip())
 
     def test_old_failing_or_missing_go_fails_without_a_receipt(self):
-        for label, go, message in [('old', self.fake_go('go version go1.23.0 windows/amd64'), '1.23.1'),
-                                   ('failing', self.fake_go('go version go1.26.3 windows/amd64', exit_code=3), 'exit'),
+        for label, go, message in [('old', self.fake_go('go version go1.26.9 windows/amd64'), '1.27.0'),
+                                   ('failing', self.fake_go('go version go1.27.4 windows/amd64', exit_code=3), 'exit'),
                                    ('unreadable', self.fake_go('go version devel windows/amd64'), 'Go version'),
                                    ('missing', self.root/'absent'/'go.exe', 'FUZEVPN_GO')]:
             output = self.root/f'{label}-go-version.txt'

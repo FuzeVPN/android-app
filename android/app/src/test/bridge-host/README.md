@@ -7,7 +7,15 @@ par les doubles de `stubs/` et `fakes/`. Les types de résultat d'OpenVPN sont
 extraits à chaque exécution de `OpenVpnController.kt`. Le transport du
 renouvellement OpenVPN est un double qui construit sa requête et lit sa réponse
 avec le vrai `OpenVpnRenewalContract.kt`. Le double des notifications rend leurs
-mots avec le vrai `VpnNotificationText.kt`.
+mots avec le vrai `VpnNotificationText.kt`. Les entrées du mode furtif sont
+validées et stockées par les vrais `stealth/StealthEntries.kt` et
+`stealth/StealthJson.kt`, et l'état des réseaux physiques est classé par le vrai
+`NetworkReachability.kt` ; le double de `BuildConfig` déclare un moteur furtif,
+qu'un test peut retirer. Les transports (`direct`, `stealth`, `auto`), le plan
+remis au moteur et la relance de la sortie furtive pendant une reprise viennent
+du vrai `WireGuardTransport.kt` ; le double de `WireGuardController` note chaque
+requête et son plan, et simule le candidat qui obtient la poignée de main
+(`HarnessControl.wireGuardStealthWinner`, `wireGuardAutoDirectWins`).
 
 Elle ne démarre aucun TUN, ne lit aucun Keystore et n'ouvre aucun réseau. Elle
 établit l'ordre des commandes, des publications et des appels Android, pas le
@@ -122,7 +130,7 @@ sur Android 12 et plus, `always_on_vpn_lockdown` se lit, `always_on_vpn_app`
 lève `SecurityException` ; en dessous, `readable` choisit entre les deux lisibles
 et aucune.
 
-Exécution (352 tests JUnit) avec les dépendances déjà en cache :
+Exécution (374 tests JUnit) avec les dépendances déjà en cache :
 
 ```powershell
 & android/app/src/test/bridge-host/run.ps1 -OutputDirectory C:/temp/bridge-host -JavaHome <jdk-17> -ModuleCache <gradle>/caches/modules-2/files-2.1

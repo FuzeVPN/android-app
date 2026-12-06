@@ -9,6 +9,7 @@ import 'core/favorite_locations.dart';
 import 'core/guest_accounts.dart';
 import 'core/models.dart';
 import 'core/repositories.dart';
+import 'core/stealth.dart';
 
 class NativeVpnException implements Exception {
   const NativeVpnException(this.code);
@@ -160,6 +161,60 @@ abstract interface class ForeignVpnProbe {
   Future<bool> anotherVpnActive();
 }
 
+/// What native code sees of the physical networks (`NOT_VPN` only), without
+/// requiring Android's validation. Optional: without it, an unreachable API
+/// keeps its current message.
+abstract interface class NetworkReachabilityProbe {
+  Future<NetworkReachability> networkReachability();
+}
+
+/// Stealth mode (Xray envelope around WireGuard). The entries' bearer values
+/// cross the channel once, inside the raw API body of
+/// [importStealthEntries]; every answer is metadata only. Optional: a
+/// platform without it never offers the mode.
+abstract interface class StealthNativeGateway
+    implements NetworkReachabilityProbe {
+  /// The engine linked in this build, from a build constant.
+  Future<StealthEngineStatus> stealthEngine();
+
+  /// Checks and stores [entries] encrypted for the account's current device,
+  /// with the location and the WireGuard endpoint ([destination],
+  /// `IPv4:51820`) they serve. Refused with `stealth_entries_invalid`.
+  Future<StealthCacheStatus> importStealthEntries({
+    required String accountId,
+    required String locationId,
+    required String destination,
+    required StealthEntries entries,
+  });
+
+  /// The device's cached entries, or null when there are none: their
+  /// location and destination (`IPv4:51820`), dates and fingerprint.
+  Future<StealthCacheStatus?> stealthStatus({
+    required String accountId,
+    required String deviceId,
+  });
+
+  Future<void> clearStealthEntries({required String accountId});
+
+  /// `connectWireGuard` with its `transport`: [WireGuardTransport.direct]
+  /// sends exactly what [VpnTunnelGateway.connectWireGuard] sends.
+  Future<void> connectWireGuardTransport({
+    required String accountId,
+    required DeviceConfiguration configuration,
+    required Location location,
+    required WireGuardTransport transport,
+  });
+
+  /// Starts the last validated WireGuard profile, without the API, when it
+  /// matches exactly; refused with `cached_profile_unavailable` otherwise.
+  Future<void> connectCachedWireGuard({
+    required String accountId,
+    required String deviceId,
+    required String locationId,
+    required WireGuardTransport transport,
+  });
+}
+
 /// Split tunneling: the apps kept out of the VPN. Native code saves the list
 /// and applies it to each new tunnel, whoever starts it (the app, the tile or
 /// Android's permanent VPN). Optional: a platform without it offers nothing.
@@ -199,7 +254,8 @@ class NativeVpnBridge
         DiagnosticPlatformGateway,
         InAppReviewGateway,
         ForeignVpnProbe,
-        SplitTunnelGateway {
+        SplitTunnelGateway,
+        StealthNativeGateway {
   NativeVpnBridge({
     MethodChannel? channel,
     EventChannel? events,
@@ -444,7 +500,29 @@ class NativeVpnBridge
     required String accountId,
     required DeviceConfiguration configuration,
     required Location location,
-  }) => _invoke<void>('connectWireGuard', {
+  }) => _invoke<void>(
+    'connectWireGuard',
+    _wireGuardArguments(accountId, configuration, location),
+  );
+
+  @override
+  Future<void> connectWireGuardTransport({
+    required String accountId,
+    required DeviceConfiguration configuration,
+    required Location location,
+    required WireGuardTransport transport,
+  }) => _invoke<void>('connectWireGuard', <String, Object?>{
+    ..._wireGuardArguments(accountId, configuration, location),
+    // Absent, native code connects directly, as before the stealth mode.
+    if (transport != WireGuardTransport.direct)
+      'transport': transport.wireValue,
+  });
+
+  Map<String, Object?> _wireGuardArguments(
+    String accountId,
+    DeviceConfiguration configuration,
+    Location location,
+  ) => <String, Object?>{
     'account_id': accountId,
     'device_id': configuration.deviceId,
     'address': configuration.address,
@@ -455,7 +533,82 @@ class NativeVpnBridge
     ...configuration.network.toWire(),
     'location_id': location.id,
     'location_name': location.displayName,
+  };
+
+  @override
+  Future<void> connectCachedWireGuard({
+    required String accountId,
+    required String deviceId,
+    required String locationId,
+    required WireGuardTransport transport,
+  }) => _invoke<void>('connectCachedWireGuard', <String, Object>{
+    'account_id': accountId,
+    'device_id': deviceId,
+    'location_id': locationId,
+    'transport': transport.wireValue,
   });
+
+  @override
+  Future<StealthEngineStatus> stealthEngine() async {
+    try {
+      return StealthEngineStatus.fromWire(
+        await _invoke<Object?>('stealthEngine'),
+      );
+    } on FormatException {
+      throw const NativeVpnException('native_operation_failed');
+    }
+  }
+
+  @override
+  Future<StealthCacheStatus> importStealthEntries({
+    required String accountId,
+    required String locationId,
+    required String destination,
+    required StealthEntries entries,
+  }) async {
+    final Object? value =
+        await _invoke<Object?>('storageImportStealthEntries', <String, Object>{
+          'account_id': accountId,
+          'device_id': entries.deviceId,
+          'location_id': locationId,
+          'destination': destination,
+          'payload': entries.payload,
+        });
+    try {
+      return StealthCacheStatus.fromWire(value, withLocation: false);
+    } on FormatException {
+      throw const NativeVpnException('secure_storage_corrupt');
+    }
+  }
+
+  @override
+  Future<StealthCacheStatus?> stealthStatus({
+    required String accountId,
+    required String deviceId,
+  }) async {
+    final Object? value = await _invoke<Object?>(
+      'stealthStatus',
+      <String, Object>{'account_id': accountId, 'device_id': deviceId},
+    );
+    if (value == null) return null;
+    try {
+      return StealthCacheStatus.fromWire(value, withLocation: true);
+    } on FormatException {
+      throw const NativeVpnException('secure_storage_corrupt');
+    }
+  }
+
+  @override
+  Future<void> clearStealthEntries({required String accountId}) =>
+      _invoke<void>('storageClearStealthEntries', <String, Object>{
+        'account_id': accountId,
+      });
+
+  @override
+  Future<NetworkReachability> networkReachability() async =>
+      NetworkReachability.fromWire(
+        await _invoke<Object?>('networkReachability'),
+      );
 
   @override
   Future<void> connectOpenVpn({
@@ -946,6 +1099,7 @@ class NativeVpnBridge
     'getOpenVpnCertificateStatus' ||
     'deferOpenVpnProfileRequests' ||
     'connectWireGuard' ||
+    'connectCachedWireGuard' ||
     'connectOpenVpn' ||
     'disconnect' ||
     'clearOpenVpnIdentity' ||
@@ -996,7 +1150,12 @@ class NativeVpnBridge
     'storageReadAutomaticDiagnostics' ||
     'storageWriteAutomaticDiagnostics' ||
     'storageReadVerificationNeeded' ||
-    'storageWriteVerificationNeeded' => 'rpc.$method',
+    'storageWriteVerificationNeeded' ||
+    'stealthEngine' ||
+    'storageImportStealthEntries' ||
+    'stealthStatus' ||
+    'storageClearStealthEntries' ||
+    'networkReachability' => 'rpc.$method',
     _ => 'rpc.other',
   };
 

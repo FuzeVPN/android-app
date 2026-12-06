@@ -17,10 +17,21 @@ import java.util.zip.ZipInputStream;
 /** Distribution policy. The approved digest is code, never read from mutable artifact metadata. */
 public final class WireGuardAarPolicy {
     public static final String APPROVED_SHA256 =
-            "bf563b779e670647e7d47751e7f4ff5d90299272640af7814c52f74bfe8c4b73";
+            "113906da8673ba573e012f408bc085e29036685099b0f59209908b419db242ca";
     private static final String BACKEND = "com/wireguard/android/backend/GoBackend";
     private static final String PROTECTED_START_SYMBOL = "Java_com_wireguard_android_backend_GoBackend_wgSetConfig";
     private static final String UAPI_SOCKET_DIRECTORY = "/data/data/com.fuzevpn/cache/wireguard";
+    private static final String TUNNEL = "com/wireguard/android/backend/Tunnel";
+    // com.fuzevpn.android.stealth.XrayNative: the stealth engine linked into libwg-go.
+    private static final String[] STEALTH_SYMBOLS = {
+            "Java_com_fuzevpn_android_stealth_XrayNative_xrayVersion",
+            "Java_com_fuzevpn_android_stealth_XrayNative_xrayStart",
+            "Java_com_fuzevpn_android_stealth_XrayNative_xrayLocalPort",
+            "Java_com_fuzevpn_android_stealth_XrayNative_xraySwitch",
+            "Java_com_fuzevpn_android_stealth_XrayNative_xrayStop",
+            "Java_com_fuzevpn_android_stealth_XrayNative_xrayStopAll",
+            "Java_com_fuzevpn_android_stealth_XrayNative_xrayDownlinkPackets",
+    };
 
     private WireGuardAarPolicy() {}
 
@@ -75,6 +86,9 @@ public final class WireGuardAarPolicy {
                 "()L" + BACKEND + "$VpnService;", 0x0009, false);
         requireMethod(classes, BACKEND, "stopHost", "()V", 0x0009, false);
         requireMethod(classes, BACKEND, "wgSetConfig", "(ILjava/lang/String;)I", 0x010A, false);
+        // Stealth: the peer moves to Xray's local entry without restarting the tunnel.
+        requireMethod(classes, BACKEND, "updatePeerEndpoint",
+                "(L" + TUNNEL + ";Ljava/lang/String;)V", 0x0001, false);
         requireMethod(classes, BACKEND + "$ForegroundNotificationFactory", "create",
                 "(Landroid/content/Context;)Landroid/app/Notification;", 0x0401, true);
         for (String method : new String[]{"onSystemStart", "onHostRevoked", "onHostDestroyed"}) {
@@ -98,6 +112,9 @@ public final class WireGuardAarPolicy {
                 }
                 if (!binary.contains(UAPI_SOCKET_DIRECTORY)) {
                     throw apiFailure("application UAPI socket directory missing: " + abi);
+                }
+                for (String symbol : STEALTH_SYMBOLS) {
+                    if (!binary.contains(symbol)) throw apiFailure("stealth engine JNI missing: " + abi + " " + symbol);
                 }
             }
         }

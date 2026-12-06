@@ -291,6 +291,28 @@ class AppLocalizationsFi extends AppLocalizations {
   String get connection_protocol => 'Protokolla';
 
   @override
+  String get connection_protocolAutomatic => 'Automaattinen';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Käyttää WireGuardia ja kokeilee Stealthia, jos WireGuard on estetty.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Käyttää WireGuardia.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Nopea ja turvallinen: paras valinta arkeen.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Koeteltu ja laajasti yhteensopiva, hitaampi kuin WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Verkkoihin ja maihin, jotka estävät VPN:t: yhteys näyttää tavalliselta verkkoliikenteeltä. Hitaampi: pidä varavaihtoehtona.';
+
+  @override
   String get connection_connect => 'Yhdistä';
 
   @override
@@ -588,6 +610,9 @@ class AppLocalizationsFi extends AppLocalizations {
   String get action_renew => 'Uusi nyt';
 
   @override
+  String get action_update => 'Päivitä';
+
+  @override
   String get action_signOut => 'Kirjaudu ulos';
 
   @override
@@ -737,6 +762,8 @@ class AppLocalizationsFi extends AppLocalizations {
           'Laite muuttui sijainnin vaihdon aikana',
       'tunnel_stop_failed': 'Sijainnin vaihto ei ole käytettävissä',
       'device_clock_ahead': 'Laitteen kello on edellä',
+      'stealth_preference_unavailable': 'Stealth ei ole käytettävissä',
+      'stealth_update_required': 'Stealth vaatii päivityksen',
       'other': 'Toimintoa ei voitu suorittaa',
     });
     return '$_temp0';
@@ -789,6 +816,10 @@ class AppLocalizationsFi extends AppLocalizations {
           'Edellinen tunneli on pysäytettävä kokonaan ennen uuden yhteyden muodostamista.',
       'device_clock_ahead':
           'Tämän laitteen kello näyttää olevan edellä. Ota automaattinen päivämäärä ja kellonaika käyttöön, jotta pysyt kirjautuneena.',
+      'stealth_preference_unavailable':
+          'Stealthia ei voi käyttää nyt. FuzeVPN muodostaa yhteyden Automaattisella.',
+      'stealth_update_required':
+          'Stealth vaatii uudemman FuzeVPN-version. Päivitä sovellus Google Playsta.',
       'other':
           'Toimintoa ei voitu suorittaa loppuun. Yritä uudelleen tai lähetä diagnostiikkakoodi tukeen.',
     });
@@ -836,6 +867,10 @@ class AppLocalizationsFi extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 ei ole käytettävissä',
       'invalid_ip_families': 'Verkkoasetukset hylättiin',
       'openvpn_renewal_expired': 'OpenVPN-varmenne on vanhentunut',
+      'network_offline': 'Ei internetyhteyttä',
+      'network_captive_portal': 'Verkkoon kirjautuminen vaaditaan',
+      'network_unvalidated': 'Verkko ilman internetiä',
+      'api_unreachable': 'FuzeVPN ei vastaa',
       'other': 'Palvelu ei ole käytettävissä',
     });
     return '$_temp0';
@@ -901,10 +936,21 @@ class AppLocalizationsFi extends AppLocalizations {
           'Tunnelin asetukset ovat puutteelliset tai eivät vastaa valtuutettuja osoitteita. Yritä uudelleen sovelluksesta.',
       'openvpn_renewal_expired':
           'OpenVPN-varmenne on vanhentunut. Aloita uusi yhteys sovelluksessa, niin varmenne uusitaan.',
+      'network_offline': 'Tarkista Wi-Fi tai mobiilidata ja yritä uudelleen.',
+      'network_captive_portal':
+          'Tämä verkko pyytää kirjautumaan verkkosivullaan. Kirjaudu ja yritä uudelleen.',
+      'network_unvalidated':
+          'Tämä verkko ei näytä tarjoavan internetyhteyttä. Kokeile toista verkkoa.',
+      'api_unreachable':
+          'FuzeVPN ei vastaa tästä verkosta. Yritä myöhemmin uudelleen tai käytä toista verkkoa.',
       'other': 'Palvelimessa tapahtui virhe. Yritä myöhemmin uudelleen.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN ei vastaa tästä verkosta. Valitse protokollaksi Automaattinen tai Stealth, niin voit silti muodostaa yhteyden.';
 
   @override
   String get notice_retryLater => 'Yritä uudelleen hetken kuluttua.';
@@ -1063,6 +1109,10 @@ class AppLocalizationsFi extends AppLocalizations {
       'key_generation_failed': 'WireGuard-avainta ei voitu luoda',
       'csr_generation_failed': 'OpenVPN-varmennepyyntöä ei voitu luoda',
       'openvpn_renewal_rate_limited': 'Liian monta yritystä',
+      'stealth_entries_unavailable': 'Stealth ei ole valmis',
+      'stealth_engine_unavailable': 'Stealth ei ole käytettävissä',
+      'stealth_handshake_timeout': 'Stealth ei vastannut',
+      'cached_profile_unavailable': 'Ei tallennettua yhteyttä',
       'other': 'Luokittelematon natiivi VPN-virhe',
     });
     return '$_temp0';
@@ -1271,6 +1321,14 @@ class AppLocalizationsFi extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore ei voinut luoda tai allekirjoittaa OpenVPN P-256 -varmennepyyntöä.',
       'openvpn_renewal_rate_limited': 'Odota hetki ennen uutta yritystä.',
+      'stealth_entries_unavailable':
+          'Tällä laitteella ei ole voimassa olevia Stealth-tietoja. Muodosta yhteys kerran, kun FuzeVPN on tavoitettavissa, tai valitse Automaattinen.',
+      'stealth_engine_unavailable':
+          'Stealthia ei voi käynnistää tällä laitteella. Valitse Automaattinen tai WireGuard.',
+      'stealth_handshake_timeout':
+          'Tunneli ei vastannut Stealthin kautta. Yritä myöhemmin uudelleen tai valitse toinen sijainti.',
+      'cached_profile_unavailable':
+          'FuzeVPN:ää ei tavoiteta, eikä mikään tallennettu yhteys vastaa tätä sijaintia. Yritä myöhemmin uudelleen.',
       'other':
           'Dokumentoimaton natiivihaara epäonnistui. Lähetä alla näkyvä diagnostiikkakoodi tukeen.',
     });
@@ -2087,6 +2145,14 @@ class AppLocalizationsFi extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Palvelu ei ole tilapäisesti käytettävissä. Yritä kohta uudelleen.';
+
+  @override
+  String get guest_networkOffline =>
+      'Ei internetyhteyttä. Tarkista Wi-Fi tai mobiilidata ja yritä uudelleen.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN ei vastaa tästä verkosta. Yritä myöhemmin uudelleen tai käytä toista verkkoa.';
 
   @override
   String get guest_restoreError =>

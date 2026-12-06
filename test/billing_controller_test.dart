@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/billing_controller.dart';
 import 'package:fuzevpn_android/core/api_exception.dart';
 import 'package:fuzevpn_android/core/play_billing.dart';
+import 'package:fuzevpn_android/core/stealth.dart' show NetworkReachability;
 
 const _monthly = PlaySubscriptionPlan(
   productId: 'premium',
@@ -65,6 +66,156 @@ Future<void> _until(bool Function() ready) async {
 }
 
 void main() {
+  group('the phone network (stealth contract §3.3)', () {
+    const offline = ApiNetworkException(stage: 'connect');
+
+    test('each operation that cannot reach the API says what the network '
+        'shows', () async {
+      final probed = <Object>[];
+      final fixture = _Fixture(
+        networkMessage: (error) {
+          probed.add(error);
+          return Future<String?>.value('network.offline');
+        },
+      );
+      addTearDown(fixture.dispose);
+      await fixture.controller.loadPlans();
+      expect(fixture.controller.messageKey, isNull);
+      fixture.api.onContext = (_) async => throw offline;
+      for (final (String name, Future<void> Function() operation)
+          in <(String, Future<void> Function())>[
+            ('purchase', () => fixture.controller.purchase(_monthly)),
+            ('restore', fixture.controller.restorePurchases),
+            ('refresh', fixture.controller.refreshSubscription),
+            ('catalogue', fixture.controller.loadPlans),
+          ]) {
+        probed.clear();
+        await operation();
+        expect(probed, <Object>[offline], reason: name);
+        expect(fixture.controller.messageKey, 'network.offline', reason: name);
+        expect(fixture.controller.isBusy, isFalse, reason: name);
+      }
+      expect(fixture.gateway.launchRequests, isEmpty);
+    });
+
+    test('without an answer from the network, the message stays', () async {
+      for (final probe in <Future<String?>? Function(Object)>[
+        (_) => null,
+        (_) => Future<String?>.value(),
+        (_) => Future<String?>.error(StateError('probe')),
+      ]) {
+        final fixture = _Fixture(networkMessage: probe);
+        await fixture.controller.loadPlans();
+        fixture.api.onContext = (_) async => throw offline;
+        await fixture.controller.purchase(_monthly);
+        expect(fixture.controller.messageKey, 'billing.comingSoon');
+        await fixture.controller.restorePurchases();
+        expect(fixture.controller.messageKey, 'billing.comingSoon');
+        fixture.dispose();
+      }
+    });
+
+    test('a late answer never replaces a newer account', () async {
+      final answer = Completer<String?>();
+      final fixture = _Fixture(networkMessage: (_) => answer.future);
+      addTearDown(fixture.dispose);
+      await fixture.controller.loadPlans();
+      fixture.api.onContext = (_) async => throw offline;
+      final purchasing = fixture.controller.purchase(_monthly);
+      await pumpEventQueue();
+      fixture.switchToB();
+      answer.complete('network.offline');
+      await purchasing;
+      expect(fixture.controller.messageKey, isNot('network.offline'));
+    });
+
+    // The application's probe (VpnAppController._accountNetworkMessage):
+    // only a failure that may come from the phone's network is probed, and
+    // an unknown state keeps the operation's own message.
+    Future<String?>? Function(Object) probeShowing(
+      NetworkReachability reachability,
+      List<Object> probed,
+    ) => (Object error) {
+      probed.add(error);
+      if (error is! ApiFailure || !ApiErrorMessages.networkFailure(error)) {
+        return null;
+      }
+      return Future<String?>.value(switch (reachability) {
+        NetworkReachability.offline => 'network.offline',
+        NetworkReachability.captive => 'network.captivePortal',
+        NetworkReachability.unvalidated => 'network.unvalidated',
+        NetworkReachability.online => 'network.apiUnreachable',
+        NetworkReachability.unknown => null,
+      });
+    };
+
+    test('a purchase or a restoration that fails on the network after the '
+        'purchase context says what the network shows', () async {
+      const failure = ApiNetworkException(stage: 'tls');
+      for (final (NetworkReachability reachability, String? key)
+          in <(NetworkReachability, String?)>[
+            (NetworkReachability.offline, 'network.offline'),
+            (NetworkReachability.captive, 'network.captivePortal'),
+            (NetworkReachability.unvalidated, 'network.unvalidated'),
+            (NetworkReachability.online, 'network.apiUnreachable'),
+            (NetworkReachability.unknown, null),
+          ]) {
+        final probed = <Object>[];
+        final fixture = _Fixture(
+          networkMessage: probeShowing(reachability, probed),
+        );
+        await fixture.controller.loadPlans();
+        fixture.gateway.onLaunch = (_, _) async => throw failure;
+        await fixture.controller.purchase(_monthly);
+        expect(probed, <Object>[failure], reason: 'purchase $reachability');
+        expect(
+          fixture.controller.messageKey,
+          key ?? 'billing.purchaseError',
+          reason: 'purchase $reachability',
+        );
+        expect(fixture.controller.isBusy, isFalse);
+        expect(fixture.gateway.launchRequests, <String>[_ownerA]);
+
+        probed.clear();
+        fixture.gateway.onQueryOwned = () async => throw failure;
+        await fixture.controller.restorePurchases();
+        expect(probed, <Object>[failure], reason: 'restore $reachability');
+        expect(
+          fixture.controller.messageKey,
+          key ?? 'billing.restoreError',
+          reason: 'restore $reachability',
+        );
+        expect(fixture.controller.isBusy, isFalse);
+        expect(fixture.gateway.ownedQueries, 1);
+        expect(fixture.api.verifications, isEmpty);
+        fixture.dispose();
+      }
+    });
+
+    test('a Play failure after the purchase context keeps the operation '
+        'message', () async {
+      final probed = <Object>[];
+      final fixture = _Fixture(
+        networkMessage: probeShowing(NetworkReachability.offline, probed),
+      );
+      addTearDown(fixture.dispose);
+      await fixture.controller.loadPlans();
+      // What the native gateway throws for any Play failure, network included.
+      const playFailure = PlayBillingException('network');
+      fixture.gateway.onQueryOwned = () async => throw playFailure;
+      await fixture.controller.restorePurchases();
+      expect(probed, <Object>[playFailure]);
+      expect(fixture.controller.messageKey, 'billing.restoreError');
+      // A failure refused by the API is never the network's either.
+      probed.clear();
+      const refused = ApiException(statusCode: 503, errorCode: 'server_error');
+      fixture.gateway.onLaunch = (_, _) async => throw refused;
+      await fixture.controller.purchase(_monthly);
+      expect(probed, <Object>[refused]);
+      expect(fixture.controller.messageKey, 'billing.purchaseError');
+    });
+  });
+
   test('a tab visit keeps a subscription read in the last minute', () async {
     final fixture = _Fixture();
     addTearDown(fixture.dispose);
@@ -1620,18 +1771,23 @@ void main() {
 }
 
 class _Fixture {
-  _Fixture({List<Duration>? processingRetryDelays}) {
+  _Fixture({
+    List<Duration>? processingRetryDelays,
+    Future<String?>? Function(Object)? networkMessage,
+  }) {
     controller = processingRetryDelays == null
         ? BillingController(
             gateway: gateway,
             api: api,
             currentAccount: () => account,
+            networkMessage: networkMessage,
           )
         : BillingController(
             gateway: gateway,
             api: api,
             currentAccount: () => account,
             processingRetryDelays: processingRetryDelays,
+            networkMessage: networkMessage,
           );
   }
 
@@ -1723,6 +1879,7 @@ class _FakeGateway implements PlayBillingGateway, BillingSessionGateway {
   List<PlayPurchase> owned = <PlayPurchase>[];
   Future<List<PlaySubscriptionPlan>> Function()? onQueryPlans;
   Future<void> Function(PlaySubscriptionPlan, String)? onLaunch;
+  Future<void> Function()? onQueryOwned;
   int invalidations = 0;
   int ownedQueries = 0;
 
@@ -1757,6 +1914,7 @@ class _FakeGateway implements PlayBillingGateway, BillingSessionGateway {
   @override
   Future<List<PlayPurchase>> queryOwnedPurchases() async {
     ownedQueries++;
+    if (onQueryOwned != null) await onQueryOwned!();
     return List<PlayPurchase>.of(owned);
   }
 

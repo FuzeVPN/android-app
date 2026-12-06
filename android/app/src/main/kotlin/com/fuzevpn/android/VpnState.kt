@@ -54,6 +54,11 @@ internal data class VpnState(
      * restore's ERROR says so (hostStopOffered). Sent as host_without_tunnel.
      */
     val hostWithoutTunnel: Boolean = false,
+    /**
+     * A WireGuard tunnel that goes through the stealth engine (its peer points at the engine's local
+     * entry): sent as transport "stealth". VpnProtocol stays WIREGUARD.
+     */
+    val stealth: Boolean = false,
 ) {
     val isWireGuardRecovery: Boolean get() = protocol == VpnProtocol.WIREGUARD &&
         status == VpnStatus.CONNECTING && messageCode in setOf("wireguard_waiting_network", "wireguard_recovering")
@@ -99,6 +104,7 @@ internal data class VpnState(
         retryAtMillis?.takeIf { status == VpnStatus.ERROR && it > 0 }?.let { put("retry_at", it) }
         excludedApps?.takeIf { status == VpnStatus.CONNECTED }?.let { put("excluded_apps", it) }
         if (status == VpnStatus.ERROR && hostWithoutTunnel) put("host_without_tunnel", true)
+        if (stealth && protocol == VpnProtocol.WIREGUARD) put("transport", "stealth")
     }
 }
 

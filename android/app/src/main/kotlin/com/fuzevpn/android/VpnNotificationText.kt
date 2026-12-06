@@ -4,7 +4,8 @@ import android.content.Context
 
 /**
  * The words of the VPN notification: its title and its text, each a string resource that takes the
- * protocol label (« WireGuard », « OpenVPN », or « VPN » without a protocol) when it has one.
+ * protocol label (« WireGuard », « Stealth » for a WireGuard tunnel through the stealth engine, as the
+ * application says it, « OpenVPN », or « VPN » without a protocol) when it has one.
  * VpnForegroundService.notificationFor shows them. Decided apart from Android's Notification so that
  * the bridge-host suite renders what each call of the bridge leaves shown (fakes/HostSingletons.kt).
  */
@@ -23,15 +24,13 @@ internal data class VpnNotificationText(val title: Int, val text: Int, val proto
          * unconfirmed stop, no lockdown: AndroidVpnBridge.trafficUnprotected) of an ERROR or a CONNECTING;
          * with IDLE, that a stop is left to Android's settings. [waitingForNetwork]: a WireGuard recovery,
          * or a system start without a tunnel of this app (a process restart, Android's own start of the
-         * permanent VPN), waiting for a network before its next attempt.
+         * permanent VPN), waiting for a network before its next attempt. [stealth]: the WireGuard
+         * tunnel goes through the stealth engine (VpnState.stealth).
          */
         fun of(protocol: VpnProtocol?, status: VpnStatus, reconnecting: Boolean = false,
-               actionRequired: Boolean = false, waitingForNetwork: Boolean = false): VpnNotificationText {
-            val label = when (protocol) {
-                VpnProtocol.WIREGUARD -> "WireGuard"
-                VpnProtocol.OPENVPN -> "OpenVPN"
-                null -> "VPN"
-            }
+               actionRequired: Boolean = false, waitingForNetwork: Boolean = false,
+               stealth: Boolean = false): VpnNotificationText {
+            val label = protocol?.let { protocolLabel(it, stealth) } ?: "VPN"
             val title = R.string.vpn_notification_title
             return when {
                 // A wait for a network says so, as a WireGuard recovery's does (campaign 28/11, E1). Without
@@ -61,6 +60,12 @@ internal data class VpnNotificationText(val title: Int, val text: Int, val proto
                     VpnStatus.IDLE -> R.string.vpn_notification_title
                 }, label)
             }
+        }
+
+        /** The protocol's name, as the notification and the tile show it; invariable. */
+        fun protocolLabel(protocol: VpnProtocol, stealth: Boolean = false): String = when (protocol) {
+            VpnProtocol.WIREGUARD -> if (stealth) "Stealth" else "WireGuard"
+            VpnProtocol.OPENVPN -> "OpenVPN"
         }
     }
 }

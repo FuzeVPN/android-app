@@ -518,6 +518,21 @@ class SystemVpnResumeTest {
         assertThrows(SystemVpnResumeException::class.java) { registry.moveSession(session(), "{}") { } }
     }
 
+    // The tile's profile inside the record keeps the transport asked for; a direct one is written as before.
+    @Test fun theRecordKeepsTheTransportAskedForAndADirectProfileIsUnchanged() {
+        for (transport in WireGuardTransport.entries) {
+            val asked = profile().copy(wireGuardRequest = profile().wireGuardRequest!!.copy(transport = transport))
+            val memory = Memory()
+            registry(memory).arm(asked, session(), identity)
+            val restored = registry(memory).snapshot()!!.profile
+            assertEquals(asked, restored)
+            assertEquals(transport, restored.wireGuardRequest!!.transport)
+            // A restore compares the whole request: another transport is another profile.
+            if (transport != WireGuardTransport.DIRECT) assertTrue(restored.wireGuardRequest != profile().wireGuardRequest)
+        }
+        assertFalse(profile().encode().contains("transport"))
+    }
+
     private fun registryWithRaw(raw: String): SystemVpnResumeRegistry =
         SystemVpnResumeRegistry(readRaw = { raw }, writeRaw = { }, now = { now })
 

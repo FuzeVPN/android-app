@@ -90,6 +90,23 @@ abstract final class AppCopy {
       'guest.profileUnavailable' => localizations.guest_profileUnavailable,
       'guest.verifyEmailReminder' => localizations.guest_verifyEmailReminder,
       'guest.serviceUnavailable' => localizations.guest_serviceUnavailable,
+      'guest.networkOffline' => localizations.guest_networkOffline,
+      'guest.apiUnreachable' => localizations.guest_apiUnreachable,
+      // The captive portal text of a notice, which needs no title.
+      'guest.captivePortal' => localizations.notice_api_message(
+        'network_captive_portal',
+      ),
+      // What native code sees of the phone's network after an account
+      // action failed outside a notice (Google, subscription): the texts of
+      // the guest and notice messages, which need no title.
+      'network.offline' => localizations.guest_networkOffline,
+      'network.captivePortal' => localizations.notice_api_message(
+        'network_captive_portal',
+      ),
+      'network.unvalidated' => localizations.notice_api_message(
+        'network_unvalidated',
+      ),
+      'network.apiUnreachable' => localizations.guest_apiUnreachable,
       'guest.restoreError' => localizations.guest_restoreError,
       'guest.claimSuccess' => localizations.guest_claimSuccess,
       'guest.emailExists' => localizations.guest_emailExists,
@@ -447,6 +464,18 @@ abstract final class AppCopy {
       'connection.location' => localizations.connection_location,
       'connection.chooseLocation' => localizations.connection_chooseLocation,
       'connection.protocol' => localizations.connection_protocol,
+      'connection.protocolAutomatic' =>
+        localizations.connection_protocolAutomatic,
+      'connection.protocolAutomaticHint' =>
+        localizations.connection_protocolAutomaticHint,
+      'connection.protocolAutomaticDirectHint' =>
+        localizations.connection_protocolAutomaticDirectHint,
+      'connection.protocolWireGuardHint' =>
+        localizations.connection_protocolWireGuardHint,
+      'connection.protocolOpenVpnHint' =>
+        localizations.connection_protocolOpenVpnHint,
+      'connection.protocolStealthHint' =>
+        localizations.connection_protocolStealthHint,
       'connection.connect' => localizations.connection_connect,
       'connection.connecting' => localizations.connection_connecting,
       'connection.disconnect' => localizations.connection_disconnect,
@@ -561,6 +590,7 @@ abstract final class AppCopy {
       'action.close' => localizations.action_close,
       'action.copy' => localizations.action_copy,
       'action.renew' => localizations.action_renew,
+      'action.update' => localizations.action_update,
       'action.signOut' => localizations.action_signOut,
       'notice.close' => localizations.notice_close,
       'notice.diagnosticCode' => localizations.notice_diagnosticCode(
@@ -639,6 +669,8 @@ abstract final class AppCopy {
       'notice.api.message' => localizations.notice_api_message(
         (arguments['code'] ?? '').toString(),
       ),
+      'notice.apiUnreachable.stealth' =>
+        localizations.notice_apiUnreachable_stealth,
       'notice.retryLater' => localizations.notice_retryLater,
       'notice.retryAfter' => _retryAfter(
         localizations,

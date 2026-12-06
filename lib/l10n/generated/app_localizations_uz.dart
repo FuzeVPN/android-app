@@ -290,6 +290,29 @@ class AppLocalizationsUz extends AppLocalizations {
   String get connection_protocol => 'Protokol';
 
   @override
+  String get connection_protocolAutomatic => 'Avtomatik';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'WireGuard’dan foydalanadi, WireGuard bloklansa Stealth’ni sinab koʻradi.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint =>
+      'WireGuard’dan foydalanadi.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Tez va xavfsiz: har kun uchun eng yaxshi tanlov.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Sinovdan oʻtgan va keng mos, WireGuard’dan sekinroq.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'VPN’ni bloklaydigan tarmoq va mamlakatlar uchun: ulanishingizni oddiy veb-trafikdek koʻrsatadi. Sekinroq: zaxira sifatida saqlang.';
+
+  @override
   String get connection_connect => 'Ulanish';
 
   @override
@@ -589,6 +612,9 @@ class AppLocalizationsUz extends AppLocalizations {
   String get action_renew => 'Yangilash';
 
   @override
+  String get action_update => 'Yangilash';
+
+  @override
   String get action_signOut => 'Hisobdan chiqish';
 
   @override
@@ -740,6 +766,8 @@ class AppLocalizationsUz extends AppLocalizations {
           'Joylashuvni oʻzgartirish vaqtida qurilma oʻzgardi',
       'tunnel_stop_failed': 'Joylashuvni oʻzgartirib boʻlmaydi',
       'device_clock_ahead': 'Qurilma soati oldinga ketgan',
+      'stealth_preference_unavailable': 'Stealth mavjud emas',
+      'stealth_update_required': 'Stealth uchun yangilash kerak',
       'other': 'Amal bajarilmadi',
     });
     return '$_temp0';
@@ -793,6 +821,10 @@ class AppLocalizationsUz extends AppLocalizations {
           'Yangi ulanishdan oldin avvalgi tunnel butunlay toʻxtatilishi kerak.',
       'device_clock_ahead':
           'Qurilma soati oldinga ketgan koʻrinadi. Hisobingizga kirgan holda qolish uchun avtomatik sana va vaqtni yoqing.',
+      'stealth_preference_unavailable':
+          'Stealth hozircha ishlatilmaydi. FuzeVPN Avtomatik rejimda ulanadi.',
+      'stealth_update_required':
+          'Stealth uchun FuzeVPN ning yangiroq versiyasi kerak. Ilovani Google Play orqali yangilang.',
       'other':
           'Amalni bajarib boʻlmadi. Qayta urinib koʻring yoki diagnostika kodini qoʻllab-quvvatlash xizmatiga yuboring.',
     });
@@ -841,6 +873,10 @@ class AppLocalizationsUz extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 mavjud emas',
       'invalid_ip_families': 'Tarmoq sozlamasi rad etildi',
       'openvpn_renewal_expired': 'OpenVPN sertifikati muddati tugagan',
+      'network_offline': 'Internet ulanishi yoʻq',
+      'network_captive_portal': 'Tarmoqqa kirish talab qilinadi',
+      'network_unvalidated': 'Internetsiz tarmoq',
+      'api_unreachable': 'FuzeVPN javob bermayapti',
       'other': 'Xizmat mavjud emas',
     });
     return '$_temp0';
@@ -912,10 +948,22 @@ class AppLocalizationsUz extends AppLocalizations {
           'Tunnel sozlamasi toʻliq emas yoki ruxsat etilgan manzillarga mos kelmaydi. Ilovadan qayta urinib koʻring.',
       'openvpn_renewal_expired':
           'OpenVPN sertifikati muddati tugagan. Uni yangilash uchun ilovada yangi ulanishni boshlang.',
+      'network_offline':
+          'Wi-Fi yoki mobil internetni tekshirib, qayta urinib koʻring.',
+      'network_captive_portal':
+          'Bu tarmoq oʻz veb-sahifasida kirishingizni soʻraydi. Kiring va qayta urinib koʻring.',
+      'network_unvalidated':
+          'Bu tarmoq internetga kirish bermayotganga oʻxshaydi. Boshqa tarmoqni sinab koʻring.',
+      'api_unreachable':
+          'FuzeVPN bu tarmoqdan javob bermayapti. Keyinroq qayta urinib koʻring yoki boshqa tarmoqdan foydalaning.',
       'other': 'Serverda xatolik yuz berdi. Keyinroq qayta urinib koʻring.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN bu tarmoqdan javob bermayapti. Baribir ulanish uchun Avtomatik yoki Stealth protokolini tanlang.';
 
   @override
   String get notice_retryLater => 'Bir ozdan soʻng qayta urinib koʻring.';
@@ -1075,6 +1123,10 @@ class AppLocalizationsUz extends AppLocalizations {
       'openvpn_renewal_required':
           'OpenVPN sertifikatini yangilash talab qilinadi',
       'openvpn_renewal_rate_limited': 'Urinishlar juda koʻp',
+      'stealth_entries_unavailable': 'Stealth tayyor emas',
+      'stealth_engine_unavailable': 'Stealth mavjud emas',
+      'stealth_handshake_timeout': 'Stealth javob bermadi',
+      'cached_profile_unavailable': 'Saqlangan ulanish yoʻq',
       'other': 'Tasniflanmagan ichki VPN xatosi',
     });
     return '$_temp0';
@@ -1284,6 +1336,14 @@ class AppLocalizationsUz extends AppLocalizations {
           'Android Keystore OpenVPN P-256 CSR’ni yarata yoki imzolay olmadi.',
       'openvpn_renewal_rate_limited':
           'Iltimos, qayta urinishdan oldin biroz kuting.',
+      'stealth_entries_unavailable':
+          'Bu qurilmada yaroqli Stealth maʼlumotlari yoʻq. FuzeVPN mavjud boʻlganda bir marta ulaning yoki Avtomatik rejimni tanlang.',
+      'stealth_engine_unavailable':
+          'Stealth bu qurilmada ishga tusha olmaydi. Avtomatik yoki WireGuard protokolini tanlang.',
+      'stealth_handshake_timeout':
+          'Tunnel Stealth orqali javob bermadi. Keyinroq qayta urinib koʻring yoki boshqa joylashuvni tanlang.',
+      'cached_profile_unavailable':
+          'FuzeVPN mavjud emas va hech bir saqlangan ulanish bu joylashuvga mos kelmaydi. Keyinroq qayta urinib koʻring.',
       'other':
           'Hujjatlashtirilmagan ichki kod yoʻli ishlamay qoldi. Quyida koʻrsatilgan diagnostika kodini qoʻllab-quvvatlash xizmatiga yuboring.',
     });
@@ -2104,6 +2164,14 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Xizmat vaqtincha mavjud emas. Biroz vaqtdan soʻng qayta urinib koʻring.';
+
+  @override
+  String get guest_networkOffline =>
+      'Internet ulanishi yoʻq. Wi-Fi yoki mobil internetni tekshirib, qayta urinib koʻring.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN bu tarmoqdan javob bermayapti. Keyinroq qayta urinib koʻring yoki boshqa tarmoqdan foydalaning.';
 
   @override
   String get guest_restoreError =>

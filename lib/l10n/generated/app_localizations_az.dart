@@ -289,6 +289,29 @@ class AppLocalizationsAz extends AppLocalizations {
   String get connection_protocol => 'Protokol';
 
   @override
+  String get connection_protocolAutomatic => 'Avtomatik';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'WireGuard istifadə edir, WireGuard bloklanarsa Stealth-i sınayır.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint =>
+      'WireGuard istifadə edir.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Sürətli və təhlükəsiz: gündəlik istifadə üçün ən yaxşı seçim.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Sınanmış və geniş uyğunluqlu, WireGuard-dan yavaş.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'VPN-ləri bloklayan şəbəkə və ölkələr üçün: bağlantınızı adi veb trafiki kimi göstərir. Daha yavaş: ehtiyat kimi saxlayın.';
+
+  @override
   String get connection_connect => 'Qoşulun';
 
   @override
@@ -586,6 +609,9 @@ class AppLocalizationsAz extends AppLocalizations {
   String get action_renew => 'Yeniləyin';
 
   @override
+  String get action_update => 'Yenilə';
+
+  @override
   String get action_signOut => 'Hesabdan çıxın';
 
   @override
@@ -732,6 +758,8 @@ class AppLocalizationsAz extends AppLocalizations {
           'Məkan dəyişikliyi zamanı cihaz dəyişdi',
       'tunnel_stop_failed': 'Məkan dəyişikliyi əlçatan deyil',
       'device_clock_ahead': 'Cihazın saatı irəlidədir',
+      'stealth_preference_unavailable': 'Stealth əlçatan deyil',
+      'stealth_update_required': 'Stealth üçün yeniləmə lazımdır',
       'other': 'Əməliyyat uğursuz oldu',
     });
     return '$_temp0';
@@ -784,6 +812,10 @@ class AppLocalizationsAz extends AppLocalizations {
           'Yeni bağlantıdan əvvəl əvvəlki tunel tamamilə dayandırılmalıdır.',
       'device_clock_ahead':
           'Bu cihazın saatı irəli getmiş kimi görünür. Hesabda qalmaq üçün avtomatik tarix və vaxtı aktivləşdirin.',
+      'stealth_preference_unavailable':
+          'Stealth hazırda istifadə edilə bilməz. FuzeVPN Avtomatik rejimdə qoşulur.',
+      'stealth_update_required':
+          'Stealth üçün FuzeVPN-in daha yeni versiyası lazımdır. Tətbiqi Google Play-dən yeniləyin.',
       'other':
           'Əməliyyat tamamlana bilmədi. Yenidən cəhd edin və ya diaqnostika kodunu dəstək xidmətinə göndərin.',
     });
@@ -831,6 +863,10 @@ class AppLocalizationsAz extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 əlçatan deyil',
       'invalid_ip_families': 'Şəbəkə konfiqurasiyası rədd edildi',
       'openvpn_renewal_expired': 'OpenVPN sertifikatının müddəti bitib',
+      'network_offline': 'İnternet bağlantısı yoxdur',
+      'network_captive_portal': 'Şəbəkəyə daxil olmaq lazımdır',
+      'network_unvalidated': 'İnternetsiz şəbəkə',
+      'api_unreachable': 'FuzeVPN cavab vermir',
       'other': 'Xidmət əlçatan deyil',
     });
     return '$_temp0';
@@ -900,10 +936,22 @@ class AppLocalizationsAz extends AppLocalizations {
           'Tunel konfiqurasiyası natamamdır və ya icazəli ünvanlara uyğun gəlmir. Tətbiqdən yenidən cəhd edin.',
       'openvpn_renewal_expired':
           'OpenVPN sertifikatının müddəti bitib. Onu yeniləmək üçün tətbiqdə yeni bağlantı başladın.',
+      'network_offline':
+          'Wi-Fi və ya mobil məlumatları yoxlayın və yenidən cəhd edin.',
+      'network_captive_portal':
+          'Bu şəbəkə öz veb səhifəsində daxil olmağınızı istəyir. Daxil olun və yenidən cəhd edin.',
+      'network_unvalidated':
+          'Görünür, bu şəbəkə internetə çıxış vermir. Başqa şəbəkə sınayın.',
+      'api_unreachable':
+          'FuzeVPN bu şəbəkədən cavab vermir. Sonra yenidən cəhd edin və ya başqa şəbəkədən istifadə edin.',
       'other': 'Server xətası baş verdi. Daha sonra yenidən cəhd edin.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN bu şəbəkədən cavab vermir. Yenə də qoşulmaq üçün Avtomatik və ya Stealth protokolunu seçin.';
 
   @override
   String get notice_retryLater => 'Bir az sonra yenidən cəhd edin.';
@@ -1062,6 +1110,10 @@ class AppLocalizationsAz extends AppLocalizations {
       'openvpn_renewal_required':
           'OpenVPN sertifikatının yenilənməsi tələb olunur',
       'openvpn_renewal_rate_limited': 'Çox sayda cəhd',
+      'stealth_entries_unavailable': 'Stealth hazır deyil',
+      'stealth_engine_unavailable': 'Stealth əlçatan deyil',
+      'stealth_handshake_timeout': 'Stealth cavab vermədi',
+      'cached_profile_unavailable': 'Saxlanmış bağlantı yoxdur',
       'other': 'Təsnif edilməmiş daxili VPN xətası',
     });
     return '$_temp0';
@@ -1274,6 +1326,14 @@ class AppLocalizationsAz extends AppLocalizations {
           'Android Keystore OpenVPN P-256 CSR sorğusunu yarada və ya imzalaya bilmədi.',
       'openvpn_renewal_rate_limited':
           'Yenidən cəhd etməzdən əvvəl bir az gözləyin.',
+      'stealth_entries_unavailable':
+          'Bu cihazda etibarlı Stealth məlumatı yoxdur. FuzeVPN əlçatan olanda bir dəfə qoşulun və ya Avtomatik seçin.',
+      'stealth_engine_unavailable':
+          'Stealth bu cihazda işə düşə bilmir. Avtomatik və ya WireGuard seçin.',
+      'stealth_handshake_timeout':
+          'Tunel Stealth vasitəsilə cavab vermədi. Sonra yenidən cəhd edin və ya başqa məkan seçin.',
+      'cached_profile_unavailable':
+          'FuzeVPN əlçatan deyil və heç bir saxlanmış bağlantı bu məkana uyğun gəlmir. Sonra yenidən cəhd edin.',
       'other':
           'Sənədləşdirilməmiş daxili kod bölməsi uğursuz oldu. Aşağıda göstərilən diaqnostika kodunu dəstək xidmətinə göndərin.',
     });
@@ -2093,6 +2153,14 @@ class AppLocalizationsAz extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Xidmət müvəqqəti əlçatan deyil. Qısa müddətdən sonra yenidən cəhd edin.';
+
+  @override
+  String get guest_networkOffline =>
+      'İnternet bağlantısı yoxdur. Wi-Fi və ya mobil məlumatları yoxlayın və yenidən cəhd edin.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN bu şəbəkədən cavab vermir. Sonra yenidən cəhd edin və ya başqa şəbəkədən istifadə edin.';
 
   @override
   String get guest_restoreError =>

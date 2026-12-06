@@ -3,7 +3,7 @@
 
 CLOCK_MONOTONIC stops while an Android device sleeps, so the WireGuard timers
 (handshake, keepalive, rekey) must be derived from CLOCK_BOOTTIME (7). The
-reviewed runtime patch (libwg-go/goruntime-go1.26.9-boottime.diff) rewrites
+reviewed runtime patch (libwg-go/goruntime-go<version>-boottime.diff) rewrites
 the clock id of runtime.nanotime1 on every ABI and, because only linux/amd64
 implements time.now in assembly (runtime/timeasm.go), the two clock_gettime
 sites of time_linux_amd64.s. The other ABIs build time.now from walltime and

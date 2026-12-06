@@ -1,4 +1,4 @@
-# Reviewed FuzeVPN Go 1.26.9 / WireGuard b3bc704 source recipe update.
+# Reviewed FuzeVPN Go 1.27.4 / WireGuard b3bc704 source recipe update.
 --- a/tunnel/tools/libwg-go/Makefile
 +++ b/tunnel/tools/libwg-go/Makefile
 @@ -1,52 +1,52 @@
@@ -76,12 +76,12 @@
 +export GOOS := android
 +export CGO_ENABLED := 1
 +
-+GO_VERSION := 1.26.9
++GO_VERSION := 1.27.4
 +GO_PLATFORM := $(shell uname -s | tr '[:upper:]' '[:lower:]')-$(NDK_GO_ARCH_MAP_$(shell uname -m))
 +GO_TARBALL := go$(GO_VERSION).$(GO_PLATFORM).tar.gz
-+GO_HASH_darwin-amd64 := 00c29e3d4c8562f547410daa18d2959b641bd691ab00c4a525ea817a0253d4bd
-+GO_HASH_darwin-arm64 := f9bb7c0a02506c5d9bf0d1eb1f7ee6c7684f844ae49558308a0427b830e022cc
-+GO_HASH_linux-amd64 := 42d158b4d8f7b61ac0a830567c940a86098fb7aac52e467a5ebec03ef5cc2f8d
++GO_HASH_darwin-amd64 := 2b799377704ef12db39bd254995d5c348c9cc8d86562ca817724390e56c38f43
++GO_HASH_darwin-arm64 := 91a44a2b8a716600ad94a4f143e156116620db8828086a6e3602291be9bd0bb4
++GO_HASH_linux-amd64 := 7226736c2339719cda28fbf3a54d71aa63bcefe376e98cef00034268dab24840
 +
 +default: $(DESTDIR)/libwg-go.so
 +
@@ -98,7 +98,7 @@
 +	flock "$@.lock" -c ' \
 +	[ -f "$@" ] && exit 0; \
 +	tar -C "$(dir $@)" --strip-components=1 -xzf "$^" && \
-+	patch -p1 -f -N -r- -d "$(dir $@)" < goruntime-go1.26.9-boottime.diff && \
++	patch -p1 -f -N -r- -d "$(dir $@)" < goruntime-go1.27.4-boottime.diff && \
 +	touch "$@"'
 +
 +$(DESTDIR)/libwg-go.so: export PATH := $(BUILDDIR)/go-$(GO_VERSION)/bin/:$(PATH)
@@ -173,9 +173,9 @@
 +gvisor.dev/gvisor v0.0.0-20250503011706-39ed1f5ac29c h1:m/r7OM+Y2Ty1sgBQ7Qb27VgIMBW8ZZhT4gLnUyDIhzI=
 +gvisor.dev/gvisor v0.0.0-20250503011706-39ed1f5ac29c/go.mod h1:3r5CMtNQMKIvBlrmM9xWUNamjKBYPOWyXOjmg5Kts3g=
 --- /dev/null
-+++ b/tunnel/tools/libwg-go/goruntime-go1.26.9-boottime.diff
++++ b/tunnel/tools/libwg-go/goruntime-go1.27.4-boottime.diff
 @@ -0,0 +1,145 @@
-+# FuzeVPN adaptation of WireGuard upstream CLOCK_BOOTTIME patch for Go 1.26.9.
++# FuzeVPN adaptation of WireGuard upstream CLOCK_BOOTTIME patch for Go 1.27.4.
 +# Upstream eight runtime files and twelve clock substitutions, plus time.now on linux/amd64
 +# (time_linux_amd64.s, two substitutions): fourteen in all; exact pre/post hashes in adjacent JSON.
 +--- a/src/runtime/sys_linux_386.s
@@ -321,15 +321,15 @@
 + 	MOVQ	$SYS_clock_gettime, AX
 + 	SYSCALL
 --- /dev/null
-+++ b/tunnel/tools/libwg-go/goruntime-go1.26.9-boottime.json
++++ b/tunnel/tools/libwg-go/goruntime-go1.27.4-boottime.json
 @@ -0,0 +1,133 @@
 +{
 +  "schema": 1,
-+  "go_version": "1.26.9",
-+  "source_archive_sha256": "9735d7dcdb65b35d3fa577f04064737c03b89cf1a2b71e6e69fe2f3c6f9fd4ca",
++  "go_version": "1.27.4",
++  "source_archive_sha256": "73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099",
 +  "upstream_patch": "goruntime-boottime-over-monotonic.diff",
 +  "upstream_patch_sha256": "ec9a55d3bca1ec38195469c5c863cf3323dff9eb6531383f12c36b9c75acb395",
-+  "patch_sha256": "d0b1fc4c89ea06186c5a3926efd12ea0a570fd65e111e699fb1b55de5e483d4a",
++  "patch_sha256": "8da409e78eb0ba5fa6ea5584f0e7608ab68efcfff2829ea8646b77e44bf9fe54",
 +  "files": [
 +    {
 +      "path": "src/runtime/sys_linux_386.s",
@@ -350,8 +350,8 @@
 +    },
 +    {
 +      "path": "src/runtime/sys_linux_amd64.s",
-+      "original_sha256": "98ec6f0afedcc07d64f94c299c201b1ca5e7d52f7ed284bf6782c5ca7b9760f2",
-+      "patched_sha256": "c2d036930bd9dc0a82cfb4a607e512c2f237d39b559e8d02c1b93af3b1f29571",
++      "original_sha256": "ea8ddc487eaf3dde2b48e53f469a8e59c6447ba7af0f7609b5d91431a10c1f94",
++      "patched_sha256": "ab54704af7a80c72d9791c57946f82536c8901ecde878b57752a73d1b7cf3fc8",
 +      "substitutions": [
 +        {
 +          "before": "MOVL\t$1, DI // CLOCK_MONOTONIC",
@@ -420,8 +420,8 @@
 +    },
 +    {
 +      "path": "src/runtime/sys_linux_ppc64x.s",
-+      "original_sha256": "e16220e5cdf8ee82be06117c355b22cd75162c9fb08a123437b7d84886736efd",
-+      "patched_sha256": "e1c758d275ef3e7b5b2a00584551fcbeaada6635652ab0a525ff0abbd08a703e",
++      "original_sha256": "f863b7808ab6cca780fc447e2b624df42e54facccc3772af8d761b17de791cc1",
++      "patched_sha256": "400777a71e4b787c90fd43ce869dd1217a3cb0b9ce2f021b59031152df8a930f",
 +      "substitutions": [
 +        {
 +          "before": "MOVD\t$1, R3\t\t// CLOCK_MONOTONIC",

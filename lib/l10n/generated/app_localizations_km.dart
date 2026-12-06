@@ -285,6 +285,28 @@ class AppLocalizationsKm extends AppLocalizations {
   String get connection_protocol => 'ប្រូតូកូល';
 
   @override
+  String get connection_protocolAutomatic => 'ស្វ័យប្រវត្តិ';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'ប្រើ WireGuard ហើយសាកល្បង Stealth ប្រសិនបើ WireGuard ត្រូវបានរារាំង។';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'ប្រើ WireGuard។';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'លឿន និងសុវត្ថិភាព៖ ជម្រើសល្អបំផុតសម្រាប់ប្រើប្រចាំថ្ងៃ។';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'បានសាកល្បងរួច និងត្រូវគ្នាបានយ៉ាងទូលំទូលាយ ប៉ុន្តែយឺតជាង WireGuard។';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'សម្រាប់បណ្ដាញ និងប្រទេសដែលរារាំង VPN៖ ធ្វើឱ្យការតភ្ជាប់របស់អ្នកមើលទៅដូចចរាចរណ៍គេហទំព័រធម្មតា។ យឺតជាង៖ ទុកវាជាជម្រើសបម្រុង។';
+
+  @override
   String get connection_connect => 'ភ្ជាប់';
 
   @override
@@ -584,6 +606,9 @@ class AppLocalizationsKm extends AppLocalizations {
   String get action_renew => 'បន្តសុពលភាព';
 
   @override
+  String get action_update => 'ធ្វើបច្ចុប្បន្នភាព';
+
+  @override
   String get action_signOut => 'ចេញពីគណនី';
 
   @override
@@ -731,6 +756,8 @@ class AppLocalizationsKm extends AppLocalizations {
           'ឧបករណ៍បានផ្លាស់ប្តូរអំឡុងពេលប្តូរទីតាំង',
       'tunnel_stop_failed': 'មិនអាចប្តូរទីតាំងបានទេ',
       'device_clock_ahead': 'នាឡិកាឧបករណ៍លឿនពេក',
+      'stealth_preference_unavailable': 'Stealth មិនអាចប្រើបាន',
+      'stealth_update_required': 'Stealth ត្រូវការការអាប់ដេត',
       'other': 'ប្រតិបត្តិការបរាជ័យ',
     });
     return '$_temp0';
@@ -783,6 +810,10 @@ class AppLocalizationsKm extends AppLocalizations {
           'ផ្លូវតុនែលមុនត្រូវតែបញ្ឈប់ឱ្យបានពេញលេញ មុនពេលភ្ជាប់ថ្មី។',
       'device_clock_ahead':
           'នាឡិកាឧបករណ៍នេះហាក់ដូចជាលឿនជាងការពិត។ សូមបើកកាលបរិច្ឆេទ និងពេលវេលាស្វ័យប្រវត្តិ ដើម្បីនៅតែចូលគណនី។',
+      'stealth_preference_unavailable':
+          'មិនអាចប្រើ Stealth បានទេឥឡូវនេះ។ FuzeVPN តភ្ជាប់ក្នុងរបៀបស្វ័យប្រវត្តិ។',
+      'stealth_update_required':
+          'Stealth ត្រូវការកំណែថ្មីជាងរបស់ FuzeVPN។ សូមអាប់ដេតកម្មវិធីពី Google Play។',
       'other':
           'មិនអាចបញ្ចប់ប្រតិបត្តិការបានទេ។ សូមព្យាយាមម្តងទៀត ឬផ្ញើលេខកូដរោគវិនិច្ឆ័យទៅផ្នែកជំនួយ។',
     });
@@ -830,6 +861,10 @@ class AppLocalizationsKm extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 មិនអាចប្រើបាន',
       'invalid_ip_families': 'ការកំណត់បណ្តាញត្រូវបានបដិសេធ',
       'openvpn_renewal_expired': 'វិញ្ញាបនបត្រ OpenVPN បានផុតកំណត់',
+      'network_offline': 'គ្មានការតភ្ជាប់អ៊ីនធឺណិត',
+      'network_captive_portal': 'ត្រូវចូលបណ្ដាញ',
+      'network_unvalidated': 'បណ្ដាញគ្មានអ៊ីនធឺណិត',
+      'api_unreachable': 'FuzeVPN មិនឆ្លើយតប',
       'other': 'សេវាមិនអាចប្រើបាន',
     });
     return '$_temp0';
@@ -896,10 +931,21 @@ class AppLocalizationsKm extends AppLocalizations {
           'ការកំណត់ផ្លូវតុនែលមិនពេញលេញ ឬមិនត្រូវនឹងអាសយដ្ឋានដែលបានអនុញ្ញាតទេ។ សូមព្យាយាមម្តងទៀតពីកម្មវិធី។',
       'openvpn_renewal_expired':
           'វិញ្ញាបនបត្រ OpenVPN បានផុតកំណត់។ សូមចាប់ផ្តើមការតភ្ជាប់ថ្មីនៅក្នុងកម្មវិធី ដើម្បីបន្តសុពលភាព។',
+      'network_offline': 'សូមពិនិត្យ Wi-Fi ឬទិន្នន័យទូរសព្ទ ហើយព្យាយាមម្តងទៀត។',
+      'network_captive_portal':
+          'បណ្ដាញនេះស្នើឱ្យអ្នកចូលនៅលើទំព័របណ្ដាញរបស់វា។ សូមចូល ហើយព្យាយាមម្តងទៀត។',
+      'network_unvalidated':
+          'បណ្ដាញនេះហាក់ដូចជាមិនផ្ដល់ការចូលប្រើអ៊ីនធឺណិតទេ។ សូមសាកល្បងបណ្ដាញផ្សេង។',
+      'api_unreachable':
+          'FuzeVPN មិនឆ្លើយតបពីបណ្ដាញនេះទេ។ សូមព្យាយាមម្តងទៀតពេលក្រោយ ឬប្រើបណ្ដាញផ្សេង។',
       'other': 'មានកំហុសម៉ាស៊ីនមេកើតឡើង។ សូមព្យាយាមម្តងទៀតនៅពេលក្រោយ។',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN មិនឆ្លើយតបពីបណ្ដាញនេះទេ។ សូមជ្រើសរើសប្រូតូកូលស្វ័យប្រវត្តិ ឬ Stealth ដើម្បីតភ្ជាប់ដដែល។';
 
   @override
   String get notice_retryLater => 'សូមព្យាយាមម្តងទៀតក្នុងពេលបន្តិចទៀត។';
@@ -1048,6 +1094,10 @@ class AppLocalizationsKm extends AppLocalizations {
       'openvpn_recovery_failed': 'ការស្តារ OpenVPN បានបរាជ័យ',
       'openvpn_renewal_required': 'តម្រូវឱ្យបន្តសុពលភាពវិញ្ញាបនបត្រ OpenVPN',
       'openvpn_renewal_rate_limited': 'ការព្យាយាមច្រើនដងពេក',
+      'stealth_entries_unavailable': 'Stealth មិនទាន់រួចរាល់',
+      'stealth_engine_unavailable': 'Stealth មិនអាចប្រើបាន',
+      'stealth_handshake_timeout': 'Stealth មិនបានឆ្លើយតប',
+      'cached_profile_unavailable': 'គ្មានការតភ្ជាប់ដែលបានរក្សាទុក',
       'other': 'កំហុស VPN ដើមដែលមិនបានចាត់ថ្នាក់',
     });
     return '$_temp0';
@@ -1255,6 +1305,14 @@ class AppLocalizationsKm extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore មិនអាចបង្កើត ឬចុះហត្ថលេខាលើ CSR P-256 របស់ OpenVPN បានទេ។',
       'openvpn_renewal_rate_limited': 'សូមរង់ចាំមុនពេលព្យាយាមម្តងទៀត។',
+      'stealth_entries_unavailable':
+          'ឧបករណ៍នេះគ្មានព័ត៌មាន Stealth ដែលមានសុពលភាពទេ។ សូមតភ្ជាប់ម្តងនៅពេល FuzeVPN អាចចូលដល់បាន ឬជ្រើសរើសស្វ័យប្រវត្តិ។',
+      'stealth_engine_unavailable':
+          'Stealth មិនអាចចាប់ផ្ដើមនៅលើឧបករណ៍នេះបានទេ។ សូមជ្រើសរើសស្វ័យប្រវត្តិ ឬ WireGuard។',
+      'stealth_handshake_timeout':
+          'ផ្លូវរូងមិនបានឆ្លើយតបតាមរយៈ Stealth ទេ។ សូមព្យាយាមម្តងទៀតពេលក្រោយ ឬជ្រើសរើសទីតាំងផ្សេង។',
+      'cached_profile_unavailable':
+          'មិនអាចចូលដល់ FuzeVPN ហើយគ្មានការតភ្ជាប់ដែលបានរក្សាទុកណាមួយត្រូវនឹងទីតាំងនេះទេ។ សូមព្យាយាមម្តងទៀតពេលក្រោយ។',
       'other':
           'ផ្នែកដើមមួយដែលមិនមានឯកសារបានបរាជ័យ។ សូមផ្ញើលេខកូដរោគវិនិច្ឆ័យដែលបង្ហាញខាងក្រោម ទៅផ្នែកជំនួយ។',
     });
@@ -2066,6 +2124,14 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'សេវាកម្មមិនអាចប្រើបានជាបណ្តោះអាសន្នទេ។ សូមព្យាយាមម្តងទៀតក្នុងពេលឆាប់ៗ។';
+
+  @override
+  String get guest_networkOffline =>
+      'គ្មានការតភ្ជាប់អ៊ីនធឺណិត។ សូមពិនិត្យ Wi-Fi ឬទិន្នន័យទូរសព្ទ ហើយព្យាយាមម្តងទៀត។';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN មិនឆ្លើយតបពីបណ្ដាញនេះទេ។ សូមព្យាយាមម្តងទៀតពេលក្រោយ ឬប្រើបណ្ដាញផ្សេង។';
 
   @override
   String get guest_restoreError =>

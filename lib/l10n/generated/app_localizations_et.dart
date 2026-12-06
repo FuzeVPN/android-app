@@ -290,6 +290,28 @@ class AppLocalizationsEt extends AppLocalizations {
   String get connection_protocol => 'Protokoll';
 
   @override
+  String get connection_protocolAutomatic => 'Automaatne';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Kasutab WireGuardi ja proovib Stealthi, kui WireGuard on blokeeritud.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Kasutab WireGuardi.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Kiire ja turvaline: parim valik igaks päevaks.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Järeleproovitud ja laialt ühilduv, aeglasem kui WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Võrkudele ja riikidele, mis blokeerivad VPN-e: ühendus paistab tavalise veebiliiklusena. Aeglasem: hoia seda varuks.';
+
+  @override
   String get connection_connect => 'Ühenda';
 
   @override
@@ -587,6 +609,9 @@ class AppLocalizationsEt extends AppLocalizations {
   String get action_renew => 'Uuenda';
 
   @override
+  String get action_update => 'Uuenda';
+
+  @override
   String get action_signOut => 'Logi välja';
 
   @override
@@ -734,6 +759,8 @@ class AppLocalizationsEt extends AppLocalizations {
       'location_migration_device_changed': 'Seade muutus asukoha muutmise ajal',
       'tunnel_stop_failed': 'Asukoha muutmine pole saadaval',
       'device_clock_ahead': 'Seadme kell on ees',
+      'stealth_preference_unavailable': 'Stealth pole saadaval',
+      'stealth_update_required': 'Stealth vajab värskendust',
       'other': 'Toiming ebaõnnestus',
     });
     return '$_temp0';
@@ -786,6 +813,10 @@ class AppLocalizationsEt extends AppLocalizations {
           'Eelmine tunnel tuleb enne uut ühendust täielikult peatada.',
       'device_clock_ahead':
           'Selle seadme kell näib ees olevat. Sisselogituna püsimiseks lülita sisse automaatne kuupäev ja kellaaeg.',
+      'stealth_preference_unavailable':
+          'Stealthi ei saa praegu kasutada. FuzeVPN loob ühenduse režiimis Automaatne.',
+      'stealth_update_required':
+          'Stealth vajab FuzeVPN-i uuemat versiooni. Värskenda rakendust Google Plays.',
       'other':
           'Toimingut ei õnnestunud lõpule viia. Proovi uuesti või saada diagnostikakood klienditoele.',
     });
@@ -833,6 +864,10 @@ class AppLocalizationsEt extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 pole saadaval',
       'invalid_ip_families': 'Võrgukonfiguratsioon lükati tagasi',
       'openvpn_renewal_expired': 'OpenVPN-i sertifikaat on aegunud',
+      'network_offline': 'Internetiühendus puudub',
+      'network_captive_portal': 'Võrku sisselogimine on nõutud',
+      'network_unvalidated': 'Võrk ilma internetita',
+      'api_unreachable': 'FuzeVPN ei vasta',
       'other': 'Teenus pole saadaval',
     });
     return '$_temp0';
@@ -897,10 +932,22 @@ class AppLocalizationsEt extends AppLocalizations {
           'Tunneli konfiguratsioon on puudulik või ei vasta lubatud aadressidele. Proovi rakendusest uuesti.',
       'openvpn_renewal_expired':
           'OpenVPN-i sertifikaat on aegunud. Selle uuendamiseks loo rakenduses uus ühendus.',
+      'network_offline':
+          'Kontrolli Wi-Fi-t või mobiilset andmesidet ja proovi uuesti.',
+      'network_captive_portal':
+          'See võrk palub sisse logida oma veebilehel. Logi sisse ja proovi uuesti.',
+      'network_unvalidated':
+          'See võrk ei paista internetiühendust andvat. Proovi mõnda teist võrku.',
+      'api_unreachable':
+          'FuzeVPN ei vasta sellest võrgust. Proovi hiljem uuesti või kasuta teist võrku.',
       'other': 'Tekkis serveri viga. Proovi hiljem uuesti.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN ei vasta sellest võrgust. Vali protokoll Automaatne või Stealth, et siiski ühendus luua.';
 
   @override
   String get notice_retryLater => 'Proovi mõne hetke pärast uuesti.';
@@ -1057,6 +1104,10 @@ class AppLocalizationsEt extends AppLocalizations {
       'openvpn_renewal_required':
           'OpenVPN-i sertifikaadi uuendamine on vajalik',
       'openvpn_renewal_rate_limited': 'Liiga palju katseid',
+      'stealth_entries_unavailable': 'Stealth pole valmis',
+      'stealth_engine_unavailable': 'Stealth pole saadaval',
+      'stealth_handshake_timeout': 'Stealth ei vastanud',
+      'cached_profile_unavailable': 'Salvestatud ühendus puudub',
       'other': 'Liigitamata natiivne VPN-i viga',
     });
     return '$_temp0';
@@ -1265,6 +1316,14 @@ class AppLocalizationsEt extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore ei saanud luua ega allkirjastada OpenVPN-i P-256 CSR-i.',
       'openvpn_renewal_rate_limited': 'Palun oota enne uuesti proovimist.',
+      'stealth_entries_unavailable':
+          'Selles seadmes pole kehtivaid Stealthi andmeid. Loo üks kord ühendus, kui FuzeVPN on kättesaadav, või vali Automaatne.',
+      'stealth_engine_unavailable':
+          'Stealthi ei saa selles seadmes käivitada. Vali Automaatne või WireGuard.',
+      'stealth_handshake_timeout':
+          'Tunnel ei vastanud Stealthi kaudu. Proovi hiljem uuesti või vali teine asukoht.',
+      'cached_profile_unavailable':
+          'FuzeVPN pole kättesaadav ja ükski salvestatud ühendus ei sobi selle asukohaga. Proovi hiljem uuesti.',
       'other':
           'Dokumenteerimata natiivne koodiharu ebaõnnestus. Saada allpool kuvatud diagnostikakood klienditoele.',
     });
@@ -2080,6 +2139,14 @@ class AppLocalizationsEt extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Teenus on ajutiselt kättesaamatu. Proovi mõne hetke pärast uuesti.';
+
+  @override
+  String get guest_networkOffline =>
+      'Internetiühendus puudub. Kontrolli Wi-Fi-t või mobiilset andmesidet ja proovi uuesti.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN ei vasta sellest võrgust. Proovi hiljem uuesti või kasuta teist võrku.';
 
   @override
   String get guest_restoreError =>

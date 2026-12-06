@@ -16,6 +16,190 @@ Future<_SignedInHarness> _switchHarness({VpnProtocol? active}) async {
 }
 
 void locationChangeControllerTests() {
+  group('protocol choice', () {
+    test('an absent, unknown or saved choice is read as such', () async {
+      for (final (String? saved, ProtocolPreference expected)
+          in <(String?, ProtocolPreference)>[
+            (null, ProtocolPreference.automatic),
+            ('ikev2', ProtocolPreference.automatic),
+            ('automatic', ProtocolPreference.automatic),
+            ('wireguard', ProtocolPreference.wireGuard),
+            ('openvpn', ProtocolPreference.openVpn),
+            ('stealth', ProtocolPreference.stealth),
+          ]) {
+        final preferences = _FakePreferences()..selectedProtocol = saved;
+        final h = await _signedInHarness(withPreferences: preferences);
+        expect(h.controller.protocolPreference, expected, reason: saved);
+        expect(h.controller.selectedProtocol, expected.engine, reason: saved);
+        // Reading never rewrites the saved value.
+        expect(preferences.selectedProtocol, saved);
+        await h.close();
+      }
+    });
+
+    test(
+      'each choice is saved as is; selectProtocol names an engine',
+      () async {
+        final preferences = _FakePreferences();
+        final h = await _signedInHarness(withPreferences: preferences);
+        addTearDown(h.close);
+        for (final ProtocolPreference preference in ProtocolPreference.values) {
+          await h.controller.selectProtocolPreference(preference);
+          expect(h.controller.protocolPreference, preference);
+          expect(preferences.selectedProtocol, preference.storageValue);
+        }
+        await h.controller.selectProtocol(VpnProtocol.wireGuard);
+        expect(h.controller.protocolPreference, ProtocolPreference.wireGuard);
+        expect(preferences.selectedProtocol, 'wireguard');
+        await h.controller.selectProtocol(VpnProtocol.openVpn);
+        expect(h.controller.protocolPreference, ProtocolPreference.openVpn);
+        expect(h.controller.selectedProtocol, VpnProtocol.openVpn);
+        expect(preferences.selectedProtocol, 'openvpn');
+      },
+    );
+
+    test('a choice cannot change while the tunnel runs', () async {
+      final preferences = _FakePreferences()..selectedProtocol = 'stealth';
+      final h = await _signedInHarness(withPreferences: preferences);
+      addTearDown(h.close);
+      h.controller.tunnelState = const VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: VpnProtocol.wireGuard,
+        transport: VpnTransport.stealth,
+      );
+      await h.controller.selectProtocolPreference(ProtocolPreference.wireGuard);
+      await h.controller.selectProtocol(VpnProtocol.openVpn);
+      expect(h.controller.protocolPreference, ProtocolPreference.stealth);
+      expect(preferences.selectedProtocol, 'stealth');
+    });
+
+    for (final ProtocolPreference preference in <ProtocolPreference>[
+      ProtocolPreference.automatic,
+      ProtocolPreference.stealth,
+      ProtocolPreference.wireGuard,
+    ]) {
+      test('a change over a WireGuard tunnel keeps the ${preference.name} '
+          'choice', () async {
+        final preferences = _FakePreferences()
+          ..selectedProtocol = preference == ProtocolPreference.automatic
+              ? null
+              : preference.storageValue;
+        final h = await _signedInHarness(withPreferences: preferences);
+        addTearDown(h.close);
+        h.api.locationsResult = const [_frankfurt, _frankfurt02];
+        await h.controller.refreshLocations();
+        h.tunnel.state = VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+          transport: preference == ProtocolPreference.stealth
+              ? VpnTransport.stealth
+              : VpnTransport.direct,
+          locationId: _frankfurt.id,
+        );
+        h.controller.tunnelState = h.tunnel.state;
+        final String? saved = preferences.selectedProtocol;
+
+        await h.controller.changeLocationAndConnect(_frankfurt02);
+
+        expect(h.controller.protocolPreference, preference);
+        expect(preferences.selectedProtocol, saved);
+        expect(h.tunnel.wireGuardConnections, hasLength(1));
+        expect(h.tunnel.openVpnConnections, isEmpty);
+      });
+    }
+
+    test(
+      'a tunnel of another engine keeps its engine for the change, never the '
+      'saved choice',
+      () async {
+        final preferences = _FakePreferences()..selectedProtocol = 'stealth';
+        final h = await _signedInHarness(withPreferences: preferences);
+        addTearDown(h.close);
+        h.api.locationsResult = const [_frankfurt, _frankfurt02];
+        await h.controller.refreshLocations();
+        h.tunnel.state = VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.openVpn,
+          locationId: _frankfurt.id,
+        );
+        h.controller.tunnelState = h.tunnel.state;
+        h.api.migrationStartResult = _locationMigration(
+          status: LocationMigrationStatus.blocked,
+        );
+
+        await h.controller.changeLocationAndConnect(_frankfurt02);
+
+        expect(h.controller.protocolPreference, ProtocolPreference.stealth);
+        expect(preferences.selectedProtocol, 'stealth');
+        expect(h.tunnel.wireGuardConnections, isEmpty);
+      },
+    );
+
+    for (final (String? saved, VpnProtocol tunnel, ProtocolPreference choice)
+        in <(String?, VpnProtocol, ProtocolPreference)>[
+          // OpenVPN started by the tile under Automatic.
+          (null, VpnProtocol.openVpn, ProtocolPreference.automatic),
+          ('stealth', VpnProtocol.openVpn, ProtocolPreference.stealth),
+          ('wireguard', VpnProtocol.openVpn, ProtocolPreference.wireGuard),
+          // WireGuard started by the tile under OpenVPN.
+          ('openvpn', VpnProtocol.wireGuard, ProtocolPreference.openVpn),
+        ]) {
+      test('a change over a ${tunnel.name} tunnel under the ${choice.name} '
+          'choice connects with ${tunnel.name} and keeps the choice', () async {
+        final preferences = _FakePreferences()..selectedProtocol = saved;
+        final h = await _signedInHarness(withPreferences: preferences);
+        addTearDown(h.close);
+        h.api.locationsResult = const [_frankfurt, _frankfurt02];
+        await h.controller.refreshLocations();
+        h.tunnel.state = VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: tunnel,
+          locationId: _frankfurt.id,
+        );
+        h.controller.tunnelState = h.tunnel.state;
+
+        await h.controller.changeLocationAndConnect(_frankfurt02);
+
+        expect(h.controller.protocolPreference, choice);
+        expect(h.controller.selectedProtocol, choice.engine);
+        expect(preferences.selectedProtocol, saved);
+        expect(h.controller.selectedLocation?.id, _frankfurt02.id);
+        if (tunnel == VpnProtocol.openVpn) {
+          expect(h.tunnel.openVpnConnections, hasLength(1));
+          expect(h.tunnel.wireGuardConnections, isEmpty);
+        } else {
+          expect(h.tunnel.wireGuardConnections, hasLength(1));
+          expect(h.tunnel.openVpnConnections, isEmpty);
+        }
+      });
+    }
+
+    test('an OpenVPN change under Automatic never starts the WireGuard '
+        'cache when the API cannot be reached', () async {
+      final h = await _stealthHarness(
+        prepare: (api, tunnel) => tunnel.keepEntries('device-current'),
+      );
+      addTearDown(h.close);
+      h.api.locationsResult = const [_frankfurt, _frankfurt02];
+      await h.controller.refreshLocations();
+      h.tunnel.state = VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: VpnProtocol.openVpn,
+        locationId: _frankfurt.id,
+      );
+      h.controller.tunnelState = h.tunnel.state;
+      h.api.listDevicesFailure = const ApiNetworkException(stage: 'connect');
+
+      await h.controller.changeLocationAndConnect(_frankfurt02);
+
+      expect(h.tunnel.cachedConnections, isEmpty);
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.controller.protocolPreference, ProtocolPreference.automatic);
+      expect(h.preferences.selectedProtocol, isNull);
+      expect(h.controller.notice?.arguments['code'], 'api_unreachable');
+    });
+  });
+
   group('location switching', () {
     test('a WireGuard change keeps its card to the connection card', () async {
       final h = await _switchHarness(active: VpnProtocol.wireGuard);
@@ -715,8 +899,8 @@ void locationChangeControllerTests() {
       await showControls(tester, h.controller);
       await tester.tap(find.byType(ExpansionTile));
       await tester.pumpAndSettle();
-      final protocol = find.widgetWithText(ChoiceChip, 'WireGuard');
-      expect(tester.widget<ChoiceChip>(protocol).onSelected, isNull);
+      final protocol = find.widgetWithText(ProtocolOptionTile, 'WireGuard');
+      expect(tester.widget<ProtocolOptionTile>(protocol).onSelected, isNull);
       await tester.tap(protocol);
       await h.controller.selectProtocol(VpnProtocol.wireGuard);
       expect(h.controller.selectedProtocol, VpnProtocol.openVpn);

@@ -3,15 +3,21 @@
 Builds libwg-go.so for Android directly from Windows with the reviewed
 WireGuard source tree. This does not package an AAR.
 
-It intentionally uses the upstream Go 1.26.9 Windows toolchain, patched with
-the reviewed Go 1.26.9 adaptation of WireGuard's CLOCK_BOOTTIME patch, rather than the workstation
+It intentionally uses the upstream Go 1.27.4 Windows toolchain, patched with
+the reviewed Go 1.27.4 adaptation of WireGuard's CLOCK_BOOTTIME patch, rather than the workstation
 Go installation. Every output and its verification record is placed below
 build/wireguard-native.
+
+libwg-go links Xray-core (stealth engine) with one reviewed change
+(xray-udp-queue.json). Go refuses an overlay beneath GOMODCACHE, and a replace
+directive would take the module out of go.sum: the module is compiled from a
+temporary vendored copy of the verified module cache, with -mod=vendor and an
+overlay of that single file, both checked against the reviewed hashes.
 #>
 [CmdletBinding()]
 param(
     [string]$AndroidSdk = $(if ($env:ANDROID_SDK_ROOT) { $env:ANDROID_SDK_ROOT } else { $env:ANDROID_HOME }),
-    [string]$GoToolchain = (Join-Path (Split-Path -Parent $PSScriptRoot) 'build\toolchains\go1.26.9-wireguard'),
+    [string]$GoToolchain = (Join-Path (Split-Path -Parent $PSScriptRoot) 'build\toolchains\go1.27.4-wireguard'),
     [string[]]$Abi = @('arm64-v8a', 'armeabi-v7a', 'x86_64', 'x86'),
     [switch]$PrepareOnly
 )
@@ -20,15 +26,20 @@ Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 if (-not $AndroidSdk) { throw 'Set ANDROID_SDK_ROOT or pass -AndroidSdk.' }
 
-$goVersion = '1.26.9'
+$goVersion = '1.27.4'
 $goArchive = "go${goVersion}.windows-amd64.zip"
-$goArchiveSha256 = 'd722201a9c0c086d1610e111c48203009af690892ed708072bd5ae20160e7a59'
-$goSourceArchiveSha256 = '9735d7dcdb65b35d3fa577f04064737c03b89cf1a2b71e6e69fe2f3c6f9fd4ca'
-$runtimePatchManifestSha256 = '9580d03064a6c0247bd543ae6311991b330dd94ff6352e2fd0e09761ab9d0127'
+$goArchiveSha256 = '178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1e7e'
+$goSourceArchiveSha256 = '73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099'
+$runtimePatchManifestSha256 = 'd91f7f4fe3410eff447e4845a8af2431db8114eae13a0c90cd36e062cdadfc54'
 $goDownload = "https://dl.google.com/go/$goArchive"
 $ndkVersion = '28.2.13676358'
 $apiLevel = 21
 $expectedWireGuardModule = 'golang.zx2c4.com/wireguard v0.0.0-20261024220952-b3bc704ef0ee'
+$xrayModule = 'github.com/xtls/xray-core'
+$xrayVersion = 'v1.260327.1-0.20261109052709-676eaf66f8f0'
+$xrayCommit = '676eaf66f8f05d4d558ee7a74b4736623d3feeb9'
+$xrayEngineVersion = '26.11.9'
+$xrayPatchManifestSha256 = '3e3f17d99b43622e9fe5f4d2faf9756c46fbcd64f9c26cf4aac0299b1f6c16f2'
 
 $root = Split-Path -Parent $PSScriptRoot
 $source = Join-Path $root 'android\third_party\wireguard-android\tunnel\tools\libwg-go'
@@ -37,8 +48,10 @@ $ndk = Join-Path $AndroidSdk "ndk\$ndkVersion"
 $llvmBin = Join-Path $ndk 'toolchains\llvm\prebuilt\windows-x86_64\bin'
 $readelf = Join-Path $llvmBin 'llvm-readelf.exe'
 $nm = Join-Path $llvmBin 'llvm-nm.exe'
-$patch = Join-Path $source 'goruntime-go1.26.9-boottime.diff'
-$patchManifest = Join-Path $source 'goruntime-go1.26.9-boottime.json'
+$patch = Join-Path $source 'goruntime-go1.27.4-boottime.diff'
+$patchManifest = Join-Path $source 'goruntime-go1.27.4-boottime.json'
+$xrayPatchManifest = Join-Path $source 'xray-udp-queue.json'
+$xrayPatch = Join-Path $source 'xray-udp-queue.patch'
 $goExe = Join-Path $GoToolchain 'bin\go.exe'
 
 function Require-File([string]$Path, [string]$Name) {
@@ -215,6 +228,126 @@ function Apply-RuntimePatch {
     [IO.File]::WriteAllText($marker, "$goVersion|$patchHash|$runtimePatchManifestSha256`n", [Text.UTF8Encoding]::new($false))
 }
 
+function Get-ModuleCachePath([string]$Module, [string]$Version) {
+    # Module paths are case-encoded in the cache (golang.org/ref/mod#module-cache).
+    $encoded = [regex]::Replace("$Module@$Version", '[A-Z]', { param($m) '!' + $m.Value.ToLowerInvariant() })
+    return Join-Path $goModCache $encoded.Replace('/', [IO.Path]::DirectorySeparatorChar)
+}
+
+function New-VendoredBuildTree {
+    # A copy of the build inputs only: test files import more modules than go.sum
+    # pins, and go mod vendor would require them.
+    $work = Assert-ChildPath (Join-Path $output 'source') $output 'Vendored build tree'
+    if (Test-Path -LiteralPath $work) { Remove-Item -LiteralPath $work -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $work | Out-Null
+    $prefix = [IO.Path]::GetFullPath($source).TrimEnd('\', '/') + [IO.Path]::DirectorySeparatorChar
+    foreach ($item in Get-ChildItem -LiteralPath $source -Recurse -File -Force) {
+        $relative = $item.FullName.Substring($prefix.Length)
+        if (@('build', 'out') -contains $relative.Split([IO.Path]::DirectorySeparatorChar)[0]) { continue }
+        if ($relative -match '_test\.go$' -or ($relative -notmatch '\.(go|c|h)$' -and @('go.mod', 'go.sum') -notcontains $relative)) { continue }
+        $target = Assert-ChildPath (Join-Path $work $relative) $work 'Vendored build input'
+        New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
+        Copy-Item -LiteralPath $item.FullName -Destination $target
+    }
+    $vendorLog = Join-Path $output 'logs\go-mod-vendor.log'
+    Remove-Item -LiteralPath $vendorLog -Force -ErrorAction SilentlyContinue
+    Push-Location $work
+    try {
+        Invoke-WithEnvironment @{ GOROOT = $GoToolchain; GOENV = 'off'; GOFLAGS = ''; GOTOOLCHAIN = 'local'; GOWORK = 'off' } {
+            Invoke-Logged $vendorLog { & $goExe mod vendor } 'go mod vendor failed'
+        }
+    } finally { Pop-Location }
+
+    # Every vendored file must be the verified module cache's bytes.
+    $modulesText = Get-Content -LiteralPath (Join-Path $work 'vendor\modules.txt') -Raw
+    if ($modulesText -notmatch ('(?m)^# ' + [regex]::Escape("$xrayModule $xrayVersion") + '\r?$')) {
+        throw "vendor/modules.txt does not pin $xrayModule $xrayVersion"
+    }
+    $vendor = Join-Path $work 'vendor'
+    $vendorFiles = 0
+    $modules = @([regex]::Matches($modulesText, '(?m)^# (\S+) (\S+)\r?$') | ForEach-Object { [pscustomobject]@{ Path = $_.Groups[1].Value; Version = $_.Groups[2].Value } })
+    foreach ($file in Get-ChildItem -LiteralPath $vendor -Recurse -File -Force) {
+        $relative = $file.FullName.Substring(([IO.Path]::GetFullPath($vendor).TrimEnd('\', '/') + '\').Length).Replace('\', '/')
+        if ($relative -eq 'modules.txt') { continue }
+        # The longest module path that contains the file owns it (nested modules).
+        $owner = $modules | Where-Object { $relative.StartsWith($_.Path + '/') } | Sort-Object { $_.Path.Length } -Descending | Select-Object -First 1
+        if (-not $owner) { throw "Vendored file belongs to no pinned module: $relative" }
+        $cached = Join-Path (Get-ModuleCachePath $owner.Path $owner.Version) $relative.Substring($owner.Path.Length + 1)
+        if (-not (Test-Path -LiteralPath $cached -PathType Leaf) -or
+            (Get-FileHash -LiteralPath $file.FullName -Algorithm SHA256).Hash -ne (Get-FileHash -LiteralPath $cached -Algorithm SHA256).Hash) {
+            throw "Vendored file differs from the verified module cache: $relative"
+        }
+        $vendorFiles++
+    }
+    Add-Content -LiteralPath $vendorLog -Value "Vendored files identical to the verified module cache: $vendorFiles"
+
+    # The engine version reported to the API is the linked core.Version().
+    $coreVersion = Get-Content -LiteralPath (Join-Path $vendor 'github.com\xtls\xray-core\core\core.go') -Raw
+    $engine = @('x', 'y', 'z' | ForEach-Object { [regex]::Match($coreVersion, "(?m)^\s*Version_$_\s+byte\s*=\s*(\d+)\s*$").Groups[1].Value }) -join '.'
+    if ($engine -ne $xrayEngineVersion) { throw "Vendored Xray-core reports version $engine; $xrayEngineVersion is required." }
+
+    # The reviewed Xray change, as an overlay of the vendored file.
+    if ((Get-FileHash -LiteralPath $xrayPatchManifest -Algorithm SHA256).Hash.ToLowerInvariant() -ne $xrayPatchManifestSha256) {
+        throw 'The reviewed Xray-core patch manifest changed.'
+    }
+    $review = Get-Content -LiteralPath $xrayPatchManifest -Raw | ConvertFrom-Json
+    if ($review.schema -ne 1 -or $review.module -ne $xrayModule -or $review.version -ne $xrayVersion -or
+        $review.commit -ne $xrayCommit -or $review.patch_sha256 -ne (Get-FileHash -LiteralPath $xrayPatch -Algorithm SHA256).Hash.ToLowerInvariant() -or
+        @($review.files).Count -ne 1 -or $review.files[0].path -ne 'app/proxyman/inbound/worker.go') {
+        throw 'The Xray-core patch manifest does not match the pinned module and patch.'
+    }
+    $file = $review.files[0]
+    $vendored = Assert-ChildPath (Join-Path $vendor ('github.com\xtls\xray-core\' + $file.path.Replace('/', '\'))) $vendor 'Vendored Xray-core file'
+    if ((Get-FileHash -LiteralPath $vendored -Algorithm SHA256).Hash.ToLowerInvariant() -ne $file.original_sha256) {
+        throw "Vendored Xray-core file differs from its reviewed original: $($file.path)"
+    }
+    $content = [IO.File]::ReadAllText($vendored, [Text.UTF8Encoding]::new($false))
+    $substitutions = 0
+    foreach ($change in $file.substitutions) {
+        if ([regex]::Matches($content, [regex]::Escape($change.before)).Count -ne $change.count) {
+            throw "The reviewed Xray-core patch has an incompatible target: $($file.path)"
+        }
+        $content = $content.Replace($change.before, $change.after)
+        $substitutions += $change.count
+    }
+    $bytes = [Text.UTF8Encoding]::new($false).GetBytes($content)
+    if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant() -ne $file.patched_sha256) {
+        throw "Xray-core change differs from reviewed output: $($file.path)"
+    }
+    $overlayDirectory = Assert-ChildPath (Join-Path $output 'overlay') $output 'Xray-core overlay'
+    if (Test-Path -LiteralPath $overlayDirectory) { Remove-Item -LiteralPath $overlayDirectory -Recurse -Force }
+    New-Item -ItemType Directory -Force -Path $overlayDirectory | Out-Null
+    $patched = Join-Path $overlayDirectory 'worker.go'
+    [IO.File]::WriteAllBytes($patched, $bytes)
+    $overlay = Join-Path $overlayDirectory 'overlay.json'
+    $overlayJson = @{ Replace = @{ ([IO.Path]::GetFullPath($vendored)) = ([IO.Path]::GetFullPath($patched)) } } | ConvertTo-Json -Depth 3
+    [IO.File]::WriteAllText($overlay, $overlayJson, [Text.UTF8Encoding]::new($false))
+    Add-Content -LiteralPath $vendorLog -Value "Overlay of $xrayModule/$($file.path): $($file.original_sha256) -> $($file.patched_sha256) ($substitutions substitutions)"
+    return [pscustomobject]@{
+        Work = $work
+        Overlay = $overlay
+        VendorFiles = $vendorFiles
+        XrayCore = [ordered]@{
+            module = $xrayModule
+            version = $xrayVersion
+            commit = $xrayCommit
+            engineVersion = $engine
+            license = 'MPL-2.0'
+            patch = [ordered]@{
+                manifest = 'xray-udp-queue.json'
+                manifestSha256 = $xrayPatchManifestSha256
+                patch = 'xray-udp-queue.patch'
+                patchSha256 = $review.patch_sha256
+                file = $file.path
+                originalSha256 = $file.original_sha256
+                patchedSha256 = $file.patched_sha256
+                substitutions = $substitutions
+                build = 'go mod vendor in a temporary copy of the verified module cache, then go build -mod=vendor -overlay'
+            }
+        }
+    }
+}
+
 $abiSpec = @{
     'arm64-v8a' = @{ GoArch = 'arm64'; Triple = "aarch64-linux-android$apiLevel"; Machine = 'AArch64' }
     'armeabi-v7a' = @{ GoArch = 'arm'; Triple = "armv7a-linux-androideabi$apiLevel"; Machine = 'ARM' }
@@ -223,10 +356,17 @@ $abiSpec = @{
 }
 
 Require-Directory $source 'WireGuard libwg-go source'
-foreach ($required in @($patch, $patchManifest, (Join-Path $source 'api-android.go'), (Join-Path $source 'jni.c'),
-    (Join-Path $source 'go.mod'), (Join-Path $source 'go.sum'), $readelf, $nm)) { Require-File $required 'Build input' }
-if ((Get-Content -LiteralPath (Join-Path $source 'go.mod') -Raw) -notmatch [regex]::Escape($expectedWireGuardModule)) {
+$nativeInputs = @('api-android.go', 'jni.c', 'xray-android.go', 'stealth/config.go', 'stealth/stealth.go', 'go.mod', 'go.sum',
+    'goruntime-boottime-over-monotonic.diff', 'goruntime-go1.27.4-boottime.diff', 'goruntime-go1.27.4-boottime.json',
+    'xray-udp-queue.json', 'xray-udp-queue.patch')
+foreach ($required in @($readelf, $nm)) { Require-File $required 'Build tool' }
+foreach ($inputName in $nativeInputs) { Require-File (Join-Path $source $inputName) 'Build input' }
+$goModText = Get-Content -LiteralPath (Join-Path $source 'go.mod') -Raw
+if ($goModText -notmatch [regex]::Escape($expectedWireGuardModule)) {
     throw "go.mod does not retain the reviewed WireGuard module: $expectedWireGuardModule"
+}
+if ($goModText -notmatch ('(?m)^\s*' + [regex]::Escape("$xrayModule $xrayVersion") + '\s*$')) {
+    throw "go.mod does not require the reviewed Xray-core module: $xrayModule $xrayVersion"
 }
 foreach ($item in $Abi) { if (-not $abiSpec.ContainsKey($item)) { throw "Unsupported ABI: $item" } }
 $ndkInfo = Get-NdkRevision
@@ -254,23 +394,28 @@ try {
 if ((Get-Content -LiteralPath $moduleLog -Raw) -notmatch '(?m)^all modules verified\r?$') {
     throw "go mod verify did not verify every module. See $moduleLog"
 }
+$goModCache = Invoke-WithEnvironment @{ GOROOT = $GoToolchain; GOENV = 'off'; GOTOOLCHAIN = 'local' } { (& $goExe env GOMODCACHE).Trim() }
+if (-not $goModCache -or -not (Test-Path -LiteralPath $goModCache -PathType Container)) { throw "Go module cache is missing: $goModCache" }
 $sourceHashes = [ordered]@{}
-foreach ($inputName in @('api-android.go', 'jni.c', 'go.mod', 'go.sum', 'goruntime-boottime-over-monotonic.diff', 'goruntime-go1.26.9-boottime.diff', 'goruntime-go1.26.9-boottime.json')) {
+foreach ($inputName in $nativeInputs) {
     $sourceHashes[$inputName] = (Get-FileHash -LiteralPath (Join-Path $source $inputName) -Algorithm SHA256).Hash.ToLowerInvariant()
 }
+$vendored = New-VendoredBuildTree
 $metadata = [ordered]@{
     schema = 'https://fuzevpn.com/schemas/wireguard-native-build-v1.json'
     builtAtUtc = [DateTime]::UtcNow.ToString('o')
     go = (& $goExe version).Trim()
     goArchive = @{ url = $goDownload; sha256 = $goArchiveSha256 }
     goToolchainVerification = [ordered]@{ comparedWith = 'goArchive'; files = $goToolchainFiles; exceptions = 'reviewed runtime patch targets and marker' }
-    goModules = [ordered]@{ goFlags = '-mod=readonly'; goWork = 'off'; verify = 'all modules verified'; log = 'logs/go-mod-verify.log' }
+    goModules = [ordered]@{ goFlags = '-mod=readonly'; goWork = 'off'; verify = 'all modules verified'; log = 'logs/go-mod-verify.log'
+        build = '-mod=vendor'; vendorLog = 'logs/go-mod-vendor.log'; vendoredFilesComparedWithModuleCache = $vendored.VendorFiles }
     goSourceArchive = @{ url = "https://dl.google.com/go/go${goVersion}.src.tar.gz"; sha256 = $goSourceArchiveSha256 }
     runtimePatchManifestSha256 = $runtimePatchManifestSha256
     runtimePatchSha256 = (Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant()
     ndk = [ordered]@{ version = $ndkVersion; revision = $ndkInfo.revision; sourcePropertiesSha256 = $ndkInfo.sourcePropertiesSha256; path = $ndk }
     api = $apiLevel
     module = $expectedWireGuardModule
+    xrayCore = $vendored.XrayCore
     sourceHashes = $sourceHashes
     abi = @()
 }
@@ -286,19 +431,19 @@ foreach ($name in $Abi) {
     Remove-Item -LiteralPath $log -Force -ErrorAction SilentlyContinue
 
     $buildEnv = @{
-        GOROOT = $GoToolchain; GOENV = 'off'; GOFLAGS = '-mod=readonly'; GOTOOLCHAIN = 'local'; GOWORK = 'off'
+        GOROOT = $GoToolchain; GOENV = 'off'; GOFLAGS = '-mod=vendor'; GOTOOLCHAIN = 'local'; GOWORK = 'off'
         GOOS = 'android'; GOARCH = $spec.GoArch; CGO_ENABLED = '1'; CC = $compiler
         CGO_CFLAGS = "--target=$($spec.Triple) --sysroot=$($ndk.Replace('\','/'))/toolchains/llvm/prebuilt/windows-x86_64/sysroot"
         CGO_LDFLAGS = "--target=$($spec.Triple) --sysroot=$($ndk.Replace('\','/'))/toolchains/llvm/prebuilt/windows-x86_64/sysroot -Wl,-soname,libwg-go.so -Wl,-z,max-page-size=16384 -Wl,--build-id=none"
     }
     if ($name -eq 'armeabi-v7a') { $buildEnv.GOARM = '7' }
-    Push-Location $source
+    Push-Location $vendored.Work
     try {
         $previous = @{}
         foreach ($key in $buildEnv.Keys) { $previous[$key] = [Environment]::GetEnvironmentVariable($key); Set-Item "Env:$key" $buildEnv[$key] }
         try {
             # This is the installed application ID, independently of the Kotlin/JNI namespace.
-            Invoke-Logged $log { & $goExe build -mod=readonly -tags linux '-ldflags=-X golang.zx2c4.com/wireguard/ipc.socketDirectory=/data/data/com.fuzevpn/cache/wireguard -buildid=' -trimpath -buildvcs=false -buildmode=c-shared -o $library } "Go native build failed for $name"
+            Invoke-Logged $log { & $goExe build -mod=vendor "-overlay=$($vendored.Overlay)" -tags linux '-ldflags=-X golang.zx2c4.com/wireguard/ipc.socketDirectory=/data/data/com.fuzevpn/cache/wireguard -buildid=' -trimpath -buildvcs=false -buildmode=c-shared -o $library } "Go native build failed for $name"
         } finally {
             foreach ($key in $buildEnv.Keys) { if ($null -eq $previous[$key]) { Remove-Item "Env:$key" -ErrorAction SilentlyContinue } else { Set-Item "Env:$key" $previous[$key] } }
         }
@@ -317,8 +462,12 @@ foreach ($name in $Abi) {
             throw "A load segment lacks 16 KB alignment for $name. See $log"
         }
     }
-    foreach ($symbol in @('wgTurnOn', 'wgTurnOff', 'wgGetSocketV4', 'wgGetSocketV6', 'wgSetConfig',
-        'Java_com_wireguard_android_backend_GoBackend_wgSetConfig')) {
+    foreach ($symbol in @('wgTurnOn', 'wgTurnOff', 'wgGetSocketV4', 'wgGetSocketV6', 'wgSetConfig', 'xrayDownlinkPackets',
+        'Java_com_wireguard_android_backend_GoBackend_wgSetConfig',
+        'Java_com_fuzevpn_android_stealth_XrayNative_xrayVersion', 'Java_com_fuzevpn_android_stealth_XrayNative_xrayStart',
+        'Java_com_fuzevpn_android_stealth_XrayNative_xrayLocalPort', 'Java_com_fuzevpn_android_stealth_XrayNative_xraySwitch',
+        'Java_com_fuzevpn_android_stealth_XrayNative_xrayStop', 'Java_com_fuzevpn_android_stealth_XrayNative_xrayStopAll',
+        'Java_com_fuzevpn_android_stealth_XrayNative_xrayDownlinkPackets')) {
         if ($exports -notmatch "\b$symbol$" -and $exports -notmatch "\b$symbol\b") { throw "JNI export $symbol is missing from $name. See $log" }
     }
     $metadata.abi += [ordered]@{ name = $name; file = "$name/libwg-go.so"; sha256 = (Get-FileHash -LiteralPath $library -Algorithm SHA256).Hash.ToLowerInvariant(); log = "logs/$name.log" }

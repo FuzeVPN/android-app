@@ -740,6 +740,15 @@ void _registerBundledLicenses() {
       'https://github.com/unicode-org/cldr-json\n\n'
       '${await rootBundle.loadString('assets/licenses/UNICODE.txt')}',
     );
+    yield LicenseEntryWithLineBreaks(
+      <String>['github.com/xtls/xray-core'],
+      'Xray-core 26.11.9 (commit 676eaf66f8f0), used by Stealth mode. '
+      'FuzeVPN modified one file, app/proxyman/inbound/worker.go '
+      '(larger local UDP queues). Source code, including the modified '
+      'file and its patch: https://github.com/FuzeVPN/android-app '
+      '(android/source-distribution).\n\n'
+      '${await rootBundle.loadString('assets/licenses/XRAY-CORE.txt')}',
+    );
     for (final component in <String, String>{
       'OpenVPN 3 Core': 'OPENVPN3',
       'OpenSSL': 'OPENSSL',
@@ -752,6 +761,28 @@ void _registerBundledLicenses() {
       'golang.org/x/crypto': 'GO-CRYPTO',
       'golang.org/x/net': 'GO-NET',
       'golang.org/x/sys': 'GO-SYS',
+      'golang.org/x/text': 'GO-TEXT',
+      'golang.org/x/sync': 'GO-SYNC',
+      'golang.org/x/exp': 'GO-EXP',
+      'golang.org/x/crypto/x509roots/fallback': 'GO-X509ROOTS-FALLBACK',
+      'github.com/xtls/reality': 'XTLS-REALITY',
+      'github.com/refraction-networking/utls': 'UTLS',
+      'github.com/apernet/quic-go': 'QUIC-GO',
+      'github.com/quic-go/qpack': 'QPACK',
+      'github.com/google/uuid': 'GOOGLE-UUID',
+      'github.com/gorilla/websocket': 'GORILLA-WEBSOCKET',
+      'github.com/juju/ratelimit': 'JUJU-RATELIMIT',
+      'github.com/klauspost/compress': 'KLAUSPOST-COMPRESS',
+      'github.com/klauspost/cpuid/v2': 'KLAUSPOST-CPUID',
+      'github.com/miekg/dns': 'MIEKG-DNS',
+      'github.com/molecule-man/go-brrr': 'GO-BRRR',
+      'github.com/pires/go-proxyproto': 'GO-PROXYPROTO',
+      'github.com/yuin/gopher-lua': 'GOPHER-LUA',
+      'layeh.com/gopher-luar': 'GOPHER-LUAR',
+      'go4.org/netipx': 'NETIPX',
+      'google.golang.org/grpc': 'GRPC',
+      'google.golang.org/protobuf': 'PROTOBUF',
+      'lukechampine.com/blake3': 'BLAKE3',
     }.entries) {
       yield LicenseEntryWithLineBreaks(<String>[
         component.key,

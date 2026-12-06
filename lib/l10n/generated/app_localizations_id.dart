@@ -290,6 +290,28 @@ class AppLocalizationsId extends AppLocalizations {
   String get connection_protocol => 'Protokol';
 
   @override
+  String get connection_protocolAutomatic => 'Otomatis';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Menggunakan WireGuard dan mencoba Stealth jika WireGuard diblokir.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Menggunakan WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Cepat dan aman: pilihan terbaik untuk sehari-hari.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Teruji dan kompatibel luas, lebih lambat daripada WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Untuk jaringan dan negara yang memblokir VPN: membuat koneksi Anda tampak seperti lalu lintas web biasa. Lebih lambat: simpan sebagai cadangan.';
+
+  @override
   String get connection_connect => 'Hubungkan';
 
   @override
@@ -589,6 +611,9 @@ class AppLocalizationsId extends AppLocalizations {
   String get action_renew => 'Perbarui';
 
   @override
+  String get action_update => 'Perbarui';
+
+  @override
   String get action_signOut => 'Keluar';
 
   @override
@@ -737,6 +762,8 @@ class AppLocalizationsId extends AppLocalizations {
           'Perangkat berubah selama perubahan lokasi',
       'tunnel_stop_failed': 'Perubahan lokasi tidak tersedia',
       'device_clock_ahead': 'Jam perangkat terlalu cepat',
+      'stealth_preference_unavailable': 'Stealth tidak tersedia',
+      'stealth_update_required': 'Perlu pembaruan untuk Stealth',
       'other': 'Operasi gagal',
     });
     return '$_temp0';
@@ -789,6 +816,10 @@ class AppLocalizationsId extends AppLocalizations {
           'Tunnel sebelumnya harus dihentikan sepenuhnya sebelum koneksi baru dibuat.',
       'device_clock_ahead':
           'Jam di perangkat ini tampaknya terlalu cepat. Aktifkan tanggal dan waktu otomatis agar Anda tetap masuk.',
+      'stealth_preference_unavailable':
+          'Stealth tidak dapat digunakan untuk saat ini. FuzeVPN terhubung dengan Otomatis.',
+      'stealth_update_required':
+          'Stealth memerlukan versi FuzeVPN yang lebih baru. Perbarui aplikasi dari Google Play.',
       'other':
           'Operasi tidak dapat diselesaikan. Coba lagi atau kirim kode diagnostik ke dukungan.',
     });
@@ -836,6 +867,10 @@ class AppLocalizationsId extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 tidak tersedia',
       'invalid_ip_families': 'Konfigurasi jaringan ditolak',
       'openvpn_renewal_expired': 'Sertifikat OpenVPN kedaluwarsa',
+      'network_offline': 'Tidak ada koneksi internet',
+      'network_captive_portal': 'Perlu masuk ke jaringan',
+      'network_unvalidated': 'Jaringan tanpa internet',
+      'api_unreachable': 'FuzeVPN tidak merespons',
       'other': 'Layanan tidak tersedia',
     });
     return '$_temp0';
@@ -902,10 +937,21 @@ class AppLocalizationsId extends AppLocalizations {
           'Konfigurasi tunnel tidak lengkap atau tidak cocok dengan alamat yang diizinkan. Coba lagi dari aplikasi.',
       'openvpn_renewal_expired':
           'Sertifikat OpenVPN telah kedaluwarsa. Mulai koneksi baru di aplikasi untuk memperbaruinya.',
+      'network_offline': 'Periksa Wi-Fi atau data seluler, lalu coba lagi.',
+      'network_captive_portal':
+          'Jaringan ini meminta Anda masuk di halaman webnya. Masuk, lalu coba lagi.',
+      'network_unvalidated':
+          'Jaringan ini tampaknya tidak memberi akses internet. Coba jaringan lain.',
+      'api_unreachable':
+          'FuzeVPN tidak merespons dari jaringan ini. Coba lagi nanti atau gunakan jaringan lain.',
       'other': 'Terjadi kesalahan server. Coba lagi nanti.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN tidak merespons dari jaringan ini. Pilih protokol Otomatis atau Stealth agar tetap dapat terhubung.';
 
   @override
   String get notice_retryLater => 'Coba lagi beberapa saat lagi.';
@@ -1054,6 +1100,10 @@ class AppLocalizationsId extends AppLocalizations {
       'openvpn_recovery_failed': 'Pemulihan OpenVPN gagal',
       'openvpn_renewal_required': 'Sertifikat OpenVPN perlu diperbarui',
       'openvpn_renewal_rate_limited': 'Terlalu banyak percobaan',
+      'stealth_entries_unavailable': 'Stealth belum siap',
+      'stealth_engine_unavailable': 'Stealth tidak tersedia',
+      'stealth_handshake_timeout': 'Stealth tidak merespons',
+      'cached_profile_unavailable': 'Tidak ada koneksi tersimpan',
       'other': 'Kesalahan VPN asli yang tidak terklasifikasi',
     });
     return '$_temp0';
@@ -1262,6 +1312,14 @@ class AppLocalizationsId extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore tidak dapat membuat atau menandatangani CSR OpenVPN P-256.',
       'openvpn_renewal_rate_limited': 'Harap tunggu sebelum mencoba lagi.',
+      'stealth_entries_unavailable':
+          'Perangkat ini tidak memiliki data Stealth yang valid. Hubungkan sekali saat FuzeVPN dapat dijangkau, atau pilih Otomatis.',
+      'stealth_engine_unavailable':
+          'Stealth tidak dapat dimulai di perangkat ini. Pilih Otomatis atau WireGuard.',
+      'stealth_handshake_timeout':
+          'Terowongan tidak merespons melalui Stealth. Coba lagi nanti atau pilih lokasi lain.',
+      'cached_profile_unavailable':
+          'FuzeVPN tidak dapat dijangkau dan tidak ada koneksi tersimpan yang cocok dengan lokasi ini. Coba lagi nanti.',
       'other':
           'Cabang asli yang tidak terdokumentasi gagal. Kirim kode diagnostik yang ditampilkan di bawah kepada dukungan.',
     });
@@ -2079,6 +2137,14 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Layanan untuk sementara tidak tersedia. Coba lagi sebentar.';
+
+  @override
+  String get guest_networkOffline =>
+      'Tidak ada koneksi internet. Periksa Wi-Fi atau data seluler, lalu coba lagi.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN tidak merespons dari jaringan ini. Coba lagi nanti atau gunakan jaringan lain.';
 
   @override
   String get guest_restoreError =>

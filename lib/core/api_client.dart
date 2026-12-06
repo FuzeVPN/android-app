@@ -15,6 +15,7 @@ import 'hedged_http_open.dart';
 import 'models.dart';
 import 'play_billing.dart';
 import 'repositories.dart';
+import 'stealth.dart';
 
 export 'api_exception.dart';
 export 'dns_filter.dart';
@@ -22,6 +23,7 @@ export 'google_auth.dart';
 export 'guest_accounts.dart';
 export 'models.dart';
 export 'repositories.dart';
+export 'stealth.dart';
 
 /// A small injectable HTTP request type so API tests do not need a live server
 /// or an additional package.
@@ -339,7 +341,8 @@ class ApiClient
         BillingApiRepository,
         GuestApiRepository,
         GoogleAuthApiRepository,
-        DnsFilterApiRepository {
+        DnsFilterApiRepository,
+        StealthApiRepository {
   ApiClient({Uri? baseUri, ApiHttpTransport? transport})
     : baseUri = _normalizedBaseUri(baseUri ?? productionBaseUri),
       _transport = transport ?? IoApiHttpTransport();
@@ -906,6 +909,55 @@ class ApiClient
   }
 
   @override
+  Future<StealthAvailability> stealthAvailability(String token) async {
+    final ApiHttpResponse response = await _request(
+      'GET',
+      'v1/me/stealth',
+      token: token,
+      expectedStatusCodes: const <int>{200},
+      requireNoStore: true,
+    );
+    return _parseObject(response, StealthAvailability.fromJson);
+  }
+
+  /// The raw body is kept for native code; it is checked here first, and its
+  /// `device_id` must be the one asked for.
+  @override
+  Future<StealthEntries> stealthEntries({
+    required String token,
+    required String deviceId,
+    required List<String> transports,
+    required StealthEngineVersion engineVersion,
+  }) async {
+    // A request the API would refuse (400) is never sent.
+    if (transports.isEmpty ||
+        transports.length > 8 ||
+        transports.toSet().length != transports.length ||
+        !transports.every(RegExp(r'^[a-z0-9][a-z0-9-]{0,39}$').hasMatch)) {
+      throw ArgumentError.value(transports, 'transports');
+    }
+    final ApiHttpResponse response = await _request(
+      'POST',
+      'v1/devices/${Uri.encodeComponent(deviceId)}/stealth',
+      token: token,
+      body: <String, Object?>{
+        'transports': transports,
+        'engine_version': engineVersion.toString(),
+      },
+      expectedStatusCodes: const <int>{200},
+      requireNoStore: true,
+    );
+    final StealthEntries entries = _parseObject(
+      response,
+      (Map<String, dynamic> json) => StealthEntries.parse(response.body, json),
+    );
+    if (entries.deviceId != deviceId) {
+      throw ApiProtocolException(statusCode: response.statusCode);
+    }
+    return entries;
+  }
+
+  @override
   Future<List<Location>> locations() async {
     final ApiHttpResponse response = await _request(
       'GET',
@@ -1290,6 +1342,10 @@ String? _connectionApiTimingStage(String method, String relativePath) {
   if (method == 'GET' && _sameParts(parts, const <String>['v1', 'me'])) {
     return 'api.me';
   }
+  if (method == 'GET' &&
+      _sameParts(parts, const <String>['v1', 'me', 'stealth'])) {
+    return 'api.stealth.read';
+  }
   if (method == 'GET' && _sameParts(parts, const <String>['v1', 'devices'])) {
     return 'api.devices.list';
   }
@@ -1305,6 +1361,14 @@ String? _connectionApiTimingStage(String method, String relativePath) {
     if (method == 'GET' && parts.length == 5 && parts[4].isNotEmpty) {
       return 'api.migration.poll';
     }
+  }
+  if (method == 'POST' &&
+      parts.length == 4 &&
+      parts[0] == 'v1' &&
+      parts[1] == 'devices' &&
+      parts[2].isNotEmpty &&
+      parts[3] == 'stealth') {
+    return 'api.stealth.entries';
   }
   if (parts.length >= 5 &&
       parts[0] == 'v1' &&

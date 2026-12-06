@@ -291,6 +291,29 @@ class AppLocalizationsHa extends AppLocalizations {
   String get connection_protocol => 'Ƙa’ida';
 
   @override
+  String get connection_protocolAutomatic => 'Atomatik';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Yana amfani da WireGuard kuma yana gwada Stealth idan an toshe WireGuard.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint =>
+      'Yana amfani da WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Mai sauri kuma amintacce: zaɓi mafi kyau na yau da kullum.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'An gwada shi kuma yana dacewa sosai, amma ya fi WireGuard jinkiri.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Don cibiyoyin sadarwa da ƙasashen da ke toshe VPN: yana sa haɗinku ya yi kama da zirga-zirgar yanar gizo ta yau da kullum. Ya fi jinkiri: ku ajiye shi a matsayin madadin.';
+
+  @override
   String get connection_connect => 'Haɗa';
 
   @override
@@ -586,6 +609,9 @@ class AppLocalizationsHa extends AppLocalizations {
   String get action_renew => 'Sabunta';
 
   @override
+  String get action_update => 'Sabunta';
+
+  @override
   String get action_signOut => 'Fita daga asusu';
 
   @override
@@ -732,6 +758,8 @@ class AppLocalizationsHa extends AppLocalizations {
       'location_migration_device_changed': 'Na’ura ta canza yayin canjin wuri',
       'tunnel_stop_failed': 'Canjin wuri ba ya samuwa',
       'device_clock_ahead': 'Agogon na’ura ya yi gaba',
+      'stealth_preference_unavailable': 'Stealth ba ya samuwa',
+      'stealth_update_required': 'Stealth na buƙatar sabuntawa',
       'other': 'Aiki bai yi nasara ba',
     });
     return '$_temp0';
@@ -784,6 +812,10 @@ class AppLocalizationsHa extends AppLocalizations {
           'Dole ne a dakatar da ramin da ya gabata gaba ɗaya kafin sabon haɗi.',
       'device_clock_ahead':
           'Agogon wannan na’ura ya yi gaba. Ku kunna kwanan wata da lokaci na atomatik don ku ci gaba da shiga.',
+      'stealth_preference_unavailable':
+          'Ba za a iya amfani da Stealth yanzu ba. FuzeVPN tana haɗawa da Atomatik.',
+      'stealth_update_required':
+          'Stealth na buƙatar sabon sigar FuzeVPN. Ku sabunta manhajar daga Google Play.',
       'other':
           'Ba a iya kammala aikin ba. Ku sake gwadawa ko ku aika lambar rahoton bincike ga tallafi.',
     });
@@ -831,6 +863,10 @@ class AppLocalizationsHa extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 ba ya samuwa',
       'invalid_ip_families': 'An ƙi saitin hanyar sadarwa',
       'openvpn_renewal_expired': 'Takardar shaidar OpenVPN ta ƙare',
+      'network_offline': 'Babu haɗin intanet',
+      'network_captive_portal': 'Ana buƙatar shiga cibiyar sadarwa',
+      'network_unvalidated': 'Cibiyar sadarwa ba tare da intanet ba',
+      'api_unreachable': 'FuzeVPN ba ta amsawa',
       'other': 'Sabis ba ya samuwa',
     });
     return '$_temp0';
@@ -900,10 +936,22 @@ class AppLocalizationsHa extends AppLocalizations {
           'Saitin ramin bai cika ba ko kuma bai dace da adiresoshin da aka ba da izini ba. Ku sake gwadawa daga manhajar.',
       'openvpn_renewal_expired':
           'Takardar shaidar OpenVPN ta ƙare. Ku fara sabon haɗi a cikin manhajar don sabunta ta.',
+      'network_offline':
+          'Ku duba Wi-Fi ko bayanan wayar hannu, sannan ku sake gwadawa.',
+      'network_captive_portal':
+          'Wannan cibiyar sadarwa tana neman ku shiga a shafinta na yanar gizo. Ku shiga, sannan ku sake gwadawa.',
+      'network_unvalidated':
+          'Da alama wannan cibiyar sadarwa ba ta ba da damar shiga intanet. Ku gwada wata cibiyar sadarwa.',
+      'api_unreachable':
+          'FuzeVPN ba ta amsawa daga wannan cibiyar sadarwa. Ku sake gwadawa daga baya ko ku yi amfani da wata cibiyar sadarwa.',
       'other': 'An samu matsalar sabar. Ku sake gwadawa daga baya.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN ba ta amsawa daga wannan cibiyar sadarwa. Ku zaɓi yarjejeniyar Atomatik ko Stealth don haɗawa duk da haka.';
 
   @override
   String get notice_retryLater => 'Ku sake gwadawa bayan ɗan lokaci.';
@@ -1063,6 +1111,10 @@ class AppLocalizationsHa extends AppLocalizations {
       'openvpn_renewal_required':
           'Ana buƙatar sabunta takardar shaidar OpenVPN',
       'openvpn_renewal_rate_limited': 'An yi yunƙurori da yawa',
+      'stealth_entries_unavailable': 'Stealth bai shirya ba',
+      'stealth_engine_unavailable': 'Stealth ba ya samuwa',
+      'stealth_handshake_timeout': 'Stealth bai amsa ba',
+      'cached_profile_unavailable': 'Babu haɗin da aka adana',
       'other': 'Kuskuren VPN na asali wanda ba a rarraba ba',
     });
     return '$_temp0';
@@ -1270,6 +1322,14 @@ class AppLocalizationsHa extends AppLocalizations {
           'Android Keystore ba ta iya ƙirƙira ko sanya hannu kan CSR na OpenVPN P-256 ba.',
       'openvpn_renewal_rate_limited':
           'Don Allah ku jira kafin ku sake gwadawa.',
+      'stealth_entries_unavailable':
+          'Wannan na’ura ba ta da ingantattun bayanan Stealth. Ku haɗa sau ɗaya lokacin da ake iya isa FuzeVPN, ko ku zaɓi Atomatik.',
+      'stealth_engine_unavailable':
+          'Stealth ba zai iya farawa a wannan na’urar ba. Ku zaɓi Atomatik ko WireGuard.',
+      'stealth_handshake_timeout':
+          'Rami bai amsa ta hanyar Stealth ba. Ku sake gwadawa daga baya ko ku zaɓi wani wuri.',
+      'cached_profile_unavailable':
+          'Ba a iya isa FuzeVPN kuma babu haɗin da aka adana da ya dace da wannan wuri. Ku sake gwadawa daga baya.',
       'other':
           'Wani reshe na asali wanda ba a rubuta ba ya gaza. Ku aika lambar rahoton bincike da ke ƙasa ga tallafi.',
     });
@@ -2083,6 +2143,14 @@ class AppLocalizationsHa extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Sabis ɗin ba ya samuwa na ɗan lokaci. Ku sake gwadawa bayan ɗan lokaci kaɗan.';
+
+  @override
+  String get guest_networkOffline =>
+      'Babu haɗin intanet. Ku duba Wi-Fi ko bayanan wayar hannu, sannan ku sake gwadawa.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN ba ta amsawa daga wannan cibiyar sadarwa. Ku sake gwadawa daga baya ko ku yi amfani da wata cibiyar sadarwa.';
 
   @override
   String get guest_restoreError =>

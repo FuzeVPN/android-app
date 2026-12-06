@@ -12,6 +12,7 @@ import 'package:fuzevpn_android/core/guest_accounts.dart';
 import 'package:fuzevpn_android/core/models.dart';
 import 'package:fuzevpn_android/core/play_billing.dart';
 import 'package:fuzevpn_android/core/repositories.dart';
+import 'package:fuzevpn_android/core/stealth.dart';
 import 'package:fuzevpn_android/native_vpn_bridge.dart';
 
 const _monthly = PlaySubscriptionPlan(
@@ -1619,21 +1620,25 @@ void _expectSeparateLoginPreservedGuest(_Harness h) {
 }
 
 class _Harness {
-  _Harness({AppPreferenceStore? preferences, DiagnosticService? diagnostics}) {
-    store = _Store(events, tunnel);
+  _Harness({
+    AppPreferenceStore? preferences,
+    DiagnosticService? diagnostics,
+    _Tunnel? tunnel,
+  }) : tunnel = tunnel ?? _Tunnel() {
+    store = _Store(events, this.tunnel);
     api = _Api(events);
     controller = VpnAppController(
       api: api,
       sessionStore: store,
       preferences: preferences ?? _Preferences(),
-      tunnel: tunnel,
+      tunnel: this.tunnel,
       billingGateway: gateway,
       billingApi: api,
       diagnostics: diagnostics,
     );
   }
   final events = <String>[];
-  final tunnel = _Tunnel();
+  final _Tunnel tunnel;
   final gateway = _Gateway();
   late final _Store store;
   late final _Api api;
@@ -1778,9 +1783,12 @@ class _Api extends Fake
     events.add('api.logout');
   }
 
+  Object? subscriptionFailure;
   @override
-  Future<BillingSubscription> getSubscription(String token) async =>
-      subscription;
+  Future<BillingSubscription> getSubscription(String token) async {
+    if (subscriptionFailure != null) throw subscriptionFailure!;
+    return subscription;
+  }
   @override
   Future<BillingPurchaseContext> getPurchaseContext(String token) async {
     billingContextTokens.add(token);
@@ -1968,6 +1976,21 @@ class _Tunnel extends Fake implements VpnTunnelGateway {
   Future<void> close() => _states.close();
 }
 
+/// Says what native code sees of the physical networks (stealth contract
+/// §3.3).
+class _ReachabilityTunnel extends _Tunnel implements NetworkReachabilityProbe {
+  _ReachabilityTunnel(this.reachability);
+
+  NetworkReachability reachability;
+  int probes = 0;
+
+  @override
+  Future<NetworkReachability> networkReachability() async {
+    probes++;
+    return reachability;
+  }
+}
+
 class _Preferences extends Fake implements AppPreferenceStore {
   @override
   Future<String?> readThemeMode() async => null;
@@ -2036,6 +2059,237 @@ class _Gateway extends Fake
 
 // Regressions adapted from reaudit-20261028/checks/06; real controller imports.
 void _guestAdmissionCorrectionTests() {
+  group('guest network messages (stealth contract §3.3)', () {
+    Future<_Harness> resumeWithoutApi(NetworkReachability reachability) async {
+      final h = _Harness(tunnel: _ReachabilityTunnel(reachability));
+      h.store.storedSession = AuthSession(
+        accessToken: 'expired-token',
+        expiresAt: DateTime.utc(2020),
+      );
+      h.store.credential = _credential;
+      h.store.autoResume = true;
+      h.store.deviceIds['guest-fixture'] = 'device-fixture';
+      h.api.onCreate = (_) async =>
+          throw const ApiNetworkException(stage: 'dns');
+      await h.controller.initialize();
+      return h;
+    }
+
+    test('no Internet: the guest is told so, recovery stays deferred', () async {
+      final h = await resumeWithoutApi(NetworkReachability.offline);
+      addTearDown(h.close);
+      expect(h.controller.guestMessageKey, 'guest.networkOffline');
+      expect(h.controller.notice?.messageKey, 'guest.networkOffline');
+      expect((h.tunnel as _ReachabilityTunnel).probes, 1);
+      expect(h.store.credential, _credential);
+      expect(h.store.autoResume, isTrue);
+      expect(h.store.clearCalls, 0);
+    });
+
+    test('a captive portal asks to sign in to the network; a network '
+        'Android could not validate is present, the API does not answer '
+        'from it', () async {
+      for (final (reachability, key) in [
+        (NetworkReachability.captive, 'guest.captivePortal'),
+        (NetworkReachability.unvalidated, 'guest.apiUnreachable'),
+      ]) {
+        final h = await resumeWithoutApi(reachability);
+        expect(h.controller.guestMessageKey, key, reason: '$reachability');
+        expect(h.controller.notice?.messageKey, key, reason: '$reachability');
+        await h.close();
+      }
+    });
+
+    test('a location change near the expiry names the network that keeps '
+        'the token from renewing', () async {
+      for (final (reachability, key) in [
+        (NetworkReachability.offline, 'guest.networkOffline'),
+        (NetworkReachability.captive, 'guest.captivePortal'),
+        (NetworkReachability.online, 'guest.apiUnreachable'),
+      ]) {
+        final h = _Harness(tunnel: _ReachabilityTunnel(reachability));
+        h.store.credential = _credential;
+        h.store.autoResume = true;
+        h.store.storedSession = AuthSession(
+          accessToken: 'guest-token',
+          expiresAt: DateTime.now().add(const Duration(minutes: 1)),
+        );
+        await h.controller.initialize();
+        expect(h.controller.canChangeLocation, isTrue);
+        h.api.onCreate = (_) async =>
+            throw const ApiNetworkException(stage: 'dns');
+        await h.controller.changeLocationAndConnect(_location);
+        expect(h.api.createdCredentials, <String>[_credential]);
+        expect(h.controller.notice?.titleKey, 'billing.title');
+        expect(h.controller.notice?.messageKey, key, reason: '$reachability');
+        expect(h.tunnel.connectedDeviceIds, isEmpty);
+        expect(h.controller.token, 'guest-token');
+        await h.close();
+      }
+    });
+
+    test('a refused renewal for a server answer keeps its message on a '
+        'location change', () async {
+      final h = _Harness(
+        tunnel: _ReachabilityTunnel(NetworkReachability.offline),
+      );
+      addTearDown(h.close);
+      h.store.credential = _credential;
+      h.store.autoResume = true;
+      h.store.storedSession = AuthSession(
+        accessToken: 'guest-token',
+        expiresAt: DateTime.now().add(const Duration(minutes: 1)),
+      );
+      await h.controller.initialize();
+      h.api.onCreate = (_) async =>
+          throw const ApiException(statusCode: 503, errorCode: 'server_error');
+      await h.controller.changeLocationAndConnect(_location);
+      expect((h.tunnel as _ReachabilityTunnel).probes, 0);
+      expect(h.controller.notice?.messageKey, 'guest.serviceUnavailable');
+    });
+
+    test('an account creation that cannot reach the API says what the '
+        'network shows', () async {
+      for (final (reachability, key) in [
+        (NetworkReachability.offline, 'guest.networkOffline'),
+        (NetworkReachability.captive, 'guest.captivePortal'),
+        (NetworkReachability.unvalidated, 'guest.apiUnreachable'),
+        (NetworkReachability.online, 'guest.apiUnreachable'),
+        (NetworkReachability.unknown, 'guest.claimError'),
+      ]) {
+        final h = _Harness(tunnel: _ReachabilityTunnel(reachability));
+        h.store.storedSession = _session('guest-token');
+        h.store.credential = _credential;
+        h.store.autoResume = true;
+        await h.controller.initialize();
+        expect(h.controller.profile?.canClaimAccount, isTrue);
+        h.api.onClaim = (_, _, _) async =>
+            throw const ApiNetworkException(stage: 'connect');
+        h.api.onMe = (_) async =>
+            throw const ApiNetworkException(stage: 'connect');
+        expect(
+          await h.controller.claimGuestAccount(
+            email: 'new@example.test',
+            password: 'fixture-password',
+          ),
+          isFalse,
+        );
+        expect(h.controller.guestMessageKey, key, reason: '$reachability');
+        expect(h.controller.profile?.isGuest, isTrue);
+        await h.close();
+      }
+    });
+
+    test('a subscription check that cannot reach the API says what the '
+        'network shows', () async {
+      for (final (reachability, key) in [
+        (NetworkReachability.offline, 'network.offline'),
+        (NetworkReachability.captive, 'network.captivePortal'),
+        (NetworkReachability.unvalidated, 'network.unvalidated'),
+        (NetworkReachability.online, 'network.apiUnreachable'),
+        (NetworkReachability.unknown, 'billing.comingSoon'),
+      ]) {
+        final h = _Harness(tunnel: _ReachabilityTunnel(reachability));
+        h.store.storedSession = _session('guest-token');
+        h.store.credential = _credential;
+        h.store.autoResume = true;
+        await h.controller.initialize();
+        h.api.subscriptionFailure = const ApiNetworkException(stage: 'tls');
+        await h.controller.billing.refreshSubscription();
+        expect(
+          h.controller.billing.messageKey,
+          key,
+          reason: '$reachability',
+        );
+        await h.close();
+      }
+    });
+
+    test('a subscription refused by the API, or checked through the tunnel, '
+        'is never probed', () async {
+      final h = _Harness(
+        tunnel: _ReachabilityTunnel(NetworkReachability.offline),
+      );
+      addTearDown(h.close);
+      h.store.storedSession = _session('guest-token');
+      h.store.credential = _credential;
+      h.store.autoResume = true;
+      await h.controller.initialize();
+      final int before = (h.tunnel as _ReachabilityTunnel).probes;
+      h.api.subscriptionFailure = const ApiException(
+        statusCode: 503,
+        errorCode: 'server_error',
+      );
+      await h.controller.billing.refreshSubscription();
+      expect(h.controller.billing.messageKey, 'billing.comingSoon');
+      h.tunnel.state = const VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: VpnProtocol.wireGuard,
+      );
+      h.controller.tunnelState = h.tunnel.state;
+      h.api.subscriptionFailure = const ApiNetworkException(stage: 'tls');
+      await h.controller.billing.refreshSubscription();
+      expect(h.controller.billing.messageKey, 'billing.comingSoon');
+      expect((h.tunnel as _ReachabilityTunnel).probes, before);
+    });
+
+    test('an account creation refused by the API keeps its message', () async {
+      final h = _Harness(
+        tunnel: _ReachabilityTunnel(NetworkReachability.offline),
+      );
+      addTearDown(h.close);
+      h.store.storedSession = _session('guest-token');
+      h.store.credential = _credential;
+      h.store.autoResume = true;
+      await h.controller.initialize();
+      h.api.onClaim = (_, _, _) async =>
+          throw const ApiException(statusCode: 409, errorCode: 'email_exists');
+      h.api.onMe = (_) async =>
+          throw const ApiNetworkException(stage: 'connect');
+      await h.controller.claimGuestAccount(
+        email: 'existing@example.test',
+        password: 'fixture-password',
+      );
+      expect((h.tunnel as _ReachabilityTunnel).probes, 0);
+      expect(h.controller.guestMessageKey, 'guest.emailExists');
+    });
+
+    test('a present network without the API says the API does not answer',
+        () async {
+      final h = await resumeWithoutApi(NetworkReachability.online);
+      addTearDown(h.close);
+      expect(h.controller.guestMessageKey, 'guest.apiUnreachable');
+      expect(h.controller.notice?.messageKey, 'guest.apiUnreachable');
+    });
+
+    test('an unknown network keeps the current message', () async {
+      final h = await resumeWithoutApi(NetworkReachability.unknown);
+      addTearDown(h.close);
+      expect(h.controller.guestMessageKey, 'guest.serviceUnavailable');
+      expect(h.controller.notice?.messageKey, 'guest.serviceUnavailable');
+    });
+
+    test('a server answer is never probed', () async {
+      final h = _Harness(
+        tunnel: _ReachabilityTunnel(NetworkReachability.offline),
+      );
+      addTearDown(h.close);
+      h.store.storedSession = AuthSession(
+        accessToken: 'expired-token',
+        expiresAt: DateTime.utc(2020),
+      );
+      h.store.credential = _credential;
+      h.store.autoResume = true;
+      h.api.onCreate = (_) async => throw const ApiException(
+        statusCode: 503,
+        errorCode: 'server_error',
+      );
+      await h.controller.initialize();
+      expect((h.tunnel as _ReachabilityTunnel).probes, 0);
+      expect(h.controller.guestMessageKey, 'guest.serviceUnavailable');
+    });
+  });
+
   group('guest admission correction 2026-10-28', () {
     test(
       'a partial native write failure is reconciled while authorization is still current',

@@ -20,6 +20,26 @@ class VpnNotificationTextTest {
             VpnNotificationText.of(VpnProtocol.WIREGUARD, VpnStatus.CONNECTING, reconnecting = true, waitingForNetwork = true))
     }
 
+    // A WireGuard tunnel through the stealth engine is named « Stealth », as the application names it; the
+    // tile names it so while the state says so, and its profile's protocol otherwise.
+    @Test fun aTunnelThroughTheStealthEngineIsNamedStealth() {
+        assertEquals(words(R.string.vpn_notification_title, R.string.vpn_notification_connected, "Stealth"),
+            VpnNotificationText.of(VpnProtocol.WIREGUARD, VpnStatus.CONNECTED, stealth = true))
+        assertEquals(words(R.string.vpn_notification_title, R.string.vpn_notification_reconnecting, "Stealth"),
+            VpnNotificationText.of(VpnProtocol.WIREGUARD, VpnStatus.CONNECTING, reconnecting = true, stealth = true))
+        assertEquals(words(R.string.vpn_notification_title, R.string.vpn_notification_connected, "WireGuard"),
+            VpnNotificationText.of(VpnProtocol.WIREGUARD, VpnStatus.CONNECTED))
+        assertEquals(words(R.string.vpn_notification_title, R.string.vpn_notification_connected),
+            VpnNotificationText.of(VpnProtocol.OPENVPN, VpnStatus.CONNECTED, stealth = true))
+
+        val stealth = VpnState(VpnStatus.CONNECTED, protocol = VpnProtocol.WIREGUARD, stealth = true)
+        assertEquals("Stealth", quickTileProtocolLabel(stealth, VpnProtocol.WIREGUARD))
+        assertEquals("WireGuard", quickTileProtocolLabel(stealth.copy(stealth = false), VpnProtocol.WIREGUARD))
+        assertEquals("WireGuard", quickTileProtocolLabel(VpnState(VpnStatus.IDLE), VpnProtocol.WIREGUARD))
+        assertEquals("OpenVPN", quickTileProtocolLabel(VpnState(VpnStatus.IDLE, stealth = true), VpnProtocol.OPENVPN))
+        assertEquals(null, quickTileProtocolLabel(VpnState(VpnStatus.IDLE), null))
+    }
+
     @Test fun everythingElseSaysWhatItSaidBefore() {
         val title = R.string.vpn_notification_title
         assertEquals(words(title, R.string.vpn_notification_unprotected),

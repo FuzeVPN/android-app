@@ -11,6 +11,9 @@
 // leave the native layer get no alias.
 const diagnosticCodeAliases = <String, String>{
   'activity_destroyed': 'vpn_permission_request_failed',
+  // Stealth mode: no saved WireGuard profile matches a start without the
+  // API.
+  'cached_profile_unavailable': 'tunnel_start_failed',
   'connection_failed': 'openvpn_connection_failed',
   'core_unavailable': 'openvpn_core_unavailable',
   'invalid_account_id': 'invalid_configuration',
@@ -54,6 +57,12 @@ const diagnosticCodeAliases = <String, String>{
   'quick_tile_operation_failed': 'native_operation_failed',
   'quick_tile_profile_unavailable': 'tunnel_start_failed',
   'session_busy': 'openvpn_operation_pending',
+  // Stealth mode (Xray envelope around WireGuard): its engine, its entries
+  // and the handshake through it. The tunnel itself stays WireGuard.
+  'stealth_engine_unavailable': 'runtime_unavailable',
+  'stealth_entries_invalid': 'invalid_configuration',
+  'stealth_entries_unavailable': 'tunnel_start_failed',
+  'stealth_handshake_timeout': 'handshake_timeout',
   'system_vpn_resume_blocked': 'system_vpn_resume_failed',
   'system_vpn_resume_error_invalid': 'system_vpn_resume_corrupt',
   'system_vpn_resume_unavailable': 'system_vpn_resume_failed',

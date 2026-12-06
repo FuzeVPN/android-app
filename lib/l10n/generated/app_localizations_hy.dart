@@ -290,6 +290,29 @@ class AppLocalizationsHy extends AppLocalizations {
   String get connection_protocol => 'Պրոտոկոլ';
 
   @override
+  String get connection_protocolAutomatic => 'Ավտոմատ';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Օգտագործում է WireGuard-ը և փորձում Stealth-ը, եթե WireGuard-ն արգելափակված է։';
+
+  @override
+  String get connection_protocolAutomaticDirectHint =>
+      'Օգտագործում է WireGuard-ը։';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Արագ և անվտանգ․ ամենօրյա լավագույն ընտրությունը։';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Փորձված և լայնորեն համատեղելի, WireGuard-ից դանդաղ։';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'VPN-ներ արգելափակող ցանցերի և երկրների համար․ ձեր կապը դարձնում է սովորական վեբ երթևեկության նման։ Ավելի դանդաղ է․ պահեք որպես պահուստ։';
+
+  @override
   String get connection_connect => 'Միանալ';
 
   @override
@@ -585,6 +608,9 @@ class AppLocalizationsHy extends AppLocalizations {
   String get action_renew => 'Թարմացնել';
 
   @override
+  String get action_update => 'Թարմացնել';
+
+  @override
   String get action_signOut => 'Դուրս գալ';
 
   @override
@@ -734,6 +760,8 @@ class AppLocalizationsHy extends AppLocalizations {
           'Սարքը փոխվել է վայրի փոփոխության ընթացքում',
       'tunnel_stop_failed': 'Վայրի փոփոխությունը հասանելի չէ',
       'device_clock_ahead': 'Սարքի ժամացույցն առաջ է',
+      'stealth_preference_unavailable': 'Stealth-ը հասանելի չէ',
+      'stealth_update_required': 'Stealth-ի համար թարմացում է պետք',
       'other': 'Գործողությունը չհաջողվեց',
     });
     return '$_temp0';
@@ -786,6 +814,10 @@ class AppLocalizationsHy extends AppLocalizations {
           'Նոր կապը միացնելուց առաջ նախորդ թունելը պետք է լրիվ դադարեցվի։',
       'device_clock_ahead':
           'Այս սարքի ժամացույցը, կարծես, առաջ է ընկել։ Միացրեք ավտոմատ ամսաթիվն ու ժամը, որպեսզի մնաք մուտք գործած։',
+      'stealth_preference_unavailable':
+          'Stealth-ը հիմա հնարավոր չէ օգտագործել։ FuzeVPN-ը միանում է Ավտոմատ ռեժիմով։',
+      'stealth_update_required':
+          'Stealth-ին պետք է FuzeVPN-ի ավելի նոր տարբերակ։ Թարմացրեք հավելվածը Google Play-ից։',
       'other':
           'Գործողությունը չհաջողվեց ավարտել։ Նորից փորձեք կամ ուղարկեք ախտորոշման կոդն աջակցության ծառայությանը։',
     });
@@ -833,6 +865,10 @@ class AppLocalizationsHy extends AppLocalizations {
       'ipv6_unavailable': 'IPv6-ը հասանելի չէ',
       'invalid_ip_families': 'Ցանցի կազմաձևումը մերժվել է',
       'openvpn_renewal_expired': 'OpenVPN-ի վկայագիրը ժամկետանց է',
+      'network_offline': 'Ինտերնետ կապ չկա',
+      'network_captive_portal': 'Անհրաժեշտ է մուտք գործել ցանց',
+      'network_unvalidated': 'Ցանց առանց ինտերնետի',
+      'api_unreachable': 'FuzeVPN-ը չի պատասխանում',
       'other': 'Ծառայությունը հասանելի չէ',
     });
     return '$_temp0';
@@ -897,10 +933,22 @@ class AppLocalizationsHy extends AppLocalizations {
           'Թունելի կազմաձևումը թերի է կամ չի համապատասխանում թույլատրված հասցեներին։ Նորից փորձեք հավելվածից։',
       'openvpn_renewal_expired':
           'OpenVPN-ի վկայագրի ժամկետն անցել է։ Այն թարմացնելու համար հավելվածում սկսեք նոր միացում։',
+      'network_offline':
+          'Ստուգեք Wi-Fi-ը կամ բջջային տվյալները և նորից փորձեք։',
+      'network_captive_portal':
+          'Այս ցանցը խնդրում է մուտք գործել իր վեբ էջում։ Մուտք գործեք և նորից փորձեք։',
+      'network_unvalidated':
+          'Թվում է՝ այս ցանցը ինտերնետ հասանելիություն չի տալիս։ Փորձեք այլ ցանց։',
+      'api_unreachable':
+          'FuzeVPN-ը չի պատասխանում այս ցանցից։ Փորձեք ավելի ուշ կամ օգտագործեք այլ ցանց։',
       'other': 'Սերվերում սխալ է տեղի ունեցել։ Նորից փորձեք ավելի ուշ։',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN-ը չի պատասխանում այս ցանցից։ Ընտրեք Ավտոմատ կամ Stealth արձանագրությունը՝ այնուամենայնիվ միանալու համար։';
 
   @override
   String get notice_retryLater => 'Նորից փորձեք մի փոքր անց։';
@@ -1055,6 +1103,10 @@ class AppLocalizationsHy extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPN-ի վերականգնումը չհաջողվեց',
       'openvpn_renewal_required': 'Պահանջվում է OpenVPN-ի վկայագրի թարմացում',
       'openvpn_renewal_rate_limited': 'Չափազանց շատ փորձեր',
+      'stealth_entries_unavailable': 'Stealth-ը պատրաստ չէ',
+      'stealth_engine_unavailable': 'Stealth-ը հասանելի չէ',
+      'stealth_handshake_timeout': 'Stealth-ը չպատասխանեց',
+      'cached_profile_unavailable': 'Պահված կապ չկա',
       'other': 'Չդասակարգված VPN սխալ',
     });
     return '$_temp0';
@@ -1264,6 +1316,14 @@ class AppLocalizationsHy extends AppLocalizations {
           'Android Keystore-ը չկարողացավ ստեղծել կամ ստորագրել OpenVPN P-256 CSR-ը։',
       'openvpn_renewal_rate_limited':
           'Խնդրում ենք սպասել, նախքան նորից փորձելը։',
+      'stealth_entries_unavailable':
+          'Այս սարքը չունի վավեր Stealth տվյալներ։ Մեկ անգամ միացեք, երբ FuzeVPN-ը հասանելի է, կամ ընտրեք Ավտոմատ։',
+      'stealth_engine_unavailable':
+          'Stealth-ը չի կարող գործարկվել այս սարքում։ Ընտրեք Ավտոմատ կամ WireGuard։',
+      'stealth_handshake_timeout':
+          'Թունելը չպատասխանեց Stealth-ի միջոցով։ Փորձեք ավելի ուշ կամ ընտրեք այլ վայր։',
+      'cached_profile_unavailable':
+          'FuzeVPN-ը հասանելի չէ, և ոչ մի պահված կապ չի համապատասխանում այս վայրին։ Փորձեք ավելի ուշ։',
       'other':
           'Չփաստաթղթավորված համակարգային ճյուղում սխալ է տեղի ունեցել։ Ստորև ցուցադրված ախտորոշման կոդն ուղարկեք աջակցության ծառայությանը։',
     });
@@ -2081,6 +2141,14 @@ class AppLocalizationsHy extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Ծառայությունը ժամանակավորապես հասանելի չէ։ Նորից փորձեք քիչ հետո։';
+
+  @override
+  String get guest_networkOffline =>
+      'Ինտերնետ կապ չկա։ Ստուգեք Wi-Fi-ը կամ բջջային տվյալները և նորից փորձեք։';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN-ը չի պատասխանում այս ցանցից։ Փորձեք ավելի ուշ կամ օգտագործեք այլ ցանց։';
 
   @override
   String get guest_restoreError =>

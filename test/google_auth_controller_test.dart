@@ -30,6 +30,7 @@ void main() {
   _claimRetryCorrectionTests();
   _resumedTicketAnchorTests();
   _settledRotatedIntentTests();
+  _phoneNetworkTests();
   test(
     'constructing Google controller does not read accounts or create intent',
     () {
@@ -902,7 +903,11 @@ Future<void> _until(bool Function() ready) async {
 }
 
 class _Harness {
-  _Harness({bool guest = false, DateTime Function()? now}) {
+  _Harness({
+    bool guest = false,
+    DateTime Function()? now,
+    GoogleNetworkMessage? networkMessage,
+  }) {
     final identity = GoogleIdentitySnapshot(
       userId: guest ? 'guest-fixture' : null,
       accessToken: guest ? 'guest-bearer-fixture' : null,
@@ -915,6 +920,7 @@ class _Harness {
       pendingStore: store,
       challengeGateway: securityGateway,
       now: now,
+      networkMessage: networkMessage,
       identity: () => identity,
       identityMatches: (_) => identityCurrent,
       admitSession: (result, before, isCurrent) async {
@@ -1028,6 +1034,7 @@ class _Api implements GoogleAuthApiRepository {
   Object? claimFailure;
   Object? cancelFailure;
   Object? linkFailure;
+  Object? challengeFailure;
   GoogleAuthResult? verifyResult;
   Future<GoogleAuthResult>? verifyResponse;
   Future<GoogleAuthChallenge>? challengeResponse;
@@ -1044,6 +1051,7 @@ class _Api implements GoogleAuthApiRepository {
   }) async {
     created++;
     challengeToken = token;
+    if (challengeFailure != null) throw challengeFailure!;
     return challengeResponse ?? _challenge;
   }
 
@@ -1194,6 +1202,78 @@ class _SecurityGateway implements SecurityChallengeGateway {
 }
 
 // Regressions adapted from reaudit-20261028/checks/08; no live provider.
+/// The phone's network, not Google, keeps the API from answering (stealth
+/// contract §3.3).
+void _phoneNetworkTests() {
+  group('the phone network', () {
+    test('an API that cannot be reached says what the network shows', () async {
+      final probed = <Object>[];
+      final h = _Harness(
+        networkMessage: (error) {
+          probed.add(error);
+          return Future<String?>.value('network.offline');
+        },
+      );
+      addTearDown(h.close);
+      h.api.challengeFailure = const ApiNetworkException(stage: 'dns');
+      await h.controller.begin(GoogleAuthPurpose.authenticate);
+      await pumpEventQueue();
+      expect(probed, <Object>[h.api.challengeFailure!]);
+      expect(h.controller.state.step, GoogleAuthStep.failure);
+      expect(h.controller.state.messageKey, 'network.offline');
+      expect(h.gateway.selections, 0);
+    });
+
+    test('Google stays unavailable when the network cannot say more', () async {
+      for (final GoogleNetworkMessage probe in <GoogleNetworkMessage>[
+        (_) => null,
+        (_) => Future<String?>.value(),
+        (_) => Future<String?>.error(StateError('probe')),
+      ]) {
+        final h = _Harness(networkMessage: probe);
+        h.api.challengeFailure = const ApiNetworkException(stage: 'dns');
+        await h.controller.begin(GoogleAuthPurpose.authenticate);
+        await pumpEventQueue();
+        expect(h.controller.state.messageKey, 'google.unavailable');
+        h.close();
+      }
+    });
+
+    test('a later state is never replaced by a late answer', () async {
+      final answer = Completer<String?>();
+      final h = _Harness(networkMessage: (_) => answer.future);
+      addTearDown(h.close);
+      h.api.challengeFailure = const ApiNetworkException(stage: 'dns');
+      await h.controller.begin(GoogleAuthPurpose.authenticate);
+      expect(h.controller.state.messageKey, 'google.unavailable');
+      h.gateway.supported = false;
+      h.api.challengeFailure = null;
+      await h.controller.begin(GoogleAuthPurpose.authenticate);
+      final GoogleAuthState later = h.controller.state;
+      answer.complete('network.offline');
+      await pumpEventQueue();
+      expect(h.controller.state, same(later));
+    });
+
+    test('an uncertain intent keeps its own message', () async {
+      final probed = <Object>[];
+      final h = _Harness(
+        networkMessage: (error) {
+          probed.add(error);
+          return Future<String?>.value('network.offline');
+        },
+      );
+      addTearDown(h.close);
+      h.api.verifyFailure = const ApiNetworkException();
+      await h.controller.begin(GoogleAuthPurpose.authenticate);
+      await pumpEventQueue();
+      expect(h.controller.state.step, GoogleAuthStep.uncertain);
+      expect(h.controller.state.messageKey, 'google.uncertain');
+      expect(probed, isEmpty);
+    });
+  });
+}
+
 void _claimRetryCorrectionTests() {
   group('claim retry correction 2026-10-28', () {
     for (final readFailure in <ApiFailure>[

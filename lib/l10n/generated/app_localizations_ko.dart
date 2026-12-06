@@ -280,6 +280,28 @@ class AppLocalizationsKo extends AppLocalizations {
   String get connection_protocol => '프로토콜';
 
   @override
+  String get connection_protocolAutomatic => '자동';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'WireGuard를 사용하고 WireGuard가 차단되면 Stealth를 시도합니다.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'WireGuard를 사용합니다.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      '빠르고 안전합니다. 일상적으로 쓰기에 가장 좋은 선택입니다.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      '검증되었고 호환성이 넓지만 WireGuard보다 느립니다.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'VPN을 차단하는 네트워크와 국가용: 연결을 일반 웹 트래픽처럼 보이게 합니다. 더 느리므로 대체 수단으로 두세요.';
+
+  @override
   String get connection_connect => '연결';
 
   @override
@@ -568,6 +590,9 @@ class AppLocalizationsKo extends AppLocalizations {
   String get action_renew => '갱신';
 
   @override
+  String get action_update => '업데이트';
+
+  @override
   String get action_signOut => '로그아웃';
 
   @override
@@ -705,6 +730,8 @@ class AppLocalizationsKo extends AppLocalizations {
       'location_migration_device_changed': '위치 변경 중 기기가 변경됨',
       'tunnel_stop_failed': '위치를 변경할 수 없음',
       'device_clock_ahead': '기기 시계가 빠름',
+      'stealth_preference_unavailable': 'Stealth 사용 불가',
+      'stealth_update_required': 'Stealth 사용을 위해 업데이트 필요',
       'other': '작업 실패',
     });
     return '$_temp0';
@@ -753,6 +780,10 @@ class AppLocalizationsKo extends AppLocalizations {
       'tunnel_stop_failed': '새 연결을 시작하기 전에 이전 터널을 완전히 중지해야 합니다.',
       'device_clock_ahead':
           '이 기기의 시계가 실제보다 빠른 것 같습니다. 로그인 상태를 유지하려면 자동 날짜 및 시간을 켜세요.',
+      'stealth_preference_unavailable':
+          '지금은 Stealth를 사용할 수 없습니다. FuzeVPN이 자동으로 연결합니다.',
+      'stealth_update_required':
+          'Stealth를 사용하려면 최신 버전의 FuzeVPN이 필요합니다. Google Play에서 앱을 업데이트하세요.',
       'other': '작업을 완료하지 못했습니다. 다시 시도하거나 진단 코드를 지원팀에 보내세요.',
     });
     return '$_temp0';
@@ -799,6 +830,10 @@ class AppLocalizationsKo extends AppLocalizations {
       'ipv6_unavailable': 'IPv6을 사용할 수 없음',
       'invalid_ip_families': '네트워크 구성 거부됨',
       'openvpn_renewal_expired': 'OpenVPN 인증서 만료됨',
+      'network_offline': '인터넷에 연결되어 있지 않음',
+      'network_captive_portal': '네트워크 로그인 필요',
+      'network_unvalidated': '인터넷이 없는 네트워크',
+      'api_unreachable': 'FuzeVPN 응답 없음',
       'other': '서비스를 사용할 수 없음',
     });
     return '$_temp0';
@@ -845,10 +880,20 @@ class AppLocalizationsKo extends AppLocalizations {
       'ipv6_unavailable': '현재 서버에서 IPv6을 활성화할 수 없습니다. 나중에 다시 시도하세요.',
       'invalid_ip_families': '터널 구성이 완전하지 않거나 승인된 주소와 일치하지 않습니다. 앱에서 다시 시도하세요.',
       'openvpn_renewal_expired': 'OpenVPN 인증서가 만료되었습니다. 갱신하려면 앱에서 새 연결을 시작하세요.',
+      'network_offline': 'Wi-Fi 또는 모바일 데이터를 확인한 후 다시 시도하세요.',
+      'network_captive_portal':
+          '이 네트워크는 웹 페이지에서 로그인하도록 요구합니다. 로그인한 후 다시 시도하세요.',
+      'network_unvalidated': '이 네트워크는 인터넷에 연결되지 않는 것 같습니다. 다른 네트워크를 사용해 보세요.',
+      'api_unreachable':
+          '이 네트워크에서 FuzeVPN이 응답하지 않습니다. 나중에 다시 시도하거나 다른 네트워크를 사용하세요.',
       'other': '서버 오류가 발생했습니다. 나중에 다시 시도하세요.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      '이 네트워크에서 FuzeVPN이 응답하지 않습니다. 그래도 연결하려면 자동 또는 Stealth 프로토콜을 선택하세요.';
 
   @override
   String get notice_retryLater => '잠시 후 다시 시도하세요.';
@@ -992,6 +1037,10 @@ class AppLocalizationsKo extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPN 복구 실패',
       'openvpn_renewal_required': 'OpenVPN 인증서 갱신 필요',
       'openvpn_renewal_rate_limited': '시도 횟수 초과',
+      'stealth_entries_unavailable': 'Stealth 준비 안 됨',
+      'stealth_engine_unavailable': 'Stealth 사용 불가',
+      'stealth_handshake_timeout': 'Stealth 응답 없음',
+      'cached_profile_unavailable': '저장된 연결 없음',
       'other': '분류되지 않은 네이티브 VPN 오류',
     });
     return '$_temp0';
@@ -1158,6 +1207,14 @@ class AppLocalizationsKo extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore에서 OpenVPN P-256 CSR을 만들거나 서명하지 못했습니다.',
       'openvpn_renewal_rate_limited': '잠시 기다린 후 다시 시도하세요.',
+      'stealth_entries_unavailable':
+          '이 기기에 유효한 Stealth 정보가 없습니다. FuzeVPN에 연결할 수 있을 때 한 번 연결하거나 자동을 선택하세요.',
+      'stealth_engine_unavailable':
+          '이 기기에서 Stealth를 시작할 수 없습니다. 자동 또는 WireGuard를 선택하세요.',
+      'stealth_handshake_timeout':
+          'Stealth를 통해 터널이 응답하지 않았습니다. 나중에 다시 시도하거나 다른 위치를 선택하세요.',
+      'cached_profile_unavailable':
+          'FuzeVPN에 연결할 수 없으며 이 위치와 일치하는 저장된 연결도 없습니다. 나중에 다시 시도하세요.',
       'other': '문서화되지 않은 네이티브 분기에서 오류가 발생했습니다. 아래에 표시된 진단 코드를 지원팀에 보내세요.',
     });
     return '$_temp0';
@@ -1926,6 +1983,14 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       '서비스를 일시적으로 사용할 수 없습니다. 잠시 후 다시 시도하세요.';
+
+  @override
+  String get guest_networkOffline =>
+      '인터넷에 연결되어 있지 않습니다. Wi-Fi 또는 모바일 데이터를 확인한 후 다시 시도하세요.';
+
+  @override
+  String get guest_apiUnreachable =>
+      '이 네트워크에서 FuzeVPN이 응답하지 않습니다. 나중에 다시 시도하거나 다른 네트워크를 사용하세요.';
 
   @override
   String get guest_restoreError =>

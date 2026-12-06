@@ -427,6 +427,7 @@ class VpnRuntimeState {
   const VpnRuntimeState({
     required this.phase,
     this.protocol,
+    this.transport = VpnTransport.direct,
     this.messageCode,
     this.connectedAt,
     this.locationId,
@@ -446,6 +447,11 @@ class VpnRuntimeState {
 
   final VpnRuntimePhase phase;
   final VpnProtocol? protocol;
+
+  /// [VpnTransport.stealth] while the current WireGuard tunnel goes through
+  /// the Xray envelope (`"transport": "stealth"`). Anything else, an older
+  /// bridge or an OpenVPN tunnel included, is direct.
+  final VpnTransport transport;
   final String? messageCode;
   final DateTime? connectedAt;
   final String? locationId;
@@ -540,6 +546,11 @@ class VpnRuntimeState {
           ? VpnRuntimePhase.fromWireValue(rawPhase)
           : VpnRuntimePhase.error,
       protocol: protocol,
+      transport:
+          protocol == VpnProtocol.wireGuard &&
+              value['transport'] == VpnTransport.stealth.wireValue
+          ? VpnTransport.stealth
+          : VpnTransport.direct,
       // Native code names a tunnel's location and start only while that
       // tunnel is still its active one (publishState): an error without
       // them was published once the tunnel was released, or had none.
@@ -592,6 +603,7 @@ class VpnRuntimeState {
       VpnRuntimeState(
         phase: phase,
         protocol: protocol,
+        transport: transport,
         messageCode: messageCode,
         connectedAt: connectedAt,
         locationId: locationId,
@@ -612,5 +624,6 @@ class VpnRuntimeState {
   @override
   String toString() =>
       'VpnRuntimeState(phase: ${phase.name}, protocol: ${protocol?.apiValue}, '
-      'messageCode: $messageCode, metrics: redacted)';
+      'transport: ${transport.wireValue}, messageCode: $messageCode, '
+      'metrics: redacted)';
 }

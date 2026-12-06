@@ -39,9 +39,12 @@ Les patches s’appliquent dans cet ordre :
 
 1. `0001-go-backend-real-foreground-service.patch` expose le service partagé.
 2. `0002-go-backend-protected-start.patch` protège les sockets avant les pairs.
-3. `0003-go-runtime-and-handshake-update.patch` épingle Go 1.26.9 et
+3. `0003-go-runtime-and-handshake-update.patch` épingle Go 1.27.4 et
    wireguard-go b3bc704, qui ajoute au correctif amont de concurrence du
    handshake du 6 octobre 2026 celui de la longueur des paquets IPv6.
+4. `0004-stealth-engine-xray-core.patch` lie Xray-core (moteur du mode furtif)
+   à `libwg-go`, avec sa glue JNI pour `com.fuzevpn.android.stealth.XrayNative`,
+   et ajoute `GoBackend.updatePeerEndpoint`.
 
 `GoBackend$VpnService` héberge successivement WireGuard et OpenVPN. Le contrôleur
 Android décide de sa libération après l’arrêt confirmé du moteur. Les événements
@@ -61,6 +64,132 @@ installé. Le namespace Kotlin/JNI de l'application reste `com.fuzevpn.android`.
 fixe ce chemin à l'édition des liens et la politique de l'AAR en vérifie la
 présence dans les quatre ABI, en plus du contrat JNI et de l'empreinte approuvée.
 
+### Moteur furtif (Xray-core)
+
+`libwg-go.so` contient aussi Xray-core `github.com/xtls/xray-core
+v1.260327.1-0.20261109052709-676eaf66f8f0` (commit
+`676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, `core.Version()` = `26.11.9`,
+MPL-2.0) : un seul runtime Go pour WireGuard et Xray. WireGuard reste le moteur ;
+en mode furtif, son pair parle à une entrée UDP d’Xray sur `127.0.0.1`, qu’Xray
+emballe en VLESS + REALITY (TCP brut ou XHTTP) jusqu’à l’endpoint réel du nœud.
+
+- `tunnel/tools/libwg-go/stealth/` (paquet Go sans cgo, testable sur l’hôte)
+  porte la logique : décodage JSON strict (`encoding/json/v2`, membres inconnus,
+  doublons et casse différente refusés), configuration protobuf, instance unique,
+  filtre de source, contrôleur de numérotation et journal.
+  `xray-android.go` exporte `xrayVersion`, `xrayStart`, `xrayLocalPort`,
+  `xrayDownlinkPackets`, `xraySwitch`, `xrayStop` et `xrayStopAll` ; `jni.c`
+  les expose en `Java_com_fuzevpn_android_stealth_XrayNative_*` (méthodes statiques) et
+  rappelle `XrayNative.protectSocket(int)` pour chaque socket d’Xray.
+- Imports minimaux : dispatcher, proxyman entrée et sortie, `dokodemo`
+  (`tunnel`), sortie VLESS, TCP brut, XHTTP (`splithttp`) et REALITY ; ni
+  `main/distro/all`, ni `infra/conf` (importé par le seul test).
+- La configuration est celle qu’`infra/conf` construit pour le client du LAB
+  (forme 1) : `reality.Config` complet (`SpiderX "/"`, dix `SpiderY`, `ShortId`
+  sur 8 octets ; sans `SpiderY`, un refus REALITY ferait paniquer le processus),
+  `splithttp.Config` avec le XMUX par défaut (3 connexions au plus), sans `flow`
+  ni Mux, l’UDP passant en XUDP. `stealth/infraconf_test.go` le vérifie par
+  `proto.Equal` sur toute la configuration, hors application de journal.
+- Une seule instance par processus, créée par `core.NewWithContext` sur un
+  contexte annulable. Son entrée locale (UDP, `127.0.0.1`, port choisi par Go,
+  jamais égal à `wireguard_port`, que WireGuard ne lie qu’après le démarrage
+  d’Xray ; trois essais si le port est pris, sinon `-2`) reste ouverte pendant toute la
+  vie du tunnel. Changer de candidat remplace la seule sortie
+  (`RemoveHandler`/`AddHandler`) et coupe ses sessions. Seuls les datagrammes
+  de `127.0.0.1:<wireguard_port>` sont transportés, par une seule session
+  sortante.
+- Le contrôleur de numérotation, enregistré une fois, refuse tout socket sans
+  instance active ou vers une autre adresse que `address:port` du candidat
+  courant, puis exige `protectSocket(fd) == true`. L’arrêt annule le contexte
+  puis ferme l’instance, en 2 s au plus.
+- Chaque connexion ouverte par le numéroteur système d’Xray est suivie (le
+  numéroteur par défaut, enveloppé par `UseAlternativeSystemDialer` après
+  l’enregistrement du contrôleur). Un changement de candidat ou l’arrêt ouvre
+  une nouvelle génération et ferme, une fois les sessions annulées, toutes les
+  connexions de la précédente ; une connexion encore en cours de numérotation
+  pour l’ancienne génération est fermée à son retour. Cela couvre les
+  connexions HTTP/2 qu’XHTTP garde dans sa table globale au processus
+  (`globalDialerMap`), jusqu’à 300 s d’inactivité avec des PING : aucune ne
+  survit à `xraySwitch` ou `xrayStop`. La table d’Xray garde une entrée sans
+  connexion par instance XHTTP, faute d’API pour la vider.
+- `xrayDownlinkPackets(handle)` (`long`, `-6` pour un handle inconnu) compte
+  les datagrammes remis à `127.0.0.1:<wireguard_port>` depuis `xrayStart` ou
+  le dernier `xraySwitch` : chaque sortie a son propre compteur, parti de 0, et
+  chaque datagramme est compté avant d’être écrit vers WireGuard. Une poignée
+  de main vue par WireGuard alors que le compte vaut 0 n’est donc pas passée
+  par le candidat courant (réponse tardive à une initiation directe, par
+  exemple) : l’application ne l’attribue pas au mode furtif.
+- Le journal d’Xray (adresses comprises) n’atteint jamais logcat : un
+  gestionnaire au niveau Warning jette les messages d’accès et n’écrit que des
+  codes fixes (`xray_error`, `xray_dial_refused`, etc.).
+
+Le correctif de deux lignes du LAB (`xray-udp-queue.patch` :
+`app/proxyman/inbound/worker.go`, file du pipe UDP 16 Kio → 1 Mio, capacité du
+hub UDP 256 → 2048) est décrit par `xray-udp-queue.json` (empreintes avant
+`670e88f1…` et après `111c19df…`, deux substitutions). Go refuse un overlay
+sous `GOMODCACHE`, et un `replace` sortirait le module de `go.sum` : le build
+natif copie les entrées non-test de `libwg-go` dans `build/wireguard-native/source`,
+y fait `go mod vendor`, compare chaque fichier vendu au cache de modules vérifié,
+puis compile avec `-mod=vendor` et un overlay de ce seul fichier, recalculé et
+vérifié à chaque build. En mode vendor, les informations de build de
+`libwg-go.so` ne gardent ni les `h1:` ni la trace de l’overlay : le correctif
+est donc déclaré dans `metadata.json` (`xrayCore.patch`) et dans les
+métadonnées de l’AAR.
+
+`go.sum` est minimal, et non « tidy » : il ne contient que les lignes
+nécessaires pour charger les paquets non-test du module principal sur toutes
+les plateformes, c’est-à-dire ce que lisent les quatre builds Android et
+`go mod vendor`. Ce sont 61 lignes : les `h1:` des 27 modules liés dans
+`libwg-go.so` et de `golang.zx2c4.com/wintun` (importé par `wireguard/tun` sous
+Windows seulement, exigé par `go mod vendor`, jamais compilé pour Android), et
+les `/go.mod` que la sélection de versions élaguée exige. Les dépendances des
+tests (`infra/conf`) n’y sont pas. Pour le reproduire : partir d’un `go.sum`
+vide, faire `go list -deps -tags linux` en `-mod=mod` pour `GOOS=android` et
+chacun des `GOARCH` arm64, arm, amd64, 386, ajouter les lignes que
+`go mod vendor` réclame, puis tout revérifier en `-mod=readonly`. La montée
+d’Xray fait passer `golang.org/x/crypto`, `x/net` et `x/sys` de wireguard-go à
+v0.58.0, v0.62.0 et v0.49.0 ; le module `golang.zx2c4.com/wireguard` reste
+`b3bc704ef0ee`.
+
+Les tests de la glue s’exécutent sur l’hôte (`go test ./stealth`, `GOOS` de
+l’hôte) : décodage strict, refus de la deuxième instance, filtre de source,
+contrôleur de numérotation, changement de sortie, arrêt sans socket ni
+numérotation résiduels, port d’entrée différent de celui de WireGuard,
+fermeture des connexions XHTTP gardées au-delà des sessions.
+`tools/tests/test_stealth_engine_go.py` les lance en CI (`go vet`, puis
+`go test`), hors ligne : copie de `stealth/` avec `go.mod` et `go.sum`,
+`-mod=readonly`, `GOTOOLCHAIN=local` et le seul proxy de
+`android/source-distribution` (`prepare_go_proxy.py`) ; `go.sum` doit en
+sortir inchangé. La comparaison avec `infra/conf` (`stealth/infraconf_test.go`)
+exige des modules absents de `go.sum` : elle est derrière l’étiquette de build
+`stealth_infraconf` et se lance à la main, dans une copie où `-mod=mod`
+complète `go.mod` et `go.sum` depuis un cache qui contient ces modules
+(`go test -tags stealth_infraconf ./stealth`).
+
+Le `Makefile` amont de `libwg-go` (chemin CMake/Gradle de wireguard-android)
+compilerait en mode module, sans vendoring ni overlay, donc Xray-core sans
+`xray-udp-queue.patch`. Sa cible `libwg-go.so` échoue donc d’emblée, avant tout
+téléchargement de Go, avec un message qui renvoie à
+`tools/build_wireguard_native.ps1`, seul build qui fait foi. Ni Gradle (qui
+consomme l’AAR de `dist/`) ni la CI ne construisent avec ce `Makefile` ;
+`tools/tests/test_stealth_engine_go.py` vérifie son refus.
+
+Distribution des sources et licences : chaque module qui a une empreinte de ZIP
+dans ce `go.sum` (28) a dans `android/source-distribution/` son archive
+canonique, son `.mod`, son `.info`, l’inventaire de son contenu et la liste de
+ses textes de licence ; les cinq `go.mod` lus seuls par le graphe élagué y sont
+aussi (`go_mod_only`), car `go mod download` et `go mod verify` les exigent.
+`prepare_go_proxy.py` en fait un proxy hors ligne suffisant pour le build natif.
+Le `worker.go` modifié par `xray-udp-queue.patch` y est publié tel qu’il est
+compilé (`modified/`), et `tools/package_android_sources.py` vérifie qu’il est le
+fichier amont corrigé par ce correctif, celui que nomment les métadonnées de
+l’AAR. Le SBOM release l’attribue au module (MPL-2.0), au correctif et aux
+quatre `libwg-go.so`. Les licences des 27 modules liés sont affichées dans
+l’application (`assets/licenses/`) ; `github.com/juju/ratelimit` (LGPL-3.0 avec
+exception de liaison) y est accompagné des textes LGPL-3.0 et GPL-3.0. Toute
+montée d’un module de `go.sum` doit mettre à jour, dans le même changement, son
+archive, ses métadonnées, le manifeste, `SHA256SUMS` et ces textes.
+
 ### Import et reconstruction
 
 Préparer un checkout propre au tag exact avec ses sous-modules initialisés.
@@ -73,13 +202,13 @@ de travail destinée à la revue où cette destination n’existe pas.
 .\tools\build_wireguard_patched_aar.ps1 -JavaHome $env:JAVA_HOME -AndroidSdk $env:ANDROID_SDK_ROOT
 ```
 
-Le build natif utilise Go **1.26.9** Windows avec
-`goruntime-go1.26.9-boottime.diff`, NDK **28.2.13676358**, API **21** et
+Le build natif utilise Go **1.27.4** Windows avec
+`goruntime-go1.27.4-boottime.diff`, NDK **28.2.13676358**, API **21** et
 le module `golang.zx2c4.com/wireguard v0.0.0-20261024220952-b3bc704ef0ee`.
 Il produit `libwg-go.so` et ses preuves sous `build/wireguard-native/` pour
 `arm64-v8a`, `armeabi-v7a`, `x86_64` et `x86`, vérifie les symboles JNI et
 l’alignement ELF de 16 Ko. Le script prépare le Go Windows épinglé et patché sous
-`build/toolchains/go1.26.9-wireguard` s’il manque ; `-GoToolchain` permet de
+`build/toolchains/go1.27.4-wireguard` s’il manque ; `-GoToolchain` permet de
 préciser ce répertoire. L’archive officielle reste sous
 `build/toolchains/downloads/` ; son SHA-256 est recontrôlé à chaque exécution
 (archive absente ou différente : nouveau téléchargement), puis chaque fichier de
@@ -89,8 +218,11 @@ arrête le build avant tout appel à `go`. Le SDK est fourni via `ANDROID_SDK_RO
 ou `-AndroidSdk` ; la révision de son NDK (`source.properties`) doit être
 28.2.13676358 et figure dans `metadata.json`. Les modules Go viennent du cache
 de modules du poste : `go mod download` puis `go mod verify`, avec
-`GOFLAGS=-mod=readonly` et `GOWORK=off` comme la compilation, les comparent au
-`go.sum` avant de compiler (`logs/go-mod-verify.log`). `tools/tests/test_wireguard_ipv6_length.py` fait
+`GOFLAGS=-mod=readonly` et `GOWORK=off`, les comparent au `go.sum` avant de
+compiler (`logs/go-mod-verify.log`). La compilation part ensuite de la copie
+vendue décrite plus haut (`logs/go-mod-vendor.log`), et les exports contrôlés
+comprennent les sept `Java_com_fuzevpn_android_stealth_XrayNative_*` et l’export
+Go `xrayDownlinkPackets`. `tools/tests/test_wireguard_ipv6_length.py` fait
 passer dans deux équipements de ce module, hors ligne et avec les seules
 sources de `android/source-distribution/`, des paquets IPv6 dont la longueur
 déborde sur 16 bits : ils doivent être rejetés (A17-supply-chain-02). Ce test
@@ -100,7 +232,14 @@ L’adaptation du patch CLOCK_BOOTTIME reprend les huit fichiers et douze sites
 du patch amont historique, et ajoute les deux sites de `time_linux_amd64.s` :
 sur linux/amd64, `time.now` est écrit en assembleur et lisait encore
 CLOCK_MONOTONIC, alors que les autres ABI le dérivent du `nanotime1` corrigé
-(neuf fichiers, quatorze substitutions). `tools/tests/test_wireguard_native_clock.py`
+(neuf fichiers, quatorze substitutions). L’adaptation à Go 1.27.4 reprend
+exactement les substitutions de celle à Go 1.26.9 : seuls `sys_linux_amd64.s`
+et `sys_linux_ppc64x.s` changent entre ces versions, hors des lignes substituées.
+L’AAR approuvé est compilé avec Go 1.27.4 et cette adaptation. Celle à Go 1.26.9
+(`goruntime-go1.26.9-boottime.diff` et son manifeste), qui a servi à l’AAR de la
+1.1.0, reste dans `tunnel/tools/libwg-go`, hors de la série, comme trace
+historique : `nativeBuild.sourceHashes` ne la nomme plus.
+`tools/tests/test_wireguard_native_clock.py`
 vérifie dans les quatre `libwg-go.so` de l’AAR approuvé que `nanotime1` et
 `time.now` lisent CLOCK_BOOTTIME (A10-wireguard-04). Le manifeste de
 l’adaptation épingle chaque empreinte originale et après patch ; les sources sont revérifiées lors de chaque invocation, même si
@@ -108,7 +247,7 @@ le marqueur existe. `-PrepareOnly` prépare et contrôle ces sources sans compil
 L’import exporte l’étiquette avec `core.autocrlf=false`, puis applique la série
 `patches/fuzevpn/series` par `tools/wireguard_patch_series.ps1` : chaque patch
 revu est appliqué depuis une copie LF aux copies LF des fichiers qu’il nomme,
-car les préimages des patches mélangent CRLF (0001, 0003) et LF (0002). Les
+car les préimages des patches mélangent CRLF (0001, 0003, une partie de 0004) et LF (0002). Les
 octets et empreintes des patches ne changent pas ; les fichiers du runtime Go
 ajoutés par 0003 gardent leurs fins de ligne LF et leurs empreintes épinglées.
 `tools/tests/test_wireguard_patch_series.py` vérifie l’application sur un amont
@@ -154,13 +293,24 @@ sources et bibliothèques ; `WireGuardAarPolicy.java` fixe indépendamment
 l’empreinte de l’AAR approuvé. Produire un nouvel AAR ne l’approuve pas.
 
 L'AAR actuellement approuvé porte le SHA-256
-`bf563b779e670647e7d47751e7f4ff5d90299272640af7814c52f74bfe8c4b73`.
-Son manifeste conserve le minimum SDK 24 de l'artefact officiel ; le minimum
-de l'application reste Android 26. La mise à jour du 29 octobre 2026
-(wireguard-go b3bc704, `time.now` amd64 sur CLOCK_BOOTTIME) ne change que les
-quatre `libwg-go.so` : le chemin IPC de `com.fuzevpn`, `classes.jar`, le
-manifeste et les autres entrées sont identiques à ceux de l'AAR approuvé
-précédent.
+`113906da8673ba573e012f408bc085e29036685099b0f59209908b419db242ca`
+(Go 1.27.4, Xray-core 26.11.9). Son manifeste conserve le minimum SDK 24 de
+l'artefact officiel ; le minimum de l'application reste Android 26. Il a été
+assemblé le 6 décembre 2026 par `build_wireguard_patched_aar.ps1` à partir de
+l’AAR officiel `com.wireguard.android:tunnel:1.0.20260102` (Maven Central,
+SHA-256 `2b9c16db026496123e4db695d26d03d1958a201096c7c4c89b21077dc70f3119`,
+`upstreamAarSha256`). Par rapport à l’AAR précédent, le manifeste, `META-INF`,
+`libwg.so`, `libwg-quick.so` et la liste des classes sont identiques ; seules
+changent quatre classes `GoBackend` et les quatre `libwg-go.so`.
+`tools/release_aab_safe.py` refuse tout build de publication (`build`,
+`apk-build`) dont l’AAR porterait une clé `provisional…` dans ses métadonnées
+(AAR qui ne viendrait pas de ce script).
+
+Avec Xray-core, `libwg-go.so` passe d’environ 5 Mo à 25,9 Mo (arm64-v8a),
+25,5 Mo (armeabi-v7a), 27,8 Mo (x86_64) et 25,9 Mo (x86), soit 12,5 à 13,8 Mo
+compressés dans l’AAR (53,2 Mo au total, contre 11,3 Mo). Les symboles ne
+sont pas retirés (`-s -w`) : `tools/tests/test_wireguard_native_clock.py` lit
+`runtime.nanotime1`.
 
 Les quatre ABI ont été reconstruites et contrôlées (ELF, JNI, alignement 16 Kio),
 et deux assemblages de l’AAR ont produit les mêmes octets. Cela ne remplace pas
@@ -172,7 +322,9 @@ ci-dessous concernent les moteurs historiques, pas cette nouvelle construction.
 Release et profile exigent `-Pfuzevpn.usePatchedWireGuardAar=true`.
 Debug autorise l’AAR Maven officiel lorsque cet indicateur est absent ou faux.
 La politique refuse une AAR locale absente, différente de l’empreinte approuvée
-ou dépourvue des API Java/JNI attendues sur une ABI. Elle est rejouée même
+ou dépourvue des API Java/JNI attendues sur une ABI, dont
+`GoBackend.updatePeerEndpoint` et les sept symboles
+`Java_com_fuzevpn_android_stealth_XrayNative_*`. Elle est rejouée même
 lorsque les sorties de compilation sont à jour.
 
 ```powershell
@@ -375,6 +527,7 @@ Go 1.26.9 ajoute une seconde limite (campagne VM du 31/10/2026) : le
 verrou. ndk_translation 0.2.3 (Android 12 à 14) rejette cette instruction :
 la release ARM64 plante dans WireGuard à chaque connexion, alors que Berberis
 16.0.0 (Android 16 à 17.2) l'exécute. Sur un CPU ARM, cette lecture est
-autorisée en espace utilisateur. Depuis 0.2.11, la release livre aussi
+autorisée en espace utilisateur. Go 1.27.4 garde cette lecture
+(`runtime/asm_arm64.s`). Depuis 0.2.11, la release livre aussi
 `x86_64` : un appareil x86 charge alors la bibliothèque native et n'exécute
 plus jamais `libwg-go` ARM sous traduction. Le runtime ARM n'est pas modifié.

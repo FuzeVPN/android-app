@@ -290,6 +290,29 @@ class AppLocalizationsUr extends AppLocalizations {
   String get connection_protocol => 'پروٹوکول';
 
   @override
+  String get connection_protocolAutomatic => 'خودکار';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'WireGuard استعمال کرتا ہے اور اگر WireGuard بلاک ہو تو Stealth آزماتا ہے۔';
+
+  @override
+  String get connection_protocolAutomaticDirectHint =>
+      'WireGuard استعمال کرتا ہے۔';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'تیز اور محفوظ: روزمرہ کے لیے بہترین انتخاب۔';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'آزمودہ اور وسیع پیمانے پر ہم آہنگ، WireGuard سے سست۔';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'ان نیٹ ورکس اور ممالک کے لیے جو VPN بلاک کرتے ہیں: آپ کے کنکشن کو عام ویب ٹریفک جیسا دکھاتا ہے۔ زیادہ سست: اسے متبادل کے طور پر رکھیں۔';
+
+  @override
   String get connection_connect => 'کنیکٹ کریں';
 
   @override
@@ -588,6 +611,9 @@ class AppLocalizationsUr extends AppLocalizations {
   String get action_renew => 'تجدید کریں';
 
   @override
+  String get action_update => 'اپ ڈیٹ کریں';
+
+  @override
   String get action_signOut => 'سائن آؤٹ کریں';
 
   @override
@@ -736,6 +762,8 @@ class AppLocalizationsUr extends AppLocalizations {
           'مقام کی تبدیلی کے دوران ڈیوائس بدل گئی',
       'tunnel_stop_failed': 'مقام کی تبدیلی دستیاب نہیں ہے',
       'device_clock_ahead': 'آلے کی گھڑی آگے ہے',
+      'stealth_preference_unavailable': 'Stealth دستیاب نہیں',
+      'stealth_update_required': 'Stealth کے لیے اپ ڈیٹ ضروری ہے',
       'other': 'کارروائی ناکام ہو گئی',
     });
     return '$_temp0';
@@ -789,6 +817,10 @@ class AppLocalizationsUr extends AppLocalizations {
           'نیا کنکشن شروع کرنے سے پہلے پچھلا ٹَنل مکمل طور پر رکنا ضروری ہے۔',
       'device_clock_ahead':
           'لگتا ہے اس آلے کی گھڑی آگے چل رہی ہے۔ سائن اِن رہنے کے لیے خودکار تاریخ اور وقت آن کریں۔',
+      'stealth_preference_unavailable':
+          'Stealth ابھی استعمال نہیں ہو سکتا۔ FuzeVPN خودکار موڈ میں کنیکٹ ہوتا ہے۔',
+      'stealth_update_required':
+          'Stealth کو FuzeVPN کا نیا ورژن درکار ہے۔ ایپ کو Google Play سے اپ ڈیٹ کریں۔',
       'other':
           'کارروائی مکمل نہیں کی جا سکی۔ دوبارہ کوشش کریں یا تشخیصی کوڈ معاونت کو بھیجیں۔',
     });
@@ -836,6 +868,10 @@ class AppLocalizationsUr extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 دستیاب نہیں ہے',
       'invalid_ip_families': 'نیٹ ورک کی ترتیب مسترد کر دی گئی',
       'openvpn_renewal_expired': 'OpenVPN سرٹیفکیٹ کی میعاد ختم ہو گئی',
+      'network_offline': 'انٹرنیٹ کنکشن نہیں ہے',
+      'network_captive_portal': 'نیٹ ورک میں سائن ان ضروری ہے',
+      'network_unvalidated': 'انٹرنیٹ کے بغیر نیٹ ورک',
+      'api_unreachable': 'FuzeVPN جواب نہیں دے رہا',
       'other': 'سروس دستیاب نہیں ہے',
     });
     return '$_temp0';
@@ -903,10 +939,21 @@ class AppLocalizationsUr extends AppLocalizations {
           'ٹَنل کی ترتیب نامکمل ہے یا مجاز پتوں سے مطابقت نہیں رکھتی۔ ایپ سے دوبارہ کوشش کریں۔',
       'openvpn_renewal_expired':
           'OpenVPN سرٹیفکیٹ کی میعاد ختم ہو گئی ہے۔ اس کی تجدید کے لیے ایپ میں نیا کنکشن شروع کریں۔',
+      'network_offline': 'Wi-Fi یا موبائل ڈیٹا چیک کریں اور دوبارہ کوشش کریں۔',
+      'network_captive_portal':
+          'یہ نیٹ ورک اپنے ویب صفحے پر سائن ان کرنے کو کہتا ہے۔ سائن ان کریں اور دوبارہ کوشش کریں۔',
+      'network_unvalidated':
+          'لگتا ہے یہ نیٹ ورک انٹرنیٹ تک رسائی نہیں دیتا۔ کوئی اور نیٹ ورک آزمائیں۔',
+      'api_unreachable':
+          'FuzeVPN اس نیٹ ورک سے جواب نہیں دے رہا۔ بعد میں دوبارہ کوشش کریں یا کوئی اور نیٹ ورک استعمال کریں۔',
       'other': 'سرور میں خرابی پیش آ گئی۔ بعد میں دوبارہ کوشش کریں۔',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN اس نیٹ ورک سے جواب نہیں دے رہا۔ پھر بھی کنیکٹ ہونے کے لیے خودکار یا Stealth پروٹوکول منتخب کریں۔';
 
   @override
   String get notice_retryLater => 'چند لمحوں بعد دوبارہ کوشش کریں۔';
@@ -1060,6 +1107,10 @@ class AppLocalizationsUr extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPN بحالی ناکام ہو گئی',
       'openvpn_renewal_required': 'OpenVPN سرٹیفکیٹ کی تجدید ضروری ہے',
       'openvpn_renewal_rate_limited': 'بہت زیادہ کوششیں',
+      'stealth_entries_unavailable': 'Stealth تیار نہیں',
+      'stealth_engine_unavailable': 'Stealth دستیاب نہیں',
+      'stealth_handshake_timeout': 'Stealth نے جواب نہیں دیا',
+      'cached_profile_unavailable': 'کوئی محفوظ کنکشن نہیں',
       'other': 'غیر درجہ بند مقامی VPN خرابی',
     });
     return '$_temp0';
@@ -1264,6 +1315,14 @@ class AppLocalizationsUr extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore OpenVPN P-256 CSR بنا یا اس پر دستخط نہیں کر سکا۔',
       'openvpn_renewal_rate_limited': 'دوبارہ کوشش کرنے سے پہلے انتظار کریں۔',
+      'stealth_entries_unavailable':
+          'اس ڈیوائس پر Stealth کی درست معلومات نہیں ہیں۔ جب FuzeVPN دستیاب ہو تو ایک بار کنیکٹ کریں، یا خودکار منتخب کریں۔',
+      'stealth_engine_unavailable':
+          'Stealth اس ڈیوائس پر شروع نہیں ہو سکتا۔ خودکار یا WireGuard منتخب کریں۔',
+      'stealth_handshake_timeout':
+          'ٹنل نے Stealth کے ذریعے جواب نہیں دیا۔ بعد میں دوبارہ کوشش کریں یا کوئی اور مقام منتخب کریں۔',
+      'cached_profile_unavailable':
+          'FuzeVPN تک رسائی نہیں ہو رہی اور کوئی محفوظ کنکشن اس مقام سے میل نہیں کھاتا۔ بعد میں دوبارہ کوشش کریں۔',
       'other':
           'ایک غیر دستاویزی مقامی شاخ ناکام ہو گئی۔ نیچے دکھایا گیا تشخیصی کوڈ معاونت کو بھیجیں۔',
     });
@@ -2079,6 +2138,14 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'سروس عارضی طور پر دستیاب نہیں ہے۔ تھوڑی دیر میں دوبارہ کوشش کریں۔';
+
+  @override
+  String get guest_networkOffline =>
+      'انٹرنیٹ کنکشن نہیں ہے۔ Wi-Fi یا موبائل ڈیٹا چیک کریں اور دوبارہ کوشش کریں۔';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN اس نیٹ ورک سے جواب نہیں دے رہا۔ بعد میں دوبارہ کوشش کریں یا کوئی اور نیٹ ورک استعمال کریں۔';
 
   @override
   String get guest_restoreError =>

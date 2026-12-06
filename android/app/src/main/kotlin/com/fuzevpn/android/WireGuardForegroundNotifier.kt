@@ -20,6 +20,8 @@ internal object WireGuardForegroundNotifier {
         val reconnecting: Boolean = false,
         val actionRequired: Boolean = false,
         val waitingForNetwork: Boolean = false,
+        /** The tunnel goes through the stealth engine: set by the bridge once it is proven. */
+        val stealth: Boolean = false,
     )
 
     private val content = AtomicReference(Content())
@@ -55,15 +57,18 @@ internal object WireGuardForegroundNotifier {
         refreshPatchedNotification()
     }
 
+    /** [isStealth]: the proven tunnel goes through the stealth engine; null keeps what is shown. */
     fun update(context: Context, newStatus: VpnStatus,
-               isReconnecting: Boolean = false, isWaitingForNetwork: Boolean = false) {
+               isReconnecting: Boolean = false, isWaitingForNetwork: Boolean = false,
+               isStealth: Boolean? = null) {
         // The protocol and the required action stay those of the last start, also one made meanwhile.
-        content.updateAndGet {
-            it.copy(status = newStatus, reconnecting = isReconnecting, waitingForNetwork = isWaitingForNetwork)
+        val shown = content.updateAndGet {
+            it.copy(status = newStatus, reconnecting = isReconnecting, waitingForNetwork = isWaitingForNetwork,
+                stealth = isStealth ?: it.stealth)
         }
         if (useCompanionService()) {
             VpnForegroundService.update(context, VpnProtocol.WIREGUARD, newStatus,
-                isReconnecting, isWaitingForNetwork)
+                isReconnecting, isWaitingForNetwork, shown.stealth)
             return
         }
         refreshPatchedNotification()
@@ -130,7 +135,7 @@ internal object WireGuardForegroundNotifier {
             "create" -> (arguments?.firstOrNull() as? Context)?.let { context ->
                 val shown = content.get()
                 VpnForegroundService.notificationFor(context, shown.protocol, shown.status, shown.reconnecting,
-                    shown.actionRequired, shown.waitingForNetwork)
+                    shown.actionRequired, shown.waitingForNetwork, shown.stealth)
             }
             "toString" -> "FuzeVPN WireGuard foreground notification factory"
             "hashCode" -> System.identityHashCode(proxy)

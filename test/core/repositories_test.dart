@@ -1,4 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fuzevpn_android/core/models.dart';
 import 'package:fuzevpn_android/core/repositories.dart';
 
 void main() {
@@ -25,6 +26,52 @@ void main() {
     expect(state.receivedBytes, 1024);
     expect(state.sentBytes, 2048);
     expect(state.latestHandshake?.millisecondsSinceEpoch, 1726000005000);
+  });
+
+  test('lit le transport furtif du tunnel WireGuard courant', () {
+    VpnRuntimeState state(Map<Object?, Object?> extra) =>
+        VpnRuntimeState.fromWire(<Object?, Object?>{
+          'status': 'connected',
+          'protocol': 'wireguard',
+          ...extra,
+        });
+
+    expect(
+      state(const {'transport': 'stealth'}).transport,
+      VpnTransport.stealth,
+    );
+    expect(
+      state(const {'transport': 'stealth'}).copyWith().transport,
+      VpnTransport.stealth,
+    );
+    // Un pont plus ancien ne dit rien : le tunnel est direct.
+    expect(state(const {}).transport, VpnTransport.direct);
+    for (final Object? other in <Object?>[
+      'direct',
+      'STEALTH',
+      'auto',
+      1,
+      null,
+    ]) {
+      expect(
+        state(<Object?, Object?>{'transport': other}).transport,
+        VpnTransport.direct,
+        reason: '$other',
+      );
+    }
+    // Le furtif n'existe que pour WireGuard.
+    expect(
+      VpnRuntimeState.fromWire(const <Object?, Object?>{
+        'status': 'connected',
+        'protocol': 'openvpn',
+        'transport': 'stealth',
+      }).transport,
+      VpnTransport.direct,
+    );
+    expect(
+      state(const {'transport': 'stealth'}).toString(),
+      contains('transport: stealth'),
+    );
   });
 
   test('ne relaie pas de détail natif non stable comme message', () {

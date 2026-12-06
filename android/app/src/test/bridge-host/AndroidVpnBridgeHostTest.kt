@@ -11,6 +11,8 @@ import android.net.NetworkInfo
 import android.net.SystemPackageConnectivityManager
 import android.net.VpnService
 import android.os.UserManager
+import com.fuzevpn.android.stealth.StealthAddressFamily
+import com.fuzevpn.android.stealth.StealthEntries
 import android.service.quicksettings.TileService
 import androidx.core.content.ContextCompat
 import io.flutter.plugin.common.BinaryMessenger
@@ -63,12 +65,15 @@ internal class EventProbe : EventChannel.EventSink {
     val steps: MutableList<String> = CopyOnWriteArrayList()
     /** host_without_tunnel of each event, in order: "status:true", or "status:null" without it. */
     val hosts: MutableList<String> = CopyOnWriteArrayList()
+    /** transport of each event, in order: "status:stealth", or "status:null" without it. */
+    val transports: MutableList<String> = CopyOnWriteArrayList()
     override fun success(event: Any?) {
         val map = event as Map<*, *>
         events += "${map["status"]}/${map["protocol"]}/${map["message_code"]}"
         protections += "${map["status"]}:" + (map["system_protection"] as? Map<*, *>).let { "${it?.get("always_on")}/${it?.get("lockdown")}" }
         steps += "${map["status"]}/${map["protocol"]}/${map["message_code"]}:" + (map["system_protection"] as? Map<*, *>)?.get("resume_state")
         hosts += "${map["status"]}:${map["host_without_tunnel"]}"
+        transports += "${map["status"]}:${map["transport"]}"
         (map["session_termination"] as? Map<*, *>)?.let { terminations += it }
     }
     override fun error(code: String, message: String?, details: Any?) {}
@@ -7735,6 +7740,532 @@ class AndroidVpnBridgeHostTest {
         HarnessMain.drain()
     }
 
+    // ----- Stealth mode (furtif contract §2.1 to §2.3) -----
+
+    // The engine is a build constant: the answer loads nothing, and without the patched AAR it offers none.
+    @Test fun stealthEngineAnswersTheEngineOfTheBuild() {
+        assertEquals(mapOf("available" to true, "version" to "26.11.9"), call("stealthEngine").await().value)
+        BuildConfig.STEALTH_ENGINE_VERSION = ""
+        assertEquals(mapOf("available" to false, "version" to null), call("stealthEngine").await().value)
+    }
+
+    // Flutter hands over the API's raw answer and reads back metadata only: what opens an entry stays
+    // in the encrypted store, for the device it was given to.
+    @Test fun importedStealthEntriesAreStoredAndReadBackAsMetadataOnly() {
+        signIn()
+        val imported = stealthImport().await()
+        assertNull(imported.error)
+        val summary = imported.value as Map<*, *>
+        assertEquals(mapOf("refresh_after" to Instant.parse("2099-01-01T00:00:00Z").toEpochMilli(),
+            "valid_until" to Instant.parse("2099-01-10T00:00:00Z").toEpochMilli(), "fingerprint" to summary["fingerprint"]), summary)
+        val stored = StealthEntries.decode(storedStealth()!!)!!
+        assertEquals(listOf(DEVICE, "location-1", "203.0.113.10:51820"), listOf(stored.deviceId, stored.locationId, stored.destination))
+        assertEquals(STEALTH_UUID, stored.entries.single().transports.single().uuid)
+        val status = call("stealthStatus", mapOf("account_id" to ACCOUNT, "device_id" to DEVICE)).await()
+        assertNull(status.error)
+        // Exactly these five members: the destination (IPv4:51820) is the node's, not a secret.
+        assertEquals(mapOf("location_id" to "location-1", "destination" to "203.0.113.10:51820") + summary, status.value)
+        assertEquals(5, (status.value as Map<*, *>).size)
+        assertFalse(status.value.toString().contains(STEALTH_UUID) || status.value.toString().contains(STEALTH_KEY))
+        // Another device of the account has none.
+        val other = call("stealthStatus", mapOf("account_id" to ACCOUNT, "device_id" to "device-2")).await()
+        assertNull(other.error)
+        assertNull(other.value)
+        assertNull(call("storageClearStealthEntries", mapOf("account_id" to ACCOUNT)).await().error)
+        assertNull(storedStealth())
+        assertNull(call("stealthStatus", mapOf("account_id" to ACCOUNT, "device_id" to DEVICE)).await().value)
+        // A record this version cannot read is deleted, and reads as none.
+        SecureKeystoreStore.put(SecureStorageKeyPolicy.stealthEntries(ACCOUNT), "{\"version\":2}")
+        assertNull(call("stealthStatus", mapOf("account_id" to ACCOUNT, "device_id" to DEVICE)).await().value)
+        assertNull(storedStealth())
+    }
+
+    @Test fun anImportIsRefusedUnlessValidAndForTheAccountsCurrentDevice() {
+        signIn()
+        assertEquals("stealth_entries_invalid", stealthImport(stealthPayload().replace("\"chrome\"", "\"firefox\"")).await().error)
+        assertEquals("stealth_entries_invalid", stealthImport(stealthPayload(device = "device-2")).await().error)
+        // The answer names the device it was asked for, but the account's current device is another one.
+        assertEquals("session_operation_cancelled",
+            stealthImport(stealthPayload(device = "device-2"), device = "device-2").await().error)
+        assertEquals("invalid_arguments", stealthImport(destination = "203.0.113.10:443").await().error)
+        assertEquals("invalid_arguments",
+            call("storageImportStealthEntries", mapOf("account_id" to ACCOUNT, "device_id" to DEVICE)).await().error)
+        assertNull(storedStealth())
+        // Not the signed-in account: nothing is written in its scope.
+        SecureKeystoreStore.put(SecureStorageKeyPolicy.activeUser(), "account-2")
+        assertEquals("session_operation_cancelled", stealthImport().await().error)
+        assertNull(storedStealth())
+    }
+
+    // A record of an earlier build kept the candidate that won (last_success): this version does not
+    // read it. Deleted at its first read, it leaves no entries, for the status as for a connection,
+    // until Flutter imports the answer again.
+    @Test fun aRecordWithTheCandidateThatWonIsDeletedAndAskedAgain() {
+        signIn()
+        assertNull(stealthImport().await().error)
+        val current = storedStealth()!!
+        val earlier = current.dropLast(1) +
+            ""","last_success":{"entry_id":"ent_a","transport":"vless-reality-raw","family":"ipv4"}}"""
+        assertNull(StealthEntries.decode(earlier))
+        SecureKeystoreStore.put(SecureStorageKeyPolicy.stealthEntries(ACCOUNT), earlier)
+        assertNull(call("stealthStatus", mapOf("account_id" to ACCOUNT, "device_id" to DEVICE)).await().value)
+        assertNull(storedStealth())
+        SecureKeystoreStore.put(SecureStorageKeyPolicy.stealthEntries(ACCOUNT), earlier)
+        val stealth = wireGuardArguments() + ("transport" to "stealth")
+        assertEquals("stealth_entries_unavailable", call("connectWireGuard", stealth).await().error)
+        assertNull(storedStealth())
+        assertEquals(0, HarnessControl.wireGuardConnects)
+        // Asked again: the new answer is stored as this version writes it, and used.
+        assertNull(stealthImport().await().error)
+        assertEquals(StealthEntries.decode(current)!!.fingerprint, StealthEntries.decode(storedStealth()!!)!!.fingerprint)
+        assertFalse(storedStealth()!!.contains("last_success"))
+        assertNull(call("connectWireGuard", stealth).await().error)
+        assertEquals("connected:stealth", sink.transports.last())
+        assertNull(call("disconnect").await().error)
+    }
+
+    // The entries name the device they were given to, and hold bearer secrets: they leave with that
+    // device and with the session, as its WireGuard key and profile do.
+    @Test fun stealthEntriesLeaveWithTheirDeviceAndWithTheSession() {
+        signIn()
+        val device = SecureStorageKeyPolicy.currentDevice(ACCOUNT)
+        assertNull(stealthImport().await().error)
+        assertNull(call("storageWriteCurrentDevice", mapOf("account_id" to ACCOUNT, "device_id" to DEVICE)).await().error)
+        assertNotNull("the same device keeps its entries", storedStealth())
+        assertNull(call("storageWriteCurrentDevice", mapOf("account_id" to ACCOUNT, "device_id" to "device-2")).await().error)
+        assertNull(storedStealth())
+        assertEquals("device-2", SecureKeystoreStore.raw(device))
+
+        assertNull(stealthImport(stealthPayload(device = "device-2"), device = "device-2").await().error)
+        assertNull(call("storageClearCurrentDevice", mapOf("account_id" to ACCOUNT)).await().error)
+        assertNull(storedStealth())
+        assertNull(SecureKeystoreStore.raw(device))
+
+        SecureKeystoreStore.put(device, DEVICE)
+        assertNull(stealthImport().await().error)
+        assertNull(call("clearAccountIdentity", mapOf("account_id" to ACCOUNT, "expected_device_id" to DEVICE)).await().error)
+        assertNull(storedStealth())
+
+        assertNull(stealthImport().await().error)
+        assertEquals(true, (call("storageClearSession", mapOf("reason" to "voluntary")).await().value as Map<*, *>)["session_cleared"])
+        assertNull(storedStealth())
+    }
+
+    // An import queued behind a connection when the session ends recreates nothing the purge erased.
+    @Test fun anImportStillQueuedWhenTheSessionEndsStoresNothing() {
+        signIn()
+        val gate = Gate("connect").also { HarnessControl.wireGuardConnectGate = it }
+        val connecting = call("connectWireGuard", wireGuardArguments())
+        gate.awaitReached()
+        val importing = stealthImport()
+        val ending = call("storageClearSession", mapOf("reason" to "voluntary"))
+        val queued = importing.pending
+        gate.open()
+        assertTrue("the import did not wait for the connection", queued)
+        connecting.await()
+        assertEquals("session_operation_cancelled", importing.await().error)
+        assertEquals(true, (ending.await().value as Map<*, *>)["session_cleared"])
+        assertNull(storedStealth())
+    }
+
+    // Physical networks only: neither this app's tunnel nor another app's VPN makes a network present,
+    // and a network Android's probe could not validate is present all the same.
+    @Test fun networkReachabilityReadsThePhysicalNetworksOnly() {
+        assertEquals("online", call("networkReachability").await().value)
+        ConnectivityManager.capabilities[ConnectivityManager.physical] = NetworkCapabilities.unvalidated
+        assertEquals("unvalidated", call("networkReachability").await().value)
+        ConnectivityManager.capabilities[ConnectivityManager.physical] = NetworkCapabilities.captivePortal
+        assertEquals("captive", call("networkReachability").await().value)
+        // A validated cellular network behind that portal: online.
+        listNetworks(ConnectivityManager.physical, ConnectivityManager.cellular)
+        assertEquals("online", call("networkReachability").await().value)
+        // A restricted network (IMS) is no network for the user.
+        val ims = CellularNetwork("ims")
+        ConnectivityManager.capabilities[ims] = object : NetworkCapabilities() {
+            override fun hasCapability(capability: Int) = capability != NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED
+        }
+        ConnectivityManager.change { physicalNetworks.clear(); physicalNetworks.add(ims); defaultNetwork = null; vpn = Network() }
+        assertEquals("offline", call("networkReachability").await().value)
+    }
+
+    // Android 11's manager of package android refuses the capabilities: Flutter keeps its own message.
+    @Test fun networkReachabilityIsUnknownWhenAndroidRefusesTheCapabilities() {
+        poisonedProcessDeath()
+        assertEquals("unknown", call("networkReachability").await().value)
+    }
+
+    // ----- Stealth tunnel (furtif contract §2.3 to §2.5) -----
+
+    // A stealth connection goes through the cached entries; the tile and the resume record keep the
+    // transport asked for, the entries keep nothing of the candidate that won, and the state says the
+    // tunnel's transport.
+    @Test fun aStealthConnectionUsesTheCachedEntriesAndKeepsThePreferenceNotTheWinner() {
+        signIn()
+        assertNull(stealthImport().await().error)
+        val imported = storedStealth()
+        assertNull(call("connectWireGuard", wireGuardArguments() + ("transport" to "stealth")).await().error)
+        eventually("connected delivered") { sink.events.contains(WIREGUARD_CONNECTED) }
+        val request = HarnessControl.wireGuardRequests.single()
+        assertEquals(WireGuardTransport.STEALTH, request.transport)
+        assertEquals("the node's own endpoint", "203.0.113.10:51820", request.endpoint)
+        val plan = HarnessControl.wireGuardStealthPlans.single()!!
+        assertEquals(StealthEntries.decode(storedStealth()!!)!!.fingerprint, plan.entries.fingerprint)
+        assertFalse("no IPv6 default route", plan.ipv6Route)
+        assertEquals(1, plan.candidates.size)
+        assertEquals("connected:stealth", sink.transports.last())
+        assertEquals("stealth", (call("getState").await().value as Map<*, *>)["transport"])
+        assertEquals("wireguard", (call("getState").await().value as Map<*, *>)["protocol"])
+        val tile = QuickTileProfile.decode(SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile())!!)!!
+        assertEquals(WireGuardTransport.STEALTH, tile.wireGuardRequest!!.transport)
+        assertEquals(tile, registry().snapshot()!!.profile)
+        assertEquals("the record is the import's, untouched", imported, storedStealth())
+        assertNull(call("disconnect").await().error)
+        assertEquals("idle:null", sink.transports.last())
+        assertNull((call("getState").await().value as Map<*, *>)["transport"])
+    }
+
+    // The notification and the tile name the tunnel's transport as the application does: « Stealth »
+    // through the engine, « WireGuard » again for the next direct tunnel.
+    @Test fun aStealthTunnelIsNamedStealthByTheNotificationAndTheTile() {
+        signIn()
+        assertNull(stealthImport().await().error)
+        assertNull(call("connectWireGuard", wireGuardArguments() + ("transport" to "stealth")).await().error)
+        eventually("connected delivered") { sink.events.contains(WIREGUARD_CONNECTED) }
+        assertEquals("string#1 / string#12[Stealth]", HarnessControl.shownNotifications.last())
+        listeningTile("2:string#4[Stealth, Paris]")
+        assertNull(call("disconnect").await().error)
+        eventually("tile shows ready") { TileService.updates.lastOrNull() == TILE_READY }
+        assertNull(call("connectWireGuard", wireGuardArguments() + ("transport" to "direct")).await().error)
+        eventually("tile shows connected") { TileService.updates.lastOrNull() == TILE_CONNECTED }
+        assertEquals("string#1 / string#12[WireGuard]", HarnessControl.shownNotifications.last())
+        assertNull(call("disconnect").await().error)
+    }
+
+    // An IPv6 default route on the physical network adds each transport's IPv6 address after its IPv4 one.
+    @Test fun anIpv6DefaultRouteAddsTheIpv6CandidatesAfterTheIpv4Ones() {
+        signIn()
+        assertNull(stealthImport().await().error)
+        routeIpv6()
+        HarnessControl.wireGuardStealthWinner = 1
+        assertNull(call("connectWireGuard", wireGuardArguments() + ("transport" to "stealth")).await().error)
+        val plan = HarnessControl.wireGuardStealthPlans.single()!!
+        assertTrue(plan.ipv6Route)
+        assertEquals(listOf(StealthAddressFamily.IPV4, StealthAddressFamily.IPV6), plan.candidates.map { it.family })
+        assertNull(call("disconnect").await().error)
+    }
+
+    // stealth-api.md, « Ordre d'essai »: the node's entry, then the relay's; in each, raw then XHTTP;
+    // for each transport, IPv4 then IPv6. The same at the next connection after the relay won: it is
+    // the last resort, never the first try.
+    @Test fun theConnectionAfterARelayWinStartsWithTheNodeAgain() {
+        signIn()
+        assertNull(stealthImport(nodeAndRelayPayload()).await().error)
+        val imported = storedStealth()
+        routeIpv6()
+        val order = listOf("node/raw/ipv4", "node/raw/ipv6", "node/xhttp/ipv4", "node/xhttp/ipv6",
+            "relay/raw/ipv4", "relay/raw/ipv6", "relay/xhttp/ipv4", "relay/xhttp/ipv6")
+        HarnessControl.wireGuardStealthWinner = order.lastIndex
+        val stealth = wireGuardArguments() + ("transport" to "stealth")
+        assertNull(call("connectWireGuard", stealth).await().error)
+        assertEquals(order, candidateNames(HarnessControl.wireGuardStealthPlans.last()!!))
+        assertEquals("connected:stealth", sink.transports.last())
+        assertNull(call("disconnect").await().error)
+        assertEquals("nothing of the win is kept", imported, storedStealth())
+        HarnessControl.wireGuardStealthWinner = 0
+        assertNull(call("connectWireGuard", stealth).await().error)
+        assertEquals(order, candidateNames(HarnessControl.wireGuardStealthPlans.last()!!))
+        assertNull(call("disconnect").await().error)
+    }
+
+    // The same on an IPv4-only network: the relay's last candidate won, the next connection starts
+    // with the node's first.
+    @Test fun anIpv4ConnectionAfterARelayWinStartsWithTheNodeAgain() {
+        signIn()
+        assertNull(stealthImport(nodeAndRelayPayload()).await().error)
+        val order = listOf("node/raw/ipv4", "node/xhttp/ipv4", "relay/raw/ipv4", "relay/xhttp/ipv4")
+        HarnessControl.wireGuardStealthWinner = order.lastIndex
+        val stealth = wireGuardArguments() + ("transport" to "stealth")
+        assertNull(call("connectWireGuard", stealth).await().error)
+        assertEquals(order, candidateNames(HarnessControl.wireGuardStealthPlans.last()!!))
+        assertNull(call("disconnect").await().error)
+        HarnessControl.wireGuardStealthWinner = 0
+        assertNull(call("connectWireGuard", stealth).await().error)
+        assertEquals(order, candidateNames(HarnessControl.wireGuardStealthPlans.last()!!))
+        assertEquals("connected:stealth", sink.transports.last())
+        assertNull(call("disconnect").await().error)
+    }
+
+    // Stealth needs usable entries for this device, location and endpoint, and an engine in the build:
+    // refused before anything starts or is shown.
+    @Test fun aStealthConnectionWithoutUsableEntriesIsRefusedBeforeAnythingStarts() {
+        signIn()
+        val stealth = wireGuardArguments() + ("transport" to "stealth")
+        assertEquals("stealth_entries_unavailable", call("connectWireGuard", stealth).await().error)
+        assertNull(stealthImport(location = "location-2").await().error)
+        assertEquals("stealth_entries_unavailable", call("connectWireGuard", stealth).await().error)
+        assertNull(stealthImport(destination = "203.0.113.11:51820").await().error)
+        assertEquals("stealth_entries_unavailable", call("connectWireGuard", stealth).await().error)
+        assertNull(stealthImport().await().error)
+        BuildConfig.STEALTH_ENGINE_VERSION = ""
+        assertEquals("stealth_engine_unavailable", call("connectWireGuard", stealth).await().error)
+        assertEquals(0, HarnessControl.wireGuardConnects)
+        assertEquals("invalid_arguments", call("connectWireGuard", wireGuardArguments() + ("transport" to "furtif")).await().error)
+        assertEquals("invalid_arguments", call("connectWireGuard", wireGuardArguments() + ("transport" to 1)).await().error)
+        assertEquals(0, HarnessControl.wireGuardConnects)
+        assertFalse(settledEvents().toString(), settledEvents().any { it.startsWith("connecting/") || it.startsWith("preparing/") })
+    }
+
+    // Automatic without usable entries is a direct connection: no plan, the same codes. Its tile keeps "auto".
+    @Test fun automaticWithoutEntriesConnectsExactlyAsDirect() {
+        signIn()
+        HarnessControl.wireGuardConnect = { false }
+        assertEquals("wireguard_handshake_timeout",
+            call("connectWireGuard", wireGuardArguments() + ("transport" to "auto")).await().error)
+        assertEquals(listOf<StealthPlan?>(null), HarnessControl.wireGuardStealthPlans.toList())
+        // Without any network present it still answers as a direct connection does.
+        ConnectivityManager.change { physicalNetworks.clear(); defaultNetwork = null }
+        assertEquals("wireguard_handshake_timeout",
+            call("connectWireGuard", wireGuardArguments() + ("transport" to "auto")).await().error)
+        ConnectivityManager.reset()
+        HarnessControl.wireGuardConnect = { true }
+        assertNull(call("connectWireGuard", wireGuardArguments() + ("transport" to "auto")).await().error)
+        assertNull(HarnessControl.wireGuardStealthPlans.last())
+        assertEquals("connected:null", sink.transports.last())
+        val tile = QuickTileProfile.decode(SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile())!!)!!
+        assertEquals(WireGuardTransport.AUTO, tile.wireGuardRequest!!.transport)
+        // Arguments without a transport are the direct connection of every earlier version.
+        assertNull(call("disconnect").await().error)
+        assertNull(call("connectWireGuard", wireGuardArguments()).await().error)
+        assertEquals(WireGuardTransport.DIRECT, HarnessControl.wireGuardRequests.last().transport)
+        assertFalse(SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile())!!.contains("transport"))
+    }
+
+    // Automatic with entries: its code says what was tried; no physical network present says so instead,
+    // and a network Android could not validate is present.
+    @Test fun automaticFailuresSayWhetherTheStealthEngineWasTriedOrNoNetworkWasThere() {
+        signIn()
+        assertNull(stealthImport().await().error)
+        val auto = wireGuardArguments() + ("transport" to "auto")
+        HarnessControl.wireGuardConnect = { false }
+        assertEquals("stealth_handshake_timeout", call("connectWireGuard", auto).await().error)
+        assertNotNull(HarnessControl.wireGuardStealthPlans.last())
+        assertEquals("error/wireguard/stealth_handshake_timeout", settledEvents().last())
+        HarnessControl.wireGuardAutoDirectWins = true
+        assertEquals("wireguard_handshake_timeout", call("connectWireGuard", auto).await().error)
+        HarnessControl.wireGuardAutoDirectWins = false
+        ConnectivityManager.capabilities[ConnectivityManager.physical] = NetworkCapabilities.unvalidated
+        assertEquals("stealth_handshake_timeout", call("connectWireGuard", auto).await().error)
+        ConnectivityManager.change { physicalNetworks.clear(); defaultNetwork = null }
+        assertEquals("network_unavailable", call("connectWireGuard", auto).await().error)
+        assertEquals("error/wireguard/network_unavailable", settledEvents().last())
+        assertEquals("network_unavailable",
+            call("connectWireGuard", wireGuardArguments() + ("transport" to "stealth")).await().error)
+        // A direct connection keeps its own code, network or not.
+        assertEquals("wireguard_handshake_timeout", call("connectWireGuard", wireGuardArguments()).await().error)
+        // Every failed start was stopped: nothing of it is left.
+        assertEquals(6, HarnessControl.wireGuardConnects)
+        assertEquals(6, HarnessControl.wireGuardStops)
+        // A win of the node itself (the engine named no candidate) is direct; a win through the
+        // engine is published as such. Neither changes the stored entries.
+        val imported = storedStealth()
+        ConnectivityManager.reset()
+        HarnessControl.wireGuardConnect = { true }
+        HarnessControl.wireGuardAutoDirectWins = true
+        assertNull(call("connectWireGuard", auto).await().error)
+        assertEquals("connected:null", sink.transports.last())
+        assertNull(call("disconnect").await().error)
+        HarnessControl.wireGuardAutoDirectWins = false
+        assertNull(call("connectWireGuard", auto).await().error)
+        assertEquals("connected:stealth", sink.transports.last())
+        assertEquals(imported, storedStealth())
+    }
+
+    // The API out of reach: the last validated profile, if it names this account, device and location,
+    // with the transport asked for; the tile keeps that preference from then on.
+    @Test fun aCachedConnectionUsesTheLastValidatedProfileWithTheTransportAskedFor() {
+        signIn()
+        fun cached(location: String = "location-1", transport: Any? = "auto", device: String = DEVICE) =
+            call("connectCachedWireGuard", buildMap {
+                put("account_id", ACCOUNT); put("device_id", device); put("location_id", location)
+                if (transport != null) put("transport", transport)
+            }).await().error
+        assertEquals("cached_profile_unavailable", cached())
+        storeTileProfile()
+        assertEquals("cached_profile_unavailable", cached(location = "location-2"))
+        assertEquals("cached_profile_unavailable", cached(device = "device-2"))
+        assertEquals("invalid_arguments", cached(transport = null))
+        assertEquals("invalid_arguments", cached(transport = "tor"))
+        assertEquals("stealth_entries_unavailable", cached(transport = "stealth"))
+        assertEquals(0, HarnessControl.wireGuardConnects)
+        assertNull(cached())
+        assertEquals(profile.wireGuardRequest!!.copy(transport = WireGuardTransport.AUTO), HarnessControl.wireGuardRequests.single())
+        val tile = QuickTileProfile.decode(SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile())!!)!!
+        assertEquals(WireGuardTransport.AUTO, tile.wireGuardRequest!!.transport)
+        assertNull(call("disconnect").await().error)
+        assertNull(stealthImport().await().error)
+        assertNull(cached(transport = "stealth"))
+        assertEquals("connected:stealth", sink.transports.last())
+        assertNull(call("disconnect").await().error)
+        // An OpenVPN profile is not a WireGuard one.
+        SecureKeystoreStore.put(SecureStorageKeyPolicy.quickTileProfile(),
+            QuickTileProfile(VpnProtocol.OPENVPN, ACCOUNT, DEVICE, "location-1", "Paris").encode())
+        assertEquals("cached_profile_unavailable", cached())
+    }
+
+    // The tile reconnects with the transport the profile keeps: stealth without entries opens the app
+    // and shows nothing; automatic without entries connects directly.
+    @Test fun theTileFollowsTheProfilesTransport() {
+        signIn()
+        storeTileProfile(WireGuardTransport.STEALTH)
+        await(clickTile(), "tile callback")
+        assertEquals(listOf<String?>("stealth_entries_unavailable"), tileCallbacks.toList())
+        assertTrue(quickTileFailureOpensApplication("stealth_entries_unavailable"))
+        assertEquals(0, HarnessControl.wireGuardConnects)
+        assertFalse(settledEvents().toString(), settledEvents().any { it.startsWith("error/") })
+        assertNull(stealthImport().await().error)
+        await(clickTile(), "second tile callback")
+        assertEquals(listOf("stealth_entries_unavailable", null), tileCallbacks.toList())
+        assertNotNull(HarnessControl.wireGuardStealthPlans.single())
+        assertEquals("connected:stealth", sink.transports.last())
+        assertNull(call("disconnect").await().error)
+        assertNull(call("storageClearStealthEntries", mapOf("account_id" to ACCOUNT)).await().error)
+        storeTileProfile(WireGuardTransport.AUTO)
+        await(clickTile(), "third tile callback")
+        assertEquals(listOf("stealth_entries_unavailable", null, null), tileCallbacks.toList())
+        assertEquals(WireGuardTransport.AUTO, HarnessControl.wireGuardRequests.last().transport)
+        assertNull(HarnessControl.wireGuardStealthPlans.last())
+        assertEquals("connected:null", sink.transports.last())
+    }
+
+    // A restore of a stealth profile whose entries are gone cannot import them: it fails for good and its
+    // notification asks for an action, also where the lockdown holds the traffic back.
+    @Test fun aStealthRestoreWithoutEntriesAsksForAnActionEvenUnderLockdown() {
+        armed {
+            assertNull(stealthImport().await().error)
+            assertNull(call("connectWireGuard", wireGuardArguments() + ("transport" to "stealth")).await().error)
+            WIREGUARD_CONNECTED
+        }
+        assertNull(call("storageClearStealthEntries", mapOf("account_id" to ACCOUNT)).await().error)
+        processDeath()
+        SharedVpnHost.flags = true to true
+        systemStart()
+        eventually("the restore failed") { published() == "error/wireguard/stealth_entries_unavailable" }
+        settleSystemJob()
+        assertEquals(1, HarnessControl.wireGuardConnects)
+        assertEquals("startProtocol(WIREGUARD,ERROR,reconnecting=false,action=true)", HarnessControl.notifications.last())
+    }
+
+    // A restore that may go through the stealth engine waits for a network present, not a validated one
+    // (the probe may never get through where it is needed), and a stealth timeout is tried again.
+    @Test fun aStealthRestoreNeedsANetworkPresentAndTriesAgainAfterAStealthTimeout() {
+        armed {
+            assertNull(stealthImport().await().error)
+            assertNull(call("connectWireGuard", wireGuardArguments() + ("transport" to "stealth")).await().error)
+            WIREGUARD_CONNECTED
+        }
+        processDeath()
+        com.fuzevpn.android.openvpn.OpenVpnController.network = false
+        HarnessControl.wireGuardConnect = { false }
+        processRestart()
+        eventually("first handshake failed") { HarnessControl.wireGuardConnects == 2 }
+        eventually("restoring again") { settledEvents().last() == "connecting/wireguard/system_vpn_restoring" }
+        assertNotNull(HarnessControl.wireGuardStealthPlans.last())
+        assertFalse(settledEvents().toString(), settledEvents().any { it.startsWith("error/") })
+        HarnessControl.wireGuardConnect = { true }
+        eventually("restored after the pause", seconds = 12) { sink.events.contains(WIREGUARD_CONNECTED) }
+        settleSystemJob()
+        assertEquals(3, HarnessControl.wireGuardConnects)
+        assertEquals(SystemVpnResumeStatus.READY, registry().snapshot()!!.status)
+        assertEquals("connected:stealth", sink.transports.last())
+        assertNull(call("disconnect").await().error)
+    }
+
+    // A direct profile still waits for a validated network, as before.
+    @Test fun aDirectRestoreStillWaitsForAValidatedNetwork() {
+        armed { assertNull(call("connectWireGuard", wireGuardArguments()).await().error); WIREGUARD_CONNECTED }
+        processDeath()
+        com.fuzevpn.android.openvpn.OpenVpnController.network = false
+        processRestart()
+        eventually("the wait shown") { published() == "connecting/wireguard/system_vpn_restoring" }
+        Thread.sleep(500)
+        assertEquals(1, HarnessControl.wireGuardConnects)
+        com.fuzevpn.android.openvpn.OpenVpnController.network = true
+        eventually("restored", seconds = 10) { sink.events.contains(WIREGUARD_CONNECTED) }
+        settleSystemJob()
+        assertEquals(2, HarnessControl.wireGuardConnects)
+    }
+
+    // A connected stealth tunnel restarts its outbound when its network comes back, then moves to the next
+    // candidate while no proof comes; the tunnel and its transport stay.
+    @Test fun aStealthTunnelRestartsItsOutboundOnRecoveryAndMovesOnWithoutProof() {
+        signIn()
+        assertNull(stealthImport().await().error)
+        assertNull(call("connectWireGuard", wireGuardArguments() + ("transport" to "stealth")).await().error)
+        eventually("connected delivered") { sink.events.contains(WIREGUARD_CONNECTED) }
+        Thread.sleep(1_200) // the 1 Hz observer, connected: nothing to restart
+        assertTrue(HarnessControl.stealthRestarts.isEmpty())
+        val callbacks = (context.services[ConnectivityManager::class.java] as ConnectivityManager).callbacks.toList()
+        ConnectivityManager.change { physicalNetworks.clear(); defaultNetwork = null }
+        callbacks.forEach { it.onLost(ConnectivityManager.physical) }
+        eventually("waiting for a network") { published() == "connecting/wireguard/wireguard_waiting_network" }
+        assertTrue(HarnessControl.stealthRestarts.isEmpty())
+        ConnectivityManager.change { physicalNetworks.add(ConnectivityManager.physical); defaultNetwork = ConnectivityManager.physical }
+        callbacks.forEach { it.onCapabilitiesChanged(ConnectivityManager.physical, NetworkCapabilities()) }
+        eventually("recovering") { published() == "connecting/wireguard/wireguard_recovering" }
+        eventually("outbound restarted") { HarnessControl.stealthRestarts.toList() == listOf("restart") }
+        assertEquals("connecting:stealth", sink.transports.last())
+        android.os.SystemClock.advancedMillis += 21_000L
+        eventually("next candidate", seconds = 4) { HarnessControl.stealthRestarts.toList() == listOf("restart", "next") }
+        assertEquals(1, HarnessControl.wireGuardConnects)
+        assertNull(call("disconnect").await().error)
+        val restarts = HarnessControl.stealthRestarts.size
+        android.os.SystemClock.advancedMillis += 60_000L
+        Thread.sleep(1_200)
+        assertEquals("nothing after the stop", restarts, HarnessControl.stealthRestarts.size)
+    }
+
+    private fun storeTileProfile(transport: WireGuardTransport) = SecureKeystoreStore.put(SecureStorageKeyPolicy.quickTileProfile(),
+        profile.copy(wireGuardRequest = profile.wireGuardRequest!!.copy(transport = transport)).encode())
+
+    private fun stealthPayload(device: String = DEVICE, uuid: String = STEALTH_UUID) = """{"device_id":"$device",
+        "wireguard":{"persistent_keepalive":25},
+        "entries":[{"entry_id":"ent_a","address":"198.51.100.24","address_ipv6":"2001:db8::24","port":443,
+          "transports":[{"type":"vless-reality-raw","uuid":"$uuid","server_name":"www.exemple-voisin.test",
+            "public_key":"$STEALTH_KEY","short_id":"0123456789abcdef","fingerprint":"chrome"}]}],
+        "policy":{"max_parallel_connections":3,"order":"as_listed"},
+        "refresh_after":"2099-01-01T00:00:00Z","valid_until":"2099-01-10T00:00:00Z"}"""
+
+    /** The group of contract §« Ordre d'essai »: the node's entry, then the relay's, each with both transports. */
+    private fun nodeAndRelayPayload(): String {
+        fun transports() = """[{"type":"vless-reality-raw","uuid":"$STEALTH_UUID","server_name":"www.exemple-voisin.test",
+            "public_key":"$STEALTH_KEY","short_id":"0123456789abcdef","fingerprint":"chrome"},
+          {"type":"vless-reality-xhttp","uuid":"$STEALTH_UUID","server_name":"www.exemple-voisin.test",
+            "public_key":"$STEALTH_KEY","short_id":"0123456789abcdef","fingerprint":"chrome","path":"/a1_b-2/c","mode":"auto"}]"""
+        return """{"device_id":"$DEVICE","wireguard":{"persistent_keepalive":25},
+        "entries":[{"entry_id":"node","address":"198.51.100.24","address_ipv6":"2001:db8::24","port":443,"transports":${transports()}},
+          {"entry_id":"relay","address":"198.51.100.99","address_ipv6":"2001:db8::99","port":443,"transports":${transports()}}],
+        "policy":{"max_parallel_connections":3,"order":"as_listed"},
+        "refresh_after":"2099-01-01T00:00:00Z","valid_until":"2099-01-10T00:00:00Z"}"""
+    }
+
+    /** "entry/raw|xhttp/ipv4|ipv6" for each candidate of [plan], in the order they are tried. */
+    private fun candidateNames(plan: StealthPlan) = plan.candidates.map {
+        "${it.entryId}/${it.transport.wireValue.removePrefix("vless-reality-")}/${it.family.wireValue}"
+    }
+
+    /** The physical network gets an IPv6 default route. */
+    private fun routeIpv6() {
+        ConnectivityManager.linkProperties[ConnectivityManager.physical] =
+            android.net.LinkProperties(listOf(android.net.RouteInfo(android.net.IpPrefix(java.net.InetAddress.getByName("::")))))
+    }
+
+    private fun stealthImport(payload: String = stealthPayload(), device: String = DEVICE, location: String = "location-1",
+                              destination: String = "203.0.113.10:51820") = call("storageImportStealthEntries", mapOf(
+        "account_id" to ACCOUNT, "device_id" to device, "location_id" to location, "destination" to destination,
+        "payload" to payload))
+
+    private fun storedStealth() = SecureKeystoreStore.raw(SecureStorageKeyPolicy.stealthEntries(ACCOUNT))
+
     private fun retained(value: AndroidVpnBridge?) {
         AndroidVpnBridge::class.java.getDeclaredField("retainedRuntime").apply { isAccessible = true }.set(null, value)
     }
@@ -7871,6 +8402,8 @@ class AndroidVpnBridgeHostTest {
         const val DEVICE = "device-1"
         const val SESSION = """{"access_token":"host-test-token","expires_at":"2099-01-01T00:00:00Z"}"""
         const val RENEWABLE_ACCESS = "renewable-access"
+        const val STEALTH_UUID = "3f9a1c2e-5b7d-4e8f-9a0b-1c2d3e4f5a6b"
+        val STEALTH_KEY: String = java.util.Base64.getUrlEncoder().withoutPadding().encodeToString(ByteArray(32) { (it * 7 + 3).toByte() })
         /** A WireGuard identity of another key than WireGuardController.IDENTITY. */
         val OTHER_IDENTITY = "c".repeat(64)
         const val REFRESH = "fr1.host-refresh-token"

@@ -291,6 +291,28 @@ class AppLocalizationsRu extends AppLocalizations {
   String get connection_protocol => 'Протокол';
 
   @override
+  String get connection_protocolAutomatic => 'Автоматически';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Использует WireGuard и пробует Stealth, если WireGuard заблокирован.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Использует WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Быстрый и надёжный: лучший выбор на каждый день.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Проверенный и широко совместимый, но медленнее WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Для сетей и стран, где блокируют VPN: соединение выглядит как обычный веб-трафик. Медленнее: держите как запасной вариант.';
+
+  @override
   String get connection_connect => 'Подключиться';
 
   @override
@@ -590,6 +612,9 @@ class AppLocalizationsRu extends AppLocalizations {
   String get action_renew => 'Обновить';
 
   @override
+  String get action_update => 'Обновить';
+
+  @override
   String get action_signOut => 'Выйти';
 
   @override
@@ -739,6 +764,8 @@ class AppLocalizationsRu extends AppLocalizations {
           'Устройство изменилось во время смены локации',
       'tunnel_stop_failed': 'Изменение локации недоступно',
       'device_clock_ahead': 'Часы устройства спешат',
+      'stealth_preference_unavailable': 'Stealth недоступен',
+      'stealth_update_required': 'Для Stealth нужно обновление',
       'other': 'Операция не выполнена',
     });
     return '$_temp0';
@@ -793,6 +820,10 @@ class AppLocalizationsRu extends AppLocalizations {
           'Перед новым подключением предыдущий туннель необходимо полностью остановить.',
       'device_clock_ahead':
           'Похоже, часы этого устройства спешат. Включите автоматическую настройку даты и времени, чтобы оставаться в системе.',
+      'stealth_preference_unavailable':
+          'Stealth сейчас нельзя использовать. FuzeVPN подключается в режиме «Автоматически».',
+      'stealth_update_required':
+          'Для Stealth нужна более новая версия FuzeVPN. Обновите приложение в Google Play.',
       'other':
           'Не удалось завершить операцию. Повторите попытку или отправьте диагностический код в службу поддержки.',
     });
@@ -841,6 +872,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 недоступен',
       'invalid_ip_families': 'Конфигурация сети отклонена',
       'openvpn_renewal_expired': 'Сертификат OpenVPN истёк',
+      'network_offline': 'Нет подключения к интернету',
+      'network_captive_portal': 'Требуется вход в сеть',
+      'network_unvalidated': 'Сеть без интернета',
+      'api_unreachable': 'FuzeVPN не отвечает',
       'other': 'Служба недоступна',
     });
     return '$_temp0';
@@ -910,10 +945,22 @@ class AppLocalizationsRu extends AppLocalizations {
           'Конфигурация туннеля неполна или не соответствует разрешённым адресам. Повторите попытку из приложения.',
       'openvpn_renewal_expired':
           'Сертификат OpenVPN истёк. Чтобы обновить его, запустите новое подключение в приложении.',
+      'network_offline':
+          'Проверьте Wi-Fi или мобильный интернет и повторите попытку.',
+      'network_captive_portal':
+          'Эта сеть просит войти через свою веб-страницу. Войдите и повторите попытку.',
+      'network_unvalidated':
+          'Похоже, эта сеть не даёт доступа в интернет. Попробуйте другую сеть.',
+      'api_unreachable':
+          'FuzeVPN не отвечает из этой сети. Повторите попытку позже или используйте другую сеть.',
       'other': 'Произошла ошибка сервера. Повторите попытку позже.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN не отвечает из этой сети. Выберите протокол «Автоматически» или Stealth, чтобы всё же подключиться.';
 
   @override
   String get notice_retryLater => 'Повторите попытку через несколько минут.';
@@ -1072,6 +1119,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'openvpn_recovery_failed': 'Не удалось восстановить OpenVPN',
       'openvpn_renewal_required': 'Требуется обновить сертификат OpenVPN',
       'openvpn_renewal_rate_limited': 'Слишком много попыток',
+      'stealth_entries_unavailable': 'Stealth не готов',
+      'stealth_engine_unavailable': 'Stealth недоступен',
+      'stealth_handshake_timeout': 'Stealth не ответил',
+      'cached_profile_unavailable': 'Нет сохранённого подключения',
       'other': 'Не классифицированная нативная ошибка VPN',
     });
     return '$_temp0';
@@ -1277,6 +1328,14 @@ class AppLocalizationsRu extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore не смог создать или подписать CSR OpenVPN P-256.',
       'openvpn_renewal_rate_limited': 'Подождите перед повторной попыткой.',
+      'stealth_entries_unavailable':
+          'На этом устройстве нет действующих данных Stealth. Подключитесь один раз, когда FuzeVPN доступен, или выберите «Автоматически».',
+      'stealth_engine_unavailable':
+          'Stealth не может запуститься на этом устройстве. Выберите «Автоматически» или WireGuard.',
+      'stealth_handshake_timeout':
+          'Туннель не ответил через Stealth. Повторите попытку позже или выберите другое расположение.',
+      'cached_profile_unavailable':
+          'FuzeVPN недоступен, и ни одно сохранённое подключение не подходит для этого расположения. Повторите попытку позже.',
       'other':
           'Не задокументированная нативная ветвь завершилась с ошибкой. Отправьте показанный ниже диагностический код в службу поддержки.',
     });
@@ -2104,6 +2163,14 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Сервис временно недоступен. Повторите попытку чуть позже.';
+
+  @override
+  String get guest_networkOffline =>
+      'Нет подключения к интернету. Проверьте Wi-Fi или мобильный интернет и повторите попытку.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN не отвечает из этой сети. Повторите попытку позже или используйте другую сеть.';
 
   @override
   String get guest_restoreError =>

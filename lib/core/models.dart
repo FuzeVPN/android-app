@@ -21,6 +21,52 @@ enum VpnProtocol {
   };
 }
 
+/// The user's protocol choice, the only one saved (`storageWriteProtocol`).
+/// It names a way to connect, not an engine: Automatic and Stealth both run
+/// WireGuard, Stealth through the native Xray envelope. [engine] is the
+/// tunnel engine the choice starts.
+enum ProtocolPreference {
+  automatic('automatic'),
+  wireGuard('wireguard'),
+  openVpn('openvpn'),
+  stealth('stealth');
+
+  const ProtocolPreference(this.storageValue);
+
+  final String storageValue;
+
+  /// OpenVPN for OpenVPN, WireGuard for every other choice.
+  VpnProtocol get engine => this == ProtocolPreference.openVpn
+      ? VpnProtocol.openVpn
+      : VpnProtocol.wireGuard;
+
+  /// The choice that names [protocol] itself.
+  static ProtocolPreference ofEngine(VpnProtocol protocol) =>
+      switch (protocol) {
+        VpnProtocol.wireGuard => ProtocolPreference.wireGuard,
+        VpnProtocol.openVpn => ProtocolPreference.openVpn,
+      };
+
+  /// An absent or unknown saved value is Automatic.
+  static ProtocolPreference fromStorage(String? value) => switch (value) {
+    'wireguard' => ProtocolPreference.wireGuard,
+    'openvpn' => ProtocolPreference.openVpn,
+    'stealth' => ProtocolPreference.stealth,
+    _ => ProtocolPreference.automatic,
+  };
+}
+
+/// How a WireGuard tunnel reaches its node, as native code reports it
+/// (`transport`): directly, or through the Xray envelope of the stealth mode.
+enum VpnTransport {
+  direct('direct'),
+  stealth('stealth');
+
+  const VpnTransport(this.wireValue);
+
+  final String wireValue;
+}
+
 /// Backward-compatible helper for code ported from the Windows application.
 VpnProtocol? vpnProtocolFromApi(String value) => VpnProtocol.fromApi(value);
 

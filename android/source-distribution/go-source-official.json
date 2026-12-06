@@ -1,9 +1,9 @@
 {
-  "filename": "go1.26.9.src.tar.gz",
+  "filename": "go1.27.4.src.tar.gz",
   "os": "",
   "arch": "",
-  "version": "go1.26.9",
-  "sha256": "9735d7dcdb65b35d3fa577f04064737c03b89cf1a2b71e6e69fe2f3c6f9fd4ca",
-  "size": 34162146,
+  "version": "go1.27.4",
+  "sha256": "73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099",
+  "size": 35153471,
   "kind": "source"
 }

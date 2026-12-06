@@ -289,6 +289,28 @@ class AppLocalizationsVi extends AppLocalizations {
   String get connection_protocol => 'Giao thức';
 
   @override
+  String get connection_protocolAutomatic => 'Tự động';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Dùng WireGuard và thử Stealth nếu WireGuard bị chặn.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Dùng WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Nhanh và an toàn: lựa chọn tốt nhất hằng ngày.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Đã được kiểm chứng và tương thích rộng, chậm hơn WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Dành cho mạng và quốc gia chặn VPN: khiến kết nối của bạn trông như lưu lượng web thông thường. Chậm hơn: hãy giữ làm phương án dự phòng.';
+
+  @override
   String get connection_connect => 'Kết nối';
 
   @override
@@ -585,6 +607,9 @@ class AppLocalizationsVi extends AppLocalizations {
   String get action_renew => 'Gia hạn';
 
   @override
+  String get action_update => 'Cập nhật';
+
+  @override
   String get action_signOut => 'Đăng xuất';
 
   @override
@@ -731,6 +756,8 @@ class AppLocalizationsVi extends AppLocalizations {
           'Thiết bị đã thay đổi trong quá trình thay đổi vị trí',
       'tunnel_stop_failed': 'Thay đổi vị trí không khả dụng',
       'device_clock_ahead': 'Đồng hồ thiết bị chạy nhanh',
+      'stealth_preference_unavailable': 'Stealth không khả dụng',
+      'stealth_update_required': 'Cần cập nhật để dùng Stealth',
       'other': 'Thao tác thất bại',
     });
     return '$_temp0';
@@ -784,6 +811,10 @@ class AppLocalizationsVi extends AppLocalizations {
           'Phải dừng hoàn toàn đường hầm trước đó trước khi tạo kết nối mới.',
       'device_clock_ahead':
           'Đồng hồ của thiết bị này có vẻ đang chạy nhanh. Hãy bật ngày và giờ tự động để duy trì trạng thái đăng nhập.',
+      'stealth_preference_unavailable':
+          'Hiện không thể dùng Stealth. FuzeVPN kết nối ở chế độ Tự động.',
+      'stealth_update_required':
+          'Stealth cần phiên bản FuzeVPN mới hơn. Hãy cập nhật ứng dụng từ Google Play.',
       'other':
           'Không thể hoàn tất thao tác. Hãy thử lại hoặc gửi mã chẩn đoán cho bộ phận hỗ trợ.',
     });
@@ -831,6 +862,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 không khả dụng',
       'invalid_ip_families': 'Cấu hình mạng bị từ chối',
       'openvpn_renewal_expired': 'Chứng chỉ OpenVPN đã hết hạn',
+      'network_offline': 'Không có kết nối Internet',
+      'network_captive_portal': 'Cần đăng nhập vào mạng',
+      'network_unvalidated': 'Mạng không có Internet',
+      'api_unreachable': 'FuzeVPN không phản hồi',
       'other': 'Dịch vụ không khả dụng',
     });
     return '$_temp0';
@@ -895,10 +930,21 @@ class AppLocalizationsVi extends AppLocalizations {
           'Cấu hình đường hầm chưa hoàn chỉnh hoặc không khớp với các địa chỉ được cấp quyền. Hãy thử lại từ ứng dụng.',
       'openvpn_renewal_expired':
           'Chứng chỉ OpenVPN đã hết hạn. Hãy bắt đầu kết nối mới trong ứng dụng để gia hạn chứng chỉ.',
+      'network_offline': 'Hãy kiểm tra Wi-Fi hoặc dữ liệu di động rồi thử lại.',
+      'network_captive_portal':
+          'Mạng này yêu cầu bạn đăng nhập trên trang web của mạng. Hãy đăng nhập rồi thử lại.',
+      'network_unvalidated':
+          'Mạng này dường như không cho phép truy cập Internet. Hãy thử mạng khác.',
+      'api_unreachable':
+          'FuzeVPN không phản hồi từ mạng này. Hãy thử lại sau hoặc dùng mạng khác.',
       'other': 'Đã xảy ra lỗi máy chủ. Hãy thử lại sau.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN không phản hồi từ mạng này. Hãy chọn giao thức Tự động hoặc Stealth để vẫn kết nối được.';
 
   @override
   String get notice_retryLater => 'Hãy thử lại sau ít phút.';
@@ -1047,6 +1093,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'openvpn_recovery_failed': 'Khôi phục OpenVPN thất bại',
       'openvpn_renewal_required': 'Cần gia hạn chứng chỉ OpenVPN',
       'openvpn_renewal_rate_limited': 'Quá nhiều lần thử',
+      'stealth_entries_unavailable': 'Stealth chưa sẵn sàng',
+      'stealth_engine_unavailable': 'Stealth không khả dụng',
+      'stealth_handshake_timeout': 'Stealth không phản hồi',
+      'cached_profile_unavailable': 'Không có kết nối đã lưu',
       'other': 'Lỗi VPN gốc chưa được phân loại',
     });
     return '$_temp0';
@@ -1252,6 +1302,14 @@ class AppLocalizationsVi extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore không thể tạo hoặc ký CSR OpenVPN P-256.',
       'openvpn_renewal_rate_limited': 'Vui lòng đợi trước khi thử lại.',
+      'stealth_entries_unavailable':
+          'Thiết bị này không có thông tin Stealth hợp lệ. Hãy kết nối một lần khi FuzeVPN truy cập được, hoặc chọn Tự động.',
+      'stealth_engine_unavailable':
+          'Stealth không thể khởi động trên thiết bị này. Hãy chọn Tự động hoặc WireGuard.',
+      'stealth_handshake_timeout':
+          'Đường hầm không phản hồi qua Stealth. Hãy thử lại sau hoặc chọn vị trí khác.',
+      'cached_profile_unavailable':
+          'Không thể truy cập FuzeVPN và không có kết nối đã lưu nào khớp với vị trí này. Hãy thử lại sau.',
       'other':
           'Một nhánh gốc chưa được ghi nhận đã thất bại. Hãy gửi mã chẩn đoán bên dưới cho bộ phận hỗ trợ.',
     });
@@ -2065,6 +2123,14 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Dịch vụ tạm thời không khả dụng. Vui lòng thử lại sau ít phút.';
+
+  @override
+  String get guest_networkOffline =>
+      'Không có kết nối Internet. Hãy kiểm tra Wi-Fi hoặc dữ liệu di động rồi thử lại.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN không phản hồi từ mạng này. Hãy thử lại sau hoặc dùng mạng khác.';
 
   @override
   String get guest_restoreError =>

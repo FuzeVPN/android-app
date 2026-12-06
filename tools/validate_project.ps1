@@ -120,8 +120,9 @@ try {
     $nodeVersion = (& $NodeExecutable --version | Out-String)
     if ($LASTEXITCODE -ne 0 -or $nodeVersion -notmatch '^v\d+\.') { throw 'Node.js is required for the generated Turnstile document regressions.' }
     $nodeVersion | Set-Content -LiteralPath (Join-Path $OutputDirectory 'node-version.txt') -Encoding utf8
-    # python-tests runs tools/tests/test_wireguard_ipv6_length.py, which builds the pinned wireguard-go:
-    # same lookup (FUZEVPN_GO, else go on PATH), minimum from libwg-go/go.mod, then pinned for that test.
+    # python-tests runs tools/tests/test_wireguard_ipv6_length.py and test_stealth_engine_go.py, which build the
+    # pinned wireguard-go and the stealth engine: same lookup (FUZEVPN_GO, else go on PATH), minimum from
+    # libwg-go/go.mod, then pinned for those tests.
     if ($GoExecutable) { $env:FUZEVPN_GO = $GoExecutable }
     $goToolchain = (& $PythonExecutable $supportScript go-toolchain --output (Join-Path $OutputDirectory 'go-version.txt') 2>&1 | Out-String)
     if ($LASTEXITCODE -ne 0) { throw "Go is required for the offline wireguard-go test: $($goToolchain.Trim())" }

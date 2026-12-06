@@ -2,6 +2,68 @@ part of '../app_controller_test.dart';
 
 void googleControllerTests() {
   _googleCorrections20261029();
+  group('Google sign-in and the phone network (stealth contract §3.3)', () {
+    Future<(VpnAppController, _StealthTunnel)> signedOut(
+      Object reachability,
+      Object challengeFailure,
+    ) async {
+      final tunnel = _StealthTunnel()..reachability = reachability;
+      final api = _GoogleControllerApi()..challengeFailure = challengeFailure;
+      final gateway = _GoogleControllerGateway();
+      final controller = VpnAppController(
+        api: api,
+        sessionStore: _FakeSessionStore(),
+        preferences: _FakePreferences(),
+        tunnel: tunnel,
+        googleGateway: gateway,
+        googlePendingStore: gateway,
+      );
+      await controller.initialize();
+      return (controller, tunnel);
+    }
+
+    test('an API that cannot be reached says what the network shows, not '
+        'that Google is unavailable', () async {
+      for (final (NetworkReachability reachability, String key)
+          in <(NetworkReachability, String)>[
+            (NetworkReachability.offline, 'network.offline'),
+            (NetworkReachability.captive, 'network.captivePortal'),
+            (NetworkReachability.unvalidated, 'network.unvalidated'),
+            (NetworkReachability.online, 'network.apiUnreachable'),
+            (NetworkReachability.unknown, 'google.unavailable'),
+          ]) {
+        final (controller, tunnel) = await signedOut(
+          reachability,
+          const ApiNetworkException(stage: 'connect'),
+        );
+        await controller.googleAuth.begin(GoogleAuthPurpose.authenticate);
+        await pumpEventQueue();
+        expect(tunnel.probes, 1, reason: '$reachability');
+        expect(
+          controller.googleAuth.state.messageKey,
+          key,
+          reason: '$reachability',
+        );
+        controller.dispose();
+        await tunnel.close();
+      }
+    });
+
+    test('a refusal from the API is never probed', () async {
+      final (controller, tunnel) = await signedOut(
+        NetworkReachability.offline,
+        const ApiException(statusCode: 503, errorCode: 'google_unavailable'),
+      );
+      addTearDown(() async {
+        controller.dispose();
+        await tunnel.close();
+      });
+      await controller.googleAuth.begin(GoogleAuthPurpose.authenticate);
+      await pumpEventQueue();
+      expect(tunnel.probes, 0);
+      expect(controller.googleAuth.state.messageKey, 'google.unavailable');
+    });
+  });
   group('Google account admission preserves Fuze identity and VPN ownership', () {
     for (final protocol in VpnProtocol.values) {
       test(
@@ -1060,6 +1122,7 @@ class _GoogleControllerApi extends _FakeApi implements GoogleAuthApiRepository {
   int registrationCalls = 0;
   int cancelCalls = 0;
   Object? cancelFailure;
+  Object? challengeFailure;
   final cancelledTickets = <String>[];
 
   @override
@@ -1090,6 +1153,7 @@ class _GoogleControllerApi extends _FakeApi implements GoogleAuthApiRepository {
   }) async {
     this.purpose = purpose;
     challengeTokens.add(token);
+    if (challengeFailure != null) throw challengeFailure!;
     return GoogleAuthChallenge(
       challengeId: 'google-challenge-fixture',
       nonce: 'google-nonce-fixture',

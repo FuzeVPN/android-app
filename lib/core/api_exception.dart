@@ -1,6 +1,8 @@
 import 'dart:convert';
 import 'dart:io' show HttpDate;
 
+import 'stealth.dart' show NetworkReachability;
+
 /// Failures returned by the public FuzeVPN API or raised before a response
 /// can be parsed.  None of these types retain an HTTP body, URL query, token,
 /// VPN profile, or transport exception: those values can contain credentials.
@@ -143,43 +145,83 @@ abstract final class ApiErrorMessages {
     'rate_limited',
   };
 
-  static ApiErrorMessage fromFailure(ApiFailure failure) {
+  /// [reachability] is what native code saw of the physical networks after
+  /// a [networkFailure]: offline, a captive portal, a network without
+  /// Internet, or a network on which the API does not answer. It only
+  /// changes the localized text and suffixes the diagnostic reference; the
+  /// machine code stays the failure's. [suggestStealth] adds the advice to
+  /// choose Automatic or Stealth to an unreachable API.
+  static ApiErrorMessage fromFailure(
+    ApiFailure failure, {
+    NetworkReachability? reachability,
+    bool suggestStealth = false,
+  }) {
     final int? retryAfter = failure.retryAfterSeconds;
     final bool retryMessage = _retryCodes.contains(failure.code);
-    final String localizationCode = switch (failure.code) {
-      'node_unavailable' => 'target_unavailable',
-      'openvpn_state_signer_unavailable' ||
-      'openvpn_signer_invalid_response' => 'openvpn_signer_unavailable',
-      'invalid_or_expired_token' || 'invalid_reset' => 'invalid_token',
-      'network_timeout' => 'network_unavailable',
-      _ => failure.code,
-    };
+    final String? networkCode = networkFailure(failure)
+        ? switch (reachability) {
+            NetworkReachability.offline => 'network_offline',
+            NetworkReachability.captive => 'network_captive_portal',
+            NetworkReachability.unvalidated => 'network_unvalidated',
+            NetworkReachability.online => 'api_unreachable',
+            NetworkReachability.unknown || null => null,
+          }
+        : null;
+    final String localizationCode =
+        networkCode ??
+        switch (failure.code) {
+          'node_unavailable' => 'target_unavailable',
+          'openvpn_state_signer_unavailable' ||
+          'openvpn_signer_invalid_response' => 'openvpn_signer_unavailable',
+          'invalid_or_expired_token' || 'invalid_reset' => 'invalid_token',
+          'network_timeout' => 'network_unavailable',
+          _ => failure.code,
+        };
     final String origin = failure.statusCode == null
         ? 'NETWORK'
         : 'HTTP-${failure.statusCode}';
-    // The failing layer is appended to the diagnostic code only.
+    // The failing layer is appended to the diagnostic code only, and so is
+    // the state of the physical networks.
     final String layer = switch (failure) {
       ApiNetworkException(stage: final String stage, :final family) =>
         '/$stage${family == null ? '' : '/$family'}',
       _ => '',
     };
+    final String network = networkCode == null
+        ? ''
+        : '/${reachability!.wireValue}';
     return ApiErrorMessage(
       titleKey: 'notice.api.title',
-      messageKey: retryMessage
+      messageKey: networkCode == null && retryMessage
           ? retryAfter == null
                 ? 'notice.retryLater'
                 : 'notice.retryAfter'
+          : networkCode == 'api_unreachable' && suggestStealth
+          ? 'notice.apiUnreachable.stealth'
           : 'notice.api.message',
       arguments: <String, Object?>{
         'code': localizationCode,
         if (retryAfter != null) 'seconds': retryAfter,
       },
       retryAfterSeconds: retryAfter,
-      diagnosticCode: 'API-$origin · ${failure.code}$layer',
+      diagnosticCode: 'API-$origin · ${failure.code}$layer$network',
       machineCode: failure.code,
       httpStatus: failure.statusCode,
     );
   }
+
+  /// A failure that may come from the phone's network rather than from the
+  /// API: no trusted answer, a redirection or 511 (a captive portal), or a
+  /// response outside the contract without a success status.
+  static bool networkFailure(ApiFailure failure) => switch (failure) {
+    ApiNetworkException() => true,
+    ApiException(:final int statusCode) =>
+      (statusCode >= 300 && statusCode < 400) || statusCode == 511,
+    ApiProtocolException(:final int? statusCode) =>
+      failure.code == 'invalid_api_response' &&
+          (statusCode == null || statusCode < 200 || statusCode >= 300),
+    _ => false,
+  };
 }
 
 bool _isStableCode(String value) =>

@@ -55,6 +55,13 @@ class MaintainedReleaseTest(unittest.TestCase):
         (self.root/'lib/widgets').mkdir(parents=True)
         (self.root/'lib/widgets/third_party_notices.dart').write_text(
             "const String sourceCodeRepository = 'https://example.invalid/repository';\n", encoding='utf-8')
+        # The WireGuard AAR assembled from the official AAR by the reviewed recipe.
+        self.write_wireguard_metadata({'upstreamAarSha256': '2b'*32})
+
+    def write_wireguard_metadata(self, metadata):
+        path = self.root/self.module.WIREGUARD_AAR_METADATA
+        path.parent.mkdir(parents=True, exist_ok=True)
+        path.write_text(json.dumps(metadata), encoding='utf-8')
 
     def canonical_fixture(self):
         (self.root/'tools').mkdir()
@@ -103,7 +110,7 @@ class MaintainedReleaseTest(unittest.TestCase):
         (directory/'dependency-integrity').mkdir()
         (directory/'dependency-integrity/results.json').write_text(json.dumps([{'passed': True}]*4), encoding='utf-8')
         # Cases executed by each host suite on 30/10/2026 (validation_support minimums).
-        for name, count in [('turnstile-bridge', 44), ('command-epochs', 28), ('bridge-host', 352)]:
+        for name, count in [('turnstile-bridge', 44), ('command-epochs', 28), ('bridge-host', 374)]:
             folder = directory/name
             folder.mkdir()
             (folder/'compile.log').write_text('synthetic compilation success', encoding='utf-8')
@@ -424,6 +431,47 @@ class MaintainedReleaseTest(unittest.TestCase):
                 self.module.run('fixture', ['synthetic-only'])
             self.assertEqual(1, command.call_count)
 
+    def test_release_builds_refuse_a_provisional_wireguard_aar_before_any_action(self):
+        # D3: an AAR rebuilt over the previously approved one (official Maven AAR absent offline) is not
+        # reproducible by tools/build_wireguard_patched_aar.ps1 and must not reach a release.
+        shutil.rmtree(self.module.REPORT)
+        shutil.rmtree(self.module.DELIVERY)
+        refusals = {
+            'provisional': ({'upstreamAarSha256': '2b'*32, 'provisionalBaseAarSha256': 'bf'*32, 'provisionalBase': 'previous AAR'},
+                            'The WireGuard AAR is provisional (provisionalBase, provisionalBaseAarSha256)'),
+            'provisional base only': ({'provisionalBaseAarSha256': 'bf'*32}, 'The WireGuard AAR is provisional (provisionalBaseAarSha256)'),
+            'not an object': ([], 'WireGuard AAR metadata is not a JSON object'),
+            'missing': (None, 'WireGuard AAR metadata is missing or unreadable'),
+        }
+        for case, (metadata, message) in refusals.items():
+            if metadata is None:
+                (self.root/self.module.WIREGUARD_AAR_METADATA).unlink()
+            else:
+                self.write_wireguard_metadata(metadata)
+            for stage in ('build', 'apk_build'):
+                with self.subTest(case=case, stage=stage), mock.patch.object(self.module, 'source_guard'), \
+                        mock.patch.object(subprocess, 'run', side_effect=AssertionError('external action')):
+                    with self.assertRaises(RuntimeError) as refused:
+                        getattr(self.module, stage)()
+                    self.assertIn(message, str(refused.exception))
+                    self.assertFalse(self.module.REPORT.exists())
+                    self.assertFalse(self.module.DELIVERY.exists())
+        # The repository's own AAR is refused while its metadata say it is provisional, and accepted once it
+        # is assembled from the official AAR (6/12/2026): the guard alone decides, before any other step.
+        repository = json.loads((TOOLS.parent/self.module.WIREGUARD_AAR_METADATA).read_text(encoding='utf-8'))
+        self.write_wireguard_metadata(repository)
+        provisional = any(key.startswith('provisional') for key in repository)
+        if provisional:
+            with mock.patch.object(self.module, 'source_guard'), mock.patch.object(self.module, 'git', return_value='c'*40), \
+                    mock.patch.object(self.module, 'run'):
+                with self.assertRaisesRegex(RuntimeError, 'The WireGuard AAR is provisional'):
+                    self.module.prepare_build('synthetic', mode='aab')
+            self.assertFalse(self.module.REPORT.exists())
+        else:
+            self.module.wireguard_aar_guard()
+            self.assertEqual('2b9c16db026496123e4db695d26d03d1958a201096c7c4c89b21077dc70f3119',
+                             repository['upstreamAarSha256'])
+
     def test_build_refuses_existing_report_before_any_external_action(self):
         with mock.patch.object(self.module, 'source_guard'), mock.patch.object(subprocess, 'run', side_effect=AssertionError('external action')):
             with self.assertRaises(RuntimeError):
@@ -453,7 +501,7 @@ class MaintainedReleaseTest(unittest.TestCase):
         self.assertEqual(44, data['checks']['turnstile-bridge']['junit']['passed'])
         self.assertEqual(20, data['checks']['turnstile-bridge']['javascript']['passed'])
         self.assertEqual(28, data['checks']['command-epochs']['junit']['passed'])
-        self.assertEqual(352, data['checks']['bridge-host']['junit']['passed'])
+        self.assertEqual(374, data['checks']['bridge-host']['junit']['passed'])
         self.assertEqual(17, data['checks']['wireguard-gate']['passed'])
         self.assertTrue({'turnstile-bridge/result.json',
                          'turnstile-bridge/junit.log', 'turnstile-bridge/javascript.log',
@@ -747,7 +795,7 @@ class GitHubApkReleaseTest(unittest.TestCase):
     def test_apk_build_runs_one_release_build_per_abi_from_the_pinned_source(self):
         shutil.rmtree(self.module.REPORT)
         shutil.rmtree(self.module.DELIVERY)
-        (self.root/'android').mkdir()
+        (self.root/'android').mkdir(exist_ok=True)
         with (mock.patch.object(self.module, 'source_guard') as guard, mock.patch.object(self.module, 'git', return_value='c'*40),
               mock.patch.object(self.module, 'run', side_effect=self.fake_run)):
             self.module.apk_build()
@@ -767,7 +815,7 @@ class GitHubApkReleaseTest(unittest.TestCase):
     def test_apk_build_never_reuses_the_previous_abi_output(self):
         shutil.rmtree(self.module.REPORT)
         shutil.rmtree(self.module.DELIVERY)
-        (self.root/'android').mkdir()
+        (self.root/'android').mkdir(exist_ok=True)
         self.variant['no-output'] = 'armeabi-v7a'
         with (mock.patch.object(self.module, 'source_guard'), mock.patch.object(self.module, 'git', return_value='c'*40),
               mock.patch.object(self.module, 'run', side_effect=self.fake_run)):
@@ -886,7 +934,7 @@ class GitHubApkReleaseTest(unittest.TestCase):
     def test_apk_build_and_sign_refuse_unreviewed_native_libraries(self):
         shutil.rmtree(self.module.REPORT)
         shutil.rmtree(self.module.DELIVERY)
-        (self.root/'android').mkdir()
+        (self.root/'android').mkdir(exist_ok=True)
         self.variant = {'built-entries': {'lib/x86_64/libwg.so': b'wireguard-tools'}}
         with (mock.patch.object(self.module, 'source_guard'), mock.patch.object(self.module, 'git', return_value='c'*40),
               mock.patch.object(self.module, 'run', side_effect=self.fake_run)):

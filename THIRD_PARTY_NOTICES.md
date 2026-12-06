@@ -5,8 +5,9 @@ Audit de qualification du 14 octobre 2026 : [Q030](docs/VALIDATION.md#q030), [Q0
 
 Inventaire de sources **0.2.10+74016**, audité le **14 octobre 2026** à
 partir des fichiers conservés et des sources primaires indiquées, puis mis à
-jour le **29 octobre 2026** pour l’état épinglé actuel du moteur WireGuard
-(AAR, wireguard-go, Go) relu dans le dépôt.
+jour le **29 octobre 2026** pour l’état épinglé du moteur WireGuard (AAR,
+wireguard-go, Go) relu dans le dépôt, puis le **5 décembre 2026** pour le moteur
+du mode furtif (Xray-core et les modules Go qu’il lie à `libwg-go.so`).
 [LICENSING.md](LICENSING.md) distingue le code propre MPL-2.0, ses exceptions,
 les composants tiers et les marques. Les versions actuelles sont celles de ce
 document et du SBOM release régénéré par `tools/generate_release_sbom.py`
@@ -31,6 +32,7 @@ relevé des composants d’un APK donné.
 | qr | 4.0.1 | BSD-3-Clause | QR code des liens publics (TV sans navigateur) |
 | WireGuard Android Tunnel local | 1.0.20260102-fuzevpn-fgs | Apache-2.0 pour le tunnel Java ; notices natives distinctes | Service VPN partagé et démarrage protégé |
 | wireguard-go | v0.0.0-20261024220952-b3bc704ef0ee (commit `b3bc704ef0ee21a36298601a9e1e5ff90377ac52`) | MIT | Moteur Go, via le pont natif modifié |
+| Xray-core | v1.260327.1-0.20261109052709-676eaf66f8f0 (commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, 26.11.9) | MPL-2.0 ; un fichier modifié, publié avec son correctif | Mode furtif (VLESS + REALITY), lié à `libwg-go.so` ; voir « Moteur furtif » ci-dessous |
 | wireguard-tools | e2ecaaa739144997ccff89d6ad6ec81698ea6ced | GPL-2.0-only ; nombreux fichiers GPL-2.0-only OR MIT, netlink LGPL-2.1-or-later | Outils `libwg.so` / `libwg-quick.so` conservés dans l’AAR, exclus de l’APK et de l’AAB (`packaging.jniLibs.excludes`) : non livrés |
 | OpenVPN 3 Core | 28469efe3ae770268b2b5c6aa607ed1489e101f0, avec le rétroportage amont de CVE-2026-106017 (`patches/openvpn3`) | MPL-2.0, option retenue | Moteur JNI et XKey amont |
 | OpenSSL | 3.5.9 | Apache-2.0 | TLS et cryptographie OpenVPN |
@@ -103,6 +105,56 @@ tests AndroidX et Coroutines Test déclarent Apache-2.0 ; JUnit 4.13.2 déclare
 EPL-1.0. Le POM JSON-java 20240303 indique « Public Domain » : la conclusion
 SPDX reste `NOASSERTION`, avec cette déclaration et son URL dans le SBOM.
 
+## Moteur furtif : Xray-core et modules Go liés à `libwg-go.so`
+
+Les informations de build Go de chacun des quatre `libwg-go.so` de l’AAR
+enregistrent ces modules, en plus de wireguard-go. Les versions sont celles de
+`tunnel/tools/libwg-go/go.sum` ; chaque archive complète, ses textes de
+licence et leurs empreintes sont dans `android/source-distribution/` et son
+manifeste.
+
+| Module | Version | Licence déclarée / retenue |
+| --- | --- | --- |
+| `github.com/xtls/xray-core` | v1.260327.1-0.20261109052709-676eaf66f8f0 | MPL-2.0 |
+| `github.com/xtls/reality` | v0.0.0-20261108101329-4bb46b2afd8b | MPL-2.0 ; code dérivé de Go sous BSD-3-Clause (`LICENSE-Go`) |
+| `layeh.com/gopher-luar` | v1.0.11 | MPL-2.0 |
+| `github.com/juju/ratelimit` | v1.0.2 | LGPL-3.0, avec l’exception de liaison statique ou dynamique de Canonical |
+| `github.com/refraction-networking/utls` | v1.8.3-0.20261108164504-a13c59ffe98b | BSD-3-Clause (et `dicttls/LICENSE`, BSD-3-Clause) |
+| `github.com/apernet/quic-go` / `github.com/quic-go/qpack` | v0.61.1-0.20260806010916-184d081eef3e / v0.6.0 | MIT / MIT |
+| `google.golang.org/grpc` | v1.85.0 | Apache-2.0, avec `NOTICE.txt` |
+| `google.golang.org/protobuf` | v1.36.12 | BSD-3-Clause |
+| `github.com/klauspost/compress` | v1.20.1 | BSD-3-Clause ; Apache-2.0 et MIT pour certains paquets (texte unique `LICENSE`) |
+| `github.com/klauspost/cpuid/v2` | v2.4.2 | MIT |
+| `github.com/miekg/dns` | v1.1.73 | BSD-3-Clause |
+| `github.com/google/uuid` / `github.com/gorilla/websocket` | v1.6.0 / v1.5.3 | BSD-3-Clause / BSD-2-Clause |
+| `github.com/pires/go-proxyproto` | v0.16.0 | Apache-2.0 |
+| `github.com/yuin/gopher-lua` / `github.com/molecule-man/go-brrr` / `lukechampine.com/blake3` | v1.1.2 / v1.2.0 / v1.4.1 | MIT |
+| `go4.org/netipx` | v0.0.0-20231129151722-fdeea329fbba | BSD-3-Clause |
+| `golang.org/x/crypto` / `net` / `sys` / `text` / `sync` | v0.58.0 / v0.62.0 / v0.49.0 / v0.43.0 / v0.24.0 | BSD-3-Clause |
+| `golang.org/x/exp` / `golang.org/x/crypto/x509roots/fallback` | v0.0.0-20240506185415-9bf2ced13842 / v0.0.0-20261020153306-9f2b28d4331a | BSD-3-Clause |
+
+Le build natif compile `app/proxyman/inbound/worker.go` d’Xray-core avec le
+correctif revu `xray-udp-queue.patch` (files UDP plus grandes ; deux
+substitutions, décrites par `xray-udp-queue.json`). Ce fichier modifié reste
+sous MPL-2.0 ; il est publié tel qu’il est compilé dans
+`android/source-distribution/modified/`, à côté de l’archive inchangée du
+module, et le SBOM release l’attribue au module, au correctif et aux
+bibliothèques qui l’incorporent. Les autres fichiers MPL-2.0 (Xray-core,
+REALITY, gopher-luar) ne sont pas modifiés ; leurs archives complètes sont
+publiées dans la même distribution de sources.
+
+`github.com/juju/ratelimit` est sous LGPL-3.0 ; l’exception de Canonical
+dispense, pour une œuvre combinée qui le lie statiquement, de fournir la
+« Minimal Corresponding Source » et les informations d’installation (sections
+4d et 4e), les autres conditions restant applicables : notice de son usage et
+de sa licence, textes de la LGPL-3.0 et de la GPL-3.0 joints. L’écran
+« Licences des composants » les affiche ; le texte de la GPL-3.0 y est le texte
+officiel de la FSF, SHA-256
+`8ceb4b9ee5adedde47b31e975c1d90c73ad27b6b165a1dcd80c7c545eb65b903`, copié sans
+modification de la distribution MinGit du SDK Flutter 3.47.8
+(`mingw64/share/doc/mpfr/COPYING`). Les sources complètes du module sont dans
+la distribution de sources.
+
 ## Ressources visuelles et noms de pays
 
 | Ressource | Version locale | Licence et fichier conservé |
@@ -167,24 +219,26 @@ le logo Google restent distincts. Voir [LICENSING.md](LICENSING.md).
 
 L’AAR local WireGuard part du commit Android
 `09b75c2bd37f749e2a8c85876394854113c74be7`. Il applique, dans l’ordre du fichier
-`android/third_party/wireguard-android/patches/fuzevpn/series`, trois patches :
-service au premier plan (0001), démarrage protégé (0002), puis runtime Go 1.26.9
-avec l’adaptation CLOCK_BOOTTIME revue et wireguard-go `b3bc704ef0ee`, qui
+`android/third_party/wireguard-android/patches/fuzevpn/series`, quatre patches :
+service au premier plan (0001), démarrage protégé (0002), recette du runtime
+Go avec l’adaptation CLOCK_BOOTTIME revue et wireguard-go `b3bc704ef0ee`, qui
 ajoute au correctif amont de concurrence du handshake celui de la longueur IPv6
-(0003). **libwg-go est reconstruit**
-avec le nouveau contrat JNI ; les autres bibliothèques restent celles de l’AAR
-officiel vérifié. Les sources, patches et `.metadata.json` associés doivent rester avec
+(0003), puis le moteur du mode furtif, Xray-core, avec sa glue JNI (0004).
+L’AAR approuvé a été compilé avec Go 1.27.4 et l’adaptation revue pour cette
+version. **libwg-go est reconstruit** avec le nouveau contrat JNI et Xray-core ;
+les autres bibliothèques restent celles de l’AAR officiel vérifié. Les sources, patches et `.metadata.json` associés doivent rester avec
 l’artefact. Le sous-module `wireguard-tools` possède ses propres notices ; la
 licence Apache du tunnel Java ne décrit pas à elle seule tous les fichiers natifs.
 
 L'AAR approuvé a pour SHA-256
-`bf563b779e670647e7d47751e7f4ff5d90299272640af7814c52f74bfe8c4b73`
+`113906da8673ba573e012f408bc085e29036685099b0f59209908b419db242ca`
 (`WireGuardAarPolicy.APPROVED_SHA256` et `tunnel-1.0.20260102-fuzevpn-fgs.metadata.json`).
 Les quatre versions de `libwg-go.so` fixent leur socket UAPI local à
-`/data/data/com.fuzevpn/cache/wireguard`. Cette adaptation de l'identifiant
-installé conserve les sources Go, les patches et le contrat JNI. Les autres
-bibliothèques natives et `classes.jar` sont identiques à ceux de l'AAR local
-précédemment approuvé.
+`/data/data/com.fuzevpn/cache/wireguard`. Les autres bibliothèques natives
+sont identiques à celles de l'AAR local précédemment approuvé ; seules les
+classes `GoBackend` changent dans `classes.jar`. Cet AAR est assemblé à partir
+de l'AAR officiel par `tools/build_wireguard_patched_aar.ps1`
+([docs/NATIVE_DEPENDENCIES.md](docs/NATIVE_DEPENDENCIES.md)).
 
 OpenVPN utilise l’option MPL-2.0 et le fournisseur XKey amont pour déléguer
 ECDSA à Android Keystore. Les sources importées, archives et métadonnées sont
@@ -202,7 +256,7 @@ de sources sont décrits dans
 ## Développement et portée du SBOM
 
 Les outils épinglés comprennent Android Gradle Plugin 9.3.0, Gradle 9.8.2,
-Java 17, Android Platform 36, NDK 28.2.13676358, CMake 3.22.1 et Go 1.26.9.
+Java 17, Android Platform 36, NDK 28.2.13676358, CMake 3.22.1 et Go 1.27.4.
 `termux-elf-cleaner`, au commit
 `7efc05090675ec6161b7def862728086a26c3b1f`, est un outil du build WireGuard
 sous GPL-3.0-or-later ; il n’est pas une bibliothèque du runtime Android.
@@ -221,31 +275,36 @@ est un support Windows, sans inclusion Android affirmée ici.
 Le contrôle du **7 octobre 2026** a ouvert les archives conservées, lu leurs
 textes et comparé leurs empreintes au manifeste
 `android/source-distribution/completeness.manifest.json`. Il a été refait le
-**29 octobre 2026** pour les archives actuelles `go1.26.9.src.tar.gz` et
-wireguard-go `b3bc704ef0ee` : mêmes textes BSD-3-Clause et MIT (empreintes
-ci-dessous). Ce contrôle n’a modifié aucune archive.
+**29 octobre 2026** pour wireguard-go `b3bc704ef0ee`, puis le **5 décembre
+2026** pour l’archive actuelle `go1.27.4.src.tar.gz` (mêmes 21 fichiers
+`LICENSE` aux mêmes chemins) et les modules liés par Xray-core, dont le
+manifeste liste chaque fichier `LICENSE`, `COPYING`, `COPYRIGHT` et `NOTICE`
+avec son empreinte. Ce contrôle n’a modifié aucune archive.
 
 | Source redistribuée | Licence principale et texte effectivement présent |
 | --- | --- |
-| Go 1.26.9, runtime et bibliothèque standard | BSD-3-Clause : `go/LICENSE` dans `go1.26.9.src.tar.gz` ; 20 autres fichiers de licence (composants vendored et données de test) conservés dans l’archive |
-| `golang.org/x/crypto` v0.38.0 | BSD-3-Clause : `golang.org/x/crypto@v0.38.0/LICENSE` dans son ZIP |
-| `golang.org/x/net` v0.40.0 | BSD-3-Clause : `golang.org/x/net@v0.40.0/LICENSE` dans son ZIP |
-| `golang.org/x/sys` v0.33.0 | BSD-3-Clause : `golang.org/x/sys@v0.33.0/LICENSE` dans son ZIP |
+| Go 1.27.4, runtime et bibliothèque standard | BSD-3-Clause : `go/LICENSE` dans `go1.27.4.src.tar.gz` ; 20 autres fichiers de licence (composants vendored et données de test) conservés dans l’archive |
+| `golang.org/x/crypto` v0.58.0, `net` v0.62.0, `sys` v0.49.0, `text` v0.43.0, `sync` v0.24.0 | BSD-3-Clause : `LICENSE` à la racine de chaque ZIP |
 | `golang.org/x/time` v0.7.0 | BSD-3-Clause : `golang.org/x/time@v0.7.0/LICENSE` dans son ZIP |
+| Xray-core, REALITY, gopher-luar | MPL-2.0 : `LICENSE` de chaque ZIP ; REALITY ajoute `LICENSE-Go` (BSD-3-Clause) ; Xray-core contient aussi `transport/internet/masque/connectip/LICENSE` (MIT), paquet non lié à `libwg-go.so` |
+| `github.com/juju/ratelimit` v1.0.2 | LGPL-3.0 et son exception : `github.com/juju/ratelimit@v1.0.2/LICENSE` dans son ZIP |
+| Autres modules liés par Xray-core | Licences du tableau « Moteur furtif » : `LICENSE`, `LICENSE.md`, `LICENSE.txt`, `COPYRIGHT` (miekg/dns) et `NOTICE.txt` (gRPC) dans chaque ZIP, listés avec leurs empreintes par le manifeste |
 | WireGuard Go v0.0.0-20261024220952-b3bc704ef0ee | MIT : `golang.zx2c4.com/wireguard@v0.0.0-20261024220952-b3bc704ef0ee/LICENSE` dans son ZIP |
 | Wintun v0.0.0-20230126152724-0fa3db229ce2 | MIT : `golang.zx2c4.com/wintun@v0.0.0-20230126152724-0fa3db229ce2/LICENSE` dans son ZIP ; source Windows, inclusion Android non affirmée |
 | `github.com/google/btree` v1.1.2 | Apache-2.0 : `github.com/google/btree@v1.1.2/LICENSE` dans son ZIP |
-| gVisor v0.0.0-20250503011706-39ed1f5ac29c | Apache-2.0 : `gvisor.dev/gvisor@v0.0.0-20250503011706-39ed1f5ac29c/LICENSE` dans son ZIP |
+| gVisor | Apache-2.0 : `LICENSE` de son ZIP, à la version que retient le module WireGuard (manifeste) |
 | `wireguard-tools` | GPL-2.0 : `android/third_party/wireguard-android/tunnel/tools/wireguard-tools/COPYING` ; alternatives MIT et netlink LGPL-2.1-or-later conservées dans les en-têtes |
 | `termux-elf-cleaner` | GPL-3.0 : `android/third_party/wireguard-android/tunnel/tools/elf-cleaner/COPYING` ; option or-later conservée dans `elf-cleaner.cpp` |
 
-Go et crypto/net/sys/time partagent le texte BSD-3-Clause SHA-256
+Go et crypto/net/sys/text/sync/time partagent le texte BSD-3-Clause SHA-256
 `911f8f5782931320f5b8d1160a76365b83aea6447ee6c04fa6d5591467db9dad`.
 WireGuard Go et Wintun ont le texte MIT SHA-256
 `91276db973f25602d1aa43491f59cbc84cb88e6f151e1d0cc82a755563ce0195`.
 Les chemins, origines et autres empreintes figurent dans le SBOM et le
 manifeste conservé. btree, time, Wintun et gVisor accompagnent les sources
 complètes de WireGuard ; leur présence ne constitue pas une inclusion Android.
+Le manifeste marque `android_runtime_dependency` les 27 modules que les
+informations de build de `libwg-go.so` enregistrent.
 
 **Complément extérieur au bundle natif** : `wireguard-tools/src/netlink.h`
 déclare `LGPL-2.1+`, mais le dépôt amont importé ne fournit que le texte GPL-2.0.
@@ -307,6 +366,10 @@ SHA-256 relue dans l’AAR vérifié par `android/gradle/verification-metadata.x
 Ces notices doivent être régénérées à chaque changement de version d’un SDK
 Google ; la rétention de chaque composant après R8 n’est pas établie, elles
 sont affichées par prudence.
+
+Il affiche aussi, depuis `assets/licenses/`, les licences de Xray-core et des
+modules Go qu’il lie à `libwg-go.so` (tableau « Moteur furtif ») ; l’entrée
+Xray-core nomme le fichier modifié et l’emplacement de ses sources.
 
 Le même écran indique où obtenir le code source de l’application et de ses
 composants MPL-2.0 : https://github.com/FuzeVPN/android-app

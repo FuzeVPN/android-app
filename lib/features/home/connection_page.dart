@@ -80,6 +80,22 @@ class ConnectionPage extends StatelessWidget {
             ),
           ),
         ],
+        // Stealth needs a newer app: its Google Play page.
+        if (controller.notice?.titleKey == 'notice.controller.title' &&
+            controller.notice?.arguments['code'] ==
+                'stealth_update_required') ...<Widget>[
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: TextButton.icon(
+              key: const ValueKey('connection-error-update-app'),
+              onPressed: () =>
+                  openExternalLink(context, PublicLinks.playListing),
+              icon: const Icon(Icons.open_in_new),
+              label: Text(context.copy('action.update')),
+            ),
+          ),
+        ],
         if (controller.notice != null) const SizedBox(height: 12),
         if (controller.mayNeedEmailVerification) ...<Widget>[
           if (controller.profile?.hasSessionCapabilities == true &&

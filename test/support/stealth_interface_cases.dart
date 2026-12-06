@@ -1,0 +1,482 @@
+part of '../app_controller_test.dart';
+
+// Stealth contract §3.4: the protocol options of the home page, each with
+// what it is for, Stealth only while the mode can be offered, and the
+// protocol in effect in the banner and the subtitles.
+
+Future<void> _showProtocolOptions(
+  WidgetTester tester,
+  VpnAppController controller, {
+  Locale locale = const Locale('fr'),
+  double textScale = 1,
+  double width = 800,
+}) async {
+  tester.view.physicalSize = Size(width, 1400);
+  tester.view.devicePixelRatio = 1;
+  addTearDown(tester.view.reset);
+  await tester.pumpWidget(
+    MaterialApp(
+      theme: FuzeVpnTheme.light(),
+      locale: locale,
+      localizationsDelegates: AppLocalizationDelegates.all,
+      supportedLocales: AppLocalizations.supportedLocales,
+      home: MediaQuery.withClampedTextScaling(
+        minScaleFactor: textScale,
+        maxScaleFactor: textScale,
+        child: Scaffold(
+          body: ListenableBuilder(
+            listenable: controller,
+            builder: (context, _) => SingleChildScrollView(
+              padding: const EdgeInsets.all(16),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  TunnelHero(controller: controller, onBrowseLocations: () {}),
+                  const SizedBox(height: 16),
+                  ProtocolOptions(controller: controller),
+                  const SizedBox(height: 16),
+                  TunnelMetricsCard(controller: controller),
+                ],
+              ),
+            ),
+          ),
+        ),
+      ),
+    ),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(
+    find.byKey(const PageStorageKey<String>('connection-options')),
+  );
+  await tester.pumpAndSettle();
+}
+
+Finder _protocolOption(String value) =>
+    find.byKey(ValueKey<String>('protocol-option-$value'));
+
+ProtocolOptionTile _protocolTile(WidgetTester tester, String value) =>
+    tester.widget<ProtocolOptionTile>(_protocolOption(value));
+
+/// The options shown, in their order, as their storage values.
+List<String> _protocolOptionsShown(WidgetTester tester) => tester
+    .widgetList<ProtocolOptionTile>(find.byType(ProtocolOptionTile))
+    .map(
+      (tile) => (tile.key! as ValueKey<String>).value.substring(
+        'protocol-option-'.length,
+      ),
+    )
+    .toList();
+
+void stealthInterfaceTests() {
+  group('stealth: protocol options', () {
+    testWidgets('without the mode: Automatic, WireGuard and OpenVPN, each '
+        'with its description', (tester) async {
+      final h = await _signedInHarness();
+      addTearDown(h.close);
+      final semantics = tester.ensureSemantics();
+      await _showProtocolOptions(tester, h.controller);
+
+      expect(_protocolOptionsShown(tester), <String>[
+        'automatic',
+        'wireguard',
+        'openvpn',
+      ]);
+      // The option, and the subtitle of the connection details.
+      expect(find.text('Automatique'), findsNWidgets(2));
+      expect(find.text('Utilise WireGuard.'), findsOneWidget);
+      expect(
+        find.text('Rapide et sûr : le meilleur choix au quotidien.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Éprouvé et très compatible, plus lent que WireGuard.'),
+        findsOneWidget,
+      );
+      expect(find.text('Stealth'), findsNothing);
+      expect(find.textContaining('Stealth'), findsNothing);
+      expect(_protocolTile(tester, 'automatic').selected, isTrue);
+      expect(_protocolTile(tester, 'wireguard').selected, isFalse);
+      expect(find.text('Protocole · Automatique'), findsNWidgets(2));
+      expect(
+        tester.getSemantics(_protocolOption('automatic')),
+        isSemantics(
+          label: 'Automatique\nUtilise WireGuard.',
+          isButton: true,
+          hasSelectedState: true,
+          isSelected: true,
+          isInMutuallyExclusiveGroup: true,
+          hasEnabledState: true,
+          isEnabled: true,
+        ),
+      );
+      expect(
+        tester.getSemantics(_protocolOption('openvpn')),
+        isSemantics(
+          hasSelectedState: true,
+          isSelected: false,
+          isInMutuallyExclusiveGroup: true,
+        ),
+      );
+
+      await tester.tap(_protocolOption('wireguard'));
+      await tester.pumpAndSettle();
+      expect(h.controller.protocolPreference, ProtocolPreference.wireGuard);
+      expect(_protocolTile(tester, 'wireguard').selected, isTrue);
+      expect(find.text('Protocole · WireGuard'), findsNWidgets(2));
+
+      await tester.tap(_protocolOption('openvpn'));
+      await tester.pumpAndSettle();
+      expect(h.controller.protocolPreference, ProtocolPreference.openVpn);
+      expect(h.controller.selectedProtocol, VpnProtocol.openVpn);
+
+      await tester.tap(_protocolOption('automatic'));
+      await tester.pumpAndSettle();
+      expect(h.controller.protocolPreference, ProtocolPreference.automatic);
+      expect(h.controller.selectedProtocol, VpnProtocol.wireGuard);
+      semantics.dispose();
+    });
+
+    testWidgets('with the mode on offer: four options in order, Automatic '
+        'tries Stealth, and Stealth can be chosen', (tester) async {
+      final h = await tester.runAsync(_stealthHarness);
+      addTearDown(() => tester.runAsync(h!.close));
+      final controller = h!.controller;
+      expect(controller.stealthProposable, isTrue);
+      await _showProtocolOptions(tester, controller);
+
+      expect(_protocolOptionsShown(tester), <String>[
+        'automatic',
+        'wireguard',
+        'openvpn',
+        'stealth',
+      ]);
+      expect(
+        find.text(
+          'Utilise WireGuard et essaie Stealth si WireGuard est bloqué.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Utilise WireGuard.'), findsNothing);
+      expect(find.text('Stealth'), findsOneWidget);
+      expect(
+        find.text(
+          'Pour les réseaux et les pays qui bloquent les VPN : fait passer la '
+          'connexion pour du trafic Web ordinaire. Plus lent : à garder en '
+          'secours.',
+        ),
+        findsOneWidget,
+      );
+      expect(_protocolTile(tester, 'stealth').onSelected, isNotNull);
+
+      await tester.tap(_protocolOption('stealth'));
+      await tester.pumpAndSettle();
+      expect(controller.protocolPreference, ProtocolPreference.stealth);
+      await tester.runAsync(pumpEventQueue);
+      expect(h.preferences.selectedProtocol, 'stealth');
+      expect(_protocolTile(tester, 'stealth').selected, isTrue);
+      expect(find.text('Protocole · Stealth'), findsNWidgets(2));
+    });
+
+    testWidgets('Stealth saved but not offered is hidden, and Automatic is '
+        'shown selected', (tester) async {
+      final h = await tester.runAsync(
+        () => _stealthHarness(
+          preference: 'stealth',
+          prepare: (api, tunnel) =>
+              api.availabilityAnswer = const StealthAvailability.unavailable(),
+        ),
+      );
+      addTearDown(() => tester.runAsync(h!.close));
+      final controller = h!.controller;
+      await _showProtocolOptions(tester, controller);
+
+      expect(_protocolOptionsShown(tester), <String>[
+        'automatic',
+        'wireguard',
+        'openvpn',
+      ]);
+      expect(_protocolTile(tester, 'automatic').selected, isTrue);
+      expect(find.text('Utilise WireGuard.'), findsOneWidget);
+      expect(find.text('Protocole · Automatique'), findsNWidgets(2));
+      // The saved choice stays as it is.
+      expect(controller.protocolPreference, ProtocolPreference.stealth);
+      expect(h.preferences.selectedProtocol, 'stealth');
+    });
+
+    testWidgets('Stealth is unavailable at a location its entries do not '
+        'serve', (tester) async {
+      final h = await tester.runAsync(
+        () => _stealthHarness(
+          prepare: (api, tunnel) =>
+              api..locationsResult = const <Location>[_frankfurt, _frankfurt02],
+        ),
+      );
+      addTearDown(() => tester.runAsync(h!.close));
+      final controller = h!.controller;
+      await tester.runAsync(() => controller.selectLocation(_frankfurt02));
+      expect(controller.selectedLocation?.id, _frankfurt02.id);
+      await _showProtocolOptions(tester, controller);
+
+      expect(find.text('Stealth indisponible'), findsOneWidget);
+      expect(_protocolTile(tester, 'stealth').onSelected, isNull);
+      expect(_protocolTile(tester, 'automatic').onSelected, isNotNull);
+      expect(controller.isStealthLocation(_frankfurt), isTrue);
+      expect(controller.isStealthLocation(_frankfurt02), isFalse);
+    });
+
+    testWidgets('under Stealth, the locations list locks those it cannot '
+        'serve', (tester) async {
+      final h = await tester.runAsync(
+        () => _stealthHarness(
+          preference: 'stealth',
+          prepare: (api, tunnel) =>
+              api..locationsResult = const <Location>[_frankfurt, _frankfurt02],
+        ),
+      );
+      addTearDown(() => tester.runAsync(h!.close));
+      final controller = h!.controller;
+      expect(
+        controller.effectiveProtocolPreference,
+        ProtocolPreference.stealth,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: FuzeVpnTheme.light(),
+          locale: const Locale('fr'),
+          localizationsDelegates: AppLocalizationDelegates.all,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: Column(
+              children: [
+                for (final location in const <Location>[
+                  _frankfurt,
+                  _frankfurt02,
+                ])
+                  LocationRow(
+                    location: location,
+                    controller: controller,
+                    onSelected: () {},
+                  ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      InkWell row(String id) => tester.widget<InkWell>(
+        find.byKey(ValueKey<String>('select-location-$id')),
+      );
+      // The current one (already selected) and the other, which Stealth
+      // cannot serve.
+      expect(row(_frankfurt02.id).onTap, isNull);
+      expect(find.text('Aucun serveur compatible disponible.'), findsOneWidget);
+
+      // Automatic serves every WireGuard location.
+      await tester.runAsync(
+        () => controller.selectProtocolPreference(ProtocolPreference.automatic),
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: FuzeVpnTheme.light(),
+          locale: const Locale('fr'),
+          localizationsDelegates: AppLocalizationDelegates.all,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: LocationRow(
+              location: _frankfurt02,
+              controller: controller,
+              onSelected: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(row(_frankfurt02.id).onTap, isNotNull);
+      expect(find.text('Aucun serveur compatible disponible.'), findsNothing);
+    });
+
+    testWidgets('no option can be chosen while a connection starts', (
+      tester,
+    ) async {
+      final h = await _signedInHarness();
+      addTearDown(h.close);
+      final release = Completer<void>();
+      h.tunnel.hooks['connectWireGuard'] = () => release.future;
+      await _showProtocolOptions(tester, h.controller);
+      expect(_protocolTile(tester, 'openvpn').onSelected, isNotNull);
+
+      final connecting = h.controller.connect();
+      await tester.pump();
+      expect(h.controller.isConnecting, isTrue);
+      for (final value in <String>['automatic', 'wireguard', 'openvpn']) {
+        expect(_protocolTile(tester, value).onSelected, isNull, reason: value);
+      }
+      await tester.tap(_protocolOption('openvpn'), warnIfMissed: false);
+      await tester.pump();
+      expect(h.controller.protocolPreference, ProtocolPreference.automatic);
+
+      release.complete();
+      await connecting;
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('the banner and the subtitles name Stealth while the tunnel '
+        'goes through it', (tester) async {
+      final h = await _signedInHarness();
+      addTearDown(h.close);
+      h.controller.tunnelState = const VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: VpnProtocol.wireGuard,
+        transport: VpnTransport.stealth,
+      );
+      await _showProtocolOptions(tester, h.controller);
+      expect(find.text('Protocole · Stealth'), findsNWidgets(2));
+      expect(find.text('Stealth'), findsOneWidget);
+      // Automatic stays the choice: the tunnel only went through Stealth.
+      expect(_protocolTile(tester, 'automatic').selected, isTrue);
+
+      h.controller.tunnelState = const VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: VpnProtocol.wireGuard,
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await _showProtocolOptions(tester, h.controller);
+      expect(find.text('Protocole · WireGuard'), findsNWidgets(2));
+      expect(find.text('WireGuard'), findsNWidgets(2));
+    });
+
+    testWidgets(
+      'an engine too old for the mode offers the Google Play update',
+      (tester) async {
+        final h = await tester.runAsync(
+          () => _stealthHarness(
+            prepare: (api, tunnel) =>
+                api.availabilityAnswer = _stealthOffered(minimum: '26.12.0'),
+          ),
+        );
+        addTearDown(() => tester.runAsync(h!.close));
+        final controller = h!.controller;
+        expect(controller.stealthUpdateRequired, isTrue);
+        await _showProtocolOptions(tester, controller);
+
+        expect(_protocolOptionsShown(tester), isNot(contains('stealth')));
+        expect(find.byKey(const ValueKey('stealth-update')), findsOneWidget);
+        expect(find.text('Mettre à jour'), findsOneWidget);
+      },
+    );
+
+    testWidgets('the notice of an engine too old offers the update', (
+      tester,
+    ) async {
+      final h = await _signedInHarness();
+      addTearDown(h.close);
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Future<void> show() async {
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: FuzeVpnTheme.light(),
+            locale: const Locale('fr'),
+            localizationsDelegates: AppLocalizationDelegates.all,
+            supportedLocales: AppLocalizations.supportedLocales,
+            home: Scaffold(
+              body: ListenableBuilder(
+                listenable: h.controller,
+                builder: (context, _) => ConnectionPage(
+                  controller: h.controller,
+                  onBrowseLocations: () {},
+                ),
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+      }
+
+      h.controller.notice = const AppNotice(
+        titleKey: 'notice.controller.title',
+        messageKey: 'notice.controller.message',
+        arguments: <String, Object?>{'code': 'stealth_preference_unavailable'},
+      );
+      await show();
+      expect(
+        find.byKey(const ValueKey('connection-error-update-app')),
+        findsNothing,
+      );
+
+      h.controller.notice = const AppNotice(
+        titleKey: 'notice.controller.title',
+        messageKey: 'notice.controller.message',
+        arguments: <String, Object?>{'code': 'stealth_update_required'},
+      );
+      await tester.pumpWidget(const SizedBox.shrink());
+      await show();
+      expect(find.text('Mise à jour nécessaire pour Stealth'), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('connection-error-update-app')),
+        findsOneWidget,
+      );
+      expect(find.text('Mettre à jour'), findsOneWidget);
+    });
+
+    for (final textScale in <double>[1, 2]) {
+      testWidgets('Arabic, right to left, text x$textScale: the options fit '
+          'a narrow screen', (tester) async {
+        final h = await tester.runAsync(_stealthHarness);
+        addTearDown(() => tester.runAsync(h!.close));
+        await _showProtocolOptions(
+          tester,
+          h!.controller,
+          locale: const Locale('ar'),
+          textScale: textScale,
+          width: 320,
+        );
+        expect(tester.takeException(), isNull);
+        expect(_protocolOptionsShown(tester), <String>[
+          'automatic',
+          'wireguard',
+          'openvpn',
+          'stealth',
+        ]);
+        // The option, and the subtitle of the connection details.
+        expect(find.text('تلقائي'), findsNWidgets(2));
+        for (final value in <String>[
+          'automatic',
+          'wireguard',
+          'openvpn',
+          'stealth',
+        ]) {
+          final Rect tile = tester.getRect(_protocolOption(value));
+          expect(tile.left, greaterThanOrEqualTo(0), reason: value);
+          expect(tile.right, lessThanOrEqualTo(320), reason: value);
+          // The radio mark leads the row: on the right, before the text.
+          final Rect mark = tester.getRect(
+            find.descendant(
+              of: _protocolOption(value),
+              matching: find.byType(Icon),
+            ),
+          );
+          final Rect label = tester.getRect(
+            find
+                .descendant(
+                  of: _protocolOption(value),
+                  matching: find.byType(Text),
+                )
+                .first,
+          );
+          expect(mark.left, greaterThan(label.right - 1), reason: value);
+        }
+        // The descriptions wrap rather than overflow.
+        final Rect stealth = tester.getRect(
+          find.text(
+            'للشبكات والدول التي تحظر شبكات VPN: يجعل اتصالك يبدو كحركة ويب '
+            'عادية. أبطأ: احتفظ به كخيار احتياطي.',
+          ),
+        );
+        expect(stealth.height, greaterThan(20 * textScale));
+      });
+    }
+  });
+}

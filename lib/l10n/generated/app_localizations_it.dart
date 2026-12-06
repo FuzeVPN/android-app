@@ -291,6 +291,28 @@ class AppLocalizationsIt extends AppLocalizations {
   String get connection_protocol => 'Protocollo';
 
   @override
+  String get connection_protocolAutomatic => 'Automatico';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Usa WireGuard e prova Stealth se WireGuard è bloccato.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Usa WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Veloce e sicuro: la scelta migliore per ogni giorno.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Collaudato e molto compatibile, più lento di WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Per reti e Paesi che bloccano le VPN: fa sembrare la connessione normale traffico web. Più lento: da tenere come riserva.';
+
+  @override
   String get connection_connect => 'Connetti';
 
   @override
@@ -592,6 +614,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String get action_renew => 'Rinnova';
 
   @override
+  String get action_update => 'Aggiorna';
+
+  @override
   String get action_signOut => 'Esci';
 
   @override
@@ -744,6 +769,8 @@ class AppLocalizationsIt extends AppLocalizations {
           'Dispositivo cambiato durante il cambio di posizione',
       'tunnel_stop_failed': 'Cambio di posizione non disponibile',
       'device_clock_ahead': 'Orologio del dispositivo avanti',
+      'stealth_preference_unavailable': 'Stealth non disponibile',
+      'stealth_update_required': 'Aggiornamento necessario per Stealth',
       'other': 'Operazione non riuscita',
     });
     return '$_temp0';
@@ -797,6 +824,10 @@ class AppLocalizationsIt extends AppLocalizations {
           'Il tunnel precedente deve essere completamente arrestato prima della nuova connessione.',
       'device_clock_ahead':
           'L’orologio di questo dispositivo sembra essere avanti. Attiva data e ora automatiche per mantenere l’accesso.',
+      'stealth_preference_unavailable':
+          'Stealth non può essere usato per ora. FuzeVPN si connette in Automatico.',
+      'stealth_update_required':
+          'Stealth richiede una versione più recente di FuzeVPN. Aggiorna l’app da Google Play.',
       'other':
           'Non è stato possibile completare l\'operazione. Riprova o invia il codice diagnostico all\'assistenza.',
     });
@@ -846,6 +877,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 non disponibile',
       'invalid_ip_families': 'Configurazione di rete rifiutata',
       'openvpn_renewal_expired': 'Certificato OpenVPN scaduto',
+      'network_offline': 'Nessuna connessione Internet',
+      'network_captive_portal': 'Accesso alla rete richiesto',
+      'network_unvalidated': 'Rete senza Internet',
+      'api_unreachable': 'FuzeVPN non risponde',
       'other': 'Servizio non disponibile',
     });
     return '$_temp0';
@@ -916,10 +951,21 @@ class AppLocalizationsIt extends AppLocalizations {
           'La configurazione del tunnel è incompleta o non corrisponde agli indirizzi autorizzati. Riprova dall\'app.',
       'openvpn_renewal_expired':
           'Il certificato OpenVPN è scaduto. Avvia una nuova connessione nell’app per rinnovarlo.',
+      'network_offline': 'Controlla il Wi-Fi o i dati mobili e riprova.',
+      'network_captive_portal':
+          'Questa rete chiede di accedere dalla sua pagina web. Accedi e riprova.',
+      'network_unvalidated':
+          'Questa rete non sembra dare accesso a Internet. Prova un’altra rete.',
+      'api_unreachable':
+          'FuzeVPN non risponde da questa rete. Riprova più tardi o usa un’altra rete.',
       'other': 'Si è verificato un errore del server. Riprova più tardi.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN non risponde da questa rete. Scegli il protocollo Automatico o Stealth per connetterti comunque.';
 
   @override
   String get notice_retryLater => 'Riprova tra qualche istante.';
@@ -1075,6 +1121,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'openvpn_recovery_failed': 'Ripristino OpenVPN non riuscito',
       'openvpn_renewal_required': 'Rinnovo del certificato OpenVPN richiesto',
       'openvpn_renewal_rate_limited': 'Troppi tentativi',
+      'stealth_entries_unavailable': 'Stealth non pronto',
+      'stealth_engine_unavailable': 'Stealth non disponibile',
+      'stealth_handshake_timeout': 'Stealth non ha risposto',
+      'cached_profile_unavailable': 'Nessuna connessione salvata',
       'other': 'Errore VPN nativo non classificato',
     });
     return '$_temp0';
@@ -1286,6 +1336,14 @@ class AppLocalizationsIt extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore non ha potuto creare o firmare il CSR OpenVPN P-256.',
       'openvpn_renewal_rate_limited': 'Attendi prima di riprovare.',
+      'stealth_entries_unavailable':
+          'Questo dispositivo non ha dati Stealth validi. Connettiti una volta quando FuzeVPN è raggiungibile, oppure scegli Automatico.',
+      'stealth_engine_unavailable':
+          'Stealth non può avviarsi su questo dispositivo. Scegli Automatico o WireGuard.',
+      'stealth_handshake_timeout':
+          'Il tunnel non ha risposto tramite Stealth. Riprova più tardi o scegli un’altra località.',
+      'cached_profile_unavailable':
+          'FuzeVPN non è raggiungibile e nessuna connessione salvata corrisponde a questa località. Riprova più tardi.',
       'other':
           'Un ramo nativo non documentato non è riuscito. Invia il codice diagnostico mostrato qui sotto all\'assistenza.',
     });
@@ -2106,6 +2164,14 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Il servizio è temporaneamente non disponibile. Riprova tra poco.';
+
+  @override
+  String get guest_networkOffline =>
+      'Nessuna connessione Internet. Controlla il Wi-Fi o i dati mobili e riprova.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN non risponde da questa rete. Riprova più tardi o usa un’altra rete.';
 
   @override
   String get guest_restoreError =>

@@ -1,34 +1,60 @@
 # Sources supplémentaires de la distribution Android
 
 Ce dossier complète les arbres OpenVPN 3 et WireGuard Android déjà présents
-dans le dépôt. Il contient les archives amont complètes d’Asio, fmt, lz4,
-WireGuard Go, des modules Go épinglés et de Go 1.26.9. Le compilateur et les
-outils binaires du poste de préparation ne sont pas copiés.
+dans le dépôt. Il contient les archives amont complètes d’Asio, fmt, lz4, de Go
+1.27.4 et de chaque module Go de `tunnel/tools/libwg-go/go.sum` qui y a une
+empreinte de ZIP : WireGuard Go, Xray-core (moteur du mode furtif) et leurs
+dépendances. Le compilateur et les outils binaires du poste de préparation ne
+sont pas copiés.
 
 `completeness.manifest.json` indique pour chaque archive la version, le
 commit, l’origine, le SHA-256, les licences et l’inventaire de son contenu.
 Les sommes `h1` des modules et de leurs `go.mod` ont été recalculées à partir
 des archives et comparées au `go.sum` de `tunnel/tools/libwg-go`.
 Les fichiers `.mod` et `.info` de `module-metadata/` contiennent uniquement
-les métadonnées publiques nécessaires à un proxy de modules hors ligne.
+les métadonnées publiques nécessaires à un proxy de modules hors ligne : le
+`.info` de chaque module y est la réponse du proxy officiel (version, date et
+origine), sauf pour Wintun, btree, time et gVisor, conservés plus tôt, dont il
+ne garde que la version et la date. `go_mod_only` liste les cinq `go.mod` que le
+graphe de modules élagué lit sans leurs sources (`chzyer/logex`,
+`chzyer/readline`, `chzyer/test`, un ancien `gopher-lua` et un ancien
+`golang.org/x/sys`) : `go mod download` et `go mod verify` les exigent.
 
 | Source | Révision conservée | Licence principale |
 | --- | --- | --- |
 | Asio | `asio-1-36-0`, `231cb29bab30f82712fcd54faaea42424cc6e710` | BSL-1.0 |
 | fmt | `12.1.0`, `407c905e45ad75fc29bf0f9bb7c5c2fd3475976f` | MIT |
 | lz4 | `v1.10.0`, `ebb370ca83af193212df4dcbadcc5d87bc0de2f0` | BSD-2-Clause pour la bibliothèque |
+| Go, runtime et bibliothèque standard | `1.27.4` | BSD-3-Clause |
 | WireGuard Go | `v0.0.0-20261024220952-b3bc704ef0ee` | MIT |
-| Go crypto / net / sys | `v0.38.0` / `v0.40.0` / `v0.33.0` | BSD-3-Clause |
+| Xray-core | `v1.260327.1-0.20261109052709-676eaf66f8f0` (commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, `core.Version()` 26.11.9) | MPL-2.0 ; un fichier modifié, voir plus bas |
+| REALITY (`github.com/xtls/reality`) | `v0.0.0-20261108101329-4bb46b2afd8b` | MPL-2.0, code dérivé de Go sous BSD-3-Clause (`LICENSE-Go`) |
+| uTLS (`github.com/refraction-networking/utls`) | `v1.8.3-0.20261108164504-a13c59ffe98b` | BSD-3-Clause |
+| quic-go (`github.com/apernet/quic-go`) / qpack | `v0.61.1-0.20260806010916-184d081eef3e` / `v0.6.0` | MIT ; les logos de `assets/` sont exclus de la licence de quic-go |
+| gRPC-Go / Protocol Buffers Go | `v1.85.0` / `v1.36.12` | Apache-2.0 (avec `NOTICE.txt`) / BSD-3-Clause |
+| `github.com/klauspost/compress` / `cpuid/v2` | `v1.20.1` / `v2.4.2` | BSD-3-Clause, Apache-2.0 (`gzhttp`) et MIT selon les paquets / MIT |
+| `github.com/juju/ratelimit` | `v1.0.2` | LGPL-3.0 avec exception de liaison statique ou dynamique |
+| `github.com/miekg/dns` | `v1.1.73` | BSD-3-Clause |
+| `github.com/google/uuid` / `github.com/gorilla/websocket` | `v1.6.0` / `v1.5.3` | BSD-3-Clause / BSD-2-Clause |
+| `github.com/pires/go-proxyproto` | `v0.16.0` | Apache-2.0 |
+| gopher-lua / gopher-luar | `v1.1.2` / `v1.0.11` | MIT / MPL-2.0 |
+| go-brrr / blake3 / netipx | `v1.2.0` / `v1.4.1` / `v0.0.0-20231129151722-fdeea329fbba` | MIT / MIT / BSD-3-Clause |
+| Go crypto / net / sys / text / sync | `v0.58.0` / `v0.62.0` / `v0.49.0` / `v0.43.0` / `v0.24.0` | BSD-3-Clause |
+| Go exp / x509roots/fallback | `v0.0.0-20240506185415-9bf2ced13842` / `v0.0.0-20261020153306-9f2b28d4331a` | BSD-3-Clause |
 | Wintun | `v0.0.0-20230126152724-0fa3db229ce2` | MIT |
 | google/btree | `v1.1.2` | Apache-2.0 |
 | Go time | `v0.7.0` | BSD-3-Clause |
 | gVisor | `v0.0.0-20250503011706-39ed1f5ac29c` | Apache-2.0 |
-| Go, runtime et bibliothèque standard | `1.26.9` | BSD-3-Clause |
 
 Les notices individuelles et les éventuelles licences de fichiers auxiliaires
-restent dans les archives. Les archives amont comprennent leurs données de
-tests publiques. Wintun, btree, time et gVisor accompagnent le module WireGuard
-complet ; la résolution du runtime Android utilise WireGuard, crypto, net et sys.
+restent dans les archives ; le manifeste liste, pour chaque archive, ses
+fichiers `LICENSE`, `COPYING`, `COPYRIGHT` et `NOTICE` avec leurs empreintes.
+Les archives amont comprennent leurs données de tests publiques (l’archive de
+`klauspost/compress`, 40 Mio, en est surtout faite). Les 27 modules marqués
+`android_runtime_dependency` sont ceux que les informations de build Go de
+chaque `libwg-go.so` enregistrent ; Wintun (Windows seulement, exigé par
+`go mod vendor`) n’est pas compilé pour Android. btree, time et gVisor ne sont
+plus dans `go.sum` : ils restent pour accompagner le module WireGuard complet.
 
 ## Reconstruction des dépendances C++
 
@@ -60,41 +86,52 @@ préfixe et du verrou indépendant décrit dans
 ## Reconstruction WireGuard hors ligne
 
 `prepare_go_proxy.py` contrôle les SHA-256 du manifeste puis copie uniquement
-les huit archives de modules et leurs métadonnées dans un nouveau proxy local.
-Il ne modifie aucun cache Go existant. Depuis la racine du projet :
+les archives de modules de `go.sum`, leurs `.mod` et `.info`, et les `.mod`
+seuls de `go_mod_only`, dans un nouveau proxy local (chemins et versions
+encodés selon le protocole des proxys Go : une majuscule devient `!` suivi de
+la minuscule). Il ne modifie aucun cache Go existant. Depuis la racine du
+projet :
 
 ```powershell
 $env:GOPROXY = python android/source-distribution/prepare_go_proxy.py C:/review/go-proxy
 $env:GOMODCACHE = 'C:/review/go-module-cache'
-./tools/build_wireguard_native.ps1 -GoToolchain 'C:/toolchains/go1.26.9-wireguard'
+./tools/build_wireguard_native.ps1 -GoToolchain 'C:/toolchains/go1.27.4-wireguard'
 ```
 
-Le fichier `go.sum` conservé contrôle les sommes des modules. Le compilateur
-Go 1.26.9 et le NDK épinglé doivent être préparés dans l’environnement de
-reconstruction ; l’archive `go1.26.9.src.tar.gz` fournit les sources du runtime
-et de la bibliothèque standard Go, sans exécutable de compilateur. Son SHA-256 officiel est
-`9735d7dcdb65b35d3fa577f04064737c03b89cf1a2b71e6e69fe2f3c6f9fd4ca`, provenant
-des métadonnées de `https://go.dev/dl/?mode=json&include=all`.
+Ce proxy suffit à `go mod download`, `go mod verify`, `go list -deps` pour les
+quatre ABI Android et `go mod vendor` de `libwg-go`, sans réseau ni autre cache
+(contrôle du 5 décembre 2026). Le fichier `go.sum` conservé contrôle les sommes
+des modules. Le compilateur Go 1.27.4 et le NDK épinglé doivent être préparés
+dans l’environnement de reconstruction ; l’archive `go1.27.4.src.tar.gz` fournit
+les sources du runtime et de la bibliothèque standard Go, sans exécutable de
+compilateur. Son SHA-256 officiel est
+`73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099`, provenant
+des métadonnées de `https://go.dev/dl/?mode=json&include=all`
+(`go-source-official.json`).
 
 Le patch amont historique `goruntime-boottime-over-monotonic.diff` reste conservé.
-L’adaptation exacte à Go 1.26.9 est `goruntime-go1.26.9-boottime.diff`, avec
+L’adaptation exacte à Go 1.27.4 est `goruntime-go1.27.4-boottime.diff`, avec
 son manifeste JSON d’empreintes originales/après patch. Elle reprend les huit
 fichiers et les douze substitutions amont, et ajoute `time_linux_amd64.s`
 (deux substitutions) : sur linux/amd64, `time.now` est écrit en assembleur et
 lisait encore CLOCK_MONOTONIC, alors que les autres ABI Android le dérivent du
-`nanotime1` corrigé. Le script vérifie les neuf fichiers et les quatorze
-substitutions CLOCK_BOOTTIME à chaque invocation,
+`nanotime1` corrigé. Les substitutions sont celles de l’adaptation à Go 1.26.9 ;
+seuls `sys_linux_amd64.s` et `sys_linux_ppc64x.s` ont changé dans Go 1.27.4,
+hors des lignes substituées, d’où leurs nouvelles empreintes. Le script vérifie
+les neuf fichiers et les quatorze substitutions CLOCK_BOOTTIME à chaque invocation,
 y compris après préparation ; un marqueur existant ne dispense jamais de ces
-contrôles. Le Makefile Linux/macOS utilise la même adaptation et les archives
-officielles de Go 1.26.9 avec leurs SHA-256.
+contrôles. Le Makefile Linux/macOS déclare la même adaptation et les archives
+officielles de Go 1.27.4 avec leurs SHA-256, mais refuse de compiler
+`libwg-go.so` (voir « Fichier modifié de Xray-core »).
 
-Le rapprochement du compilateur utilisé avec l’archive officielle a trouvé
-11 468 fichiers source identiques, exactement les neuf fichiers d’assembleur
-prévus modifiés et aucun fichier source manquant. Les preuves courantes sont
-`go1.26.9-source-correspondence-validation.json` et
-`go1.26.9-runtime-patch-validation.json`. Les options de compilation, quatre
-ABI, contrôles JNI, module en lecture seule et alignement de 16 Kio sont dans
-`tools/build_wireguard_native.ps1`.
+Le rapprochement du compilateur Go 1.27.4 préparé par ce script avec l’archive
+officielle a trouvé 12 017 fichiers source identiques, exactement les neuf
+fichiers d’assembleur prévus modifiés et aucun fichier source manquant. Les
+preuves sont `go1.27.4-source-correspondence-validation.json` et
+`go1.27.4-runtime-patch-validation.json`, référencées par le composant `go` du
+manifeste. Les options de compilation, quatre ABI, contrôles JNI, module en
+lecture seule, construction vendue avec le correctif d’Xray-core et alignement
+de 16 Kio sont dans `tools/build_wireguard_native.ps1`.
 
 Le troisième patch de la série WireGuard Android,
 `0003-go-runtime-and-handshake-update.patch`, conserve la recette Go et la pin
@@ -102,13 +139,43 @@ du module WireGuard `b3bc704ef0ee`. Celui-ci inclut le correctif amont du 25 oct
 2026 qui calcule sur 32 bits la longueur IPv6 reçue (débordement `uint16` dans
 `device/receive.go`), le correctif du 6 octobre 2026 revalidant l’état et la clé
 éphémère avant consommation d’une réponse de handshake, ainsi que le correctif
-GRO du 22 mai 2026. Le pont JNI et le démarrage
-des sockets protégés restent inchangés.
+GRO du 22 mai 2026. Le quatrième, `0004-stealth-engine-xray-core.patch`, ajoute
+Xray-core à `go.mod`/`go.sum`, sa glue Go et JNI et le correctif d’Xray-core
+décrit ci-dessous.
 
-Les archives Go 1.24.3, WireGuard `f333402bd9cb` et `2631ce99a06f`, leurs inventaires et les
-preuves anciennes restent conservés pour identifier les anciennes livraisons.
-Ils ne sont plus les composants actifs du manifeste. Ne pas les substituer au
-runtime courant ni attribuer le nouveau moteur à un ancien APK/AAB.
+Archives historiques : Go 1.24.3 et 1.26.9, WireGuard `f333402bd9cb` et
+`2631ce99a06f`, `golang.org/x/crypto` v0.38.0, `x/net` v0.40.0 et `x/sys`
+v0.33.0, leurs inventaires et métadonnées, et les preuves anciennes
+(`go-runtime-patch-validation.json`, `source-correspondence-validation.json`,
+`go1.26.9-*.json`) restent conservés pour identifier les anciennes livraisons ;
+l’AAR de la 1.1.0 a été compilé avec Go 1.26.9 et l’adaptation
+`goruntime-go1.26.9-boottime.diff`, gardée dans `tunnel/tools/libwg-go`. Ils ne
+sont plus des composants du manifeste. Ne pas les substituer au runtime courant
+ni attribuer le nouveau moteur à un ancien APK/AAB.
+
+## Fichier modifié de Xray-core
+
+Le build natif compile `app/proxyman/inbound/worker.go` d’Xray-core avec le
+correctif revu `xray-udp-queue.patch` (file du pipe UDP 16 Kio → 1 Mio,
+capacité du hub UDP 256 → 2048), décrit par `xray-udp-queue.json` ; les deux
+sont dans `tunnel/tools/libwg-go` et dans les métadonnées de l’AAR
+(`xrayCore.patch`). Seul `tools/build_wireguard_native.ps1` l’applique (module
+vendu, overlay) et reproduit `libwg-go.so` : le `Makefile` amont de
+`tunnel/tools/libwg-go` (chemin CMake/Gradle de wireguard-android) compilerait
+le module non modifié, et sa cible `libwg-go.so` échoue donc avec un message
+qui renvoie à ce script. Ce fichier modifié, sous MPL-2.0 comme le module, est
+publié tel qu’il est compilé :
+
+`modified/github.com/xtls/xray-core@v1.260327.1-0.20261109052709-676eaf66f8f0/app/proxyman/inbound/worker.go`
+
+Empreintes : `670e88f15842e56b9b6cfd681618d2c737c34c4f9debf850935fb52fb6e196e6`
+dans l’archive du module, `111c19dfda5e299a091f0c66380a5d84a250c2cee1849a5636ae1795f016ca44`
+après correctif. `modified_files` du manifeste les associe au module, au
+correctif et à son manifeste. `tools/package_android_sources.py` refuse un
+fichier publié qui n’est pas le fichier de l’archive du module avec les
+substitutions du manifeste appliquées, un correctif autre que celui de l’AAR
+approuvé, un fichier modifié absent et un fichier de `modified/` non
+enregistré. Le reste du module est publié sans modification dans son archive.
 
 ## Ensemble à remettre
 

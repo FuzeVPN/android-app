@@ -219,9 +219,9 @@ void main() {
       );
       await tester.pumpAndSettle();
       expect(find.text('OpenVPN indisponible'), findsNothing);
-      final openVpn = find.widgetWithText(ChoiceChip, 'OpenVPN');
+      final openVpn = find.widgetWithText(ProtocolOptionTile, 'OpenVPN');
       await tester.ensureVisible(openVpn);
-      expect(tester.widget<ChoiceChip>(openVpn).onSelected, isNotNull);
+      expect(tester.widget<ProtocolOptionTile>(openVpn).onSelected, isNotNull);
       await tester.tap(find.text('Emplacements'));
       await tester.pumpAndSettle();
       expect(find.text('Aucune destination disponible'), findsNothing);

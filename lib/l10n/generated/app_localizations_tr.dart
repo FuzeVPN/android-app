@@ -290,6 +290,28 @@ class AppLocalizationsTr extends AppLocalizations {
   String get connection_protocol => 'Protokol';
 
   @override
+  String get connection_protocolAutomatic => 'Otomatik';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'WireGuard kullanır, WireGuard engellenirse Stealth’i dener.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'WireGuard kullanır.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Hızlı ve güvenli: günlük kullanım için en iyi seçim.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Kanıtlanmış ve geniş ölçüde uyumlu, WireGuard’dan daha yavaş.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'VPN’leri engelleyen ağlar ve ülkeler için: bağlantınızı sıradan web trafiği gibi gösterir. Daha yavaş: yedek olarak saklayın.';
+
+  @override
   String get connection_connect => 'Bağlan';
 
   @override
@@ -586,6 +608,9 @@ class AppLocalizationsTr extends AppLocalizations {
   String get action_renew => 'Yenile';
 
   @override
+  String get action_update => 'Güncelle';
+
+  @override
   String get action_signOut => 'Oturumu kapat';
 
   @override
@@ -736,6 +761,8 @@ class AppLocalizationsTr extends AppLocalizations {
           'Konum değişikliği sırasında cihaz değişti',
       'tunnel_stop_failed': 'Konum değişikliği kullanılamıyor',
       'device_clock_ahead': 'Cihaz saati ileride',
+      'stealth_preference_unavailable': 'Stealth kullanılamıyor',
+      'stealth_update_required': 'Stealth için güncelleme gerekli',
       'other': 'İşlem başarısız oldu',
     });
     return '$_temp0';
@@ -789,6 +816,10 @@ class AppLocalizationsTr extends AppLocalizations {
           'Yeni bağlantıdan önce önceki tünel tamamen durdurulmalıdır.',
       'device_clock_ahead':
           'Bu cihazın saati ileride görünüyor. Oturumunuzun açık kalması için otomatik tarih ve saati açın.',
+      'stealth_preference_unavailable':
+          'Stealth şu anda kullanılamıyor. FuzeVPN Otomatik modda bağlanıyor.',
+      'stealth_update_required':
+          'Stealth, FuzeVPN’in daha yeni bir sürümünü gerektiriyor. Uygulamayı Google Play’den güncelleyin.',
       'other':
           'İşlem tamamlanamadı. Tekrar deneyin veya tanılama kodunu desteğe gönderin.',
     });
@@ -837,6 +868,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 kullanılamıyor',
       'invalid_ip_families': 'Ağ yapılandırması reddedildi',
       'openvpn_renewal_expired': 'OpenVPN sertifikasının süresi doldu',
+      'network_offline': 'İnternet bağlantısı yok',
+      'network_captive_portal': 'Ağda oturum açmanız gerekiyor',
+      'network_unvalidated': 'İnternetsiz ağ',
+      'api_unreachable': 'FuzeVPN yanıt vermiyor',
       'other': 'Hizmet kullanılamıyor',
     });
     return '$_temp0';
@@ -905,10 +940,22 @@ class AppLocalizationsTr extends AppLocalizations {
           'Tünel yapılandırması eksik veya izin verilen adreslerle eşleşmiyor. Uygulamadan tekrar deneyin.',
       'openvpn_renewal_expired':
           'OpenVPN sertifikasının süresi doldu. Yenilemek için uygulamada yeni bir bağlantı başlatın.',
+      'network_offline':
+          'Wi-Fi bağlantınızı veya mobil verinizi kontrol edip tekrar deneyin.',
+      'network_captive_portal':
+          'Bu ağ, web sayfasında oturum açmanızı istiyor. Oturum açın ve tekrar deneyin.',
+      'network_unvalidated':
+          'Bu ağ internete erişim sağlamıyor gibi görünüyor. Başka bir ağ deneyin.',
+      'api_unreachable':
+          'FuzeVPN bu ağdan yanıt vermiyor. Daha sonra tekrar deneyin veya başka bir ağ kullanın.',
       'other': 'Bir sunucu hatası oluştu. Daha sonra tekrar deneyin.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN bu ağdan yanıt vermiyor. Yine de bağlanmak için Otomatik veya Stealth protokolünü seçin.';
 
   @override
   String get notice_retryLater => 'Birkaç dakika sonra tekrar deneyin.';
@@ -1059,6 +1106,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'openvpn_renewal_required':
           'OpenVPN sertifikasının yenilenmesi gerekiyor',
       'openvpn_renewal_rate_limited': 'Çok fazla deneme yapıldı',
+      'stealth_entries_unavailable': 'Stealth hazır değil',
+      'stealth_engine_unavailable': 'Stealth kullanılamıyor',
+      'stealth_handshake_timeout': 'Stealth yanıt vermedi',
+      'cached_profile_unavailable': 'Kayıtlı bağlantı yok',
       'other': 'Sınıflandırılmamış yerel VPN hatası',
     });
     return '$_temp0';
@@ -1266,6 +1317,14 @@ class AppLocalizationsTr extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore OpenVPN P-256 CSR\'ını oluşturamadı veya imzalayamadı.',
       'openvpn_renewal_rate_limited': 'Tekrar denemeden önce lütfen bekleyin.',
+      'stealth_entries_unavailable':
+          'Bu cihazda geçerli Stealth bilgisi yok. FuzeVPN erişilebilirken bir kez bağlanın veya Otomatik seçeneğini seçin.',
+      'stealth_engine_unavailable':
+          'Stealth bu cihazda başlatılamıyor. Otomatik veya WireGuard seçeneğini seçin.',
+      'stealth_handshake_timeout':
+          'Tünel Stealth üzerinden yanıt vermedi. Daha sonra tekrar deneyin veya başka bir konum seçin.',
+      'cached_profile_unavailable':
+          'FuzeVPN’e ulaşılamıyor ve bu konuma uyan kayıtlı bağlantı yok. Daha sonra tekrar deneyin.',
       'other':
           'Belgelenmemiş bir yerel dal başarısız oldu. Aşağıda gösterilen tanılama kodunu desteğe gönderin.',
     });
@@ -2080,6 +2139,14 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Hizmet geçici olarak kullanılamıyor. Birazdan tekrar deneyin.';
+
+  @override
+  String get guest_networkOffline =>
+      'İnternet bağlantısı yok. Wi-Fi bağlantınızı veya mobil verinizi kontrol edip tekrar deneyin.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN bu ağdan yanıt vermiyor. Daha sonra tekrar deneyin veya başka bir ağ kullanın.';
 
   @override
   String get guest_restoreError =>

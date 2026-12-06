@@ -31,7 +31,7 @@ Les imports, patches, empreintes et licences natives sont détaillés dans
 | Flutter | 3.47.8 (Dart 3.13.7), déclaré dans `.flutter-version` et exigé par `pubspec.yaml` |
 | JDK | 17 |
 | Node.js | Installé pour les tests JavaScript hôtes ; v24.16.0 testée |
-| Go | Installé pour le test hors ligne de wireguard-go (`tools/tests/test_wireguard_ipv6_length.py`) : 1.23.1 minimum, 1.26.3 testée ; `FUZEVPN_GO` peut désigner `go.exe` |
+| Go | Installé pour les tests Go hors ligne de wireguard-go et du moteur furtif (`tools/tests/test_wireguard_ipv6_length.py`, `tools/tests/test_stealth_engine_go.py`) : 1.27.0 minimum (Xray-core), 1.27.4 testée ; `FUZEVPN_GO` peut désigner `go.exe` |
 | Android Gradle Plugin / Kotlin | 9.3.0 / 2.3.20 |
 | Gradle | 9.8.2 via le wrapper et son empreinte verrouillée |
 | Android SDK | Platform 36, Build Tools 36 |
@@ -661,7 +661,7 @@ Il exige PowerShell 7.2+, Python 3.10+, Flutter à la version exacte de
 `.flutter-version`, JDK 17, SDK/Build Tools 36, NDK 28.2.13676358 et CMake
 3.22.1. Node.js est requis pour les tests JavaScript du document Turnstile ;
 la version testée sur le poste est v24.16.0. Aucune version antérieure minimale
-n'est qualifiée ici. Go (1.23.1 minimum, 1.26.3 testée) est requis pour le test
+n'est qualifiée ici. Go (1.27.0 minimum, 1.27.4 testée) est requis pour le test
 hors ligne de wireguard-go ; `FUZEVPN_GO` peut désigner `go.exe`, sinon le premier
 `go` du `PATH` est utilisé. Les tests natifs hôtes exigent aussi Visual Studio C++ Build Tools,
 repéré par `vswhere`, et les DLL OpenSSL 3 64 bits de Git pour Windows. Le wrapper et les versions AGP/Kotlin restent ceux verrouillés dans
@@ -699,7 +699,7 @@ sans téléchargement ni test ignoré.
 
 `-GoExecutable` sélectionne explicitement Go. À défaut, le runner le cherche
 comme le test wireguard-go : `FUZEVPN_GO`, puis le premier `go` du `PATH`.
-L'étape `toolchain` exige la directive `go` de `libwg-go/go.mod` (1.23.1
+L'étape `toolchain` exige la directive `go` de `libwg-go/go.mod` (1.27.0
 minimum) et lit `go version` sans les variables `GO*` de l'appelant, avec
 `GOTOOLCHAIN=local` : aucune autre chaîne n'est sélectionnée ni téléchargée.
 Elle conserve cette sortie et le chemin retenu dans `go-version.txt`, puis fixe
@@ -779,8 +779,7 @@ découvertes par les tests JVM Gradle ; leurs reçus restent séparés et
 obligatoires. L'agrégateur exige au moins les cas exécutés le 30 octobre 2026
 (`HOST_JUNIT_MINIMUMS` de `tools/validation_support.py`) : 44 tests JUnit et
 20 scénarios JavaScript pour `turnstile-bridge`, 28 tests pour
-`command-epochs` et 352 pour `bridge-host` (28 novembre 2026, campagne VM des
-correctifs D1 et D2 et relecture d'E1-E3). Chaque plancher
+`command-epochs` et 374 pour `bridge-host` (6 décembre 2026, mode furtif). Chaque plancher
 JUnit est égal au
 nombre de `@Test` des sources de sa suite (contrôlé par `tools/tests`) : un
 cas ajouté doit relever le plancher dans le même changement. Aucun de ces
@@ -810,7 +809,10 @@ dépôt `FUZEVPN_FLUTTER_ROOT`, `FUZEVPN_JAVA_HOME`,
 `FUZEVPN_ANDROID_SDK_ROOT` et `FUZEVPN_CACHE_ROOT`. Ce dernier doit désigner
 un dossier extérieur au checkout nettoyé par l'action de récupération.
 `FUZEVPN_GO` désigne le `go.exe` du runner ; vide, c'est le premier `go` de
-son `PATH`, avec le même minimum.
+son `PATH`, avec le même minimum. Depuis Xray-core, `libwg-go/go.mod` exige
+Go 1.27 : une variable qui désigne encore un Go 1.26 fait échouer l'étape
+`toolchain`. Elle doit donc viser un Go 1.27.0 ou plus récent avant la fusion ;
+ce Go convient aussi aux révisions antérieures, dont la directive est plus ancienne.
 Les actions sont épinglées par commit. La préparation en ligne est désactivée
 par défaut et nécessite l'entrée explicite de `workflow_dispatch` ; un cache
 incomplet fait échouer le mode hors ligne. Les journaux et comptes restent

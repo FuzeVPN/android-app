@@ -290,6 +290,28 @@ class AppLocalizationsSk extends AppLocalizations {
   String get connection_protocol => 'Protokol';
 
   @override
+  String get connection_protocolAutomatic => 'Automaticky';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Používa WireGuard a skúsi Stealth, ak je WireGuard blokovaný.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Používa WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Rýchly a bezpečný: najlepšia voľba na každý deň.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Osvedčený a široko kompatibilný, pomalší než WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Pre siete a krajiny, ktoré blokujú VPN: pripojenie vyzerá ako bežná webová prevádzka. Pomalší: majte ho ako zálohu.';
+
+  @override
   String get connection_connect => 'Pripojiť';
 
   @override
@@ -590,6 +612,9 @@ class AppLocalizationsSk extends AppLocalizations {
   String get action_renew => 'Obnoviť';
 
   @override
+  String get action_update => 'Aktualizovať';
+
+  @override
   String get action_signOut => 'Odhlásiť sa';
 
   @override
@@ -736,6 +761,8 @@ class AppLocalizationsSk extends AppLocalizations {
           'Zariadenie sa počas zmeny lokality zmenilo',
       'tunnel_stop_failed': 'Zmena lokality nie je k dispozícii',
       'device_clock_ahead': 'Hodiny zariadenia idú napred',
+      'stealth_preference_unavailable': 'Stealth nie je dostupný',
+      'stealth_update_required': 'Pre Stealth je potrebná aktualizácia',
       'other': 'Operácia zlyhala',
     });
     return '$_temp0';
@@ -788,6 +815,10 @@ class AppLocalizationsSk extends AppLocalizations {
           'Pred novým pripojením sa musí úplne zastaviť predchádzajúci tunel.',
       'device_clock_ahead':
           'Hodiny tohto zariadenia idú napred. Zapnite automatický dátum a čas, aby ste zostali prihlásení.',
+      'stealth_preference_unavailable':
+          'Stealth teraz nemožno použiť. FuzeVPN sa pripojí v režime Automaticky.',
+      'stealth_update_required':
+          'Stealth vyžaduje novšiu verziu FuzeVPN. Aktualizujte aplikáciu z Google Play.',
       'other':
           'Operáciu sa nepodarilo dokončiť. Skúste to znova alebo odošlite diagnostický kód podpore.',
     });
@@ -835,6 +866,10 @@ class AppLocalizationsSk extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 nie je k dispozícii',
       'invalid_ip_families': 'Konfigurácia siete bola odmietnutá',
       'openvpn_renewal_expired': 'Platnosť certifikátu OpenVPN vypršala',
+      'network_offline': 'Žiadne pripojenie k internetu',
+      'network_captive_portal': 'Vyžaduje sa prihlásenie do siete',
+      'network_unvalidated': 'Sieť bez internetu',
+      'api_unreachable': 'FuzeVPN neodpovedá',
       'other': 'Služba nie je k dispozícii',
     });
     return '$_temp0';
@@ -902,10 +937,22 @@ class AppLocalizationsSk extends AppLocalizations {
           'Konfigurácia tunela je neúplná alebo nezodpovedá povoleným adresám. Skúste to znova z aplikácie.',
       'openvpn_renewal_expired':
           'Platnosť certifikátu OpenVPN vypršala. Ak ho chcete obnoviť, spustite nové pripojenie v aplikácii.',
+      'network_offline':
+          'Skontrolujte Wi-Fi alebo mobilné dáta a skúste to znova.',
+      'network_captive_portal':
+          'Táto sieť vyžaduje prihlásenie na svojej webovej stránke. Prihláste sa a skúste to znova.',
+      'network_unvalidated':
+          'Zdá sa, že táto sieť neposkytuje prístup na internet. Skúste inú sieť.',
+      'api_unreachable':
+          'FuzeVPN z tejto siete neodpovedá. Skúste to neskôr alebo použite inú sieť.',
       'other': 'Došlo k chybe servera. Skúste to neskôr.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN z tejto siete neodpovedá. Zvoľte protokol Automaticky alebo Stealth a pripojte sa aj tak.';
 
   @override
   String get notice_retryLater => 'Skúste to znova o chvíľu.';
@@ -1062,6 +1109,10 @@ class AppLocalizationsSk extends AppLocalizations {
       'openvpn_recovery_failed': 'Automatické zotavenie OpenVPN zlyhalo',
       'openvpn_renewal_required': 'Vyžaduje sa obnovenie certifikátu OpenVPN',
       'openvpn_renewal_rate_limited': 'Príliš veľa pokusov',
+      'stealth_entries_unavailable': 'Stealth nie je pripravený',
+      'stealth_engine_unavailable': 'Stealth nie je dostupný',
+      'stealth_handshake_timeout': 'Stealth neodpovedal',
+      'cached_profile_unavailable': 'Žiadne uložené pripojenie',
       'other': 'Nezaradená natívna chyba VPN',
     });
     return '$_temp0';
@@ -1267,6 +1318,14 @@ class AppLocalizationsSk extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore nemohol vytvoriť ani podpísať žiadosť CSR P-256 pre OpenVPN.',
       'openvpn_renewal_rate_limited': 'Počkajte, prosím, a skúste to znova.',
+      'stealth_entries_unavailable':
+          'Toto zariadenie nemá platné údaje pre Stealth. Raz sa pripojte, keď je FuzeVPN dostupný, alebo zvoľte Automaticky.',
+      'stealth_engine_unavailable':
+          'Stealth sa na tomto zariadení nedá spustiť. Zvoľte Automaticky alebo WireGuard.',
+      'stealth_handshake_timeout':
+          'Tunel cez Stealth neodpovedal. Skúste to neskôr alebo zvoľte iné umiestnenie.',
+      'cached_profile_unavailable':
+          'FuzeVPN je nedostupný a žiadne uložené pripojenie nezodpovedá tomuto umiestneniu. Skúste to neskôr.',
       'other':
           'Nezdokumentovaná natívna vetva zlyhala. Pošlite podpore diagnostický kód zobrazený nižšie.',
     });
@@ -2090,6 +2149,14 @@ class AppLocalizationsSk extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Služba je dočasne nedostupná. Skúste to o chvíľu znova.';
+
+  @override
+  String get guest_networkOffline =>
+      'Žiadne pripojenie k internetu. Skontrolujte Wi-Fi alebo mobilné dáta a skúste to znova.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN z tejto siete neodpovedá. Skúste to neskôr alebo použite inú sieť.';
 
   @override
   String get guest_restoreError =>

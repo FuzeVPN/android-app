@@ -108,6 +108,7 @@ class BillingController extends ChangeNotifier {
     required this._api,
     required this._currentAccount,
     this._autoRestore = false,
+    this._networkMessage,
     List<Duration> processingRetryDelays = const [
       Duration(seconds: 2),
       Duration(seconds: 4),
@@ -144,6 +145,10 @@ class BillingController extends ChangeNotifier {
   final BillingApiRepository _api;
   final BillingAccount? Function() _currentAccount;
   final bool _autoRestore;
+
+  /// The message that says what the phone's network shows after a failure
+  /// that may come from it, or null (no future) when it cannot say more.
+  final Future<String?>? Function(Object error)? _networkMessage;
   final List<Duration> _processingRetryDelays;
   late final StreamSubscription<PlayBillingEvent> _events;
   Future<void> _eventQueue = Future.value();
@@ -449,7 +454,21 @@ class BillingController extends ChangeNotifier {
     }
   }
 
-  Future<bool> _refreshContext(int revision) async {
+  /// What the phone's network shows after [error], when the request may
+  /// have failed on it: the operation then says that rather than its own
+  /// message. Null (no future) without an error or a probe.
+  Future<String?>? _networkFailure(Object? error) {
+    if (error == null) return null;
+    return _networkMessage
+        ?.call(error)
+        ?.then<String?>((String? key) => key, onError: (Object _) => null);
+  }
+
+  /// [onFailure] receives the error of a request that failed.
+  Future<bool> _refreshContext(
+    int revision, {
+    void Function(Object error)? onFailure,
+  }) async {
     _contextRead = null;
     final readRevision = ++_subscriptionReadRevision;
     try {
@@ -484,7 +503,8 @@ class BillingController extends ChangeNotifier {
         _appliedEntitlementSequence,
       );
       return true;
-    } catch (_) {
+    } catch (error) {
+      onFailure?.call(error);
       return false;
     }
   }
@@ -512,11 +532,18 @@ class BillingController extends ChangeNotifier {
       }
       plans = List.unmodifiable(result);
       catalogLoaded = true;
-      if (_account != null && !await _refreshContext(revision)) {
+      Object? failure;
+      if (_account != null &&
+          !await _refreshContext(
+            revision,
+            onFailure: (Object error) => failure = error,
+          )) {
+        final Future<String?>? network = _networkFailure(failure);
+        final String? networkMessage = network == null ? null : await network;
         if (_current(revision)) {
           messageRevision = _publishOutcome(
             messageRevision,
-            'billing.comingSoon',
+            networkMessage ?? 'billing.comingSoon',
           );
         }
       }
@@ -574,10 +601,20 @@ class BillingController extends ChangeNotifier {
     messageKey = null;
     final messageRevision = _messageRevision;
     _emit();
-    final available = await _refreshContext(revision);
+    Object? failure;
+    final available = await _refreshContext(
+      revision,
+      onFailure: (Object error) => failure = error,
+    );
+    final Future<String?>? network = available
+        ? null
+        : _networkFailure(failure);
+    final String? networkMessage = network == null ? null : await network;
     if (!_current(revision)) return;
     _endOperation(_BillingOperation.checkingAccess);
-    if (!available) _publishOutcome(messageRevision, 'billing.comingSoon');
+    if (!available) {
+      _publishOutcome(messageRevision, networkMessage ?? 'billing.comingSoon');
+    }
     _emit();
   }
 
@@ -592,9 +629,19 @@ class BillingController extends ChangeNotifier {
     final messageRevision = _messageRevision;
     _emit();
     try {
-      if (!await _refreshContext(revision) || !_current(revision)) {
+      Object? failure;
+      if (!await _refreshContext(
+            revision,
+            onFailure: (Object error) => failure = error,
+          ) ||
+          !_current(revision)) {
+        final Future<String?>? network = _networkFailure(failure);
+        final String? networkMessage = network == null ? null : await network;
         if (_current(revision)) {
-          _publishOutcome(messageRevision, 'billing.comingSoon');
+          _publishOutcome(
+            messageRevision,
+            networkMessage ?? 'billing.comingSoon',
+          );
         }
         return;
       }
@@ -637,10 +684,15 @@ class BillingController extends ChangeNotifier {
         _endOperation(_BillingOperation.purchasing);
         await restorePurchases();
       }
-    } catch (_) {
+    } catch (error) {
+      final Future<String?>? network = _networkFailure(error);
+      final String? networkMessage = network == null ? null : await network;
       if (_current(revision)) {
         _waitingOwner = null;
-        _publishOutcome(messageRevision, 'billing.purchaseError');
+        _publishOutcome(
+          messageRevision,
+          networkMessage ?? 'billing.purchaseError',
+        );
       }
     } finally {
       if (_current(revision)) {
@@ -871,9 +923,18 @@ class BillingController extends ChangeNotifier {
     final messageRevision = _messageRevision;
     _emit();
     try {
-      if (!await _refreshContext(revision)) {
+      Object? failure;
+      if (!await _refreshContext(
+        revision,
+        onFailure: (Object error) => failure = error,
+      )) {
+        final Future<String?>? network = _networkFailure(failure);
+        final String? networkMessage = network == null ? null : await network;
         if (_current(revision)) {
-          _publishOutcome(messageRevision, 'billing.comingSoon');
+          _publishOutcome(
+            messageRevision,
+            networkMessage ?? 'billing.comingSoon',
+          );
         }
         return;
       }
@@ -909,9 +970,14 @@ class BillingController extends ChangeNotifier {
           _rememberLinkedReceipt(suspended: suspended, foreign: foreign);
         }
       }
-    } catch (_) {
+    } catch (error) {
+      final Future<String?>? network = _networkFailure(error);
+      final String? networkMessage = network == null ? null : await network;
       if (_current(revision)) {
-        _publishOutcome(messageRevision, 'billing.restoreError');
+        _publishOutcome(
+          messageRevision,
+          networkMessage ?? 'billing.restoreError',
+        );
       }
     } finally {
       if (_current(revision)) {

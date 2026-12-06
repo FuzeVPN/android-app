@@ -7,6 +7,9 @@ import java.util.concurrent.CopyOnWriteArrayList
 import java.util.concurrent.atomic.AtomicInteger
 
 class Uri(val scheme: String?)
+class IpPrefix(val address: java.net.InetAddress)
+class RouteInfo(val destination: IpPrefix, val isDefaultRoute: Boolean = true)
+class LinkProperties(val routes: List<RouteInfo> = emptyList())
 /** A physical network is Wi-Fi in its legacy info, without extra information, unless it is cellular. */
 open class Network
 /**
@@ -25,8 +28,14 @@ open class NetworkCapabilities {
         const val NET_CAPABILITY_TRUSTED = 14
         const val NET_CAPABILITY_NOT_VPN = 15
         const val NET_CAPABILITY_VALIDATED = 16
-        /** A physical network whose validation failed or was lost (captive portal, no Internet). */
+        const val NET_CAPABILITY_CAPTIVE_PORTAL = 17
+        /** A physical network whose validation failed or was lost (no Internet), without a portal to sign in to. */
         val unvalidated = object : NetworkCapabilities() {
+            override fun hasCapability(capability: Int) =
+                capability != NET_CAPABILITY_VALIDATED && capability != NET_CAPABILITY_CAPTIVE_PORTAL
+        }
+        /** A physical network behind a captive portal: not validated until the user signs in. */
+        val captivePortal = object : NetworkCapabilities() {
             override fun hasCapability(capability: Int) = capability != NET_CAPABILITY_VALIDATED
         }
     }
@@ -62,8 +71,10 @@ open class ConnectivityManager {
     }
     val callbacks: MutableList<NetworkCallback> = mutableListOf()
     open fun registerNetworkCallback(request: NetworkRequest, callback: NetworkCallback) { callbacks += callback }
+    /** The routes of a listed network: none unless a test gives some in [linkProperties]. */
+    open fun getLinkProperties(network: Network?): LinkProperties? = network?.let { linkProperties[it] }
     open fun getNetworkCapabilities(network: Network?): NetworkCapabilities? =
-        if (network != null && network === vpn) vpnCapabilities else NetworkCapabilities()
+        if (network != null && network === vpn) vpnCapabilities else network?.let { capabilities[it] } ?: NetworkCapabilities()
     /**
      * Legacy info of a listed network: the VPN reports TYPE_VPN, a [CellularNetwork] TYPE_MOBILE with
      * its APN, any other physical one Wi-Fi; a physical one has its state in [states], its APN cleared
@@ -104,6 +115,10 @@ open class ConnectivityManager {
          * from [physicalNetworks] leaves none until the test names the next one.
          */
         @Volatile var defaultNetwork: Network? = physical
+        /** Capabilities of a physical network, as Android reports them to getNetworkCapabilities; all of them when absent. */
+        val capabilities: MutableMap<Network, NetworkCapabilities> = ConcurrentHashMap()
+        /** Link properties of a physical network (its routes); none when absent. */
+        val linkProperties: MutableMap<Network, LinkProperties> = ConcurrentHashMap()
         /** State of a physical network for this app (CONNECTING, SUSPENDED, BLOCKED); CONNECTED when absent. */
         val states: MutableMap<Network, NetworkInfo.DetailedState> = ConcurrentHashMap()
         /**
@@ -123,6 +138,8 @@ open class ConnectivityManager {
             physicalNetworks += physical
             defaultNetwork = physical
             states.clear()
+            capabilities.clear()
+            linkProperties.clear()
             defaultReads.set(0)
             vpn = null
             vpnCoversApp = true

@@ -98,6 +98,24 @@ class SecureStorageKeyPolicyTest {
         assertEquals(false, SecureStorageKeyPolicy.isSessionSlot(scope, "fuzevpn.session.refresh.old"))
     }
 
+    // Stealth mode: the entries of the current device hold bearer secrets. One fixed key in the
+    // account's scope, erased by every session purge (isSessionSlot's exact list).
+    @Test
+    fun stealthEntriesAreAnAccountSessionSlot() {
+        val scope = SecureKeystoreStore.accountScope("user-a")
+        val slot = SecureStorageKeyPolicy.stealthEntries("user-a")
+        assertEquals(SecureStorageSlot(scope, "fuzevpn.stealth.current"), slot)
+        assertEquals(false, (slot.scope + ":" + slot.key).contains("user-a"))
+        assertEquals(true, SecureStorageKeyPolicy.isSessionSlot(slot.scope, slot.key))
+        assertEquals(false, SecureStorageKeyPolicy.isSessionSlot(SecureKeystoreStore.GLOBAL_SCOPE, slot.key))
+        assertEquals(false, SecureStorageKeyPolicy.isSessionSlot(scope, "fuzevpn.stealth.current.device-android"))
+        assertEquals(false, SecureStorageKeyPolicy.isSessionSlot(scope, "fuzevpn.stealth.previous"))
+        // The device and its WireGuard key outlive the session, as before.
+        val device = SecureStorageKeyPolicy.currentDevice("user-a")
+        assertEquals(false, SecureStorageKeyPolicy.isSessionSlot(device.scope, device.key))
+        assertEquals(false, SecureStorageKeyPolicy.isSessionSlot(scope, "fuzevpn.wireguard.private"))
+    }
+
     @Test
     fun rejectsMalformedDynamicIdentifiers() {
         assertCode("invalid_device_id") {

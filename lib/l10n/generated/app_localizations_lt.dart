@@ -291,6 +291,28 @@ class AppLocalizationsLt extends AppLocalizations {
   String get connection_protocol => 'Protokolas';
 
   @override
+  String get connection_protocolAutomatic => 'Automatinis';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Naudoja WireGuard ir bando Stealth, jei WireGuard užblokuotas.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Naudoja WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Greitas ir saugus: geriausias pasirinkimas kasdien.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Patikrintas ir plačiai suderinamas, lėtesnis už WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Tinklams ir šalims, kurios blokuoja VPN: ryšys atrodo kaip įprastas žiniatinklio srautas. Lėtesnis: laikykite jį atsargai.';
+
+  @override
   String get connection_connect => 'Prisijungti';
 
   @override
@@ -590,6 +612,9 @@ class AppLocalizationsLt extends AppLocalizations {
   String get action_renew => 'Atnaujinti';
 
   @override
+  String get action_update => 'Atnaujinti';
+
+  @override
   String get action_signOut => 'Atsijungti nuo paskyros';
 
   @override
@@ -735,6 +760,8 @@ class AppLocalizationsLt extends AppLocalizations {
       'location_migration_device_changed': 'Keičiant vietą įrenginys pasikeitė',
       'tunnel_stop_failed': 'Vietos keitimas nepasiekiamas',
       'device_clock_ahead': 'Įrenginio laikrodis skuba',
+      'stealth_preference_unavailable': 'Stealth nepasiekiamas',
+      'stealth_update_required': 'Stealth reikia naujinio',
       'other': 'Nepavyko atlikti veiksmo',
     });
     return '$_temp0';
@@ -789,6 +816,10 @@ class AppLocalizationsLt extends AppLocalizations {
           'Prieš naują ryšį ankstesnis tunelis turi būti visiškai sustabdytas.',
       'device_clock_ahead':
           'Atrodo, kad šio įrenginio laikrodis skuba. Įjunkite automatinę datą ir laiką, kad liktumėte prisijungę.',
+      'stealth_preference_unavailable':
+          'Stealth dabar negalima naudoti. FuzeVPN jungiasi režimu Automatinis.',
+      'stealth_update_required':
+          'Stealth reikia naujesnės FuzeVPN versijos. Atnaujinkite programą per Google Play.',
       'other':
           'Veiksmo nepavyko užbaigti. Bandykite dar kartą arba palaikymo tarnybai nusiųskite diagnostikos kodą.',
     });
@@ -836,6 +867,10 @@ class AppLocalizationsLt extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 nepasiekiamas',
       'invalid_ip_families': 'Tinklo konfigūracija atmesta',
       'openvpn_renewal_expired': 'OpenVPN sertifikato galiojimas baigėsi',
+      'network_offline': 'Nėra interneto ryšio',
+      'network_captive_portal': 'Reikia prisijungti prie tinklo',
+      'network_unvalidated': 'Tinklas be interneto',
+      'api_unreachable': 'FuzeVPN neatsako',
       'other': 'Paslauga nepasiekiama',
     });
     return '$_temp0';
@@ -902,10 +937,22 @@ class AppLocalizationsLt extends AppLocalizations {
           'Tunelio konfigūracija neišsami arba neatitinka leistinų adresų. Bandykite dar kartą programoje.',
       'openvpn_renewal_expired':
           'OpenVPN sertifikato galiojimas baigėsi. Norėdami atnaujinti sertifikatą, programoje pradėkite naują ryšį.',
+      'network_offline':
+          'Patikrinkite „Wi-Fi“ arba mobiliuosius duomenis ir bandykite dar kartą.',
+      'network_captive_portal':
+          'Šis tinklas prašo prisijungti jo tinklalapyje. Prisijunkite ir bandykite dar kartą.',
+      'network_unvalidated':
+          'Atrodo, kad šis tinklas nesuteikia prieigos prie interneto. Išbandykite kitą tinklą.',
+      'api_unreachable':
+          'FuzeVPN neatsako iš šio tinklo. Bandykite vėliau arba naudokite kitą tinklą.',
       'other': 'Įvyko serverio klaida. Bandykite vėliau.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN neatsako iš šio tinklo. Pasirinkite protokolą Automatinis arba Stealth, kad vis tiek prisijungtumėte.';
 
   @override
   String get notice_retryLater => 'Bandykite dar kartą po kelių akimirkų.';
@@ -1052,6 +1099,10 @@ class AppLocalizationsLt extends AppLocalizations {
       'openvpn_recovery_failed': 'Nepavyko atkurti OpenVPN',
       'openvpn_renewal_required': 'Reikia atnaujinti OpenVPN sertifikatą',
       'openvpn_renewal_rate_limited': 'Per daug bandymų',
+      'stealth_entries_unavailable': 'Stealth neparuoštas',
+      'stealth_engine_unavailable': 'Stealth nepasiekiamas',
+      'stealth_handshake_timeout': 'Stealth neatsakė',
+      'cached_profile_unavailable': 'Nėra išsaugoto ryšio',
       'other': 'Neklasifikuota vietinė VPN klaida',
     });
     return '$_temp0';
@@ -1258,6 +1309,14 @@ class AppLocalizationsLt extends AppLocalizations {
       'csr_generation_failed':
           'Android Keystore nepavyko sukurti arba pasirašyti OpenVPN P-256 CSR.',
       'openvpn_renewal_rate_limited': 'Prieš bandydami dar kartą, palaukite.',
+      'stealth_entries_unavailable':
+          'Šiame įrenginyje nėra galiojančių Stealth duomenų. Vieną kartą prisijunkite, kol FuzeVPN pasiekiamas, arba pasirinkite Automatinis.',
+      'stealth_engine_unavailable':
+          'Stealth negali pasileisti šiame įrenginyje. Pasirinkite Automatinis arba WireGuard.',
+      'stealth_handshake_timeout':
+          'Tunelis neatsakė per Stealth. Bandykite vėliau arba pasirinkite kitą vietą.',
+      'cached_profile_unavailable':
+          'FuzeVPN nepasiekiamas ir joks išsaugotas ryšys neatitinka šios vietos. Bandykite vėliau.',
       'other':
           'Įvyko nedokumentuota vietinė klaida. Išsiųskite toliau rodomą diagnostikos kodą palaikymo tarnybai.',
     });
@@ -2079,6 +2138,14 @@ class AppLocalizationsLt extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Paslauga laikinai nepasiekiama. Netrukus bandykite dar kartą.';
+
+  @override
+  String get guest_networkOffline =>
+      'Nėra interneto ryšio. Patikrinkite „Wi-Fi“ arba mobiliuosius duomenis ir bandykite dar kartą.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN neatsako iš šio tinklo. Bandykite vėliau arba naudokite kitą tinklą.';
 
   @override
   String get guest_restoreError =>

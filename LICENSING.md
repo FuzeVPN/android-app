@@ -21,6 +21,9 @@ third-party code or imply ownership of its copyrights.
 | Original files already carrying Apache-2.0 or another notice | The existing file notice |
 | OpenVPN 3 Core | Upstream AGPL-3.0 / MPL-2.0 options; this project uses MPL-2.0 |
 | WireGuard Java tunnel / wireguard-go | Apache-2.0 / MIT |
+| Xray-core, REALITY and gopher-luar (Stealth mode engine, linked into `libwg-go.so`) | MPL-2.0; one Xray-core file is modified by FuzeVPN and published with its patch under `android/source-distribution/modified/` |
+| `github.com/juju/ratelimit` (linked by Xray-core) | LGPL-3.0 with its static or dynamic linking exception; its notice and the LGPL-3.0 and GPL-3.0 texts are shown in the app |
+| Other Go modules linked into `libwg-go.so` | Their individual upstream licenses (BSD-2-Clause, BSD-3-Clause, MIT, Apache-2.0 with gRPC's NOTICE), listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 | wireguard-tools source and the AAR's `libwg.so`/`libwg-quick.so` (excluded from the APK and App Bundle) | GPL-2.0-only, per-file MIT alternatives and netlink LGPL-2.1-or-later; retain the complete upstream notices |
 | OpenSSL / Asio / fmt / lz4 | Apache-2.0 / BSL-1.0 / MIT / BSD-2-Clause |
 | Go sources and modules | Their individual upstream licenses |
@@ -42,6 +45,11 @@ The native WireGuard AAR contains components with different licenses.
 Its Java license does not cover all native executables. MPL is a file-level
 license: supplying an executable containing MPL-covered code requires making
 the applicable source available and informing recipients where to obtain it.
+`libwg-go.so` also contains MPL-2.0 code: Xray-core, REALITY and
+gopher-luar, linked for Stealth mode. Their complete module archives are in
+`android/source-distribution/`, and the one Xray-core file built with a FuzeVPN
+patch (`app/proxyman/inbound/worker.go`) is published there as compiled; the
+patch itself is `tunnel/tools/libwg-go/xray-udp-queue.patch`.
 Preserve the corresponding source, patches, build instructions and notices
 when distributing your own binaries.
 
@@ -51,7 +59,9 @@ The in-app "Component licenses" page (Account, `showLicensePage`) shows:
 
 - the Flutter/Dart package notices and the texts under `assets/licenses/`
   (OpenVPN 3 Core, OpenSSL, Asio, fmt, lz4, Go, wireguard-go, WireGuard
-  Android, Twemoji, Unicode);
+  Android, Xray-core and every other Go module linked into `libwg-go.so`,
+  Twemoji, Unicode); the Xray-core entry names the file FuzeVPN modified and
+  where its source is published;
 - the third-party notices declared by the Google Android SDK AARs of the
   release classpath (`third_party_licenses.json`/`.txt`), reproduced verbatim
   because Android packaging drops them (`lib/widgets/google_sdk_notices.dart`);

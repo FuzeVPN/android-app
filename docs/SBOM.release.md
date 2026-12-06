@@ -105,19 +105,56 @@ régénéré avec le générateur courant.
 ## Go : outil de compilation et runtime statique
 
 L'AAR courant porte le SHA-256
-`bf563b779e670647e7d47751e7f4ff5d90299272640af7814c52f74bfe8c4b73`.
+`113906da8673ba573e012f408bc085e29036685099b0f59209908b419db242ca` (avec le
+moteur du mode furtif, Xray-core ; assemblé à partir de l'AAR officiel, voir NATIVE_DEPENDENCIES.md).
 Le générateur vérifie son empreinte, celles des ABI et des entrées de sources Go
 énumérées par sa provenance. Les informations de chaque `libwg-go.so` sont
 décodées depuis l'enregistrement ELF Go build-info : une simple chaîne de
 version trouvée dans un fichier n'est pas acceptée.
 
 - Le compilateur courant est représenté comme dépendance de construction
-  **Go 1.26.9**.
-- Le runtime et la bibliothèque standard **Go 1.26.9** sont un paquet distinct,
+  **Go 1.27.4**.
+- Le runtime et la bibliothèque standard **Go 1.27.4** sont un paquet distinct,
   relié par `STATIC_LINK` aux bibliothèques de l'AAR qui l'incorporent.
 - Les enregistrements de modules incorporés indiquent WireGuard
-  `v0.0.0-20261024220952-b3bc704ef0ee`. Ils ne prouvent pas la présence de tous les
-  paquets ou symboles d'un module, notamment d'un symbole visé par une CVE.
+  `v0.0.0-20261024220952-b3bc704ef0ee`, Xray-core
+  `v1.260327.1-0.20261109052709-676eaf66f8f0` et 25 autres modules (27 en tout).
+  Ils ne prouvent pas la présence de tous les paquets ou symboles d'un module,
+  notamment d'un symbole visé par une CVE.
+- `libwg-go.so` est compilé en `-mod=vendor` : ses enregistrements de modules ne
+  portent pas d'empreinte `h1:`. Celle du `go.sum` de la provenance (lui-même
+  vérifié contre `nativeBuild.sourceHashes`) est alors reportée dans l'annotation
+  du module, avec `goSumSource: go.sum of the AAR provenance` ; une empreinte
+  lue dans l'ELF reste marquée `build-info`.
+
+### Fichier modifié de Xray-core (générateur du 5 décembre 2026)
+
+Le build natif compile `app/proxyman/inbound/worker.go` d'Xray-core avec le
+correctif revu `xray-udp-queue.patch`, par un overlay qui ne laisse aucune trace
+dans les informations de build Go. Le générateur lit donc `xrayCore` dans les
+métadonnées de l'AAR : le correctif et son manifeste `xray-udp-queue.json`
+doivent figurer parmi les entrées hachées de `nativeBuild.sourceHashes` et avoir
+les empreintes enregistrées, avec le même module, la même version, le même
+commit et la même licence. Le fichier modifié est lu là où la distribution de
+sources le publie
+(`android/source-distribution/modified/github.com/xtls/xray-core@<version>/app/proxyman/inbound/worker.go`) ;
+le fichier amont est son inverse exact par les substitutions du manifeste, et
+les deux empreintes doivent correspondre. Le document contient alors :
+
+- le fichier amont et le fichier modifié, avec leurs SHA-256 et SHA-1, reliés
+  par `FILE_MODIFIED` (fichier modifié vers fichier amont) et annotés du
+  module, du commit et de la licence déclarée **MPL-2.0** ;
+- le correctif, relié au fichier amont par `PATCH_APPLIED` ;
+- chaque `libwg-go.so` de l'AAR relié au fichier modifié par `GENERATED_FROM` ;
+- le paquet du module Xray-core avec `licenseDeclared: MPL-2.0` et son
+  emplacement `git+https://github.com/xtls/xray-core@<commit>` ;
+- l'entrée `coverage.modifiedUpstreamFiles` de l'annotation du document.
+
+Un module Xray-core lié sans `xrayCore` dans les métadonnées, une autre version,
+un autre correctif, un correctif absent des entrées hachées ou un fichier publié
+différent sont refusés. Le contrôle sur les entrées du dépôt (5 décembre 2026)
+donne 170 paquets et 19 fichiers : les 16 entrées de l'AAR, le correctif, le
+fichier amont et le fichier modifié.
 - L'AAB historique conserve son runtime **Go 1.24.3** et sa version WireGuard
   `v0.0.0-20250521234502-f333402bd9cb`, lus directement dans les deux ABI livrées.
   Ils ne sont pas remplacés dans l'inventaire par les versions nouvellement
@@ -220,11 +257,12 @@ poste ni flag de linker arbitraire n'est exporté depuis Go build-info.
 python -m unittest discover -s tools/tests -p test_generate_release_sbom.py -v
 ```
 
-Les **44 tests** couvrent notamment les 48 omissions de modules et deux écarts
+Les **46 tests** couvrent notamment les 48 omissions de modules et deux écarts
 de version, les deux versions de chaque configuration, le runtime Go statique,
 la coexistence des anciens/nouveaux runtimes, les composants natifs
 Asio/fmt/lz4, wireguard-tools et le moteur Flutter/Dart (y compris sur les
-entrées réelles du dépôt), les empreintes des livrables, l'absence de
+entrées réelles du dépôt), l'attribution du fichier modifié de Xray-core et
+ses refus, les empreintes des livrables, l'absence de
 provenance inventée, la distinction historique/unsigned-worktree, la stabilité
 de génération et le rejet des entrées corrompues ou remplacées.
 

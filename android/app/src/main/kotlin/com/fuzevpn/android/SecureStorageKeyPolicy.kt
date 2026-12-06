@@ -36,6 +36,7 @@ internal object SecureStorageKeyPolicy {
     private const val SESSION_LOGOUT_PENDING = "fuzevpn.session.logout_pending"
     private const val DEVICE_CURRENT = "fuzevpn.device.current"
     private const val DEVICE_LOCATION_MIGRATION_PREFIX = "fuzevpn.device.location_migration."
+    private const val STEALTH_CURRENT = "fuzevpn.stealth.current"
     private const val VERIFICATION_NEEDED = "fuzevpn.preference.account.verification_needed"
     // Former global slots, named by their account identifier: read once to migrate, then deleted.
     private const val LEGACY_VERIFICATION_NEEDED_PREFIX = "fuzevpn.preference.account.verification_needed."
@@ -84,10 +85,16 @@ internal object SecureStorageKeyPolicy {
                 key.startsWith(LEGACY_VERIFICATION_NEEDED_PREFIX)
         } else {
             Regex("account_[a-f0-9]{48}").matches(scope) &&
-                key in setOf(SESSION_CURRENT, SESSION_REFRESH, SESSION_RENEWAL_PENDING, VERIFICATION_NEEDED)
+                key in setOf(SESSION_CURRENT, SESSION_REFRESH, SESSION_RENEWAL_PENDING, VERIFICATION_NEEDED, STEALTH_CURRENT)
         }
 
     fun currentDevice(accountId: String) = account(accountId, DEVICE_CURRENT)
+
+    /**
+     * Native only: the stealth entries of the account's current device (stealth/StealthEntries.kt),
+     * bearer secrets included. One fixed key, so the session purge erases it with the session.
+     */
+    fun stealthEntries(accountId: String) = account(accountId, STEALTH_CURRENT)
 
     fun locationMigration(accountId: String, deviceId: String): SecureStorageSlot = account(
         accountId,

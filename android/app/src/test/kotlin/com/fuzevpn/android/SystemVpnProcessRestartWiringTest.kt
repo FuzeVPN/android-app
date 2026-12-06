@@ -163,7 +163,8 @@ class SystemVpnProcessRestartWiringTest {
     @Test fun aRestartWithoutNetworkWaitsInTheForegroundBeforeReservingAnything() {
         val restore = block(bridge, "private fun startSystemRestore(selfStarted: Boolean)")
         val eligible = restore.indexOf("checkProcessRestartEligible(")
-        val offline = restore.indexOf("if (!openVpn.hasUsableNetwork()) {")
+        // The profile's network: validated, or only present where the stealth engine may carry it.
+        val offline = restore.indexOf("if (!restoreHasNetwork(saved.profile)) {")
         val waitingHost = restore.indexOf("SharedVpnHost.start(appContext)")
         val armed = restore.indexOf("processRestartWaiting = true")
         val wait = restore.indexOf("awaitSystemVpnNetwork(")
@@ -222,7 +223,11 @@ class SystemVpnProcessRestartWiringTest {
         // Second pass (27/11): the network the restart's first look found is looked at again under the
         // mutex just before reserving; only a restart that found none waits, and only with its host.
         assertTrue(restore, restore.contains("if (waitingHost) try {"))
-        val recheck = restore.indexOf("if (selfStarted && !waitingHost && !openVpn.hasUsableNetwork()) return@withTunnelOperation null")
+        // The same network as that first look: the profile it read decides which (restoreHasNetwork).
+        val recheck = restore.indexOf(
+            "if (selfStarted && !waitingHost && !(lookedAt?.let(::restoreHasNetwork) ?: openVpn.hasUsableNetwork())) {")
+        assertTrue(restore, restore.indexOf("return@withTunnelOperation null", recheck) in recheck until recheck + 200)
+        assertTrue(restore, restore.indexOf("lookedAt = saved.profile") in eligible until offline)
         assertTrue(restore, recheck in wait until restore.indexOf("resumeRegistry.snapshot()", wait))
         assertTrue(restore, restore.contains("while (reserved == null) {") && restore.contains("if (selfStarted && !waitingHost) {"))
         // The wait over, what it showed of the record is read again before the cleanup publishes.
@@ -417,14 +422,18 @@ class SystemVpnProcessRestartWiringTest {
     @Test fun theWaitForANetworkAndAHostKeptWithoutATunnelReachWhatAndroidShows() {
         val words = block(kotlin("VpnForegroundService.kt"), "internal fun notificationFor(")
         assertTrue(words, words.contains(
-            "val words = VpnNotificationText.of(protocol, status, reconnecting, actionRequired, waitingForNetwork)"))
+            "val words = VpnNotificationText.of(protocol, status, reconnecting, actionRequired, waitingForNetwork, stealth)"))
         assertTrue(words, words.contains(".setContentTitle(words.title(localized))") &&
             words.contains(".setContentText(words.text(localized))"))
         assertFalse(words, words.contains("R.string.vpn_notification_"))
         val notifier = kotlin("WireGuardForegroundNotifier.kt")
         val start = block(notifier, "fun startProtocol(")
         assertTrue(start, start.contains("content.set(Content(newStatus, selected, isReconnecting, requiresAction, isWaitingForNetwork))"))
-        assertTrue(notifier, notifier.contains("shown.actionRequired, shown.waitingForNetwork)"))
+        assertTrue(notifier, notifier.contains("shown.actionRequired, shown.waitingForNetwork, shown.stealth)"))
+        // « Stealth » reaches the patched AAR's notification and the companion service alike.
+        val update = block(notifier, "fun update(")
+        assertTrue(update, update.contains("stealth = isStealth ?: it.stealth)") &&
+            update.contains("isReconnecting, isWaitingForNetwork, shown.stealth)"))
         val restore = block(bridge, "private fun startSystemRestore(selfStarted: Boolean)")
         assertTrue(restore, restore.contains("requiresAction = unprotected, isWaitingForNetwork = waiting)"))
         assertTrue(restore, restore.contains("onWaiting = { if (!waiting) { waiting = true; showRestoreStep(waiting = true) } },"))

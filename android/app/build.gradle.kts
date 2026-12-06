@@ -28,6 +28,18 @@ val debugApiBaseUrl = providers.gradleProperty("dart-defines").map { defines ->
         ?.takeIf { Regex("https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?").matches(it) }
         .orEmpty()
 }.orElse("")
+// The stealth engine (Xray-core) is linked into the patched AAR's libwg-go. Its version, read from
+// that AAR's metadata (xrayCore.engineVersion), is what Flutter offers and the API is told; an AAR
+// built before the engine has no such member: no engine, an empty version.
+val stealthEngineVersion = providers.fileContents(
+    rootProject.layout.projectDirectory.file("third_party/wireguard-android/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json"),
+).asText.map { text ->
+    val xrayCore = (groovy.json.JsonSlurper().parseText(text) as Map<*, *>)["xrayCore"] as? Map<*, *>
+    if (xrayCore == null || !xrayCore.containsKey("engineVersion")) return@map ""
+    // Embedded in a Java string literal, and sent as engine_version: three numbers, as the API reads them.
+    (xrayCore["engineVersion"] as? String)?.takeIf { Regex("[0-9]{1,3}\\.[0-9]{1,3}\\.[0-9]{1,3}").matches(it) }
+        ?: throw GradleException("xrayCore.engineVersion of the patched WireGuard AAR is not three numbers")
+}.orElse("")
 val nativeBundleRoot = file("src/main/cpp/third_party")
 val nativeBundleManifest = rootProject.file("native-provenance/bundle.sha256")
 val verifyNativeBundle = tasks.register("verifyNativeBundle") {
@@ -176,6 +188,8 @@ android.buildTypes.configureEach {
     val needsPatchedRuntime = type != "debug" || selected
     buildConfigField("boolean", "USE_PATCHED_WIREGUARD_AAR", needsPatchedRuntime.toString())
     buildConfigField("String", "DEBUG_API_BASE_URL", "\"${if (type == "debug") debugApiBaseUrl.get() else ""}\"")
+    // Empty without the patched AAR: the Maven one has no stealth engine.
+    buildConfigField("String", "STEALTH_ENGINE_VERSION", "\"${if (needsPatchedRuntime) stealthEngineVersion.get() else ""}\"")
     val verification = tasks.register("verify${type.replaceFirstChar { it.uppercaseChar() }}WireGuardAar") {
         group = "verification"
         description = "Verify the approved WireGuard runtime for $type"

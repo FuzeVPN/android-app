@@ -1121,7 +1121,7 @@ void main() {
           );
           await tester.pumpAndSettle();
           expect(find.text(locale.value[0]), findsOneWidget);
-          expect(find.byType(ChoiceChip), findsNothing);
+          expect(find.byType(ProtocolOptionTile), findsNothing);
           expect(find.byType(TextFormField), findsNothing);
           expect(h.controller.isSignedIn, isTrue);
           await tester.tap(
@@ -1214,13 +1214,13 @@ void main() {
         );
         await tester.tap(find.text('Options avancées'));
         await tester.pumpAndSettle();
-        final protocol = find.widgetWithText(ChoiceChip, 'OpenVPN');
+        final protocol = find.widgetWithText(ProtocolOptionTile, 'OpenVPN');
         expect(
-          tester.widget<ChoiceChip>(protocol).onSelected,
+          tester.widget<ProtocolOptionTile>(protocol).onSelected,
           ownMigration ? isNull : isNotNull,
         );
         if (!ownMigration) {
-          await tester.ensureVisible(protocol);
+          await _scrollTo(tester, protocol);
           await tester.tap(protocol);
           await tester.pump();
           expect(h.controller.selectedProtocol, VpnProtocol.openVpn);
@@ -2749,23 +2749,70 @@ void main() {
           'golang.org/x/crypto',
           'golang.org/x/net',
           'golang.org/x/sys',
+          // Go modules linked into libwg-go with the Stealth engine.
+          'github.com/xtls/xray-core',
+          'github.com/xtls/reality',
+          'github.com/refraction-networking/utls',
+          'github.com/apernet/quic-go',
+          'github.com/quic-go/qpack',
+          'github.com/google/uuid',
+          'github.com/gorilla/websocket',
+          'github.com/juju/ratelimit',
+          'github.com/klauspost/compress',
+          'github.com/klauspost/cpuid/v2',
+          'github.com/miekg/dns',
+          'github.com/molecule-man/go-brrr',
+          'github.com/pires/go-proxyproto',
+          'github.com/yuin/gopher-lua',
+          'layeh.com/gopher-luar',
+          'go4.org/netipx',
+          'golang.org/x/crypto/x509roots/fallback',
+          'golang.org/x/exp',
+          'golang.org/x/sync',
+          'golang.org/x/text',
+          'google.golang.org/grpc',
+          'google.golang.org/protobuf',
+          'lukechampine.com/blake3',
         ]),
       );
       // wireguard-tools is not shipped: its licence is no longer listed.
       expect(packages, isNot(contains('wireguard-tools')));
+      String text(String name) => entries
+          .singleWhere((entry) => entry.packages.contains(name))
+          .paragraphs
+          .map((paragraph) => paragraph.text)
+          .join('\n');
       for (final name in <String>[
         'OpenSSL',
         'wireguard-go',
         'Noto Sans Arabic',
+        'github.com/xtls/xray-core',
+        'github.com/juju/ratelimit',
+        'google.golang.org/grpc',
       ]) {
-        final entry = entries.singleWhere(
-          (entry) => entry.packages.contains(name),
-        );
-        expect(
-          entry.paragraphs.map((paragraph) => paragraph.text).join('\n').length,
-          greaterThan(500),
-        );
+        expect(text(name).length, greaterThan(500));
       }
+      // MPL-2.0: the modified Xray-core file and where its source is published.
+      expect(text('github.com/xtls/xray-core'), contains('worker.go'));
+      expect(
+        text('github.com/xtls/xray-core'),
+        contains('https://github.com/FuzeVPN/android-app'),
+      );
+      expect(
+        text('github.com/xtls/xray-core'),
+        contains('Mozilla Public License Version 2.0'),
+      );
+      // LGPL-3.0 with its linking exception, accompanied by the GNU GPL text.
+      expect(text('github.com/juju/ratelimit'), contains('special exception'));
+      expect(
+        text('github.com/juju/ratelimit'),
+        contains('GNU GENERAL PUBLIC LICENSE'),
+      );
+      // Apache-2.0 NOTICE of gRPC.
+      expect(
+        text('google.golang.org/grpc'),
+        contains('Copyright 2014 gRPC authors.'),
+      );
       expect(tester.takeException(), isNull);
     },
   );
@@ -2837,6 +2884,7 @@ void main() {
         expect(find.text('WireGuard'), findsOneWidget);
         expect(find.text('OpenVPN'), findsOneWidget);
 
+        await _scrollTo(tester, find.text('OpenVPN'));
         await tester.tap(find.text('OpenVPN'));
         await tester.pump();
 

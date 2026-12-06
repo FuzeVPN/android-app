@@ -290,6 +290,28 @@ class AppLocalizationsLv extends AppLocalizations {
   String get connection_protocol => 'Protokols';
 
   @override
+  String get connection_protocolAutomatic => 'Automātiski';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Izmanto WireGuard un mēģina Stealth, ja WireGuard ir bloķēts.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Izmanto WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Ātrs un drošs: labākā izvēle ikdienai.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Pārbaudīts un plaši saderīgs, lēnāks par WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Tīkliem un valstīm, kas bloķē VPN: savienojums izskatās kā parasta tīmekļa datplūsma. Lēnāks: paturiet to rezervē.';
+
+  @override
   String get connection_connect => 'Savienot';
 
   @override
@@ -591,6 +613,9 @@ class AppLocalizationsLv extends AppLocalizations {
   String get action_renew => 'Atjaunot';
 
   @override
+  String get action_update => 'Atjaunināt';
+
+  @override
   String get action_signOut => 'Izrakstīties';
 
   @override
@@ -739,6 +764,8 @@ class AppLocalizationsLv extends AppLocalizations {
           'Ierīce mainījās atrašanās vietas maiņas laikā',
       'tunnel_stop_failed': 'Atrašanās vietas maiņa nav pieejama',
       'device_clock_ahead': 'Ierīces pulkstenis steidzas',
+      'stealth_preference_unavailable': 'Stealth nav pieejams',
+      'stealth_update_required': 'Stealth ir nepieciešams atjauninājums',
       'other': 'Darbība neizdevās',
     });
     return '$_temp0';
@@ -791,6 +818,10 @@ class AppLocalizationsLv extends AppLocalizations {
           'Pirms jaunā savienojuma iepriekšējais tunelis ir pilnībā jāaptur.',
       'device_clock_ahead':
           'Šīs ierīces pulkstenis, šķiet, steidzas. Ieslēdziet automātisko datumu un laiku, lai saglabātu aktīvu sesiju.',
+      'stealth_preference_unavailable':
+          'Stealth pašlaik nevar izmantot. FuzeVPN izveido savienojumu režīmā Automātiski.',
+      'stealth_update_required':
+          'Stealth nepieciešama jaunāka FuzeVPN versija. Atjauniniet lietotni pakalpojumā Google Play.',
       'other':
           'Darbību neizdevās pabeigt. Mēģiniet vēlreiz vai nosūtiet diagnostikas kodu atbalsta dienestam.',
     });
@@ -838,6 +869,10 @@ class AppLocalizationsLv extends AppLocalizations {
       'ipv6_unavailable': 'IPv6 nav pieejams',
       'invalid_ip_families': 'Tīkla konfigurācija noraidīta',
       'openvpn_renewal_expired': 'OpenVPN sertifikāta derīgums beidzies',
+      'network_offline': 'Nav interneta savienojuma',
+      'network_captive_portal': 'Nepieciešama pieteikšanās tīklā',
+      'network_unvalidated': 'Tīkls bez interneta',
+      'api_unreachable': 'FuzeVPN neatbild',
       'other': 'Pakalpojums nav pieejams',
     });
     return '$_temp0';
@@ -907,10 +942,22 @@ class AppLocalizationsLv extends AppLocalizations {
           'Tuneļa konfigurācija ir nepilnīga vai neatbilst atļautajām adresēm. Mēģiniet vēlreiz no lietotnes.',
       'openvpn_renewal_expired':
           'OpenVPN sertifikāta derīgums ir beidzies. Lai atjaunotu sertifikātu, lietotnē sāciet jaunu savienojumu.',
+      'network_offline':
+          'Pārbaudiet Wi-Fi vai mobilos datus un mēģiniet vēlreiz.',
+      'network_captive_portal':
+          'Šis tīkls prasa pieteikties tā tīmekļa lapā. Piesakieties un mēģiniet vēlreiz.',
+      'network_unvalidated':
+          'Šķiet, ka šis tīkls nenodrošina piekļuvi internetam. Izmēģiniet citu tīklu.',
+      'api_unreachable':
+          'FuzeVPN neatbild no šī tīkla. Mēģiniet vēlāk vai izmantojiet citu tīklu.',
       'other': 'Radās servera kļūda. Mēģiniet vēlāk.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'FuzeVPN neatbild no šī tīkla. Izvēlieties protokolu Automātiski vai Stealth, lai tomēr izveidotu savienojumu.';
 
   @override
   String get notice_retryLater => 'Mēģiniet vēlreiz pēc dažiem brīžiem.';
@@ -1060,6 +1107,10 @@ class AppLocalizationsLv extends AppLocalizations {
       'openvpn_recovery_failed': 'OpenVPN atkopšana neizdevās',
       'openvpn_renewal_required': 'Nepieciešams atjaunot OpenVPN sertifikātu',
       'openvpn_renewal_rate_limited': 'Pārāk daudz mēģinājumu',
+      'stealth_entries_unavailable': 'Stealth nav gatavs',
+      'stealth_engine_unavailable': 'Stealth nav pieejams',
+      'stealth_handshake_timeout': 'Stealth neatbildēja',
+      'cached_profile_unavailable': 'Nav saglabāta savienojuma',
       'other': 'Neklasificēta natīvā VPN kļūda',
     });
     return '$_temp0';
@@ -1271,6 +1322,14 @@ class AppLocalizationsLv extends AppLocalizations {
           'Android Keystore nevarēja izveidot vai parakstīt OpenVPN P-256 CSR.',
       'openvpn_renewal_rate_limited':
           'Lūdzu, pagaidiet, pirms mēģināt vēlreiz.',
+      'stealth_entries_unavailable':
+          'Šajā ierīcē nav derīgu Stealth datu. Vienreiz izveidojiet savienojumu, kamēr FuzeVPN ir sasniedzams, vai izvēlieties Automātiski.',
+      'stealth_engine_unavailable':
+          'Stealth nevar startēt šajā ierīcē. Izvēlieties Automātiski vai WireGuard.',
+      'stealth_handshake_timeout':
+          'Tunelis neatbildēja caur Stealth. Mēģiniet vēlāk vai izvēlieties citu atrašanās vietu.',
+      'cached_profile_unavailable':
+          'FuzeVPN nav sasniedzams, un neviens saglabātais savienojums neatbilst šai atrašanās vietai. Mēģiniet vēlāk.',
       'other':
           'Kļūda nedokumentētā natīvā koda zarā. Nosūtiet tālāk redzamo diagnostikas kodu atbalsta dienestam.',
     });
@@ -2088,6 +2147,14 @@ class AppLocalizationsLv extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Pakalpojums īslaicīgi nav pieejams. Mēģiniet vēlreiz pēc brīža.';
+
+  @override
+  String get guest_networkOffline =>
+      'Nav interneta savienojuma. Pārbaudiet Wi-Fi vai mobilos datus un mēģiniet vēlreiz.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'FuzeVPN neatbild no šī tīkla. Mēģiniet vēlāk vai izmantojiet citu tīklu.';
 
   @override
   String get guest_restoreError =>

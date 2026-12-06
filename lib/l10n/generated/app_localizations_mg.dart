@@ -292,6 +292,28 @@ class AppLocalizationsMg extends AppLocalizations {
   String get connection_protocol => 'Protokole';
 
   @override
+  String get connection_protocolAutomatic => 'Ho azy';
+
+  @override
+  String get connection_protocolAutomaticHint =>
+      'Mampiasa WireGuard ary manandrana Stealth raha voasakana ny WireGuard.';
+
+  @override
+  String get connection_protocolAutomaticDirectHint => 'Mampiasa WireGuard.';
+
+  @override
+  String get connection_protocolWireGuardHint =>
+      'Haingana sy azo antoka: safidy tsara indrindra isan’andro.';
+
+  @override
+  String get connection_protocolOpenVpnHint =>
+      'Voazaha toetra ary mifanaraka amin’ny maro, miadana kokoa noho ny WireGuard.';
+
+  @override
+  String get connection_protocolStealthHint =>
+      'Ho an’ny tambajotra sy firenena manakana VPN: mampiseho ny fifandraisanao ho toy ny fifamoivoizana tranonkala tsotra. Miadana kokoa: tehirizo ho solony.';
+
+  @override
   String get connection_connect => 'Hifandray';
 
   @override
@@ -592,6 +614,9 @@ class AppLocalizationsMg extends AppLocalizations {
   String get action_renew => 'Havaozy';
 
   @override
+  String get action_update => 'Havaozina';
+
+  @override
   String get action_signOut => 'Hivoaka';
 
   @override
@@ -742,6 +767,8 @@ class AppLocalizationsMg extends AppLocalizations {
           'Niova ny fitaovana nandritra ny fiovana toerana',
       'tunnel_stop_failed': 'Tsy azo atao ny fiovana toerana',
       'device_clock_ahead': 'Mialoha ny famantaranandro ny fitaovana',
+      'stealth_preference_unavailable': 'Tsy misy ny Stealth',
+      'stealth_update_required': 'Mila fanavaozana ny Stealth',
       'other': 'Tsy nahomby ny asa',
     });
     return '$_temp0';
@@ -795,6 +822,10 @@ class AppLocalizationsMg extends AppLocalizations {
           'Tsy maintsy ampiatoina tanteraka ny tunnel teo aloha alohan’ny fifandraisana vaovao.',
       'device_clock_ahead':
           'Toa mialoha ny famantaranandro ao amin’ity fitaovana ity. Alefaso ny daty sy ny ora ho azy mba hijanona miditra amin’ny kaonty ianareo.',
+      'stealth_preference_unavailable':
+          'Tsy azo ampiasaina aloha ny Stealth. Mifandray amin’ny Ho azy ny FuzeVPN.',
+      'stealth_update_required':
+          'Mila dikan-teny FuzeVPN vaovao kokoa ny Stealth. Havaozy avy amin’ny Google Play ny fampiharana.',
       'other':
           'Tsy vita ny asa. Andramo indray na alefaso any amin’ny fanohanana ny kaody diagnostika.',
     });
@@ -843,6 +874,10 @@ class AppLocalizationsMg extends AppLocalizations {
       'ipv6_unavailable': 'Tsy azo ampiasaina ny IPv6',
       'invalid_ip_families': 'Nolavina ny fanamboarana tambajotra',
       'openvpn_renewal_expired': 'Lany daty ny sertifika OpenVPN',
+      'network_offline': 'Tsy misy fifandraisana Internet',
+      'network_captive_portal': 'Mila miditra amin’ny tambajotra',
+      'network_unvalidated': 'Tambajotra tsy misy Internet',
+      'api_unreachable': 'Tsy mamaly ny FuzeVPN',
       'other': 'Tsy azo ampiasaina ny serivisy',
     });
     return '$_temp0';
@@ -913,10 +948,22 @@ class AppLocalizationsMg extends AppLocalizations {
           'Tsy feno na tsy mifanaraka amin’ny adiresy nahazoan-dalana ny fanamboarana ny tunnel. Andramo indray avy ao amin’ny fampiharana.',
       'openvpn_renewal_expired':
           'Lany daty ny sertifika OpenVPN. Atombohy ny fifandraisana vaovao ao amin’ny fampiharana mba hanavao azy.',
+      'network_offline':
+          'Jereo ny Wi-Fi na ny angona finday, avy eo andramo indray.',
+      'network_captive_portal':
+          'Mangataka anao hiditra amin’ny pejy web-ny ity tambajotra ity. Midira, avy eo andramo indray.',
+      'network_unvalidated':
+          'Toa tsy manome fidirana amin’ny Internet ity tambajotra ity. Andramo tambajotra hafa.',
+      'api_unreachable':
+          'Tsy mamaly avy amin’ity tambajotra ity ny FuzeVPN. Andramo indray any aoriana na mampiasà tambajotra hafa.',
       'other': 'Nisy hadisoana tamin’ny mpizara. Andramo indray any aoriana.',
     });
     return '$_temp0';
   }
+
+  @override
+  String get notice_apiUnreachable_stealth =>
+      'Tsy mamaly avy amin’ity tambajotra ity ny FuzeVPN. Safidio ny protokola Ho azy na Stealth mba hifandraisana ihany.';
 
   @override
   String get notice_retryLater => 'Andramo indray afaka fotoana fohy.';
@@ -1081,6 +1128,10 @@ class AppLocalizationsMg extends AppLocalizations {
       'openvpn_recovery_failed': 'Tsy nahomby ny fanarenana OpenVPN',
       'openvpn_renewal_required': 'Ilaina ny fanavaozana ny sertifika OpenVPN',
       'openvpn_renewal_rate_limited': 'Fanandramana betsaka loatra',
+      'stealth_entries_unavailable': 'Tsy vonona ny Stealth',
+      'stealth_engine_unavailable': 'Tsy misy ny Stealth',
+      'stealth_handshake_timeout': 'Tsy namaly ny Stealth',
+      'cached_profile_unavailable': 'Tsy misy fifandraisana voatahiry',
       'other': 'Hadisoana VPN anatiny tsy voasokajy',
     });
     return '$_temp0';
@@ -1293,6 +1344,14 @@ class AppLocalizationsMg extends AppLocalizations {
           'Tsy afaka namorona na nanao sonia ny CSR P-256 OpenVPN ny Android Keystore.',
       'openvpn_renewal_rate_limited':
           'Miandrasa kely alohan’ny hanandrana indray, azafady.',
+      'stealth_entries_unavailable':
+          'Tsy manana antsipiriany Stealth manan-kery ity fitaovana ity. Mifandraisa indray mandeha raha azo tratrarina ny FuzeVPN, na safidio ny Ho azy.',
+      'stealth_engine_unavailable':
+          'Tsy afaka manomboka amin’ity fitaovana ity ny Stealth. Safidio ny Ho azy na WireGuard.',
+      'stealth_handshake_timeout':
+          'Tsy namaly tamin’ny alalan’ny Stealth ny tonelina. Andramo indray any aoriana na misafidiana toerana hafa.',
+      'cached_profile_unavailable':
+          'Tsy azo tratrarina ny FuzeVPN ary tsy misy fifandraisana voatahiry mifanaraka amin’ity toerana ity. Andramo indray any aoriana.',
       'other':
           'Tsy nahomby ny sampana anatiny tsy voarakitra. Alefaso any amin’ny fanohanana ny kaody diagnostika aseho eto ambany.',
     });
@@ -2114,6 +2173,14 @@ class AppLocalizationsMg extends AppLocalizations {
   @override
   String get guest_serviceUnavailable =>
       'Tsy azo ampiasaina vonjimaika ny serivisy. Andramo indray afaka fotoana fohy.';
+
+  @override
+  String get guest_networkOffline =>
+      'Tsy misy fifandraisana Internet. Jereo ny Wi-Fi na ny angona finday, avy eo andramo indray.';
+
+  @override
+  String get guest_apiUnreachable =>
+      'Tsy mamaly avy amin’ity tambajotra ity ny FuzeVPN. Andramo indray any aoriana na mampiasà tambajotra hafa.';
 
   @override
   String get guest_restoreError =>

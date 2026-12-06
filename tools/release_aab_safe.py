@@ -302,6 +302,20 @@ def run(name, args, cwd=None, extra_env=None):
 STALE_BUILD_OUTPUTS = ('build', 'android/build', 'android/app/build', 'android/app/.cxx', 'android/buildSrc/build',
                        '.dart_tool/flutter_build')
 
+WIREGUARD_AAR_METADATA = 'android/third_party/wireguard-android/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json'
+
+def wireguard_aar_guard():
+    """A provisional WireGuard AAR (not assembled from the official AAR by tools/build_wireguard_patched_aar.ps1,
+    so not reproducible by the published recipe) never reaches a release build."""
+    try:
+        metadata = json.loads((REPO / WIREGUARD_AAR_METADATA).read_text(encoding='utf-8'))
+    except (OSError, ValueError) as error:
+        raise RuntimeError('WireGuard AAR metadata is missing or unreadable: ' + WIREGUARD_AAR_METADATA) from error
+    require(isinstance(metadata, dict), 'WireGuard AAR metadata is not a JSON object')
+    provisional = sorted(key for key in metadata if key.startswith('provisional'))
+    require(not provisional, 'The WireGuard AAR is provisional (' + ', '.join(provisional) + '): rebuild it with '
+            'tools/build_wireguard_patched_aar.ps1 from the official AAR before a release build')
+
 def prepare_build(scope, **inputs):
     """New campaign directories, recorded inputs and the source checks every build stage runs first."""
     source_guard()
@@ -309,6 +323,7 @@ def prepare_build(scope, **inputs):
     require(not REPORT.exists() and (not DELIVERY.exists()), 'Choose a new run name; historical outputs must never be reused')
     stale = [name for name in STALE_BUILD_OUTPUTS if os.path.lexists(REPO / name)]
     require(not stale, 'Remove earlier build outputs before a release build: ' + ', '.join(stale))
+    wireguard_aar_guard()
     REPORT.mkdir(parents=True, exist_ok=False)
     DELIVERY.mkdir(parents=True, exist_ok=False)
     save('build-inputs.json', {'repository': CONFIG['source_repository'], 'commit': PIN, 'tree': git('rev-parse', 'HEAD^{tree}'), 'version': VERSION_NAME, 'version_code': VERSION_CODE, 'source': str(REPO), 'signature_dir': str(KIT / 'signature'), 'checks_skipped': False, 'started': datetime.now(timezone.utc).isoformat(), 'scope': scope, 'fuzevpn.usePatchedWireGuardAar': True, **inputs})
@@ -323,7 +338,7 @@ def prepare_build(scope, **inputs):
 def build():
     prepare_build('AAB ARM32/ARM64 and derived qualification APK', mode='aab')
     # x86_64 is shipped so x86 devices never run the ARM WireGuard runtime under translation
-    # (Go 1.26.9 procyieldAsm reads CNTFRQ_EL0, which ndk_translation 0.2.3 rejects).
+    # (Go 1.26.9 and 1.27.4 procyieldAsm read CNTFRQ_EL0, which ndk_translation 0.2.3 rejects).
     run('build-aab', [FLUTTER, 'build', 'appbundle', '--release', '--no-pub', '--target-platform', 'android-arm64,android-arm,android-x64', '--android-project-arg=fuzevpn.usePatchedWireGuardAar=true'])
     source_guard()
     shutil.copyfile(REPO / 'build/app/outputs/bundle/release/app-release.aab', DELIVERY / f'FuzeVPN-Android-v{VERSION_CODE}-release-unsigned.aab')
