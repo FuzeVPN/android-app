@@ -1,3 +1,62 @@
+# Android 1.2.1+80201 — 2026-12-06
+
+## Français
+
+- Protocole : Connexion > Options avancées > Protocole propose quatre choix,
+  chacun avec une courte description : Automatique (par défaut), WireGuard,
+  OpenVPN et Stealth. Un choix WireGuard ou OpenVPN déjà fait est conservé.
+- Stealth : pour les réseaux et les pays qui bloquent les VPN, la connexion
+  WireGuard passe pour du trafic Web ordinaire (VLESS + REALITY, par Xray-core
+  intégré à l'app). Plus lent, il sert de secours. La notification et la tuile
+  indiquent « Stealth » quand il est utilisé. Il n'est proposé que lorsque le
+  service FuzeVPN l'active pour le compte.
+- Automatique : l'app se connecte en WireGuard et, si WireGuard est bloqué,
+  essaie Stealth dans le même tunnel, sans couper la protection. Les accès
+  Stealth sont essayés dans l'ordre remis par le service : les serveurs avant
+  les relais.
+- Hors ligne ou service injoignable : l'app distingue un téléphone sans
+  Internet, un portail captif (Wi-Fi d'hôtel ou de gare), un réseau sans accès
+  validé et un service FuzeVPN injoignable, au lieu d'afficher une erreur
+  d'API. Cela vaut pour la connexion au compte, Google, l'abonnement et la
+  restauration des achats ; pour les invités, un réseau sans accès validé est
+  traité comme un service injoignable.
+
+Limite : les traductions autres que le français et l'anglais n'ont pas toutes
+été relues par un locuteur natif.
+
+## English
+
+- Protocol: Connection > Advanced options > Protocol offers four choices, each
+  with a short description: Automatic (the default), WireGuard, OpenVPN and
+  Stealth. A WireGuard or OpenVPN choice already made is kept.
+- Stealth: for networks and countries that block VPNs, the WireGuard
+  connection looks like ordinary web traffic (VLESS + REALITY, through
+  Xray-core built into the app). Slower, it is meant as a fallback. The
+  notification and the tile show "Stealth" while it is in use. It is offered
+  only once the FuzeVPN service enables it for the account.
+- Automatic: the app connects with WireGuard and, if WireGuard is blocked,
+  tries Stealth in the same tunnel, without dropping the protection. Stealth
+  entries are tried in the order the service gives: servers before relays.
+- Offline or service unreachable: the app tells apart a phone without
+  Internet, a captive portal (hotel or station Wi-Fi), a network without
+  validated access and an unreachable FuzeVPN service, instead of showing an
+  API error. This applies to account sign-in, Google, the subscription and
+  purchase restore; for guests, a network without validated access is treated
+  as an unreachable service.
+
+Limit: translations other than French and English have not all been reviewed
+by a native speaker.
+
+## Qualification / Validation
+
+Local validation: 24 steps passed (4,280 Flutter, 679 JVM, 291 Python and 379
+bridge-host tests; lint without errors or warnings). The WireGuard native
+library is rebuilt with Go 1.27.4 and Xray-core 26.11.9, so it also changes the
+direct WireGuard path. Not yet tried: this build on an emulator or a device,
+and a real Stealth entry.
+
+---
+
 # Android 1.1.0+80100 — 2026-12-03
 
 ## Français
