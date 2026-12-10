@@ -514,11 +514,14 @@ class _SessionTerminationPage extends StatelessWidget {
               ),
             ),
           ),
-        const SizedBox(height: 8),
-        TextButton(
-          onPressed: controller.openSystemVpnSettings,
-          child: Text(context.copy('protection.openSettings')),
-        ),
+        // A TV has no VPN settings to open.
+        if (!DeviceProfile.of(context).television) ...[
+          const SizedBox(height: 8),
+          TextButton(
+            onPressed: controller.openSystemVpnSettings,
+            child: Text(context.copy('protection.openSettings')),
+          ),
+        ],
         if (result.stopError != null || result.storageError != null) ...[
           const SizedBox(height: 16),
           _StatePageErrorDetails(

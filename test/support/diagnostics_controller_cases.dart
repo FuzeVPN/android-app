@@ -289,6 +289,129 @@ void diagnosticsControllerTests() {
       expect(h.transport.requests, hasLength(1));
     });
 
+    // A stealth recovery without usable entries: native code keeps the
+    // tunnel and publishes a recovery (stealth_recovery_stalled), never an
+    // error. The app says why with the notice of the entries it lacks, once
+    // per recovery, and records no error: nothing failed, the tunnel stays.
+    test('a stalled stealth recovery is noticed once per recovery, records no '
+        'error, and its notice leaves with the recovery', () async {
+      final h = await _diagnosticHarness();
+      addTearDown(h.close);
+      await h.controller.setAutomaticDiagnostics(true);
+      VpnRuntimeState recovery(String code) => VpnRuntimeState(
+        phase: VpnRuntimePhase.connecting,
+        protocol: VpnProtocol.wireGuard,
+        transport: VpnTransport.stealth,
+        messageCode: code,
+      );
+      const VpnRuntimeState connected = VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: VpnProtocol.wireGuard,
+        transport: VpnTransport.stealth,
+      );
+      Future<void> publish(VpnRuntimeState state) async {
+        h.tunnel.emitState(state);
+        await pumpEventQueue();
+      }
+
+      await publish(connected);
+      await publish(recovery('wireguard_recovering'));
+      expect(h.controller.notice, isNull);
+
+      await publish(recovery('stealth_recovery_stalled'));
+      expect(h.controller.tunnelState.isStealthRecoveryStalled, isTrue);
+      expect(h.controller.tunnelState.isReconnecting, isTrue);
+      expect(h.controller.tunnelState.isWaitingForNetwork, isFalse);
+      expect(h.controller.isTunnelActive, isTrue);
+      final AppNotice shown = h.controller.notice!;
+      expect(shown.titleKey, 'notice.native.title');
+      expect(shown.messageKey, 'notice.native.message');
+      expect(shown.arguments['code'], 'stealth_entries_unavailable');
+
+      // Dismissed: neither the next sample, nor a wait for a network within
+      // the same recovery, nor entries tried again bring it back.
+      h.controller.clearNotice();
+      await publish(recovery('stealth_recovery_stalled'));
+      expect(h.controller.notice, isNull);
+      await publish(recovery('wireguard_waiting_network'));
+      await publish(recovery('stealth_recovery_stalled'));
+      expect(h.controller.notice, isNull);
+      await publish(recovery('wireguard_recovering'));
+      await publish(recovery('stealth_recovery_stalled'));
+      expect(h.controller.notice, isNull);
+
+      // Nothing failed: no error recorded, no event carrying a code, no
+      // automatic report.
+      await h.controller.runDiagnostics(sendReport: false);
+      final Map<String, Object?> body = h.controller.diagnosticReport!.toJson();
+      expect(body.containsKey('error'), isFalse);
+      expect(body['state'], 'recovering');
+      final List<dynamic> events = body['events'] as List? ?? <dynamic>[];
+      expect(
+        events.where(
+          (dynamic e) => e['source'] == 'native' && e['code'] != null,
+        ),
+        isEmpty,
+      );
+      expect(events.where((dynamic e) => e['event'] == 'error'), isEmpty);
+      expect(h.transport.requests, isEmpty);
+
+      // The tunnel proven again, then a second recovery: noticed again, and
+      // the notice still shown leaves once the tunnel is back.
+      await publish(connected);
+      expect(h.controller.notice, isNull);
+      await publish(recovery('wireguard_recovering'));
+      await publish(recovery('stealth_recovery_stalled'));
+      final AppNotice again = h.controller.notice!;
+      expect(again.arguments['code'], 'stealth_entries_unavailable');
+      // Still shown through a wait for a network of the same recovery.
+      await publish(recovery('wireguard_waiting_network'));
+      expect(h.controller.notice, same(again));
+      await publish(connected);
+      expect(h.controller.notice, isNull);
+      expect(h.transport.requests, isEmpty);
+    });
+
+    // The stalled recovery's notice never hides what follows it: an error
+    // takes its place, and a stop by the user leaves nothing shown.
+    test('the notice of a stalled stealth recovery gives way to the error '
+        'or the stop that ends it', () async {
+      final h = await _diagnosticHarness();
+      addTearDown(h.close);
+      const VpnRuntimeState stalled = VpnRuntimeState(
+        phase: VpnRuntimePhase.connecting,
+        protocol: VpnProtocol.wireGuard,
+        transport: VpnTransport.stealth,
+        messageCode: 'stealth_recovery_stalled',
+      );
+      h.tunnel.emitState(stalled);
+      await pumpEventQueue();
+      expect(
+        h.controller.notice?.arguments['code'],
+        'stealth_entries_unavailable',
+      );
+      h.tunnel.emitState(
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.error,
+          protocol: VpnProtocol.wireGuard,
+          messageCode: 'tunnel_disconnected',
+        ),
+      );
+      await pumpEventQueue();
+      expect(h.controller.notice?.arguments['code'], 'tunnel_disconnected');
+
+      h.controller.clearNotice();
+      h.tunnel.emitState(stalled);
+      await pumpEventQueue();
+      expect(
+        h.controller.notice?.arguments['code'],
+        'stealth_entries_unavailable',
+      );
+      h.tunnel.emitState(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
+      await pumpEventQueue();
+      expect(h.controller.notice, isNull);
+    });
+
     test(
       'an unobserved state never produces successful checks from cached data',
       () async {

@@ -326,4 +326,83 @@ void main() {
     await tester.pumpWidget(const SizedBox());
     await h.close();
   });
+
+  // Audit of 9/12/2026, B9: a guest's separate login ends the guest session
+  // before it returns, and that end replaces the whole application, the
+  // login form with it. The credentials the server accepted are offered to
+  // the password manager while the form is still shown; the form's own end
+  // then only drops its autofill context, as any leaving does.
+  testWidgets('B9 an accepted separate login offers its credentials before '
+      'the end of the guest session removes the form', (tester) async {
+    _tallView(tester);
+    final h = SessionHarness.guest(
+      session('guest-token'),
+      tunnel: const VpnRuntimeState(phase: VpnRuntimePhase.idle),
+    );
+    await h.controller.initialize();
+    expect(h.controller.profile?.isGuest, isTrue, reason: observe(h));
+    await tester.pumpWidget(
+      FuzeVpnApp(controller: h.controller, autoInitialize: false),
+    );
+    await tester.pumpAndSettle();
+    unawaited(
+      showDialog<void>(
+        context: tester.element(find.byType(Scaffold).first),
+        barrierDismissible: false,
+        builder: (_) => AuthenticationDialog(controller: h.controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _enterLogin(tester);
+    List<Object?>? atGuestEnd;
+    h.store.onClear = () async => atGuestEnd = _autofillEnds(tester);
+    tester.testTextInput.log.clear();
+    await tester.tap(find.byKey(const ValueKey('auth-login-submit')));
+    await tester.pumpAndSettle();
+
+    expect(h.controller.profile?.userId, 'registered-b', reason: observe(h));
+    expect(h.store.causes, <SessionEndCause>[SessionEndCause.voluntary]);
+    expect(find.byType(AuthenticationDialog), findsNothing);
+    // Offered once, before the guest session's end; dropped when the form
+    // went away with the application it replaced.
+    expect(atGuestEnd?.first, isTrue);
+    expect(_autofillEnds(tester), <Object?>[true, false]);
+
+    await tester.pumpWidget(const SizedBox());
+    await h.close();
+  });
+
+  // B9: credentials the server accepted are offered even when the account's
+  // restoration then fails (signIn returns false) and the page goes away.
+  testWidgets('B9 an accepted login whose restoration fails still offers its '
+      'credentials', (tester) async {
+    _tallView(tester);
+    final h = SessionHarness();
+    await h.controller.initialize();
+    h.api.meScript['token-b'] = <Object>[const ApiNetworkException()];
+    await tester.pumpWidget(
+      FuzeVpnApp(controller: h.controller, autoInitialize: false),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('welcome-sign-in')));
+    await tester.pumpAndSettle();
+    await _enterLogin(tester);
+    tester.testTextInput.log.clear();
+    await tester.tap(find.byKey(const ValueKey('auth-login-submit')));
+    await tester.pumpAndSettle();
+
+    expect(h.controller.hasPendingAccountRestoration, isTrue);
+    expect(find.byType(AuthenticationPage), findsNothing);
+    expect(_autofillEnds(tester), <Object?>[true, false]);
+
+    await tester.pumpWidget(const SizedBox());
+    await h.close();
+  });
 }
+
+/// How each autofill context sent to Android ended: true offers its fields
+/// to the password manager (commit), false drops them (cancel).
+List<Object?> _autofillEnds(WidgetTester tester) => tester.testTextInput.log
+    .where((call) => call.method == 'TextInput.finishAutofillContext')
+    .map((call) => call.arguments)
+    .toList();

@@ -115,6 +115,7 @@ class WelcomeUiController extends ChangeNotifier implements VpnAppController {
   Future<bool> claimGuestAccount({
     required String email,
     required String password,
+    VoidCallback? onCredentialsAccepted,
   }) async {
     claims++;
     guestMessageKey = 'guest.emailExists';

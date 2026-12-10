@@ -14,15 +14,82 @@
   essaie Stealth dans le même tunnel, sans couper la protection. Les accès
   Stealth sont essayés dans l'ordre remis par le service : les serveurs avant
   les relais.
+- Stealth choisi : tant que l'écran affiche Stealth, l'app ne se connecte
+  jamais en WireGuard direct à sa place. Sans accès Stealth utilisable pour
+  l'emplacement, la connexion échoue avec « Stealth n'est pas prêt » :
+  réessayez, ou choisissez Automatique. Après un refus du service (Stealth
+  retiré au compte ou à l'appareil, version de l'app trop ancienne), la
+  connexion échoue aussi, l'écran passe à Automatique et l'avis l'annonce : la
+  connexion suivante se fait en Automatique si Stealth reste refusé. Quand
+  Stealth est enregistré mais n'est proposé à aucun moment de la tentative,
+  l'écran affiche Automatique et l'app se connecte en Automatique, avec un
+  avis.
+- Stealth, reconnexion : si les accès Stealth ne sont plus valables pendant
+  une reconnexion, l'app garde le tunnel et le trafic reste bloqué au lieu de
+  couper le VPN. L'écran reste sur « Reconnexion… » et affiche « Stealth n'est
+  pas prêt » ; la notification renvoie à l'app. Pour repartir, annulez puis
+  reconnectez-vous quand FuzeVPN est joignable : ouvrir l'app ne suffit pas.
 - Hors ligne ou service injoignable : l'app distingue un téléphone sans
   Internet, un portail captif (Wi-Fi d'hôtel ou de gare), un réseau sans accès
   validé et un service FuzeVPN injoignable, au lieu d'afficher une erreur
   d'API. Cela vaut pour la connexion au compte, Google, l'abonnement et la
   restauration des achats ; pour les invités, un réseau sans accès validé est
   traité comme un service injoignable.
+- VPN permanent : au démarrage sans réseau, un redémarrage ou une extinction
+  pendant l'attente ne bloque plus la reprise. Limite : une reprise déjà
+  tentée (serveur injoignable, réseau perdu ensuite) reste bloquée si
+  l'appareil s'éteint pendant ses essais ; une reprise déjà bloquée demande
+  une connexion depuis l'app ou la tuile.
+- Service injoignable : le conseil de choisir Automatique ou Stealth n'est
+  plus donné qu'avec WireGuard choisi et des accès Stealth encore valables
+  sur cet appareil pour l'emplacement choisi ; jamais avec OpenVPN. Limite :
+  le conseil peut encore mener à un échec si la dernière connexion réussie
+  n'a pas été faite à cet emplacement en WireGuard, Automatique ou Stealth.
+- Changement d'emplacement en attente : à l'ouverture de l'app ou au
+  renouvellement d'une session invité, un VPN lancé entre-temps par la tuile
+  des réglages rapides n'est plus coupé. La carte « Changement
+  d'emplacement » reste affichée ; « Reprendre le changement » arrête le VPN
+  pour terminer le changement.
+- Page d'accueil : après une déconnexion du compte, « Se déconnecter »,
+  proposé quand le service VPN de l'app tourne sans tunnel, agit de nouveau
+  sans devoir quitter l'app.
+- VPN permanent : une connexion refusée avant d'arrêter le tunnel en place
+  ne retire plus à ce tunnel sa restauration si Android arrête l'app.
+  Limite : en OpenVPN, ce tunnel perd encore sa reconnexion automatique ;
+  coupé ensuite, il s'arrête avec une erreur.
+- Mention VPN : quand l'accord à la mention manque (installation ancienne,
+  enregistrement illisible) alors qu'Android avait déjà autorisé FuzeVPN,
+  l'app n'interroge plus Android avant l'acceptation de la mention : elle
+  pouvait ainsi couper le VPN d'une autre app avant même d'afficher la mention.
+- Gestionnaire de mots de passe : fermer la connexion ou « Créer mon compte »
+  ne propose plus à Android d'enregistrer un mot de passe refusé ou jamais
+  envoyé. Des identifiants acceptés sont proposés dès leur acceptation, y
+  compris lors de la connexion à un autre compte depuis un compte invité.
+- Android TV, Google TV et Fire TV : quand le trafic n'est pas protégé,
+  l'écran de connexion ne propose plus le guide de la protection Android,
+  écrit pour un téléphone et qui menait aux réglages VPN d'Android, et la page
+  d'un arrêt de session bloqué ne propose plus « Ouvrir les réglages Android ».
+  Le message qui dit que le trafic n'est pas protégé reste affiché.
+- VPN permanent : pendant une reprise par Android qui attend un réseau,
+  l'écran de connexion affiche « En attente de réseau », comme la notification
+  et la tuile, au lieu de « Reconnexion… ». Sans blocage par Android, il dit
+  toujours que le trafic n'est pas protégé.
+- OpenVPN : un téléphone dont l'horloge retarde n'affiche plus « Identité
+  OpenVPN incohérente » pour un certificat tout juste émis, renouvellement
+  compris : l'app ne juge plus le début de sa validité, que le serveur
+  vérifie avec sa propre horloge. Un certificat expiré reste refusé.
+- Automatique et Stealth : quand une autre app occupe tous les ports locaux
+  dont Stealth a besoin, Automatique se connecte en WireGuard direct au lieu
+  d'échouer avec « Démarrage WireGuard refusé », et Stealth échoue avec
+  « Stealth indisponible ».
 
 Limite : les traductions autres que le français et l'anglais n'ont pas toutes
 été relues par un locuteur natif.
+
+Limite : la tuile des réglages rapides et le VPN permanent ne suivent pas le
+protocole affiché. Ils rejouent le transport de la dernière connexion réussie
+(WireGuard direct, Automatique ou Stealth), même si Stealth a été choisi
+depuis.
 
 ## English
 
@@ -37,19 +104,82 @@ Limite : les traductions autres que le français et l'anglais n'ont pas toutes
 - Automatic: the app connects with WireGuard and, if WireGuard is blocked,
   tries Stealth in the same tunnel, without dropping the protection. Stealth
   entries are tried in the order the service gives: servers before relays.
+- Stealth chosen: while the screen shows Stealth, the app never connects with
+  direct WireGuard in its place. Without a usable Stealth entry for the
+  location, the connection fails with "Stealth not ready": try again, or
+  choose Automatic. After a refusal by the service (Stealth withdrawn from the
+  account or the device, an app version too old), the connection fails too,
+  the screen switches to Automatic and the notice says so: the next connection
+  is an Automatic one if Stealth is still refused. When Stealth is saved but
+  not offered at any point of the attempt, the screen shows Automatic and the
+  app connects with Automatic, with a notice.
+- Stealth, reconnection: if the Stealth entries are no longer valid during a
+  reconnection, the app keeps the tunnel and traffic stays blocked instead of
+  dropping the VPN. The screen stays on "Reconnecting…" and shows "Stealth not
+  ready"; the notification points to the app. To get going again, cancel, then
+  connect again once FuzeVPN is reachable: opening the app is not enough.
 - Offline or service unreachable: the app tells apart a phone without
   Internet, a captive portal (hotel or station Wi-Fi), a network without
   validated access and an unreachable FuzeVPN service, instead of showing an
   API error. This applies to account sign-in, Google, the subscription and
   purchase restore; for guests, a network without validated access is treated
   as an unreachable service.
+- Always-on VPN: when it starts without a network, a restart or a shutdown
+  during the wait no longer blocks the restore. Limit: a restore already
+  attempted (server unreachable, network lost afterwards) stays blocked if the
+  device shuts down during its attempts; a restore already blocked needs a
+  connection from the app or the tile.
+- Unreachable service: the advice to choose Automatic or Stealth is now given
+  only with WireGuard chosen and Stealth entries still valid on this device
+  for the chosen location; never with OpenVPN. Limit: the advice can still
+  lead to a failure if the last successful connection was not made to that
+  location with WireGuard, Automatic or Stealth.
+- Pending location change: when the app opens or a guest session is renewed,
+  a VPN started meanwhile from the quick settings tile is no longer stopped.
+  The "Location change" card stays; "Resume location change" stops the VPN to
+  finish the change.
+- Welcome page: after signing out of the account, "Disconnect", offered when
+  the app's VPN service runs without a tunnel, works again without leaving
+  the app.
+- Always-on VPN: a connection refused before it stops the tunnel in place
+  no longer takes away that tunnel's restore if Android stops the app.
+  Limit: with OpenVPN, that tunnel still loses its automatic reconnection;
+  cut afterwards, it stops with an error.
+- VPN disclosure: when the agreement to the disclosure is missing (older
+  installation, unreadable record) while Android had already allowed
+  FuzeVPN, the app no longer asks Android before the disclosure is accepted:
+  it could thereby stop another app's VPN before even showing the disclosure.
+- Password manager: closing the sign-in or "Create my account" no longer hands
+  Android a refused or never-sent password to save. Accepted credentials are
+  offered as soon as they are accepted, including when signing in to another
+  account from a guest account.
+- Android TV, Google TV and Fire TV: when traffic is not protected, the
+  connection screen no longer offers the Android protection guide, written
+  for a phone and leading to Android's VPN settings, and the page of a blocked
+  session end no longer offers "Open Android settings". The message saying
+  traffic is not protected stays.
+- Always-on VPN: while a restore by Android waits for a network, the
+  connection screen shows "Waiting for network", like the notification and
+  the tile, instead of "Reconnecting…". Without Android's blocking, it still
+  says traffic is not protected.
+- OpenVPN: a phone whose clock is behind no longer shows "Inconsistent
+  OpenVPN identity" for a certificate just issued, renewals included: the app
+  no longer judges the start of its validity, which the server checks against
+  its own clock. An expired certificate is still refused.
+- Automatic and Stealth: when another app holds every local port Stealth
+  needs, Automatic connects with direct WireGuard instead of failing with
+  "WireGuard start rejected", and Stealth fails with "Stealth unavailable".
 
 Limit: translations other than French and English have not all been reviewed
 by a native speaker.
 
+Limit: the quick settings tile and the always-on VPN do not follow the
+protocol shown. They replay the transport of the last successful connection
+(direct WireGuard, Automatic or Stealth), even if Stealth was chosen since.
+
 ## Qualification / Validation
 
-Local validation: 24 steps passed (4,280 Flutter, 679 JVM, 291 Python and 379
+Local validation: 24 steps passed (4,343 Flutter, 691 JVM, 299 Python and 405
 bridge-host tests; lint without errors or warnings). The WireGuard native
 library is rebuilt with Go 1.27.4 and Xray-core 26.11.9, so it also changes the
 direct WireGuard path. Not yet tried: this build on an emulator or a device,

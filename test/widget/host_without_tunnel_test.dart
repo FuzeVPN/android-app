@@ -233,6 +233,35 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Après une déconnexion du compte achevée, l'app reste au premier plan et
+  // Android démarre son VPN permanent : la portée de la session finie était
+  // invalidée, et l'appui sur « Se déconnecter » ne faisait rien.
+  _hostTest('after a completed sign-out, the welcome page stop still reaches '
+      'native code', (tester, h) async {
+    h.api.failure = null;
+    await _pumpApp(tester, h);
+    expect(find.byType(HomeShell), findsOneWidget);
+    await h.controller.signOut();
+    await tester.pumpAndSettle();
+    expect(h.store.clears, 1);
+    expect(h.controller.sessionTermination, isNull);
+    expect(find.byKey(const ValueKey('welcome-page')), findsOneWidget);
+    h.tunnel.emit(keptHostError());
+    await tester.pumpAndSettle();
+    expect(welcomeStop, findsOneWidget);
+    await _tapVisible(tester, welcomeStop);
+    await tester.pumpAndSettle();
+    expect(h.tunnel.userStops, 1);
+    expect(h.tunnel.plainStops, 1);
+    expect(h.tunnel.nativeSettings, 0);
+    expect(h.tunnel.dartSettings, 0);
+    expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+    expect(welcomeStop, findsNothing);
+    expect(find.byKey(const ValueKey('welcome-page')), findsOneWidget);
+    expect(h.controller.isSignedIn, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
   _hostTest('on Android 8 and 9 the welcome page stop opens the VPN settings', (
     tester,
     h,
@@ -368,8 +397,19 @@ class _HostStore implements SecureSessionStore {
     accessToken: 'fixture-session',
     expiresAt: DateTime.utc(2099),
   );
+  int clears = 0;
   @override
   Future<AuthSession?> readSession() async => session;
+  @override
+  Future<SessionTerminationResult> clearSession({bool expired = false}) async {
+    clears++;
+    session = null;
+    return SessionTerminationResult(
+      tunnelStopped: true,
+      sessionCleared: true,
+      sessionExpired: expired,
+    );
+  }
   @override
   Future<void> writeSession(AuthSession value, {String? userId}) async =>
       session = value;

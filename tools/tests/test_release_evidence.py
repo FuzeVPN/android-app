@@ -110,7 +110,7 @@ class MaintainedReleaseTest(unittest.TestCase):
         (directory/'dependency-integrity').mkdir()
         (directory/'dependency-integrity/results.json').write_text(json.dumps([{'passed': True}]*4), encoding='utf-8')
         # Cases executed by each host suite on 30/10/2026 (validation_support minimums).
-        for name, count in [('turnstile-bridge', 44), ('command-epochs', 28), ('bridge-host', 379)]:
+        for name, count in [('turnstile-bridge', 44), ('command-epochs', 31), ('bridge-host', 405)]:
             folder = directory/name
             folder.mkdir()
             (folder/'compile.log').write_text('synthetic compilation success', encoding='utf-8')
@@ -431,6 +431,30 @@ class MaintainedReleaseTest(unittest.TestCase):
                 self.module.run('fixture', ['synthetic-only'])
             self.assertEqual(1, command.call_count)
 
+    def test_release_environment_drops_operator_jvm_and_gradle_options(self):
+        # Gradle and every JVM it starts would read these outside the recorded inputs: system properties
+        # (org.gradle.caching, org.gradle.dependency.verification), agents or Gradle project properties.
+        kit = self.root/'kit'
+        kit.mkdir()
+        (kit/'config-build.json').write_text(json.dumps({'source_commit': 'a'*40, 'java_home': 'synthetic-java',
+            'android_sdk': 'synthetic-sdk', 'flutter_root': 'synthetic-flutter'}), encoding='utf-8')
+        dropped = {'GRADLE_OPTS': '-Dorg.gradle.dependency.verification=off', 'JAVA_TOOL_OPTIONS': '-javaagent:synthetic.jar',
+                   'JAVA_OPTS': '-Dorg.gradle.caching=false', 'JDK_JAVA_OPTIONS': '-Dsynthetic=1', '_JAVA_OPTIONS': '-Dsynthetic=1',
+                   'ORG_GRADLE_PROJECT_fuzevpn.usePatchedWireGuardAar': 'false', 'org_gradle_project_synthetic': 'lowercase'}
+        arguments = SimpleNamespace(run_name='synthetic-run', expected_commit='a'*40, kit=str(kit), source=str(TOOLS.parent),
+                                    tested_apk=None, powershell=str(TOOLS/'release_aab_safe.py'))
+        with mock.patch.dict(os.environ, {**dropped, 'FUZEVPN_SYNTHETIC_SETTING': 'kept'}), \
+                mock.patch.object(self.module, 'reject_links'):  # Links are refused by their own tests.
+            self.module.configure(arguments)
+            # qualify runs the kit's qualifier in this process: the JVMs it starts (bundletool) inherit os.environ.
+            self.assertEqual(set(), {key.upper() for key in os.environ} & {key.upper() for key in dropped})
+            self.assertIn('FUZEVPN_SYNTHETIC_SETTING', os.environ)
+        inherited = {key.upper() for key in self.module.ENV}
+        self.assertEqual(set(), inherited & {key.upper() for key in dropped})
+        self.assertEqual([], [key for key in inherited if key.startswith('ORG_GRADLE_PROJECT_')])
+        self.assertIn('FUZEVPN_SYNTHETIC_SETTING', inherited)
+        self.assertEqual(str(TOOLS.parent/'.gradle'), self.module.ENV['GRADLE_USER_HOME'])
+
     def test_release_builds_refuse_a_provisional_wireguard_aar_before_any_action(self):
         # D3: an AAR rebuilt over the previously approved one (official Maven AAR absent offline) is not
         # reproducible by tools/build_wireguard_patched_aar.ps1 and must not reach a release.
@@ -500,8 +524,8 @@ class MaintainedReleaseTest(unittest.TestCase):
         self.assertIn('flutter-fonts.log', {item['path'] for item in proof})
         self.assertEqual(44, data['checks']['turnstile-bridge']['junit']['passed'])
         self.assertEqual(20, data['checks']['turnstile-bridge']['javascript']['passed'])
-        self.assertEqual(28, data['checks']['command-epochs']['junit']['passed'])
-        self.assertEqual(379, data['checks']['bridge-host']['junit']['passed'])
+        self.assertEqual(31, data['checks']['command-epochs']['junit']['passed'])
+        self.assertEqual(405, data['checks']['bridge-host']['junit']['passed'])
         self.assertEqual(17, data['checks']['wireguard-gate']['passed'])
         self.assertTrue({'turnstile-bridge/result.json',
                          'turnstile-bridge/junit.log', 'turnstile-bridge/javascript.log',
@@ -696,6 +720,41 @@ class SourceGuardRepositoryTest(unittest.TestCase):
         with self.assertRaisesRegex(RuntimeError, 'Source is not clean'):
             self.module.source_guard()
 
+    def test_gradle_user_home_accepts_its_caches_and_reviewed_init_scripts_only(self):
+        # git status shows .gradle/ (GRADLE_USER_HOME) as one ignored folder whatever it holds.
+        self.write('.gitignore', (self.root/'.gitignore').read_text(encoding='utf-8') + '.gradle/\n')
+        self.write('tools/gradle/keep-offline-caches.gradle', 'beforeSettings { }\n')
+        self.git('add', '.')
+        self.git('commit', '--quiet', '-m', 'reviewed init script')
+        self.module.PIN = self.module.CONFIG['source_commit'] = self.git('rev-parse', 'HEAD')
+        reviewed = (self.root/'tools/gradle/keep-offline-caches.gradle').read_bytes()
+        for name in ('caches/build-cache-1/0a1b2c', 'wrapper/dists/fuzevpn-gradle-9.8.2/gradle-9.8.2/init.d/readme.txt'):
+            self.write('.gradle/'+name, 'reused trusted input')
+        (self.root/'.gradle/init.d').mkdir()
+        (self.root/'.gradle/init.d/keep-offline-caches.gradle').write_bytes(reviewed)
+        self.module.source_guard()
+        self.module.gradle_user_home_guard()  # Caches, distribution and a copy of the reviewed script.
+        refused = {'gradle.properties': b'org.gradle.dependency.verification=off\n', 'init.gradle': reviewed,
+                   'init.gradle.kts': reviewed, 'init.d/changed.gradle': reviewed + b'\n',
+                   'init.d/unreviewed.init.gradle.kts': b'beforeSettings { println("unreviewed") }\n',
+                   'init.d/not-a-script.gradle': (self.root/'lib/main.dart').read_bytes(), 'init.d/nested/': None}
+        for name, data in refused.items():
+            with self.subTest(name=name):
+                path = self.root/'.gradle'/name
+                if data is None:
+                    path.mkdir()
+                else:
+                    path.write_bytes(data)
+                self.module.source_guard()  # Unseen by git status.
+                with self.assertRaises(RuntimeError) as refused_by:
+                    self.module.gradle_user_home_guard()
+                self.assertTrue(str(refused_by.exception).endswith(': .gradle/' + name.rstrip('/')), str(refused_by.exception))
+                if data is None:
+                    path.rmdir()
+                else:
+                    path.unlink()
+        self.module.gradle_user_home_guard()
+
 
 class GitHubApkReleaseTest(unittest.TestCase):
     """Synthetic per-ABI APK campaign: no build, signing tool, device or network."""
@@ -805,6 +864,9 @@ class GitHubApkReleaseTest(unittest.TestCase):
                           for target in ('android-arm64', 'android-arm', 'android-x64')], builds)
         integrity = next(args for name, args in self.commands if name == 'source-integrity')
         self.assertEqual(['--check', '--commit', 'a'*40], integrity[-3:])
+        # Offline, and refused rather than re-resolved when pubspec.lock no longer matches pubspec.yaml.
+        pub = next(args for name, args in self.commands if name == 'pub-get')
+        self.assertEqual([str(self.module.FLUTTER), 'pub', 'get', '--offline', '--enforce-lockfile'], pub)
         self.assertGreaterEqual(guard.call_count, 4)  # before the campaign and after each build
         output = json.loads((self.module.REPORT/'apk-build-output.json').read_text(encoding='utf-8'))
         self.assertEqual(set(self.ABIS), set(output['apks']))
@@ -968,6 +1030,34 @@ class GitHubApkReleaseTest(unittest.TestCase):
             self.module.prepare_build('synthetic', mode='apk')
         self.assertTrue((self.module.REPORT/'build-inputs.json').is_file())
 
+    def test_release_stages_refuse_gradle_user_home_configuration_before_any_action(self):
+        # .gradle/ is the campaign's GRADLE_USER_HOME, one ignored folder for git status. Its gradle.properties
+        # and init scripts would configure every Gradle build of the campaign (dependency verification, caches).
+        shutil.rmtree(self.module.REPORT)
+        shutil.rmtree(self.module.DELIVERY)
+        for reused in ('caches/build-cache-1/0a1b2c', 'wrapper/dists/fuzevpn-gradle-9.8.2/gradle-9.8.2/init.d/readme.txt'):
+            (self.root/'.gradle'/reused).parent.mkdir(parents=True, exist_ok=True)
+            (self.root/'.gradle'/reused).write_bytes(b'reused trusted input')
+        (self.root/'.gradle/init.d').mkdir()  # Empty: nothing to compare with the commit.
+        for name in self.module.GRADLE_USER_HOME_CONFIGURATION:
+            (self.root/'.gradle'/name).write_text('org.gradle.dependency.verification=off\n', encoding='utf-8')
+            for stage in ('build', 'apk_build', 'validate'):
+                with self.subTest(name=name, stage=stage), mock.patch.object(self.module, 'source_guard'), \
+                        mock.patch.object(self.module, 'git', side_effect=AssertionError('git')), \
+                        mock.patch.object(self.module, 'run', side_effect=AssertionError('external action')), \
+                        mock.patch.object(subprocess, 'run', side_effect=AssertionError('external action')):
+                    with self.assertRaises(RuntimeError) as refused:
+                        getattr(self.module, stage)()
+                    self.assertEqual('Gradle user home configuration would apply to the release build; remove it: .gradle/' + name,
+                                     str(refused.exception))
+                    self.assertFalse(self.module.REPORT.exists())
+            (self.root/'.gradle'/name).unlink()
+        # Its caches and Gradle distribution are reused as trusted build inputs.
+        with mock.patch.object(self.module, 'source_guard'), mock.patch.object(self.module, 'git', return_value='c'*40), \
+                mock.patch.object(self.module, 'run'):
+            self.module.prepare_build('synthetic', mode='apk')
+        self.assertTrue((self.module.REPORT/'build-inputs.json').is_file())
+
     def campaign(self):
         """A complete synthetic APK campaign up to the export marker."""
         apks = self.built()
@@ -1099,6 +1189,8 @@ class GitHubApkReleaseTest(unittest.TestCase):
             self.assertIn(f'`{library}`', section)
         for output in self.module.STALE_BUILD_OUTPUTS:
             self.assertIn(f'`{output}/`', section)
+        for name in self.module.GRADLE_USER_HOME_CONFIGURATION + ('init.d/',):
+            self.assertIn(f'`{name}`', section)
 
     def test_apk_stages_are_selected_from_the_command_line(self):
         for stage in ('apk-build', 'apk-sign', 'apk-export', 'apk-finalize'):

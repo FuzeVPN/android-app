@@ -11,7 +11,7 @@ import android.content.Intent
 internal object WireGuardForegroundNotifier {
     private data class Content(val status: VpnStatus = VpnStatus.PREPARING, val protocol: VpnProtocol? = null,
         val reconnecting: Boolean = false, val actionRequired: Boolean = false, val waitingForNetwork: Boolean = false,
-        val stealth: Boolean = false)
+        val stealth: Boolean = false, val stealthStalled: Boolean = false)
     @Volatile private var content = Content()
 
     fun initialize() {}
@@ -27,12 +27,12 @@ internal object WireGuardForegroundNotifier {
         show(context, Content(initialStatus, VpnProtocol.WIREGUARD))
     }
     fun update(context: Context, newStatus: VpnStatus, isReconnecting: Boolean = false, isWaitingForNetwork: Boolean = false,
-               isStealth: Boolean? = null) {
+               isStealth: Boolean? = null, isStealthStalled: Boolean = false) {
         HarnessControl.notifications += "update($newStatus)"
         refuseConnected(newStatus)
         synchronized(this) {
             show(context, content.copy(status = newStatus, reconnecting = isReconnecting, waitingForNetwork = isWaitingForNetwork,
-                stealth = isStealth ?: content.stealth))
+                stealthStalled = isStealthStalled, stealth = isStealth ?: content.stealth))
         }
     }
     /** OpenVpnService's refresh, as the real one posts it through startProtocol: shown, not journaled as a bridge call. */
@@ -41,7 +41,7 @@ internal object WireGuardForegroundNotifier {
     private fun show(context: Context, shown: Content) = synchronized(this) {
         content = shown
         val words = VpnNotificationText.of(shown.protocol, shown.status, shown.reconnecting, shown.actionRequired,
-            shown.waitingForNetwork, shown.stealth)
+            shown.waitingForNetwork, shown.stealth, shown.stealthStalled)
         HarnessControl.shownNotifications += "${words.title(context)} / ${words.text(context)}"
     }
     internal fun resetShown() = synchronized(this) { content = Content() }

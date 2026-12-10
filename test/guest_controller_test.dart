@@ -551,6 +551,209 @@ void main() {
     },
   );
 
+  // Audit of 9/12/2026, B9: the form offers its credentials to the password
+  // manager when the controller says the server accepted them, and drops
+  // them whenever it goes away. A separate login ends the guest session, and
+  // with it the whole screen, before it returns: it says so before that end.
+  test('an accepted separate login tells the form before the guest session '
+      'ends', () async {
+    final h = await _signedInGuest();
+    addTearDown(h.close);
+    var guestShown = false;
+    expect(
+      await h.controller.signIn(
+        email: 'existing@example.test',
+        password: 'fixture-password',
+        onCredentialsAccepted: () {
+          h.events.add('form.accepted');
+          guestShown =
+              h.controller.profile?.isGuest == true &&
+              h.controller.sessionTermination == null;
+        },
+      ),
+      isTrue,
+    );
+    expect(h.events.where((event) => event == 'form.accepted'), hasLength(1));
+    expect(
+      h.events.indexOf('api.me:registered-token'),
+      lessThan(h.events.indexOf('form.accepted')),
+    );
+    expect(
+      h.events.indexOf('form.accepted'),
+      lessThan(h.events.indexOf('store.clearSession')),
+    );
+    expect(guestShown, isTrue);
+  });
+
+  for (final (String refusal, void Function(_Harness) arrange)
+      in <(String, void Function(_Harness))>[
+        (
+          'invalid credentials',
+          (h) => h.api.onLogin = (_, _) async => throw const ApiException(
+            statusCode: 401,
+            errorCode: 'invalid_credentials',
+          ),
+        ),
+        (
+          'a restricted account',
+          (h) => h.api.profiles['registered-token'] = const UserProfile(
+            userId: 'registered-fixture',
+            profileRedacted: true,
+            canManageAccount: false,
+          ),
+        ),
+      ]) {
+    test('a separate login refused ($refusal) never tells the form', () async {
+      final h = await _signedInGuest();
+      addTearDown(h.close);
+      arrange(h);
+      var accepted = 0;
+      expect(
+        await h.controller.signIn(
+          email: 'existing@example.test',
+          password: 'fixture-password',
+          onCredentialsAccepted: () => accepted++,
+        ),
+        isFalse,
+      );
+      expect(accepted, 0);
+      _expectSeparateLoginPreservedGuest(h);
+    });
+  }
+
+  test('a sign-in without a session tells the form once accepted, before its '
+      'session is written', () async {
+    final h = _Harness();
+    addTearDown(h.close);
+    await h.controller.initialize();
+    final writesAtAcceptance = <String?>[];
+    var accepted = 0;
+    expect(
+      await h.controller.signIn(
+        email: 'existing@example.test',
+        password: 'fixture-password',
+        onCredentialsAccepted: () {
+          accepted++;
+          writesAtAcceptance.addAll(h.store.sessionWrites);
+        },
+      ),
+      isTrue,
+    );
+    expect(accepted, 1);
+    expect(writesAtAcceptance, isEmpty);
+    expect(h.store.sessionWrites, isNotEmpty);
+    expect(h.controller.profile?.userId, 'registered-fixture');
+  });
+
+  test('a sign-in without a session refused for its credentials never tells '
+      'the form', () async {
+    final h = _Harness();
+    addTearDown(h.close);
+    await h.controller.initialize();
+    h.api.onLogin = (_, _) async => throw const ApiException(
+      statusCode: 401,
+      errorCode: 'invalid_credentials',
+    );
+    var accepted = 0;
+    expect(
+      await h.controller.signIn(
+        email: 'existing@example.test',
+        password: 'incorrect-fixture',
+        onCredentialsAccepted: () => accepted++,
+      ),
+      isFalse,
+    );
+    expect(accepted, 0);
+    expect(h.api.loginCalls, 1);
+    expect(h.store.sessionWrites, isEmpty);
+    expect(h.controller.notice, isNotNull);
+  });
+
+  test('a claim tells the form once the account holds its credentials, '
+      'before the claim shows that account', () async {
+    final h = await _signedInGuest();
+    addTearDown(h.close);
+    // Another guest refresh may show the claimed account first (the claim
+    // page keeps its form until the claim answers): let the one this setup
+    // started end before claiming.
+    await pumpEventQueue();
+    h.api.onClaim = (_, _, _) async {
+      h.api.profiles['guest-token'] = _claimed();
+      return const GuestClaimResult(
+        emailVerified: false,
+        verificationEmailSent: true,
+      );
+    };
+    // Whether the profile each notification shows is a guest's.
+    final shown = <bool?>[];
+    void listener() => shown.add(h.controller.profile?.isGuest);
+    h.controller.addListener(listener);
+    List<bool?>? shownAtAcceptance;
+    String? credentialAtAcceptance;
+    var accepted = 0;
+    expect(
+      await h.controller.claimGuestAccount(
+        email: 'new@example.test',
+        password: 'fixture-password',
+        onCredentialsAccepted: () {
+          accepted++;
+          shownAtAcceptance = List<bool?>.of(shown);
+          credentialAtAcceptance = h.store.credential;
+        },
+      ),
+      isTrue,
+    );
+    h.controller.removeListener(listener);
+    expect(accepted, 1);
+    expect(shownAtAcceptance, isNot(contains(false)));
+    expect(shown, contains(false));
+    expect(credentialAtAcceptance, _credential);
+  });
+
+  for (final (
+        String refusal,
+        String messageKey,
+        void Function(_Harness) arrange,
+      )
+      in <(String, String, void Function(_Harness))>[
+        (
+          'an existing email',
+          'guest.emailExists',
+          (h) => h.api.onClaim = (_, _, _) async => throw const ApiException(
+            statusCode: 409,
+            errorCode: 'email_exists',
+          ),
+        ),
+        (
+          'an account to sign in to',
+          'guest.loginRequired',
+          (h) => h.api.onClaim = (_, _, _) async {
+            h.api.profiles['guest-token'] = _claimed(redacted: true);
+            throw const ApiException(
+              statusCode: 409,
+              errorCode: 'account_login_required',
+            );
+          },
+        ),
+      ]) {
+    test('a claim refused ($refusal) never tells the form', () async {
+      final h = await _signedInGuest();
+      addTearDown(h.close);
+      arrange(h);
+      var accepted = 0;
+      expect(
+        await h.controller.claimGuestAccount(
+          email: 'new@example.test',
+          password: 'fixture-password',
+          onCredentialsAccepted: () => accepted++,
+        ),
+        isFalse,
+      );
+      expect(accepted, 0);
+      expect(h.controller.guestMessageKey, messageKey);
+    });
+  }
+
   test(
     'separate login remains locked while its candidate session write is pending',
     () async {
@@ -1189,6 +1392,46 @@ void main() {
   );
 
   test(
+    'a renewed guest token keeps a running tunnel beside a pending location '
+    'migration',
+    () async {
+      // The tunnel runs although the migration is pending: the quick tile
+      // started it without reading the migration. Neither the restoration
+      // nor the renewal stops it; « Reprendre » does.
+      const pending = DeviceLocationMigration(
+        migrationId: 'migration-fixture',
+        deviceId: 'device-fixture',
+        sourceLocationId: 'frankfurt-01',
+        targetLocationId: 'frankfurt-02',
+        status: LocationMigrationStatus.draining,
+      );
+      final h = await _signedInGuest(migration: pending);
+      addTearDown(h.close);
+      expect(h.controller.locationMigration, same(pending));
+      expect(h.tunnel.disconnectCalls, 0);
+      h.api.onMe = (token) async {
+        if (token == 'guest-token') {
+          throw const ApiException(statusCode: 401, errorCode: 'unauthorized');
+        }
+        return _guest();
+      };
+      h.api.onCreate = (_) async => GuestSessionResult(
+        session: _session('renewed-token'),
+        userId: 'guest-fixture',
+      );
+      await h.controller.refreshGuestAccount();
+      await pumpEventQueue();
+      expect(h.controller.token, 'renewed-token');
+      expect(h.store.replacements, <String>['renewed-token']);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.connected);
+      expect(h.tunnel.disconnectCalls, 0);
+      expect(h.controller.isConnecting, isFalse);
+      expect(h.controller.locationMigration, same(pending));
+      expect(h.store.clearCalls, 0);
+    },
+  );
+
+  test(
     'explicit Continue can reopen the retained guest after voluntary logout',
     () async {
       final h = await _signedInGuest();
@@ -1576,12 +1819,13 @@ void main() {
   );
 }
 
-Future<_Harness> _signedInGuest() async {
+Future<_Harness> _signedInGuest({DeviceLocationMigration? migration}) async {
   final h = _Harness();
   h.store.storedSession = _session('guest-token');
   h.store.credential = _credential;
   h.store.autoResume = true;
   h.store.deviceIds['guest-fixture'] = 'device-fixture';
+  h.store.migration = migration;
   h.tunnel.state = const VpnRuntimeState(
     phase: VpnRuntimePhase.connected,
     protocol: VpnProtocol.wireGuard,
@@ -1906,11 +2150,13 @@ class _Store extends Fake
   @override
   Future<void> clearCurrentDeviceId({required String userId}) async =>
       deviceIds.remove(userId);
+  /// The location migration stored for its device, if any.
+  DeviceLocationMigration? migration;
   @override
   Future<DeviceLocationMigration?> readLocationMigration({
     required String userId,
     required String deviceId,
-  }) async => null;
+  }) async => migration?.deviceId == deviceId ? migration : null;
 }
 
 class _Tunnel extends Fake implements VpnTunnelGateway {

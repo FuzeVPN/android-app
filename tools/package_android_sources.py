@@ -500,7 +500,12 @@ def powershell_bases(text: str, script: str) -> dict[str, str]:
             value = None
             parent = re.search(r"Split-Path -Parent \(?\s*(?:\$PSScriptRoot|\(Split-Path -Parent \$MyInvocation\.MyCommand\.Path\))", expression)
             joined = re.search(r"Join-Path\s+\$(\w+)\s+'([^']+)'", expression)
-            if parent:
+            # A literal below that parent (the default -GoToolchain of build_wireguard_native.ps1 is
+            # build/toolchains/...), not the parent itself.
+            below_parent = re.search(r"Join-Path\s+\(\s*Split-Path -Parent \$PSScriptRoot\s*\)\s+'([^']+)'", expression)
+            if below_parent:
+                value = repository_relative(posixpath.dirname(directory), below_parent[1])
+            elif parent:
                 value = posixpath.dirname(directory)
             elif joined and joined[1] in bases:
                 value = repository_relative(bases[joined[1]], joined[2])

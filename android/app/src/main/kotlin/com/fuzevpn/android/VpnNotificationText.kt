@@ -15,7 +15,8 @@ internal data class VpnNotificationText(val title: Int, val text: Int, val proto
     fun text(context: Context): String = render(context, text)
 
     private fun render(context: Context, id: Int): String =
-        if (id == R.string.vpn_notification_title || id == R.string.vpn_system_action_required) context.getString(id)
+        if (id == R.string.vpn_notification_title || id == R.string.vpn_system_action_required ||
+            id == R.string.vpn_tile_setup_required) context.getString(id)
         else context.getString(id, protocolLabel)
 
     companion object {
@@ -25,11 +26,14 @@ internal data class VpnNotificationText(val title: Int, val text: Int, val proto
          * with IDLE, that a stop is left to Android's settings. [waitingForNetwork]: a WireGuard recovery,
          * or a system start without a tunnel of this app (a process restart, Android's own start of the
          * permanent VPN), waiting for a network before its next attempt. [stealth]: the WireGuard
-         * tunnel goes through the stealth engine (VpnState.stealth).
+         * tunnel goes through the stealth engine (VpnState.stealth). [stealthStalled]: that tunnel
+         * recovers without any usable stealth entry (stealth_recovery_stalled): it keeps its interface,
+         * so the text still says that the traffic is blocked, and the title sends the user to the app,
+         * where the state says why.
          */
         fun of(protocol: VpnProtocol?, status: VpnStatus, reconnecting: Boolean = false,
                actionRequired: Boolean = false, waitingForNetwork: Boolean = false,
-               stealth: Boolean = false): VpnNotificationText {
+               stealth: Boolean = false, stealthStalled: Boolean = false): VpnNotificationText {
             val label = protocol?.let { protocolLabel(it, stealth) } ?: "VPN"
             val title = R.string.vpn_notification_title
             return when {
@@ -51,6 +55,9 @@ internal data class VpnNotificationText(val title: Int, val text: Int, val proto
                 // With IDLE: stopped in Android's settings.
                 actionRequired -> VpnNotificationText(title, R.string.vpn_system_action_required, label)
                 waitingForNetwork -> VpnNotificationText(title, R.string.vpn_notification_waiting_network, label)
+                // The tunnel stays and blocks the traffic: never « non protégé ».
+                stealthStalled && status == VpnStatus.CONNECTING && reconnecting -> VpnNotificationText(
+                    R.string.vpn_tile_setup_required, R.string.vpn_notification_reconnecting, label)
                 else -> VpnNotificationText(title, when (status) {
                     VpnStatus.CONNECTED -> R.string.vpn_notification_connected
                     VpnStatus.CONNECTING, VpnStatus.PREPARING, VpnStatus.AUTHORIZING ->

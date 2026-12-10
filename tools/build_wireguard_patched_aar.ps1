@@ -95,6 +95,22 @@ Require-Path $copiedRuntimeUpdatePatch 'Copied Go runtime and handshake update p
 Require-Path $stealthEnginePatch 'Stealth engine patch'
 Require-Path $copiedStealthEnginePatch 'Copied stealth engine patch'
 
+# Compiled into classes.jar and merged into the AAR manifest outside libwg-go, whose inputs
+# nativeBuild.sourceHashes records: tunnelSourceHashes binds them to the reviewed tree
+# (paths relative to android/third_party/wireguard-android, as tools/tests compares them).
+$tunnelSources = [ordered]@{
+    'tunnel/src/main/java/com/wireguard/android/backend/GoBackend.java' = $sourceFile
+    'tunnel/src/main/AndroidManifest.xml' = $sourceManifest
+}
+function Get-TunnelSourceHashes {
+    $hashes = [ordered]@{}
+    foreach ($name in $tunnelSources.Keys) {
+        $hashes[$name] = (Get-FileHash -LiteralPath $tunnelSources[$name] -Algorithm SHA256).Hash.ToLowerInvariant()
+    }
+    return $hashes
+}
+$tunnelSourceHashes = Get-TunnelSourceHashes
+
 $importMetadata = Get-Content -LiteralPath $importMetadataPath -Raw | ConvertFrom-Json
 if ($importMetadata.source.commit -ne $expectedCommit) {
     throw "Unexpected WireGuard source commit: $($importMetadata.source.commit)"
@@ -322,6 +338,10 @@ try {
         }
     }
 
+    $compiledTunnelSources = Get-TunnelSourceHashes
+    foreach ($name in $tunnelSources.Keys) {
+        if ($compiledTunnelSources[$name] -ne $tunnelSourceHashes[$name]) { throw "Tunnel source changed during the AAR build: $name" }
+    }
     $result = [ordered]@{
         schema = 'https://fuzevpn.com/schemas/wireguard-patched-aar-v1.json'
         artifact = [IO.Path]::GetFileName($outputAar)
@@ -332,6 +352,7 @@ try {
         protectedStartPatchSha256 = $startupPatchHash
         nativeRuntimePatchSha256 = $runtimeUpdatePatchHash
         stealthEnginePatchSha256 = $stealthEnginePatchHash
+        tunnelSourceHashes = $tunnelSourceHashes
         xrayCore = $nativeXray.Value
         jdk = (& (Join-Path $JavaHome 'bin\java.exe') -version 2>&1 | Select-Object -First 1).ToString()
         nativeLibraries = 'libwg-go rebuilt from pinned source with protected-start JNI and the Xray-core stealth engine; other libraries unchanged from official AAR.'

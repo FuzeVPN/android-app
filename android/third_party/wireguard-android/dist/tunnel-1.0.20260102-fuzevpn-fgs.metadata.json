@@ -8,6 +8,10 @@
   "protectedStartPatchSha256": "e6861dba0b06e569b65119029c7d817adc98b4120e36d75c95af7ff4999e1ded",
   "nativeRuntimePatchSha256": "e95ea9af4db4be0b50dab879b143e87d56262cfbefe8cd0bbc8e9c68ed3ae21f",
   "stealthEnginePatchSha256": "79e60069aacffab2ff1418eb34477a04fedc09a2b1ec441a3b5b063b6f1449e4",
+  "tunnelSourceHashes": {
+    "tunnel/src/main/java/com/wireguard/android/backend/GoBackend.java": "df71e5dd3e069518dc9976f52f125b9b4c07c6378cdb25132a07792fc3880266",
+    "tunnel/src/main/AndroidManifest.xml": "f41c4c6033c6b224bd1f4d21fe1967632e9340c39a5c0becfcdbe9c29043d47e"
+  },
   "xrayCore": {
     "module": "github.com/xtls/xray-core",
     "version": "v1.260327.1-0.20261109052709-676eaf66f8f0",
@@ -30,7 +34,7 @@
   "nativeLibraries": "libwg-go rebuilt from pinned source with protected-start JNI and the Xray-core stealth engine; other libraries unchanged from official AAR.",
   "nativeBuild": {
     "schema": "https://fuzevpn.com/schemas/wireguard-native-build-v1.json",
-    "builtAtUtc": "2026-12-06T17:08:55.5538623Z",
+    "builtAtUtc": "2026-12-10T17:29:30.8902967Z",
     "go": "go version go1.27.4 windows/amd64",
     "goArchive": {
       "url": "https://dl.google.com/go/go1.27.4.windows-amd64.zip",

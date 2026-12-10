@@ -245,6 +245,11 @@ function New-VendoredBuildTree {
         $relative = $item.FullName.Substring($prefix.Length)
         if (@('build', 'out') -contains $relative.Split([IO.Path]::DirectorySeparatorChar)[0]) { continue }
         if ($relative -match '_test\.go$' -or ($relative -notmatch '\.(go|c|h)$' -and @('go.mod', 'go.sum') -notcontains $relative)) { continue }
+        # Only the inputs hashed into sourceHashes may be compiled: any other file (a leftover working
+        # file, or a new source missing from $nativeInputs) would be linked without provenance.
+        if ($nativeInputs -notcontains $relative.Replace('\', '/')) {
+            throw "Build input is not a hashed native input; add it to `$nativeInputs or remove it: $relative"
+        }
         $target = Assert-ChildPath (Join-Path $work $relative) $work 'Vendored build input'
         New-Item -ItemType Directory -Force -Path (Split-Path -Parent $target) | Out-Null
         Copy-Item -LiteralPath $item.FullName -Destination $target

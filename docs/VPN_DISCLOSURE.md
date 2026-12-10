@@ -19,7 +19,9 @@ retirée sans réponse, quand un autre écran remplace l’application (fin de
 session pendant la connexion), vaut aussi refus : la demande suivante la
 présente de nouveau. Le lien
 **Confidentialité** permet de consulter la politique ; son ouverture ne vaut
-pas acceptation. La permission VPN d’Android reste une étape distincte.
+pas acceptation. La permission VPN d’Android reste une étape distincte, et
+Android n’est interrogé à son sujet (`VpnService.prepare`, qui peut couper le
+VPN d’une autre application) qu’une fois la mention acceptée.
 
 L’accord est enregistré chiffré sur l’appareil. Un enregistrement qui ne
 pourra plus jamais être déchiffré (clé Android Keystore perdue, donnée

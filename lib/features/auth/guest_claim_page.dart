@@ -29,6 +29,9 @@ class _GuestClaimPageState extends State<GuestClaimPage> {
   final _email = TextEditingController();
   final _password = TextEditingController();
   bool _obscure = true;
+  // While a claim runs its form stays, even once another refresh shows the
+  // claimed account: the credentials are offered before the form goes away.
+  bool _claiming = false;
 
   @override
   void dispose() {
@@ -45,13 +48,25 @@ class _GuestClaimPageState extends State<GuestClaimPage> {
       return;
     }
     FocusScope.of(context).unfocus();
-    final claimed = await widget.controller.claimGuestAccount(
-      email: _email.text.trim(),
-      password: _password.text,
-    );
+    setState(() => _claiming = true);
+    final bool claimed;
+    try {
+      claimed = await widget.controller.claimGuestAccount(
+        email: _email.text.trim(),
+        password: _password.text,
+        onCredentialsAccepted: _offerToPasswordManager,
+      );
+    } finally {
+      if (mounted) setState(() => _claiming = false);
+    }
     if (!mounted || !claimed) return;
-    TextInput.finishAutofillContext();
     Navigator.of(context).popUntil((route) => route.isFirst);
+  }
+
+  /// Once the account holds them, while this form, kept as long as the claim
+  /// runs, is still shown: the claimed profile then removes it.
+  void _offerToPasswordManager() {
+    if (mounted) TextInput.finishAutofillContext();
   }
 
   @override
@@ -60,11 +75,24 @@ class _GuestClaimPageState extends State<GuestClaimPage> {
     builder: (context, _) {
       final busy = widget.controller.isGuestActionBusy;
       final canClaim =
-          widget.controller.profile?.isGuest == true &&
-          widget.controller.profile?.canClaimAccount == true;
-      return Scaffold(
+          _claiming ||
+          (widget.controller.profile?.isGuest == true &&
+              widget.controller.profile?.canClaimAccount == true);
+      final Widget page = Scaffold(
         key: const ValueKey('guest-claim-page'),
-        appBar: AppBar(title: const FuzeBrand(emblemSize: 28)),
+        appBar: AppBar(
+          title: const FuzeBrand(emblemSize: 28),
+          // As for the login, the arrow stays but does nothing meanwhile.
+          leading:
+              _claiming &&
+                  (ModalRoute.of(context)?.impliesAppBarDismissal ?? false)
+              ? IconButton(
+                  tooltip: MaterialLocalizations.of(context).backButtonTooltip,
+                  onPressed: null,
+                  icon: const BackButtonIcon(),
+                )
+              : null,
+        ),
         body: SafeArea(
           child: Center(
             child: ConstrainedBox(
@@ -109,6 +137,13 @@ class _GuestClaimPageState extends State<GuestClaimPage> {
                     ),
                     const GoogleAuthMethodsDivider(),
                     AutofillGroup(
+                      // Kept when a message appears or goes above it:
+                      // rebuilt, the group would end a context still in use.
+                      key: const ValueKey('guest-claim-autofill'),
+                      // Leaving, or a refusal that removes the form
+                      // (guest.loginRequired), never offers what it holds:
+                      // a claimed account's credentials were offered first.
+                      onDisposeAction: AutofillContextAction.cancel,
                       child: Form(
                         key: _form,
                         child: Column(
@@ -256,6 +291,9 @@ class _GuestClaimPageState extends State<GuestClaimPage> {
           ),
         ),
       );
+      // Leaving while the claim runs would drop the credentials the account
+      // is about to hold: Back waits for the answer, as for the login.
+      return PopScope(canPop: !_claiming, child: page);
     },
   );
 }

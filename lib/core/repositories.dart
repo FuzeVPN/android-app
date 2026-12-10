@@ -499,13 +499,37 @@ class VpnRuntimeState {
       (messageCode == 'openvpn_reconnecting' ||
           messageCode == 'system_vpn_restoring' ||
           isWireGuardRecovery);
+
+  /// A WireGuard recovery, or a system start without a tunnel of this app
+  /// whose record says no usable network at its last look, waiting for a
+  /// network before its next attempt (VpnState.isWaitingForNetwork).
   bool get isWaitingForNetwork =>
-      isWireGuardRecovery && messageCode == 'wireguard_waiting_network';
+      isWireGuardRecovery && messageCode == 'wireguard_waiting_network' ||
+      isSystemRestore &&
+          systemProtection.resumeState ==
+              SystemProtectionResumeState.waitingNetwork;
+
+  /// What a system start without a tunnel of this app shows between its
+  /// attempts: its wait for a network, its pause (VpnState.isSystemRestore).
+  bool get isSystemRestore =>
+      phase == VpnRuntimePhase.connecting &&
+      messageCode == 'system_vpn_restoring';
   bool get isWireGuardRecovery =>
       phase == VpnRuntimePhase.connecting &&
       protocol == VpnProtocol.wireGuard &&
       (messageCode == 'wireguard_waiting_network' ||
-          messageCode == 'wireguard_recovering');
+          messageCode == 'wireguard_recovering' ||
+          messageCode == stealthRecoveryStalledCode);
+
+  /// A recovery of a tunnel of the Stealth choice that has no usable stealth
+  /// entry left: native code keeps the tunnel, which blocks the traffic, and
+  /// says why it does not come back. A recovery like the others (« Annuler »
+  /// stops it), never an error.
+  bool get isStealthRecoveryStalled =>
+      isWireGuardRecovery && messageCode == stealthRecoveryStalledCode;
+
+  /// What native code publishes for [isStealthRecoveryStalled].
+  static const String stealthRecoveryStalledCode = 'stealth_recovery_stalled';
 
   factory VpnRuntimeState.fromWire(Map<Object?, Object?> value) {
     final Object? rawPhase = value['phase'] ?? value['status'];

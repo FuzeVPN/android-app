@@ -215,6 +215,40 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // Audit of 9/12/2026, B9: Android's password manager may offer to save, or
+  // to replace a saved password with, whatever a form held when it went
+  // away. A refused password, or one never sent, is never offered: leaving
+  // the form only drops its autofill context.
+  for (final submitted in [true, false]) {
+    testWidgets(
+      'closing the login ${submitted ? 'after wrong credentials' : 'unsent'} '
+      'never offers its fields for saving',
+      (tester) async {
+        final controller = _SettingsLoginController();
+        addTearDown(controller.dispose);
+        await _openLogin(tester, controller);
+        await _fillLogin(tester);
+        tester.testTextInput.log.clear();
+        if (submitted) {
+          await _revealDialog(tester, find.byKey(_submitKey));
+          await tester.tap(find.byKey(_submitKey));
+          await tester.pumpAndSettle();
+          expect(controller.signIns, hasLength(1));
+          expect(
+            controller.notice?.messageKey,
+            'notice.invalidCredentials.message',
+          );
+          expect(_autofillEnds(tester), isEmpty);
+        }
+        await tester.tap(find.byKey(_closeKey));
+        await tester.pumpAndSettle();
+        expect(find.byKey(_dialogKey), findsNothing);
+        expect(_autofillEnds(tester), <Object?>[false]);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
   testWidgets('in-flight login blocks dismissal and unlocks after a failure', (
     tester,
   ) async {
@@ -377,6 +411,13 @@ Future<void> _fillLogin(WidgetTester tester) async {
   await tester.enterText(find.byKey(_passwordKey), 'fixture password');
 }
 
+/// How each autofill context sent to Android ended: true offers its fields
+/// to the password manager (commit), false drops them (cancel).
+List<Object?> _autofillEnds(WidgetTester tester) => tester.testTextInput.log
+    .where((call) => call.method == 'TextInput.finishAutofillContext')
+    .map((call) => call.arguments)
+    .toList();
+
 /// Records the public login action; authorization and session cleanup are tested
 /// separately against the real controller and its repositories.
 class _SettingsLoginController extends WelcomeUiController {
@@ -409,12 +450,17 @@ class _SettingsLoginController extends WelcomeUiController {
   bool get diagnosticsPreferenceFailed => false;
 
   @override
-  Future<bool> signIn({required String email, required String password}) async {
+  Future<bool> signIn({
+    required String email,
+    required String password,
+    VoidCallback? onCredentialsAccepted,
+  }) async {
     signIns.add((email, password));
     _authenticating = true;
     notifyListeners();
     final success = loginResult == null ? false : await loginResult!.future;
     if (success) {
+      onCredentialsAccepted?.call();
       profile = const UserProfile(
         userId: 'existing-member-fixture',
         email: 'member@example.invalid',

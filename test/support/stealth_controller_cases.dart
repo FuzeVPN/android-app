@@ -761,17 +761,28 @@ void stealthControllerTests() {
       }
     });
 
-    test('409 stealth_unavailable without entries: Automatic, one notice, '
-        'asked again at the next connection only', () async {
+    test('409 stealth_unavailable without entries: the attempt fails, never '
+        'a direct connection; the mode gone, the next ones are Automatic, '
+        'with one notice', () async {
       final h = await _stealthHarness(preference: 'stealth');
       addTearDown(h.close);
       h.api.entriesAnswers.addAll(const <ApiFailure>[
         ApiException(statusCode: 409, errorCode: 'stealth_unavailable'),
         ApiException(statusCode: 409, errorCode: 'stealth_unavailable'),
+        ApiException(statusCode: 409, errorCode: 'stealth_unavailable'),
       ]);
+      expect(h.controller.effectiveProtocolPreference,
+          ProtocolPreference.stealth);
       await h.controller.connect();
-      expect(h.tunnel.wireGuardConnections, hasLength(1));
+      // Stealth was shown: nothing is asked of native code.
+      expect(h.tunnel.wireGuardConnections, isEmpty);
       expect(h.tunnel.transportConnections, isEmpty);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+      expect(h.controller.tunnelState.messageCode,
+          'stealth_entries_unavailable');
+      // The refusal took the mode away: Automatic is now shown, and the
+      // notice says what the next connection does.
+      expect(h.controller.notice?.titleKey, 'notice.controller.title');
       expect(h.controller.notice?.arguments['code'],
           'stealth_preference_unavailable');
       expect(h.controller.effectiveProtocolPreference,
@@ -782,11 +793,293 @@ void stealthControllerTests() {
       await h.controller.onAppResumed();
       await pumpEventQueue();
       expect(h.api.entriesRequests, hasLength(1));
-      // The next connection is: one request, and the notice is not repeated.
+      // The next connection is one, under Automatic shown: the direct
+      // connection, with the notice.
       await h.controller.connect();
       expect(h.api.entriesRequests, hasLength(2));
+      expect(h.tunnel.wireGuardConnections, hasLength(1));
+      expect(h.controller.notice?.arguments['code'],
+          'stealth_preference_unavailable');
+      expect(h.controller.tunnelState.phase, isNot(VpnRuntimePhase.error));
+      // The notice is not repeated.
+      await h.controller.connect();
+      expect(h.api.entriesRequests, hasLength(3));
       expect(h.controller.notice, isNull);
       expect(h.tunnel.wireGuardConnections, hasLength(2));
+      expect(h.tunnel.transportConnections, isEmpty);
+    });
+
+    test('Stealth shown, no entries: never a direct connection, whatever '
+        'the POST answers', () async {
+      for (final (List<ApiFailure> failures, int requests)
+          in const <(List<ApiFailure>, int)>[
+            // A later occasion asks again: both attempts are refused.
+            (
+              <ApiFailure>[
+                ApiException(statusCode: 500, errorCode: 'server_error'),
+                ApiException(statusCode: 500, errorCode: 'server_error'),
+              ],
+              2,
+            ),
+            (
+              <ApiFailure>[
+                ApiNetworkException(stage: 'connect'),
+                ApiNetworkException(stage: 'connect'),
+              ],
+              2,
+            ),
+            // Held back, or never sent again: one request.
+            (
+              <ApiFailure>[
+                ApiException(
+                  statusCode: 429,
+                  errorCode: 'rate_limited',
+                  retryAfterSeconds: 30,
+                ),
+              ],
+              1,
+            ),
+            (
+              <ApiFailure>[
+                ApiException(
+                  statusCode: 400,
+                  errorCode: 'invalid_stealth_request',
+                ),
+              ],
+              1,
+            ),
+          ]) {
+        final String reason = '${failures.first}';
+        final h = await _stealthHarness(preference: 'stealth');
+        h.api.entriesAnswers.addAll(failures);
+        for (var attempt = 0; attempt < 2; attempt++) {
+          await h.controller.connect();
+          expect(h.tunnel.wireGuardConnections, isEmpty, reason: reason);
+          expect(h.tunnel.transportConnections, isEmpty, reason: reason);
+          expect(h.tunnel.cachedConnections, isEmpty, reason: reason);
+          expect(h.controller.tunnelState.phase, VpnRuntimePhase.error,
+              reason: reason);
+          expect(h.controller.tunnelState.messageCode,
+              'stealth_entries_unavailable', reason: reason);
+          // The mode is still offered: Stealth stays shown, and the notice
+          // names the remedy at hand (choose Automatic).
+          expect(h.controller.notice?.titleKey, 'notice.native.title',
+              reason: reason);
+          expect(h.controller.notice?.arguments['code'],
+              'stealth_entries_unavailable', reason: reason);
+          expect(h.controller.notice?.diagnosticCode,
+              'WG-STEALTH · stealth_entries_unavailable', reason: reason);
+          expect(h.controller.effectiveProtocolPreference,
+              ProtocolPreference.stealth, reason: reason);
+          expect(h.preferences.selectedProtocol, 'stealth', reason: reason);
+        }
+        expect(h.api.entriesRequests, hasLength(requests), reason: reason);
+        expect(h.api.registerDeviceCalls, hasLength(2), reason: reason);
+        await h.close();
+      }
+    });
+
+    test('the user chooses Automatic after the refusal and connects',
+        () async {
+      final h = await _stealthHarness(preference: 'stealth');
+      addTearDown(h.close);
+      h.api.entriesAnswers.addAll(const <ApiFailure>[
+        ApiException(statusCode: 500, errorCode: 'server_error'),
+        ApiException(statusCode: 500, errorCode: 'server_error'),
+      ]);
+      await h.controller.connect();
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+      expect(h.controller.canSelectProtocol, isTrue);
+      await h.controller.selectProtocolPreference(ProtocolPreference.automatic);
+      expect(h.preferences.selectedProtocol, 'automatic');
+      // Automatic without entries: the direct connection, by the user's
+      // own choice, and nothing to say.
+      await h.controller.connect();
+      expect(h.tunnel.wireGuardConnections, hasLength(1));
+      expect(h.tunnel.transportConnections, isEmpty);
+      expect(h.controller.notice, isNull);
+      // With entries again, Automatic may try Stealth after WireGuard.
+      await h.controller.connect();
+      expect(h.tunnel.transportConnections, <WireGuardTransport>[
+        WireGuardTransport.auto,
+      ]);
+      expect(h.tunnel.wireGuardConnections, hasLength(1));
+    });
+
+    test('entries kept for another location never start a direct '
+        'connection', () async {
+      // The mode offered and the request refused, then an API older than
+      // the mode (GET 404), where the entries kept alone offer it: nothing
+      // is asked.
+      for (final bool offered in <bool>[true, false]) {
+        final String reason = offered ? 'POST 500' : 'GET 404';
+        final h = await _stealthHarness(
+          preference: 'stealth',
+          prepare: (api, tunnel) {
+            tunnel.keepEntries('device-current', locationId: 'frankfurt-02');
+            if (!offered) {
+              api.availabilityAnswer = const ApiException(
+                statusCode: 404,
+                errorCode: 'api_error',
+              );
+            }
+          },
+        );
+        h.api.entriesAnswers.add(
+          const ApiException(statusCode: 500, errorCode: 'server_error'),
+        );
+        expect(h.controller.effectiveProtocolPreference,
+            ProtocolPreference.stealth, reason: reason);
+        await h.controller.connect();
+        expect(h.api.entriesRequests, hasLength(offered ? 1 : 0),
+            reason: reason);
+        expect(h.tunnel.wireGuardConnections, isEmpty, reason: reason);
+        expect(h.tunnel.transportConnections, isEmpty, reason: reason);
+        expect(h.controller.tunnelState.phase, VpnRuntimePhase.error,
+            reason: reason);
+        expect(h.controller.notice?.titleKey, 'notice.native.title',
+            reason: reason);
+        expect(h.controller.notice?.arguments['code'],
+            'stealth_entries_unavailable', reason: reason);
+        expect(h.controller.effectiveProtocolPreference,
+            ProtocolPreference.stealth, reason: reason);
+        await h.close();
+      }
+    });
+
+    test('Stealth saved, mode not offered ({"available":false}): Automatic '
+        'shown, direct connection, one notice', () async {
+      final h = await _stealthHarness(
+        preference: 'stealth',
+        prepare: (api, tunnel) =>
+            api.availabilityAnswer = const StealthAvailability.unavailable(),
+      );
+      addTearDown(h.close);
+      expect(h.controller.protocolPreference, ProtocolPreference.stealth);
+      expect(h.controller.effectiveProtocolPreference,
+          ProtocolPreference.automatic);
+      await h.controller.connect();
+      expect(h.api.entriesRequests, isEmpty);
+      expect(h.tunnel.wireGuardConnections, hasLength(1));
+      expect(h.tunnel.transportConnections, isEmpty);
+      expect(h.controller.tunnelState.phase, isNot(VpnRuntimePhase.error));
+      expect(h.controller.notice?.titleKey, 'notice.controller.title');
+      expect(h.controller.notice?.arguments['code'],
+          'stealth_preference_unavailable');
+      expect(h.preferences.selectedProtocol, 'stealth');
+      await h.controller.connect();
+      expect(h.tunnel.wireGuardConnections, hasLength(2));
+      expect(h.controller.notice, isNull);
+    });
+
+    test('what was shown when the attempt began decides: a mode withdrawn '
+        'meanwhile never makes it a direct connection', () async {
+      final h = await _stealthHarness(preference: 'stealth');
+      addTearDown(h.close);
+      // A return to the foreground reads the mode again; its answer, which
+      // withdraws the mode, comes while the connection registers the device.
+      final Completer<void> gate = Completer<void>();
+      addTearDown(() {
+        if (!gate.isCompleted) gate.complete();
+      });
+      h.api
+        ..availabilityAnswer = const StealthAvailability.unavailable()
+        ..availabilityGate = gate;
+      await h.controller.onAppResumed();
+      await pumpEventQueue();
+      expect(h.api.availabilityCalls, 2);
+      expect(h.controller.effectiveProtocolPreference,
+          ProtocolPreference.stealth);
+      h.api.hooks['registerDevice'] = () async {
+        gate.complete();
+        await pumpEventQueue();
+      };
+      await h.controller.connect();
+      expect(h.api.registerDeviceCalls, hasLength(1));
+      expect(h.controller.stealthProposable, isFalse);
+      expect(h.api.entriesRequests, isEmpty);
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.tunnel.transportConnections, isEmpty);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+      expect(h.controller.tunnelState.messageCode,
+          'stealth_entries_unavailable');
+      // Automatic is now shown: the notice says what comes next.
+      expect(h.controller.notice?.titleKey, 'notice.controller.title');
+      expect(h.controller.notice?.arguments['code'],
+          'stealth_preference_unavailable');
+    });
+
+    test('Stealth saved, availability unknown at the tap (Automatic shown), '
+        'then offered: without entries the attempt fails, never a direct '
+        'connection', () async {
+      final h = await _stealthHarness(
+        preference: 'stealth',
+        prepare: (api, tunnel) => api.availabilityAnswer = const ApiException(
+          statusCode: 500,
+          errorCode: 'server_error',
+        ),
+      );
+      addTearDown(h.close);
+      expect(h.controller.effectiveProtocolPreference,
+          ProtocolPreference.automatic);
+      // The connection's own read offers the mode, late.
+      final Completer<void> gate = Completer<void>();
+      addTearDown(() {
+        if (!gate.isCompleted) gate.complete();
+      });
+      h.api
+        ..availabilityAnswer = _stealthOffered()
+        ..availabilityGate = gate
+        ..entriesAnswers.add(
+          const ApiException(statusCode: 500, errorCode: 'server_error'),
+        );
+      final Future<void> connecting = h.controller.connect();
+      await pumpEventQueue();
+      expect(h.api.availabilityCalls, 2);
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      gate.complete();
+      await connecting;
+      // The screen shows Stealth by now: a direct tunnel under it would
+      // contradict it.
+      expect(h.controller.effectiveProtocolPreference,
+          ProtocolPreference.stealth);
+      expect(h.api.entriesRequests, <String>['device-current']);
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.tunnel.transportConnections, isEmpty);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+      expect(h.controller.notice?.titleKey, 'notice.native.title');
+      expect(h.controller.notice?.arguments['code'],
+          'stealth_entries_unavailable');
+    });
+
+    test('Automatic shown at the tap, entries obtained meanwhile, then '
+        'refused by native code: the refusal, never a direct connection',
+        () async {
+      final h = await _stealthHarness(
+        preference: 'stealth',
+        prepare: (api, tunnel) => api.availabilityAnswer = const ApiException(
+          statusCode: 500,
+          errorCode: 'server_error',
+        ),
+      );
+      addTearDown(h.close);
+      expect(h.controller.effectiveProtocolPreference,
+          ProtocolPreference.automatic);
+      h.api.availabilityAnswer = _stealthOffered();
+      h.tunnel.transportFailure = const NativeVpnException(
+        'stealth_entries_unavailable',
+      );
+      await h.controller.connect();
+      expect(h.tunnel.imports, hasLength(1));
+      expect(h.tunnel.transportConnections, <WireGuardTransport>[
+        WireGuardTransport.stealth,
+      ]);
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+      expect(h.controller.notice?.titleKey, 'notice.native.title');
+      expect(h.controller.notice?.arguments['code'],
+          'stealth_entries_unavailable');
     });
 
     test('404 and 409 device_not_wireguard clear the entries and are never '
@@ -815,21 +1108,31 @@ void stealthControllerTests() {
       }
     });
 
-    test('409 stealth_engine_outdated proposes the update once and is not '
-        'asked again with this engine', () async {
+    test('409 stealth_engine_outdated fails the attempt with the update to '
+        'make, and is not asked again with this engine', () async {
       final h = await _stealthHarness(preference: 'stealth');
       addTearDown(h.close);
       h.api.entriesAnswers.add(
         const ApiException(statusCode: 409, errorCode: 'stealth_engine_outdated'),
       );
       await h.controller.connect();
+      // Stealth was shown: no direct connection in its place.
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.tunnel.transportConnections, isEmpty);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+      expect(h.controller.tunnelState.messageCode,
+          'stealth_entries_unavailable');
       expect(h.controller.notice?.arguments['code'], 'stealth_update_required');
       expect(h.controller.notice?.titleKey, 'notice.controller.title');
       expect(h.controller.stealthUpdateRequired, isTrue);
       expect(h.controller.stealthProposable, isFalse);
-      expect(h.tunnel.wireGuardConnections, hasLength(1));
+      // Automatic is shown from now on: the direct connection, with the
+      // update still to make.
       await h.controller.connect();
       expect(h.api.entriesRequests, hasLength(1));
+      expect(h.tunnel.wireGuardConnections, hasLength(1));
+      expect(h.tunnel.transportConnections, isEmpty);
+      expect(h.controller.notice?.arguments['code'], 'stealth_update_required');
     });
 
     test('409 account_changed_concurrently is asked once more', () async {
@@ -927,8 +1230,8 @@ void stealthControllerTests() {
       expect(h.api.entriesRequests, hasLength(3));
     });
 
-    test('entries native code no longer holds: Automatic instead, never the '
-        'refusal', () async {
+    test('entries native code no longer holds: its refusal, never a direct '
+        'connection instead', () async {
       final h = await _stealthHarness(preference: 'stealth');
       addTearDown(h.close);
       h.tunnel.transportFailure = const NativeVpnException(
@@ -938,14 +1241,22 @@ void stealthControllerTests() {
       expect(h.tunnel.transportConnections, <WireGuardTransport>[
         WireGuardTransport.stealth,
       ]);
-      expect(h.tunnel.wireGuardConnections, hasLength(1));
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.controller.notice?.titleKey, 'notice.native.title');
       expect(h.controller.notice?.arguments['code'],
-          'stealth_preference_unavailable');
-      expect(h.controller.tunnelState.phase, isNot(VpnRuntimePhase.error));
+          'stealth_entries_unavailable');
+      expect(h.controller.notice?.diagnosticCode,
+          'WG-STEALTH · stealth_entries_unavailable');
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+      expect(h.controller.tunnelState.messageCode,
+          'stealth_entries_unavailable');
+      // The entries as known here stay: Stealth is still the choice shown.
+      expect(h.controller.effectiveProtocolPreference,
+          ProtocolPreference.stealth);
     });
 
-    test('the refusal native code publishes before answering gives way to '
-        'the preference notice', () async {
+    test('the refusal native code publishes before answering stays the '
+        'error shown', () async {
       final h = await _stealthHarness(preference: 'stealth');
       addTearDown(h.close);
       h.tunnel
@@ -954,10 +1265,14 @@ void stealthControllerTests() {
           'stealth_entries_unavailable',
         );
       await h.controller.connect();
-      expect(h.tunnel.wireGuardConnections, hasLength(1));
-      expect(h.controller.notice?.titleKey, 'notice.controller.title');
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.tunnel.transportConnections, <WireGuardTransport>[
+        WireGuardTransport.stealth,
+      ]);
+      expect(h.controller.notice?.titleKey, 'notice.native.title');
       expect(h.controller.notice?.arguments['code'],
-          'stealth_preference_unavailable');
+          'stealth_entries_unavailable');
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
     });
 
     test('Stealth saved but not offered: Automatic shown and used, the saved '
@@ -1172,8 +1487,8 @@ void stealthControllerTests() {
       ]);
     });
 
-    test('Stealth whose entries do not serve the cached profile starts it '
-        'as Automatic, with the preference notice', () async {
+    test('Stealth whose entries do not serve the cached profile ends in '
+        'the refusal of native code, never started as Automatic', () async {
       final h = await _stealthHarness(
         preference: 'stealth',
         prepare: (api, tunnel) => tunnel.keepEntries('device-current'),
@@ -1183,22 +1498,59 @@ void stealthControllerTests() {
         ..publishRefusals = true
         ..cachedFailuresOnce.add(
           const NativeVpnException('stealth_entries_unavailable'),
-        )
-        ..stateDuringStart = const VpnRuntimeState(
-          phase: VpnRuntimePhase.connected,
-          protocol: VpnProtocol.wireGuard,
-          locationId: 'frankfurt-01',
         );
       h.api.registerDeviceFailure = const ApiNetworkException(stage: 'tls');
       await h.controller.connect();
       expect(h.tunnel.cachedConnections, <String>[
         'device-current/frankfurt-01/stealth',
-        'device-current/frankfurt-01/auto',
       ]);
-      expect(h.controller.notice?.titleKey, 'notice.controller.title');
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.controller.notice?.titleKey, 'notice.native.title');
       expect(h.controller.notice?.arguments['code'],
-          'stealth_preference_unavailable');
-      expect(h.controller.tunnelState.phase, VpnRuntimePhase.connected);
+          'stealth_entries_unavailable');
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+      expect(h.controller.tunnelState.messageCode,
+          'stealth_entries_unavailable');
+    });
+
+    test('Stealth shown, entries of another location: the cached profile '
+        'is asked as Stealth, never started as Automatic', () async {
+      // Native code refuses the entries, or holds no profile at all.
+      for (final (String refusal, String title, String code)
+          in const <(String, String, String)>[
+            (
+              'stealth_entries_unavailable',
+              'notice.native.title',
+              'stealth_entries_unavailable',
+            ),
+            (
+              'cached_profile_unavailable',
+              'notice.api.title',
+              'api_unreachable',
+            ),
+          ]) {
+        final h = await _stealthHarness(
+          preference: 'stealth',
+          prepare: (api, tunnel) =>
+              tunnel.keepEntries('device-current', locationId: 'frankfurt-02'),
+        );
+        expect(h.controller.effectiveProtocolPreference,
+            ProtocolPreference.stealth, reason: refusal);
+        h.tunnel.cachedFailure = NativeVpnException(refusal);
+        h.api.registerDeviceFailure = const ApiNetworkException(stage: 'tls');
+        await h.controller.connect();
+        expect(h.tunnel.cachedConnections, <String>[
+          'device-current/frankfurt-01/stealth',
+        ], reason: refusal);
+        expect(h.tunnel.wireGuardConnections, isEmpty, reason: refusal);
+        expect(h.tunnel.transportConnections, isEmpty, reason: refusal);
+        expect(h.controller.notice?.titleKey, title, reason: refusal);
+        expect(h.controller.notice?.arguments['code'], code, reason: refusal);
+        if (refusal == 'stealth_entries_unavailable') {
+          expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+        }
+        await h.close();
+      }
     });
 
     test('a start without the API renews the entries through the tunnel, '
@@ -1333,6 +1685,67 @@ void stealthControllerTests() {
       h.api.listDevicesFailure = const ApiNetworkException();
       await h.controller.connect();
       expect(h.tunnel.cachedConnections, isEmpty);
+      expect(h.controller.notice?.arguments['code'], 'api_unreachable');
+      expect(h.controller.notice?.messageKey, 'notice.apiUnreachable.stealth');
+    });
+
+    // The advice is given only where Automatic or Stealth could start
+    // without the API: WireGuard chosen, a failure of the network itself,
+    // and entries this device keeps for the location chosen. The mode
+    // offered by the API alone is not enough, and OpenVPN never starts from
+    // the cache.
+    for (final (
+          String name,
+          String preference,
+          String? entriesAt,
+          ApiFailure failure,
+        )
+        in const <(String, String, String?, ApiFailure)>[
+          ('without entries', 'wireguard', null, ApiNetworkException()),
+          (
+            'with entries for another location',
+            'wireguard',
+            'frankfurt-02',
+            ApiNetworkException(),
+          ),
+          ('OpenVPN chosen', 'openvpn', 'frankfurt-01', ApiNetworkException()),
+          (
+            'a redirection from a validated network',
+            'wireguard',
+            'frankfurt-01',
+            ApiException(statusCode: 302, errorCode: 'api_error'),
+          ),
+        ]) {
+      test('the mode offered, $name: no advice to choose Automatic or '
+          'Stealth', () async {
+        final h = await _stealthHarness(preference: preference);
+        addTearDown(h.close);
+        if (entriesAt != null) {
+          h.tunnel.keepEntries('device-current', locationId: entriesAt);
+        }
+        expect(h.controller.stealthProposable, isTrue);
+        expect(h.controller.selectedLocation?.id, 'frankfurt-01');
+        h.api.listDevicesFailure = failure;
+        await h.controller.connect();
+        expect(h.tunnel.cachedConnections, isEmpty);
+        expect(h.controller.notice?.arguments['code'], 'api_unreachable');
+        expect(h.controller.notice?.messageKey, 'notice.api.message');
+      });
+    }
+
+    test('another API notice gives the advice on the same terms', () async {
+      final h = await _stealthHarness(preference: 'wireguard');
+      addTearDown(h.close);
+      h.api.locationsFailure = const ApiNetworkException();
+      await h.controller.refreshLocations();
+      await pumpEventQueue();
+      expect(h.controller.notice?.arguments['code'], 'api_unreachable');
+      expect(h.controller.notice?.messageKey, 'notice.api.message');
+
+      h.controller.clearNotice();
+      h.tunnel.keepEntries('device-current');
+      await h.controller.refreshLocations();
+      await pumpEventQueue();
       expect(h.controller.notice?.arguments['code'], 'api_unreachable');
       expect(h.controller.notice?.messageKey, 'notice.apiUnreachable.stealth');
     });

@@ -505,6 +505,7 @@ extension GuestAccountsController on VpnAppController {
   Future<bool> _claimGuestAccount({
     required String email,
     required String password,
+    VoidCallback? onCredentialsAccepted,
   }) async {
     final before = profile;
     final activeToken = token;
@@ -545,6 +546,9 @@ extension GuestAccountsController on VpnAppController {
           next.canManageAccount &&
           !next.profileRedacted &&
           next.email.trim().toLowerCase() == email.trim().toLowerCase()) {
+        // The account holds these credentials: the form offers them now,
+        // before this profile, which removes the form, is shown.
+        onCredentialsAccepted?.call();
         mayNeedEmailVerification = next.emailVerified != true;
         // Claim never rewrites the session or touches keys/device/tunnel.
         // A cleanup failure cannot undo an already committed conversion.
@@ -880,7 +884,9 @@ extension GuestAccountsController on VpnAppController {
       _revocationTask = null;
       final context = _migrationScope();
       context.value = migration;
-      if (migration?.status.isPending == true) {
+      // As at the account's restoration: followed only while no tunnel
+      // runs; [resumeLocationMigration] stops one when asked.
+      if (migration?.status.isPending == true && _noTunnelRunning) {
         unawaited(_followLocationMigration(context, refreshFirst: true));
       }
       notifyListeners();
@@ -917,6 +923,7 @@ extension GuestAccountsController on VpnAppController {
   Future<bool> _signInSeparately({
     required String email,
     required String password,
+    VoidCallback? onCredentialsAccepted,
   }) async {
     if (_disposed ||
         isAuthenticating ||
@@ -942,6 +949,10 @@ extension GuestAccountsController on VpnAppController {
           !candidateProfile.canManageAccount) {
         throw const ApiProtocolException();
       }
+      // Accepted: the form offers these credentials while it is still shown.
+      // Ending the guest session below replaces the whole screen, the form
+      // with it, long before this returns.
+      onCredentialsAccepted?.call();
       // Explicit separate login. Validate first so an invalid password never
       // discards the usable guest's purchase or live VPN session.
       await _signOut(authenticationOwner: owner);

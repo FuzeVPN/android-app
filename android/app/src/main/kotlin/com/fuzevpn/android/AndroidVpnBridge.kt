@@ -127,7 +127,7 @@ internal class AndroidVpnBridge private constructor(
     // Automatic restoration owns publications without cancelling explicit commands.
     private val systemStartPublicationEpoch = AtomicLong()
     // Advanced under systemStartLock when an explicit command takes the tunnel
-    // (invalidateSystemResume) and again when that mutex hold ends. A system
+    // (admitExplicitCommand) and again when that mutex hold ends. A system
     // start that saw another value owns neither the engine, the durable record
     // nor the published state, even with the same request epoch (H-E22-N01-01).
     private val explicitAdmissionEpoch = AtomicLong()
@@ -172,6 +172,10 @@ internal class AndroidVpnBridge private constructor(
     // the request of the tunnel through the stealth engine, whose entries each restart reads again.
     private var stealthCandidateCount = 0
     @Volatile private var stealthRequest: WireGuardRequest? = null
+    // Under the tunnel mutex: a tunnel of the Stealth preference recovered a whole window without
+    // proof and without any usable entry (restartStealthOutboundLocked). It keeps its interface and
+    // says so (stealth_recovery_stalled) until it is proven again or its entries are usable again.
+    private var stealthStalled = false
     private val systemStartLock = Any()
     @Volatile private var systemStartJob: Job? = null
     @Volatile private var resumeState = ResumeState.UNAVAILABLE
@@ -192,6 +196,10 @@ internal class AndroidVpnBridge private constructor(
     // A process restart whose checks passed waits for a network with its own host, the record READY:
     // the restart stays armed meanwhile, so a death while it waits is restored too.
     @Volatile private var processRestartWaiting = false
+    // Android's own start whose checks passed waits for a network the same way, on the host Android
+    // started, the record READY and the restart armed (guarded by systemStartLock). The job, not a
+    // flag: the cleanup of a start a command ended may run after the next start began its own wait.
+    @Volatile private var systemStartReadyWait: Job? = null
     // What that waiting restart shows (guarded by systemStartLock): Android's own start, superseding
     // it, ends or replaces it as its own, so it is never left shown when that start ends early.
     private var processRestartShown: VpnState? = null
@@ -475,7 +483,12 @@ internal class AndroidVpnBridge private constructor(
         val leftEngine = wireGuardStealth && (refreshStealthOutboundLocked(after) || stealthAlreadyLeftLocked())
         val status = if (wireGuardRecovery.state == WireGuardRecoveryPolicy.State.CONNECTED)
             VpnStatus.CONNECTED else VpnStatus.CONNECTING
-        val code = wireGuardRecovery.state.messageCode
+        // A tunnel proven again, or no longer through the engine, is no longer stalled. The flag
+        // outlives a wait for a network: back in RECOVERING, the tunnel says at once that it still
+        // has no usable entry, since no proof came meanwhile.
+        if (!wireGuardStealth || wireGuardRecovery.state == WireGuardRecoveryPolicy.State.CONNECTED) stealthStalled = false
+        val stalled = stealthStalled && wireGuardRecovery.state == WireGuardRecoveryPolicy.State.RECOVERING
+        val code = if (stalled) STEALTH_RECOVERY_STALLED else wireGuardRecovery.state.messageCode
         if (leftEngine || currentState.status != status || currentState.messageCode != code) {
             synchronized(sessionLifecycle) {
                 if (wireGuardRecoveryIsCurrent()) {
@@ -484,7 +497,7 @@ internal class AndroidVpnBridge private constructor(
                         WireGuardForegroundNotifier.update(appContext, status,
                             isReconnecting = status == VpnStatus.CONNECTING,
                             isWaitingForNetwork = wireGuardRecovery.state == WireGuardRecoveryPolicy.State.WAITING_NETWORK,
-                            isStealth = wireGuardStealth)
+                            isStealth = wireGuardStealth, isStealthStalled = stalled)
                     } catch (_: Exception) { /* Keep peer proof independent of notification refresh. */ }
                 }
             }
@@ -539,8 +552,8 @@ internal class AndroidVpnBridge private constructor(
      * entry, even when the relay carried the tunnel) on entering RECOVERING or at a new physical
      * outage, never twice within a few seconds; in RECOVERING without proof, the next candidate in
      * the contract's order, back to the first after the last (a NEXT comes every window without proof
-     * even when no candidate is usable). The tunnel and its kill switch stay. True when the tunnel
-     * left the engine for its node (restartStealthOutboundLocked).
+     * even when no candidate is usable). The tunnel and its kill switch stay, also without any usable
+     * entry. True when the tunnel left the engine for its node (restartStealthOutboundLocked).
      */
     private fun refreshStealthOutboundLocked(physical: PhysicalNetworkSnapshot): Boolean =
         when (stealthOutbound.next(wireGuardRecovery.state, physical.outageGeneration, stealthCandidateCount)) {
@@ -556,18 +569,23 @@ internal class AndroidVpnBridge private constructor(
      * change nothing: the next restart reads them again. The entries' persistent keepalive goes with
      * their candidates: the peer takes it once the engine took one of them. Without any entry usable
      * now (none stored, past valid_until, or for another device, location or node), the engine is not
-     * called and the outbound in place stays: a RESTART (entering RECOVERING, a new outage) never
-     * ends the tunnel, since that outbound may well reconnect on the new network. Only a NEXT, a
-     * window in RECOVERING without proof, ends it as a connection without entries would: Automatique
-     * goes back to its node, which the recovery then follows as a direct tunnel (true); Stealth ends
-     * with stealth_entries_unavailable, as a system start without entries does, since only the app can
-     * import new ones and its imports go through this tunnel, which carries nothing while it recovers.
+     * called and the outbound in place stays: a RESTART (entering RECOVERING, a new outage) changes
+     * nothing else, since that outbound may well reconnect on the new network. Only a NEXT, a window
+     * in RECOVERING without proof, acts on it: Automatique goes back to its node, which the recovery
+     * then follows as a direct tunnel (true); Stealth keeps its tunnel, its interface and the outbound
+     * in place, and its recovery says that it is stalled (stealthStalled, published as
+     * stealth_recovery_stalled). The bridge never takes that tunnel down on its own: without Android's
+     * lockdown its traffic would leave outside the VPN, and nobody asked for that. Only the app can
+     * import new entries and its imports go through this tunnel, which carries nothing while it
+     * recovers: the stalled recovery ends by a user stop, by a proof through the outbound in place, or
+     * by entries usable again at a later restart.
      */
     private fun restartStealthOutboundLocked(next: Boolean): Boolean {
         val request = stealthRequest ?: return false
         val usable = usableStealthEntries(request) ?: return false
         stealthCandidateCount = usable.candidates.size
         if (usable.candidates.isNotEmpty()) {
+            stealthStalled = false
             try {
                 wireGuard.restartStealthOutbound(next, usable.candidates, usable.keepalive)
             } catch (_: Exception) {
@@ -575,8 +593,8 @@ internal class AndroidVpnBridge private constructor(
             }
             return false
         }
-        // A RESTART, or a tunnel proven again, keeps the outbound it has: it ends, or goes back to its
-        // node, only at a NEXT, once it recovered a whole window without proof.
+        // A RESTART, or a tunnel proven again, keeps the outbound it has: it says that it is stalled, or
+        // goes back to its node, only at a NEXT, once it recovered a whole window without proof.
         if (!next || wireGuardRecovery.state != WireGuardRecoveryPolicy.State.RECOVERING) return false
         if (request.transport == WireGuardTransport.AUTO) {
             val returned = try {
@@ -592,15 +610,8 @@ internal class AndroidVpnBridge private constructor(
             stealthOutbound.stop()
             return true
         }
-        val instance = tunnelInstanceEpoch.get()
-        dispatchAsync { ticket ->
-            tunnelEndedUnexpectedly(VpnProtocol.WIREGUARD, STEALTH_ENTRIES_UNAVAILABLE, ticket) {
-                // Still this tunnel through the engine, still recovering, still without any usable entry.
-                tunnelInstanceEpoch.get() == instance && wireGuardStealth &&
-                    wireGuardRecovery.state == WireGuardRecoveryPolicy.State.RECOVERING &&
-                    stealthRequest?.let(::usableStealthEntries)?.candidates?.isEmpty() == true
-            }
-        }
+        // Stealth: nothing is taken down. The refresh that called this publishes the stalled recovery.
+        stealthStalled = true
         return false
     }
 
@@ -608,8 +619,8 @@ internal class AndroidVpnBridge private constructor(
      * Automatique, called under the tunnel mutex at each recovery refresh of a tunnel the bridge
      * still names Stealth: a return to its node whose call expired while the engine worker still
      * completed it (returnStealthTunnelToNode) leaves the live tunnel without any stealth candidate.
-     * The bridge then follows it as a direct tunnel, as after a return it saw (true). Stealth is left
-     * to its own end, and a tunnel no longer up to its own down report.
+     * The bridge then follows it as a direct tunnel, as after a return it saw (true). Stealth never
+     * leaves the engine: it is left to its recovery, and a tunnel no longer up to its own down report.
      */
     private fun stealthAlreadyLeftLocked(): Boolean {
         val request = stealthRequest ?: return false
@@ -715,6 +726,16 @@ internal class AndroidVpnBridge private constructor(
 
     private fun invalidateSystemResume() {
         admitExplicitCommand()
+        invalidateResumeRecord()
+    }
+
+    /**
+     * Ends the durable record and the resume state the bridge shows, for a command already admitted
+     * (admitExplicitCommand). An explicit connection ends them only after its last check, right before
+     * it stops the tunnel in place: refused before that, it leaves that tunnel its record and state
+     * (audit 9/12, B5). Its OpenVPN recovery is withdrawn at receipt all the same (onMethodCall).
+     */
+    private fun invalidateResumeRecord() {
         try { resumeRegistry.invalidate() }
         catch (error: Exception) {
             resumeStorageFailed(error)
@@ -1137,16 +1158,42 @@ internal class AndroidVpnBridge private constructor(
             var waitingHost = false
             // Publications so far when that host started: none since, nothing else took over.
             var waitingSince = -1L
+            // Android's own start that found no network showed its wait, the record READY.
+            var readyWaitShown = false
             var outcome = "superseded"
             try {
                 // Credential-encrypted storage is never read before first unlock.
                 awaitUserUnlock(epoch)
-                // A process restart reserves only with a network, looked at again under the tunnel
-                // mutex just before: one lost since its first look (review of D1, 27/11) takes the
-                // wait with its host again, never a wait without a host, a state or the restart armed.
+                // Every start reserves only with a network, looked at under the tunnel mutex just
+                // before. A process restart that lost it since its first look (review of D1, 27/11)
+                // takes the wait with its host again, never a wait without a host, a state or the
+                // restart armed. Android's own start waits on the host Android started, once every
+                // check before the reservation has passed, and goes through them all again after.
                 var reserved: SystemVpnResumeRecord? = null
                 // The profile the restart's first look read: its network is the one the restart needs.
                 var lookedAt: QuickTileProfile? = null
+                // The profile Android's own start waits for a network for, the record READY.
+                var readyWait: QuickTileProfile? = null
+                // What this start shows between its attempts (« Reconnexion… »), or while it waits for a
+                // network ([waiting]: its record waiting_network, which the tile reads, and the notification
+                // says « En attente de réseau », campaign 28/11, E1), before its reservation (Android's
+                // own start, the record READY) as after it. Never during a pause with a network.
+                fun showRestoreStep(waiting: Boolean) {
+                    val shown = checkNotNull(profile)
+                    // No tunnel holds traffic back yet: unless Android blocks it, it is not protected.
+                    // Read before the lock: with no VPN established, the setting answers it.
+                    val unprotected = trafficUnprotected()
+                    synchronized(systemStartLock) {
+                        checkRequest(epoch)
+                        sessionLifecycle.check(ticket)
+                        if (explicitAdmissionEpoch.get() != authority) throw CancellationException("system_vpn_start_superseded")
+                        resumeState = if (waiting) ResumeState.WAITING_NETWORK else ResumeState.RESTORING
+                        emitState(VpnStatus.CONNECTING, shown.protocol, "system_vpn_restoring", restore = true)
+                        restoring = synchronized(stateLock) { currentState }
+                        WireGuardForegroundNotifier.startProtocol(appContext, shown.protocol, VpnStatus.CONNECTING,
+                            requiresAction = unprotected, isWaitingForNetwork = waiting)
+                    }
+                }
                 while (reserved == null) {
                     if (selfStarted && !waitingHost) {
                         // Read-only: no write, no state, no notification, no prepare and no host
@@ -1251,6 +1298,30 @@ internal class AndroidVpnBridge private constructor(
                         if (selfStarted && !vpnDisclosureAccepted()) throw VpnNativeException("vpn_disclosure_required")
                         if (selfStarted) checkPermanentVpnStillOurs()
                         ensureVpnAuthorized(publishFailure = !selfStarted)
+                        // Android's own start without a network (audit 9/12, A3): nothing is reserved before one.
+                        // It reserved at once, then waited: a shutdown or a death during that wait left
+                        // RESERVED, which the next boot refuses for good. It now waits with the record
+                        // READY, on the host Android started, the restart armed as for a waiting restart:
+                        // the next start, whoever sends it, restores. The fingerprints of the session and
+                        // of the identity are compared by the reservation alone: one that changed is told
+                        // once the network is back.
+                        if (!selfStarted && !restoreHasNetwork(saved.profile)) {
+                            if (!readyWaitShown) {
+                                showRestoreStep(waiting = true)
+                                readyWaitShown = true
+                                synchronized(systemStartLock) { if (systemStartJob === job) systemStartReadyWait = job }
+                                // The record just read is READY: the restart stays armed while this waits.
+                                resumeArmedInStorage = true
+                                syncProcessRestart()
+                                Log.i(LOG_TAG, "Permanent VPN system start: waiting for a network")
+                            }
+                            readyWait = saved.profile
+                            return@withTunnelOperation null
+                        }
+                        // Reserving from here: the write of RESERVED disarms the restart (noteDurableResume).
+                        if (!selfStarted) synchronized(systemStartLock) {
+                            if (systemStartReadyWait === job) systemStartReadyWait = null
+                        }
                         if (selfStarted) synchronized(systemStartLock) {
                             // One step: before it, Android's own start supersedes this restart with
                             // nothing written; after it, that start finds this restart reserving.
@@ -1298,36 +1369,35 @@ internal class AndroidVpnBridge private constructor(
                         }
                         reservation
                     }
+                    // Android's own start that found no network waits for one outside the tunnel mutex,
+                    // nothing reserved or admitted. No deadline: a command, a session end or the loss of
+                    // its host ends it. The reservation above then checks everything again (the wait may
+                    // have lasted hours), the network included.
+                    val awaited = readyWait
+                    if (reserved == null && awaited != null) {
+                        readyWait = null
+                        awaitSystemVpnNetwork(
+                            isCurrent = {
+                                tunnelRequestEpoch.get() == epoch && sessionLifecycle.isCurrent(ticket) &&
+                                    explicitAdmissionEpoch.get() == authority
+                            },
+                            hasNetwork = { restoreHasNetwork(awaited) },
+                            signal = physicalNetworkSignal,
+                        )
+                    }
                 }
                 val target = reserved.profile
                 // Counted again from the first once the network came back or changed.
                 val backoff = ReconnectBackoff { physicalNetworkSignal.changeCount }
                 var nextPause: Long? = null
-                // What this start shows between its attempts (« Reconnexion… »), or while it waits for a
-                // network ([waiting]: its record waiting_network, which the tile reads, and the notification
-                // says « En attente de réseau », campaign 28/11, E1). Never during a pause with a network.
-                fun showRestoreStep(waiting: Boolean) {
-                    // No tunnel holds traffic back yet: unless Android blocks it, it is not protected.
-                    // Read before the lock: with no VPN established, the setting answers it.
-                    val unprotected = trafficUnprotected()
-                    synchronized(systemStartLock) {
-                        checkRequest(epoch)
-                        sessionLifecycle.check(ticket)
-                        if (explicitAdmissionEpoch.get() != authority) throw CancellationException("system_vpn_start_superseded")
-                        resumeState = if (waiting) ResumeState.WAITING_NETWORK else ResumeState.RESTORING
-                        emitState(VpnStatus.CONNECTING, target.protocol, "system_vpn_restoring", restore = true)
-                        restoring = synchronized(stateLock) { currentState }
-                        WireGuardForegroundNotifier.startProtocol(appContext, target.protocol, VpnStatus.CONNECTING,
-                            requiresAction = unprotected, isWaitingForNetwork = waiting)
-                    }
-                }
                 while (true) {
                     // Without a usable network it waits for one; with one, it tries now or after its pause.
                     var waiting = !restoreHasNetwork(target)
                     showRestoreStep(waiting)
                     nextPause?.let { physicalNetworkSignal.pause(it) }
-                    // For as long as it takes: the record stays reserved, and a command or a
-                    // session end cancels this start.
+                    // For as long as it takes: from here the record stays reserved (a network lost after
+                    // the reservation, or between two attempts), and a command or a session end cancels
+                    // this start.
                     val waited = awaitSystemVpnNetwork(
                         isCurrent = {
                             tunnelRequestEpoch.get() == epoch && sessionLifecycle.isCurrent(ticket) &&
@@ -1408,8 +1478,10 @@ internal class AndroidVpnBridge private constructor(
                     // sends meanwhile supersedes it, and this cleanup then neither shows IDLE nor stops
                     // the host that start received (review of D1 and D2, 27/11).
                     if (tunnelRequestEpoch.get() == epoch && systemStartJob === job) systemStartInFlight = false
-                    // Only a process restart waits so, and it is one per process.
+                    // A process restart waits so, one per process; Android's own start by its job: the
+                    // cleanup of one a command ended never clears the wait of the start that followed.
                     if (selfStarted) processRestartWaiting = false
+                    if (systemStartReadyWait === job) systemStartReadyWait = null
                     admitted?.let { if (!restored && systemStartPublicationEpoch.get() == it) releasedSystemStartEpoch.set(it) }
                     restoring.takeIf { !restored }
                 }
@@ -1446,8 +1518,10 @@ internal class AndroidVpnBridge private constructor(
                         try { SharedVpnHost.stopIfNotPermanent() } finally { endHostRelease(release) }
                     }
                     // The wait is over: what it showed of the record (waiting_network) is read again
-                    // before anything is published, unless a newer start shows its own.
-                    if (selfStarted && waitingHost && !restored && resumeState == ResumeState.WAITING_NETWORK &&
+                    // before anything is published, unless a newer start shows its own. So is the wait
+                    // of Android's own start that reserved nothing: its record may still be READY.
+                    if ((selfStarted && waitingHost || readyWaitShown && admitted == null) && !restored &&
+                        resumeState == ResumeState.WAITING_NETWORK &&
                         synchronized(systemStartLock) { systemStartJob === job || systemStartJob?.isActive != true }) {
                         systemProtectionSnapshot(refresh = true)
                     }
@@ -1478,6 +1552,9 @@ internal class AndroidVpnBridge private constructor(
                     Log.i(LOG_TAG, "Permanent VPN process restart: $outcome")
                     if (!restored) syncProcessRestart()
                 }
+                // Android's own start that armed the restart for its wait and ended without a tunnel:
+                // the arming follows what is left (the record, the permanent VPN last seen).
+                if (!selfStarted && readyWaitShown && !restored) syncProcessRestart()
             }
         }
         true
@@ -1693,7 +1770,7 @@ internal class AndroidVpnBridge private constructor(
     private fun syncProcessRestart() = synchronized(processRestartSyncLock) {
         SystemVpnResumeSentinel.sync(appContext, processRestartArmed(
             Build.VERSION.SDK_INT, BuildConfig.USE_PATCHED_WIREGUARD_AAR, processRestartHolds.get(),
-            resumeArmedInStorage, alwaysOnWhileEstablished, processRestartWaiting))
+            resumeArmedInStorage, alwaysOnWhileEstablished, processRestartWaiting || systemStartReadyWait != null))
     }
 
     /**
@@ -1843,8 +1920,14 @@ internal class AndroidVpnBridge private constructor(
                 }
             }
             "getVpnDisclosureStatus" -> launchResult(result) {
-                mapOf("accepted" to vpnDisclosureAccepted(),
-                    "android_permission" to (prepareVpnService() == null))
+                // Flutter shows the disclosure only once this has answered, and prepare() revokes another
+                // app's VPN: Android is asked only once the disclosure is accepted (audit 9/12, B6).
+                // Without it, android_permission is false whatever Android would answer: it no longer
+                // means that Android has not consented. Flutter shows the disclosure either way, and its
+                // acceptance asks Android (requestVpnPermission).
+                val accepted = vpnDisclosureAccepted()
+                mapOf("accepted" to accepted,
+                    "android_permission" to (accepted && prepareVpnService() == null))
             }
             "requestVpnPermission" -> requestVpnPermission(result, sessionTicket,
                 (call.arguments as? Map<*, *>)?.get("disclosure_accepted") == true)
@@ -2385,8 +2468,12 @@ internal class AndroidVpnBridge private constructor(
             result.error("permission_request_in_progress", "permission_request_in_progress", null)
             return
         }
-        val intent = prepareVpnService()
-        if (!VpnDisclosurePolicy.mayRequest(accepted, intent == null, disclosed)) {
+        // prepare() revokes another app's VPN: without the disclosure accepted, stored or in this
+        // request, the request is refused before it, as mayRequest refuses it whatever Android would
+        // answer (audit 9/12, B6).
+        val disclosure = disclosed || accepted
+        val intent = if (disclosure) prepareVpnService() else null
+        if (!disclosure || !VpnDisclosurePolicy.mayRequest(accepted, intent == null, disclosed)) {
             result.error("vpn_disclosure_required", "vpn_disclosure_required", null)
             return
         }
@@ -2496,7 +2583,8 @@ internal class AndroidVpnBridge private constructor(
         // (the tile opens the app, a restore says an action is required).
         val stealthPlan = stealthPlanFor(request)
         activeSessionEpoch = ticket
-        if (!restoring) NativeConnectionTiming.span(timing, "resume_invalidation") { invalidateSystemResume(); beginExplicitConnection() }
+        // Admitted here: a system start ends at once. The resume record ends below, after the last check.
+        if (!restoring) { admitExplicitCommand(); beginExplicitConnection() }
         else {
             val saved = resumeRegistry.snapshot() ?: throw VpnNativeException("system_vpn_resume_unavailable")
             val session = localSession(saved.profile)
@@ -2506,6 +2594,9 @@ internal class AndroidVpnBridge private constructor(
         }
         ensureVpnAuthorized()
         ensureNoCrossAccountTunnel(request.accountId)
+        // Refused up to here, the connection leaves the tunnel in place its resume record and state
+        // (audit 9/12, B5). They end before that tunnel is stopped.
+        if (!restoring) NativeConnectionTiming.span(timing, "resume_invalidation") { invalidateResumeRecord() }
         // A previous stop may have timed out while Android was still finishing
         // the same service teardown.  The active marker is deliberately kept
         // in that case; retry its stop now instead of leaving the process
@@ -2583,6 +2674,8 @@ internal class AndroidVpnBridge private constructor(
                 val candidate = wireGuard.stealthCandidate()
                 wireGuardStealth = candidate != null
                 stealthCandidateCount = stealthPlan?.candidates?.size ?: 0
+                // A new tunnel may start waiting for a network: never with the stall of the one before.
+                stealthStalled = false
                 stealthRequest = request.takeIf { candidate != null }
                 connectedAtMillis = System.currentTimeMillis()
                 emitState(VpnStatus.CONNECTED, VpnProtocol.WIREGUARD, null)
@@ -2637,13 +2730,19 @@ internal class AndroidVpnBridge private constructor(
             throw VpnNativeException("openvpn_identity_cleanup_pending")
         }
         activeSessionEpoch = ticket
-        NativeConnectionTiming.span(timing, "resume_invalidation") { invalidateSystemResume(); beginExplicitConnection() }
+        // Admitted here: a system start ends at once. The resume record ends below, after the last check.
+        admitExplicitCommand()
+        beginExplicitConnection()
         ensureVpnAuthorized()
         val accountId = args.requiredString(ACCOUNT_ID)
         val deviceId = args.requiredString(DEVICE_ID)
         val locationId = args.requiredString(LOCATION_ID)
         val locationName = args.requiredDisplayName(LOCATION_NAME)
         ensureNoCrossAccountTunnel(accountId)
+        // Refused up to here (consent, arguments, another account's tunnel), the connection leaves the
+        // tunnel in place its resume record and state (audit 9/12, B5). They end before that tunnel is
+        // stopped.
+        NativeConnectionTiming.span(timing, "resume_invalidation") { invalidateResumeRecord() }
         // OpenSSL shutdown can complete just after the first bounded wait.
         // Reconcile the retained handle/service before creating a replacement
         // session, while still refusing to run two VPNs concurrently.
@@ -3041,7 +3140,8 @@ internal class AndroidVpnBridge private constructor(
         // What an earlier attempt of this restore renewed: the identity it activated, which the
         // reserved record does not name yet, and that activation's network.
         val renewedBefore = if (restoring) restoreRenewal?.takeIf { it.admission == systemStartPublicationEpoch.get() } else null
-        if (!restoring) { invalidateSystemResume(); beginExplicitConnection() }
+        // Admitted here: a system start ends at once. The resume record ends below, after the last check.
+        if (!restoring) { admitExplicitCommand(); beginExplicitConnection() }
         else {
             val saved = resumeRegistry.snapshot() ?: throw VpnNativeException("system_vpn_resume_unavailable")
             if (saved.status != SystemVpnResumeStatus.RESERVED || saved.profile != profile ||
@@ -3054,6 +3154,9 @@ internal class AndroidVpnBridge private constructor(
         }
         ensureVpnAuthorized()
         ensureNoCrossAccountTunnel(profile.accountId)
+        // Refused up to here, the click leaves the tunnel in place its resume record and state (audit
+        // 9/12, B5). They end before that tunnel is stopped.
+        if (!restoring) invalidateResumeRecord()
         if (activeProtocol != null) disconnectLocked(userInitiated = false)
         // A certificate that is due is renewed below, once the host is ready, instead of
         // sending the user back to the application.
@@ -3655,19 +3758,17 @@ internal class AndroidVpnBridge private constructor(
     }
 
     /**
-     * Ends [protocol]'s tunnel, which stopped without the user, with ERROR [cause]. [stillEnded], when
-     * given, is read under the tunnel mutex once the session and the protocol are checked: false
-     * leaves the tunnel as it is.
+     * Ends [protocol]'s tunnel, which stopped without the user, with ERROR [cause]. Only for a tunnel
+     * whose engine reported it down: a recovery without usable stealth entries keeps its tunnel
+     * (restartStealthOutboundLocked).
      */
     private suspend fun tunnelEndedUnexpectedly(
         protocol: VpnProtocol,
         cause: String = "tunnel_disconnected",
         ticket: Long,
-        stillEnded: (() -> Boolean)? = null,
     ) = withTunnelOperation {
         if (!sessionLifecycle.isCurrent(ticket)) return@withTunnelOperation
         if (activeProtocol != protocol) return@withTunnelOperation
-        if (stillEnded?.invoke() == false) return@withTunnelOperation
         vpnNoLongerEstablished()
         if (stopMadeInSettings()) {
             endStopMadeInSettings(protocol, cause)
@@ -4492,6 +4593,8 @@ internal class AndroidVpnBridge private constructor(
         private const val LOCATION_NAME = "location_name"
         private const val TRANSPORT = "transport"
         private const val STEALTH_ENTRIES_UNAVAILABLE = "stealth_entries_unavailable"
+        // A progress state of a tunnel that stays, never a failure (VpnState.isWireGuardRecovery).
+        private const val STEALTH_RECOVERY_STALLED = "stealth_recovery_stalled"
         private const val PAYLOAD = "payload"
         private const val DESTINATION = "destination"
         private const val VALUE = "value"

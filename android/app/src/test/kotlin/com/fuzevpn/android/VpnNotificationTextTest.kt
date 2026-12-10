@@ -40,6 +40,29 @@ class VpnNotificationTextTest {
         assertEquals(null, quickTileProtocolLabel(VpnState(VpnStatus.IDLE), null))
     }
 
+    // A stealth recovery without usable entries keeps its tunnel and its interface: the text still says
+    // « trafic bloqué », never « non protégé », and the title sends the user to the app. A wait for a
+    // network, a tunnel proven again or another status say what they said.
+    @Test fun aStalledStealthRecoverySendsToTheAppAndStillSaysTheTrafficIsBlocked() {
+        assertEquals(words(R.string.vpn_tile_setup_required, R.string.vpn_notification_reconnecting, "Stealth"),
+            VpnNotificationText.of(VpnProtocol.WIREGUARD, VpnStatus.CONNECTING, reconnecting = true, stealth = true,
+                stealthStalled = true))
+        assertEquals(words(R.string.vpn_notification_title, R.string.vpn_notification_waiting_network, "Stealth"),
+            VpnNotificationText.of(VpnProtocol.WIREGUARD, VpnStatus.CONNECTING, reconnecting = true,
+                waitingForNetwork = true, stealth = true, stealthStalled = true))
+        assertEquals(words(R.string.vpn_notification_title, R.string.vpn_notification_connected, "Stealth"),
+            VpnNotificationText.of(VpnProtocol.WIREGUARD, VpnStatus.CONNECTED, stealth = true, stealthStalled = true))
+        assertEquals(words(R.string.vpn_notification_title, R.string.vpn_notification_connecting, "Stealth"),
+            VpnNotificationText.of(VpnProtocol.WIREGUARD, VpnStatus.CONNECTING, stealth = true, stealthStalled = true))
+        assertEquals(words(R.string.vpn_notification_title, R.string.vpn_notification_disconnecting, "Stealth"),
+            VpnNotificationText.of(VpnProtocol.WIREGUARD, VpnStatus.DISCONNECTING, reconnecting = true, stealth = true,
+                stealthStalled = true))
+        // An error or a restore that leaves the traffic outside the VPN keeps its warning.
+        assertEquals(words(R.string.vpn_notification_title, R.string.vpn_notification_unprotected, "Stealth"),
+            VpnNotificationText.of(VpnProtocol.WIREGUARD, VpnStatus.CONNECTING, reconnecting = true,
+                actionRequired = true, stealth = true, stealthStalled = true))
+    }
+
     @Test fun everythingElseSaysWhatItSaidBefore() {
         val title = R.string.vpn_notification_title
         assertEquals(words(title, R.string.vpn_notification_unprotected),

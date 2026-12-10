@@ -9,7 +9,7 @@ voir le [guide des APK](APK.fr.md).
 
 Les commandes de ce guide partent de la racine du dépôt, sauf
 indication contraire. La validation locale de 1.2.1+80201 passe ses 24 étapes :
-4 280 tests Flutter, 679 JVM, 291 Python et 379 bridge-host, lint sans erreur ni avertissement.
+4 343 tests Flutter, 691 JVM, 299 Python et 405 bridge-host, lint sans erreur ni avertissement.
 Les contrôles historiques 74016 restent dans le [registre daté](VALIDATION.md). Les résultats d’instrumentation, de signature et de VM sont
 détaillés dans le [registre daté](VALIDATION.md).
 
@@ -266,7 +266,12 @@ La campagne part d'un arbre sans sorties de compilation antérieures : l'outil
 refuse de compiler tant que `build/`, `android/build/`, `android/app/build/`,
 `android/app/.cxx/`, `android/buildSrc/build/` ou `.dart_tool/flutter_build/`
 existe. Les supprimer avant `apk-build` (ou `build` pour l'AAB), en gardant le
-reste de `.dart_tool/` et son cache pub isolé.
+reste de `.dart_tool/` et son cache pub isolé. Ce cache et `.gradle/` (caches
+et distribution Gradle) sont réutilisés comme entrées de confiance, sans
+comparaison au commit ; l'outil refuse toutefois de commencer si `.gradle/`
+contient `gradle.properties`, `init.gradle`, `init.gradle.kts` ou, dans
+`init.d/`, un fichier qui n'est pas la copie exacte d'un script Gradle du
+commit (voir [RELEASE_EVIDENCE.md](RELEASE_EVIDENCE.md)).
 
 `apk-build` lance `flutter build apk --release --no-pub --target-platform
 <cible> --android-project-arg=fuzevpn.usePatchedWireGuardAar=true` pour
@@ -778,8 +783,8 @@ rien d'autre ne doit charger la machine pendant ce temps. Ces suites ne sont pas
 découvertes par les tests JVM Gradle ; leurs reçus restent séparés et
 obligatoires. L'agrégateur exige au moins les cas exécutés le 30 octobre 2026
 (`HOST_JUNIT_MINIMUMS` de `tools/validation_support.py`) : 44 tests JUnit et
-20 scénarios JavaScript pour `turnstile-bridge`, 28 tests pour
-`command-epochs` et 379 pour `bridge-host` (6 décembre 2026, mode furtif et ses revues). Chaque plancher
+20 scénarios JavaScript pour `turnstile-bridge`, 31 tests pour
+`command-epochs` et 405 pour `bridge-host` (9 décembre 2026, attente du réseau avant la réservation au démarrage par Android, puis reprise Stealth sans entrée utilisable qui garde son tunnel ; 10 décembre 2026, connexion refusée avant l'arrêt du tunnel en place et mention VPN avant `VpnService.prepare`). Chaque plancher
 JUnit est égal au
 nombre de `@Test` des sources de sa suite (contrôlé par `tools/tests`) : un
 cas ajouté doit relever le plancher dans le même changement. Aucun de ces

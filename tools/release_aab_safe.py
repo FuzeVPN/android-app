@@ -64,6 +64,15 @@ def instant(value):
         raise RuntimeError('Validation timestamp is not a calendar instant') from error
     return parsed.timestamp() + (int(match[7].ljust(9, '0'))/1e9 if match[7] else 0.0)
 
+# Operator variables that would pass JVM options (an agent, org.gradle.caching,
+# org.gradle.dependency.verification...) or Gradle project properties to every build
+# without appearing among the recorded inputs.
+INHERITED_BUILD_OPTIONS = frozenset({'GRADLE_OPTS', 'JAVA_TOOL_OPTIONS', 'JAVA_OPTS', 'JDK_JAVA_OPTIONS', '_JAVA_OPTIONS'})
+
+def inherited_environment():
+    return {key: value for key, value in os.environ.items()
+            if key.upper() not in INHERITED_BUILD_OPTIONS and not key.upper().startswith('ORG_GRADLE_PROJECT_')}
+
 def configure(args):
     global REPORT, KIT, REPO, DELIVERY, CONFIG, ENV, FLUTTER, PWSH
     global PIN, VERSION_NAME, VERSION_CODE, TESTED_APK
@@ -86,7 +95,9 @@ def configure(args):
     VERSION_CODE = int(code)
     TESTED_APK = Path(args.tested_apk).resolve(strict=True) if args.tested_apk else None
     require(TESTED_APK is None or (TESTED_APK.is_file() and TESTED_APK.suffix.lower() == '.apk'), 'Reference must be an APK file')
-    ENV = os.environ.copy()
+    ENV = inherited_environment()
+    for key in set(os.environ) - set(ENV):  # qualify runs the kit's qualifier in this process: what it starts inherits os.environ.
+        del os.environ[key]
     ENV.update(JAVA_HOME=CONFIG['java_home'], ANDROID_HOME=CONFIG['android_sdk'], ANDROID_SDK_ROOT=CONFIG['android_sdk'], GRADLE_USER_HOME=str(REPO / '.gradle'), PUB_CACHE=str(REPO / '.dart_tool/isolated-pub-cache'), PYTHONUTF8='1', GIT_TERMINAL_PROMPT='0', GCM_INTERACTIVE='Never')
     ENV['PATH'] = str(Path(CONFIG['java_home']) / 'bin') + os.pathsep + str(Path(CONFIG['flutter_root']) / 'bin') + os.pathsep + ENV['PATH']
     ENV['PSModulePath'] = str(Path(os.environ.get('SystemRoot', 'C:/Windows')) / 'System32/WindowsPowerShell/v1.0/Modules') + ';' + os.environ.get('PSModulePath', '')
@@ -221,8 +232,12 @@ def git_network(*args, env, cwd):
     return output.strip()
 
 # Ignored paths that pub, Flutter, Gradle, the validation runner and this tool create, or
-# local IDE and report folders no build reads. Any other ignored file is invisible to
-# git status and could still reach the build (an asset, a resource, a buildSrc source).
+# local IDE and report folders no build reads. Two of them are trusted build inputs, not
+# outputs: .gradle/ (GRADLE_USER_HOME: dependency and build caches, Gradle distribution)
+# and .dart_tool/isolated-pub-cache (PUB_CACHE: the pub packages compiled). git status shows
+# each as one ignored folder, so their content is never compared with the commit;
+# gradle_user_home_guard() only refuses configuration in .gradle/. Any other ignored file is
+# invisible to git status and could still reach the build (an asset, a resource, a buildSrc source).
 BUILD_OUTPUTS = frozenset({
     '.dart_tool/', '.flutter-plugins', '.flutter-plugins-dependencies', '.gradle/', 'build/', '.idea/',
     'artifacts/', 'coverage/', 'reports/', 'android/.gradle/', 'android/.kotlin/', 'android/.idea/',
@@ -298,9 +313,43 @@ def run(name, args, cwd=None, extra_env=None):
     print('PASS: ' + name, flush=True)
 
 # Intermediates an earlier build leaves for incremental reuse (CMake objects, Gradle and
-# Flutter outputs): a campaign starts without them and reuses only what it builds itself.
+# Flutter outputs): a campaign starts without them. It still reuses the trusted inputs of
+# .gradle/ (dependency cache, build cache, Gradle distribution) and the isolated pub cache.
 STALE_BUILD_OUTPUTS = ('build', 'android/build', 'android/app/build', 'android/app/.cxx', 'android/buildSrc/build',
                        '.dart_tool/flutter_build')
+
+# .gradle/ is the campaign's GRADLE_USER_HOME (configure). Configuration there applies to every
+# Gradle build ahead of the project's own: gradle.properties (org.gradle.dependency.verification,
+# org.gradle.caching...) and init scripts. Gradle 9.8 turns its cache cleanup off only from
+# init.d, so a byte-for-byte copy of a Gradle script of the pinned commit is accepted there.
+GRADLE_USER_HOME_CONFIGURATION = ('gradle.properties', 'init.gradle', 'init.gradle.kts')
+
+def gradle_user_home_guard():
+    """No unreviewed Gradle configuration in .gradle/, which git status shows as one ignored folder."""
+    home = REPO / '.gradle'
+    found = ['.gradle/' + name for name in GRADLE_USER_HOME_CONFIGURATION if os.path.lexists(home / name)]
+    require(not found, 'Gradle user home configuration would apply to the release build; remove it: ' + ', '.join(found))
+    scripts = home / 'init.d'
+    if not os.path.lexists(scripts):
+        return
+    reject_links(scripts)
+    require(scripts.is_dir(), 'Gradle user home init.d is not a directory: .gradle/init.d')
+    entries = sorted(scripts.iterdir())
+    if not entries:
+        return
+    reviewed = set()
+    for record in git('ls-tree', '-r', '-z', PIN).split('\0'):
+        meta, _, path = record.partition('\t')
+        fields = meta.split()
+        if len(fields) == 3 and fields[1] == 'blob' and path.endswith(('.gradle', '.gradle.kts')):
+            reviewed.add(fields[2])
+    unreviewed = []
+    for entry in entries:
+        reject_links(entry)
+        if not entry.is_file() or git('hash-object', '--no-filters', '--', str(entry)) not in reviewed:
+            unreviewed.append('.gradle/init.d/' + entry.name)
+    require(not unreviewed, 'Gradle init scripts that are not byte-for-byte a Gradle script of the pinned commit: ' +
+            ', '.join(unreviewed[:5]))
 
 WIREGUARD_AAR_METADATA = 'android/third_party/wireguard-android/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json'
 
@@ -323,6 +372,7 @@ def prepare_build(scope, **inputs):
     require(not REPORT.exists() and (not DELIVERY.exists()), 'Choose a new run name; historical outputs must never be reused')
     stale = [name for name in STALE_BUILD_OUTPUTS if os.path.lexists(REPO / name)]
     require(not stale, 'Remove earlier build outputs before a release build: ' + ', '.join(stale))
+    gradle_user_home_guard()
     wireguard_aar_guard()
     REPORT.mkdir(parents=True, exist_ok=False)
     DELIVERY.mkdir(parents=True, exist_ok=False)
@@ -330,7 +380,7 @@ def prepare_build(scope, **inputs):
     (REPO / 'android/local.properties').write_text('sdk.dir=' + CONFIG['android_sdk'].replace('\\', '/') + '\nflutter.sdk=' + CONFIG['flutter_root'].replace('\\', '/') + '\n', encoding='ascii')
     run('flutter-version', [FLUTTER, '--version'])
     run('java-version', [Path(CONFIG['java_home']) / 'bin/java.exe', '-version'])
-    run('pub-get', [FLUTTER, 'pub', 'get', '--offline'])
+    run('pub-get', [FLUTTER, 'pub', 'get', '--offline', '--enforce-lockfile'])
     run('translations', [sys.executable, 'tools/generate_translations.py', '--check', '--require-all'])
     run('validation-docs', [sys.executable, 'tools/check_validation.py'])
     run('source-integrity', [sys.executable, 'tools/package_android_sources.py', '--check', '--commit', PIN])
@@ -393,6 +443,7 @@ def validate():
     source_guard()
     output_guard()
     require(not (REPORT/'local-validation').exists(), 'Choose a new validation directory; no stale receipts may be reused')
+    gradle_user_home_guard()  # The validation runner's Gradle builds use the same GRADLE_USER_HOME.
     run('project-validation', [PWSH, '-NoProfile', '-File', REPO/'tools/validate_project.ps1',
         '-FlutterRoot', CONFIG['flutter_root'], '-JavaHome', CONFIG['java_home'],
         '-AndroidSdk', CONFIG['android_sdk'], '-PythonExecutable', sys.executable,

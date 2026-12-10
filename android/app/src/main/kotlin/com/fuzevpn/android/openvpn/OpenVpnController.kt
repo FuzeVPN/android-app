@@ -995,17 +995,7 @@ internal class OpenVpnController(context: Context) {
     private fun validatedCertificateNotAfter(
         certificatePem: String,
         keyMaterial: KeyMaterial,
-    ): Instant? = try {
-        val notAfter = certificateIdentityNotAfter(certificatePem, keyMaterial) ?: return null
-        CertificateFactory.getInstance("X.509")
-            .generateCertificates(certificatePem.byteInputStream(StandardCharsets.US_ASCII))
-            .firstOrNull()
-            .let { it as? X509Certificate }
-            ?.checkValidity()
-        notAfter
-    } catch (_: Exception) {
-        null
-    }
+    ): Instant? = unexpiredCertificateNotAfter(certificatePem, keyMaterial.certificate, Instant.now())
 
     private fun certificateMatchesKey(certificatePem: String, keyMaterial: KeyMaterial): Boolean =
         validatedCertificateNotAfter(certificatePem, keyMaterial) != null
@@ -1473,6 +1463,29 @@ internal class OpenVpnController(context: Context) {
                 value.trim().startsWith("-----BEGIN CERTIFICATE-----") &&
                 value.trim().endsWith("-----END CERTIFICATE-----") &&
                 value.none { it == '\u0000' }
+
+        /**
+         * The notAfter of [certificatePem]'s leaf when it certifies the key of [device] (the
+         * Keystore's own certificate of that key) and has not expired at [now]; null otherwise.
+         * Valid up to its notAfter's own instant, as X509Certificate.checkValidity. Its notBefore
+         * is not judged here: the server judges a client certificate against its own clock, and a
+         * device clock behind the signer's refused a fresh certificate as another identity's
+         * (audit 9/12, B7).
+         */
+        internal fun unexpiredCertificateNotAfter(
+            certificatePem: String,
+            device: Certificate,
+            now: Instant,
+        ): Instant? = try {
+            val leaf = CertificateFactory.getInstance("X.509")
+                .generateCertificates(certificatePem.byteInputStream(StandardCharsets.US_ASCII))
+                .firstOrNull() as? X509Certificate
+            leaf?.takeIf { MessageDigest.isEqual(it.publicKey.encoded, device.publicKey.encoded) }
+                ?.notAfter?.toInstant()
+                ?.takeUnless { it.isBefore(now) }
+        } catch (_: Exception) {
+            null
+        }
     }
 }
 

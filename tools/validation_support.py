@@ -330,10 +330,13 @@ HOST_BOUNDARY_FILES = {
     "bridge-host": ("execution.json", "result.log"),
 }
 # Cases each host suite executed on 29/10/2026 (corrections-20261029; bridge-host
-# on 6/12/2026 with the stealth mode): a run with fewer has lost
-# tests. A receipt with more is counted; tools/tests pins each floor to the @Test
-# count of its sources.
-HOST_JUNIT_MINIMUMS = {"turnstile-bridge": 44, "command-epochs": 28, "bridge-host": 379}
+# on 6/12/2026 with the stealth mode; both raised on 9/12/2026 with the wait of
+# Android's own start before its reservation, audit A3; bridge-host again that day
+# with the stealth recovery that keeps its tunnel, audit A1, and on 10/12/2026 with
+# the connection refused before its stop and the disclosure before VpnService.prepare,
+# audit B5 and B6): a run with fewer has lost tests. A receipt with more is counted;
+# tools/tests pins each floor to the @Test count of its sources.
+HOST_JUNIT_MINIMUMS = {"turnstile-bridge": 44, "command-epochs": 31, "bridge-host": 405}
 TURNSTILE_JAVASCRIPT_MINIMUM = 20
 # Cases the complete local validation of 1.0.0+80000 executed in its Flutter, Gradle
 # JVM and Python suites: a run with fewer has lost tests or ran a subset. tools/tests

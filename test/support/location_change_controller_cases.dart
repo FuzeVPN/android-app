@@ -198,6 +198,176 @@ void locationChangeControllerTests() {
       expect(h.preferences.selectedProtocol, isNull);
       expect(h.controller.notice?.arguments['code'], 'api_unreachable');
     });
+
+    test('a change under Stealth whose new location has no entries ends in '
+        'the refusal, never a direct tunnel', () async {
+      final h = await _stealthHarness(preference: 'stealth');
+      addTearDown(h.close);
+      h.api.locationsResult = const [_frankfurt, _frankfurt02];
+      await h.controller.refreshLocations();
+      h.tunnel.state = VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: VpnProtocol.wireGuard,
+        transport: VpnTransport.stealth,
+        locationId: _frankfurt.id,
+      );
+      h.controller.tunnelState = h.tunnel.state;
+      h.api.entriesAnswers.add(
+        const ApiException(statusCode: 500, errorCode: 'server_error'),
+      );
+
+      await h.controller.changeLocationAndConnect(_frankfurt02);
+
+      // The tunnel it replaced was stopped first, as before; nothing direct
+      // takes its place.
+      expect(h.tunnel.disconnectCalls, greaterThan(0));
+      expect(h.controller.selectedLocation?.id, _frankfurt02.id);
+      expect(h.api.entriesRequests, <String>['device-current']);
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.tunnel.transportConnections, isEmpty);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+      expect(
+        h.controller.tunnelState.messageCode,
+        'stealth_entries_unavailable',
+      );
+      expect(h.controller.notice?.titleKey, 'notice.native.title');
+      expect(
+        h.controller.notice?.arguments['code'],
+        'stealth_entries_unavailable',
+      );
+      expect(h.controller.protocolPreference, ProtocolPreference.stealth);
+      expect(h.preferences.selectedProtocol, 'stealth');
+    });
+
+    test('a change asked while Stealth is shown keeps that, whatever the '
+        'mode becomes while the old tunnel stops', () async {
+      final h = await _stealthHarness(preference: 'stealth');
+      addTearDown(h.close);
+      h.api.locationsResult = const [_frankfurt, _frankfurt02];
+      await h.controller.refreshLocations();
+      h.tunnel.state = VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: VpnProtocol.wireGuard,
+        transport: VpnTransport.stealth,
+        locationId: _frankfurt.id,
+      );
+      h.controller.tunnelState = h.tunnel.state;
+      // A read of the mode under way withdraws it during the stop, before
+      // the connection begins.
+      final Completer<void> gate = Completer<void>();
+      addTearDown(() {
+        if (!gate.isCompleted) gate.complete();
+      });
+      h.api
+        ..availabilityAnswer = const StealthAvailability.unavailable()
+        ..availabilityGate = gate;
+      await h.controller.onAppResumed();
+      await pumpEventQueue();
+      expect(h.api.availabilityCalls, 2);
+      expect(h.controller.stealthProposable, isTrue);
+      h.tunnel.hooks['disconnect'] = () async {
+        if (!gate.isCompleted) gate.complete();
+        await pumpEventQueue();
+      };
+
+      await h.controller.changeLocationAndConnect(_frankfurt02);
+
+      expect(h.controller.stealthProposable, isFalse);
+      expect(h.api.registerDeviceCalls, hasLength(1));
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.tunnel.transportConnections, isEmpty);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+      expect(
+        h.controller.tunnelState.messageCode,
+        'stealth_entries_unavailable',
+      );
+      // Automatic is now shown: the notice says what comes next.
+      expect(h.controller.notice?.titleKey, 'notice.controller.title');
+      expect(
+        h.controller.notice?.arguments['code'],
+        'stealth_preference_unavailable',
+      );
+    });
+
+    // While a tunnel runs the screen names its transport, whatever the mode
+    // offers: a change or a reconnection asked over a Stealth tunnel is asked
+    // under Stealth shown, even once the mode was withdrawn before the tap.
+    for (final (
+          String what,
+          StealthAvailability answer,
+          bool reconnect,
+          String code,
+        )
+        in <(String, StealthAvailability, bool, String)>[
+          (
+            'a change',
+            const StealthAvailability.unavailable(),
+            false,
+            'stealth_preference_unavailable',
+          ),
+          (
+            'a reconnection at the same location',
+            const StealthAvailability.unavailable(),
+            true,
+            'stealth_preference_unavailable',
+          ),
+          (
+            'a change with an engine minimum above this build',
+            _stealthOffered(minimum: '26.12.0'),
+            false,
+            'stealth_update_required',
+          ),
+        ]) {
+      test('$what over a Stealth tunnel whose mode was withdrawn before it '
+          'was asked ends in the refusal, never a direct tunnel', () async {
+        final h = await _stealthHarness(preference: 'stealth');
+        addTearDown(h.close);
+        h.api.locationsResult = const [_frankfurt, _frankfurt02];
+        await h.controller.refreshLocations();
+        h.tunnel.state = VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+          transport: VpnTransport.stealth,
+          locationId: _frankfurt.id,
+        );
+        h.controller.tunnelState = h.tunnel.state;
+        // A return to the foreground reads the mode, no longer offered to
+        // this build: the choice alone would now read Automatic.
+        h.api.availabilityAnswer = answer;
+        await h.controller.onAppResumed();
+        await pumpEventQueue();
+        expect(h.api.availabilityCalls, 2);
+        expect(h.controller.stealthProposable, isFalse);
+        expect(
+          h.controller.effectiveProtocolPreference,
+          ProtocolPreference.automatic,
+        );
+        expect(h.controller.tunnelState.transport, VpnTransport.stealth);
+
+        await h.controller.changeLocationAndConnect(
+          reconnect ? _frankfurt : _frankfurt02,
+          reconnect: reconnect,
+        );
+
+        // The tunnel it replaced was stopped first; nothing direct takes its
+        // place.
+        expect(h.tunnel.disconnectCalls, greaterThan(0));
+        expect(h.api.registerDeviceCalls, hasLength(1));
+        expect(h.api.entriesRequests, isEmpty);
+        expect(h.tunnel.wireGuardConnections, isEmpty);
+        expect(h.tunnel.transportConnections, isEmpty);
+        expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+        expect(
+          h.controller.tunnelState.messageCode,
+          'stealth_entries_unavailable',
+        );
+        // Automatic is now shown: the notice says what comes next.
+        expect(h.controller.notice?.titleKey, 'notice.controller.title');
+        expect(h.controller.notice?.arguments['code'], code);
+        expect(h.controller.protocolPreference, ProtocolPreference.stealth);
+        expect(h.preferences.selectedProtocol, 'stealth');
+      });
+    }
   });
 
   group('location switching', () {

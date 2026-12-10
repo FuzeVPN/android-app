@@ -87,7 +87,12 @@ const UserProfile _profile = UserProfile(
 );
 
 void main() {
-  for (final code in ['wireguard_waiting_network', 'wireguard_recovering']) {
+  for (final code in [
+    'wireguard_waiting_network',
+    'wireguard_recovering',
+    // A stealth recovery without usable entries: native code keeps the tunnel.
+    'stealth_recovery_stalled',
+  ]) {
     testWidgets(
       '$code keeps disconnect accessible and never claims connected',
       (tester) async {
@@ -123,12 +128,41 @@ void main() {
           ),
           findsOneWidget,
         );
+        // Only the stalled recovery says why the tunnel does not come back,
+        // in the notice under the connection card.
+        if (code == 'stealth_recovery_stalled') {
+          expect(
+            h.controller.notice?.arguments['code'],
+            'stealth_entries_unavailable',
+          );
+          final Finder reason = find.text('Stealth n’est pas prêt');
+          await _scrollTo(tester, reason);
+          expect(reason, findsOneWidget);
+          expect(
+            find.text(
+              'Cet appareil n’a pas d’accès Stealth valable. Connectez-vous '
+              'une fois quand FuzeVPN est joignable, ou choisissez '
+              'Automatique.',
+            ),
+            findsOneWidget,
+          );
+          expect(find.text('Connexion indisponible'), findsNothing);
+          await tester.drag(
+            find.byType(Scrollable).first,
+            const Offset(0, 4000),
+          );
+          await tester.pumpAndSettle();
+        } else {
+          expect(h.controller.notice, isNull);
+        }
         final cancel = find.widgetWithText(FilledButton, 'Annuler');
         await _scrollTo(tester, cancel);
         expect(cancel.hitTestable(), findsOneWidget);
         await tester.tap(cancel);
         await tester.pumpAndSettle();
         expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+        // The stop takes the stalled recovery's notice away with it.
+        expect(h.controller.notice, isNull);
         expect(tester.takeException(), isNull);
       },
     );
@@ -1617,6 +1651,56 @@ void main() {
     });
   }
 
+  // Audit of 9/12/2026, B11: a restore waiting for a network (its record says
+  // waiting_network) says so, as the notification and the tile do. Unless
+  // Android blocks traffic, its detail still says the traffic is not
+  // protected and links the protection guide.
+  for (final bool? lockdown in <bool?>[null, false, true]) {
+    testWidgets('system_vpn_restoring waiting for a network (lockdown: '
+        '$lockdown) says so', (tester) async {
+      final h = _UiHarness();
+      addTearDown(h.close);
+      h.store.session = _session;
+      h.tunnel.initialState = VpnRuntimeState(
+        phase: VpnRuntimePhase.connecting,
+        protocol: VpnProtocol.openVpn,
+        messageCode: 'system_vpn_restoring',
+        systemProtection: SystemVpnProtection(
+          alwaysOn: lockdown,
+          lockdown: lockdown,
+          resumeState: SystemProtectionResumeState.waitingNetwork,
+        ),
+      );
+      await h.controller.initialize();
+      await h.controller.setLocale(const Locale('fr'));
+      await tester.pumpWidget(
+        FuzeVpnApp(controller: h.controller, autoInitialize: false),
+      );
+      await tester.pump();
+      await tester.pump();
+      final l = lookupAppLocalizations(const Locale('fr'));
+      final bool unprotected = lockdown != true;
+      expect(h.controller.tunnelState.isWaitingForNetwork, isTrue);
+      expect(find.text(l.status_waitingNetwork), findsOneWidget);
+      expect(find.text(l.status_reconnecting), findsNothing);
+      expect(
+        find.text(l.status_unprotectedDetail),
+        unprotected ? findsOneWidget : findsNothing,
+      );
+      expect(
+        find.text(l.status_waitingNetworkDetail),
+        unprotected ? findsNothing : findsOneWidget,
+      );
+      expect(find.text(l.status_connectingDetail), findsNothing);
+      expect(
+        find.byKey(const ValueKey('tunnel-protection-guide')),
+        unprotected ? findsOneWidget : findsNothing,
+      );
+      await h.controller.disconnect();
+      await tester.pump();
+    });
+  }
+
   testWidgets('a refusal caused by another VPN opens Android VPN settings', (
     tester,
   ) async {
@@ -3037,6 +3121,62 @@ void main() {
       },
     );
 
+    // Un tunnel lancé hors de l app (la tuile) tourne à l ouverture malgré
+    // la migration en attente : rien ne le coupe. La carte et « Reprendre le
+    // changement » restent ; c est ce bouton qui l arrête.
+    testWidgets(
+      'garde la carte et sa reprise sans couper le tunnel actif à l ouverture',
+      (WidgetTester tester) async {
+        final _UiHarness harness = _UiHarness(migrationMaxPollAttempts: 1);
+        addTearDown(harness.close);
+        harness.store.session = _session;
+        harness.store._deviceIds['user-test'] = 'device-test';
+        harness.store.migrations['user-test/device-test'] =
+            const DeviceLocationMigration(
+              migrationId: 'migration-test',
+              deviceId: 'device-test',
+              sourceLocationId: 'frankfurt-01',
+              targetLocationId: 'frankfurt-02',
+              status: LocationMigrationStatus.draining,
+            );
+        harness.api.migrationResult = harness.store.migrations.values.single;
+        harness.tunnel.initialState = const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.openVpn,
+          locationId: 'frankfurt-01',
+          locationName: 'Frankfurt 01',
+        );
+
+        await harness.controller.initialize();
+        await tester.pump();
+        await harness.controller.setLocale(const Locale('fr'));
+        await tester.pumpWidget(
+          FuzeVpnApp(controller: harness.controller, autoInitialize: false),
+        );
+
+        expect(harness.tunnel.disconnectCalls, 0);
+        expect(
+          find.widgetWithText(FilledButton, 'Se déconnecter'),
+          findsOneWidget,
+        );
+        await _scrollTo(
+          tester,
+          find.text('Reprendre le changement'),
+          settle: false,
+        );
+        expect(find.text('Changement d’emplacement'), findsOneWidget);
+        expect(find.text('Frankfurt 01 → Frankfurt 02'), findsOneWidget);
+        expect(harness.tunnel.disconnectCalls, 0);
+
+        await tester.tap(find.text('Reprendre le changement'));
+        await tester.pump();
+        await tester.pump();
+        expect(harness.tunnel.disconnectCalls, 1);
+        expect(harness.controller.tunnelState.phase, VpnRuntimePhase.idle);
+        expect(harness.controller.isConnecting, isFalse);
+      },
+    );
+
     testWidgets('garde l’action VPN visible à 360 × 640', (
       WidgetTester tester,
     ) async {
@@ -3969,14 +4109,16 @@ void main() {
   group('télévision', () {
     Future<_UiHarness> showHome(
       WidgetTester tester,
-      DeviceProfile device,
-    ) async {
+      DeviceProfile device, {
+      VpnRuntimeState? state,
+    }) async {
       tester.view.physicalSize = const Size(1920, 1080);
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.reset);
       final _UiHarness h = _UiHarness();
       addTearDown(h.close);
       h.store.session = _session;
+      if (state != null) h.tunnel.initialState = state;
       await h.controller.initialize();
       await h.controller.setLocale(const Locale('fr'));
       await tester.pumpWidget(
@@ -4075,6 +4217,74 @@ void main() {
         );
         expect(
           find.byKey(const ValueKey('protection-guide-info')),
+          television ? findsNothing : findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      });
+
+      // Audit of 9/12/2026, B10: the protection guide ends on Android's VPN
+      // settings, which a TV lacks. A failure that leaves no tunnel still
+      // says the traffic is not protected, without the guide.
+      testWidgets('trafic non protégé, guide de protection (TV : '
+          '$television)', (WidgetTester tester) async {
+        await showHome(
+          tester,
+          television
+              ? const DeviceProfile(television: true)
+              : DeviceProfile.handheld,
+          state: VpnRuntimeState.fromWire(const <Object?, Object?>{
+            'status': 'error',
+            'protocol': 'openvpn',
+            'message_code': 'openvpn_profile_unavailable',
+          }),
+        );
+        final l = lookupAppLocalizations(const Locale('fr'));
+        expect(find.text(l.status_unprotectedDetail), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('tunnel-protection-guide')),
+          television ? findsNothing : findsOneWidget,
+        );
+        expect(tester.takeException(), isNull);
+      });
+
+      // B10 as well: a session end that could not stop the tunnel keeps its
+      // note, and offers Android's VPN settings only off a TV. The app opens
+      // on that page: its own cleanup scope, not the home it replaces.
+      testWidgets('fin de session bloquée, réglages VPN d’Android (TV : '
+          '$television)', (WidgetTester tester) async {
+        tester.view.physicalSize = const Size(1920, 1080);
+        tester.view.devicePixelRatio = 2;
+        addTearDown(tester.view.reset);
+        final _UiHarness h = _UiHarness();
+        addTearDown(h.close);
+        h.store.session = _session;
+        await h.controller.initialize();
+        await h.controller.setLocale(const Locale('fr'));
+        h.store.terminationResult = const SessionTerminationResult(
+          tunnelStopped: false,
+          sessionCleared: true,
+          stopError: 'openvpn_stop_timeout',
+        );
+        await h.controller.signOut();
+        expect(h.controller.sessionTermination, isNotNull);
+        await tester.pumpWidget(
+          FuzeVpnApp(
+            controller: h.controller,
+            autoInitialize: false,
+            device: television
+                ? const DeviceProfile(television: true)
+                : DeviceProfile.handheld,
+          ),
+        );
+        await tester.pumpAndSettle();
+        final l = lookupAppLocalizations(const Locale('fr'));
+        expect(
+          find.widgetWithText(FilledButton, l.session_retryStop),
+          findsOneWidget,
+        );
+        expect(find.text(l.session_systemProtectionNote), findsOneWidget);
+        expect(
+          find.text(l.protection_openSettings),
           television ? findsNothing : findsOneWidget,
         );
         expect(tester.takeException(), isNull);

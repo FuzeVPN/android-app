@@ -46,8 +46,9 @@ class WireGuardStealthControllerTest {
         timeouts: WireGuardController.Timeouts = FAST,
         endpoints: ((Backend) -> PeerEndpoints)? = { PeerEndpoints { _, endpoint, keepalive -> backend.moveTo(endpoint, keepalive) } },
         onDown: () -> Unit = {},
+        ports: ListenPorts = ListenPorts({ LISTEN_PORT }, { true }),
     ) = fixture.track(WireGuardController(fixture.context(), fixture.store(), onDown, { backend }, timeouts,
-        { engine }, endpoints, ListenPorts({ LISTEN_PORT }, { true })))
+        { engine }, endpoints, ports))
 
     private fun request(transport: WireGuardTransport) = fixture.request().copy(transport = transport)
 
@@ -468,7 +469,8 @@ class WireGuardStealthControllerTest {
         assertTrue(controller.connect(request(WireGuardTransport.STEALTH), stealth = plan()))
         backend.dropTunnel()
         assertTrue(fixture.eventually { engine.alive == null })
-        assertEquals(1, downs.get())
+        // The engine stop is posted before the callback counts: wait for it.
+        assertTrue(fixture.eventually { downs.get() == 1 })
     }
 
     @Test fun aStopThatCannotConfirmDownStillStopsTheEngine() {
@@ -641,8 +643,68 @@ class WireGuardStealthControllerTest {
     @Test fun listenPortsAreDrawnInTheDynamicRangeUntilOneIsFree() {
         val draws = ArrayDeque(listOf(80, 49_151, 50_000, 50_001))
         assertEquals(50_001, ListenPorts({ draws.removeFirst() }, { it != 50_000 }).pick())
-        assertEquals("wireguard_start_failed", code { ListenPorts({ 60_000 }, { false }).pick() })
+        // None free after its draws: no port, and the connection decides (audit 9/12, B13).
+        assertNull(ListenPorts({ 60_000 }, { false }).pick())
         repeat(64) { assertTrue(ListenPorts().pick() in ListenPorts.FIRST..ListenPorts.LAST) }
+    }
+
+    // Audit 9/12, B13: another app holds every port of the range. Automatique's direct try needs none:
+    // it connects directly, as without entries, and never tries the engine; its timeout is a direct one.
+    @Test fun automaticWithoutAFreeListenPortConnectsDirectly() {
+        val controller = controller(ports = TAKEN)
+        backend.handshakes = { backend.endpoint == DESTINATION }
+        assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan()))
+        assertEquals(listOf("xray:stopAll", "wg:up"), journal.toList())
+        val configuration = backend.configurations.single()
+        assertFalse(configuration.`interface`.listenPort.isPresent)
+        assertEquals(DESTINATION, configuration.peers.single().endpoint.get().toString())
+        assertEquals(25, configuration.peers.single().persistentKeepalive.get())
+        assertFalse(controller.stealthAttempted())
+        assertNull(controller.stealthCandidate())
+        assertTrue(controller.disconnect())
+
+        journal.clear()
+        backend.handshakes = { false }
+        val started = System.nanoTime()
+        assertFalse(controller.connect(request(WireGuardTransport.AUTO), stealth = plan()))
+        val elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
+        // The direct handshake wait, not a stealth window.
+        assertTrue("$elapsed ms", elapsed >= FAST.handshakeMillis - 50)
+        assertFalse(controller.stealthAttempted())
+        assertEquals(listOf("wg:up", "wg:down"), journal.filter { it != "xray:stopAll" })
+        assertNull(engine.alive)
+    }
+
+    // That direct wait ends within the bound its call has for the attempt, which a single candidate makes
+    // shorter than a direct connection's (39 s against 45 s in production), counted from the worker's start
+    // of the call, after a slow start too: the call never expires.
+    @Test fun automaticsDirectFallbackEndsWithinTheBoundOfItsCall() {
+        val timeouts = FAST.copy(handshakeMillis = 5_000, stealthStartMillis = 3_000)
+        val controller = controller(timeouts, ports = TAKEN)
+        val single = plan(body = body(entries = listOf(entry("ent_a", transports = listOf(RAW)))))
+        assertEquals(1, single.candidates.size)
+        assertTrue(WireGuardController.stealthBounds(timeouts, 1, directFirst = true).second < timeouts.handshakeMillis)
+        backend.handshakes = { false }
+        // A slow start: the direct wait is counted from the worker's start of the call, not after the start.
+        backend.upDelayMillis = 1_500
+        assertFalse(controller.connect(request(WireGuardTransport.AUTO), stealth = single))
+        assertFalse(controller.stealthAttempted())
+        assertFalse(backend.up)
+        // Nothing is left on the worker: the next connection goes ahead.
+        backend.handshakes = { true }
+        assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = single))
+        assertTrue(controller.disconnect())
+    }
+
+    // Stealth cannot start without that port: refused before the engine and the tunnel, as an engine that
+    // cannot start on this device (its notice points to Automatic or WireGuard).
+    @Test fun stealthWithoutAFreeListenPortIsRefusedBeforeTheEngineAndTheTunnel() {
+        val controller = controller(ports = TAKEN)
+        assertEquals(StealthEngine.UNAVAILABLE, code { controller.connect(request(WireGuardTransport.STEALTH), stealth = plan()) })
+        assertEquals(listOf("xray:stopAll"), journal.toList())
+        assertEquals(0, backend.ups.get())
+        assertNull(engine.alive)
+        assertFalse(controller.stealthAttempted())
     }
 
     private fun name(candidate: StealthCandidate) = "${candidate.address}/${candidate.transport.wireValue}"
@@ -732,6 +794,8 @@ class WireGuardStealthControllerTest {
         @Volatile var handshakes: () -> Boolean = { false }
         @Volatile var startFailure: Exception? = null
         @Volatile var confirmsDown = true
+        /** How long each UP takes, as a slow GoBackend start; 0 by default. */
+        @Volatile var upDelayMillis = 0L
         /** When the last UP was set (System.nanoTime), 0 before. */
         @Volatile var upAt = 0L
         @Volatile private var tunnel: Tunnel? = null
@@ -764,6 +828,7 @@ class WireGuardStealthControllerTest {
         override fun isLockdownEnabled() = false
         override fun setState(tunnel: Tunnel, state: Tunnel.State, config: Config?): Tunnel.State {
             if (state == Tunnel.State.UP) {
+                if (upDelayMillis > 0) Thread.sleep(upDelayMillis)
                 startFailure?.let { throw it }
                 journal += "wg:up"
                 ups.incrementAndGet()
@@ -789,6 +854,8 @@ class WireGuardStealthControllerTest {
         const val LOCATION = "frankfurt-01"
         const val DESTINATION = "198.51.100.1:51820"
         const val LISTEN_PORT = 51_001
+        /** Every port of the range held by another app. */
+        val TAKEN = ListenPorts({ LISTEN_PORT }, { false })
         const val LOCAL_PORT = 41_234
         const val LOCAL_ENTRY = "127.0.0.1:41234"
         const val A_RAW = "203.0.113.24/vless-reality-raw"

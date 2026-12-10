@@ -724,6 +724,27 @@ flutter:
                 finally:
                     path.write_bytes(content)
 
+    def test_a_literal_joined_below_the_parent_of_the_script_directory_is_not_that_parent(self):
+        # tools/build_wireguard_native.ps1, which tools/tests reads (audit 9/12, B4): its default
+        # -GoToolchain is a build output, so the compiler and marker below it are not repository inputs.
+        script = "tools/build_wireguard_native.ps1"
+        text = "\n".join([
+            "param(",
+            "    [string]$GoToolchain = (Join-Path (Split-Path -Parent $PSScriptRoot) 'build\\toolchains\\go1.27.4-wireguard'),",
+            "    [switch]$PrepareOnly",
+            ")",
+            "$root = Split-Path -Parent $PSScriptRoot",
+            "$source = Join-Path $root 'android\\third_party\\wireguard-android\\tunnel\\tools\\libwg-go'",
+            "$goExe = Join-Path $GoToolchain 'bin\\go.exe'",
+            "$marker = Join-Path $GoToolchain '.fuzevpn-wireguard-boottime-patch'"]) + "\n"
+        bases = package.powershell_bases(text, script)
+        self.assertEqual(("", "build/toolchains/go1.27.4-wireguard"), (bases["root"], bases["GoToolchain"]))
+        toolchain = {"build/toolchains/go1.27.4-wireguard/bin/go.exe",
+                     "build/toolchains/go1.27.4-wireguard/.fuzevpn-wireguard-boottime-patch"}
+        self.assertEqual({"android/third_party/wireguard-android/tunnel/tools/libwg-go"} | toolchain,
+                         package.powershell_repository_paths(text, script))
+        self.assertTrue(all(package.excluded(name) for name in toolchain))
+
     def test_kotlin_sources_referenced_without_import_or_by_project_imports_are_required(self):
         kotlin = "android/app/src/main/kotlin/com/fuzevpn/android/"
         self.write(kotlin + "MainActivity.kt", "package com.fuzevpn.android\n\nimport android.app.Activity\n"

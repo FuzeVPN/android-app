@@ -157,7 +157,10 @@ class TunnelHero extends StatelessWidget {
                       ],
                     ),
                   ),
-                  if (presentation.protectionGuide)
+                  // The guide sends to Android's VPN settings, which a TV
+                  // does not have: its "not protected" detail stays.
+                  if (presentation.protectionGuide &&
+                      !DeviceProfile.of(context).television)
                     Center(
                       child: TextButton.icon(
                         key: const ValueKey('tunnel-protection-guide'),

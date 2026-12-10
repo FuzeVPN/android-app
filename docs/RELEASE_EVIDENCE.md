@@ -79,9 +79,9 @@ Pour une future livraison locale décidée séparément, l’outil exige :
   compilation : aucun fichier modifié ni non suivi, quelle que soit la
   configuration `status` de l’opérateur ; aucune entrée d’index
   `skip-worktree`, `assume-unchanged` ou non fusionnée (`git ls-files -v`) ;
-  aucun fichier ignoré hors des sorties de compilation et dossiers locaux
-  listés (`BUILD_OUTPUTS` : `build/`, `.dart_tool/`, caches Gradle et Kotlin,
-  `android/local.properties`, `__pycache__` sous `tools/`…). Un fichier ignoré
+  aucun fichier ignoré hors des sorties de compilation, caches et dossiers
+  locaux listés (`BUILD_OUTPUTS` : `build/`, `.dart_tool/`, caches Gradle et
+  Kotlin, `android/local.properties`, `__pycache__` sous `tools/`…). Un fichier ignoré
   dans `lib/`, `assets/` ou `android/` est donc refusé. `git` est lancé sans
   les variables `GIT_*` de l’opérateur, sans objets de remplacement ni
   moniteur de fichiers. L’export et le contrôle de sources reçoivent
@@ -93,7 +93,34 @@ Pour une future livraison locale décidée séparément, l’outil exige :
   refusent de commencer tant qu’existe l’une des sorties
   `STALE_BUILD_OUTPUTS` (`build/`, `android/build/`, `android/app/build/`,
   `android/app/.cxx/`, `android/buildSrc/build/`, `.dart_tool/flutter_build/`).
-  La campagne ne réutilise que ce qu’elle compile elle-même.
+  La campagne réutilise en revanche des entrées de compilation de confiance,
+  que le contrôle de source ne compare pas au commit (`git status` montre
+  chacune comme un seul dossier ignoré) : son `GRADLE_USER_HOME` `.gradle/`,
+  avec le cache de dépendances, le cache de construction
+  (`org.gradle.caching=true`) et la distribution Gradle, exécutée sans
+  nouveau contrôle d’empreinte une fois extraite, et son `PUB_CACHE`
+  `.dart_tool/isolated-pub-cache`, dont les paquets sont compilés tels que
+  ce cache les contient. `pub get` s’exécute hors ligne avec
+  `--enforce-lockfile` : un `pubspec.lock` qui ne correspond plus à
+  `pubspec.yaml` est refusé au lieu d’être résolu à nouveau. `build`,
+  `apk-build` et `validate` refusent de commencer si `.gradle/` contient
+  `gradle.properties`, `init.gradle`, `init.gradle.kts` ou, dans `init.d/`,
+  un fichier qui n’est pas la copie octet pour octet d’un script Gradle
+  (`.gradle`, `.gradle.kts`) du commit épinglé : cette configuration
+  s’appliquerait à chaque compilation avant celle du projet (vérification des
+  dépendances, cache…). Les variables `GRADLE_OPTS`, `JAVA_TOOL_OPTIONS`,
+  `JAVA_OPTS`, `JDK_JAVA_OPTIONS`, `_JAVA_OPTIONS` et `ORG_GRADLE_PROJECT_*`
+  de l’opérateur ne sont pas transmises aux commandes de la campagne. Ce
+  filtre ne couvre pas les JVM déjà lancées : `flutter build` garde le démon
+  Gradle et reprend un démon inactif compatible de `.gradle/` (jusqu’à 3 h
+  d’inactivité), et la compilation Kotlin reprend de même un démon Kotlin
+  vivant. Un agent ou une option JVM présents au lancement de ces démons,
+  par exemple lors d’un `validate_project.ps1` lancé hors de l’outil sans
+  `-GradleUserHome` depuis un shell qui définit `JAVA_TOOL_OPTIONS`,
+  s’appliquent donc aussi à la compilation release, sans figurer dans les
+  reçus. Avant `build` ou `apk-build`, lancer `gradlew.bat --stop` depuis
+  `android/`, `GRADLE_USER_HOME` pointant sur le `.gradle/` du checkout : le
+  démon Kotlin s’arrête ensuite, faute de client.
 - La version lue dans `pubspec.yaml` et la validation locale complète via
   [validate_project.ps1](../tools/validate_project.ps1) : Flutter, polices,
   tous les tests Python, JVM/lints rejoués et contrôles natifs/provenance.
@@ -233,7 +260,13 @@ Dans un vrai dépôt temporaire, ils montrent que `git status --porcelain` reste
 vide pour une modification sous `skip-worktree` ou `assume-unchanged`, un
 fichier ignoré dans `assets/` ou `lib/` et un fichier non suivi masqué par
 `status.showUntrackedFiles=no`, et que la garde refuse chacun d’eux tout en
-acceptant les sorties de compilation. Une sortie de compilation antérieure
+acceptant les sorties de compilation. Dans `.gradle/`, que `git status` ne
+détaille pas, un `gradle.properties`, un `init.gradle(.kts)` et, dans
+`init.d/`, un script modifié, un script absent du commit, la copie d’un
+fichier qui n’est pas un script Gradle ou un dossier sont refusés avant
+`build`, `apk-build` et `validate` ; les caches, la distribution Gradle et la
+copie exacte d’un script Gradle du commit restent admis. Les options JVM et Gradle de l’opérateur ne sont pas transmises et
+`pub get` impose le verrou. Une sortie de compilation antérieure
 (`build/`, `android/app/.cxx/`, `.dart_tool/flutter_build/`) arrête `build` et
 `apk-build` avant toute commande. Pour le mode APK, avec des APK
 synthétiques et des commandes simulées : une compilation par ABI sans réemploi

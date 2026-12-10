@@ -11,7 +11,7 @@ aucun Keystore réel. Les deux connexions conservent leur vrai préfixe de garde
 dans le mutex de transition du harness. Les profils y sont directs : le plan
 furtif est absent et la reprise attend, comme avant, un réseau validé.
 
-Exécution (28 tests JUnit) avec les dépendances déjà en cache :
+Exécution (31 tests JUnit) avec les dépendances déjà en cache :
 
 ```powershell
 & android/app/src/test/command-epoch/run.ps1 -OutputDirectory C:/temp/vpn-command-epoch
@@ -33,7 +33,8 @@ l'ancien code ; son code de retour brut reste dans `execution.json`.
 
 Cas couverts : anciennes lectures et callbacks d'erreur, connexions anciennes
 réussies, deux protocoles, refus de reprise, duplicats avant déverrouillage et
-pendant attente réseau, réservation interrompue par une commande plus récente,
+pendant l'attente du réseau (avant la réservation, l'état resté READY, comme
+après elle), réservation interrompue par une commande plus récente,
 priorité d'un arrêt déjà en file et linéarisation des publications avec admission
 et annulation système. Une préemption après libération du mutex de réservation
 vérifie aussi qu'un ancien système ne peut réécrire CONNECTING après le CONNECTED
@@ -52,7 +53,13 @@ une commande explicite :
 - refus local de la tuile sans erreur globale (A11-03) ;
 - reprise restée sans réponse qui garde la réservation et se relance, sans
   erreur, jusqu'à un arrêt explicite ; l'admission d'une commande explicite
-  (l'ancien clic de tuile qu'elle laisse passer) y met fin aussitôt (26/11/2026).
+  (l'ancien clic de tuile qu'elle laisse passer) y met fin aussitôt (26/11/2026) ;
+- démarrage par Android sans réseau, qui attend avant de rien réserver ni
+  admettre (audit du 9/12/2026, A3) : un doublon pendant cette attente
+  n'annule ni un arrêt explicite ni la reconnexion automatique ; un ancien clic
+  de tuile, que ce démarrage non réservé laisse passer, y met fin et se
+  connecte ; son annulation sans publication ne laisse pas CONNECTING. Les
+  mêmes cas après la réservation perdent le réseau au moment de réserver.
 
 L'attente d'un réseau ne lit le réseau qu'à un signal du rappel réseau
 (`PhysicalNetworkSignal`) : la fixture n'en émet aucun. Elle ne renouvelle aucun

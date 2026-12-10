@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/app_controller.dart';
+import 'package:fuzevpn_android/core/models.dart';
 import 'package:fuzevpn_android/features/auth/auth_page.dart';
 import 'package:fuzevpn_android/features/auth/guest_claim_page.dart';
 import 'package:fuzevpn_android/features/auth/welcome_page.dart';
@@ -397,6 +398,226 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  // Audit of 9/12/2026, B9: Android's password manager may offer to save, or
+  // to replace a saved password with, whatever a form held when it went
+  // away. A claim offers its credentials once the account holds them, while
+  // its form is still shown; a refusal that removes the form
+  // (guest.loginRequired), or leaving the page, only drops them.
+  testWidgets('a claimed account offers its credentials before its form goes '
+      'away, even once a refresh shows the account', (tester) async {
+    final controller = _ClaimAnswerController([
+      _ClaimAnswer.claimed,
+    ], refreshFirst: true)..profile = guestUiProfile(canUseVpn: true);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      welcomeUiTestApp(controller, GuestClaimPage(controller: controller)),
+    );
+    await _fillClaim(tester);
+    final submit = find.byKey(const ValueKey('guest-claim-submit'));
+    await _reveal(tester, submit);
+    tester.testTextInput.log.clear();
+    await tester.tap(submit);
+    await tester.pump();
+    // A refresh already shows the claimed account: the form stays until the
+    // claim itself has its answer.
+    expect(controller.profile?.isGuest, isFalse);
+    expect(find.byKey(const ValueKey('guest-claim-email')), findsOneWidget);
+    expect(_autofillEnds(tester), isEmpty);
+    controller.release.complete();
+    await tester.pumpAndSettle();
+    expect(controller.claims, 1);
+    expect(find.byKey(const ValueKey('guest-claim-email')), findsNothing);
+    expect(_autofillEnds(tester), <Object?>[true, false]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a claim refused for an existing account never offers its '
+      'credentials', (tester) async {
+    final controller = _ClaimAnswerController([_ClaimAnswer.loginRequired])
+      ..profile = guestUiProfile(canUseVpn: true);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      welcomeUiTestApp(controller, GuestClaimPage(controller: controller)),
+    );
+    await _fillClaim(tester);
+    final submit = find.byKey(const ValueKey('guest-claim-submit'));
+    await _reveal(tester, submit);
+    tester.testTextInput.log.clear();
+    await tester.tap(submit);
+    await tester.pump();
+    controller.release.complete();
+    await tester.pumpAndSettle();
+    expect(controller.guestMessageKey, 'guest.loginRequired');
+    expect(find.byKey(const ValueKey('guest-claim-email')), findsNothing);
+    expect(_autofillEnds(tester), <Object?>[false]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a claim retried after an existing email offers the accepted '
+      'credentials', (tester) async {
+    final controller = _ClaimAnswerController([
+      _ClaimAnswer.emailExists,
+      _ClaimAnswer.claimed,
+    ])..profile = guestUiProfile(canUseVpn: true);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      welcomeUiTestApp(controller, GuestClaimPage(controller: controller)),
+    );
+    await _fillClaim(tester);
+    final submit = find.byKey(const ValueKey('guest-claim-submit'));
+    await _reveal(tester, submit);
+    tester.testTextInput.log.clear();
+    await tester.tap(submit);
+    await tester.pump();
+    controller.release.complete();
+    await tester.pumpAndSettle();
+    // The refusal shown above the form keeps its context: nothing is
+    // offered, nothing dropped, while the user corrects the address.
+    expect(controller.guestMessageKey, 'guest.emailExists');
+    expect(_autofillEnds(tester), isEmpty);
+    final email = find.byKey(const ValueKey('guest-claim-email'));
+    await _reveal(tester, email);
+    await tester.enterText(email, 'another@example.invalid');
+    await _reveal(tester, submit);
+    await tester.tap(submit);
+    await tester.pump();
+    controller.release.complete();
+    await tester.pumpAndSettle();
+    expect(controller.claims, 2);
+    expect(controller.profile?.email, 'another@example.invalid');
+    expect(_autofillEnds(tester), <Object?>[true, false]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('leaving the claim after an existing email never offers its '
+      'fields', (tester) async {
+    final controller = WelcomeUiController()
+      ..profile = guestUiProfile(canUseVpn: true);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(welcomeUiTestApp(controller, const Scaffold()));
+    unawaited(
+      Navigator.of(tester.element(find.byType(Scaffold))).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => GuestClaimPage(controller: controller),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _fillClaim(tester);
+    final submit = find.byKey(const ValueKey('guest-claim-submit'));
+    await _reveal(tester, submit);
+    tester.testTextInput.log.clear();
+    await tester.tap(submit);
+    await tester.pumpAndSettle();
+    expect(controller.claims, 1);
+    expect(controller.guestMessageKey, 'guest.emailExists');
+    expect(_autofillEnds(tester), isEmpty);
+    final skip = find.byKey(const ValueKey('guest-claim-skip'));
+    await _reveal(tester, skip);
+    await tester.tap(skip);
+    await tester.pumpAndSettle();
+    expect(find.byType(GuestClaimPage), findsNothing);
+    expect(_autofillEnds(tester), <Object?>[false]);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('Back waits for a running claim: the created account still '
+      'offers its credentials', (tester) async {
+    final controller = _ClaimAnswerController([_ClaimAnswer.claimed])
+      ..profile = guestUiProfile(canUseVpn: true);
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(welcomeUiTestApp(controller, const Scaffold()));
+    unawaited(
+      Navigator.of(tester.element(find.byType(Scaffold))).push<void>(
+        MaterialPageRoute<void>(
+          builder: (_) => GuestClaimPage(controller: controller),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await _fillClaim(tester);
+    final submit = find.byKey(const ValueKey('guest-claim-submit'));
+    await _reveal(tester, submit);
+    tester.testTextInput.log.clear();
+    await tester.tap(submit);
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.byType(GuestClaimPage), findsOneWidget);
+    expect(find.byType(BackButton), findsNothing);
+    expect(_autofillEnds(tester), isEmpty);
+    controller.release.complete();
+    await tester.pumpAndSettle();
+    expect(find.byType(GuestClaimPage), findsNothing);
+    expect(_autofillEnds(tester), <Object?>[true, false]);
+    expect(tester.takeException(), isNull);
+  });
+}
+
+Future<void> _fillClaim(WidgetTester tester) async {
+  final email = find.byKey(const ValueKey('guest-claim-email'));
+  final password = find.byKey(const ValueKey('guest-claim-password'));
+  await _reveal(tester, email);
+  await tester.enterText(email, 'new@example.invalid');
+  await _reveal(tester, password);
+  await tester.enterText(password, 'fixture-password');
+}
+
+/// How each autofill context sent to Android ended: true offers its fields
+/// to the password manager (commit), false drops them (cancel).
+List<Object?> _autofillEnds(WidgetTester tester) => tester.testTextInput.log
+    .where((call) => call.method == 'TextInput.finishAutofillContext')
+    .map((call) => call.arguments)
+    .toList();
+
+enum _ClaimAnswer { emailExists, loginRequired, claimed }
+
+/// Answers each claim attempt in turn, once the test completes [release].
+/// Like the controller, an attempt first clears the previous message; a
+/// claimed account tells the form, then is shown. With [refreshFirst],
+/// another refresh shows the claimed account before the claim's answer.
+class _ClaimAnswerController extends WelcomeUiController {
+  _ClaimAnswerController(this.answers, {this.refreshFirst = false});
+  final List<_ClaimAnswer> answers;
+  final bool refreshFirst;
+  Completer<void> release = Completer<void>();
+
+  @override
+  Future<bool> claimGuestAccount({
+    required String email,
+    required String password,
+    VoidCallback? onCredentialsAccepted,
+  }) async {
+    final answer = answers[claims++];
+    UserProfile account({required bool claimed}) => UserProfile(
+      userId: 'guest-fixture',
+      identityKind: 'registered',
+      email: claimed ? email : '',
+      profileRedacted: !claimed,
+      canManageAccount: claimed,
+      canClaimAccount: false,
+      canUseVpn: true,
+    );
+    guestMessageKey = null;
+    if (refreshFirst) profile = account(claimed: true);
+    notifyListeners();
+    await release.future;
+    release = Completer<void>();
+    switch (answer) {
+      case _ClaimAnswer.emailExists:
+        guestMessageKey = 'guest.emailExists';
+      case _ClaimAnswer.loginRequired:
+        profile = account(claimed: false);
+        guestMessageKey = 'guest.loginRequired';
+      case _ClaimAnswer.claimed:
+        onCredentialsAccepted?.call();
+        profile = account(claimed: true);
+        guestMessageKey = 'guest.claimSuccess';
+    }
+    notifyListeners();
+    return answer == _ClaimAnswer.claimed;
+  }
 }
 
 Future<void> _reveal(WidgetTester tester, Finder target) async {

@@ -302,10 +302,18 @@ class VpnAppController extends ChangeNotifier {
   Future<bool> beginGuestPurchase(PlaySubscriptionPlan plan) =>
       _beginGuestPurchase(plan);
   Future<bool> restoreGuestPurchases() => _restoreGuestPurchases();
+
+  /// [onCredentialsAccepted]: as for [signIn], once the account holds these
+  /// credentials, before the profile that removes the form is published.
   Future<bool> claimGuestAccount({
     required String email,
     required String password,
-  }) => _claimGuestAccount(email: email, password: password);
+    VoidCallback? onCredentialsAccepted,
+  }) => _claimGuestAccount(
+    email: email,
+    password: password,
+    onCredentialsAccepted: onCredentialsAccepted,
+  );
   Future<bool> refreshGuestAccount() => _refreshGuestAccount();
   int _locationsRefreshGeneration = 0;
   // A non-empty catalogue is published. One that failed or came back empty is
@@ -1553,11 +1561,24 @@ class VpnAppController extends ChangeNotifier {
     );
   }
 
-  Future<bool> signIn({required String email, required String password}) async {
+  /// [onCredentialsAccepted] runs once the server has accepted these
+  /// credentials, before the session they open may replace the screen (a
+  /// guest's separate login ends the guest session first, which removes the
+  /// form before this returns): the form offers them to the password manager
+  /// there, and never when it goes away otherwise.
+  Future<bool> signIn({
+    required String email,
+    required String password,
+    VoidCallback? onCredentialsAccepted,
+  }) async {
     if (_disposed) return false;
     if (_session != null &&
         (profile?.isGuest == true || profile?.profileRedacted == true)) {
-      return _signInSeparately(email: email, password: password);
+      return _signInSeparately(
+        email: email,
+        password: password,
+        onCredentialsAccepted: onCredentialsAccepted,
+      );
     }
     if (sessionTermination != null ||
         _session != null ||
@@ -1581,6 +1602,7 @@ class VpnAppController extends ChangeNotifier {
           password: password,
         );
         operation.check();
+        onCredentialsAccepted?.call();
         final bool restored = await _setSession(
           session,
           verificationNeeded: false,
@@ -1606,7 +1628,11 @@ class VpnAppController extends ChangeNotifier {
     }
   }
 
-  Future<bool> register(RegisterAccountRequest request) async {
+  /// [onCredentialsAccepted]: as for [signIn], once the account is created.
+  Future<bool> register(
+    RegisterAccountRequest request, {
+    VoidCallback? onCredentialsAccepted,
+  }) async {
     if (_disposed ||
         sessionTermination != null ||
         _session != null ||
@@ -1627,6 +1653,7 @@ class VpnAppController extends ChangeNotifier {
       try {
         final RegistrationResult registration = await _api.register(request);
         operation.check();
+        onCredentialsAccepted?.call();
         final bool restored = await _setSession(
           registration,
           verificationNeeded: true,
@@ -1812,7 +1839,11 @@ class VpnAppController extends ChangeNotifier {
   }
 
   Future<void> connect() async {
-    if (await _connect()) await _connect(afterGuestRenewal: true);
+    // What the screen shows when the user asks, read before any wait.
+    final bool stealthShown = _stealthShownFor(selectedProtocol);
+    if (await _connect(stealthShownAtTap: stealthShown)) {
+      await _connect(stealthShownAtTap: stealthShown, afterGuestRenewal: true);
+    }
   }
 
   bool get _guestSessionNearExpiry =>
@@ -1827,8 +1858,12 @@ class VpnAppController extends ChangeNotifier {
   /// by the attempt itself: the caller may then retry once with the new token.
   /// [engineOverride] is the engine of this attempt alone, instead of the
   /// saved choice's, which stays as it is: a location change keeps the
-  /// engine of the tunnel it replaces.
+  /// engine of the tunnel it replaces. [stealthShownAtTap]: Stealth was the
+  /// protocol shown when the user asked ([_stealthShownFor], or the Stealth
+  /// tunnel a location change replaces), before the waits that precede this
+  /// attempt and may change what the mode offers.
   Future<bool> _connect({
+    required bool stealthShownAtTap,
     _LocationChangeOperation? locationChange,
     VpnProtocol? engineOverride,
     bool afterGuestRenewal = false,
@@ -1863,6 +1898,13 @@ class VpnAppController extends ChangeNotifier {
     var attemptEpoch = -1;
     try {
       final VpnProtocol connectionProtocol = engineOverride ?? selectedProtocol;
+      // Stealth was shown selected when the user asked or as this attempt
+      // begins: it then never becomes a direct connection. The saved
+      // choice, which the waits above leave free to change, still decides.
+      final bool stealthShown =
+          connectionProtocol == VpnProtocol.wireGuard &&
+          protocolPreference == ProtocolPreference.stealth &&
+          (stealthShownAtTap || stealthProposable);
 
       final UserProfile? activeProfile = profile;
       final _SessionIdentity? activeSession = _identityOf(_session);
@@ -1952,6 +1994,7 @@ class VpnAppController extends ChangeNotifier {
               await _connectWireGuard(
                 activeProfile,
                 location,
+                stealthShown: stealthShown,
                 networkAttempt: networkAttempt,
                 migrationContext: migrationContext,
                 expectedDeviceId: migratedCurrentDevice
@@ -2091,11 +2134,15 @@ class VpnAppController extends ChangeNotifier {
           );
           return false;
         }
+        final bool suggestStealth =
+            reachability == NetworkReachability.online &&
+            await _suggestsStealth(error, location.id);
+        check();
         _setNotice(
           ApiErrorMessages.fromFailure(
             error,
             reachability: reachability,
-            suggestStealth: _suggestsStealth,
+            suggestStealth: suggestStealth,
           ),
         );
         await _refreshAfterCapacityFailure(
@@ -2123,7 +2170,7 @@ class VpnAppController extends ChangeNotifier {
         migrationContext?.check();
         _publishStartFailure(
           error.code,
-          _nativeNotice(error.code, protocol: connectionProtocol),
+          _startFailureNotice(error.code, connectionProtocol),
         );
         // Every stealth candidate failed: the entries are asked once more.
         if (error.code == 'stealth_handshake_timeout') {
@@ -2303,6 +2350,12 @@ class VpnAppController extends ChangeNotifier {
     if (isDisconnecting || tunnelState.phase == VpnRuntimePhase.disconnecting) {
       return;
     }
+    // After a completed end (sign-out, expiry), nothing reopens the scope
+    // before an admission or a return to the app: without an account, this
+    // stop opens it, or the welcome page's « Se déconnecter » (a VPN host
+    // without a tunnel) would do nothing. A session, or an end still under
+    // way, keeps its own scope.
+    _ensureAnonymousGuestScope();
     final SessionOperation operation = _sessionOperation;
     // Only the stop of a connected tunnel may lead to a review request.
     final bool wasConnected = tunnelState.phase == VpnRuntimePhase.connected;
@@ -3472,9 +3525,15 @@ class VpnAppController extends ChangeNotifier {
       }
       final _MigrationContext context = _migrationScope();
       context.value = migration;
+      // Followed on its own only while no tunnel runs. A tunnel
+      // running meanwhile (the quick tile, for one, replays its last proven
+      // profile without reading the migration) is never stopped unasked:
+      // the card and its resume button stay, and that explicit follow
+      // ([resumeLocationMigration]) stops it.
       if (migration?.status.isPending == true &&
           !isConnecting &&
-          !isIdentityBusy) {
+          !isIdentityBusy &&
+          _noTunnelRunning) {
         unawaited(_followLocationMigration(context, refreshFirst: false));
       }
       _noticeClockAhead(session);
@@ -4024,6 +4083,7 @@ class VpnAppController extends ChangeNotifier {
   Future<void> _connectWireGuard(
     UserProfile activeProfile,
     Location location, {
+    required bool stealthShown,
     required IpActivationAttempt networkAttempt,
     String? expectedDeviceId,
     _MigrationContext? migrationContext,
@@ -4088,6 +4148,7 @@ class VpnAppController extends ChangeNotifier {
       accountId: activeProfile.userId,
       configuration: configuration,
       location: location,
+      stealthShown: stealthShown,
       check: check,
     );
     check();
@@ -4098,12 +4159,13 @@ class VpnAppController extends ChangeNotifier {
         location: location,
       );
     } else {
-      await _connectWireGuardTransport(
+      // A refusal of native code (stealth_entries_unavailable included)
+      // ends the attempt: nothing is started in its place.
+      await _stealthGateway!.connectWireGuardTransport(
         accountId: activeProfile.userId,
         configuration: configuration,
         location: location,
         transport: transport,
-        check: check,
       );
     }
     check();
@@ -4279,20 +4341,33 @@ class VpnAppController extends ChangeNotifier {
     networkAttempt?.check();
   }
 
+  /// No tunnel is left for [_stopActiveTunnelBeforeChange] to stop: idle, or
+  /// an error other than OpenVPN's. An OpenVPN engine whose stop failed can
+  /// stay retained in error, and native code refuses a new CSR while it is in
+  /// use: it is stopped first (A09-01).
+  bool get _tunnelAlreadyStopped {
+    final VpnRuntimePhase current = tunnelState.phase;
+    return current == VpnRuntimePhase.idle ||
+        (current == VpnRuntimePhase.error &&
+            tunnelState.protocol != VpnProtocol.openVpn);
+  }
+
+  /// No tunnel of this app runs: [_tunnelAlreadyStopped], or an OpenVPN error
+  /// native code published once it had released its engine
+  /// ([VpnRuntimeState.noTunnelLeft]), with no VPN host of this app left
+  /// ([VpnRuntimeState.hostWithoutTunnel]). Its stop (A09-01) cuts nothing.
+  bool get _noTunnelRunning =>
+      _tunnelAlreadyStopped ||
+      (tunnelState.phase == VpnRuntimePhase.error &&
+          tunnelState.noTunnelLeft &&
+          !tunnelState.hostWithoutTunnel);
+
   Future<void> _stopActiveTunnelBeforeChange() => ConnectionTiming.measure(
     'tunnel.stop_previous',
     () async {
       final SessionOperation operation = _sessionOperation;
       operation.check();
-      final VpnRuntimePhase current = tunnelState.phase;
-      // An OpenVPN engine whose stop failed can stay retained in error, and
-      // native code refuses a new CSR while it is in use: stop it first
-      // (A09-01).
-      if (current == VpnRuntimePhase.idle ||
-          (current == VpnRuntimePhase.error &&
-              tunnelState.protocol != VpnProtocol.openVpn)) {
-        return;
-      }
+      if (_tunnelAlreadyStopped) return;
       await disconnect(cancelPendingConnection: false);
       operation.check();
       if (tunnelState.phase != VpnRuntimePhase.idle) {
@@ -4397,11 +4472,31 @@ class VpnAppController extends ChangeNotifier {
   /// Each native error is shown once: a resume snapshot of an error already
   /// shown, then dismissed, does not bring it back; a new error does. An error
   /// that arrives behind another notice is shown once that notice is gone.
+  ///
+  /// A stalled stealth recovery (stealth_recovery_stalled) is no error, yet
+  /// it says why the tunnel does not come back, with the notice of the
+  /// entries it lacks: shown once per recovery, also across its waits for a
+  /// network, and taken away with the recovery, which may end on its own
+  /// (a tunnel proven again).
   void _noticeNativeError(VpnRuntimeState state) {
     final String? code = state.messageCode;
+    const String stalled = VpnRuntimeState.stealthRecoveryStalledCode;
+    if (_shownNativeError == stalled && !state.isStealthRecoveryStalled) {
+      // The same recovery, waiting for a network or trying entries again:
+      // its notice, dismissed or not, is not set a second time.
+      if (state.isWireGuardRecovery) return;
+      final AppNotice? shown = notice;
+      if (shown != null &&
+          shown.titleKey == 'notice.native.title' &&
+          shown.arguments['code'] == _nativeLocalizationCode(stalled)) {
+        notice = null;
+      }
+      _shownNativeError = null;
+    }
     // An internal cancellation (a disconnect during an OpenVPN start, for
     // instance) is not an error to show (A11-openvpn-kotlin-01).
-    if (state.phase != VpnRuntimePhase.error ||
+    if ((state.phase != VpnRuntimePhase.error &&
+            !state.isStealthRecoveryStalled) ||
         code == null ||
         code == 'session_operation_cancelled') {
       _shownNativeError = null;
@@ -4467,6 +4562,31 @@ class VpnAppController extends ChangeNotifier {
     } finally {
       _tunnelMetricsRefreshInFlight = false;
     }
+  }
+
+  /// The notice of a start native code refused, or that ended as one.
+  /// Stealth without entries (stealth_entries_unavailable) under the Stealth
+  /// choice says what the screen now offers: while the mode can still be
+  /// offered, the native notice, whose remedy (choose Automatic) is at
+  /// hand; once the failure took the mode away, Automatic is shown, so the
+  /// update when the engine is too old, or else that the next connection
+  /// is an Automatic one. After 409 stealth_unavailable that holds while
+  /// the refusal lasts: the next connection asks for the entries again,
+  /// goes through Stealth when it gets them, and fails again by this code,
+  /// Stealth shown anew, when the request fails and leaves the mode on
+  /// offer (500, 429, the network).
+  AppNotice _startFailureNotice(String code, VpnProtocol protocol) {
+    if (code != 'stealth_entries_unavailable' ||
+        protocolPreference != ProtocolPreference.stealth ||
+        stealthProposable) {
+      return _nativeNotice(code, protocol: protocol);
+    }
+    _recordDiagnosticError(code, protocol: protocol);
+    return _controllerNotice(
+      stealthUpdateRequired
+          ? 'stealth_update_required'
+          : 'stealth_preference_unavailable',
+    );
   }
 
   /// [retryAt] (openvpn_renewal_rate_limited) says when the API accepts the
@@ -4535,7 +4655,8 @@ class VpnAppController extends ChangeNotifier {
     'openvpn_relay_failed' => 'openvpn_proxy_failed',
     'account_id_required' => 'invalid_account_id',
     'activity_destroyed' => 'vpn_permission_request_interrupted',
-    'stealth_entries_invalid' => 'stealth_entries_unavailable',
+    'stealth_entries_invalid' ||
+    VpnRuntimeState.stealthRecoveryStalledCode => 'stealth_entries_unavailable',
     _ => code,
   };
   String _protocolName(VpnProtocol? protocol) => switch (protocol) {
@@ -5023,17 +5144,22 @@ class VpnAppController extends ChangeNotifier {
     final AppNotice? shown = notice;
     if (probe == null || shown == null) return;
     unawaited(
-      probe.then<void>((NetworkReachability? reachability) {
+      probe.then<void>((NetworkReachability? reachability) async {
         if (reachability == null ||
             _disposed ||
             isTunnelActive ||
             !identical(notice, shown)) {
           return;
         }
+        final bool suggestStealth =
+            reachability == NetworkReachability.online &&
+            await _suggestsStealth(failure, selectedLocation?.id);
+        // The native read of the advice let other work run meanwhile.
+        if (_disposed || isTunnelActive || !identical(notice, shown)) return;
         final ApiErrorMessage message = ApiErrorMessages.fromFailure(
           failure,
           reachability: reachability,
-          suggestStealth: _suggestsStealth,
+          suggestStealth: suggestStealth,
         );
         final AppNotice refined = AppNotice(
           titleKey: message.titleKey,
@@ -5095,11 +5221,24 @@ class VpnAppController extends ChangeNotifier {
   }
 
   /// Advice to choose Automatic or Stealth when the API does not answer
-  /// from this network: only while the mode is offered and not chosen.
-  bool get _suggestsStealth =>
-      stealthProposable &&
-      (effectiveProtocolPreference == ProtocolPreference.wireGuard ||
-          effectiveProtocolPreference == ProtocolPreference.openVpn);
+  /// from this network: only while the mode is offered and not chosen, and
+  /// only where that choice could start without the API
+  /// ([_connectCachedWireGuard]): a [failure] of the network itself,
+  /// WireGuard chosen, and entries this device keeps, still valid, for
+  /// [locationId], as native code reads them now. Never under OpenVPN: the
+  /// last proven profile, the only one started without the API, is then
+  /// most often an OpenVPN one. Whether it is a WireGuard profile for
+  /// [locationId] is not known here (cached_profile_unavailable).
+  Future<bool> _suggestsStealth(ApiFailure failure, String? locationId) async {
+    if (failure is! ApiNetworkException ||
+        locationId == null ||
+        effectiveProtocolPreference != ProtocolPreference.wireGuard ||
+        !await _stealthCacheProposable()) {
+      return false;
+    }
+    return effectiveProtocolPreference == ProtocolPreference.wireGuard &&
+        _stealth?.cache?.locationId == locationId;
+  }
 
   /// A registered account that manages itself, whose profile says its
   /// address is not confirmed. Guests and redacted profiles have no address.

@@ -59,10 +59,17 @@ class _StatusPresentation {
 /// The label and detail keys of a connecting tunnel: waiting for a network,
 /// reconnecting (its retained interface holds traffic back), restoring (no
 /// interface yet: the traffic is not protected unless Android blocks it), or
-/// connecting for the first time.
+/// connecting for the first time. A restore waiting for a network says so, as
+/// the notification and the tile do; unless Android blocks traffic, its
+/// detail still says the traffic is not protected.
 ({String label, String detail}) _connectingStatusKeys(VpnRuntimeState state) =>
     state.isWaitingForNetwork
-    ? (label: 'status.waitingNetwork', detail: 'status.waitingNetworkDetail')
+    ? (
+        label: 'status.waitingNetwork',
+        detail: state.isSystemRestore && state.systemProtection.lockdown != true
+            ? 'status.unprotectedDetail'
+            : 'status.waitingNetworkDetail',
+      )
     : state.isReconnecting && state.messageCode == 'system_vpn_restoring'
     ? (
         label: 'status.reconnecting',

@@ -413,9 +413,10 @@ internal fun systemVpnResumeKeepsProcessRestart(raw: String?): Boolean =
 /**
  * Whether SystemVpnResumeSentinel stays started, so a process death is followed by a restore:
  * Android 10+ (isAlwaysOn), the patched VPN host, no stop or host loss in progress, a READY
- * record, and either the permanent VPN seen on while our tunnel was established or a process
- * restart that passed its checks and waits for a network ([restoreWaiting]): a death while it
- * waits is restored as the first one was.
+ * record, and either the permanent VPN seen on while our tunnel was established or a restore that
+ * passed its checks and waits for a network before reserving anything ([restoreWaiting]: a process
+ * restart, or Android's own start of its permanent VPN): a death while it waits is restored as the
+ * first one was.
  */
 internal fun processRestartArmed(sdk: Int, patchedHost: Boolean, holds: Int, resumable: Boolean, alwaysOn: Boolean?,
     restoreWaiting: Boolean = false): Boolean =

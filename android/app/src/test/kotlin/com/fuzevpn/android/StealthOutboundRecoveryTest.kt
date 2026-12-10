@@ -77,8 +77,9 @@ class StealthOutboundRecoveryTest {
     }
 
     // No usable candidate (entries past valid_until): the RESTART entering RECOVERING keeps the outbound
-    // in place, so a NEXT must still come after a window without proof, for the bridge to end the tunnel
-    // there; a tunnel proven again in between gets none.
+    // in place, so a NEXT must still come after a window without proof, for the bridge to act there
+    // (Automatique goes back to its node, Stealth says that its recovery is stalled and keeps its
+    // tunnel); a tunnel proven again in between gets none.
     @Test fun withoutAnyCandidateANextStillFollowsAWindowWithoutProof() {
         recovery.start(0)
         assertEquals(Action.NONE, at(0, State.CONNECTED, candidates = 0))

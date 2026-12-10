@@ -231,6 +231,50 @@ void main() {
       });
     }
 
+    // Audit of 9/12/2026, B9: the registration form offers the new account's
+    // credentials to the password manager once the server has created it,
+    // before the session it opens is written; never after a refusal.
+    test('a created account tells the form before its session is '
+        'written', () async {
+      final h = await _Harness.ready();
+      addTearDown(h.close);
+      List<String>? callsAtAcceptance;
+      var accepted = 0;
+      expect(
+        await h.controller.register(
+          _registration,
+          onCredentialsAccepted: () {
+            accepted++;
+            callsAtAcceptance = List<String>.of(h.native.calls);
+          },
+        ),
+        isTrue,
+      );
+      expect(accepted, 1);
+      expect(callsAtAcceptance, isNot(contains(startsWith('write:'))));
+      expect(h.native.calls, contains('write:access-login:null'));
+    });
+
+    test('a refused registration never tells the form', () async {
+      final h = await _Harness.ready();
+      addTearDown(h.close);
+      h.api.registerFailure = const ApiException(
+        statusCode: 409,
+        errorCode: 'email_exists',
+      );
+      var accepted = 0;
+      expect(
+        await h.controller.register(
+          _registration,
+          onCredentialsAccepted: () => accepted++,
+        ),
+        isFalse,
+      );
+      expect(accepted, 0);
+      expect(h.native.calls, isNot(contains(startsWith('write:'))));
+      expect(h.controller.isSignedIn, isFalse);
+    });
+
     test('a rotated access reaches billing and diagnostics', () async {
       final h = await _Harness.ready();
       addTearDown(h.close);
@@ -1188,8 +1232,12 @@ class _Api extends Fake implements VpnApiRepository {
     required String password,
   }) async => _login();
 
+  /// What the server answers a registration instead of creating the account.
+  Object? registerFailure;
+
   @override
   Future<RegistrationResult> register(RegisterAccountRequest request) async {
+    if (registerFailure != null) throw registerFailure!;
     final session = _login();
     return RegistrationResult(
       accessToken: session.accessToken,

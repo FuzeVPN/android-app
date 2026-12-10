@@ -244,8 +244,13 @@ internal class WireGuardController(
             privateKeyFor(request.accountId, requireExistingIdentity)
         }
         // Xray accepts on its local entry the datagrams of 127.0.0.1:<ListenPort> only: fixed as
-        // soon as a stealth try is possible, the direct one of Automatique included.
+        // soon as a stealth try is possible, the direct one of Automatique included. Without a free
+        // one (another app may hold the whole range), Stealth cannot start, and Automatique connects
+        // directly, as without entries: its direct try needs no fixed port (audit 9/12, B13).
         val listenPort = attempt?.let { listenPorts.pick() }
+        if (attempt != null && listenPort == null && !attempt.directFirst) {
+            throw VpnNativeException(StealthEngine.UNAVAILABLE)
+        }
         val directConfiguration = NativeConnectionTiming.span(timing, "wireguard_identity_config") {
             buildConfiguration(request, privateKey, excludedApplications, listenPort = listenPort)
         }
@@ -298,10 +303,15 @@ internal class WireGuardController(
         }
         val activation = try {
             NativeConnectionTiming.span(timing, "wireguard_handshake_wait") {
-                if (attempt == null) {
-                    waitForHandshake(tunnel, peerKey, isCurrent, timeouts.handshakeMillis)
+                if (attempt == null || listenPort == null) {
+                    // Direct. Automatique without a free port waits as such, within the bound its call has
+                    // for the attempt: with a single candidate, shorter than a direct connection's.
+                    val left = attempt?.let {
+                        it.handshakeBudgetMillis - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - entered)
+                    }
+                    waitForHandshake(tunnel, peerKey, isCurrent, minOf(timeouts.handshakeMillis, left ?: Long.MAX_VALUE))
                 } else {
-                    awaitStealthHandshake(tunnel, peerKey, request, attempt, listenPort!!, isCurrent,
+                    awaitStealthHandshake(tunnel, peerKey, request, attempt, listenPort, isCurrent,
                         entered + TimeUnit.MILLISECONDS.toNanos(attempt.handshakeBudgetMillis))
                 }
             }
@@ -1069,17 +1079,18 @@ internal class GoBackendPeerEndpoints(private val backend: Backend) : PeerEndpoi
 /**
  * WireGuard's ListenPort when the stealth engine may carry the tunnel: random in the dynamic range
  * (49152-65535), another one while the drawn one is taken. wireguard-go binds it on every address.
+ * Null when none of the draws is free: the connection decides what it does without one.
  */
 internal class ListenPorts(
     private val draw: () -> Int = { ThreadLocalRandom.current().nextInt(FIRST, LAST + 1) },
     private val free: (Int) -> Boolean = ::udpPortFree,
 ) {
-    fun pick(): Int {
+    fun pick(): Int? {
         repeat(ATTEMPTS) {
             val port = draw()
             if (port in FIRST..LAST && free(port)) return port
         }
-        throw VpnNativeException("wireguard_start_failed")
+        return null
     }
 
     companion object {

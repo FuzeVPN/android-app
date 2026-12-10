@@ -591,15 +591,24 @@ class _LoginFormState extends State<_LoginForm> {
   Future<void> _submit() async {
     if (!_formKey.currentState!.validate()) return;
     FocusScope.of(context).unfocus();
-    final bool signedIn = await widget.controller.signIn(
+    await widget.controller.signIn(
       email: _email.text.trim(),
       password: _password.text,
+      onCredentialsAccepted: _offerToPasswordManager,
     );
-    if (signedIn) TextInput.finishAutofillContext();
+  }
+
+  /// Once the server accepted them, while this form is still shown: a
+  /// guest's separate login removes it before signIn returns.
+  void _offerToPasswordManager() {
+    if (mounted) TextInput.finishAutofillContext();
   }
 
   @override
   Widget build(BuildContext context) => AutofillGroup(
+    // Leaving never offers what the form holds (a refused password, one
+    // never sent): accepted credentials were offered on acceptance.
+    onDisposeAction: AutofillContextAction.cancel,
     child: Form(
       key: _formKey,
       child: Column(
@@ -795,7 +804,7 @@ class _RegistrationFormState extends State<_RegistrationForm> {
       return;
     }
     FocusScope.of(context).unfocus();
-    final bool registered = await widget.controller.register(
+    await widget.controller.register(
       RegisterAccountRequest(
         email: _email.text.trim(),
         password: _password.text,
@@ -810,8 +819,13 @@ class _RegistrationFormState extends State<_RegistrationForm> {
         termsAccepted: _termsAccepted,
         privacyAccepted: _privacyAccepted,
       ),
+      onCredentialsAccepted: _offerToPasswordManager,
     );
-    if (registered) TextInput.finishAutofillContext();
+  }
+
+  /// Once the account is created, while this form is still shown.
+  void _offerToPasswordManager() {
+    if (mounted) TextInput.finishAutofillContext();
   }
 
   @override
@@ -825,6 +839,8 @@ class _RegistrationFormState extends State<_RegistrationForm> {
         if (!didPop && widget.active) _previous();
       },
       child: AutofillGroup(
+        // As for the login: only an account created offers its credentials.
+        onDisposeAction: AutofillContextAction.cancel,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[

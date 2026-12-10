@@ -98,7 +98,11 @@ emballe en VLESS + REALITY (TCP brut ou XHTTP) jusqu’à l’endpoint réel du 
   vie du tunnel. Changer de candidat remplace la seule sortie
   (`RemoveHandler`/`AddHandler`) et coupe ses sessions. Seuls les datagrammes
   de `127.0.0.1:<wireguard_port>` sont transportés, par une seule session
-  sortante.
+  sortante. `wireguard_port` est le `ListenPort` de WireGuard, que l’app tire
+  dans la plage dynamique (49152-65535, seize tirages au plus) dès qu’un essai
+  furtif est possible. Sans port libre (une autre app peut tenir toute la
+  plage), Stealth échoue avant le tunnel (`stealth_engine_unavailable`) et
+  Automatique se connecte en direct, sans port fixe (audit du 9/12/2026, B13).
 - Le contrôleur de numérotation, enregistré une fois, refuse tout socket sans
   instance active ou vers une autre adresse que `address:port` du candidat
   courant, puis exige `protectSocket(fd) == true`. L’arrêt annule le contexte
@@ -129,7 +133,10 @@ Le correctif de deux lignes du LAB (`xray-udp-queue.patch` :
 hub UDP 256 → 2048) est décrit par `xray-udp-queue.json` (empreintes avant
 `670e88f1…` et après `111c19df…`, deux substitutions). Go refuse un overlay
 sous `GOMODCACHE`, et un `replace` sortirait le module de `go.sum` : le build
-natif copie les entrées non-test de `libwg-go` dans `build/wireguard-native/source`,
+natif copie les entrées non-test de `libwg-go` dans `build/wireguard-native/source`
+(il refuse tout fichier `.go`, `.c` ou `.h` que ne nomme pas la liste qu’il
+hache dans `nativeBuild.sourceHashes` : un fichier de travail oublié ou une
+source ajoutée sans mise à jour de cette liste ne peut être lié sans provenance),
 y fait `go mod vendor`, compare chaque fichier vendu au cache de modules vérifié,
 puis compile avec `-mod=vendor` et un overlay de ce seul fichier, recalculé et
 vérifié à chaque build. En mode vendor, les informations de build de
@@ -265,7 +272,11 @@ fichier de ces empreintes exporté en LF. `tools/generate_release_sbom.py`
 refuse alors l’AAR (« Current Go source input differs from AAR provenance »)
 tant que `build_wireguard_native.ps1` puis `build_wireguard_patched_aar.ps1`
 n’ont pas régénéré l’AAR et ses métadonnées ; la nouvelle empreinte doit
-ensuite être revue et approuvée dans `WireGuardAarPolicy`. Sans cette
+ensuite être revue et approuvée dans `WireGuardAarPolicy`. Il en va de même de
+`GoBackend.java` et du manifeste du tunnel (CRLF eux aussi), dont les
+métadonnées de l’AAR approuvé portent les empreintes (`tunnelSourceHashes`,
+voir plus bas) : `tools/tests/test_wireguard_aar_provenance.py` échoue alors
+jusqu’à cette reconstruction. Sans cette
 reconstruction, l’arbre versionné reste la référence : une réimportation sert
 à contrôler son contenu, pas à le remplacer. Les sous-modules
 `wireguard-tools` et `elf-cleaner` ne passent pas par `git archive` : ils sont
@@ -292,6 +303,22 @@ Le résultat est
 accompagné de `.metadata.json`. Ce JSON donne les empreintes des patches,
 sources et bibliothèques ; `WireGuardAarPolicy.java` fixe indépendamment
 l’empreinte de l’AAR approuvé. Produire un nouvel AAR ne l’approuve pas.
+Depuis l’audit du 9/12/2026 (B3), le script y inscrit aussi
+`tunnelSourceHashes` : les SHA-256 de `GoBackend.java` (compilé) et de
+`tunnel/src/main/AndroidManifest.xml` (fusionné dans le manifeste de l’AAR),
+pris hors de `libwg-go` et donc absents de `nativeBuild.sourceHashes` ; il les
+relit après l’assemblage et refuse une source modifiée pendant le build.
+Les métadonnées de l’AAR approuvé la portent depuis sa reconstruction du
+10/12/2026 (voir plus bas) : plus aucun AAR approuvé ne la précède, et le test
+l’exige sans exception (des métadonnées écrites par une version antérieure du
+script échouent). En CI, `tools/tests/test_wireguard_aar_provenance.py` compare
+l’empreinte de chacun des quatre patches de la série
+(`patches/wireguard-android`) à celles des métadonnées d’import et de l’AAR
+approuvé (un patch régénéré sans reconstruire l’AAR échoue), puis ces deux
+sources à l’arbre ; il vérifie aussi que la liste hachée
+par `build_wireguard_native.ps1` nomme chaque source non-test de `libwg-go` et
+reste celle de `nativeBuild.sourceHashes`, dont les douze empreintes sont
+comparées à l’arbre par `tools/tests/test_generate_release_sbom.py`.
 
 L'AAR actuellement approuvé porte le SHA-256
 `0d85a2025d94154cab9669650c78239a7c3d19298f48eb210f025ea86614b9ac`
@@ -303,6 +330,13 @@ SHA-256 `2b9c16db026496123e4db695d26d03d1958a201096c7c4c89b21077dc70f3119`,
 `upstreamAarSha256`). Par rapport à l’AAR précédent, le manifeste, `META-INF`,
 `libwg.so`, `libwg-quick.so` et la liste des classes sont identiques ; seules
 changent quatre classes `GoBackend` et les quatre `libwg-go.so`.
+Le 10 décembre 2026, après les corrections B3 et B4 de l’audit du 9/12,
+`build_wireguard_native.ps1` (chaîne Go réextraite de son archive vérifiée)
+puis `build_wireguard_patched_aar.ps1` l’ont reconstruit hors ligne à partir
+des mêmes entrées : les quatre `libwg-go.so`, `classes.jar` et l’AAR entier
+sont identiques à l’octet, et l’empreinte approuvée ne change pas. Seules ses
+métadonnées changent : `tunnelSourceHashes` s’y ajoute et
+`nativeBuild.builtAtUtc` date ce dernier build.
 `tools/release_aab_safe.py` refuse tout build de publication (`build`,
 `apk-build`) dont l’AAR porterait une clé `provisional…` dans ses métadonnées
 (AAR qui ne viendrait pas de ce script).

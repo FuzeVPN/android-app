@@ -194,6 +194,10 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
     private var processRestartUnreserved = false
     // Written only, by the extracted process-restart wait.
     private var processRestartWaiting = false
+    // Android's own start that found no network waits for one, the record READY: read by the tests
+    // that tell that wait from the one of a start that has reserved.
+    private var systemStartReadyWait: Job? = null
+    val waitsBeforeReserving: Boolean get() = synchronized(systemStartLock) { systemStartReadyWait != null }
     // Read when Android's own start supersedes that wait, which the boot path never does here.
     private var processRestartShown: VpnState? = null
     private var resumeArmedInStorage = false
@@ -389,6 +393,26 @@ internal fun SystemEpochBridge.noErrorOrRestoreAfterConnected(): Boolean {
     return connected >= 0 && list.drop(connected + 1).none { it.startsWith("ERROR/") || it.startsWith("CONNECTING/") || it.startsWith("IDLE/") }
 }
 
+private const val RESTORING = "CONNECTING/WIREGUARD/system_vpn_restoring"
+
+/**
+ * Waits until the system start shows its wait for a network. The look at the network (openVpn.probed)
+ * comes before that publication, so a test acts from the publication, never from the look.
+ * [reserved]: the wait of a start that reserved and was admitted; otherwise the wait of Android's
+ * own start before it reserves anything, the record READY.
+ */
+internal fun SystemEpochBridge.awaitNetworkWaitShown(reserved: Boolean) {
+    val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(5)
+    while (synchronized(published) { RESTORING !in published } || (!reserved && !waitsBeforeReserving)) {
+        check(System.nanoTime() < deadline) { "wait for a network not shown: $published" }
+        Thread.sleep(10)
+    }
+    assertEquals(reserved, resumeRegistry.reserved)
+    assertEquals(!reserved, waitsBeforeReserving)
+    assertEquals(if (reserved) 1 else 0, resumeRegistry.reservations.get())
+    assertEquals(if (reserved) 1L else 0L, systemStartPublicationEpoch.get())
+}
+
 class SystemVpnCommandEpochTest {
     private fun fixture(protocol: VpnProtocol = VpnProtocol.WIREGUARD,
         operationDispatcher: CoroutineDispatcher = Dispatchers.Default,
@@ -497,11 +521,12 @@ class SystemVpnCommandEpochTest {
         assertEquals(0, bridge.connections.get())
     }
 
+    // The network goes as the record is reserved: the admitted start waits for it, reserved.
     @Test fun duplicateAdmittedSystemWaitDoesNotCancelExplicitStopOrAutoReconnect() = fixture { bridge ->
         bridge.blockFirstIdentity = false
-        bridge.openVpn.network = false
+        bridge.resumeRegistry.reserveHook = { bridge.openVpn.network = false }
         bridge.onSystemVpnStart()
-        requireSignal(bridge.openVpn.probed)
+        bridge.awaitNetworkWaitShown(reserved = true)
         bridge.onSystemVpnStart()
         assertEquals(1L, bridge.systemStartPublicationEpoch.get())
         assertEquals(0L, bridge.tunnelRequestEpoch.get())
@@ -511,6 +536,56 @@ class SystemVpnCommandEpochTest {
         bridge.openVpn.network = true
         assertEquals(VpnStatus.IDLE, bridge.status)
         assertEquals(0, bridge.connections.get())
+    }
+
+    // Audit 9/12, A3: without a network, Android's own start reserves nothing and is not admitted;
+    // it waits with the record READY. A duplicate changes nothing, and an explicit stop ends the wait.
+    @Test fun duplicateSystemStartWaitingBeforeReservingDoesNotCancelExplicitStopOrAutoReconnect() = fixture { bridge ->
+        bridge.blockFirstIdentity = false
+        bridge.openVpn.network = false
+        bridge.onSystemVpnStart()
+        val system = bridge.systemJob()
+        bridge.awaitNetworkWaitShown(reserved = false)
+        bridge.onSystemVpnStart()
+        assertSame(system, bridge.systemJob())
+        assertEquals(0L, bridge.systemStartPublicationEpoch.get())
+        assertEquals(0L, bridge.tunnelRequestEpoch.get())
+        assertEquals(0, bridge.resumeRegistry.reservations.get())
+        assertFalse(bridge.resumeRegistry.reserved)
+        assertTrue(bridge.waitsBeforeReserving)
+        assertEquals(1, synchronized(bridge.published) { bridge.published.count { it == RESTORING } })
+        bridge.receiveExplicitStop()
+        requireSignal(bridge.stopped)
+        runBlocking { withTimeout(5_000) { system?.join() } }
+        bridge.openVpn.network = true
+        assertEquals(VpnStatus.IDLE, bridge.status)
+        assertEquals(0, bridge.connections.get())
+        assertEquals(0, bridge.resumeRegistry.reservations.get())
+        assertFalse(bridge.waitsBeforeReserving)
+    }
+
+    // Same wait: an older tile click, read before Android's start, is no longer held back by an
+    // admission that has not happened. It takes the tunnel and ends the wait; nothing was reserved.
+    @Test fun olderTileTakesOverASystemStartWaitingBeforeReserving() = fixture { bridge ->
+        bridge.failOldRead = false
+        bridge.clickTile()
+        requireSignal(bridge.oldReadEntered)
+        bridge.openVpn.network = false
+        bridge.onSystemVpnStart()
+        val system = bridge.systemJob()
+        bridge.awaitNetworkWaitShown(reserved = false)
+        bridge.releaseOldRead.countDown()
+        requireSignal(bridge.tileCompleted)
+        runBlocking { withTimeout(5_000) { system?.join() } }
+        assertEquals(VpnStatus.CONNECTED, bridge.status)
+        assertEquals(1, bridge.connections.get())
+        assertEquals(0, bridge.resumeRegistry.reservations.get())
+        assertEquals(0L, bridge.systemStartPublicationEpoch.get())
+        assertEquals(0, bridge.autoStops.get())
+        assertTrue(bridge.resumeRegistry.blocks.isEmpty())
+        assertFalse(bridge.waitsBeforeReserving)
+        assertTrue(bridge.published.toString(), bridge.noErrorOrRestoreAfterConnected())
+        assertNull(bridge.callbackFailure)
     }
 
     @Test fun newerExplicitCommandDuringReservationPreventsSystemAdmission() = fixture { bridge ->
@@ -848,12 +923,13 @@ class SystemVpnCommandEpochTest {
 
     // A08-vpn-bridge-02: a command that cancels an admitted restoration without
     // publishing must not leave CONNECTING/system_vpn_restoring behind.
+    // The restoration is admitted, then waits: the network goes as its record is reserved.
     @Test fun restoreCancelledWithoutPublicationDoesNotStayConnecting() = fixture { bridge ->
         bridge.blockFirstIdentity = false
-        bridge.openVpn.network = false
+        bridge.resumeRegistry.reserveHook = { bridge.openVpn.network = false }
         bridge.onSystemVpnStart()
         val system = bridge.systemJob()
-        requireSignal(bridge.openVpn.probed)
+        bridge.awaitNetworkWaitShown(reserved = true)
         assertEquals("system_vpn_restoring", bridge.lastCode)
         bridge.receivePrepare()
         runBlocking { withTimeout(5_000) { system?.join() } }
@@ -862,5 +938,25 @@ class SystemVpnCommandEpochTest {
         assertNotEquals(bridge.published.toString(), VpnStatus.CONNECTING, bridge.status)
         assertNull(bridge.lastCode)
         assertEquals(0, bridge.connections.get())
+    }
+
+    // The same command while Android's own start still waits for a network before reserving
+    // (audit 9/12, A3): its CONNECTING/system_vpn_restoring is not left behind either.
+    @Test fun systemStartCancelledBeforeReservingWithoutPublicationDoesNotStayConnecting() = fixture { bridge ->
+        bridge.blockFirstIdentity = false
+        bridge.openVpn.network = false
+        bridge.onSystemVpnStart()
+        val system = bridge.systemJob()
+        bridge.awaitNetworkWaitShown(reserved = false)
+        assertEquals("system_vpn_restoring", bridge.lastCode)
+        bridge.receivePrepare()
+        runBlocking { withTimeout(5_000) { system?.join() } }
+        bridge.openVpn.network = true
+        Thread.sleep(300)
+        assertNotEquals(bridge.published.toString(), VpnStatus.CONNECTING, bridge.status)
+        assertNull(bridge.lastCode)
+        assertEquals(0, bridge.connections.get())
+        assertEquals(0, bridge.resumeRegistry.reservations.get())
+        assertFalse(bridge.waitsBeforeReserving)
     }
 }

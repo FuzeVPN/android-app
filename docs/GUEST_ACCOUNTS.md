@@ -272,8 +272,10 @@ empêchent une réponse ancienne ou un HTTP 401 tardif de modifier une autre
 autorisation. Les opérations de connexion, migration et révocation conservent
 leurs protections existantes. Quand un 401 renouvelle le jeton invité, une
 connexion ou une révocation d’appareil est relancée une fois avec le nouveau
-jeton, et le suivi d’une migration repart du renouvellement ; un second 401
-garde la session avec l’avis « service temporairement indisponible ».
+jeton, et le suivi d’une migration repart du renouvellement, sauf si un tunnel
+tourne encore (lancé par la tuile, par exemple) : seule la reprise demandée
+l’arrête ; un second 401 garde la session avec l’avis « service
+temporairement indisponible ».
 Une restauration en attente apparue derrière une page poussée (connexion par
 email ouverte pendant une reprise invitée automatique, par exemple) ferme
 cette page pour montrer la restauration et son bouton « Réessayer ».

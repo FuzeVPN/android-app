@@ -64,7 +64,11 @@ internal class PhysicalNetworkSignal<N : Any> {
  * checked at each [signal] report. Each check is fenced by the caller's request token, so a
  * logout or a newer explicit connection cannot continue a stale system callback. The wait has
  * no deadline: it lasts as long as the request stays current. A process restart once gave up
- * after 30 s and nothing tried again when the network came back (D1, campaign 26/11).
+ * after 30 s and nothing tried again when the network came back (D1, campaign 26/11). A restore
+ * that has reserved nothing yet waits here with its record READY (a process restart, Android's own
+ * start of its permanent VPN): a death or a shutdown meanwhile is restored by the next start. Only
+ * the wait of a restore that has reserved (a network lost since, or between two attempts) leaves
+ * RESERVED behind.
  * True when it had to wait. [onWaiting] runs once, as that wait begins: right after the first check
  * that found no network, before anything waits (the caller shows the wait from there).
  */

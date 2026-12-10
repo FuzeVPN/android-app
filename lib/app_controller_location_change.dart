@@ -89,6 +89,16 @@ extension VpnLocationChange on VpnAppController {
     final protocol = isTunnelActive
         ? tunnelState.protocol ?? selectedProtocol
         : selectedProtocol;
+    // What the screen shows when the user asks, read before any wait (the
+    // guest renewal, the stop of the current tunnel, the selection): the
+    // Stealth choice while the mode can be offered, or the Stealth tunnel
+    // this change replaces, which the screen names whatever the mode offers.
+    final bool stealthShown =
+        _stealthShownFor(protocol) ||
+        (isTunnelActive &&
+            tunnelState.protocol == VpnProtocol.wireGuard &&
+            tunnelState.transport == VpnTransport.stealth &&
+            protocolPreference == ProtocolPreference.stealth);
     if (target == null || !target.supports(protocol)) {
       notice = _controllerNotice('protocol_unavailable_at_location');
       notifyListeners();
@@ -166,8 +176,13 @@ extension VpnLocationChange on VpnAppController {
       // Existing connect owns device creation/migration from this point onward;
       // its identity and network-attempt guards validate those expected changes.
       change.connecting = true;
-      if (await _connect(locationChange: change, engineOverride: protocol)) {
+      if (await _connect(
+        stealthShownAtTap: stealthShown,
+        locationChange: change,
+        engineOverride: protocol,
+      )) {
         await _connect(
+          stealthShownAtTap: stealthShown,
           locationChange: change,
           engineOverride: protocol,
           afterGuestRenewal: true,

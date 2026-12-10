@@ -105,6 +105,26 @@ class VpnStateTest {
         assertFalse(wireGuard.copy(messageCode = "wireguard_recovering").isWaitingForNetwork)
     }
 
+    // A stealth recovery without usable entries keeps its tunnel: its state is a recovery like the two
+    // others (the bridge's observer, the tile and the user stop follow it), never a wait for a network,
+    // and only of a WireGuard tunnel that is connecting.
+    @Test fun aStalledStealthRecoveryIsARecoveryOfTheTunnelThatStays() {
+        val stalled = VpnState(status = VpnStatus.CONNECTING, protocol = VpnProtocol.WIREGUARD,
+            messageCode = "stealth_recovery_stalled", stealth = true)
+        assertTrue(stalled.isWireGuardRecovery)
+        assertFalse(stalled.isWaitingForNetwork)
+        assertFalse(stalled.isOpenVpnRecovery || stalled.isSystemRestore)
+        assertEquals("stealth", stalled.toChannelMap()["transport"])
+        assertEquals("connecting", stalled.toChannelMap()["status"])
+        assertEquals("stealth_recovery_stalled", stalled.toChannelMap()["message_code"])
+        assertTrue(stalled.copy(messageCode = "wireguard_recovering").isWireGuardRecovery)
+        assertTrue(stalled.copy(messageCode = "wireguard_waiting_network").isWireGuardRecovery)
+        assertFalse(stalled.copy(status = VpnStatus.ERROR).isWireGuardRecovery)
+        assertFalse(stalled.copy(status = VpnStatus.CONNECTED).isWireGuardRecovery)
+        assertFalse(stalled.copy(protocol = VpnProtocol.OPENVPN).isWireGuardRecovery)
+        assertFalse(stalled.copy(messageCode = "stealth_entries_unavailable").isWireGuardRecovery)
+    }
+
     @Test fun firstFailedStatisticsReadDoesNotPublishInventedZeroCounters() {
         val state = VpnState(status = VpnStatus.CONNECTED).withTunnelStatistics(null)
         assertNull(state.receivedBytes)

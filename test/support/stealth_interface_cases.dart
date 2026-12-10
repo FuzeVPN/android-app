@@ -421,6 +421,114 @@ void stealthInterfaceTests() {
       expect(find.text('Mettre à jour'), findsOneWidget);
     });
 
+    // A connection asked while Stealth is shown and refused for want of
+    // entries, with what the entries request answered.
+    Future<VpnAppController> refusedStealthConnection(
+      WidgetTester tester,
+      ApiFailure answer,
+    ) async {
+      final h = await tester.runAsync(
+        () => _stealthHarness(preference: 'stealth'),
+      );
+      addTearDown(() => tester.runAsync(h!.close));
+      final controller = h!.controller;
+      h.api.entriesAnswers.add(answer);
+      expect(
+        controller.effectiveProtocolPreference,
+        ProtocolPreference.stealth,
+      );
+      await tester.runAsync(controller.connect);
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.tunnel.transportConnections, isEmpty);
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: FuzeVpnTheme.light(),
+          locale: const Locale('fr'),
+          localizationsDelegates: AppLocalizationDelegates.all,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ListenableBuilder(
+              listenable: controller,
+              builder: (context, _) => ConnectionPage(
+                controller: controller,
+                onBrowseLocations: () {},
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return controller;
+    }
+
+    testWidgets('Stealth refused for want of entries while the mode stays '
+        'offered: the error, Stealth still shown, the remedy at hand', (
+      tester,
+    ) async {
+      final controller = await refusedStealthConnection(
+        tester,
+        const ApiException(statusCode: 500, errorCode: 'server_error'),
+      );
+      expect(controller.tunnelState.phase, VpnRuntimePhase.error);
+      expect(find.text('Connexion indisponible'), findsOneWidget);
+      expect(
+        find.text(
+          'Le VPN n’est pas connecté : votre trafic n’est pas protégé.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Stealth n’est pas prêt'), findsOneWidget);
+      expect(
+        find.text(
+          'Cet appareil n’a pas d’accès Stealth valable. Connectez-vous une '
+          'fois quand FuzeVPN est joignable, ou choisissez Automatique.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Protocole · Stealth'), findsWidgets);
+      expect(find.text('Protocole · Automatique'), findsNothing);
+      // Trying again is the main button; the update is not the remedy.
+      final Finder connect = find.widgetWithText(FilledButton, 'Se connecter');
+      expect(tester.widget<FilledButton>(connect).onPressed, isNotNull);
+      expect(
+        find.byKey(const ValueKey('connection-error-update-app')),
+        findsNothing,
+      );
+      // Automatic can be chosen: the direct connection is the user's choice.
+      expect(controller.canSelectProtocol, isTrue);
+    });
+
+    testWidgets('Stealth refused because the service withdrew it: the error, '
+        'Automatic shown, and the notice says the next connection is '
+        'Automatic', (tester) async {
+      final controller = await refusedStealthConnection(
+        tester,
+        const ApiException(statusCode: 409, errorCode: 'stealth_unavailable'),
+      );
+      expect(controller.tunnelState.phase, VpnRuntimePhase.error);
+      expect(find.text('Connexion indisponible'), findsOneWidget);
+      expect(find.text('Stealth indisponible'), findsOneWidget);
+      expect(
+        find.text(
+          'Stealth ne peut pas être utilisé pour le moment. FuzeVPN se '
+          'connecte en Automatique.',
+        ),
+        findsOneWidget,
+      );
+      expect(find.text('Stealth n’est pas prêt'), findsNothing);
+      expect(find.text('Protocole · Automatique'), findsWidgets);
+      expect(find.text('Protocole · Stealth'), findsNothing);
+      final Finder connect = find.widgetWithText(FilledButton, 'Se connecter');
+      expect(tester.widget<FilledButton>(connect).onPressed, isNotNull);
+      expect(
+        find.byKey(const ValueKey('connection-error-update-app')),
+        findsNothing,
+      );
+    });
+
     for (final textScale in <double>[1, 2]) {
       testWidgets('Arabic, right to left, text x$textScale: the options fit '
           'a narrow screen', (tester) async {

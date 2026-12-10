@@ -343,6 +343,8 @@ const _nativeTimingSpans = <String>{
 const _nativeProgressStates = <String>{
   'notifications_denied',
   'openvpn_reconnecting',
+  // A stealth recovery without usable entries, whose tunnel stays.
+  'stealth_recovery_stalled',
   'system_vpn_restoring',
   'waiting_network',
   'wireguard_recovering',

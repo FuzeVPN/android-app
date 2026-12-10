@@ -211,4 +211,74 @@ void main() {
 
     expect(state.isReconnecting, isTrue);
   });
+
+  // Audit du 9/12/2026, B11 : une reprise système sans tunnel qui attend un
+  // réseau (resume_state waiting_network) attend comme une reprise
+  // WireGuard, ainsi que le disent déjà la notification et la tuile
+  // (VpnState.isWaitingForNetwork).
+  test('lit l’attente de réseau d’une reprise système', () {
+    VpnRuntimeState state(
+      String code, {
+      String status = 'connecting',
+      String protocol = 'openvpn',
+      String? resume = 'waiting_network',
+    }) => VpnRuntimeState.fromWire(<Object?, Object?>{
+      'status': status,
+      'protocol': protocol,
+      'message_code': code,
+      if (resume != null)
+        'system_protection': <Object?, Object?>{'resume_state': resume},
+    });
+
+    final VpnRuntimeState waiting = state('system_vpn_restoring');
+    expect(waiting.isSystemRestore, isTrue);
+    expect(waiting.isWaitingForNetwork, isTrue);
+    expect(waiting.isReconnecting, isTrue);
+    expect(waiting.isWireGuardRecovery, isFalse);
+    expect(
+      state('system_vpn_restoring', protocol: 'wireguard').isWaitingForNetwork,
+      isTrue,
+    );
+    for (final String? resume in <String?>[
+      null,
+      'ready',
+      'restoring',
+      'blocked',
+      'inconnu',
+    ]) {
+      final VpnRuntimeState restoring = state(
+        'system_vpn_restoring',
+        resume: resume,
+      );
+      expect(restoring.isSystemRestore, isTrue, reason: resume);
+      expect(restoring.isWaitingForNetwork, isFalse, reason: resume);
+    }
+    // Seule une reprise en cours attend : ni une autre phase, ni un autre
+    // code avec le même relevé.
+    for (final String status in <String>['error', 'idle', 'connected']) {
+      final VpnRuntimeState other = state(
+        'system_vpn_restoring',
+        status: status,
+      );
+      expect(other.isSystemRestore, isFalse, reason: status);
+      expect(other.isWaitingForNetwork, isFalse, reason: status);
+    }
+    expect(state('openvpn_reconnecting').isWaitingForNetwork, isFalse);
+    // La reprise WireGuard garde sa propre règle.
+    expect(
+      state(
+        'wireguard_waiting_network',
+        protocol: 'wireguard',
+        resume: null,
+      ).isWaitingForNetwork,
+      isTrue,
+    );
+    expect(
+      state(
+        VpnRuntimeState.stealthRecoveryStalledCode,
+        protocol: 'wireguard',
+      ).isWaitingForNetwork,
+      isFalse,
+    );
+  });
 }

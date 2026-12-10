@@ -8,9 +8,11 @@ part of 'app_controller.dart';
 /// encrypted: only metadata comes back. What is known belongs to one account
 /// session (its lineage); the engine linked in the build is read once.
 ///
-/// A failure of these routes is never shown by itself, an engine too old for
-/// the entries aside. Automatic without the mode on offer, and WireGuard,
-/// connect exactly as before.
+/// A failure of these routes is never shown by itself, with two exceptions:
+/// an engine too old for the entries, and a connection started while Stealth
+/// was the protocol shown, which fails (stealth_entries_unavailable) rather
+/// than go on without the entries it needs. Automatic without the mode on
+/// offer, and WireGuard, connect exactly as before.
 extension VpnStealth on VpnAppController {
   StealthApiRepository? get _stealthApi =>
       _api is StealthApiRepository ? _api as StealthApiRepository : null;
@@ -76,6 +78,14 @@ extension VpnStealth on VpnAppController {
       protocolPreference == ProtocolPreference.stealth && !stealthProposable
       ? ProtocolPreference.automatic
       : protocolPreference;
+
+  /// Stealth is the protocol the screen shows selected for a connection
+  /// with [engine]: the saved choice, while the mode can be offered. Read
+  /// when the user asks for the connection, before anything is awaited.
+  bool _stealthShownFor(VpnProtocol engine) =>
+      engine == VpnProtocol.wireGuard &&
+      protocolPreference == ProtocolPreference.stealth &&
+      stealthProposable;
 
   /// The mode needs a newer engine, so a newer app: the API's minimum is
   /// above it, or it refused this device's request with this engine.
@@ -252,7 +262,9 @@ extension VpnStealth on VpnAppController {
   }
 
   /// POST /v1/devices/{id}/stealth, then the raw body to native code. Each
-  /// refusal follows the contract; none is shown, an engine too old aside.
+  /// refusal follows the contract; none is shown here, an engine too old
+  /// aside: the connection that needed the entries says what it does
+  /// without them ([_stealthTransport]).
   Future<void> _requestStealthEntries(
     _StealthState state,
     _StealthTarget target,
@@ -371,7 +383,15 @@ extension VpnStealth on VpnAppController {
   /// make sure entries are imported first;
   /// the connection goes through Stealth (or tries it after WireGuard, for
   /// Automatic) only with entries that serve this device and location.
-  /// Stealth without them connects as Automatic, with one notice.
+  /// Stealth without them never becomes a direct connection while the
+  /// screen shows Stealth: the mode could be offered when the user asked
+  /// for the connection or when it began, or the connection replaces a
+  /// Stealth tunnel (a location change, « Reconnect »), which the screen
+  /// names whatever the mode offers ([stealthShown]); or the mode can be
+  /// offered now. The attempt then fails with stealth_entries_unavailable.
+  /// Only Stealth saved while the mode was never on offer during the
+  /// attempt (the screen shows Automatic) connects directly, with one
+  /// notice.
   /// Automatic never waits longer than that bound for background work
   /// (entries renewed meanwhile): it then decides from what is known,
   /// without asking anything; Stealth waits for those entries.
@@ -379,6 +399,7 @@ extension VpnStealth on VpnAppController {
     required String accountId,
     required DeviceConfiguration configuration,
     required Location location,
+    required bool stealthShown,
     required void Function() check,
   }) async {
     final ProtocolPreference preference = protocolPreference;
@@ -393,6 +414,7 @@ extension VpnStealth on VpnAppController {
     final _StealthState? state = _stealthStateForSession();
     if (engine == null || state == null) {
       if (preference == ProtocolPreference.stealth) {
+        if (stealthShown) _refuseStealth();
         _noticeStealthPreference(state);
       }
       return null;
@@ -447,6 +469,7 @@ extension VpnStealth on VpnAppController {
         }
         if (!stealthProposable || !_stealthCacheServes(state, target)) {
           if (preference == ProtocolPreference.stealth) {
+            if (stealthShown || stealthProposable) _refuseStealth();
             _noticeStealthPreference(state);
           }
           return null;
@@ -458,47 +481,24 @@ extension VpnStealth on VpnAppController {
     });
   }
 
-  /// [transport] asked of native code. Stealth whose entries native code no
-  /// longer holds is never refused for that: the direct connection of
-  /// Automatic is made instead, with the notice.
-  Future<void> _connectWireGuardTransport({
-    required String accountId,
-    required DeviceConfiguration configuration,
-    required Location location,
-    required WireGuardTransport transport,
-    required void Function() check,
-  }) async {
-    try {
-      await _stealthGateway!.connectWireGuardTransport(
-        accountId: accountId,
-        configuration: configuration,
-        location: location,
-        transport: transport,
-      );
-    } on NativeVpnException catch (error) {
-      if (error.code != 'stealth_entries_unavailable' ||
-          transport != WireGuardTransport.stealth) {
-        rethrow;
-      }
-      check();
-      _stealthRefusedByNative(configuration.deviceId);
-      await _tunnel.connectWireGuard(
-        accountId: accountId,
-        configuration: configuration,
-        location: location,
-      );
-    }
-  }
+  /// Stealth is the protocol shown and nothing serves it: the attempt ends
+  /// as native code ends a Stealth start without entries (the tile, the
+  /// permanent VPN), before anything is asked of it, never as a direct
+  /// connection.
+  Never _refuseStealth() =>
+      throw const NativeVpnException('stealth_entries_unavailable');
 
   /// The API cannot be reached while a network is present (online, or
   /// without Android's validation, which censored networks often block):
   /// Automatic and Stealth start this device's last validated WireGuard
   /// profile for [location], without the API, when the mode is offered.
   /// False when this does not apply or native code holds no such profile
-  /// (cached_profile_unavailable): [failure] is then shown. Stealth whose
-  /// entries native code refuses for this profile starts it as Automatic,
-  /// with the notice. Once started, the entries are renewed through the
-  /// tunnel like after a connection with the API.
+  /// (cached_profile_unavailable): [failure] is then shown. Stealth asks
+  /// for Stealth whatever location its entries serve: native code decides,
+  /// and its refusal (stealth_entries_unavailable) ends the attempt; the
+  /// profile is never started as Automatic instead. Once started, the
+  /// entries are renewed through the tunnel like after a connection with
+  /// the API.
   Future<bool> _connectCachedWireGuard({
     required ApiFailure failure,
     required NetworkReachability? reachability,
@@ -521,13 +521,10 @@ extension VpnStealth on VpnAppController {
     }
     final bool proposable = await _stealthCacheProposable();
     check();
-    final _StealthState? state = _stealth;
-    if (!proposable || state == null) return false;
-    final _StealthCache? cache = state.cache;
+    if (!proposable || _stealth == null) return false;
+    // The mode is offered here, so the screen shows the saved choice.
     final WireGuardTransport transport =
-        effectiveProtocolPreference == ProtocolPreference.stealth &&
-            _stealthCacheValid(state, device) &&
-            cache!.locationId == location.id
+        preference == ProtocolPreference.stealth
         ? WireGuardTransport.stealth
         : WireGuardTransport.auto;
     return ConnectionTiming.measure('wireguard.cached_connect', () async {
@@ -539,27 +536,13 @@ extension VpnStealth on VpnAppController {
       );
       check();
       if (!granted) throw _ControllerFailure(await _vpnPermissionRefusal());
-      Future<void> start(WireGuardTransport transport) =>
-          gateway.connectCachedWireGuard(
-            accountId: accountId,
-            deviceId: device,
-            locationId: location.id,
-            transport: transport,
-          );
       try {
-        try {
-          await start(transport);
-        } on NativeVpnException catch (error) {
-          // The entries do not serve the cached profile (another
-          // destination, for instance): Automatic, as with the API.
-          if (error.code != 'stealth_entries_unavailable' ||
-              transport != WireGuardTransport.stealth) {
-            rethrow;
-          }
-          check();
-          _stealthRefusedByNative(device);
-          await start(WireGuardTransport.auto);
-        }
+        await gateway.connectCachedWireGuard(
+          accountId: accountId,
+          deviceId: device,
+          locationId: location.id,
+          transport: transport,
+        );
       } on NativeVpnException catch (error) {
         if (error.code != 'cached_profile_unavailable') rethrow;
         check();
@@ -752,26 +735,11 @@ extension VpnStealth on VpnAppController {
     );
   }
 
-  /// Native code refused Stealth for [device] (stealth_entries_unavailable)
-  /// and the connection goes on as Automatic: the entries it no longer
-  /// accepts are forgotten here, and the refusal it published as an error
-  /// state before answering gives way to the preference notice.
-  void _stealthRefusedByNative(String device) {
-    final _StealthState? state = _stealth;
-    if (state?.cache?.deviceId == device) state!.cache = null;
-    final AppNotice? shown = notice;
-    if (shown != null &&
-        shown.titleKey == 'notice.native.title' &&
-        shown.arguments['code'] == 'stealth_entries_unavailable') {
-      notice = null;
-    }
-    _noticeStealthPreference(state);
-  }
-
-  /// Stealth was chosen but cannot serve this connection: said once per
-  /// session, as an engine too old when that is the reason. The notice slot
-  /// keeps a notice already shown; this one counts as said once shown, or
-  /// when the same notice already holds the slot.
+  /// Stealth is saved but the mode was not on offer during this attempt
+  /// (the screen shows Automatic), and the connection goes on directly:
+  /// said once per session, as an engine too old when that is the reason.
+  /// The notice slot keeps a notice already shown; this one counts as said
+  /// once shown, or when the same notice already holds the slot.
   void _noticeStealthPreference(_StealthState? state) {
     if (state == null || state.preferenceNoticeShown) return;
     final String code = stealthUpdateRequired
