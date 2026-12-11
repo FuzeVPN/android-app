@@ -3230,6 +3230,161 @@ void main() {
       },
     );
 
+    // VM campaign of 11/12/2026: with the app closed, the tile replayed the
+    // old OpenVPN profile during the change and the server refused it.
+    // Native code released its engine and keeps its VPN host without a
+    // tunnel (Android 10+). Nothing runs: on opening, the change goes on by
+    // itself instead of « Changement d’emplacement… » spinning, disabled.
+    testWidgets(
+      'poursuit le changement à l ouverture après un échec de la tuile qui '
+      'garde le service VPN sans tunnel',
+      (WidgetTester tester) async {
+        final _UiHarness harness = _UiHarness(
+          migrationMaxPollAttempts: 1,
+          withTunnel: _UiProtectedTunnel()..completeConnections = true,
+        );
+        addTearDown(harness.close);
+        harness.store.session = _session;
+        harness.store._deviceIds['user-test'] = 'device-test';
+        harness.store.migrations['user-test/device-test'] =
+            const DeviceLocationMigration(
+              migrationId: 'migration-test',
+              deviceId: 'device-test',
+              sourceLocationId: 'frankfurt-01',
+              targetLocationId: 'frankfurt-02',
+              status: LocationMigrationStatus.draining,
+            );
+        harness.api.migrationResult = const DeviceLocationMigration(
+          migrationId: 'migration-test',
+          deviceId: 'device-test',
+          sourceLocationId: 'frankfurt-01',
+          targetLocationId: 'frankfurt-02',
+          status: LocationMigrationStatus.ready,
+        );
+        harness.api.enrolledLocation = _frankfurt02;
+        harness.tunnel.initialState = VpnRuntimeState.fromWire(
+          const <Object?, Object?>{
+            'status': 'error',
+            'protocol': 'openvpn',
+            'message_code': 'openvpn_auth_failed',
+            'host_without_tunnel': true,
+          },
+        );
+
+        await harness.controller.initialize();
+        await tester.pump();
+        await harness.controller.setLocale(const Locale('fr'));
+        await tester.pumpWidget(
+          FuzeVpnApp(controller: harness.controller, autoInitialize: false),
+        );
+        await tester.pump();
+
+        // Nothing waits any more: no disabled main button, no change card
+        // with its « Reprendre le changement », and « Se connecter » answers.
+        expect(find.text('Changement d’emplacement…'), findsNothing);
+        expect(find.text('Reprendre le changement'), findsNothing);
+        expect(harness.controller.showsLocationChangeProgress, isFalse);
+        final Finder connect = find.widgetWithText(
+          FilledButton,
+          'Se connecter',
+        );
+        await tester.ensureVisible(connect);
+        await tester.pump();
+        expect(connect.hitTestable(), findsOneWidget);
+        expect(tester.widget<FilledButton>(connect).onPressed, isNotNull);
+        expect(harness.controller.canSelectProtocol, isTrue);
+        // Its stop (A09-01) cut nothing; the server answered ready.
+        expect(harness.tunnel.disconnectCalls, 1);
+        expect(harness.tunnel.lifecycle, <String>['disconnect']);
+        expect(harness.controller.locationMigration, isNull);
+        expect(harness.store.migrations, isEmpty);
+        expect(harness.controller.currentDevice?.location?.id, 'frankfurt-02');
+        expect(harness.controller.tunnelState.phase, VpnRuntimePhase.idle);
+        expect(harness.controller.isConnecting, isFalse);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
+    // The tile's tunnel ran at opening and held the change (B1). Once the
+    // user's « Se déconnecter » stopped it, the change goes on by itself:
+    // the main button no longer stays on « Changement d’emplacement… »,
+    // disabled, and nothing connects.
+    testWidgets(
+      'poursuit le changement retenu par le tunnel de la tuile une fois ce '
+      'tunnel arrêté par « Se déconnecter »',
+      (WidgetTester tester) async {
+        final _UiHarness harness = _UiHarness(
+          migrationMaxPollAttempts: 1,
+          withTunnel: _UiTunnel()..completeConnections = true,
+        );
+        addTearDown(harness.close);
+        harness.store.session = _session;
+        harness.store._deviceIds['user-test'] = 'device-test';
+        harness.store.migrations['user-test/device-test'] =
+            const DeviceLocationMigration(
+              migrationId: 'migration-test',
+              deviceId: 'device-test',
+              sourceLocationId: 'frankfurt-01',
+              targetLocationId: 'frankfurt-02',
+              status: LocationMigrationStatus.draining,
+            );
+        harness.api.migrationResult = const DeviceLocationMigration(
+          migrationId: 'migration-test',
+          deviceId: 'device-test',
+          sourceLocationId: 'frankfurt-01',
+          targetLocationId: 'frankfurt-02',
+          status: LocationMigrationStatus.ready,
+        );
+        harness.api.enrolledLocation = _frankfurt;
+        harness.tunnel.initialState = const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.openVpn,
+          locationId: 'frankfurt-01',
+          locationName: 'Frankfurt 01',
+        );
+
+        await harness.controller.initialize();
+        await tester.pump();
+        await harness.controller.setLocale(const Locale('fr'));
+        await tester.pumpWidget(
+          FuzeVpnApp(controller: harness.controller, autoInitialize: false),
+        );
+        await tester.pump();
+        expect(harness.tunnel.disconnectCalls, 0);
+        expect(harness.controller.isLocationMigrationPending, isTrue);
+
+        harness.api.enrolledLocation = _frankfurt02;
+        final Finder stop = find.widgetWithText(FilledButton, 'Se déconnecter');
+        await tester.ensureVisible(stop);
+        await tester.pump();
+        await tester.tap(stop);
+        for (int i = 0; i < 5; i++) {
+          await tester.pump();
+        }
+
+        expect(find.text('Changement d’emplacement…'), findsNothing);
+        expect(find.text('Reprendre le changement'), findsNothing);
+        expect(harness.controller.showsLocationChangeProgress, isFalse);
+        final Finder connect = find.widgetWithText(
+          FilledButton,
+          'Se connecter',
+        );
+        await tester.ensureVisible(connect);
+        await tester.pump();
+        expect(connect.hitTestable(), findsOneWidget);
+        expect(tester.widget<FilledButton>(connect).onPressed, isNotNull);
+        // The user's stop only; the change it let go on connected nothing.
+        expect(harness.tunnel.disconnectCalls, 1);
+        expect(harness.tunnel.lifecycle, <String>['disconnect']);
+        expect(harness.controller.locationMigration, isNull);
+        expect(harness.store.migrations, isEmpty);
+        expect(harness.controller.currentDevice?.location?.id, 'frankfurt-02');
+        expect(harness.controller.tunnelState.phase, VpnRuntimePhase.idle);
+        expect(harness.controller.isConnecting, isFalse);
+        expect(tester.takeException(), isNull);
+      },
+    );
+
     testWidgets('garde l’action VPN visible à 360 × 640', (
       WidgetTester tester,
     ) async {

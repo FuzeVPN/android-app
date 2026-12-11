@@ -57,6 +57,7 @@ extension VpnLocationChange on VpnAppController {
     final change = _locationChangeOperation;
     final migration = _migrationContext;
     final saved = migration?.value;
+    final held = _heldMigrationFollow;
     change?.invalidate();
     // The abandoned continuation keeps its own object and stops at its next
     // check; controls are released now, not when its request returns.
@@ -73,7 +74,15 @@ extension VpnLocationChange on VpnAppController {
     // this continuation. Rebind only its record; the old asynchronous owner
     // stays invalid and cannot restart a tunnel.
     if (saved != null && migration != null && migration.isAccountCurrent) {
-      _migrationScope().value = saved;
+      final rebound = _migrationScope()..value = saved;
+      // A follow a running tunnel held stays held: this stop or cancellation
+      // is what may let it start ([_followMigrationHeldByTunnel]).
+      if (held != null && identical(held.context, migration)) {
+        _heldMigrationFollow = (
+          context: rebound,
+          migrationId: held.migrationId,
+        );
+      }
     }
   }
 

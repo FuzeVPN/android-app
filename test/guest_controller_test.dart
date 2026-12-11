@@ -44,6 +44,14 @@ const _location = Location(
   displayName: 'Frankfurt 1',
   supportedProtocols: <VpnProtocol>{VpnProtocol.wireGuard},
 );
+// The destination of a location migration.
+const _target = Location(
+  id: 'frankfurt-02',
+  city: 'Frankfurt',
+  countryCode: 'DE',
+  displayName: 'Frankfurt 2',
+  supportedProtocols: <VpnProtocol>{VpnProtocol.openVpn},
+);
 const _wireGuardPublicKey = 'AQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQEBAQE=';
 const _device = VpnDevice(
   deviceId: 'device-fixture',
@@ -1432,6 +1440,181 @@ void main() {
   );
 
   test(
+    'a renewed guest token follows a pending location migration once an '
+    'OpenVPN error left no tunnel beside the VPN host native code keeps',
+    () async {
+      // The restoration followed the migration, no tunnel running, but could
+      // not write its record: still pending, no follow held. The quick tile's
+      // OpenVPN attempt then failed, as in the VM campaign of 11/12/2026: no
+      // tunnel left, while native code keeps its VPN host without one
+      // (Android 10+). Nothing runs: the renewal follows the migration, whose
+      // stop first (A09-01) cuts nothing.
+      const pending = DeviceLocationMigration(
+        migrationId: 'migration-fixture',
+        deviceId: 'device-fixture',
+        sourceLocationId: 'frankfurt-01',
+        targetLocationId: 'frankfurt-02',
+        status: LocationMigrationStatus.draining,
+      );
+      final h = await _signedInGuest(
+        migration: pending,
+        tunnelState: const VpnRuntimeState(phase: VpnRuntimePhase.idle),
+        migrationWriteFailure: const NativeVpnException(
+          'secure_storage_write_failed',
+        ),
+      );
+      addTearDown(h.close);
+      await pumpEventQueue();
+      expect(h.store.migrationWrites, 1);
+      expect(h.api.migrationPolls, 0);
+      expect(h.controller.locationMigration, same(pending));
+      h.tunnel.emit(
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.error,
+          protocol: VpnProtocol.openVpn,
+          messageCode: 'openvpn_auth_failed',
+          noTunnelLeft: true,
+          hostWithoutTunnel: true,
+        ),
+      );
+      await pumpEventQueue();
+      expect(h.tunnel.disconnectCalls, 0);
+      expect(h.api.migrationPolls, 0);
+      expect(h.controller.locationMigration, same(pending));
+      h.api.migrationPoll = _readyMigration;
+      h.api.onDevices = (_) async => _devicesAtTarget;
+      _renewRefusedGuestToken(h);
+      await h.controller.refreshGuestAccount();
+      await pumpEventQueue();
+      expect(h.controller.token, 'renewed-token');
+      expect(h.store.replacements, <String>['renewed-token']);
+      expect(h.tunnel.disconnectCalls, 1);
+      expect(h.api.migrationPolls, 1);
+      expect(h.controller.locationMigration, isNull);
+      expect(h.store.migration, isNull);
+      expect(h.controller.currentDevice?.location?.id, _target.id);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      expect(h.controller.isConnecting, isFalse);
+      expect(h.tunnel.connectedDeviceIds, isEmpty);
+      expect(h.store.clearCalls, 0);
+    },
+  );
+
+  test(
+    'a renewed guest token holds the follow of a pending location migration '
+    'while a tunnel runs, and follows it once that tunnel failed',
+    () async {
+      // The tile's OpenVPN tunnel ran through the restoration and the renewal:
+      // both kept it and held the follow. It then failed, as in the VM
+      // campaign of 11/12/2026: no tunnel left, while native code keeps its
+      // VPN host without one (Android 10+). The follow the renewal held
+      // starts by itself, once; its stop first (A09-01) cuts nothing.
+      const pending = DeviceLocationMigration(
+        migrationId: 'migration-fixture',
+        deviceId: 'device-fixture',
+        sourceLocationId: 'frankfurt-01',
+        targetLocationId: 'frankfurt-02',
+        status: LocationMigrationStatus.draining,
+      );
+      final h = await _signedInGuest(
+        migration: pending,
+        tunnelState: const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.openVpn,
+        ),
+      );
+      addTearDown(h.close);
+      _renewRefusedGuestToken(h);
+      await h.controller.refreshGuestAccount();
+      await pumpEventQueue();
+      expect(h.controller.token, 'renewed-token');
+      expect(h.store.replacements, <String>['renewed-token']);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.connected);
+      expect(h.tunnel.disconnectCalls, 0);
+      expect(h.api.migrationPolls, 0);
+      expect(h.controller.locationMigration, same(pending));
+
+      h.api.migrationPoll = _readyMigration;
+      h.api.onDevices = (_) async => _devicesAtTarget;
+      h.tunnel.emit(
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.error,
+          protocol: VpnProtocol.openVpn,
+          messageCode: 'openvpn_auth_failed',
+          noTunnelLeft: true,
+          hostWithoutTunnel: true,
+        ),
+      );
+      await pumpEventQueue();
+      expect(h.tunnel.disconnectCalls, 1);
+      expect(h.api.migrationPolls, 1);
+      expect(h.controller.locationMigration, isNull);
+      expect(h.store.migration, isNull);
+      expect(h.controller.currentDevice?.location?.id, _target.id);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      expect(h.controller.isConnecting, isFalse);
+      expect(h.tunnel.connectedDeviceIds, isEmpty);
+      expect(h.store.clearCalls, 0);
+
+      // A completed migration is not followed again.
+      h.tunnel.emit(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
+      await pumpEventQueue();
+      expect(h.tunnel.disconnectCalls, 1);
+      expect(h.api.migrationPolls, 1);
+    },
+  );
+
+  test(
+    'a claimed guest account keeps the follow a running tunnel held, and '
+    'follows the migration once that tunnel stopped',
+    () async {
+      // The claim keeps the session, the account and its device: the follow
+      // the restoration held is still this account's, and starts by itself
+      // once the tile's tunnel stopped.
+      const pending = DeviceLocationMigration(
+        migrationId: 'migration-fixture',
+        deviceId: 'device-fixture',
+        sourceLocationId: 'frankfurt-01',
+        targetLocationId: 'frankfurt-02',
+        status: LocationMigrationStatus.draining,
+      );
+      final h = await _signedInGuest(migration: pending);
+      addTearDown(h.close);
+      h.api.onClaim = (_, _, _) async {
+        h.api.profiles['guest-token'] = _claimed();
+        return const GuestClaimResult(
+          emailVerified: false,
+          verificationEmailSent: true,
+        );
+      };
+      expect(
+        await h.controller.claimGuestAccount(
+          email: 'new@example.test',
+          password: 'fixture-password',
+        ),
+        isTrue,
+      );
+      expect(h.controller.profile?.isGuest, isFalse);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.connected);
+      expect(h.api.migrationPolls, 0);
+      expect(h.controller.locationMigration, same(pending));
+
+      h.api.migrationPoll = _readyMigration;
+      h.api.onDevices = (_) async => _devicesAtTarget;
+      h.tunnel.emit(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
+      await pumpEventQueue();
+      expect(h.tunnel.disconnectCalls, 0);
+      expect(h.api.migrationPolls, 1);
+      expect(h.controller.locationMigration, isNull);
+      expect(h.store.migration, isNull);
+      expect(h.controller.currentDevice?.location?.id, _target.id);
+      expect(h.controller.isConnecting, isFalse);
+      expect(h.tunnel.connectedDeviceIds, isEmpty);
+      expect(h.store.clearCalls, 0);
+    },
+  );
+
+  test(
     'explicit Continue can reopen the retained guest after voluntary logout',
     () async {
       final h = await _signedInGuest();
@@ -1819,17 +2002,22 @@ void main() {
   );
 }
 
-Future<_Harness> _signedInGuest({DeviceLocationMigration? migration}) async {
+Future<_Harness> _signedInGuest({
+  DeviceLocationMigration? migration,
+  VpnRuntimeState tunnelState = const VpnRuntimeState(
+    phase: VpnRuntimePhase.connected,
+    protocol: VpnProtocol.wireGuard,
+  ),
+  Object? migrationWriteFailure,
+}) async {
   final h = _Harness();
   h.store.storedSession = _session('guest-token');
   h.store.credential = _credential;
   h.store.autoResume = true;
   h.store.deviceIds['guest-fixture'] = 'device-fixture';
   h.store.migration = migration;
-  h.tunnel.state = const VpnRuntimeState(
-    phase: VpnRuntimePhase.connected,
-    protocol: VpnProtocol.wireGuard,
-  );
+  h.store.migrationWriteFailure = migrationWriteFailure;
+  h.tunnel.state = tunnelState;
   h.api.subscription = _active;
   await h.controller.initialize();
   await h.controller.billing.refreshSubscription();
@@ -1837,6 +2025,43 @@ Future<_Harness> _signedInGuest({DeviceLocationMigration? migration}) async {
   h.store.sessionWrites.clear();
   h.events.clear();
   return h;
+}
+
+// The server's answer once the location migration is done.
+const _readyMigration = DeviceLocationMigration(
+  migrationId: 'migration-fixture',
+  deviceId: 'device-fixture',
+  sourceLocationId: 'frankfurt-01',
+  targetLocationId: 'frankfurt-02',
+  status: LocationMigrationStatus.ready,
+);
+
+// The devices once that migration moved this one to its target.
+const _devicesAtTarget = DeviceList(
+  limit: 2,
+  devices: <VpnDevice>[
+    VpnDevice(
+      deviceId: 'device-fixture',
+      name: 'FuzeVPN Android',
+      location: _target,
+      createdAt: null,
+    ),
+  ],
+);
+
+// The server refuses the guest token (401); the renewal that follows gets
+// 'renewed-token'.
+void _renewRefusedGuestToken(_Harness h) {
+  h.api.onMe = (token) async {
+    if (token == 'guest-token') {
+      throw const ApiException(statusCode: 401, errorCode: 'unauthorized');
+    }
+    return _guest();
+  };
+  h.api.onCreate = (_) async => GuestSessionResult(
+    session: _session('renewed-token'),
+    userId: 'guest-fixture',
+  );
 }
 
 void _expectSeparateLoginPreservedGuest(_Harness h) {
@@ -2003,6 +2228,21 @@ class _Api extends Fake
 
   @override
   Future<List<Location>> locations() async => const <Location>[_location];
+
+  /// The server's answer to a location migration's poll, counted in
+  /// [migrationPolls].
+  DeviceLocationMigration? migrationPoll;
+  int migrationPolls = 0;
+  @override
+  Future<DeviceLocationMigration> getLocationMigration({
+    required String token,
+    required String deviceId,
+    required String migrationId,
+  }) async {
+    migrationPolls++;
+    return migrationPoll!;
+  }
+
   @override
   Future<DeviceList> listDevices(String token) async => onDevices != null
       ? await onDevices!(token)
@@ -2157,6 +2397,27 @@ class _Store extends Fake
     required String userId,
     required String deviceId,
   }) async => migration?.deviceId == deviceId ? migration : null;
+  @override
+  Future<void> clearLocationMigration({
+    required String userId,
+    required String deviceId,
+  }) async {
+    if (migration?.deviceId == deviceId) migration = null;
+  }
+
+  /// What writing the location migration record throws, if anything.
+  Object? migrationWriteFailure;
+  int migrationWrites = 0;
+  @override
+  Future<void> writeLocationMigration({
+    required String userId,
+    required DeviceLocationMigration migration,
+  }) async {
+    migrationWrites++;
+    final Object? failure = migrationWriteFailure;
+    if (failure != null) throw failure;
+    this.migration = migration;
+  }
 }
 
 class _Tunnel extends Fake implements VpnTunnelGateway {
@@ -2168,6 +2429,13 @@ class _Tunnel extends Fake implements VpnTunnelGateway {
   final connectedDeviceIds = <String>[];
   int keyCreations = 0;
   Future<VpnRuntimeState> Function()? onGetState;
+
+  /// Publishes [next] as native code does.
+  void emit(VpnRuntimeState next) {
+    state = next;
+    _states.add(next);
+  }
+
   @override
   Stream<VpnRuntimeState> get states => _states.stream;
   @override

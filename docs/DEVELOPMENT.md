@@ -9,7 +9,7 @@ voir le [guide des APK](APK.fr.md).
 
 Les commandes de ce guide partent de la racine du dépôt, sauf
 indication contraire. La validation locale de 1.2.1+80201 passe ses 24 étapes :
-4 348 tests Flutter, 691 JVM, 299 Python et 408 bridge-host, lint sans erreur ni avertissement.
+4 365 tests Flutter, 691 JVM, 299 Python et 408 bridge-host, lint sans erreur ni avertissement.
 Les contrôles historiques 74016 restent dans le [registre daté](VALIDATION.md). Les résultats d’instrumentation, de signature et de VM sont
 détaillés dans le [registre daté](VALIDATION.md).
 

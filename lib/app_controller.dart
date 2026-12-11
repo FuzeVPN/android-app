@@ -542,6 +542,10 @@ class VpnAppController extends ChangeNotifier {
 
   _MigrationContext? _migrationContext;
   _MigrationContext? _migrationStartRequest;
+  // The follow of a pending migration that a running tunnel held at the
+  // account's restoration or a guest renewal, and that migration's id
+  // ([_followMigrationHeldByTunnel]).
+  ({_MigrationContext context, String migrationId})? _heldMigrationFollow;
   OpenVpnRevocationResult? _revocationResult;
   _IdentityOperation? _revocationOperation;
   Future<void>? _revocationTask;
@@ -917,6 +921,7 @@ class VpnAppController extends ChangeNotifier {
     final _MigrationContext? previous = _migrationContext;
     previous?.invalidate();
     _migrationContext = null;
+    _heldMigrationFollow = null;
     if (previous?.connectionOwner != null &&
         identical(previous!.connectionOwner, _connectionOwner)) {
       _releaseConnectionWork();
@@ -2321,6 +2326,9 @@ class VpnAppController extends ChangeNotifier {
     } finally {
       _disconnectsInFlight--;
       notifyListeners();
+      // A follow a tunnel held waits for this stop to end: native code's
+      // state may reach this controller before or after this answer.
+      _followMigrationHeldByTunnel();
     }
   });
 
@@ -3559,12 +3567,16 @@ class VpnAppController extends ChangeNotifier {
       // running meanwhile (the quick tile, for one, replays its last proven
       // profile without reading the migration) is never stopped unasked:
       // the card and its resume button stay, and that explicit follow
-      // ([resumeLocationMigration]) stops it.
+      // ([resumeLocationMigration]) stops it. Once that tunnel no longer
+      // runs, the follow starts by itself ([_followMigrationHeldByTunnel]).
       if (migration?.status.isPending == true &&
           !isConnecting &&
-          !isIdentityBusy &&
-          _noTunnelRunning) {
-        unawaited(_followLocationMigration(context, refreshFirst: false));
+          !isIdentityBusy) {
+        if (_noTunnelRunning) {
+          unawaited(_followLocationMigration(context, refreshFirst: false));
+        } else {
+          _holdMigrationFollow(context);
+        }
       }
       _noticeClockAhead(session);
       // Every account publication ends here: a catalogue missed before it
@@ -3671,6 +3683,9 @@ class VpnAppController extends ChangeNotifier {
       context.check();
       final DeviceLocationMigration? saved = context.value;
       if (saved == null || isConnecting || isIdentityBusy) return;
+      // Asked for or started here, this follow replaces the one a running
+      // tunnel held ([_followMigrationHeldByTunnel]).
+      _heldMigrationFollow = null;
       owner = _beginConnectionWork();
       context.connectionOwner = owner;
       notice = null;
@@ -3720,6 +3735,52 @@ class VpnAppController extends ChangeNotifier {
         notifyListeners();
       }
     }
+  }
+
+  /// Holds the follow of [context]'s pending migration while a tunnel runs
+  /// ([_followMigrationHeldByTunnel]).
+  void _holdMigrationFollow(_MigrationContext context) {
+    final DeviceLocationMigration? migration = context.value;
+    if (migration == null) return;
+    _heldMigrationFollow = (
+      context: context,
+      migrationId: migration.migrationId,
+    );
+  }
+
+  /// The follow of a pending migration that the account's restoration or a
+  /// guest renewal held while a tunnel ran (B1) starts by itself, once, as
+  /// soon as no tunnel of this app runs ([_noTunnelRunning], as for that
+  /// hold): that tunnel failed (the quick tile's attempt the app was opened
+  /// during, for one), or a stop or a cancellation ended it. Left alone, the
+  /// migration kept the main button inert. Work under way (a connection, an
+  /// identity change, a stop) keeps it held until the next tunnel state or
+  /// the end of a stop. It is dropped once its account, device or session
+  /// changed, or its migration is no longer the one held, still pending; a
+  /// follow asked for ([resumeLocationMigration]) replaces it. A running
+  /// tunnel is still never stopped unasked.
+  void _followMigrationHeldByTunnel() {
+    final held = _heldMigrationFollow;
+    if (held == null) return;
+    final _MigrationContext context = held.context;
+    final DeviceLocationMigration? migration = context.value;
+    if (!context.isCurrent ||
+        migration == null ||
+        migration.migrationId != held.migrationId ||
+        !migration.status.isPending) {
+      _heldMigrationFollow = null;
+      return;
+    }
+    if (!_noTunnelRunning ||
+        isStartingLocationMigration ||
+        isConnecting ||
+        isChangingLocation ||
+        isIdentityBusy ||
+        isDisconnecting) {
+      return;
+    }
+    _heldMigrationFollow = null;
+    unawaited(_followLocationMigration(context, refreshFirst: true));
   }
 
   Future<_LocationPreparation> _prepareLocationForConnection({
@@ -4384,13 +4445,19 @@ class VpnAppController extends ChangeNotifier {
 
   /// No tunnel of this app runs: [_tunnelAlreadyStopped], or an OpenVPN error
   /// native code published once it had released its engine
-  /// ([VpnRuntimeState.noTunnelLeft]), with no VPN host of this app left
-  /// ([VpnRuntimeState.hostWithoutTunnel]). Its stop (A09-01) cuts nothing.
+  /// ([VpnRuntimeState.noTunnelLeft]), even beside a VPN host it keeps
+  /// without a tunnel ([VpnRuntimeState.hostWithoutTunnel]: on Android 10+
+  /// after a failed connection, a tile's for one; on any version after a
+  /// permanent VPN restore that failed for good). That host carries no
+  /// traffic: counted as a tunnel, it left a pending migration unfollowed
+  /// behind an inert main button (VM campaign of 11/12/2026). The error's
+  /// stop (A09-01) cuts nothing and keeps that host under idle, which offers
+  /// no stop of it; after such a restore, it also ends the resume record,
+  /// already blocked. Known limit, as in 1.1.0 and as
+  /// [resumeLocationMigration] does.
   bool get _noTunnelRunning =>
       _tunnelAlreadyStopped ||
-      (tunnelState.phase == VpnRuntimePhase.error &&
-          tunnelState.noTunnelLeft &&
-          !tunnelState.hostWithoutTunnel);
+      (tunnelState.phase == VpnRuntimePhase.error && tunnelState.noTunnelLeft);
 
   Future<void> _stopActiveTunnelBeforeChange() => ConnectionTiming.measure(
     'tunnel.stop_previous',
@@ -4472,6 +4539,8 @@ class VpnAppController extends ChangeNotifier {
     // Entries past their refresh date are asked again, through the tunnel.
     if (proven) _refreshStealthAfterConnection();
     if (!countersOnly) notifyListeners();
+    // A tunnel that held a migration's follow may have just ended.
+    _followMigrationHeldByTunnel();
   }
 
   /// Every tunnel sample, for the widgets that show its counters.

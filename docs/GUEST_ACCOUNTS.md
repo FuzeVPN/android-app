@@ -274,7 +274,8 @@ leurs protections existantes. Quand un 401 renouvelle le jeton invité, une
 connexion ou une révocation d’appareil est relancée une fois avec le nouveau
 jeton, et le suivi d’une migration repart du renouvellement, sauf si un tunnel
 tourne encore (lancé par la tuile, par exemple) : seule la reprise demandée
-l’arrête ; un second 401 garde la session avec l’avis « service
+l’arrête, et le suivi retenu part de lui-même, une fois, dès que ce tunnel
+ne tourne plus ; un second 401 garde la session avec l’avis « service
 temporairement indisponible ».
 Une restauration en attente apparue derrière une page poussée (connexion par
 email ouverte pendant une reprise invitée automatique, par exemple) ferme

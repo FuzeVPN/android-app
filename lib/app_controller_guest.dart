@@ -884,10 +884,16 @@ extension GuestAccountsController on VpnAppController {
       _revocationTask = null;
       final context = _migrationScope();
       context.value = migration;
-      // As at the account's restoration: followed only while no tunnel
-      // runs; [resumeLocationMigration] stops one when asked.
-      if (migration?.status.isPending == true && _noTunnelRunning) {
-        unawaited(_followLocationMigration(context, refreshFirst: true));
+      // As at the account's restoration: followed only while no tunnel runs
+      // (a VPN host kept without one runs none), else by itself once that
+      // tunnel no longer runs ([_followMigrationHeldByTunnel]);
+      // [resumeLocationMigration] stops one when asked.
+      if (migration?.status.isPending == true) {
+        if (_noTunnelRunning) {
+          unawaited(_followLocationMigration(context, refreshFirst: true));
+        } else {
+          _holdMigrationFollow(context);
+        }
       }
       notifyListeners();
       return _GuestRecovery.admitted;

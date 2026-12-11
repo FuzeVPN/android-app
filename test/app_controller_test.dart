@@ -3078,9 +3078,9 @@ void main() {
     // Un tunnel qui tourne au redémarrage (la tuile, par exemple, rejoue le
     // dernier profil prouvé sans lire la migration) : le suivi lancé de
     // lui-même ne le coupe jamais. La carte et « Reprendre » restent ; ce
-    // bouton l arrête. Une erreur sans tunnel restant ni service VPN est
-    // suivie ; celle d OpenVPN passe d abord par l arrêt A09-01, qui ne
-    // coupe rien.
+    // bouton l arrête. Une erreur sans tunnel restant est suivie, même avec
+    // le service VPN de l app gardé sans tunnel ; celle d OpenVPN passe
+    // d abord par l arrêt A09-01, qui ne coupe rien.
     for (final (String name, VpnRuntimeState running, bool followed, int stops)
         in const <(String, VpnRuntimeState, bool, int)>[
           (
@@ -3133,6 +3133,33 @@ void main() {
             true,
             1,
           ),
+          // VM campaign of 11/12/2026: the tile replayed the old OpenVPN
+          // profile, the server refused it, and native code kept its VPN
+          // host without a tunnel (Android 10+). Nothing runs: followed.
+          (
+            'erreur OpenVPN sans tunnel, service VPN gardé',
+            VpnRuntimeState(
+              phase: VpnRuntimePhase.error,
+              protocol: VpnProtocol.openVpn,
+              messageCode: 'openvpn_auth_failed',
+              noTunnelLeft: true,
+              hostWithoutTunnel: true,
+            ),
+            true,
+            1,
+          ),
+          (
+            'erreur WireGuard sans tunnel, service VPN gardé',
+            VpnRuntimeState(
+              phase: VpnRuntimePhase.error,
+              protocol: VpnProtocol.wireGuard,
+              messageCode: 'wireguard_identity_invalid',
+              noTunnelLeft: true,
+              hostWithoutTunnel: true,
+            ),
+            true,
+            0,
+          ),
         ]) {
       test('au redémarrage, une migration en attente et un tunnel $name : '
           '${followed ? 'suivie' : 'carte et reprise, sans arrêt'}', () async {
@@ -3163,6 +3190,14 @@ void main() {
           expect(h.api.migrationPollCalls, hasLength(1));
           expect(h.controller.locationMigration, isNull);
           expect(h.store.migrations, isEmpty);
+          // Nothing connects afterwards. Only the A09-01 stop turns the error
+          // into idle; without that stop, the error stays shown.
+          expect(
+            h.controller.tunnelState.phase,
+            stops == 0 ? running.phase : VpnRuntimePhase.idle,
+          );
+          expect(h.tunnel.openVpnConnections, isEmpty);
+          expect(h.tunnel.wireGuardConnections, isEmpty);
           return;
         }
         expect(h.api.migrationPollCalls, isEmpty);
@@ -3185,6 +3220,283 @@ void main() {
         expect(h.tunnel.wireGuardConnections, isEmpty);
       });
     }
+
+    // A tunnel the restoration found running held the follow (B1). Once it
+    // no longer runs (the tile's attempt failed, or a stop made outside the
+    // app ended it), the follow starts by itself, once, and connects
+    // nothing: the main button no longer stays inert behind the migration.
+    for (final (
+          String name,
+          VpnRuntimeState running,
+          VpnRuntimeState ended,
+          int stops,
+        )
+        in const <(String, VpnRuntimeState, VpnRuntimeState, int)>[
+          (
+            'OpenVPN en connexion puis refusé, service VPN gardé',
+            VpnRuntimeState(
+              phase: VpnRuntimePhase.connecting,
+              protocol: VpnProtocol.openVpn,
+            ),
+            VpnRuntimeState(
+              phase: VpnRuntimePhase.error,
+              protocol: VpnProtocol.openVpn,
+              messageCode: 'openvpn_auth_failed',
+              noTunnelLeft: true,
+              hostWithoutTunnel: true,
+            ),
+            1,
+          ),
+          (
+            'OpenVPN connecté puis arrêté hors de l app',
+            VpnRuntimeState(
+              phase: VpnRuntimePhase.connected,
+              protocol: VpnProtocol.openVpn,
+            ),
+            VpnRuntimeState(phase: VpnRuntimePhase.idle),
+            0,
+          ),
+          (
+            'WireGuard en connexion puis en échec',
+            VpnRuntimeState(
+              phase: VpnRuntimePhase.connecting,
+              protocol: VpnProtocol.wireGuard,
+            ),
+            VpnRuntimeState(
+              phase: VpnRuntimePhase.error,
+              protocol: VpnProtocol.wireGuard,
+              messageCode: 'wireguard_identity_invalid',
+              noTunnelLeft: true,
+            ),
+            0,
+          ),
+        ]) {
+      test('au redémarrage, une migration retenue par un tunnel $name : '
+          'suivie une fois, sans connexion', () async {
+        final _RestoredHarness h = await _heldMigrationHarness(running);
+        h.tunnel.emitState(ended);
+        await pumpEventQueue();
+        // Only the OpenVPN error's own stop (A09-01), which cuts nothing.
+        expect(h.tunnel.disconnectCalls, stops);
+        _expectHeldMigrationFollowed(h);
+
+        // A completed migration is not followed again.
+        h.tunnel.emitState(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
+        await pumpEventQueue();
+        expect(h.tunnel.disconnectCalls, stops);
+        expect(h.api.migrationPollCalls, hasLength(1));
+      });
+    }
+
+    test('au redémarrage, un tunnel qui passe de la connexion à connecté '
+        'garde la migration retenue jusqu à son arrêt', () async {
+      final _RestoredHarness h = await _heldMigrationHarness(
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.connecting,
+          protocol: VpnProtocol.openVpn,
+        ),
+      );
+      h.tunnel.emitConnected(VpnProtocol.openVpn);
+      await pumpEventQueue();
+      expect(h.tunnel.disconnectCalls, 0);
+      expect(h.api.migrationPollCalls, isEmpty);
+      expect(h.controller.isLocationMigrationPending, isTrue);
+
+      h.tunnel.emitState(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
+      await pumpEventQueue();
+      expect(h.tunnel.disconnectCalls, 0);
+      _expectHeldMigrationFollowed(h);
+    });
+
+    // Between the attempts of a recovery or of a permanent VPN restore,
+    // native code publishes their progress, never an idle state or an error
+    // that left no tunnel: they keep the follow held, as does an OpenVPN
+    // error that may still hold its engine. The final error, once that
+    // engine is released, lets it start, after its stop (A09-01).
+    test('au redémarrage, une reprise ou une restauration en cours garde la '
+        'migration retenue jusqu à l échec final', () async {
+      final _RestoredHarness h = await _heldMigrationHarness(
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.openVpn,
+        ),
+      );
+      for (final VpnRuntimeState progress in const <VpnRuntimeState>[
+        VpnRuntimeState(
+          phase: VpnRuntimePhase.connecting,
+          protocol: VpnProtocol.openVpn,
+          messageCode: 'openvpn_reconnecting',
+        ),
+        VpnRuntimeState(
+          phase: VpnRuntimePhase.error,
+          protocol: VpnProtocol.openVpn,
+          messageCode: 'openvpn_auth_failed',
+        ),
+        VpnRuntimeState(
+          phase: VpnRuntimePhase.connecting,
+          messageCode: 'system_vpn_restoring',
+        ),
+        VpnRuntimeState(
+          phase: VpnRuntimePhase.connecting,
+          protocol: VpnProtocol.wireGuard,
+          messageCode: 'wireguard_recovering',
+        ),
+      ]) {
+        h.tunnel.emitState(progress);
+        await pumpEventQueue();
+        expect(h.tunnel.disconnectCalls, 0, reason: progress.messageCode);
+        expect(h.api.migrationPollCalls, isEmpty, reason: progress.messageCode);
+      }
+
+      h.tunnel.emitState(
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.error,
+          protocol: VpnProtocol.openVpn,
+          messageCode: 'openvpn_auth_failed',
+          noTunnelLeft: true,
+        ),
+      );
+      await pumpEventQueue();
+      expect(h.tunnel.disconnectCalls, 1);
+      _expectHeldMigrationFollowed(h);
+    });
+
+    // « Se déconnecter » on the tunnel that held the follow: the user's stop
+    // ends it, then the follow starts by itself, once. It connects nothing,
+    // and that stop keeps its own outcome: the review request it may lead to.
+    test('au redémarrage, « Se déconnecter » sur le tunnel qui retenait la '
+        'migration : arrêt, suivi une fois, sans reconnexion', () async {
+      final _ReviewTunnel tunnel = _ReviewTunnel()
+        ..systemProtection = const SystemVpnProtection(
+          alwaysOn: false,
+          lockdown: false,
+        )
+        ..reviewRecord = const ReviewPromptState(connections: 5).encode();
+      final _RestoredHarness h = await _heldMigrationHarness(
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+        ),
+        withTunnel: tunnel,
+      );
+
+      await h.controller.requestUserDisconnect();
+      await pumpEventQueue();
+      expect(tunnel.openVpnSettingsCalls, 0);
+      expect(tunnel.disconnectByUserCalls, 1);
+      expect(tunnel.disconnectCalls, 1);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      _expectHeldMigrationFollowed(h);
+      expect(tunnel.reviewRequests, 1);
+    });
+
+    // « Annuler » during the tile's attempt the app was opened during: that
+    // attempt stops, then the follow starts by itself, once.
+    test('au redémarrage, « Annuler » la tentative de la tuile qui retenait '
+        'la migration : arrêt, suivi une fois, sans connexion', () async {
+      final _RestoredHarness h = await _heldMigrationHarness(
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.connecting,
+          protocol: VpnProtocol.wireGuard,
+        ),
+      );
+      expect(h.controller.canCancelConnectionAttempt, isTrue);
+
+      await h.controller.cancelConnectionAttempt();
+      await pumpEventQueue();
+      expect(h.tunnel.disconnectCalls, 1);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      _expectHeldMigrationFollowed(h);
+    });
+
+    // Work under way keeps the follow held: the removal of this device stops
+    // its tunnel within that work. Refused, it leaves the device and its
+    // migration, still pending: the follow starts once the app is back in
+    // the foreground, as at any later tunnel state.
+    test('au redémarrage, l arrêt d une suppression refusée de cet appareil '
+        'garde le suivi retenu, lancé une fois au retour dans l app', () async {
+      final _RestoredHarness h = await _heldMigrationHarness(
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+        ),
+      );
+      h.api.revokeDeviceFailure = const ApiException(
+        statusCode: 503,
+        errorCode: 'server_error',
+      );
+      expect(
+        await h.controller.revokeDevice(h.controller.currentDevice!),
+        isFalse,
+      );
+      await pumpEventQueue();
+      expect(h.tunnel.disconnectCalls, 1);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      expect(h.controller.notice?.arguments['code'], 'server_error');
+      expect(h.api.migrationPollCalls, isEmpty);
+      expect(h.controller.isLocationMigrationPending, isTrue);
+
+      h.controller.onAppPaused();
+      await h.controller.onAppResumed();
+      await pumpEventQueue();
+      expect(h.tunnel.disconnectCalls, 1);
+      _expectHeldMigrationFollowed(h);
+    });
+
+    // « Reprendre le changement » takes the held follow over. That explicit
+    // follow ended with the migration still pending (its check failed): no
+    // later state starts another one.
+    test('au redémarrage, « Reprendre » remplace le suivi retenu : aucun '
+        'second suivi ensuite', () async {
+      final _RestoredHarness h = await _heldMigrationHarness(
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.openVpn,
+        ),
+      );
+      h.api.getMigrationFailure = const ApiException(
+        statusCode: 503,
+        errorCode: 'server_error',
+      );
+
+      await h.controller.resumeLocationMigration();
+      await pumpEventQueue();
+      expect(h.tunnel.disconnectCalls, 1);
+      expect(h.api.migrationPollCalls, hasLength(1));
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      expect(h.controller.isLocationMigrationPending, isTrue);
+
+      h.tunnel.emitState(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
+      await pumpEventQueue();
+      expect(h.tunnel.disconnectCalls, 1);
+      expect(h.api.migrationPollCalls, hasLength(1));
+      expect(h.controller.isLocationMigrationPending, isTrue);
+    });
+
+    // The follow that started by itself failed its check: the migration
+    // stays pending, with its card, and no later state starts another one.
+    test('au redémarrage, un suivi retenu parti de lui-même puis en échec '
+        'n est pas relancé par l état suivant', () async {
+      final _RestoredHarness h = await _heldMigrationHarness(
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.openVpn,
+        ),
+      );
+      h.api.getMigrationFailure = const ApiException(
+        statusCode: 503,
+        errorCode: 'server_error',
+      );
+      h.tunnel.emitState(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
+      await pumpEventQueue();
+      expect(h.api.migrationPollCalls, hasLength(1));
+      expect(h.controller.isLocationMigrationPending, isTrue);
+
+      h.tunnel.emitState(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
+      await pumpEventQueue();
+      expect(h.tunnel.disconnectCalls, 0);
+      expect(h.api.migrationPollCalls, hasLength(1));
+    });
 
     test('reprend sur demande sans recréer ni révoquer l appareil', () async {
       final _RestoredHarness harness = await _restoredHarness(
@@ -4132,6 +4444,7 @@ Future<_RestoredHarness> _restoredHarness({
   void Function(_FakeApi, _FakeSessionStore, _FakeTunnel)? prepare,
   Future<void> Function(Duration)? migrationDelay,
   _FakePreferences? preferences,
+  _FakeTunnel? withTunnel,
 }) async {
   final _FakeApi api = _FakeApi(events: events)
     ..profilesByToken['session-a'] = _profile('user-a')
@@ -4139,7 +4452,7 @@ Future<_RestoredHarness> _restoredHarness({
   final _FakeSessionStore store = _FakeSessionStore(events: events)
     ..storedSession = _session('session-a')
     ..deviceIds['user-a'] = 'device-current';
-  final _FakeTunnel tunnel = _FakeTunnel(events: events);
+  final _FakeTunnel tunnel = withTunnel ?? _FakeTunnel(events: events);
   prepare?.call(api, store, tunnel);
   final VpnAppController controller = _controller(
     api: api,
@@ -4168,6 +4481,51 @@ Future<_RestoredHarness> _blockedMigrationHarness({
     );
   },
 );
+
+// A restoration that finds [running] beside a pending migration: its follow
+// is held (B1), with nothing stopped or polled. The server then answers
+// ready, and the device list shows the device at its target.
+Future<_RestoredHarness> _heldMigrationHarness(
+  VpnRuntimeState running, {
+  _FakeTunnel? withTunnel,
+}) async {
+  final _RestoredHarness h = await _restoredHarness(
+    events: <String>[],
+    migrationDelay: (_) => Future<void>.value(),
+    withTunnel: withTunnel,
+    prepare: (api, store, tunnel) {
+      tunnel.state = running;
+      store.migrations['user-a/device-current'] = _locationMigration(
+        status: LocationMigrationStatus.draining,
+      );
+      api.listDeviceResults.add(_devices('device-current'));
+      api.deviceListResult = _devices(
+        'device-current',
+        location: _frankfurt02,
+      );
+      api.migrationPollResults.add(
+        _locationMigration(status: LocationMigrationStatus.ready),
+      );
+    },
+  );
+  addTearDown(h.close);
+  await pumpEventQueue();
+  expect(h.tunnel.disconnectCalls, 0);
+  expect(h.api.migrationPollCalls, isEmpty);
+  expect(h.controller.isLocationMigrationPending, isTrue);
+  return h;
+}
+
+// The held migration was followed once, to its end, and nothing connected.
+void _expectHeldMigrationFollowed(_RestoredHarness h) {
+  expect(h.api.migrationPollCalls, hasLength(1));
+  expect(h.controller.locationMigration, isNull);
+  expect(h.store.migrations, isEmpty);
+  expect(h.controller.currentDevice?.location?.id, _frankfurt02.id);
+  expect(h.controller.isConnecting, isFalse);
+  expect(h.tunnel.openVpnConnections, isEmpty);
+  expect(h.tunnel.wireGuardConnections, isEmpty);
+}
 
 class _SignedInHarness {
   const _SignedInHarness({

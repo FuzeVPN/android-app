@@ -277,11 +277,26 @@ avant de préparer le tunnel.
 Une migration mémorisée encore en attente n'est suivie d'elle-même, à la
 restauration du compte ou au renouvellement du jeton invité, que sans tunnel
 à couper : tunnel au repos, erreur hors OpenVPN (que le suivi n'arrête pas),
-ou erreur OpenVPN publiée une fois le moteur libéré, sans service VPN de
-l'app encore actif (son arrêt préalable ne coupe rien). Un tunnel qui tourne
-déjà (lancé par exemple par la tuile des réglages rapides, qui ne lit pas la
+ou erreur OpenVPN publiée une fois le moteur libéré (son arrêt préalable ne
+coupe rien). Ces trois cas valent même si le service VPN de l'app reste actif
+sans tunnel, par exemple sur Android 10 et plus après l'échec d'une connexion
+par la tuile des réglages rapides : ce service ne porte aucun trafic. Un
+tunnel qui tourne déjà (lancé par exemple par la tuile, qui ne lit pas la
 migration) n'est jamais coupé sans demande : la carte de migration et son
-bouton de reprise restent, et c'est la reprise qui l'arrête.
+bouton de reprise restent, et c'est la reprise qui l'arrête. Dès que ce
+tunnel ne tourne plus (échec, « Se déconnecter », « Annuler » ou arrêt hors
+de l'app, jugés comme ci-dessus), le suivi retenu part de lui-même, une
+fois, sans rien connecter. Une connexion, un changement d'emplacement ou
+d'identité, ou un arrêt en cours le diffère jusqu'à l'état suivant du
+tunnel ou la fin de l'arrêt. Il tombe si le compte, l'appareil, la session
+ou la migration change ; « Reprendre le changement » le remplace.
+
+Limite, inchangée depuis la 1.1.0 : l'arrêt préalable d'une erreur OpenVPN
+laisse actif le service VPN de l'app resté sans tunnel et publie le repos, qui
+ne propose pas de l'arrêter. Après l'échec définitif d'une reprise OpenVPN par
+le VPN permanent, qui garde ce service, le suivi remplace donc l'erreur de la
+reprise par « Déconnecté » et met fin à son enregistrement de reprise, déjà
+bloqué. « Reprendre le changement » fait de même.
 
 La migration normale conserve l'identité OpenVPN. Après une révocation ciblée,
 la prochaine création OpenVPN produit une nouvelle clé P-256 et un nouveau CSR.

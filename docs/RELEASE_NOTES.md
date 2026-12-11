@@ -49,7 +49,8 @@
   renouvellement d'une session invité, un VPN lancé entre-temps par la tuile
   des réglages rapides n'est plus coupé. La carte « Changement
   d'emplacement » reste affichée ; « Reprendre le changement » arrête le VPN
-  pour terminer le changement.
+  pour terminer le changement. Dès que ce VPN s'arrête (échec, « Se
+  déconnecter », « Annuler »), le changement se termine de lui-même.
 - Page d'accueil : après une déconnexion du compte, « Se déconnecter »,
   proposé quand le service VPN de l'app tourne sans tunnel, agit de nouveau
   sans devoir quitter l'app.
@@ -140,7 +141,8 @@ depuis.
 - Pending location change: when the app opens or a guest session is renewed,
   a VPN started meanwhile from the quick settings tile is no longer stopped.
   The "Location change" card stays; "Resume location change" stops the VPN to
-  finish the change.
+  finish the change. As soon as that VPN stops (failure, "Disconnect",
+  "Cancel"), the change finishes by itself.
 - Welcome page: after signing out of the account, "Disconnect", offered when
   the app's VPN service runs without a tunnel, works again without leaving
   the app.
@@ -185,7 +187,7 @@ protocol shown. They replay the transport of the last successful connection
 
 ## Qualification / Validation
 
-Local validation: 24 steps passed (4,348 Flutter, 691 JVM, 299 Python and 408
+Local validation: 24 steps passed (4,365 Flutter, 691 JVM, 299 Python and 408
 bridge-host tests; lint without errors or warnings). The WireGuard native
 library is rebuilt with Go 1.27.4 and Xray-core 26.11.9, so it also changes the
 direct WireGuard path. Not yet tried: this build on an emulator or a device,
