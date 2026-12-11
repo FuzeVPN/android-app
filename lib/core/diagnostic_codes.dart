@@ -83,7 +83,9 @@ const diagnosticCodeAliases = <String, String>{
   // Android refused the permission because another app's VPN is active.
   'vpn_permission_other_vpn': 'permission_denied',
   'vpn_permission_required': 'permission_denied',
-  // A user stop under always-on whose Android VPN settings cannot open.
+  // A user stop under always-on whose Android VPN settings cannot open. Since
+  // the VM campaign of 11/12/2026, native code makes that stop in the app, and
+  // only openVpnSettings still answers this code (the controller swallows it).
   'vpn_settings_unavailable': 'tunnel_stop_failed',
   'wireguard_identity_in_use': 'cleanup_failed',
   'wireguard_operation_pending': 'tunnel_start_failed',

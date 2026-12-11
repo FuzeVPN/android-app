@@ -463,7 +463,8 @@ class SystemVpnProcessRestartWiringTest {
             decision.contains("(currentState.status != VpnStatus.ERROR || Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q))"))
         val call = block(bridge, "override fun onMethodCall(call: MethodCall, result: MethodChannel.Result)")
         val byUser = call.substring(call.indexOf("\"disconnectByUser\" ->"))
-        assertTrue(byUser, byUser.contains("if (!userStopEndsSystemRestore() && userStopOpensSettings()) {"))
+        // Settings that cannot open leave that stop to the app (VM campaign of 11/12/2026).
+        assertTrue(byUser, byUser.contains("if (!userStopEndsSystemRestore() && userStopOpensSettings() && sendToVpnSettings()) {"))
         // The user stop of an OpenVPN recovery with no VPN established never takes Android's false for an
         // answer: the settings the app may read decide (second review of the seventh, 28/11).
         assertTrue(bridge, bridge.contains("internal fun userStopOpensSettings(): Boolean = userStopRequiresSettings(userStopPermanentVpn())"))

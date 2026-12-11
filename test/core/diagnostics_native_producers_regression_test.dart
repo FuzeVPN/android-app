@@ -135,7 +135,10 @@ const _nativeFailureCategories = <String, String>{
   'wireguard_operation_pending': 'tunnel_start_failed',
   // Review round 2: a user stop under always-on opens Android's VPN settings
   // (disconnectByUser); when they cannot open, the controller records the
-  // code through _nativeNotice. The user's stop request failed.
+  // code through _nativeNotice. The user's stop request failed. Since the VM
+  // campaign of 11/12/2026, disconnectByUser stops in the app instead and
+  // only openVpnSettings answers this code, which the controller swallows:
+  // the category stays for a native stop that would still answer it.
   'vpn_settings_unavailable': 'tunnel_stop_failed',
   // Stealth mode: the Xray engine, the cached entries, the handshake through
   // the envelope, and the saved profile of a start without the API.
@@ -1032,6 +1035,8 @@ void main() {
 
   // Review round 2 (probe D1): the only path that records this native code is
   // a user stop under always-on, when Android's VPN settings cannot open.
+  // Native code now stops in the app there (VM campaign of 11/12/2026): this
+  // double keeps the former answer, to pin how the controller records it.
   test('A13-03 a user stop whose VPN settings cannot open is recorded as '
       'tunnel_stop_failed by the real controller', () async {
     final transport = _OfflineTransport();

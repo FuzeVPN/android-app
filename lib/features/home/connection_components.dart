@@ -1296,8 +1296,11 @@ class PrimaryVpnAction extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
             action,
+            // Not once Android's VPN settings failed to open in this run: no
+            // settings open, and the stop is made in the app.
             if (controller.supportsSystemProtectionSettings &&
                 !DeviceProfile.of(context).television &&
+                !controller.vpnSettingsUnavailable &&
                 controller.systemProtection.alwaysOn != false) ...<Widget>[
               const SizedBox(height: 12),
               Text(

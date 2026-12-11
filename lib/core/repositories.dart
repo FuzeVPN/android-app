@@ -307,10 +307,13 @@ abstract interface class VpnTunnelGateway {
 abstract interface class VpnSystemProtectionGateway {
   Future<SystemVpnProtection> getSystemVpnProtection();
 
+  /// Fails when Android's VPN settings cannot open (a device without them).
   Future<void> openVpnSettings();
 
   /// A user-requested stop. Android rechecks its system-owned flags before it
   /// tears down the shared VPN host; internal handoffs must not call this.
+  /// A stop those flags send to Android's VPN settings is made in the app
+  /// when these cannot open.
   Future<void> disconnectByUser();
 
   /// Cancels a pending system resume before an explicit connection request.

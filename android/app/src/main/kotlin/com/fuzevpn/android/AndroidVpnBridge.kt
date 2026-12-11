@@ -985,7 +985,9 @@ internal class AndroidVpnBridge private constructor(
     /**
      * Main thread, once userStopEndsSystemRestore has not ended a system start's state in the app: a
      * user stop (the app's disconnectByUser, the tile's click) is sent to Android's VPN settings rather
-     * than made in the app, the permanent VPN on or unknown (userStopPermanentVpn).
+     * than made in the app, the permanent VPN on or unknown (userStopPermanentVpn). Where those
+     * settings cannot open, the app's stop is made in the app (sendToVpnSettings); the tile's click
+     * only refreshes the tile there (known limit).
      */
     internal fun userStopOpensSettings(): Boolean = userStopRequiresSettings(userStopPermanentVpn())
 
@@ -996,11 +998,14 @@ internal class AndroidVpnBridge private constructor(
      * copy of its interface, that stop unconfirmed, or a failed restart that left no copy:
      * openVpnRecoveryShown, hostAnswers), Android answers its host
      * false knowing nothing, the permanent VPN's as any other's: that false is no answer, and what the
-     * app can know decides (recoveryPermanentVpn). The host is then never stopped on that false: the
-     * settings open, or the stop made in the app is one of a tunnel the settings tell is not the
-     * permanent VPN's, whose host SharedVpnHost.stopIfNotPermanent may stop. Nothing else changes: an
-     * explicit connection's handshake, a connected tunnel, a recovery that keeps its interface and an
-     * engine an unconfirmed stop kept follow Android's answer.
+     * app can know decides (recoveryPermanentVpn). Where Android's VPN settings open, the host is then
+     * never stopped on that false: the settings open, or the stop made in the app is one of a tunnel
+     * the settings tell is not the permanent VPN's, whose host SharedVpnHost.stopIfNotPermanent may
+     * stop. Where they cannot open (sendToVpnSettings), the stop is made in the app all the same, and
+     * its host stops on that false, a permanent VPN's too (one a device without those settings has
+     * only through a device policy or adb). Nothing else changes: an explicit connection's handshake,
+     * a connected tunnel, a recovery that keeps its interface and an engine an unconfirmed stop kept
+     * follow Android's answer.
      */
     internal fun userStopPermanentVpn(): Boolean? {
         val recovery = openVpnRecoveryShown()
@@ -1799,11 +1804,23 @@ internal class AndroidVpnBridge private constructor(
 
     /** Sends the user to Android's VPN settings (main thread). A visit that cannot start notes nothing. */
     private fun openVpnSettings(result: MethodChannel.Result) {
+        if (sendToVpnSettings()) result.success(null)
+        else result.error("vpn_settings_unavailable", "vpn_settings_unavailable", null)
+    }
+
+    /**
+     * Main thread: starts Android's VPN settings, noted as the visit that stops the current tunnel
+     * there. False when they cannot open (a device without them, as some Android TV builds are): no
+     * visit, nothing noted.
+     */
+    private fun sendToVpnSettings(): Boolean {
         val noted = noteStopSentToSettings()
-        try { appContext.startActivity(SharedVpnHost.settingsIntent()); result.success(null) }
-        catch (_: Exception) {
+        return try {
+            appContext.startActivity(SharedVpnHost.settingsIntent())
+            true
+        } catch (_: Exception) {
             settingsVisitFailed(noted)
-            result.error("vpn_settings_unavailable", "vpn_settings_unavailable", null)
+            false
         }
     }
 
@@ -1903,7 +1920,8 @@ internal class AndroidVpnBridge private constructor(
             "exportDiagnosticReport" -> exportDiagnosticReport(call, result)
             // Where the app cannot stop its tunnel (Android 8-9, permanent VPN), Flutter's stop
             // opens these settings directly: what the user does to the tunnel there, until the
-            // app is back on screen (a few minutes at most), is theirs.
+            // app is back on screen (a few minutes at most), is theirs. Settings that cannot open
+            // answer an error, and Flutter then makes that stop in the app (disconnectByUser).
             "openVpnSettings" -> openVpnSettings(result)
             "prepareTunnelRequest" -> launchVoidResult(reply) {
                 val accountId = call.requireAccountId()
@@ -1955,8 +1973,11 @@ internal class AndroidVpnBridge private constructor(
                 // below Android 10, the ERROR of a restore that no longer runs: the app cannot stop its
                 // host there, so Android's VPN settings. An OpenVPN recovery with no VPN established
                 // follows what the app knows of the permanent VPN instead (userStopPermanentVpn).
-                if (!userStopEndsSystemRestore() && userStopOpensSettings()) {
-                    openVpnSettings(result)
+                // Settings that cannot open (a device without them, as some Android TV builds are:
+                // VM campaign of 11/12/2026) leave the stop to the app, as without a permanent VPN:
+                // the error answered there left the tunnel up, with nothing else the user could do.
+                if (!userStopEndsSystemRestore() && userStopOpensSettings() && sendToVpnSettings()) {
+                    result.success(null)
                 } else {
                     val release = holdProcessRestart()
                     cancelSystemStart()

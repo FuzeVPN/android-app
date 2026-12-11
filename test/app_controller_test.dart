@@ -324,6 +324,107 @@ void main() {
       expect(h.tunnel.disconnectCalls, 1);
     });
 
+    // VM campaign of 11/12/2026 (Android 9, its VPN settings disabled, as on
+    // Android TV builds that have none): « Se déconnecter » of a connected
+    // tunnel, the permanent VPN unknown, opened nothing and left the tunnel
+    // up, a second tap the same. The stop is made in the app, as without a
+    // permanent VPN, after one attempt only.
+    test(
+      'user disconnect stops in the app when Android settings cannot open',
+      () async {
+        final h = await _signedInHarness();
+        addTearDown(h.close);
+        h.tunnel.vpnSettingsUnavailable = true;
+        h.tunnel.state = const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+        );
+        h.controller.tunnelState = h.tunnel.state;
+        expect(h.controller.vpnSettingsUnavailable, isFalse);
+
+        await h.controller.requestUserDisconnect();
+
+        expect(h.tunnel.openVpnSettingsCalls, 1);
+        expect(h.tunnel.disconnectByUserCalls, 1);
+        expect(h.tunnel.disconnectCalls, 1);
+        expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+        expect(h.controller.tunnelState.messageCode, isNull);
+        expect(h.controller.notice, isNull);
+        expect(h.controller.vpnSettingsUnavailable, isTrue);
+      },
+    );
+
+    // Two taps before the first stop began: each tries the settings, the
+    // first one that finds them closed stops the tunnel, the other adds
+    // nothing to it.
+    test(
+      'two taps whose Android settings cannot open stop the tunnel once',
+      () async {
+        final h = await _signedInHarness();
+        addTearDown(h.close);
+        h.tunnel.vpnSettingsUnavailable = true;
+        h.tunnel.state = const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+        );
+        h.controller.tunnelState = h.tunnel.state;
+
+        await Future.wait(<Future<void>>[
+          h.controller.requestUserDisconnect(),
+          h.controller.requestUserDisconnect(),
+        ]);
+
+        expect(h.tunnel.openVpnSettingsCalls, 2);
+        expect(h.tunnel.disconnectByUserCalls, 1);
+        expect(h.tunnel.disconnectCalls, 1);
+        expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+        expect(h.controller.notice, isNull);
+      },
+    );
+
+    // A scope that ended while the settings failed to open (the account
+    // signed out, another one signed in and connected) stops nothing
+    // afterwards: disconnect() alone would stop the new session's tunnel.
+    test('an attempt whose scope ended while Android settings failed to open '
+        'stops nothing', () async {
+      final h = await _signedInHarness();
+      addTearDown(h.close);
+      h.tunnel.vpnSettingsUnavailable = true;
+      h.tunnel.state = const VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: VpnProtocol.wireGuard,
+      );
+      h.controller.tunnelState = h.tunnel.state;
+      final Completer<void> entered = Completer<void>();
+      final Completer<void> release = Completer<void>();
+      h.tunnel.hooks['openVpnSettings'] = () {
+        entered.complete();
+        return release.future;
+      };
+      final Future<void> stop = h.controller.requestUserDisconnect();
+      await entered.future;
+      await h.controller.signOut();
+      h.api.loginResult = _session('session-b');
+      h.api.profilesByToken['session-b'] = _profile('user-b');
+      expect(
+        await h.controller.signIn(email: 'b@example.test', password: 'fixture'),
+        isTrue,
+      );
+      h.tunnel.emitConnected(VpnProtocol.wireGuard);
+      await pumpEventQueue();
+      expect(h.controller.token, 'session-b');
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.connected);
+      release.complete();
+
+      await stop;
+
+      expect(h.tunnel.openVpnSettingsCalls, 1);
+      expect(h.tunnel.disconnectByUserCalls, 0);
+      // The sign-out's own stop only.
+      expect(h.tunnel.disconnectCalls, 1);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.connected);
+    });
+
     // Review of D1 and D2, second pass (27/11): native code publishes the
     // permanent VPN as unknown while a system restore waits (Android answers
     // nothing true before a VPN is established). Cancel then sent the user to
@@ -3767,6 +3868,31 @@ void main() {
       expect(tunnel.reviewRequests, 1);
     });
 
+    // VM campaign of 11/12/2026: where Android's VPN settings cannot open
+    // (Android 8 and 9 without them, as on some Android TV builds), the stop
+    // is made in the app. It asks at once, as a stop in the app does; no
+    // request waits for a return from settings that never opened.
+    test('a stop whose Android VPN settings cannot open asks as a stop in the '
+        'app', () async {
+      final (h, tunnel) = await harness();
+      tunnel.reviewRecord = record(5, 0, Duration.zero);
+      tunnel.systemProtection = const SystemVpnProtection();
+      tunnel.vpnSettingsUnavailable = true;
+      await succeed(tunnel, 1);
+
+      await stop(h);
+      expect(tunnel.openVpnSettingsCalls, 1);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      expect(tunnel.reviewRequests, 1);
+
+      // Due again: a return to the app still asks nothing more.
+      tunnel.reviewRecord = record(5, 0, Duration.zero);
+      h.controller.onAppPaused();
+      await h.controller.onAppResumed();
+      await pumpEventQueue();
+      expect(tunnel.reviewRequests, 1);
+    });
+
     test('a cancelled connection or a failed stop never asks', () async {
       final (h, tunnel) = await harness();
       tunnel.reviewRecord = record(5, 0, Duration.zero);
@@ -4531,6 +4657,9 @@ class _FakeTunnel implements VpnTunnelGateway, VpnSystemProtectionGateway {
   int disconnectByUserCalls = 0;
   bool userDisconnectOpensSettings = false;
   int openVpnSettingsCalls = 0;
+  // A device without Android's VPN settings (some Android TV builds): they
+  // cannot open, and native code's own stop is then made in the app.
+  bool vpnSettingsUnavailable = false;
   final List<String> preparedTunnelRequests = <String>[];
   SystemVpnProtection systemProtection = const SystemVpnProtection();
   int revokedIdentityGeneration = 0;
@@ -4685,7 +4814,7 @@ class _FakeTunnel implements VpnTunnelGateway, VpnSystemProtectionGateway {
   @override
   Future<void> disconnectByUser() async {
     disconnectByUserCalls += 1;
-    if (userDisconnectOpensSettings) {
+    if (userDisconnectOpensSettings && !vpnSettingsUnavailable) {
       openVpnSettingsCalls += 1;
       return;
     }
@@ -4778,6 +4907,10 @@ class _FakeTunnel implements VpnTunnelGateway, VpnSystemProtectionGateway {
   @override
   Future<void> openVpnSettings() async {
     openVpnSettingsCalls += 1;
+    await pause('openVpnSettings');
+    if (vpnSettingsUnavailable) {
+      throw const NativeVpnException('vpn_settings_unavailable');
+    }
   }
 
   @override

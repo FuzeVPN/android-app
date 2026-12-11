@@ -1821,6 +1821,59 @@ void main() {
     });
   }
 
+  // VM campaign of 11/12/2026 (Android 9, its VPN settings disabled, as on
+  // Android TV builds that have none): « Se déconnecter » opened nothing and
+  // left the tunnel up, under a hint sending the stop to settings that never
+  // open. The stop is made in the app, and that hint is no longer shown in
+  // this run of the app.
+  testWidgets('Disconnect whose Android VPN settings cannot open stops in the '
+      'app and drops the settings hint', (tester) async {
+    const VpnRuntimeState connected = VpnRuntimeState(
+      phase: VpnRuntimePhase.connected,
+      protocol: VpnProtocol.wireGuard,
+    );
+    final tunnel = _UiSettingsMissingTunnel()..initialState = connected;
+    final h = _UiHarness(withTunnel: tunnel);
+    addTearDown(h.close);
+    h.store.session = _session;
+    await h.controller.initialize();
+    await h.controller.setLocale(const Locale('fr'));
+    await tester.pumpWidget(
+      FuzeVpnApp(controller: h.controller, autoInitialize: false),
+    );
+    await tester.pumpAndSettle();
+    final l = lookupAppLocalizations(const Locale('fr'));
+    final Finder button = find.widgetWithText(
+      FilledButton,
+      l.connection_disconnect,
+    );
+    final Finder hint = find.text(l.connection_androidDisconnectHint);
+    await _scrollTo(tester, button);
+    expect(hint, findsOneWidget);
+
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+
+    expect(tunnel.openVpnSettingsCalls, 1);
+    expect(tunnel.disconnectByUserCalls, 1);
+    expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+    expect(button, findsNothing);
+
+    // Connected again (from the tile, for instance): the hint is gone, and
+    // the next tap stops in the app the same way.
+    tunnel.initialState = connected;
+    tunnel._states.add(connected);
+    await tester.pumpAndSettle();
+    await _scrollTo(tester, button);
+    expect(button, findsOneWidget);
+    expect(hint, findsNothing);
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(tunnel.openVpnSettingsCalls, 2);
+    expect(tunnel.disconnectByUserCalls, 2);
+    expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+  });
+
   // Split tunneling: the advanced options open the apps kept out of the VPN.
   group('apps outside the VPN', () {
     Future<(_UiHarness, _UiSplitTunnel)> open(
@@ -4829,6 +4882,24 @@ class _UiProtectedTunnel extends _UiTunnel
   Future<void> prepareTunnelRequest({required String accountId}) async {
     final NativeVpnException? failure = prepareFailure;
     if (failure != null) throw failure;
+  }
+}
+
+/// A device without Android's VPN settings (some Android TV builds): they
+/// cannot open, and native code then stops the tunnel in the app.
+class _UiSettingsMissingTunnel extends _UiProtectedTunnel {
+  int disconnectByUserCalls = 0;
+
+  @override
+  Future<void> openVpnSettings() async {
+    openVpnSettingsCalls += 1;
+    throw const NativeVpnException('vpn_settings_unavailable');
+  }
+
+  @override
+  Future<void> disconnectByUser() async {
+    disconnectByUserCalls += 1;
+    initialState = const VpnRuntimeState(phase: VpnRuntimePhase.idle);
   }
 }
 

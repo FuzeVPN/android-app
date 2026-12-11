@@ -240,6 +240,9 @@ class VpnAppController extends ChangeNotifier {
   // write steps, one at a time, and a stop sent to Android's VPN settings.
   Future<void> _reviewPromptWrites = Future<void>.value();
   bool _reviewAfterStopInSettings = false;
+  // Android's VPN settings could not open during this controller's life
+  // (vpnSettingsUnavailable).
+  bool _vpnSettingsUnavailable = false;
   // Each tunnel sample, counters included. The metrics card listens to it, so
   // a sample that only moves counters (the 1 s poll while connected) no longer
   // rebuilds the whole app.
@@ -1086,13 +1089,19 @@ class VpnAppController extends ChangeNotifier {
   bool get supportsSystemProtectionSettings =>
       _tunnel is VpnSystemProtectionGateway;
 
+  /// Android's VPN settings could not open during this controller's life (a
+  /// device without them, as some Android TV builds are): « Se déconnecter »
+  /// then stops the tunnel in the app (requestUserDisconnect), and the hint
+  /// that sends that stop to those settings is no longer shown.
+  bool get vpnSettingsUnavailable => _vpnSettingsUnavailable;
+
   /// An error native code published while one of its VPN hosts runs without
   /// a tunnel of this app ([VpnRuntimeState.hostWithoutTunnel]): « Se
   /// déconnecter » is offered beside « Se connecter » (home), on the account
   /// restoration page and on the welcome page without an account, and native
   /// code decides that stop (requestUserDisconnect): in the app on Android
-  /// 10+, in Android's VPN settings on Android 8 and 9. Never for an error
-  /// that left no host of this app.
+  /// 10+, in Android's VPN settings on Android 8 and 9 (in the app where they
+  /// cannot open). Never for an error that left no host of this app.
   bool get canStopHostWithoutTunnel =>
       supportsSystemProtectionSettings &&
       tunnelState.phase == VpnRuntimePhase.error &&
@@ -2416,8 +2425,20 @@ class VpnAppController extends ChangeNotifier {
       final SystemVpnProtection protection = systemProtection;
       if (!nativeDecidesStop && protection.alwaysOn != false) {
         _reviewAfterStopInSettings = wasConnected;
-        await openSystemVpnSettings();
-        return;
+        if (await openSystemVpnSettings()) return;
+        // No visit took place: Android's VPN settings cannot open on this
+        // device (some Android TV builds have none). The tap did nothing and
+        // left the tunnel up (VM campaign of 11/12/2026): the stop is made in
+        // the app instead, as without a permanent VPN, and no review waits
+        // for a return from those settings. Native code, whose own attempt
+        // fails the same way, stops the tunnel in the app too.
+        _reviewAfterStopInSettings = false;
+        if (!operation.isCurrent) return;
+        // A second tap whose settings failed first already stops it.
+        if (isDisconnecting ||
+            tunnelState.phase == VpnRuntimePhase.disconnecting) {
+          return;
+        }
       }
       await disconnect(userRequested: true, forceNativeStop: idleShown);
       if (wasConnected) _afterUserStop();
@@ -2438,17 +2459,26 @@ class VpnAppController extends ChangeNotifier {
         }
       });
 
-  Future<void> openSystemVpnSettings() async {
+  /// Opens Android's VPN settings. False when they could not open, nothing
+  /// shown (a device without them, as some Android TV builds are).
+  Future<bool> openSystemVpnSettings() async {
     final VpnSystemProtectionGateway? gateway =
         _tunnel is VpnSystemProtectionGateway
         ? _tunnel as VpnSystemProtectionGateway
         : null;
-    if (gateway == null) return;
+    if (gateway == null) return false;
     try {
       await gateway.openVpnSettings();
+      return true;
     } catch (_) {
       // Android Settings is an optional handoff. Its availability must not
       // alter the live tunnel state or show a misleading protection status.
+      // The hint that sends a stop there is no longer shown in this run.
+      if (!_disposed && !_vpnSettingsUnavailable) {
+        _vpnSettingsUnavailable = true;
+        notifyListeners();
+      }
+      return false;
     }
   }
 

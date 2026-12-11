@@ -2637,7 +2637,6 @@ class AndroidVpnBridgeHostTest {
         eventually("connected delivered") { sink.events.contains(WIREGUARD_CONNECTED) }
         context.missingActivity = "android.settings.VPN_SETTINGS"
         assertEquals("vpn_settings_unavailable", call("openVpnSettings").await().error)
-        assertEquals("vpn_settings_unavailable", call("disconnectByUser").await().error)
         HarnessMain.run { bridge.onVpnHostLost("tun_permission_revoked", bridge.captureHostLoss().first) }
         eventually("revoked") { bridge.quickTileState().messageCode == "tun_permission_revoked" }
         Thread.sleep(300)
@@ -2663,6 +2662,73 @@ class AndroidVpnBridgeHostTest {
         HarnessMain.drain()
         assertEquals(VpnStatus.ERROR, bridge.quickTileState().status)
         assertEquals("tun_permission_revoked", bridge.quickTileState().messageCode)
+    }
+
+    // VM campaign of 11/12/2026 (Android 9, its VPN settings disabled, as on Android TV builds that have
+    // none): the user stop of a connected tunnel was sent to settings that could not open, and the tunnel
+    // stayed up; disconnectByUser answered vpn_settings_unavailable and stopped nothing. Where the settings
+    // cannot open, it now stops in the app, as without a permanent VPN: IDLE without an error, the engine
+    // stopped, no visit noted, the restart's hold released, nothing left to restore. Below Android 10 the
+    // app stops no host: it stays, and its notification says Android's settings require an action.
+    @Test fun aUserStopWhoseVpnSettingsCannotOpenStopsWireGuardInTheApp() =
+        userStopWhoseVpnSettingsCannotOpen(VpnProtocol.WIREGUARD)
+
+    @Test fun aUserStopWhoseVpnSettingsCannotOpenStopsOpenVpnInTheApp() =
+        userStopWhoseVpnSettingsCannotOpen(VpnProtocol.OPENVPN)
+
+    private fun userStopWhoseVpnSettingsCannotOpen(protocol: VpnProtocol) {
+        android.os.Build.VERSION.SDK_INT = 28
+        SharedVpnHost.flags = null to null
+        if (protocol == VpnProtocol.OPENVPN) connectOpenVpn() else {
+            signIn()
+            assertNull(call("connectWireGuard", wireGuardArguments()).await().error)
+            eventually("connected delivered") { sink.events.contains(WIREGUARD_CONNECTED) }
+        }
+        context.missingActivity = "android.settings.VPN_SETTINGS"
+        HarnessControl.notifications.clear()
+        val wireGuardStops = HarnessControl.wireGuardStops
+        assertNull(call("disconnectByUser").await().error)
+        eventually("stopped in the app") { published() == "idle/null/null" }
+        Thread.sleep(200)
+        HarnessMain.drain()
+        assertTrue(context.startedActivities.none { it.action == "android.settings.VPN_SETTINGS" })
+        assertEquals("idle/null/null", published())
+        assertNull(bridgeField("activeProtocol"))
+        if (protocol == VpnProtocol.OPENVPN) {
+            assertEquals("stop", HarnessControl.openVpnService.lastOrNull())
+            assertFalse(engine().isConnected())
+        } else {
+            assertEquals(wireGuardStops + 1, HarnessControl.wireGuardStops)
+            assertFalse("the WireGuard tunnel is down", HarnessControl.wireGuardUp)
+        }
+        assertEquals("no visit noted", -1L, (bridgeField("settingsStopInstance") as java.util.concurrent.atomic.AtomicLong).get())
+        assertEquals("the restart's hold released", 0,
+            (bridgeField("processRestartHolds") as java.util.concurrent.atomic.AtomicInteger).get())
+        assertEquals("Android 9: the app stops no host", 0, HarnessControl.hostStops)
+        assertTrue(HarnessControl.notifications.toString(),
+            HarnessControl.notifications.contains("startProtocol(null,IDLE,reconnecting=false,action=true)"))
+        assertFalse(settledEvents().toString(), settledEvents().any { it.startsWith("error/") })
+        assertNull("nothing left to restore", registry().snapshot())
+    }
+
+    // The same on Android 10+ (Google TV 16 has no VPN settings either, same campaign): the stop Flutter sends
+    // for an IDLE it still shows, Android's answer unknown without a host, ended in vpn_settings_unavailable,
+    // an error in the app. It now ends in the app: IDLE, with nothing to stop.
+    @Test fun aUserStopOfAnOrdinaryIdleWithoutAHostStaysIdleWithoutVpnSettings() {
+        signIn()
+        HarnessControl.flagsNeedAHost = true
+        context.missingActivity = "android.settings.VPN_SETTINGS"
+        HarnessMain.drain()
+        assertEquals("idle/null/null", published())
+        assertNull(call("disconnectByUser").await().error)
+        Thread.sleep(200)
+        HarnessMain.drain()
+        assertTrue(context.startedActivities.none { it.action == "android.settings.VPN_SETTINGS" })
+        assertEquals("idle/null/null", published())
+        assertEquals(0, HarnessControl.wireGuardStops)
+        assertEquals(0, HarnessControl.hostStops)
+        assertEquals("no visit noted", -1L, (bridgeField("settingsStopInstance") as java.util.concurrent.atomic.AtomicLong).get())
+        assertFalse(settledEvents().toString(), settledEvents().any { it.startsWith("error/") })
     }
 
     // A visit the app never comes back from (the tile's, left for the home screen) ends after a few

@@ -460,7 +460,7 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
         self.assertEqual(44, data['checks']['turnstile-bridge']['junit']['passed'])
         self.assertEqual(20, data['checks']['turnstile-bridge']['javascript']['passed'])
         self.assertEqual(31, data['checks']['command-epochs']['junit']['passed'])
-        self.assertEqual(405, data['checks']['bridge-host']['junit']['passed'])
+        self.assertEqual(408, data['checks']['bridge-host']['junit']['passed'])
 
     def test_runs_below_the_cases_executed_on_30_october_are_refused(self):
         # Integration of corrections-20261029: Turnstile 44 JUnit + 20 JavaScript
@@ -598,12 +598,15 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
         # so again after a wait for a network until it is proven, and a new tunnel never inherits it;
         # then 405 with its B5 and B6 (10/12): a connection refused before it stops the tunnel in place (OpenVPN,
         # WireGuard) leaves it its resume record, and still withdraws its OpenVPN recovery (known limit); nothing
-        # calls VpnService.prepare before the VPN disclosure is accepted.
+        # calls VpnService.prepare before the VPN disclosure is accepted;
+        # then 408 with the VM campaign of 11/12: a user stop whose Android VPN settings cannot open (WireGuard,
+        # OpenVPN on Android 9, an IDLE shown on Android 14) is made in the app instead of failing.
         # The former floors (35, 15, 14, 26, 27, then 26, 33 and 43), their « +1 » runs or one lost case no longer qualify.
         for name, filename, count in [('turnstile-bridge','junit.log',35), ('turnstile-bridge','junit.log',43),
                                       ('command-epochs','result.log',14), ('command-epochs','result.log',26),
                                       ('command-epochs','result.log',27), ('command-epochs','result.log',28),
                                       ('command-epochs','result.log',30),
+                                      ('bridge-host','result.log',407), ('bridge-host','result.log',406), ('bridge-host','result.log',405),
                                       ('bridge-host','result.log',404), ('bridge-host','result.log',403), ('bridge-host','result.log',402),
                                       ('bridge-host','result.log',401),
                                       ('bridge-host','result.log',400), ('bridge-host','result.log',399), ('bridge-host','result.log',398),
@@ -660,7 +663,7 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
             with self.subTest(javascript=count), self.assertRaisesRegex(support.ValidationError, 'scenarios'):
                 support.summarize(self.directory)
         path.write_text(original)
-        self.assertEqual({'turnstile-bridge': 44, 'command-epochs': 31, 'bridge-host': 405}, support.HOST_JUNIT_MINIMUMS)
+        self.assertEqual({'turnstile-bridge': 44, 'command-epochs': 31, 'bridge-host': 408}, support.HOST_JUNIT_MINIMUMS)
         self.assertEqual(20, support.TURNSTILE_JAVASCRIPT_MINIMUM)
 
     def test_each_floor_is_the_number_of_cases_versioned_in_its_suite(self):
@@ -816,7 +819,7 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
 
     def test_host_junit_rejects_skips_missing_cases_and_duplicate_success(self):
         for name, filename, count in [('turnstile-bridge','junit.log',44),('command-epochs','result.log',31),
-                                      ('bridge-host','result.log',405)]:
+                                      ('bridge-host','result.log',408)]:
             path = self.directory/name/filename
             original = path.read_text()
             variations = [original.replace('.'*count, '.'*(count-1)+'I'),
@@ -839,14 +842,14 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
 
     def test_future_added_cases_are_counted_without_raising_a_fixed_ceiling(self):
         for name, filename, count in [('turnstile-bridge','junit.log',45),('command-epochs','result.log',32),
-                                      ('bridge-host','result.log',406)]:
+                                      ('bridge-host','result.log',409)]:
             (self.directory/name/filename).write_text('JUnit version 4.13.2\n'+'.'*count+'\nTime: 0.01\n\nOK ('+str(count)+' tests)\n')
         (self.directory/'turnstile-bridge/javascript.log').write_text('Generated HTML/JavaScript: PASS (21 scenarios, no network)\n')
         data = support.summarize(self.directory)
         self.assertEqual(45,data['checks']['turnstile-bridge']['junit']['passed'])
         self.assertEqual(21,data['checks']['turnstile-bridge']['javascript']['passed'])
         self.assertEqual(32,data['checks']['command-epochs']['junit']['passed'])
-        self.assertEqual(406,data['checks']['bridge-host']['junit']['passed'])
+        self.assertEqual(409,data['checks']['bridge-host']['junit']['passed'])
 
     def test_duplicate_step_names_cannot_hide_ambiguous_execution_receipts(self):
         self.steps_path.write_text(json.dumps(self.steps+[next(s for s in self.steps if s['name']=='command-epochs')]))

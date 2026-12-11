@@ -82,6 +82,9 @@
   dont Stealth a besoin, Automatique se connecte en WireGuard direct au lieu
   d'échouer avec « Démarrage WireGuard refusé », et Stealth échoue avec
   « Stealth indisponible ».
+- Appareils sans réglages VPN d'Android (téléviseurs Android 8 et 9
+  notamment) : quand ces réglages ne s'ouvrent pas, « Se déconnecter » arrête
+  le VPN dans l'app au lieu de ne rien faire en le laissant actif.
 
 Limite : les traductions autres que le français et l'anglais n'ont pas toutes
 été relues par un locuteur natif.
@@ -169,6 +172,9 @@ depuis.
 - Automatic and Stealth: when another app holds every local port Stealth
   needs, Automatic connects with direct WireGuard instead of failing with
   "WireGuard start rejected", and Stealth fails with "Stealth unavailable".
+- Devices without Android's VPN settings (Android 8 and 9 TVs in
+  particular): when those settings cannot open, "Disconnect" stops the VPN in
+  the app instead of doing nothing and leaving it up.
 
 Limit: translations other than French and English have not all been reviewed
 by a native speaker.
@@ -179,7 +185,7 @@ protocol shown. They replay the transport of the last successful connection
 
 ## Qualification / Validation
 
-Local validation: 24 steps passed (4,343 Flutter, 691 JVM, 299 Python and 405
+Local validation: 24 steps passed (4,348 Flutter, 691 JVM, 299 Python and 408
 bridge-host tests; lint without errors or warnings). The WireGuard native
 library is rebuilt with Go 1.27.4 and Xray-core 26.11.9, so it also changes the
 direct WireGuard path. Not yet tried: this build on an emulator or a device,

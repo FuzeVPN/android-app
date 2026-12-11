@@ -9,7 +9,7 @@ voir le [guide des APK](APK.fr.md).
 
 Les commandes de ce guide partent de la racine du dépôt, sauf
 indication contraire. La validation locale de 1.2.1+80201 passe ses 24 étapes :
-4 343 tests Flutter, 691 JVM, 299 Python et 405 bridge-host, lint sans erreur ni avertissement.
+4 348 tests Flutter, 691 JVM, 299 Python et 408 bridge-host, lint sans erreur ni avertissement.
 Les contrôles historiques 74016 restent dans le [registre daté](VALIDATION.md). Les résultats d’instrumentation, de signature et de VM sont
 détaillés dans le [registre daté](VALIDATION.md).
 
@@ -784,7 +784,7 @@ découvertes par les tests JVM Gradle ; leurs reçus restent séparés et
 obligatoires. L'agrégateur exige au moins les cas exécutés le 30 octobre 2026
 (`HOST_JUNIT_MINIMUMS` de `tools/validation_support.py`) : 44 tests JUnit et
 20 scénarios JavaScript pour `turnstile-bridge`, 31 tests pour
-`command-epochs` et 405 pour `bridge-host` (9 décembre 2026, attente du réseau avant la réservation au démarrage par Android, puis reprise Stealth sans entrée utilisable qui garde son tunnel ; 10 décembre 2026, connexion refusée avant l'arrêt du tunnel en place et mention VPN avant `VpnService.prepare`). Chaque plancher
+`command-epochs` et 408 pour `bridge-host` (9 décembre 2026, attente du réseau avant la réservation au démarrage par Android, puis reprise Stealth sans entrée utilisable qui garde son tunnel ; 10 décembre 2026, connexion refusée avant l'arrêt du tunnel en place et mention VPN avant `VpnService.prepare` ; 11 décembre 2026, arrêt de l'utilisateur dont les réglages VPN d'Android ne s'ouvrent pas). Chaque plancher
 JUnit est égal au
 nombre de `@Test` des sources de sa suite (contrôlé par `tools/tests`) : un
 cas ajouté doit relever le plancher dans le même changement. Aucun de ces

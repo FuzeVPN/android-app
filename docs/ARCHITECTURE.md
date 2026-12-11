@@ -156,7 +156,9 @@ système) ne compte pas.
 
 **Quand l'arrêt passe par les réglages VPN d'Android** (Android 8 et 9, VPN
 permanent), la demande attend le retour dans l'app, et seulement si le tunnel y
-a bien été arrêté.
+a bien été arrêté. Quand ces réglages ne s'ouvrent pas (appareil qui n'en a
+pas), l'arrêt se fait dans l'app et la demande suit la règle d'un arrêt dans
+l'app : rien n'attend un retour des réglages.
 
 **Une demande ne compte que si Play a lancé son flux.** L'état (connexions,
 demandes, date de la dernière en UTC) est une préférence opaque du stockage
@@ -488,6 +490,52 @@ dans l'app ; « actif », ou rien (Android 8 et 9) : les réglages. Un arrêt d�
 en cours n'en reçoit pas un second : un second appui parti de l'image encore à
 l'écran, avant que le bouton soit désactivé, ne fait rien.
 
+Certains appareils n'ont pas ces réglages (Google TV 16, par exemple) : leur
+ouverture échoue. Sur Android 8 et 9, où l'arrêt d'un tunnel connecté passe
+par eux, l'app ne pouvait alors plus arrêter le VPN : sur Android 9, réglages
+VPN désactivés pour simuler un téléviseur qui n'en a pas, « Se déconnecter »
+d'un tunnel WireGuard connecté n'ouvrait rien et ne l'arrêtait pas ; l'app
+restait « Connecté » sous la phrase qui renvoie à ces réglages, le trafic
+passait toujours par le tunnel, et un second appui faisait de même (campagne VM
+du 11/12/2026). Quand les réglages ne s'ouvrent pas, l'arrêt se fait désormais
+dans l'app, par le chemin ordinaire d'un arrêt sans VPN permanent : l'app, dont
+l'ouverture a échoué, demande l'arrêt au pont (`disconnectByUser`) ; le pont
+essaie à son tour les réglages et, faute de pouvoir les ouvrir, arrête le
+tunnel dans l'app au lieu de répondre `vpn_settings_unavailable`. Seul
+`openVpnSettings` répond encore cette erreur, que l'app ne montre pas. Il en
+va de même pour les arrêts que le pont décide seul (« Annuler » d'une reprise
+de tunnel, « Se déconnecter » d'une erreur dont le service reste). L'état finit
+« Déconnecté », sans code d'erreur, rien n'est restauré ensuite, et la demande
+d'avis suit la règle d'un arrêt dans l'app. Un second appui pendant cet arrêt
+n'en lance pas un autre. Après un premier échec d'ouverture, la phrase qui
+renvoie aux réglages (jamais affichée sur un téléviseur) disparaît jusqu'à la
+destruction de `MainActivity` : le moteur Flutter, détruit avec elle (touche
+Retour sur l'accueil de l'app, par exemple), oublie cet échec même quand le
+service VPN garde le processus, et l'app rouverte affiche de nouveau la phrase
+jusqu'au prochain échec. Sur Android 10 et plus, l'arrêt du service suit la
+règle de tout arrêt dans l'app : il s'arrête, sauf si Android le dit VPN
+permanent.
+
+Limites connues de ce cas. Sous Android 10, l'app n'arrête jamais le service
+(le VPN permanent ne s'y lit pas) : il reste au premier plan, et sa
+notification dit « Action requise dans les réglages Android », réglages
+absents sur ces appareils (texte inchangé, aucune nouvelle traduction). Le clic
+de la tuile qui envoie l'arrêt dans des réglages qui ne s'ouvrent pas ne fait
+toujours que la rafraîchir, tunnel maintenu : il y faudrait un autre chemin
+d'arrêt du pont pour la tuile, et aucun cas n'a été observé (la campagne
+passait par l'app). Si FuzeVPN est malgré tout le VPN permanent d'un tel
+appareil (réglage posé sans ces réglages, par une gestion d'appareil par
+exemple), « Se déconnecter » arrête quand même le tunnel dans l'app, et le pont
+ne restaure rien de lui-même. Sous Android 10, le service reste ; sur Android
+10 et plus, il s'arrête aussi : le pont ne lit la réponse d'Android qu'une fois
+l'interface fermée, et Android répond alors « inactif » même au VPN permanent
+(toujours pour une reprise OpenVPN dont le VPN n'est plus établi, d'ordinaire
+aussi pour un tunnel connecté, dont l'interface est fermée avant cette
+lecture). Un démarrage ultérieur par Android (au redémarrage de l'appareil, par
+exemple) ne trouve aucun état prêt : il finit en erreur, service gardé, avec
+« Se déconnecter », comme après tout arrêt explicite. Avec le blocage
+d'Android, le trafic reste bloqué sans tunnel jusqu'à une nouvelle connexion.
+
 La tuile reste cliquable (active) pendant une reprise de tunnel, WireGuard
 comme OpenVPN (« Reconnexion… »), et pendant ce qu'une reprise système affiche
 sans tunnel entre ses essais (son attente d'un réseau, sa pause) : son clic
@@ -563,6 +611,9 @@ qu'Android a donnée tant que le VPN de l'app était établi (« actif », ou ja
 lue : les réglages ; « inactif » : l'arrêt dans l'app). Les réglages ouverts, la
 reprise continue avec son service ; l'arrêt dans l'app ne vise qu'un tunnel que
 les réglages disent hors VPN permanent, dont le service peut alors s'arrêter.
+Seule exception, un appareil dont les réglages VPN d'Android ne s'ouvrent pas :
+l'arrêt s'y fait dans l'app même quand le VPN permanent est lu, et son service
+s'arrête alors (voir plus haut).
 L'annulation d'une connexion explicite, le tunnel connecté, une reprise qui
 garde son interface et l'erreur d'un arrêt non confirmé suivent toujours la
 réponse d'Android (seconde relecture de la septième, 28/11/2026).
@@ -607,7 +658,9 @@ trafic n'est pas protégé, avec un lien vers le guide de la protection Android
 VPN d'Android, qu'aucun bouton dédié de l'app ne propose sur TV, pas même sur
 la page d'une fin de session bloquée ; un arrêt demandé dans l'app
 (« Se déconnecter », « Annuler » d'une reprise de tunnel) y est pourtant encore
-envoyé sur Android 8 et 9, comme sur un téléphone ; audit du 9/12/2026, B10) ;
+envoyé sur Android 8 et 9, comme sur un téléphone, et se fait dans l'app quand
+le téléviseur n'a pas ces réglages ; audit du 9/12/2026, B10, et campagne VM du
+11/12/2026) ;
 il garde le message général si Android bloque les connexions sans VPN, ou si un
 arrêt non confirmé (du pont ou de l'app) a pu laisser le moteur actif. Une
 erreur construite par l'app garde la dernière protection connue. La
