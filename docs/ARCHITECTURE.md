@@ -279,8 +279,9 @@ restauration du compte ou au renouvellement du jeton invité, que sans tunnel
 à couper : tunnel au repos, erreur hors OpenVPN (que le suivi n'arrête pas),
 ou erreur OpenVPN publiée une fois le moteur libéré (son arrêt préalable ne
 coupe rien). Ces trois cas valent même si le service VPN de l'app reste actif
-sans tunnel, par exemple sur Android 10 et plus après l'échec d'une connexion
-par la tuile des réglages rapides : ce service ne porte aucun trafic. Un
+sans tunnel, par exemple après l'échec d'une connexion par la tuile des
+réglages rapides, sur Android 9 comme sur Android 14 : ce service ne porte
+aucun trafic. Un
 tunnel qui tourne déjà (lancé par exemple par la tuile, qui ne lit pas la
 migration) n'est jamais coupé sans demande : la carte de migration et son
 bouton de reprise restent, et c'est la reprise qui l'arrête. Dès que ce

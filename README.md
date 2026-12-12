@@ -13,7 +13,7 @@ are not included here.
 
 ## Download
 
-Current version: **1.1.0** (build 80100).
+Current version: **1.2.1** (build 80201).
 
 Signed APKs are attached to each
 [GitHub release](https://github.com/FuzeVPN/android-app/releases), with their
@@ -24,29 +24,33 @@ how to check it before installing.
 If you installed FuzeVPN from Google Play, keep updating it there: Google Play
 and GitHub builds are signed with different keys, so one cannot update the other.
 
-## What's new in 1.1.0
+## What's new in 1.2.1
 
-- Android TV, Google TV and Fire TV: the app installs on TVs and is driven
-  with the remote. Links appear with a QR code to scan from a phone, and
-  TV-only apps can be kept outside the VPN. On Fire TV, no subscription is
-  sold in the app: sign in with an account that is already subscribed.
-- Ad blocker: in Account > Protection, a switch makes the FuzeVPN servers
-  block known advertising and tracking domains, with WireGuard and OpenVPN
-  alike, without reconnecting.
-- OpenVPN: the server certificate is checked again, and weak keys, signatures
-  and ciphers are refused. After a drop, traffic stays blocked until the
-  tunnel resumes.
-- Always-on VPN: when Android stops the app, the tunnel waits for the network
-  and comes back by itself.
-- Signing out is confirmed with the server, even when the phone was offline.
-- The Android VPN settings are named with the exact label Android shows, in
-  44 more languages.
+- Protocol: Connection > Advanced options > Protocol offers Automatic (the
+  default), WireGuard, OpenVPN and Stealth, each with a short description.
+- Stealth: for networks and countries that block VPNs, the WireGuard
+  connection looks like ordinary web traffic (VLESS + REALITY, through
+  Xray-core built into the app). Slower, it is a fallback, offered only once
+  the FuzeVPN service enables it for the account.
+- Automatic: the app connects with WireGuard and, if WireGuard is blocked,
+  tries Stealth in the same tunnel, without dropping the protection.
+- Offline or service unreachable: the app tells apart a phone without
+  Internet, a captive portal, a network without validated access and an
+  unreachable FuzeVPN service, instead of showing an API error.
+- Always-on VPN: a restart or a shutdown while waiting for a network no longer
+  blocks the restore, and the screen shows "Waiting for network".
+- Devices without Android's VPN settings (Android 8 and 9 TVs in particular):
+  "Disconnect" stops the VPN in the app.
+- Fixes from an audit of the app: a pending location change, the VPN
+  disclosure, the password manager and an OpenVPN certificate on a phone whose
+  clock is behind.
 
 Details in the [release notes](docs/RELEASE_NOTES.md).
 
 ## Features
 
-- WireGuard and OpenVPN tunnels integrated with Android VPN services.
+- WireGuard and OpenVPN tunnels integrated with Android VPN services, with
+  an Automatic choice and Stealth for networks that block VPNs.
 - Dedicated VPN disclosure and explicit consent before Android permission,
   with an option to decline. See the [video walkthrough](docs/VPN_DISCLOSURE.md).
 - Country/city locations, search, favourites and confirmed location changes.

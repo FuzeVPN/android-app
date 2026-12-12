@@ -190,8 +190,19 @@ protocol shown. They replay the transport of the last successful connection
 Local validation: 24 steps passed (4,365 Flutter, 691 JVM, 299 Python and 408
 bridge-host tests; lint without errors or warnings). The WireGuard native
 library is rebuilt with Go 1.27.4 and Xray-core 26.11.9, so it also changes the
-direct WireGuard path. Not yet tried: this build on an emulator or a device,
-and a real Stealth entry.
+direct WireGuard path. On x86_64 emulators, the build of the tagged commit
+passed connection, location change and disconnection with WireGuard, OpenVPN
+and Automatic on Android 14, the pending location change after a forced stop
+and the quick settings tile on Android 14, and disconnection without Android's
+VPN settings on Android 9 and on a Google TV (Android 16). On 12 December, the
+release build passed the same WireGuard, OpenVPN and Automatic checks and the
+forced-stop case on Android 14, and WireGuard and "Disconnect" on the Google TV
+emulator: the universal APK derived from the Play bundle, re-signed with the
+debug key, whose code, assets and native libraries are identical to the
+bundle's. Not tried: a real Stealth entry, the arm64-v8a and armeabi-v7a builds
+on a device, and two cases the emulators could not produce (opening the app
+during a tile attempt, and a tile tunnel connected with a pending location
+change).
 
 ---
 

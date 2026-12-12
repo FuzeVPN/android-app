@@ -13,7 +13,7 @@ services distincts, absents de ce dépôt.
 
 ## Télécharger
 
-Version actuelle : **1.1.0** (build 80100).
+Version actuelle : **1.2.1** (build 80201).
 
 Des APK signés sont joints à chaque
 [release GitHub](https://github.com/FuzeVPN/android-app/releases), avec leurs
@@ -25,25 +25,27 @@ Si vous avez installé FuzeVPN depuis Google Play, continuez à le mettre à jou
 par Google Play : les versions Google Play et GitHub sont signées avec des clés
 différentes, l'une ne peut pas mettre à jour l'autre.
 
-## Nouveautés de la 1.1.0
+## Nouveautés de la 1.2.1
 
-- Android TV, Google TV et Fire TV : l'app s'installe sur les téléviseurs et
-  se pilote à la télécommande. Les liens s'affichent avec un QR code à scanner
-  depuis un téléphone, et les apps propres à la TV peuvent passer hors du VPN.
-  Sur Fire TV, aucun abonnement ne s'achète dans l'app : on se connecte avec
-  un compte déjà abonné.
-- Bloqueur de publicité : dans Compte > Protection, un interrupteur fait
-  bloquer par les serveurs FuzeVPN les domaines de publicité et de pistage
-  connus, en WireGuard comme en OpenVPN, sans reconnexion.
-- OpenVPN : le certificat du serveur est de nouveau contrôlé, et les clés,
-  signatures et chiffrements faibles sont refusés. Après une coupure, le
-  trafic reste bloqué jusqu'à la reprise du tunnel.
-- VPN permanent : quand Android arrête l'app, le tunnel attend le réseau puis
-  revient seul.
-- La déconnexion du compte est confirmée auprès du serveur, même si le
-  téléphone était hors ligne.
-- Les réglages VPN d'Android sont cités sous le libellé exact qu'Android
-  affiche, dans 44 langues de plus.
+- Protocole : Connexion > Options avancées > Protocole propose Automatique
+  (par défaut), WireGuard, OpenVPN et Stealth, chacun avec une courte
+  description.
+- Stealth : pour les réseaux et les pays qui bloquent les VPN, la connexion
+  WireGuard passe pour du trafic Web ordinaire (VLESS + REALITY, par Xray-core
+  intégré à l'app). Plus lent, il sert de secours et n'est proposé que lorsque
+  le service FuzeVPN l'active pour le compte.
+- Automatique : l'app se connecte en WireGuard et, si WireGuard est bloqué,
+  essaie Stealth dans le même tunnel, sans couper la protection.
+- Hors ligne ou service injoignable : l'app distingue un téléphone sans
+  Internet, un portail captif, un réseau sans accès validé et un service
+  FuzeVPN injoignable, au lieu d'afficher une erreur d'API.
+- VPN permanent : un redémarrage ou une extinction pendant l'attente du réseau
+  ne bloque plus la reprise, et l'écran affiche « En attente de réseau ».
+- Appareils sans réglages VPN d'Android (téléviseurs Android 8 et 9
+  notamment) : « Se déconnecter » arrête le VPN dans l'app.
+- Corrections issues d'un audit de l'app : changement d'emplacement en
+  attente, mention VPN, gestionnaire de mots de passe et certificat OpenVPN
+  sur un téléphone dont l'horloge retarde.
 
 Détails dans les [notes de version](docs/RELEASE_NOTES.md).
 
