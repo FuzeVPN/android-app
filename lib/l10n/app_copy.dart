@@ -476,6 +476,25 @@ abstract final class AppCopy {
         localizations.connection_protocolOpenVpnHint,
       'connection.protocolStealthHint' =>
         localizations.connection_protocolStealthHint,
+      'connection.protocolAmneziaWgHint' =>
+        localizations.connection_protocolAmneziaWgHint,
+      'connection.amneziaLocationLocked' =>
+        localizations.connection_amneziaLocationLocked,
+      'connection.removeAmneziaTitle' =>
+        localizations.connection_removeAmneziaTitle,
+      'connection.removeAmneziaBody' =>
+        localizations.connection_removeAmneziaBody,
+      'connection.removeOnlyAmneziaBody' =>
+        localizations.connection_removeOnlyAmneziaBody,
+      'connection.renewAmneziaTitle' =>
+        localizations.connection_renewAmneziaTitle,
+      'connection.renewAmneziaBody' =>
+        localizations.connection_renewAmneziaBody,
+      'connection.amneziaActivating' =>
+        localizations.connection_amneziaActivating,
+      'connection.amneziaConflict' => localizations.connection_amneziaConflict,
+      'connection.amneziaTimeout' => localizations.connection_amneziaTimeout,
+      'connection.amneziaRemoved' => localizations.connection_amneziaRemoved,
       'connection.connect' => localizations.connection_connect,
       'connection.connecting' => localizations.connection_connecting,
       'connection.disconnect' => localizations.connection_disconnect,
@@ -554,6 +573,8 @@ abstract final class AppCopy {
       'devices.added' => localizations.devices_added(arguments['date'] ?? ''),
       'devices.unnamed' => localizations.devices_unnamed,
       'action.remove' => localizations.action_remove,
+      'action.removeAmneziaProfile' =>
+        localizations.action_removeAmneziaProfile,
       'settings.title' => localizations.settings_title,
       'settings.subtitle' => localizations.settings_subtitle,
       'settings.appearance' => localizations.settings_appearance,

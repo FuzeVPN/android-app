@@ -316,6 +316,50 @@ class AppLocalizationsFil extends AppLocalizations {
       'Para sa mga network at bansang nagba-block ng VPN: pinapamukhang karaniwang web traffic ang iyong koneksyon. Mas mabagal: itabi ito bilang alternatibo.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Direktang UDP tunnel sa mga compatible na server lang.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Upang magpalit ng lokasyon, alisin ang profile ng AmneziaWG habang nakadiskonekta ang VPN.';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'Alisin ang profile ng AmneziaWG?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Aalisin ng app ang profile ng AmneziaWG at buburahin ang key nito sa device na ito. Mananatili ang iba pang profile.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Ito lang ang profile sa device na ito. Kapag inalis mo ito, mabubura ang key nito at maaalis ang device sa iyong account. Makakapagdagdag ka ng isa pang device.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'I-renew ang pagkakakilanlan ng AmneziaWG?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Binawi ang access sa AmneziaWG. Gagawa ang FuzeVPN ng bagong pares ng mga key sa device na ito upang makakonekta kang muli.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Ina-activate ang iyong profile ng AmneziaWG. Subukang muli pagkalipas ng ilang sandali.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'May ibang profile ng AmneziaWG na naka-link sa device na ito. Alisin muna ang lumang profile bago gumawa ng bago.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Hindi makakonekta ang AmneziaWG. Sumubok ng ibang protocol o network.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'Naalis na ang profile ng AmneziaWG at nabura na ang key nito sa device na ito.';
+
+  @override
   String get connection_connect => 'Kumonekta';
 
   @override
@@ -513,6 +557,9 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get action_remove => 'Alisin';
+
+  @override
+  String get action_removeAmneziaProfile => 'Alisin ang AmneziaWG';
 
   @override
   String get settings_title => 'Mga setting';

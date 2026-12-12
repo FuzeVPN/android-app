@@ -311,6 +311,49 @@ class AppLocalizationsSi extends AppLocalizations {
       'VPN අවහිර කරන ජාල සහ රටවල් සඳහා: ඔබගේ සම්බන්ධතාවය සාමාන්‍ය වෙබ් තදබදයක් ලෙස පෙන්වයි. මන්දගාමී: විකල්පයක් ලෙස තබා ගන්න.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'සෘජු UDP උමඟ ලබා ගත හැක්කේ අනුකූල සේවාදායකවල පමණි.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'ස්ථානය වෙනස් කිරීමට VPN විසන්ධි කර ඇති විට AmneziaWG පැතිකඩ ඉවත් කරන්න.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'AmneziaWG පැතිකඩ ඉවත් කරන්නද?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'යෙදුම AmneziaWG පැතිකඩ ඉවත් කර එහි යතුර මෙම උපාංගයෙන් මකා දමනු ඇත. අනෙක් පැතිකඩ එලෙසම පවතිනු ඇත.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'මෙම උපාංගයේ ඇති එකම පැතිකඩ මෙයයි. එය ඉවත් කළ විට එහි යතුර මැකී යන අතර මෙම උපාංගය ඔබේ ගිණුමෙන් ඉවත් වේ. එවිට තවත් උපාංගයක් එක් කිරීමට ඉඩ ලැබේ.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'AmneziaWG අනන්‍යතාව නවීකරණය කරන්නද?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWG භාවිත කිරීමට තිබූ අවසරය අහෝසි කර ඇත. නැවත සම්බන්ධ වීමට FuzeVPN මෙම උපාංගයේ නව යතුරු යුගලයක් සාදනු ඇත.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'ඔබේ AmneziaWG පැතිකඩ සක්‍රිය කරමින් පවතී. මොහොතකින් නැවත උත්සාහ කරන්න.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'වෙනත් AmneziaWG පැතිකඩක් මෙම උපාංගයට සම්බන්ධ කර ඇත. නව පැතිකඩක් සෑදීමට පෙර පැරණි පැතිකඩ ඉවත් කරන්න.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG හරහා සම්බන්ධ වීමට නොහැකි විය. වෙනත් ප්‍රොටොකෝලයක් හෝ ජාලයක් භාවිත කර බලන්න.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'AmneziaWG පැතිකඩ ඉවත් කර එහි යතුර මෙම උපාංගයෙන් මකා දමා ඇත.';
+
+  @override
   String get connection_connect => 'සම්බන්ධ වන්න';
 
   @override
@@ -506,6 +549,9 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get action_remove => 'ඉවත් කරන්න';
+
+  @override
+  String get action_removeAmneziaProfile => 'AmneziaWG ඉවත් කරන්න';
 
   @override
   String get settings_title => 'සැකසුම්';

@@ -313,6 +313,48 @@ class AppLocalizationsIt extends AppLocalizations {
       'Per reti e Paesi che bloccano le VPN: fa sembrare la connessione normale traffico web. Più lento: da tenere come riserva.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Tunnel UDP diretto solo sui server compatibili.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Per cambiare posizione, rimuovi il profilo AmneziaWG quando la VPN è disconnessa.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'Rimuovere il profilo AmneziaWG?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'L’app rimuoverà il profilo AmneziaWG e ne cancellerà la chiave da questo dispositivo. Gli altri profili verranno conservati.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Questo è l’unico profilo del dispositivo. Se lo rimuovi, verrà cancellata la sua chiave, il dispositivo verrà rimosso dal tuo account e si libererà un posto.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'Rinnovare l’identità AmneziaWG?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'L’accesso ad AmneziaWG è stato revocato. Per riconnetterti, FuzeVPN creerà una nuova coppia di chiavi su questo dispositivo.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Attivazione del profilo AmneziaWG in corso. Riprova tra qualche istante.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'A questo dispositivo è associato un altro profilo AmneziaWG. Rimuovi il vecchio profilo prima di crearne uno nuovo.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Connessione con AmneziaWG non riuscita. Prova un altro protocollo o un’altra rete.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'Il profilo AmneziaWG è stato rimosso e la sua chiave è stata cancellata da questo dispositivo.';
+
+  @override
   String get connection_connect => 'Connetti';
 
   @override
@@ -510,6 +552,9 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get action_remove => 'Rimuovi';
+
+  @override
+  String get action_removeAmneziaProfile => 'Rimuovi AmneziaWG';
 
   @override
   String get settings_title => 'Impostazioni';

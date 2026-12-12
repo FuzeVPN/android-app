@@ -7,6 +7,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/app_controller.dart';
 import 'package:fuzevpn_android/app_theme.dart';
+import 'package:fuzevpn_android/core/amneziawg.dart';
 import 'package:fuzevpn_android/core/api_client.dart'
     show ApiHttpTransport, ApiHttpRequest, ApiHttpResponse;
 import 'package:fuzevpn_android/core/api_exception.dart';
@@ -28,6 +29,8 @@ import 'package:fuzevpn_android/l10n/app_localization_delegates.dart';
 import 'package:fuzevpn_android/l10n/generated/app_localizations.dart';
 import 'package:fuzevpn_android/native_vpn_bridge.dart';
 
+part 'support/amneziawg_controller_cases.dart';
+part 'support/amneziawg_interface_cases.dart';
 part 'support/api_refresh_cases.dart';
 part 'support/audit_regression_cases.dart';
 part 'support/diagnostics_controller_cases.dart';
@@ -141,6 +144,8 @@ DeviceLocationMigration _locationMigration({
 );
 
 void main() {
+  amneziaControllerTests();
+  amneziaInterfaceTests();
   locationCapacityControllerTests();
   locationChangeControllerTests();
   favoriteControllerTests();
@@ -1056,7 +1061,7 @@ void main() {
     errorCode: 'ipv6_unavailable',
   );
   group('IPv6 explicit activation', () {
-    for (final protocol in VpnProtocol.values) {
+    for (final protocol in dualLocation.supportedProtocols) {
       test(
         'refreshes public catalog for $protocol despite device projection',
         () async {

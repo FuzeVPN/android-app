@@ -454,8 +454,8 @@ class VpnRuntimeState {
   final VpnProtocol? protocol;
 
   /// [VpnTransport.stealth] while the current WireGuard tunnel goes through
-  /// the Xray envelope (`"transport": "stealth"`). Anything else, an older
-  /// bridge or an OpenVPN tunnel included, is direct.
+  /// the Xray envelope (`"transport": "stealth"`). Older bridges, OpenVPN
+  /// and AmneziaWG report a direct connection.
   final VpnTransport transport;
   final String? messageCode;
   final DateTime? connectedAt;
@@ -510,7 +510,7 @@ class VpnRuntimeState {
           messageCode == 'system_vpn_restoring' ||
           isWireGuardRecovery);
 
-  /// A WireGuard recovery, or a system start without a tunnel of this app
+  /// A WireGuard or AmneziaWG recovery, or a start without a tunnel of this app
   /// whose record says no usable network at its last look, waiting for a
   /// network before its next attempt (VpnState.isWaitingForNetwork).
   bool get isWaitingForNetwork =>
@@ -524,12 +524,17 @@ class VpnRuntimeState {
   bool get isSystemRestore =>
       phase == VpnRuntimePhase.connecting &&
       messageCode == 'system_vpn_restoring';
+
+  /// The native WireGuard controller also holds and resumes AmneziaWG.
+  /// Only a WireGuard tunnel can switch to Stealth.
   bool get isWireGuardRecovery =>
       phase == VpnRuntimePhase.connecting &&
-      protocol == VpnProtocol.wireGuard &&
+      (protocol == VpnProtocol.wireGuard ||
+          protocol == VpnProtocol.amneziaWg) &&
       (messageCode == 'wireguard_waiting_network' ||
           messageCode == 'wireguard_recovering' ||
-          messageCode == stealthRecoveryStalledCode);
+          (protocol == VpnProtocol.wireGuard &&
+              messageCode == stealthRecoveryStalledCode));
 
   /// A recovery of a tunnel of the Stealth choice that has no usable stealth
   /// entry left: native code keeps the tunnel, which blocks the traffic, and

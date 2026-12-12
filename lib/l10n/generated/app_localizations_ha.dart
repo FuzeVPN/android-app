@@ -314,6 +314,49 @@ class AppLocalizationsHa extends AppLocalizations {
       'Don cibiyoyin sadarwa da ƙasashen da ke toshe VPN: yana sa haɗinku ya yi kama da zirga-zirgar yanar gizo ta yau da kullum. Ya fi jinkiri: ku ajiye shi a matsayin madadin.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Ramin UDP kai tsaye a kan sabobin da ke goyon bayansa kawai.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Don canja wuri, ku cire bayanin martabar AmneziaWG lokacin da VPN ba ya haɗe.';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'A cire bayanin martabar AmneziaWG?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Manhajar za ta cire bayanin martabar AmneziaWG ta kuma goge maɓallinsa daga wannan na’ura. Sauran bayanan martaba za su kasance a nan.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Wannan ne kaɗai bayanin martaba a wannan na’ura. Idan kuka cire shi, za a goge maɓallinsa, a cire na’urar daga asusunku, sannan a sami wuri don wata na’ura.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'A sabunta shaidar AmneziaWG?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'An soke damarku ta amfani da AmneziaWG. Don ku sake haɗawa, FuzeVPN zai ƙirƙiri sabbin maɓallai guda biyu masu aiki tare a wannan na’ura.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Ana kunna bayanin martabar AmneziaWG ɗinku. Ku sake gwadawa nan da ɗan lokaci.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'An haɗa wani bayanin martabar AmneziaWG da wannan na’ura. Ku cire tsohon kafin ku ƙirƙiri sabo.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'An kasa haɗawa ta AmneziaWG. Ku gwada wata ƙa’ida ko wata hanyar sadarwa.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'An cire bayanin martabar AmneziaWG kuma an goge maɓallinsa daga wannan na’ura.';
+
+  @override
   String get connection_connect => 'Haɗa';
 
   @override
@@ -505,6 +548,9 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get action_remove => 'Cire';
+
+  @override
+  String get action_removeAmneziaProfile => 'Cire AmneziaWG';
 
   @override
   String get settings_title => 'Saituna';

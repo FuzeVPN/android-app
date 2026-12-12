@@ -312,6 +312,49 @@ class AppLocalizationsKn extends AppLocalizations {
       'VPN ನಿರ್ಬಂಧಿಸುವ ನೆಟ್‌ವರ್ಕ್‌ಗಳು ಮತ್ತು ದೇಶಗಳಿಗಾಗಿ: ನಿಮ್ಮ ಸಂಪರ್ಕವನ್ನು ಸಾಮಾನ್ಯ ವೆಬ್ ಟ್ರಾಫಿಕ್‌ನಂತೆ ತೋರಿಸುತ್ತದೆ. ನಿಧಾನ: ಪರ್ಯಾಯವಾಗಿ ಇಟ್ಟುಕೊಳ್ಳಿ.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'ನೇರ UDP ಟನಲ್ ಹೊಂದಿಕೆಯಾಗುವ ಸರ್ವರ್‌ಗಳಲ್ಲಿ ಮಾತ್ರ ಲಭ್ಯವಿದೆ.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'ಸ್ಥಳ ಬದಲಿಸಲು VPN ಸಂಪರ್ಕ ಕಡಿತಗೊಂಡಿರುವಾಗ AmneziaWG ಪ್ರೊಫೈಲ್ ಅನ್ನು ತೆಗೆದುಹಾಕಿ.';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'AmneziaWG ಪ್ರೊಫೈಲ್ ಅನ್ನು ತೆಗೆದುಹಾಕಬೇಕೇ?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'ಆ್ಯಪ್ AmneziaWG ಪ್ರೊಫೈಲ್ ಅನ್ನು ತೆಗೆದುಹಾಕಿ ಈ ಸಾಧನದಿಂದ ಅದರ ಕೀಯನ್ನು ಅಳಿಸುತ್ತದೆ. ಇತರ ಪ್ರೊಫೈಲ್‌ಗಳು ಹಾಗೆಯೇ ಉಳಿಯುತ್ತವೆ.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'ಈ ಸಾಧನದಲ್ಲಿರುವ ಏಕೈಕ ಪ್ರೊಫೈಲ್ ಇದು. ಇದನ್ನು ತೆಗೆದುಹಾಕಿದರೆ ಇದರ ಕೀ ಅಳಿಸಿಹೋಗುತ್ತದೆ ಮತ್ತು ನಿಮ್ಮ ಖಾತೆಯಿಂದ ಈ ಸಾಧನವನ್ನು ತೆಗೆದುಹಾಕಲಾಗುತ್ತದೆ. ಇದರಿಂದ ಮತ್ತೊಂದು ಸಾಧನಕ್ಕೆ ಸ್ಥಳಾವಕಾಶ ಸಿಗುತ್ತದೆ.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'AmneziaWG ಗುರುತನ್ನು ನವೀಕರಿಸಬೇಕೇ?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWG ಬಳಸುವ ಅನುಮತಿಯನ್ನು ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ. ಮತ್ತೆ ಸಂಪರ್ಕಿಸಲು FuzeVPN ಈ ಸಾಧನದಲ್ಲಿ ಹೊಸ ಕೀ ಜೋಡಿಯನ್ನು ರಚಿಸುತ್ತದೆ.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'ನಿಮ್ಮ AmneziaWG ಪ್ರೊಫೈಲ್ ಅನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಲಾಗುತ್ತಿದೆ. ಸ್ವಲ್ಪ ಸಮಯದ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'ಈ ಸಾಧನಕ್ಕೆ ಮತ್ತೊಂದು AmneziaWG ಪ್ರೊಫೈಲ್ ಲಿಂಕ್ ಆಗಿದೆ. ಹೊಸ ಪ್ರೊಫೈಲ್ ರಚಿಸುವ ಮೊದಲು ಹಳೆಯದನ್ನು ತೆಗೆದುಹಾಕಿ.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG ಸಂಪರ್ಕ ಸಾಧಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಬೇರೆ ಪ್ರೋಟೋಕಾಲ್ ಅಥವಾ ನೆಟ್‌ವರ್ಕ್ ಬಳಸಿ ನೋಡಿ.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'AmneziaWG ಪ್ರೊಫೈಲ್ ಅನ್ನು ತೆಗೆದುಹಾಕಲಾಗಿದೆ ಮತ್ತು ಈ ಸಾಧನದಿಂದ ಅದರ ಕೀಯನ್ನು ಅಳಿಸಲಾಗಿದೆ.';
+
+  @override
   String get connection_connect => 'ಸಂಪರ್ಕಿಸಿ';
 
   @override
@@ -506,6 +549,9 @@ class AppLocalizationsKn extends AppLocalizations {
 
   @override
   String get action_remove => 'ತೆಗೆದುಹಾಕಿ';
+
+  @override
+  String get action_removeAmneziaProfile => 'AmneziaWG ತೆಗೆದುಹಾಕಿ';
 
   @override
   String get settings_title => 'ಸೆಟ್ಟಿಂಗ್‌ಗಳು';

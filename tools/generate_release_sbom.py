@@ -25,6 +25,10 @@ import zipfile
 
 TOOL = "FuzeVPN generate_release_sbom.py/1"
 XRAY_MODULE = "github.com/xtls/xray-core"
+SOURCE_MANIFEST = "android/source-distribution/completeness.manifest.json"
+WIREGUARD_MODULE = "golang.zx2c4.com/wireguard"
+AMNEZIA_MODULE = "github.com/amnezia-vpn/amneziawg-go/v3"
+AMNEZIA_ANDROID_URL = "https://github.com/amnezia-vpn/amneziawg-android"
 LOCK = "android/gradle/dependency-locks/app-patched.lockfile"
 AAR_METADATA = "android/third_party/wireguard-android/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json"
 GO_MOD = "android/third_party/wireguard-android/tunnel/tools/libwg-go/go.mod"
@@ -319,6 +323,53 @@ class Inventory:
         return ref, entries
 
 
+def is_git_commit(value: object) -> bool:
+    return isinstance(value, str) and re.fullmatch(r"[0-9a-f]{40}", value) is not None
+
+
+def read_tunnel_modules(metadata: dict, go_libraries: list[dict], go_sums: dict, read) -> list[dict]:
+    """Cross-check both tunnel engines in every ABI of a combined WireGuard / AmneziaWG AAR."""
+    native = metadata["nativeBuild"]
+    record = metadata.get("amneziaWg")
+    modules_by_abi = [entry["goBuildInfo"]["modules"] for entry in go_libraries]
+    if ("amneziaWg" not in metadata and "amneziaWg" not in native and "amnezia-android.go" not in native["sourceHashes"]
+            and not any(m["path"] == AMNEZIA_MODULE for modules in modules_by_abi for m in modules)):
+        return []  # Preserve earlier AAR inventories without the combined tunnel provenance.
+    if not isinstance(record, dict) or record != native.get("amneziaWg"):
+        raise ValueError("AmneziaWG needs matching AAR and native build provenance")
+    if (record.get("module") != AMNEZIA_MODULE or record.get("protocolVersion") != "3.1"
+            or record.get("license") != "MIT" or record.get("androidLicense") != "Apache-2.0"
+            or not re.fullmatch(r"v3\.1\.\d{8}", str(record.get("version")))
+            or not all(is_git_commit(record.get(k)) for k in ("commit", "androidCommit"))
+            or not {"amnezia-android.go", "jni.c"} <= native["sourceHashes"].keys()):
+        raise ValueError("Invalid AmneziaWG Android or Go provenance")
+    manifest = json.loads(read(SOURCE_MANIFEST).decode("utf-8-sig"))
+    wireguard, wireguard_version = native["module"].split()
+    if wireguard != WIREGUARD_MODULE:
+        raise ValueError("Combined tunnel provenance must identify the WireGuard module")
+    engines = []
+    for name, module, version in (("WireGuard", wireguard, wireguard_version),
+                                  ("AmneziaWG", AMNEZIA_MODULE, record["version"])):
+        linked = [[m for m in modules if m["path"] == module] for modules in modules_by_abi]
+        if not linked or any(len(matches) != 1 or matches[0]["version"] != version for matches in linked):
+            raise ValueError(f"Embedded {name} module differs from AAR provenance")
+        locked = go_sums.get((module, version))
+        if not locked or any(matches[0]["goSum"] and matches[0]["goSum"] != locked for matches in linked):
+            raise ValueError(f"{name} module checksum missing from or inconsistent with go.sum")
+        pins = [item for item in manifest["components"] if item["name"] == module]
+        if len(pins) != 1:
+            raise ValueError(f"Expected one {name} module in the source distribution")
+        pin = pins[0]
+        if (pin.get("version") != version or pin.get("go_sum") != locked or pin.get("license") != "MIT"
+                or pin.get("android_runtime_dependency") is not True or not pin.get("repository")
+                or not is_git_commit(pin.get("commit"))
+                or (module == AMNEZIA_MODULE and pin["commit"] != record["commit"])
+                or (module == wireguard and not version.endswith("-" + pin["commit"][:12]))):
+            raise ValueError(f"{name} module differs from the pinned source distribution")
+        engines.append(pin)
+    return engines
+
+
 def read_modified_xray_files(xray: dict, read, go_source_dir: str, source_hashes: dict) -> dict:
     """Read and check each Xray-core file changed by the reviewed patch compiled into libwg-go.
 
@@ -477,6 +528,7 @@ def generate(root: Path, *, created: str, lock: str = LOCK, aab: Path | None = N
         raise ValueError("WireGuard AAR is missing an ABI recorded in its provenance")
     xray = metadata.get("xrayCore")
     go_libraries = [entry for entry in aar_entries if "goBuildInfo" in entry]
+    tunnel_modules = read_tunnel_modules(metadata, go_libraries, go_sums, read)
     linked_xray = {(m["path"], m["version"]) for entry in go_libraries for m in entry["goBuildInfo"]["modules"]
                    if m["path"] == XRAY_MODULE}
     if xray is None and linked_xray:
@@ -536,6 +588,22 @@ def generate(root: Path, *, created: str, lock: str = LOCK, aab: Path | None = N
         native_components.append(name)
     modified_files = [] if modified_xray is None else attribute_modified_xray_files(
         inventory, modified_xray, go_libraries, source_id, declare)
+    # The adapted Android bridge and the two statically linked Go modules have separate origins.
+    for pin in tunnel_modules:
+        module_id = identifier("GoModule", pin["name"] + "@" + pin["version"])
+        declare(module_id, pin["license"], f"git+{pin['repository']}@{pin['commit']}")
+    if tunnel_modules:
+        amnezia = metadata["amneziaWg"]
+        android_commit = amnezia["androidCommit"]
+        android_name = "amneziawg-android"
+        android_id = inventory.package("NativeInput", android_name + "@" + android_commit,
+            android_name, amnezia["version"], source_purl(AMNEZIA_ANDROID_URL, android_name, android_commit),
+            {"scope": "adapted-android-userspace-tunnel", "source": AAR_METADATA, "commit": android_commit,
+             "protocolVersion": amnezia["protocolVersion"], "integration": "Java backend, JNI and Go bridge"})
+        declare(android_id, amnezia["androidLicense"], f"git+{AMNEZIA_ANDROID_URL}@{android_commit}")
+        inventory.link(android_id, "BUILD_DEPENDENCY_OF", aar_id)
+        for library in go_libraries:
+            inventory.link(library["id"], "GENERATED_FROM", android_id, "Adapted JNI and Go bridge")
     # libwg.so and libwg-quick.so are upstream wireguard-tools binaries kept in the AAR.
     tools_commit = submodules["wireguard-tools"]
     tool_entries = [entry for entry in aar_entries if PurePosixPath(entry["path"]).name in {"libwg.so", "libwg-quick.so"}]
@@ -592,6 +660,8 @@ def generate(root: Path, *, created: str, lock: str = LOCK, aab: Path | None = N
             if purl not in old_purls and purl.rsplit("@", 1)[0] in old_maven_modules),
         "newInventoryCoversEveryRuntimeCoordinate": True,
         "retainedJavaComponentsAfterR8": "not-established; lock and bundle dependency metadata are not code retention proofs"}
+    if tunnel_modules:
+        coverage["nativeComponents"].extend(["amneziawg-android", WIREGUARD_MODULE, AMNEZIA_MODULE])
     described = [source_id]
     observed = None
     if aab is not None:

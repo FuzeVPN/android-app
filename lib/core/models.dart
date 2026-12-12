@@ -6,9 +6,13 @@ import 'api_exception.dart' show ApiRetryAfter;
 import 'network_configuration.dart';
 export 'network_configuration.dart';
 
+/// The protocol spoken by the bundled engine, independent of the JSON schema.
+const String amneziaProtocolVersion = '3.1';
+
 enum VpnProtocol {
   wireGuard('wireguard'),
-  openVpn('openvpn');
+  openVpn('openvpn'),
+  amneziaWg('amneziawg');
 
   const VpnProtocol(this.apiValue);
 
@@ -17,6 +21,7 @@ enum VpnProtocol {
   static VpnProtocol? fromApi(String value) => switch (value) {
     'wireguard' => VpnProtocol.wireGuard,
     'openvpn' => VpnProtocol.openVpn,
+    'amneziawg' => VpnProtocol.amneziaWg,
     _ => null,
   };
 }
@@ -29,22 +34,27 @@ enum ProtocolPreference {
   automatic('automatic'),
   wireGuard('wireguard'),
   openVpn('openvpn'),
-  stealth('stealth');
+  stealth('stealth'),
+  amneziaWg('amneziawg');
 
   const ProtocolPreference(this.storageValue);
 
   final String storageValue;
 
-  /// OpenVPN for OpenVPN, WireGuard for every other choice.
-  VpnProtocol get engine => this == ProtocolPreference.openVpn
-      ? VpnProtocol.openVpn
-      : VpnProtocol.wireGuard;
+  VpnProtocol get engine => switch (this) {
+    ProtocolPreference.openVpn => VpnProtocol.openVpn,
+    ProtocolPreference.amneziaWg => VpnProtocol.amneziaWg,
+    ProtocolPreference.wireGuard ||
+    ProtocolPreference.automatic ||
+    ProtocolPreference.stealth => VpnProtocol.wireGuard,
+  };
 
   /// The choice that names [protocol] itself.
   static ProtocolPreference ofEngine(VpnProtocol protocol) =>
       switch (protocol) {
         VpnProtocol.wireGuard => ProtocolPreference.wireGuard,
         VpnProtocol.openVpn => ProtocolPreference.openVpn,
+        VpnProtocol.amneziaWg => ProtocolPreference.amneziaWg,
       };
 
   /// An absent or unknown saved value is Automatic.
@@ -52,6 +62,7 @@ enum ProtocolPreference {
     'wireguard' => ProtocolPreference.wireGuard,
     'openvpn' => ProtocolPreference.openVpn,
     'stealth' => ProtocolPreference.stealth,
+    'amneziawg' => ProtocolPreference.amneziaWg,
     _ => ProtocolPreference.automatic,
   };
 }
@@ -80,6 +91,7 @@ class Location {
     required this.displayName,
     this.supportedProtocols = const <VpnProtocol>{},
     this.supportsIpv6 = false,
+    this.supportsAmneziaIpv6 = false,
     this.p2pAllowed = false,
   });
 
@@ -89,6 +101,9 @@ class Location {
   final String displayName;
   final Set<VpnProtocol> supportedProtocols;
   final bool supportsIpv6;
+
+  /// Independent of the location's historical WireGuard/OpenVPN IP families.
+  final bool supportsAmneziaIpv6;
 
   /// The node owner allows P2P on this server (`p2p_allowed`). Only an
   /// explicit `true` counts: an absent or malformed value never shows P2P.
@@ -126,6 +141,23 @@ class Location {
         }
       }
     }
+    // Older catalogues and incompatible nodes may provide no usable AWG
+    // capabilities. Keep the rest of the offer, including its IPv6 hint.
+    var amneziaIpv6 = false;
+    if (protocols.contains(VpnProtocol.amneziaWg)) {
+      final capabilities = json['protocol_capabilities'];
+      final awg = capabilities is Map ? capabilities['amneziawg'] : null;
+      final versions = awg is Map ? awg['protocol_versions'] : null;
+      final families = awg is Map ? awg['supported_ip_families'] : null;
+      if (versions is List &&
+          versions.contains(amneziaProtocolVersion) &&
+          families is List &&
+          families.contains('ipv4')) {
+        amneziaIpv6 = families.contains('ipv6');
+      } else {
+        protocols.remove(VpnProtocol.amneziaWg);
+      }
+    }
     final String id = _requiredIdentifier(
       json,
       'id',
@@ -146,6 +178,7 @@ class Location {
       supportsIpv6: VpnNetworkConfiguration.advertisedIpv6(
         json['supported_ip_families'],
       ),
+      supportsAmneziaIpv6: amneziaIpv6,
       p2pAllowed: json['p2p_allowed'] == true,
     );
     if (!isNativeDisplayName(location.displayName)) {
@@ -957,13 +990,17 @@ class UpdateProfileRequest {
   };
 }
 
+/// Shared grammar for opaque device and location IDs used in API paths.
+bool isVpnIdentifier(String value) =>
+    RegExp(r'^[A-Za-z0-9_-]{3,128}$').hasMatch(value);
+
 String _requiredIdentifier(
   Map<String, dynamic> json,
   String key,
   String message,
 ) {
   final String value = _requiredText(json, key, message);
-  if (!RegExp(r'^[A-Za-z0-9_-]{3,128}$').hasMatch(value)) {
+  if (!isVpnIdentifier(value)) {
     throw FormatException(message);
   }
   return value;
@@ -1040,7 +1077,7 @@ List<VpnProfile> _requiredProfiles(Object? value) {
     // Account devices may expose non-tunnel profiles such as
     // `browser_proxy`. They count toward the same device quota but are not a
     // selectable VPN protocol in this application. Ignore only well-formed
-    // future protocols; malformed WireGuard/OpenVPN metadata remains fatal.
+    // future protocols; malformed metadata for known protocols remains fatal.
     final Object? rawProtocol = item['protocol'];
     if (rawProtocol is String && VpnProtocol.fromApi(rawProtocol) == null) {
       continue;

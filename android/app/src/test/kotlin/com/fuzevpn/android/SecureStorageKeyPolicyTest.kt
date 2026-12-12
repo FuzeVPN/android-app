@@ -118,6 +118,21 @@ class SecureStorageKeyPolicyTest {
     }
 
     @Test
+    fun amneziaPrivateKeyHasAnIndependentOpaqueAccountSlot() {
+        val slot = SecureStorageKeyPolicy.amneziaPrivateKey("user-a")
+        val other = SecureStorageKeyPolicy.amneziaPrivateKey("user-b")
+        assertEquals(SecureStorageSlot(SecureKeystoreStore.accountScope("user-a"), "fuzevpn.amneziawg.private"), slot)
+        assertEquals(false, slot.scope == other.scope)
+        assertEquals(slot.key, other.key)
+        assertEquals(true, SecureStorageKeyPolicy.isAmneziaPrivateKey(slot.key))
+        assertEquals(false, SecureStorageKeyPolicy.isAmneziaPrivateKey("fuzevpn.wireguard.private"))
+        assertEquals(false, SecureStorageKeyPolicy.isSessionSlot(slot.scope, slot.key))
+        assertEquals(false, SecureStorageKeyPolicy.isSessionSlot(SecureKeystoreStore.GLOBAL_SCOPE, slot.key))
+        assertEquals(false, SecureStorageKeyPolicy.isSessionSlot(slot.scope, slot.key + ".old"))
+        assertThrows(IllegalArgumentException::class.java) { SecureStorageKeyPolicy.amneziaPrivateKey("") }
+    }
+
+    @Test
     fun rejectsMalformedDynamicIdentifiers() {
         assertCode("invalid_device_id") {
             SecureStorageKeyPolicy.locationMigration("user-a", "")

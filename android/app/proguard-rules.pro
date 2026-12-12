@@ -48,6 +48,7 @@
     # with the keepalive of the path when the AAR has that variant.
     public void updatePeerEndpoint(com.wireguard.android.backend.Tunnel, java.lang.String);
     public void updatePeerEndpoint(com.wireguard.android.backend.Tunnel, java.lang.String, int);
+    public com.wireguard.android.backend.Tunnel$State setAmneziaState(com.wireguard.android.backend.Tunnel, com.wireguard.config.Config, java.lang.String);
 }
 
 # The stealth engine (Xray-core in libwg-go) exports

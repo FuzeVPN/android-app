@@ -2,9 +2,10 @@
 
 [English](APK.md)
 
-Chaque [release GitHub](https://github.com/FuzeVPN/android-app/releases) de
-FuzeVPN propose trois APK signés. Ils contiennent la même application ; seul le
-type de processeur visé change.
+Ouvrez les [versions GitHub](https://github.com/FuzeVPN/android-app/releases)
+et cherchez les fichiers `.apk` dans la section **Assets**. Un tag identifie
+une version du code et ne garantit pas la disponibilité d’un APK signé.
+Les fichiers ci-dessous contiennent la même application pour des processeurs différents.
 
 | Fichier | Pour quels appareils |
 | --- | --- |
@@ -55,8 +56,8 @@ installée » ou « conflit avec un package existant »).
 
 ## Vérifier un APK (facultatif)
 
-Chaque release contient un fichier `SHA256SUMS.txt`. Comparez l'empreinte du
-fichier téléchargé :
+Comparez l’empreinte du fichier téléchargé à la ligne correspondante de
+`SHA256SUMS.txt` joint à la même version.
 
 - Windows : `certutil -hashfile FuzeVPN-<version>-arm64-v8a.apk SHA256`
 - macOS : `shasum -a 256 FuzeVPN-<version>-arm64-v8a.apk`
@@ -74,6 +75,6 @@ doit afficher la même valeur, en minuscules et sans deux-points :
 
 ## Sources
 
-Chaque release joint l'archive des sources correspondant à ses APK, produite
-par `tools/package_android_sources.py` (voir [SOURCE_DISTRIBUTION.md](SOURCE_DISTRIBUTION.md)).
+L’archive des sources correspondant aux APK est produite par
+`tools/package_android_sources.py` (voir [SOURCE_DISTRIBUTION.md](SOURCE_DISTRIBUTION.md)).
 Pour compiler vous-même, suivez le [README](../README.fr.md#compiler-depuis-les-sources).

@@ -171,6 +171,7 @@ void googleControllerTests() {
           final originalSession = h.store.storedSession;
           final originalWrites = h.store.sessionWriteUsers.length;
           final originalKey = h.tunnel.wireGuardPublicKey;
+          final originalAmneziaKey = h.tunnel.amneziaKey;
           final originalCsr = h.tunnel.openVpnCsr;
 
           await h.controller.googleAuth.begin(GoogleAuthPurpose.claim);
@@ -211,6 +212,8 @@ void googleControllerTests() {
           expect(h.tunnel.disconnectCalls, 0);
           expect(h.tunnel.clearedAccountIds, isEmpty);
           expect(h.tunnel.wireGuardPublicKey, originalKey);
+          expect(h.tunnel.amneziaKey, originalAmneziaKey);
+          expect(h.tunnel.clearedAmnezia, isEmpty);
           expect(h.tunnel.openVpnCsr, originalCsr);
           expect(h.api.registerDeviceCalls, isEmpty);
           expect(h.store.guestClearCalls, 1);
@@ -934,7 +937,7 @@ Future<_GoogleControllerHarness> _googleHarness({
       canUseVpn: true,
     )
     ..deviceListResult = _devices('guest-google-device');
-  final tunnel = _FakeTunnel()
+  final tunnel = _AmneziaTunnel()
     ..state = VpnRuntimeState(
       phase: VpnRuntimePhase.connected,
       protocol: protocol,
@@ -959,7 +962,7 @@ class _GoogleControllerHarness {
   _GoogleControllerHarness(this.api, this.store, this.tunnel, this.gateway);
   final _GoogleControllerApi api;
   final _GoogleGuestSessionStore store;
-  final _FakeTunnel tunnel;
+  final _AmneziaTunnel tunnel;
   final _GoogleControllerGateway gateway;
   late VpnAppController controller;
 

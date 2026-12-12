@@ -1,15 +1,25 @@
 {
   "schema": "https://fuzevpn.com/schemas/wireguard-patched-aar-v1.json",
   "artifact": "tunnel-1.0.20260102-fuzevpn-fgs.aar",
-  "sha256": "6e58436d2f0012f95ce7b3de6b62b3d99df7d163930c98e45d9eb03aca9eaa6c",
+  "sha256": "494eba785cc44b74e4195bbc087145eaf8a5d1bf67a1d0e1b9b0d4ef98631f60",
   "upstreamAarSha256": "2b9c16db026496123e4db695d26d03d1958a201096c7c4c89b21077dc70f3119",
   "sourceCommit": "09b75c2bd37f749e2a8c85876394854113c74be7",
   "patchSha256": "777a8563e37ca11c4bf084820c3fd69e12280c5dd48af99274cf407dcfacd92c",
   "protectedStartPatchSha256": "38f1018950c27fedf44453dcc5afd92191c2670f5feca92243d28f7681bd3da9",
   "nativeRuntimePatchSha256": "e95ea9af4db4be0b50dab879b143e87d56262cfbefe8cd0bbc8e9c68ed3ae21f",
   "stealthEnginePatchSha256": "0591920aa28293dd0954df3912f6ec223474987588831c8da686764b8014b843",
+  "amneziaWgPatchSha256": "b48f7d9f0bb59fa2a44abbc04ca79039502baf896cd7fc31b8d216e03fe98971",
+  "amneziaWg": {
+    "module": "github.com/amnezia-vpn/amneziawg-go/v3",
+    "version": "v3.1.20260814",
+    "commit": "1b86b2ae0e493e7ea93f8c1a0f0cb6735b1551f1",
+    "license": "MIT",
+    "androidCommit": "5c16489e2cd9ed3a0a7a27c7445bba5238132f86",
+    "androidLicense": "Apache-2.0",
+    "protocolVersion": "3.1"
+  },
   "tunnelSourceHashes": {
-    "tunnel/src/main/java/com/wireguard/android/backend/GoBackend.java": "df71e5dd3e069518dc9976f52f125b9b4c07c6378cdb25132a07792fc3880266",
+    "tunnel/src/main/java/com/wireguard/android/backend/GoBackend.java": "d9f8cde4505ce0c16a2c374599bf421174755b9410681346e728500dfc9e8deb",
     "tunnel/src/main/AndroidManifest.xml": "f41c4c6033c6b224bd1f4d21fe1967632e9340c39a5c0becfcdbe9c29043d47e"
   },
   "xrayCore": {
@@ -41,10 +51,10 @@
     }
   },
   "jdk": "openjdk version \"17.0.20.1\" 2026-08-18",
-  "nativeLibraries": "libwg-go rebuilt from pinned source with protected-start JNI and the Xray-core stealth engine; other libraries unchanged from official AAR.",
+  "nativeLibraries": "libwg-go rebuilt from pinned source with protected-start JNI, AmneziaWG and the Xray-core stealth engine; other libraries unchanged from official AAR.",
   "nativeBuild": {
     "schema": "https://fuzevpn.com/schemas/wireguard-native-build-v1.json",
-    "builtAtUtc": "2026-12-12T16:58:57.5551135Z",
+    "builtAtUtc": "2026-12-12T19:49:55.136905Z",
     "go": "go version go1.27.4 windows/amd64",
     "goArchive": {
       "sha256": "178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1e7e",
@@ -62,7 +72,7 @@
       "log": "logs/go-mod-verify.log",
       "build": "-mod=vendor",
       "vendorLog": "logs/go-mod-vendor.log",
-      "vendoredFilesComparedWithModuleCache": 2139
+      "vendoredFilesComparedWithModuleCache": 2218
     },
     "goSourceArchive": {
       "sha256": "73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099",
@@ -77,6 +87,15 @@
     },
     "api": 21,
     "module": "golang.zx2c4.com/wireguard v0.0.0-20261024220952-b3bc704ef0ee",
+    "amneziaWg": {
+      "module": "github.com/amnezia-vpn/amneziawg-go/v3",
+      "version": "v3.1.20260814",
+      "commit": "1b86b2ae0e493e7ea93f8c1a0f0cb6735b1551f1",
+      "license": "MIT",
+      "androidCommit": "5c16489e2cd9ed3a0a7a27c7445bba5238132f86",
+      "androidLicense": "Apache-2.0",
+      "protocolVersion": "3.1"
+    },
     "xrayCore": {
       "module": "github.com/xtls/xray-core",
       "version": "v1.260327.1-0.20261109052709-676eaf66f8f0",
@@ -106,13 +125,14 @@
       }
     },
     "sourceHashes": {
-      "api-android.go": "1e0114405ec10546ce5a3630b92156d5cd5af83191a58e2cb002999e9339cc51",
-      "jni.c": "4d0a9eace0a1ea7af435f7446ec563a99085287aa3d849664e6214afed035c5f",
+      "api-android.go": "6db57695cdd051237ec588705a704e3e77e65c98a87ea80e86255af62270e8e6",
+      "jni.c": "baed4a8f866e3b39260e87c5d1fc1512f4594a03c165aac8d631010a27974fa9",
+      "amnezia-android.go": "25f465cd0224c2385ea30ab76527c45f5d1b50a51d1125b7c513a4979852e243",
       "xray-android.go": "b37f7685e289bc21a7ec510a1c0a02087d1dae23b33972e2f344ec65802b7659",
       "stealth/config.go": "4ae9cc397b7183cc81e41d08a98d9fcc09ed3c55795fc05d53407cd3ab74e273",
       "stealth/stealth.go": "9d6082c923139451263c5505a5169a5c5848147c0dbe543e931980f14491c64a",
-      "go.mod": "4f8ea47040c42ebca8b9028490dd01f73efe1d758af19cbe9bc9a1320d4f58e5",
-      "go.sum": "0bd9a92c671762d45111b223a72baff07ddffa79e548cb9ebbee5724a5b8d35b",
+      "go.mod": "a11f32768c83b562edd0b9c3c92c880a6f2da24717e5ced74ab7bf588ad30fb6",
+      "go.sum": "e81533607653442f8305d273f01467833784edef965c9a505181377f5df7bc61",
       "goruntime-boottime-over-monotonic.diff": "ec9a55d3bca1ec38195469c5c863cf3323dff9eb6531383f12c36b9c75acb395",
       "goruntime-go1.27.4-boottime.diff": "8da409e78eb0ba5fa6ea5584f0e7608ab68efcfff2829ea8646b77e44bf9fe54",
       "goruntime-go1.27.4-boottime.json": "d91f7f4fe3410eff447e4845a8af2431db8114eae13a0c90cd36e062cdadfc54",
@@ -123,25 +143,25 @@
       {
         "name": "arm64-v8a",
         "file": "arm64-v8a/libwg-go.so",
-        "sha256": "c695971f6c4dae2f4b37b3a53a9481502ac35ebe3bc8e8825ce47571a7ee71d3",
+        "sha256": "dc7d28998213d033603a911bf2fcb211f3096d7e94e4d64adf8867dd39970701",
         "log": "logs/arm64-v8a.log"
       },
       {
         "name": "armeabi-v7a",
         "file": "armeabi-v7a/libwg-go.so",
-        "sha256": "0455734fc312e5416b3bce88adef196c45b5a8a317e8d62b7b73a7bd57d6fc2f",
+        "sha256": "0e831264a211fbb0237892dc5bebf8fe4aa79bebb1038f6e2194c34df6d3ca62",
         "log": "logs/armeabi-v7a.log"
       },
       {
         "name": "x86_64",
         "file": "x86_64/libwg-go.so",
-        "sha256": "760600b2bfc0d44a7b8b51ce11acdda6497b954425dc5bb71ba9abd228f7b955",
+        "sha256": "4140440114e32016f630b73ea2d66a06ff881f83d72c56aa5bb48791c25432d0",
         "log": "logs/x86_64.log"
       },
       {
         "name": "x86",
         "file": "x86/libwg-go.so",
-        "sha256": "13fe5f09d2abdfd747dcaf292cc441fa42071d3df6d5db1813dbc763afe0e978",
+        "sha256": "a6366573b5c531f04b7825301eaacda70bc7d041d7973cea06808793c57de38f",
         "log": "logs/x86.log"
       }
     ]

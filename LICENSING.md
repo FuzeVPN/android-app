@@ -21,6 +21,8 @@ third-party code or imply ownership of its copyrights.
 | Original files already carrying Apache-2.0 or another notice | The existing file notice |
 | OpenVPN 3 Core | Upstream AGPL-3.0 / MPL-2.0 options; this project uses MPL-2.0 |
 | WireGuard Java tunnel / wireguard-go | Apache-2.0 / MIT |
+| AmneziaWG Android (Java, JNI and Go bridge adapted for FuzeVPN) | Apache-2.0 |
+| `github.com/amnezia-vpn/amneziawg-go/v3` (userspace tunnel in `libwg-go.so`) | MIT |
 | Xray-core, REALITY and gopher-luar (Stealth mode engine, linked into `libwg-go.so`) | MPL-2.0. FuzeVPN publishes the two modified Xray-core files under `android/source-distribution/modified/` and their patch under `tunnel/tools/libwg-go/` in the WireGuard source tree. |
 | `github.com/juju/ratelimit` (linked by Xray-core) | LGPL-3.0 with its static or dynamic linking exception; its notice and the LGPL-3.0 and GPL-3.0 texts are shown in the app |
 | Other Go modules linked into `libwg-go.so` | Their individual upstream licenses (BSD-2-Clause, BSD-3-Clause, MIT, Apache-2.0 with gRPC's NOTICE), listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
@@ -35,8 +37,9 @@ third-party code or imply ownership of its copyrights.
 See [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) for the current pinned
 versions, and [docs/SBOM.release.md](docs/SBOM.release.md) for the release SBOM
 produced by `tools/generate_release_sbom.py` (Maven/Pub resolution, native
-OpenVPN/OpenSSL/Asio/fmt/lz4 and wireguard-tools inputs, and the Go and Flutter
-engine records read from an inspected bundle). [docs/SBOM.spdx.json](docs/SBOM.spdx.json)
+OpenVPN/OpenSSL/Asio/fmt/lz4 and wireguard-tools inputs, the AmneziaWG Android
+adaptation, the Go module records in the AAR and the Go and Flutter engine
+records read from an inspected bundle). [docs/SBOM.spdx.json](docs/SBOM.spdx.json)
 is the historical 14 October 2026 source inventory; it still describes the
 previous WireGuard engine and is kept unchanged as evidence. No inventory is a
 complete license conclusion for an optimized APK.
@@ -60,9 +63,9 @@ The in-app "Component licenses" page (Account, `showLicensePage`) shows:
 
 - the Flutter/Dart package notices and the texts under `assets/licenses/`
   (OpenVPN 3 Core, OpenSSL, Asio, fmt, lz4, Go, wireguard-go, WireGuard
-  Android, Xray-core and every other Go module linked into `libwg-go.so`,
-  Twemoji, Unicode). The Xray-core entry names both files FuzeVPN modified and
-  where their sources are published.
+  Android, AmneziaWG Android, amneziawg-go/v3, Xray-core and every other
+  Go module linked into `libwg-go.so`, Twemoji, Unicode). The Xray-core entry
+  names both files FuzeVPN modified and where their sources are published.
 - the third-party notices declared by the Google Android SDK AARs of the
   release classpath (`third_party_licenses.json`/`.txt`), reproduced verbatim
   because Android packaging drops them (`lib/widgets/google_sdk_notices.dart`);
@@ -88,8 +91,9 @@ binary does not need one: the build excludes the AAR's wireguard-tools
 executables `libwg.so` and `libwg-quick.so` (GPL-2.0, with netlink
 LGPL-2.1-or-later code) from every APK and App Bundle variant
 (`packaging.jniLibs.excludes` in `android/app/build.gradle.kts`). The
-GoBackend used by the app loads only `libwg-go.so` (wireguard-go and its JNI
-glue); those two executables serve only `WgQuickBackend` and its root shell.
+GoBackend used by the app loads only `libwg-go.so`, which contains wireguard-go,
+amneziawg-go/v3, Xray-core and their JNI bridge. The two excluded executables
+serve only `WgQuickBackend` and its root shell.
 The `native-libraries-approved` case of `tools/test_wireguard_release_gate.ps1`,
 required by the validation summary, refuses merged native libraries that still
 contain either of them. Since no wireguard-tools code is shipped, the page

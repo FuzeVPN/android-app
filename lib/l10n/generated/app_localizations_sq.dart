@@ -313,6 +313,49 @@ class AppLocalizationsSq extends AppLocalizations {
       'Për rrjetet dhe vendet që bllokojnë VPN-të: e bën lidhjen tuaj të duket si trafik i zakonshëm uebi. Më i ngadaltë: mbajeni si rezervë.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Tunel i drejtpërdrejtë UDP vetëm në serverët e përputhshëm.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Për të ndryshuar vendndodhjen, hiq profilin AmneziaWG kur VPN-ja është e shkëputur.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'Ta heqësh profilin AmneziaWG?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Aplikacioni do të heqë profilin AmneziaWG dhe do të fshijë çelësin e tij nga kjo pajisje. Profilet e tjera do të ruhen.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Ky është profili i vetëm në këtë pajisje. Nëse e heq, çelësi i tij do të fshihet, pajisja do të hiqet nga llogaria jote dhe do të lirohet një vend.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'Ta rinovosh identitetin AmneziaWG?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Qasja në AmneziaWG është revokuar. Për t’u lidhur përsëri, FuzeVPN do të krijojë një çift të ri çelësash në këtë pajisje.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Profili AmneziaWG po aktivizohet. Provo përsëri pas pak.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Me këtë pajisje është lidhur një profil tjetër AmneziaWG. Hiq profilin e vjetër para se të krijosh një të ri.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Lidhja me AmneziaWG dështoi. Provo një protokoll ose rrjet tjetër.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'Profili AmneziaWG u hoq dhe çelësi i tij u fshi nga kjo pajisje.';
+
+  @override
   String get connection_connect => 'Lidhu';
 
   @override
@@ -508,6 +551,9 @@ class AppLocalizationsSq extends AppLocalizations {
 
   @override
   String get action_remove => 'Hiq';
+
+  @override
+  String get action_removeAmneziaProfile => 'Hiq AmneziaWG';
 
   @override
   String get settings_title => 'Cilësimet';

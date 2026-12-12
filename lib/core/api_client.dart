@@ -5,6 +5,7 @@ import 'dart:io';
 import 'package:flutter/foundation.dart'
     show debugPrintSynchronously, kDebugMode;
 
+import 'amneziawg.dart';
 import 'api_exception.dart';
 import 'api_socket_open.dart';
 import 'connection_timing.dart';
@@ -17,6 +18,7 @@ import 'play_billing.dart';
 import 'repositories.dart';
 import 'stealth.dart';
 
+export 'amneziawg.dart';
 export 'api_exception.dart';
 export 'dns_filter.dart';
 export 'google_auth.dart';
@@ -338,6 +340,7 @@ class IoApiHttpTransport extends ApiHttpTransport {
 class ApiClient
     implements
         VpnApiRepository,
+        AmneziaApiRepository,
         BillingApiRepository,
         GuestApiRepository,
         GoogleAuthApiRepository,
@@ -1023,6 +1026,151 @@ class ApiClient
     } on FormatException {
       throw ApiProtocolException(statusCode: response.statusCode);
     }
+  }
+
+  @override
+  Future<AmneziaProfile> createAmneziaDevice({
+    required String token,
+    required String name,
+    required String locationId,
+    required String publicKey,
+    bool requestIpv6 = false,
+  }) => _amneziaProfile(
+    token: token,
+    locationId: locationId,
+    name: name,
+    publicKey: publicKey,
+    requestIpv6: requestIpv6,
+  );
+
+  @override
+  Future<AmneziaProfile> attachAmneziaProfile({
+    required String token,
+    required String deviceId,
+    required String publicKey,
+    bool requestIpv6 = false,
+  }) => _amneziaProfile(
+    token: token,
+    deviceId: deviceId,
+    publicKey: publicKey,
+    requestIpv6: requestIpv6,
+  );
+
+  @override
+  Future<AmneziaProfile> getAmneziaProfile({
+    required String token,
+    required String deviceId,
+  }) => _amneziaProfile(token: token, deviceId: deviceId);
+
+  static String _profilePath(String deviceId, VpnProtocol protocol) {
+    if (!isVpnIdentifier(deviceId)) {
+      throw const ApiProtocolException();
+    }
+    return 'v1/devices/$deviceId/profiles/${protocol.apiValue}';
+  }
+
+  static Map<String, Object> _enrollment(String publicKey, bool requestIpv6) {
+    if (!AmneziaProfile.validKey(publicKey)) {
+      throw const ApiProtocolException();
+    }
+    return {
+      'public_key': publicKey,
+      'ip_families': ['ipv4', if (requestIpv6) 'ipv6'],
+    };
+  }
+
+  Future<AmneziaProfile> _amneziaProfile({
+    required String token,
+    String? deviceId,
+    String? name,
+    String? locationId,
+    String? publicKey,
+    bool requestIpv6 = false,
+  }) async {
+    const protocol = VpnProtocol.amneziaWg;
+    if (locationId != null && !isVpnIdentifier(locationId)) {
+      throw const ApiProtocolException();
+    }
+    final reading = publicKey == null;
+    final response = await _request(
+      reading ? 'GET' : 'POST',
+      deviceId == null ? 'v1/devices' : _profilePath(deviceId, protocol),
+      token: token,
+      body: publicKey == null
+          ? null
+          : {
+              if (deviceId == null) ...{
+                'protocol': protocol.apiValue,
+                'name': name,
+                'location_id': locationId,
+              },
+              ..._enrollment(publicKey, requestIpv6),
+              'protocol_version': amneziaProtocolVersion,
+            },
+      expectedStatusCodes: reading ? const {200} : const {200, 201, 202},
+      requireNoStore: true,
+    );
+    final profile = _parseObject(
+      response,
+      (json) => AmneziaProfile.fromJson(
+        json,
+        retryAfterSeconds: ApiRetryAfter.parseHeader(
+          response.header('retry-after'),
+          dateHeader: response.header('date'),
+        ),
+      ),
+    );
+    // The polling URI always comes from the authenticated device identity.
+    // Never follow a server-supplied URL with the session bearer.
+    final expectedReady = response.statusCode != 202;
+    final location = response.header('location');
+    if ((deviceId != null && profile.deviceId != deviceId) ||
+        (locationId != null && profile.locationId != locationId) ||
+        (!reading && profile.isReady != expectedReady) ||
+        (!expectedReady &&
+            location != null &&
+            location != '/${_profilePath(profile.deviceId, protocol)}') ||
+        (profile.isReady && requestIpv6 && !profile.dualStack)) {
+      throw ApiProtocolException(statusCode: response.statusCode);
+    }
+    return profile;
+  }
+
+  @override
+  Future<void> revokeAmneziaProfile({
+    required String token,
+    required String deviceId,
+  }) async {
+    await _request(
+      'DELETE',
+      _profilePath(deviceId, VpnProtocol.amneziaWg),
+      token: token,
+      expectedStatusCodes: const {204},
+      requireNoStore: true,
+    );
+  }
+
+  @override
+  Future<DeviceConfiguration> attachWireGuardProfile({
+    required String token,
+    required String deviceId,
+    required String publicKey,
+    bool requestIpv6 = false,
+  }) async {
+    final response = await _request(
+      'POST',
+      _profilePath(deviceId, VpnProtocol.wireGuard),
+      token: token,
+      body: _enrollment(publicKey, requestIpv6),
+      expectedStatusCodes: const {200, 201},
+      requireNoStore: true,
+    );
+    final configuration = _parseObject(response, DeviceConfiguration.fromJson);
+    if (configuration.deviceId != deviceId ||
+        (requestIpv6 && !configuration.network.dualStack)) {
+      throw ApiProtocolException(statusCode: response.statusCode);
+    }
+    return configuration;
   }
 
   @override

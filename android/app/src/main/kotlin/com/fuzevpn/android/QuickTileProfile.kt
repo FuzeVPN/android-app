@@ -7,7 +7,8 @@ import org.json.JSONObject
  * The last tunnel that reached a native connected proof. It is encrypted by
  * [SecureKeystoreStore] and is the only profile the Quick Settings tile may
  * reconnect. No token, private key, OpenVPN certificate, CSR, or canonical
- * OpenVPN profile is duplicated into this record.
+ * OpenVPN profile is duplicated into this record. The AmneziaWG node's
+ * header key is stored here only for the lifetime of the encrypted profile.
  */
 internal data class QuickTileProfile(
     val protocol: VpnProtocol,
@@ -31,15 +32,24 @@ internal data class QuickTileProfile(
         }
     }
 
+    val amnezia: Boolean get() = wireGuardRequest?.amnezia != null
+
+    override fun toString() = "QuickTileProfile(protocol=$protocol, amnezia=$amnezia, redacted=true)"
+
     fun encode(): String = JSONObject().apply {
         put("version", FORMAT_VERSION)
-        put("protocol", protocol.wireValue)
+        // An older app must reject this profile, never open it as ordinary WireGuard.
+        put("protocol", if (amnezia) AmneziaParameters.PROTOCOL else protocol.wireValue)
         put("account_id", accountId)
         put("device_id", deviceId)
         put("location_id", locationId)
         put("location_name", locationName)
         openVpnNetwork?.let { put("openvpn_network", JSONObject(it.encode())) }
         wireGuardRequest?.let { request ->
+            if (request.amnezia != null) {
+                request.amnezia.writeTile(this, request)
+                return@let
+            }
             put("wireguard", JSONObject().apply {
                 put("address", request.address)
                 put("dns", JSONArray(request.dns))
@@ -63,6 +73,15 @@ internal data class QuickTileProfile(
             require(value.length in 2..MAX_ENCODED_LENGTH)
             val root = JSONObject(value)
             require(root.getInt("version") == FORMAT_VERSION)
+            if (root.get("protocol") == AmneziaParameters.PROTOCOL) {
+                require(root.get("version") == FORMAT_VERSION)
+                val request = AmneziaParameters.readTile(root)
+                return@runCatching QuickTileProfile(
+                    VpnProtocol.WIREGUARD, request.accountId, request.deviceId,
+                    request.locationId, request.locationName, wireGuardRequest = request,
+                )
+            }
+            require(!root.has("parameters") && !root.has("protocol_version") && !root.has("schema_version"))
             val protocol = VpnProtocol.fromWireValue(root.getString("protocol"))
                 ?: error("invalid_protocol")
             val accountId = root.getString("account_id").also(::requireIdentifier)
@@ -122,11 +141,11 @@ internal data class QuickTileProfile(
             }
         }
 
-        private fun requireIdentifier(value: String) {
+        fun requireIdentifier(value: String) {
             require(identifier.matches(value))
         }
 
-        private fun requireDisplayName(value: String) {
+        fun requireDisplayName(value: String) {
             require(value.isNotBlank() && value.length <= 96)
             require(value.none(Char::isISOControl))
         }
@@ -165,11 +184,13 @@ internal class QuickTileProfileStore(
         accountId: String,
         deviceId: String? = null,
         protocol: VpnProtocol? = null,
+        amnezia: Boolean? = null,
     ) {
         val profile = read() ?: return
         if (profile.accountId == accountId &&
             (deviceId == null || profile.deviceId == deviceId) &&
-            (protocol == null || profile.protocol == protocol)
+            (protocol == null || profile.protocol == protocol) &&
+            (amnezia == null || profile.amnezia == amnezia)
         ) clear()
     }
 }

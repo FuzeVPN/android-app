@@ -313,6 +313,50 @@ class AppLocalizationsBg extends AppLocalizations {
       'За мрежи и държави, които блокират VPN: връзката изглежда като обикновен уеб трафик. По-бавен: пазете го като резерва.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Директен UDP тунел само на съвместими сървъри.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'За да смените местоположението, прекъснете VPN връзката и след това премахнете профила на AmneziaWG.';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'Да се премахне ли профилът на AmneziaWG?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Приложението ще премахне профила на AmneziaWG и ще изтрие ключа му от това устройство. Другите профили ще се запазят.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Това е единственият профил на това устройство. Ако го премахнете, ключът му ще бъде изтрит, устройството ще бъде премахнато от акаунта ви и ще се освободи място за друго устройство.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'Да се поднови ли идентичността за AmneziaWG?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Достъпът до AmneziaWG е отнет. За да се свържете отново, FuzeVPN ще създаде нова двойка ключове на това устройство.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Профилът на AmneziaWG се активира. Опитайте отново след малко.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'С това устройство е свързан друг профил на AmneziaWG. Премахнете стария профил, преди да създадете нов.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Неуспешна връзка с AmneziaWG. Опитайте с друг протокол или друга мрежа.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'Профилът на AmneziaWG е премахнат и ключът му е изтрит от това устройство.';
+
+  @override
   String get connection_connect => 'Свързване';
 
   @override
@@ -507,6 +551,9 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get action_remove => 'Премахване';
+
+  @override
+  String get action_removeAmneziaProfile => 'Премахване на AmneziaWG';
 
   @override
   String get settings_title => 'Настройки';

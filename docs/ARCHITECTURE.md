@@ -3,7 +3,7 @@
 Audit de qualification du 14 octobre 2026 : [Q008](VALIDATION.md#q008), [Q009](VALIDATION.md#q009), [Q010](VALIDATION.md#q010), [Q011](VALIDATION.md#q011), [Q014](VALIDATION.md#q014), [Q017](VALIDATION.md#q017), [Q018](VALIDATION.md#q018), [Q025](VALIDATION.md#q025), [Q026](VALIDATION.md#q026), [Q027](VALIDATION.md#q027), [Q028](VALIDATION.md#q028), [Q029](VALIDATION.md#q029), [Q032](VALIDATION.md#q032).
 
 
-Version source **1.2.2+80202**. Ce guide décrit le comportement implémenté
+Version source **1.3.0+80300** en développement. Ce guide décrit le comportement implémenté
 dans ce client. Les réponses API
 attendues ci-dessous sont les contraintes du client ; ce document ne remplace
 pas le contrat serveur et ne constate pas l'état de la production. Les
@@ -22,7 +22,7 @@ des moteurs VPN sont dans [NATIVE_DEPENDENCIES.md](NATIVE_DEPENDENCIES.md).
 | Contrat réseau | Requêtes, validation des réponses, erreurs structurées et diagnostics | `lib/core/` |
 | Localisation | Registre des langues, packs de traduction et catalogues générés | `lib/l10n/` |
 | Bridge Android | Opérations typées, stockage chiffré, autorisation VPN et cycle des tunnels | `lib/native_vpn_bridge.dart`, `android/app/src/main/kotlin/com/fuzevpn/android/` |
-| Moteurs natifs | WireGuard Android, avec Xray-core (mode furtif) lié à `libwg-go` (voir [NATIVE_DEPENDENCIES.md](NATIVE_DEPENDENCIES.md#moteur-furtif-xray-core)), et OpenVPN 3 Core/OpenSSL via JNI | `android/third_party/wireguard-android/`, `android/app/src/main/cpp/` |
+| Moteurs natifs | WireGuard Android, AmneziaWG 3.1 et Xray-core (mode furtif) dans `libwg-go` (voir [NATIVE_DEPENDENCIES.md](NATIVE_DEPENDENCIES.md#moteur-furtif-xray-core)), et OpenVPN 3 Core/OpenSSL via JNI | `android/third_party/wireguard-android/`, `android/app/src/main/cpp/` |
 
 L'application porte l'identifiant `com.fuzevpn` et requiert Android 8
 ou ultérieur. Le namespace Kotlin `com.fuzevpn.android` reste celui des classes
@@ -225,6 +225,7 @@ quatre réponses intermédiaires.
 | Profil du compte | `GET` et `PUT /v1/me` : `200`. L'absence de `email_verified` signifie inconnu, pas faux. |
 | Catalogue | `GET /v1/locations` : `200`. `supported_protocols` détermine les protocoles proposés. `supported_ip_families` n'est qu'un indice : IPv6 n'est proposé que si la valeur est une liste qui contient à la fois `ipv4` et `ipv6` (comparaison exacte, casse comprise), quel que soit l'ordre ; ses autres éléments (doublons, familles inconnues ou futures, autre casse, valeurs non textuelles) sont ignorés. Une liste à laquelle manque l'une de ces deux valeurs, ou une forme inattendue (champ absent, texte, objet), laisse l'emplacement en IPv4. Aucune de ces formes n'invalide le catalogue ni la liste des appareils. Une ligne dont `display_name` est un texte que le natif refuserait (vide ou blanc, plus de 96 unités UTF-16, caractère de contrôle ISO) n'est pas proposée ; les autres lignes restent disponibles. Un `display_name` absent ou non textuel et des identifiants dupliqués refusent toujours tout le catalogue. `p2p_allowed` (choix du propriétaire du nœud) n'autorise le P2P que s'il vaut exactement `true` ; absent ou d'une autre forme, il vaut `false` sans invalider la ligne. |
 | Activation WireGuard | `POST /v1/devices` : `201`. Envoie nom, clé publique locale et `location_id`, puis importe l'activation dans le composant natif. |
+| AmneziaWG direct | Création par `POST /v1/devices`, rattachement, lecture ou retrait par `POST`, `GET` ou `DELETE /v1/devices/{id}/profiles/amneziawg`. Voir [AmneziaWG direct](#amneziawg-direct). |
 | Offre du mode furtif | `GET /v1/me/stealth` : `200`, `no-store`. `{"available": false}` seul, ou `available: true` avec `location_ids`, `transports` et `engine` (`name` `xray-core`, `min_version`). Un `404` vaut API antérieure au mode. Voir « Mode furtif et protocole Automatique ». |
 | Accès furtifs de l'appareil | `POST /v1/devices/{id}/stealth` : `200`, `no-store`. Envoie `transports` (`vless-reality-raw`, `vless-reality-xhttp`) et `engine_version` ; le `device_id` de la réponse doit être celui demandé. Le corps brut est remis au natif, qui le vérifie de nouveau et le garde chiffré. |
 | Liste et suppression d'appareils | `GET /v1/devices` : `200` ; `DELETE /v1/devices/{id}` : `204` |
@@ -244,8 +245,8 @@ adresses IPv4 reçues (DNS, endpoint OpenVPN, adresses de tunnel) suivent la
 forme décimale stricte du natif : quatre octets de 0 à 255 en chiffres ASCII,
 sans signe, espace ni zéro initial.
 
-Un appareil logique peut porter les profils WireGuard et OpenVPN au même
-emplacement. La liste accepte aussi un appareil navigateur avec `location: null`
+Un appareil logique peut porter les profils WireGuard, AmneziaWG et OpenVPN
+au même emplacement. La liste accepte aussi un appareil navigateur avec `location: null`
 et un profil `browser_proxy` : il reste gérable, mais n'est pas un protocole VPN
 sélectionnable. Un refus `device_limit` doit conduire à la gestion des appareils,
 pas à une création supplémentaire. Le libellé textuel d'emplacement d'un
@@ -255,11 +256,56 @@ l'emplacement s'il est vide ou blanc) sans écarter l'appareil. Un nom d'apparei
 absent ou vide reste vide dans le modèle ; l'interface affiche alors un libellé
 traduit.
 
+### AmneziaWG direct
+
+Le choix est manuel. Pour proposer AmneziaWG, le client vérifie dans
+`GET /v1/locations` que `supported_protocols` contient `amneziawg` et que
+`protocol_capabilities.amneziawg` annonce la version `3.1` et IPv4.
+Le client lit la disponibilité d’IPv6 dans
+`protocol_capabilities.amneziawg.supported_ip_families`. Si le réseau bloque
+UDP 51821, la tentative échoue et l’utilisateur peut choisir un autre
+protocole. Automatique reste inchangé.
+
+`lib/app_controller_amneziawg.dart` crée l’appareil avec sa clé publique
+AmneziaWG ou rattache le profil à l’appareil existant, y compris pour un
+invité. Dans l’autre sens, `POST /v1/devices/{id}/profiles/wireguard`
+permet d’ajouter WireGuard à ce même appareil. Le rattachement conserve la
+place dans le quota. Un profil AmneziaWG actif verrouille l’emplacement.
+Tunnel arrêté, l’utilisateur peut confirmer le retrait de ce profil. Le
+retrait du dernier profil supprime aussi l’appareil logique.
+
+Le client mémorise l’identifiant dès l’acceptation, y compris sur `202`.
+Pendant `activating`, il relit le profil avec une attente bornée et annulable
+(`Retry-After`, deux secondes par défaut). Sur `amneziawg_ipv6_profile_locked`,
+il relit le profil existant et exige la double pile. Les erreurs temporaires
+conservent l’identité. Le remplacement de la clé AmneziaWG révoquée exige
+confirmation. Lors du rattachement WireGuard, si l’API refuse la clé
+WireGuard avec `409 device_identity_revoked`, le pont contrôle le compte,
+l’appareil et la clé refusée. Il renouvelle uniquement la clé WireGuard et
+le client réessaie une fois. La clé AmneziaWG reste disponible.
+
+Pour `ready`, `lib/core/amneziawg.dart` et le pont Android vérifient le schéma
+JSON 1, la version réseau 3.1, l’adresse IPv4 du nœud, les paramètres, les
+adresses et les routes. Le moteur utilise le service VPN partagé et protège
+les sockets UDP avant l’activation du pair. `WireGuardController` attend un
+handshake avec le pair prévu, puis un HTTP 200 sur `GET /healthz` en HTTPS
+à l’origine de l’API du build via le réseau VPN Android portant les adresses
+du profil. Il vérifie ensuite la progression des compteurs reçus et envoyés
+du même pair.
+
+Cette requête ne donne pas l’IP publique de sortie. La qualification sur un
+nœud réel reste à faire. Elle doit comparer l’IP observée à une référence
+externe, tester séparément IPv4 et IPv6, la résolution AAAA, la reprise après
+redémarrage, la protection lors des changements de réseau et le blocage après
+révocation.
+
 ### Déplacement et révocation
 
-WireGuard tente directement `POST /v1/devices` avec la destination. Si le
-serveur renvoie `device_location_locked`, le client révoque uniquement le profil
-OpenVPN. Après le `204`, il efface atomiquement l'identité OpenVPN locale et
+Si le client détecte un profil AmneziaWG, il bloque le déplacement et
+préserve les autres profils. Sinon, WireGuard tente directement
+`POST /v1/devices` avec la destination. Si le serveur renvoie
+`device_location_locked`, le client révoque uniquement le profil OpenVPN.
+Après le `204`, il efface atomiquement l'identité OpenVPN locale et
 retente WireGuard une seule fois. La session, le `device_id` et la clé WireGuard
 restent préservés. Ce chemin ne lance pas de migration d'appareil.
 
@@ -474,7 +520,7 @@ handshake après démarrage ; OpenVPN requiert l'événement Core `CONNECTED`.
 Un arrêt expiré interdit le lancement d'un deuxième tunnel.
 
 Avec l'AAR local approuvé, `GoBackend$VpnService` est l'unique `VpnService`
-partagé entre les deux protocoles. Le contrôleur décide de la restauration
+partagé entre les trois protocoles. Le contrôleur décide de la restauration
 locale et de la libération du service. Le démarrage WireGuard protège les
 sockets avant d'ajouter les pairs ; le détail des patches est dans
 [NATIVE_DEPENDENCIES.md](NATIVE_DEPENDENCIES.md).
@@ -1183,7 +1229,8 @@ le mode VPN permanent.
 ## Mode furtif et protocole Automatique
 
 Connexion > Options avancées > Protocole propose Automatique, WireGuard,
-OpenVPN et, tant que le mode furtif est proposable, Stealth. Seul ce choix est
+OpenVPN, [AmneziaWG](#amneziawg-direct) aux emplacements compatibles et
+Stealth quand le mode furtif est disponible. Seul ce choix est
 enregistré (`fuzevpn.preference.ui.selected_protocol`) : une valeur absente ou
 inconnue vaut Automatique, le choix par défaut ; un choix WireGuard ou OpenVPN
 déjà enregistré, y compris par une version précédente, est conservé.
@@ -1425,8 +1472,10 @@ est déplacée à sa première lecture, tant que la session admet des écritures
 et cette lecture efface aussi ces anciennes clés pour tous les comptes. Une fin
 de session les efface également, tout comme un démarrage sans compte connecté.
 
-La clé privée WireGuard est produite et conservée localement ; l'API reçoit sa
-clé publique. La clé P-256 OpenVPN est non exportable. Le fournisseur XKey amont
+Pour chaque compte, Android génère et chiffre localement deux clés privées
+X25519 distinctes, une pour WireGuard et une pour AmneziaWG, à la première
+utilisation de chaque protocole. Seules les clés publiques sont envoyées à
+l’API. La clé P-256 OpenVPN est non exportable. Le fournisseur XKey amont
 délègue les signatures à Keystore. Activation, CSR, certificat, profil et clé
 `tls-crypt-v2` ne doivent pas entrer dans des journaux, captures ou rapports.
 Le raccourci de reprise référence l'identité chiffrée sans dupliquer ces secrets.
@@ -1441,6 +1490,11 @@ trafic en clair. Une politique de build vérifie les permissions du manifeste
 fusionné avant l'empaquetage.
 
 ## Diagnostics
+
+Le pont Android identifie le tunnel par `amneziawg` pour l’interface.
+Le schéma de diagnostic v1 accepte `wireguard`, `openvpn` et `unknown`.
+Les rapports manuels et automatiques utilisent donc `unknown` pour
+AmneziaWG. Ils excluent les clés et les paramètres du profil.
 
 La référence affichée suit la forme `<étape> · <code stable>`, par exemple
 `WG-STOP · wireguard_stop_timeout`. Le mapping est défini par

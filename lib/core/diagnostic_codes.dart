@@ -11,6 +11,7 @@
 // leave the native layer get no alias.
 const diagnosticCodeAliases = <String, String>{
   'activity_destroyed': 'vpn_permission_request_failed',
+  'amneziawg_configuration_invalid': 'invalid_configuration',
   // Stealth mode: no saved WireGuard profile matches a start without the
   // API.
   'cached_profile_unavailable': 'tunnel_start_failed',

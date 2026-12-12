@@ -105,8 +105,8 @@ régénéré avec le générateur courant.
 ## Go : outil de compilation et runtime statique
 
 L'AAR courant porte le SHA-256
-`6e58436d2f0012f95ce7b3de6b62b3d99df7d163930c98e45d9eb03aca9eaa6c` (avec le
-moteur du mode furtif, Xray-core ; assemblé à partir de l'AAR officiel, voir NATIVE_DEPENDENCIES.md).
+`494eba785cc44b74e4195bbc087145eaf8a5d1bf67a1d0e1b9b0d4ef98631f60` (avec le
+moteur AmneziaWG et Xray-core, assemblé à partir de l’AAR officiel, voir NATIVE_DEPENDENCIES.md).
 Le générateur vérifie son empreinte, celles des ABI et des entrées de sources Go
 énumérées par sa provenance. Les informations de chaque `libwg-go.so` sont
 décodées depuis l'enregistrement ELF Go build-info : une simple chaîne de
@@ -118,7 +118,8 @@ version trouvée dans un fichier n'est pas acceptée.
   relié par `STATIC_LINK` aux bibliothèques de l'AAR qui l'incorporent.
 - Les enregistrements de modules incorporés indiquent WireGuard
   `v0.0.0-20261024220952-b3bc704ef0ee`, Xray-core
-  `v1.260327.1-0.20261109052709-676eaf66f8f0` et 25 autres modules (27 en tout).
+  `v1.260327.1-0.20261109052709-676eaf66f8f0`, AmneziaWG Go `v3.1.20260814`
+  et 25 autres modules (28 en tout).
   Ils ne prouvent pas la présence de tous les paquets ou symboles d'un module,
   notamment d'un symbole visé par une CVE.
 - `libwg-go.so` est compilé en `-mod=vendor` : ses enregistrements de modules ne

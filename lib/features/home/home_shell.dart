@@ -29,6 +29,7 @@ import '../auth/guest_claim_page.dart';
 import '../billing/subscription_card.dart';
 
 part 'account_page.dart';
+part 'amnezia_profile.dart';
 part 'connection_components.dart';
 part 'connection_page.dart';
 part 'diagnostics_page.dart';

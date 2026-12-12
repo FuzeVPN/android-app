@@ -311,6 +311,49 @@ class AppLocalizationsKk extends AppLocalizations {
       'VPN бұғаттайтын желілер мен елдерге: қосылымыңызды қарапайым веб-трафик сияқты көрсетеді. Баяуырақ: қосалқы нұсқа ретінде сақтаңыз.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Тікелей UDP туннелі тек үйлесімді серверлерде қолжетімді.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Орынды өзгерту үшін VPN-ді ажыратып, содан кейін AmneziaWG профилін өшіріңіз.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'AmneziaWG профилі өшірілсін бе?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Қолданба AmneziaWG профилін және оның кілтін осы құрылғыдан өшіреді. Басқа профильдер сақталады.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Бұл құрылғыда осы профиль ғана бар. Оны өшірсеңіз, кілті де өшіріледі, құрылғы аккаунтыңыздан алынып тасталады және басқа құрылғыға орын босайды.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'AmneziaWG сәйкестендіру деректері жаңартылсын ба?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWG протоколына кіру рұқсатының күші жойылды. Қайта қосылуыңыз үшін FuzeVPN осы құрылғыда жаңа кілттер жұбын жасайды.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'AmneziaWG профилі іске қосылып жатыр. Сәлден кейін қайталап көріңіз.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Бұл құрылғыға басқа AmneziaWG профилі байланыстырылған. Жаңа профиль жасамас бұрын ескісін өшіріңіз.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG арқылы қосылу мүмкін болмады. Басқа протоколды немесе желіні қолданып көріңіз.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'AmneziaWG профилі мен оның кілті осы құрылғыдан өшірілді.';
+
+  @override
   String get connection_connect => 'Қосылу';
 
   @override
@@ -502,6 +545,9 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get action_remove => 'Алып тастау';
+
+  @override
+  String get action_removeAmneziaProfile => 'AmneziaWG профилін өшіру';
 
   @override
   String get settings_title => 'Параметрлер';

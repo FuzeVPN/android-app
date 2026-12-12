@@ -3,6 +3,7 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import 'core/amneziawg.dart';
 import 'core/connection_timing.dart';
 import 'core/excluded_apps.dart';
 import 'core/favorite_locations.dart';
@@ -170,6 +171,34 @@ abstract interface class NetworkReachabilityProbe {
   Future<NetworkReachability> networkReachability();
 }
 
+/// Independent account key and direct tunnel. Only the public key comes back
+/// from Android. A ready profile carries a node secret and crosses the channel
+/// only for the selected connection.
+abstract interface class AmneziaNativeGateway {
+  /// Replace the WireGuard key only if the revoked device and its old
+  /// public key still match the native identity.
+  Future<String> renewRevokedWireGuardKey({
+    required String accountId,
+    required String deviceId,
+    required String publicKey,
+  });
+
+  Future<String> getOrCreateAmneziaPublicKey({required String accountId});
+
+  Future<void> connectAmneziaWg({
+    required String accountId,
+    required AmneziaProfile profile,
+    required Location location,
+  });
+
+  /// Null targets an unenrolled identity. Android checks the account's
+  /// device binding before clearing the key and its encrypted profile.
+  Future<void> clearAmneziaIdentity({
+    required String accountId,
+    required String? deviceId,
+  });
+}
+
 /// Stealth mode (Xray envelope around WireGuard). The entries' bearer values
 /// cross the channel once, inside the raw API body of
 /// [importStealthEntries]; every answer is metadata only. Optional: a
@@ -257,6 +286,7 @@ class NativeVpnBridge
         InAppReviewGateway,
         ForeignVpnProbe,
         SplitTunnelGateway,
+        AmneziaNativeGateway,
         StealthNativeGateway {
   NativeVpnBridge({
     MethodChannel? channel,
@@ -436,6 +466,68 @@ class NativeVpnBridge
     }
     return value;
   }
+
+  @override
+  Future<String> renewRevokedWireGuardKey({
+    required String accountId,
+    required String deviceId,
+    required String publicKey,
+  }) async {
+    if (!AmneziaProfile.validKey(publicKey)) {
+      throw const NativeVpnException('key_generation_failed');
+    }
+    final value = await _invoke<Object?>('renewRevokedWireGuardKey', {
+      'account_id': accountId,
+      'device_id': deviceId,
+      'public_key': publicKey,
+    });
+    if (value is! String ||
+        value == publicKey ||
+        !AmneziaProfile.validKey(value)) {
+      throw const NativeVpnException('key_generation_failed');
+    }
+    return value;
+  }
+
+  @override
+  Future<String> getOrCreateAmneziaPublicKey({
+    required String accountId,
+  }) async {
+    final value = await _invoke<Object?>('getOrCreateAmneziaPublicKey', {
+      'account_id': accountId,
+    });
+    if (value is! String || !AmneziaProfile.validKey(value)) {
+      throw const NativeVpnException('key_generation_failed');
+    }
+    return value;
+  }
+
+  @override
+  Future<void> connectAmneziaWg({
+    required String accountId,
+    required AmneziaProfile profile,
+    required Location location,
+  }) async {
+    if (!profile.isReady ||
+        profile.locationId != location.id ||
+        !location.supports(VpnProtocol.amneziaWg)) {
+      throw const NativeVpnException('invalid_api_response');
+    }
+    await _invoke<void>('connectAmneziaWg', <String, Object>{
+      ...profile.toWire(),
+      'account_id': accountId,
+      'location_name': location.displayName,
+    });
+  }
+
+  @override
+  Future<void> clearAmneziaIdentity({
+    required String accountId,
+    required String? deviceId,
+  }) => _invoke<void>('clearAmneziaIdentity', <String, Object?>{
+    'account_id': accountId,
+    'device_id': deviceId,
+  });
 
   @override
   Future<String> getOrCreateOpenVpnCsr({
@@ -1100,6 +1192,10 @@ class NativeVpnBridge
     'prepareTunnelRequest' ||
     'requestVpnPermission' ||
     'getOrCreateWireGuardPublicKey' ||
+    'renewRevokedWireGuardKey' ||
+    'getOrCreateAmneziaPublicKey' ||
+    'connectAmneziaWg' ||
+    'clearAmneziaIdentity' ||
     'getOrCreateOpenVpnCsr' ||
     'getOpenVpnCertificateStatus' ||
     'deferOpenVpnProfileRequests' ||

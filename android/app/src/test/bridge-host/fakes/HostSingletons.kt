@@ -11,20 +11,23 @@ import android.content.Intent
 internal object WireGuardForegroundNotifier {
     private data class Content(val status: VpnStatus = VpnStatus.PREPARING, val protocol: VpnProtocol? = null,
         val reconnecting: Boolean = false, val actionRequired: Boolean = false, val waitingForNetwork: Boolean = false,
-        val stealth: Boolean = false, val stealthStalled: Boolean = false, val openApp: Boolean = false)
+        val stealth: Boolean = false, val stealthStalled: Boolean = false, val openApp: Boolean = false,
+        val amnezia: Boolean = false)
     @Volatile private var content = Content()
 
     fun initialize() {}
     fun startProtocol(context: Context, selected: VpnProtocol?, newStatus: VpnStatus,
                       isReconnecting: Boolean = false, requiresAction: Boolean = false,
-                      isWaitingForNetwork: Boolean = false, openApp: Boolean = false) {
+                      isWaitingForNetwork: Boolean = false, openApp: Boolean = false,
+                      amnezia: Boolean = false) {
         HarnessControl.notifications += "startProtocol($selected,$newStatus,reconnecting=$isReconnecting,action=$requiresAction)"
         if (newStatus == VpnStatus.ERROR) HarnessControl.errorNotificationFailure?.let { throw VpnNativeException(it) }
-        show(context, Content(newStatus, selected, isReconnecting, requiresAction, isWaitingForNetwork, openApp = openApp))
+        show(context, Content(newStatus, selected, isReconnecting, requiresAction, isWaitingForNetwork,
+            openApp = openApp, amnezia = amnezia))
     }
-    fun start(context: Context, initialStatus: VpnStatus) {
+    fun start(context: Context, initialStatus: VpnStatus, amnezia: Boolean = false) {
         HarnessControl.notifications += "start($initialStatus)"
-        show(context, Content(initialStatus, VpnProtocol.WIREGUARD))
+        show(context, Content(initialStatus, VpnProtocol.WIREGUARD, amnezia = amnezia))
     }
     fun update(context: Context, newStatus: VpnStatus, isReconnecting: Boolean = false, isWaitingForNetwork: Boolean = false,
                isStealth: Boolean? = null, isStealthStalled: Boolean = false) {
@@ -41,7 +44,7 @@ internal object WireGuardForegroundNotifier {
     private fun show(context: Context, shown: Content) = synchronized(this) {
         content = shown
         val words = VpnNotificationText.of(shown.protocol, shown.status, shown.reconnecting, shown.actionRequired,
-            shown.waitingForNetwork, shown.stealth, shown.stealthStalled, shown.openApp)
+            shown.waitingForNetwork, shown.stealth, shown.stealthStalled, shown.openApp, shown.amnezia)
         HarnessControl.shownNotifications += "${words.title(context)} / ${words.text(context)}"
     }
     internal fun resetShown() = synchronized(this) { content = Content() }

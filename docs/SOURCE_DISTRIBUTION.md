@@ -3,12 +3,11 @@
 Audit de qualification du 14 octobre 2026 : [Q002](VALIDATION.md#q002), [Q004](VALIDATION.md#q004), [Q006](VALIDATION.md#q006), [Q007](VALIDATION.md#q007), [Q030](VALIDATION.md#q030), [Q032](VALIDATION.md#q032), [Q033](VALIDATION.md#q033).
 
 
-Le dépôt public **FuzeVPN/android-app**, version **1.2.1+80201**, publie les
-sources avec leurs entrées natives revues. Les APK signés sont joints aux
-GitHub Releases avec l’archive de sources produite pour eux par ce guide
-(option `--apk`) ; aucun AAB n’est publié. Les archives natives incluses sont
-des dépendances de construction ; elles ne constituent pas une application
-installable.
+Le dépôt public **FuzeVPN/android-app** contient les sources de la version
+**1.3.0+80300** en développement et ses dépendances natives. L’intégration
+des sources ne publie aucun binaire. Lors d’une distribution sur GitHub,
+joindre les APK signés et leur archive de sources (option `--apk`).
+L’AAB reste hors des fichiers publiés.
 
 `tools/package_android_sources.py` prépare une archive `.tar.gz` des sources
 de l’application et des entrées natives revues. Python **3.10 ou supérieur**
@@ -37,11 +36,22 @@ OpenSSL 3.5.9, l’AAR WireGuard et les archives sources complémentaires. Les
 modules Go sont comparés aux empreintes `h1:` du `go.sum` importé, en
 recalculant l’empreinte de leur contenu. Chaque `go.mod` que ce `go.sum`
 authentifie, y compris les cinq que le graphe de modules élagué lit sans leurs
-sources, doit être livré et redonner son `h1:`. Chaque fichier d’Xray-core que
-modifie le correctif compilé dans l’AAR approuvé doit être publié sous
+sources, doit être livré et redonner son `h1:`.
+
+Pour AmneziaWG, l’exporteur compare les révisions Go et Android des
+métadonnées d’import avec celles de l’AAR et de sa compilation native.
+Il contrôle la place du patch 0005 dans la série, ses deux copies, les
+empreintes des sources Java, JNI et Go utilisées pour l’intégration et les
+fichiers `go.mod` et `go.sum`. L’inventaire du ZIP doit donner le même
+`h1:` que le module. La révision du fichier `.info` doit correspondre au
+commit du manifeste et la notice `assets/licenses/AMNEZIAWG-GO.txt` au
+fichier `LICENSE` du ZIP.
+
+Chaque fichier d’Xray-core que modifie le correctif compilé dans l’AAR
+approuvé doit être publié sous
 `android/source-distribution/modified/` et égal au fichier de l’archive du
-module, corrigé par les substitutions du manifeste du correctif. Il ne lance
-aucune compilation.
+module, corrigé par les substitutions du manifeste du correctif. L’exporteur
+ne lance aucune compilation.
 
 Il vérifie aussi, de façon statique, les entrées qu’exigent la compilation et
 le runner de validation :
@@ -186,20 +196,21 @@ Les entrées natives actuellement revues sont :
 | OpenVPN 3 Core | Arbre complet `28469efe3ae770268b2b5c6aa607ed1489e101f0` et la série amont ordonnée de `patches/openvpn3/series` (rétroportage de CVE-2026-106017 depuis `release/3.11.8` : `0001-test-Add-key-usage-certificate-fixtures.patch`, `0002-ssl-Apply-the-OpenVPN-2.x-key-usage-rules.patch`, `0003-ssl-Stop-load-discarding-remote-cert-tls.patch` ; arbre obtenu `ad06ceab5d00ad3abafec223d53c66fb371d4cc7`), option MPL-2.0, XKey amont |
 | OpenSSL | Archive officielle signée 3.5.9, commit `45e844fa2a14ec92d146bd8f5778ac130b6625fb`, SHA-256 `603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a` |
 | Asio / fmt / lz4 | Sources complètes aux commits des métadonnées du préfixe, patches Asio amont, en-têtes et archives importés |
-| WireGuard Android | Tag `1.0.20260102`, commit `09b75c2bd37f749e2a8c85876394854113c74be7`, quatre patches FuzeVPN appliqués dans l’ordre du fichier `series` : `0001-go-backend-real-foreground-service.patch`, `0002-go-backend-protected-start.patch`, `0003-go-runtime-and-handshake-update.patch`, `0004-stealth-engine-xray-core.patch` |
+| WireGuard Android | Tag `1.0.20260102`, commit `09b75c2bd37f749e2a8c85876394854113c74be7`, cinq patches FuzeVPN dans l’ordre de `series` (`0001-go-backend-real-foreground-service.patch`, `0002-go-backend-protected-start.patch`, `0003-go-runtime-and-handshake-update.patch`, `0004-stealth-engine-xray-core.patch`, `0005-amneziawg.patch`) |
 | wireguard-tools / elf-cleaner | Sous-modules exportés aux commits revus, licences et fichiers de construction |
 | wireguard-go | Module `v0.0.0-20261024220952-b3bc704ef0ee` (commit `b3bc704ef0ee21a36298601a9e1e5ff90377ac52`), ZIP canonique vérifié contre `go.sum` |
+| AmneziaWG 3.1 | Module `github.com/amnezia-vpn/amneziawg-go/v3@v3.1.20260814` (commit `1b86b2ae0e493e7ea93f8c1a0f0cb6735b1551f1`, MIT) conservé dans son ZIP amont. Le patch 0005 adapte le backend de `amneziawg-android` (commit `5c16489e2cd9ed3a0a7a27c7445bba5238132f86`, Apache-2.0) pour lier le moteur à `libwg-go.so` |
 | Xray-core (mode furtif) | Module `v1.260327.1-0.20261109052709-676eaf66f8f0` (commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, 26.11.9), MPL-2.0, ZIP canonique vérifié contre `go.sum`. Les fichiers `app/proxyman/inbound/worker.go` et `transport/internet/splithttp/dialer.go` compilés avec le correctif `xray-udp-queue.patch` (`tunnel/tools/libwg-go`) sont publiés sous `android/source-distribution/modified/` |
-| Modules Go | ZIP exact de chaque module qui a une empreinte de ZIP dans `go.sum` (28, dont les 27 liés dans `libwg-go.so`), avec ses `.mod` et `.info` ; `.mod` seuls des cinq modules que le graphe élagué lit sans leurs sources ; btree, time et gVisor accompagnent le module WireGuard complet |
+| Modules Go | ZIP exact de chaque module qui a une empreinte de ZIP dans `go.sum` (29, dont les 28 liés dans `libwg-go.so`), avec ses `.mod` et `.info`. Cinq modules fournissent leur `.mod` seul pour le graphe élagué. btree, time et gVisor accompagnent le module WireGuard complet |
 | Runtime Go | Source officielle 1.27.4 (`go1.27.4.src.tar.gz`) de l’AAR approuvé et son patch `goruntime-go1.27.4-boottime.diff` avec son manifeste `goruntime-go1.27.4-boottime.json`, conservés dans `tunnel/tools/libwg-go` et épinglés par le patch 0003 (recette dans `android/source-distribution/README.md`) ; sans binaire de compilateur |
-| AAR WireGuard approuvé | `tunnel-1.0.20260102-fuzevpn-fgs.aar`, SHA-256 `6e58436d2f0012f95ce7b3de6b62b3d99df7d163930c98e45d9eb03aca9eaa6c` (`WireGuardAarPolicy.APPROVED_SHA256`), avec Xray-core ; assemblé à partir de l’AAR officiel (voir NATIVE_DEPENDENCIES.md) |
+| AAR WireGuard approuvé | `tunnel-1.0.20260102-fuzevpn-fgs.aar`, SHA-256 `494eba785cc44b74e4195bbc087145eaf8a5d1bf67a1d0e1b9b0d4ef98631f60` (`WireGuardAarPolicy.APPROVED_SHA256`), avec AmneziaWG et Xray-core, assemblé à partir de l’AAR officiel (voir NATIVE_DEPENDENCIES.md) |
 
 `tools/import_wireguard_android.ps1` exporte l’étiquette amont avec
 `core.autocrlf=false` puis applique la série par
 `tools/wireguard_patch_series.ps1`, indépendamment des fins de ligne : les
 patches revus mélangent des préimages CRLF (0001, 0003, une partie de 0004) et
-LF (0002, le reste de 0004). Les
-octets et empreintes des patches ne changent pas. Une réimportation n’est pas
+LF (0002, le reste de 0004 et 0005). Les octets et empreintes des patches
+ne changent pas. Une réimportation n’est pas
 identique à l’octet : elle écrit les octets commités et des fichiers en LF là
 où l’arbre versionné, exporté en `core.autocrlf=true`, est en CRLF ; les
 sous-modules `wireguard-tools` et `elf-cleaner` sont copiés depuis la copie de
@@ -244,12 +255,12 @@ de clés de production.
 
 ## Taille et hébergement
 
-Les sources et entrées natives représentent environ **412 Mio non compressés**
-(`uncompressed_bytes` de `--check`, 5 décembre 2026), surtout des archives
-déjà compressées : une archive complète de sources dépasse largement
-**100 Mio**. L’archive OpenSSL conservée représente environ **51 Mio**, l’AAR
-WireGuard avec Xray-core **50,7 Mio** (53 166 708 octets) et l’archive du module
-`klauspost/compress` **40 Mio** ; les ZIP des modules ajoutés avec Xray-core
+Les sources et entrées natives représentent plus de **400 Mio non compressés**
+(`uncompressed_bytes` de `--check`), surtout des archives déjà compressées.
+Une archive complète de sources dépasse largement **100 Mio**. L’archive
+OpenSSL conservée représente environ **51 Mio**, l’AAR WireGuard avec
+AmneziaWG et Xray-core plus de **50 Mio** et l’archive du module
+`klauspost/compress` **40 Mio**. Les ZIP des modules ajoutés avec Xray-core
 totalisent 64 Mio. GitHub avertit pour les fichiers Git supérieurs à 50 Mio
 (l’AAR dépasse ce seuil) et refuse les fichiers supérieurs à 100 Mio. Ne pas ajouter
 l’archive générée, les APK/AAB ou les caches à l’historique Git. Git LFS peut

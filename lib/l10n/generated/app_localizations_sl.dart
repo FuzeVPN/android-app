@@ -311,6 +311,50 @@ class AppLocalizationsSl extends AppLocalizations {
       'Za omrežja in države, ki blokirajo VPN: povezava je videti kot običajen spletni promet. Počasnejši: imejte ga za rezervo.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Neposredni tunel UDP samo v združljivih strežnikih.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Če želite spremeniti lokacijo, prekinite povezavo VPN in nato odstranite profil AmneziaWG.';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'Želite odstraniti profil AmneziaWG?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Aplikacija bo odstranila profil AmneziaWG in iz te naprave izbrisala njegov ključ. Drugi profili se bodo ohranili.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'To je edini profil v tej napravi. Če ga odstranite, se bo njegov ključ izbrisal, naprava pa bo odstranjena iz vašega računa. Sprostilo se bo mesto za drugo napravo.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'Želite obnoviti identiteto AmneziaWG?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Dostop do protokola AmneziaWG je bil preklican. Za ponovno povezavo bo FuzeVPN v tej napravi ustvaril nov par ključev.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Poteka aktivacija profila AmneziaWG. Čez nekaj trenutkov poskusite znova.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'S to napravo je povezan drug profil AmneziaWG. Preden ustvarite nov profil, odstranite starega.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Povezave prek protokola AmneziaWG ni bilo mogoče vzpostaviti. Poskusite z drugim protokolom ali drugim omrežjem.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'Profil AmneziaWG je bil odstranjen, njegov ključ pa izbrisan iz te naprave.';
+
+  @override
   String get connection_connect => 'Poveži';
 
   @override
@@ -504,6 +548,9 @@ class AppLocalizationsSl extends AppLocalizations {
 
   @override
   String get action_remove => 'Odstrani';
+
+  @override
+  String get action_removeAmneziaProfile => 'Odstrani AmneziaWG';
 
   @override
   String get settings_title => 'Nastavitve';

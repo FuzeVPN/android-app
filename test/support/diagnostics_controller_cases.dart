@@ -94,6 +94,36 @@ void diagnosticsControllerTests() {
     );
 
     test(
+      'AmneziaWG handshake reports use the engine error and v1 protocol fallback',
+      () async {
+        final h = await _diagnosticHarness();
+        addTearDown(h.close);
+        await h.controller.setAutomaticDiagnostics(true);
+        h.tunnel.emitState(
+          const VpnRuntimeState(
+            phase: VpnRuntimePhase.error,
+            protocol: VpnProtocol.amneziaWg,
+            messageCode: 'wireguard_handshake_timeout',
+            locationId: 'private-location',
+            excludedApps: ['private-app'],
+          ),
+        );
+        await pumpEventQueue();
+        await h.controller.runDiagnostics(sendReport: false);
+        for (final json in [
+          h.transport.requests.single.body!,
+          h.controller.diagnosticReport!.json,
+        ]) {
+          final body = jsonDecode(json) as Map;
+          expect(body['protocol'], 'unknown');
+          expect(body['error']['code'], 'wireguard_handshake_timeout');
+          expect(body['error']['stage'], 'handshake');
+          expect(json, isNot(contains('private-')));
+        }
+      },
+    );
+
+    test(
       'diagnostic unauthorized does not invalidate the VPN session',
       () async {
         final h = await _diagnosticHarness();

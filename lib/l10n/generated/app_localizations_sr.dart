@@ -312,6 +312,48 @@ class AppLocalizationsSr extends AppLocalizations {
       'За мреже и земље које блокирају VPN: веза изгледа као обичан веб-саобраћај. Спорији: чувајте га као резерву.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Директан UDP тунел само на компатибилним серверима.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Да бисте променили локацију, прекините VPN везу, па уклоните AmneziaWG профил.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'Уклонити AmneziaWG профил?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Апликација ће уклонити AmneziaWG профил и избрисати његов кључ са овог уређаја. Остали профили ће бити сачувани.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Ово је једини профил на овом уређају. Ако га уклоните, његов кључ ће бити избрисан, а уређај уклоњен са вашег налога. Ослободиће се место за други уређај.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'Обновити AmneziaWG идентитет?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Приступ протоколу AmneziaWG је опозван. Да бисте могли поново да се повежете, FuzeVPN ће на овом уређају направити нови пар кључева.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'У току је активација AmneziaWG профила. Покушајте поново за неколико тренутака.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Са овим уређајем је повезан други AmneziaWG профил. Пре него што направите нови профил, уклоните стари.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Повезивање преко протокола AmneziaWG није успело. Пробајте други протокол или другу мрежу.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'AmneziaWG профил је уклоњен, а његов кључ је избрисан са овог уређаја.';
+
+  @override
   String get connection_connect => 'Повежи се';
 
   @override
@@ -505,6 +547,9 @@ class AppLocalizationsSr extends AppLocalizations {
 
   @override
   String get action_remove => 'Уклони';
+
+  @override
+  String get action_removeAmneziaProfile => 'Уклони AmneziaWG';
 
   @override
   String get settings_title => 'Подешавања';

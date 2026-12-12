@@ -47,7 +47,7 @@ void main() {
       }
       expect(
         ProtocolPreference.values.map((item) => item.storageValue),
-        <String>['automatic', 'wireguard', 'openvpn', 'stealth'],
+        <String>['automatic', 'wireguard', 'openvpn', 'stealth', 'amneziawg'],
       );
     });
 

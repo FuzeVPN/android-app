@@ -23,6 +23,8 @@ void main() {
             ),
           );
           await Future<void>.delayed(Duration.zero);
+          expect(h.controller.tunnelState.protocol, protocol);
+          expect(h.controller.isConnected, isTrue);
           final previousWrites = h.store.autoResumeWrites;
           h.store.autoResumeWrite = () async {
             throw const NativeVpnException('secure_storage_write_failed');

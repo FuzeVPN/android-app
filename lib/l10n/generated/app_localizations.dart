@@ -786,6 +786,72 @@ abstract class AppLocalizations {
   /// **'Pour les réseaux et les pays qui bloquent les VPN : fait passer la connexion pour du trafic Web ordinaire. Plus lent : à garder en secours.'**
   String get connection_protocolStealthHint;
 
+  /// No description provided for @connection_protocolAmneziaWgHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'Tunnel UDP direct, uniquement sur les serveurs compatibles.'**
+  String get connection_protocolAmneziaWgHint;
+
+  /// No description provided for @connection_amneziaLocationLocked.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pour changer d’emplacement, retirez le profil AmneziaWG quand le VPN est déconnecté.'**
+  String get connection_amneziaLocationLocked;
+
+  /// No description provided for @connection_removeAmneziaTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer le profil AmneziaWG ?'**
+  String get connection_removeAmneziaTitle;
+
+  /// No description provided for @connection_removeAmneziaBody.
+  ///
+  /// In fr, this message translates to:
+  /// **'L’application retirera le profil AmneziaWG et effacera sa clé de cet appareil. Les autres profils seront conservés.'**
+  String get connection_removeAmneziaBody;
+
+  /// No description provided for @connection_removeOnlyAmneziaBody.
+  ///
+  /// In fr, this message translates to:
+  /// **'C’est le seul profil de cet appareil. Son retrait effacera sa clé, supprimera l’appareil du compte et libérera sa place.'**
+  String get connection_removeOnlyAmneziaBody;
+
+  /// No description provided for @connection_renewAmneziaTitle.
+  ///
+  /// In fr, this message translates to:
+  /// **'Renouveler l’identité AmneziaWG ?'**
+  String get connection_renewAmneziaTitle;
+
+  /// No description provided for @connection_renewAmneziaBody.
+  ///
+  /// In fr, this message translates to:
+  /// **'L’accès AmneziaWG a été révoqué. Pour vous reconnecter, FuzeVPN va créer une nouvelle paire de clés sur cet appareil.'**
+  String get connection_renewAmneziaBody;
+
+  /// No description provided for @connection_amneziaActivating.
+  ///
+  /// In fr, this message translates to:
+  /// **'L’activation du profil AmneziaWG est en cours. Réessayez dans quelques instants.'**
+  String get connection_amneziaActivating;
+
+  /// No description provided for @connection_amneziaConflict.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un autre profil AmneziaWG est associé à cet appareil. Pour créer un nouveau profil, retirez d’abord l’ancien.'**
+  String get connection_amneziaConflict;
+
+  /// No description provided for @connection_amneziaTimeout.
+  ///
+  /// In fr, this message translates to:
+  /// **'Échec de la connexion AmneziaWG. Essayez un autre protocole ou un autre réseau.'**
+  String get connection_amneziaTimeout;
+
+  /// No description provided for @connection_amneziaRemoved.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le profil AmneziaWG a été retiré et sa clé a été effacée de cet appareil.'**
+  String get connection_amneziaRemoved;
+
   /// No description provided for @connection_connect.
   ///
   /// In fr, this message translates to:
@@ -1133,6 +1199,12 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Retirer'**
   String get action_remove;
+
+  /// No description provided for @action_removeAmneziaProfile.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer AmneziaWG'**
+  String get action_removeAmneziaProfile;
 
   /// No description provided for @settings_title.
   ///

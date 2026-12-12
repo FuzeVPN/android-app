@@ -28,6 +28,7 @@ class ApiException extends ApiFailure {
   const ApiException({
     required super.statusCode,
     required String errorCode,
+    this.requestId,
     super.retryAfterSeconds,
   }) : errorCode = errorCode,
        super(code: errorCode);
@@ -35,6 +36,9 @@ class ApiException extends ApiFailure {
   /// The API's stable `error` value. Unknown but syntactically safe values are
   /// preserved to allow forward-compatible generic handling.
   final String errorCode;
+
+  /// Optional server support reference. Excluded from logs and diagnostics.
+  final String? requestId;
 
   /// Parses the documented public error envelope without retaining its body.
   /// [dateHeader] is the response `Date`, the reference of an HTTP-date
@@ -46,6 +50,7 @@ class ApiException extends ApiFailure {
     String? dateHeader,
   }) {
     var errorCode = 'api_error';
+    String? requestId;
     var retryAfterSeconds = ApiRetryAfter.parseHeader(
       retryAfterHeader,
       dateHeader: dateHeader,
@@ -53,6 +58,12 @@ class ApiException extends ApiFailure {
     try {
       final dynamic decoded = jsonDecode(body);
       if (decoded is Map<String, dynamic>) {
+        final reference = decoded['request_id'];
+        if (statusCode == 500 &&
+            reference is String &&
+            RegExp(r'^[A-Za-z0-9_-]{1,128}$').hasMatch(reference)) {
+          requestId = reference;
+        }
         final candidate = decoded['error'];
         if (candidate is String && _isStableCode(candidate)) {
           errorCode = candidate;
@@ -67,6 +78,7 @@ class ApiException extends ApiFailure {
     return ApiException(
       statusCode: statusCode,
       errorCode: errorCode,
+      requestId: requestId,
       retryAfterSeconds: retryAfterSeconds,
     );
   }
@@ -170,7 +182,11 @@ abstract final class ApiErrorMessages {
     final String localizationCode =
         networkCode ??
         switch (failure.code) {
-          'node_unavailable' => 'target_unavailable',
+          'node_unavailable' ||
+          'amneziawg_version_unsupported' => 'target_unavailable',
+          'amneziawg_ipv6_profile_locked' => 'ipv6_unavailable',
+          'amneziawg_profile_exists' ||
+          'wireguard_profile_exists' => 'device_exists',
           'openvpn_state_signer_unavailable' ||
           'openvpn_signer_invalid_response' => 'openvpn_signer_unavailable',
           'invalid_or_expired_token' || 'invalid_reset' => 'invalid_token',

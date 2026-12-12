@@ -85,6 +85,8 @@ const diagnosticDomains = {
   'client',
   'unknown',
 };
+// Diagnostics v1 has no AmneziaWG value. Keep the 'unknown' fallback for
+// both manual and automatic reports until the server accepts the protocol.
 const diagnosticProtocols = {'unknown', 'wireguard', 'openvpn'};
 const diagnosticDurationLimit = 604800000;
 

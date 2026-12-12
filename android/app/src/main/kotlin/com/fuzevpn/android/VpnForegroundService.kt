@@ -28,6 +28,7 @@ class VpnForegroundService : Service() {
         val reconnecting: Boolean = false,
         val waitingForNetwork: Boolean = false,
         val stealth: Boolean = false,
+        val amnezia: Boolean = false,
     )
 
     private var content = Content()
@@ -54,6 +55,7 @@ class VpnForegroundService : Service() {
                     reconnecting = intent?.getBooleanExtra("reconnecting", false) == true,
                     waitingForNetwork = intent?.getBooleanExtra("waiting_network", false) == true,
                     stealth = intent?.getBooleanExtra(EXTRA_STEALTH, false) == true,
+                    amnezia = intent?.getBooleanExtra(EXTRA_AMNEZIA, false) == true,
                 )
                 showForeground()
             }
@@ -67,7 +69,7 @@ class VpnForegroundService : Service() {
     private fun showForeground() {
         ensureChannel(this)
         val notification = notificationFor(this, content.protocol, content.status, reconnecting = content.reconnecting,
-            waitingForNetwork = content.waitingForNetwork, stealth = content.stealth)
+            waitingForNetwork = content.waitingForNetwork, stealth = content.stealth, amnezia = content.amnezia)
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
             startForeground(NOTIFICATION_ID, notification, ServiceInfo.FOREGROUND_SERVICE_TYPE_SPECIAL_USE)
         } else {
@@ -84,23 +86,25 @@ class VpnForegroundService : Service() {
         private const val EXTRA_PROTOCOL = "protocol"
         private const val EXTRA_STATUS = "status"
         private const val EXTRA_STEALTH = "stealth"
+        private const val EXTRA_AMNEZIA = "amneziawg"
         private const val LOCALE_PREFERENCES = "fuzevpn.ui"
         private const val LOCALE_PREFERENCE = "notification_language"
 
         @Volatile
         private var running = false
 
-        internal fun start(context: Context, protocol: VpnProtocol, status: VpnStatus) {
-            dispatch(context, ACTION_START, protocol, status)
+        internal fun start(context: Context, protocol: VpnProtocol, status: VpnStatus, amnezia: Boolean = false) {
+            dispatch(context, ACTION_START, protocol, status, amnezia)
         }
 
         internal fun update(context: Context, protocol: VpnProtocol?, status: VpnStatus,
                             reconnecting: Boolean = false, waitingForNetwork: Boolean = false,
-                            stealth: Boolean = false) {
+                            stealth: Boolean = false, amnezia: Boolean = false) {
             ContextCompat.startForegroundService(context, Intent(context, VpnForegroundService::class.java)
                 .setAction(ACTION_UPDATE).putExtra(EXTRA_PROTOCOL, protocol?.wireValue)
                 .putExtra(EXTRA_STATUS, status.wireValue).putExtra("reconnecting", reconnecting)
-                .putExtra("waiting_network", waitingForNetwork).putExtra(EXTRA_STEALTH, stealth))
+                .putExtra("waiting_network", waitingForNetwork).putExtra(EXTRA_STEALTH, stealth)
+                .putExtra(EXTRA_AMNEZIA, amnezia))
         }
 
         internal fun stop(context: Context) {
@@ -123,11 +127,13 @@ class VpnForegroundService : Service() {
             action: String,
             protocol: VpnProtocol?,
             status: VpnStatus,
+            amnezia: Boolean,
         ) {
             val intent = Intent(context, VpnForegroundService::class.java)
                 .setAction(action)
                 .putExtra(EXTRA_PROTOCOL, protocol?.wireValue)
                 .putExtra(EXTRA_STATUS, status.wireValue)
+                .putExtra(EXTRA_AMNEZIA, amnezia)
             context.startForegroundService(intent)
         }
 
@@ -141,6 +147,7 @@ class VpnForegroundService : Service() {
             stealth: Boolean = false,
             stealthStalled: Boolean = false,
             openApp: Boolean = false,
+            amnezia: Boolean = false,
         ): Notification {
             val localized = localizedContext(context)
             ensureChannel(localized)
@@ -157,7 +164,7 @@ class VpnForegroundService : Service() {
             // The bridge decides what the traffic is (no unconfirmed stop, no lockdown: actionRequired)
             // and whether a start waits for a network; VpnNotificationText says it. stealthStalled comes
             // from the patched AAR's notification only: this service's own never carries a stealth tunnel.
-            val words = VpnNotificationText.of(protocol, status, reconnecting, actionRequired, waitingForNetwork, stealth, stealthStalled, openApp)
+            val words = VpnNotificationText.of(protocol, status, reconnecting, actionRequired, waitingForNetwork, stealth, stealthStalled, openApp, amnezia)
             return Notification.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_fuzevpn_notification)
                 .setContentTitle(words.title(localized))

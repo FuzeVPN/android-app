@@ -309,6 +309,48 @@ class AppLocalizationsLo extends AppLocalizations {
       'ສຳລັບເຄືອຂ່າຍ ແລະ ປະເທດທີ່ບລັອກ VPN: ເຮັດໃຫ້ການເຊື່ອມຕໍ່ຂອງທ່ານເບິ່ງຄືການໃຊ້ເວັບທົ່ວໄປ. ຊ້າກວ່າ: ເກັບໄວ້ເປັນທາງສຳຮອງ.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'ອຸໂມງ UDP ໂດຍກົງໃຊ້ໄດ້ສະເພາະກັບເຊີບເວີທີ່ຮອງຮັບເທົ່ານັ້ນ.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'ເພື່ອປ່ຽນສະຖານທີ່ ກະລຸນາລຶບໂປຣໄຟລ໌ AmneziaWG ໃນຂະນະທີ່ VPN ບໍ່ໄດ້ເຊື່ອມຕໍ່.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'ລຶບໂປຣໄຟລ໌ AmneziaWG ບໍ?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'ແອັບຈະລຶບໂປຣໄຟລ໌ AmneziaWG ແລະ ກະແຈຂອງມັນອອກຈາກອຸປະກອນນີ້. ໂປຣໄຟລ໌ອື່ນໆຈະຍັງຄົງຢູ່.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'ອຸປະກອນນີ້ມີພຽງໂປຣໄຟລ໌ນີ້ເທົ່ານັ້ນ. ຖ້າລຶບໂປຣໄຟລ໌ນີ້ ກະແຈຂອງມັນຈະຖືກລຶບ ແລະ ອຸປະກອນນີ້ຈະຖືກເອົາອອກຈາກບັນຊີຂອງທ່ານ. ທ່ານຈະສາມາດເພີ່ມອຸປະກອນໄດ້ອີກໜຶ່ງເຄື່ອງ.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'ຕໍ່ອາຍຸຕົວຕົນ AmneziaWG ບໍ?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'ສິດເຂົ້າເຖິງ AmneziaWG ຖືກເພີກຖອນແລ້ວ. ເພື່ອໃຫ້ທ່ານເຊື່ອມຕໍ່ໄດ້ອີກຄັ້ງ FuzeVPN ຈະສ້າງກະແຈຄູ່ໃໝ່ໃນອຸປະກອນນີ້.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'ກຳລັງເປີດໃຊ້ໂປຣໄຟລ໌ AmneziaWG ຂອງທ່ານ. ກະລຸນາລໍຖ້າຈັກໜ້ອຍ ແລ້ວລອງອີກຄັ້ງ.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'ມີໂປຣໄຟລ໌ AmneziaWG ອື່ນເຊື່ອມໂຍງກັບອຸປະກອນນີ້ແລ້ວ. ກະລຸນາລຶບໂປຣໄຟລ໌ເກົ່າກ່ອນສ້າງໂປຣໄຟລ໌ໃໝ່.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'ບໍ່ສາມາດເຊື່ອມຕໍ່ AmneziaWG ໄດ້. ກະລຸນາລອງໃຊ້ໂປຣໂຕຄໍ ຫຼື ເຄືອຂ່າຍອື່ນ.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'ລຶບໂປຣໄຟລ໌ AmneziaWG ແລະ ກະແຈຂອງມັນອອກຈາກອຸປະກອນນີ້ແລ້ວ.';
+
+  @override
   String get connection_connect => 'ເຊື່ອມຕໍ່';
 
   @override
@@ -505,6 +547,9 @@ class AppLocalizationsLo extends AppLocalizations {
 
   @override
   String get action_remove => 'ລຶບອອກ';
+
+  @override
+  String get action_removeAmneziaProfile => 'ລຶບ AmneziaWG';
 
   @override
   String get settings_title => 'ການຕັ້ງຄ່າ';

@@ -311,6 +311,48 @@ class AppLocalizationsNb extends AppLocalizations {
       'For nettverk og land som blokkerer VPN: får tilkoblingen til å se ut som vanlig nettrafikk. Tregere: ha den som reserve.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Direkte UDP-tunnel kun på kompatible servere.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'For å bytte lokasjon må du fjerne AmneziaWG-profilen mens VPN er frakoblet.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'Fjerne AmneziaWG-profilen?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Appen fjerner AmneziaWG-profilen og sletter nøkkelen fra denne enheten. De andre profilene beholdes.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Dette er den eneste profilen på enheten. Hvis du fjerner den, slettes nøkkelen, enheten fjernes fra kontoen din og det blir plass til en annen enhet.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'Fornye AmneziaWG-identiteten?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Tilgangen til AmneziaWG er trukket tilbake. FuzeVPN oppretter et nytt nøkkelpar på denne enheten slik at du kan koble til igjen.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'AmneziaWG-profilen aktiveres. Prøv igjen om et øyeblikk.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'En annen AmneziaWG-profil er knyttet til denne enheten. Fjern den gamle profilen før du oppretter en ny.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG kunne ikke koble til. Prøv en annen protokoll eller et annet nettverk.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'AmneziaWG-profilen er fjernet og nøkkelen er slettet fra denne enheten.';
+
+  @override
   String get connection_connect => 'Koble til';
 
   @override
@@ -506,6 +548,9 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get action_remove => 'Fjern';
+
+  @override
+  String get action_removeAmneziaProfile => 'Fjern AmneziaWG';
 
   @override
   String get settings_title => 'Innstillinger';

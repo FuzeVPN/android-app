@@ -21,7 +21,8 @@ If the page is unavailable, do not post details publicly; wait for the private
 channel to be available. No unverified security email address or response-time
 commitment is listed here.
 
-The current release is **1.2.1+80201** (tag `v1.2.1`). The dated
+The source tree targets **1.3.0+80300** (unreleased). The previous
+source tag is `v1.2.2` (build 80202). The dated
 [qualification registry](docs/VALIDATION.md) identifies tested versions and
 open prerequisites. Signed APKs are published as GitHub Releases (see
 [docs/APK.md](docs/APK.md)); no formal support lifecycle is declared. Older code

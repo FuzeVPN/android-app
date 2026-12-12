@@ -40,6 +40,23 @@ class VpnNotificationTextTest {
         assertEquals(null, quickTileProtocolLabel(VpnState(VpnStatus.IDLE), null))
     }
 
+    @Test fun amneziaUsesItsOwnLabelInTheNotificationAndTileEvenAcrossProfileChanges() {
+        val awg = VpnState(VpnStatus.CONNECTED, protocol = VpnProtocol.WIREGUARD, amnezia = true)
+        val idle = VpnState()
+        assertEquals(words(R.string.vpn_notification_title, R.string.vpn_notification_connected, "AmneziaWG"),
+            VpnNotificationText.of(awg.protocol, awg.status, amnezia = true))
+        assertEquals(words(R.string.vpn_notification_title, R.string.vpn_notification_reconnecting, "AmneziaWG"),
+            VpnNotificationText.of(awg.protocol, VpnStatus.CONNECTING, reconnecting = true, amnezia = true))
+        assertEquals(words(R.string.vpn_notification_title, R.string.vpn_notification_waiting_network, "AmneziaWG"),
+            VpnNotificationText.of(awg.protocol, VpnStatus.CONNECTING, waitingForNetwork = true, amnezia = true))
+        assertEquals("AmneziaWG", quickTileProtocolLabel(awg, VpnProtocol.OPENVPN))
+        assertEquals("AmneziaWG", quickTileProtocolLabel(idle, VpnProtocol.WIREGUARD, profileAmnezia = true))
+        assertEquals("WireGuard", quickTileProtocolLabel(awg.copy(amnezia = false), awg.protocol, profileAmnezia = true))
+        assertEquals("Stealth", quickTileProtocolLabel(awg.copy(amnezia = false, stealth = true), awg.protocol, profileAmnezia = true))
+        assertEquals("OpenVPN", quickTileProtocolLabel(awg.copy(protocol = VpnProtocol.OPENVPN), awg.protocol, profileAmnezia = true))
+        assertEquals(null, quickTileProtocolLabel(idle, null, profileAmnezia = true))
+    }
+
     // A stealth recovery without usable entries keeps its tunnel and its interface: the text still says
     // « trafic bloqué », never « non protégé », and the title sends the user to the app. A wait for a
     // network, a tunnel proven again or another status say what they said.

@@ -310,6 +310,48 @@ class AppLocalizationsPs extends AppLocalizations {
       'د هغو شبکو او هېوادونو لپاره چې VPN بندوي: ستاسو اړیکه د عادي ویب ترافیک په څېر ښیي. ورو دی: د بدیل په توګه یې وساتئ.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'مستقیم UDP تونل یوازې په سازګارو سرورونو کې شته.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'د ځای بدلولو لپاره هغه مهال د AmneziaWG پروفایل لرې کړئ چې د VPN اړیکه پرې وي.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'د AmneziaWG پروفایل لرې کړئ؟';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'اپلیکیشن به د AmneziaWG پروفایل لرې کړي او کلیډ به یې له دې وسیلې پاک کړي. نور پروفایلونه به پر خپل ځای پاتې شي.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'په دې وسیله کې یوازې همدا یو پروفایل شته. که دا لرې کړئ، کلیډ به یې پاک شي او دا وسیله به مو له حسابه لرې شي. په دې سره به د یوې بلې وسیلې لپاره ځای خالي شي.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'د AmneziaWG هویت نوی کړئ؟';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'د AmneziaWG د کارولو اجازه لغوه شوې ده. د بیا نښلېدو لپاره به FuzeVPN په دې وسیله کې د کلیډونو نوې جوړه رامنځته کړي.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'ستاسو د AmneziaWG پروفایل د فعالېدو په حال کې دی. لږ وروسته بیا هڅه وکړئ.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'د AmneziaWG بل پروفایل له دې وسیلې سره تړلی دی. د نوي پروفایل له جوړولو مخکې زوړ پروفایل لرې کړئ.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG ونه شوای نښلېدای. بل پروتوکول یا بله شبکه وازمویئ.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'د AmneziaWG پروفایل لرې شو او کلیډ یې له دې وسیلې پاک شو.';
+
+  @override
   String get connection_connect => 'وصل کړئ';
 
   @override
@@ -502,6 +544,9 @@ class AppLocalizationsPs extends AppLocalizations {
 
   @override
   String get action_remove => 'لرې کړئ';
+
+  @override
+  String get action_removeAmneziaProfile => 'AmneziaWG لرې کړئ';
 
   @override
   String get settings_title => 'تنظیمات';

@@ -307,6 +307,49 @@ class AppLocalizationsKm extends AppLocalizations {
       'សម្រាប់បណ្ដាញ និងប្រទេសដែលរារាំង VPN៖ ធ្វើឱ្យការតភ្ជាប់របស់អ្នកមើលទៅដូចចរាចរណ៍គេហទំព័រធម្មតា។ យឺតជាង៖ ទុកវាជាជម្រើសបម្រុង។';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'ផ្លូវតុនែល UDP ផ្ទាល់អាចប្រើបានតែលើម៉ាស៊ីនមេដែលគាំទ្រប៉ុណ្ណោះ។';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'ដើម្បីប្តូរទីតាំង សូមដកប្រវត្តិរូប AmneziaWG ចេញ នៅពេល VPN មិនបានភ្ជាប់។';
+
+  @override
+  String get connection_removeAmneziaTitle => 'ដកប្រវត្តិរូប AmneziaWG ចេញឬ?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'កម្មវិធីនឹងដកប្រវត្តិរូប AmneziaWG ចេញ ហើយលុបកូនសោរបស់វាចេញពីឧបករណ៍នេះ។ ប្រវត្តិរូបផ្សេងទៀតនឹងត្រូវបានរក្សាទុក។';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'ឧបករណ៍នេះមានតែប្រវត្តិរូបនេះមួយប៉ុណ្ណោះ។ បើអ្នកដកវាចេញ កូនសោរបស់វានឹងត្រូវបានលុប ហើយឧបករណ៍នេះនឹងត្រូវបានដកចេញពីគណនីរបស់អ្នក។ អ្នកនឹងអាចបន្ថែមឧបករណ៍មួយទៀតបាន។';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'បង្កើតអត្តសញ្ញាណ AmneziaWG ថ្មីឬ?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'សិទ្ធិចូលប្រើ AmneziaWG ត្រូវបានដកហូតហើយ។ ដើម្បីឱ្យអ្នកអាចភ្ជាប់ឡើងវិញ FuzeVPN នឹងបង្កើតកូនសោថ្មីមួយគូនៅលើឧបករណ៍នេះ។';
+
+  @override
+  String get connection_amneziaActivating =>
+      'ប្រវត្តិរូប AmneziaWG របស់អ្នកកំពុងត្រូវបានបើកដំណើរការ។ សូមរង់ចាំបន្តិច រួចសាកល្បងម្តងទៀត។';
+
+  @override
+  String get connection_amneziaConflict =>
+      'ប្រវត្តិរូប AmneziaWG មួយទៀតត្រូវបានភ្ជាប់ទៅឧបករណ៍នេះរួចហើយ។ សូមដកប្រវត្តិរូបចាស់ចេញ មុននឹងបង្កើតប្រវត្តិរូបថ្មី។';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'មិនអាចភ្ជាប់ AmneziaWG បានទេ។ សូមសាកល្បងប្រើប្រូតូកូល ឬបណ្តាញផ្សេង។';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'ប្រវត្តិរូប AmneziaWG ត្រូវបានដកចេញ ហើយកូនសោរបស់វាត្រូវបានលុបចេញពីឧបករណ៍នេះហើយ។';
+
+  @override
   String get connection_connect => 'ភ្ជាប់';
 
   @override
@@ -502,6 +545,9 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get action_remove => 'ដកចេញ';
+
+  @override
+  String get action_removeAmneziaProfile => 'ដក AmneziaWG ចេញ';
 
   @override
   String get settings_title => 'ការកំណត់';

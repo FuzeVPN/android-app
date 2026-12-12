@@ -300,6 +300,48 @@ class AppLocalizationsJa extends AppLocalizations {
       'VPN をブロックするネットワークや国向け：接続を通常の Web トラフィックのように見せます。低速なため、予備として使ってください。';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      '対応サーバーでのみ利用できる直接接続のUDPトンネルです。';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      '場所を変更するには、VPNが切断された状態でAmneziaWGプロファイルを削除してください。';
+
+  @override
+  String get connection_removeAmneziaTitle => 'AmneziaWGプロファイルを削除しますか？';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'アプリがこのデバイスからAmneziaWGプロファイルとそのキーを削除します。他のプロファイルは保持されます。';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'このデバイスにはこのプロファイルしかありません。削除するとキーも消去され、このデバイスがアカウントから削除されます。デバイスの登録枠が1台分空きます。';
+
+  @override
+  String get connection_renewAmneziaTitle => 'AmneziaWGのIDを更新しますか？';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWGへのアクセス権が取り消されました。再接続できるように、FuzeVPNがこのデバイスで新しいキーペアを作成します。';
+
+  @override
+  String get connection_amneziaActivating =>
+      'AmneziaWGプロファイルを有効にしています。しばらくしてからもう一度お試しください。';
+
+  @override
+  String get connection_amneziaConflict =>
+      'このデバイスには別のAmneziaWGプロファイルが関連付けられています。新しいプロファイルを作成する前に、古いプロファイルを削除してください。';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWGに接続できませんでした。別のプロトコルまたはネットワークをお試しください。';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'このデバイスからAmneziaWGプロファイルとそのキーを削除しました。';
+
+  @override
   String get connection_connect => '接続';
 
   @override
@@ -485,6 +527,9 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get action_remove => '削除';
+
+  @override
+  String get action_removeAmneziaProfile => 'AmneziaWGを削除';
 
   @override
   String get settings_title => '設定';

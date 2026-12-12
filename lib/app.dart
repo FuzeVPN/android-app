@@ -744,6 +744,26 @@ void _registerBundledLicenses() {
       '${await rootBundle.loadString('assets/licenses/UNICODE.txt')}',
     );
     yield LicenseEntryWithLineBreaks(
+      <String>['github.com/amnezia-vpn/amneziawg-android'],
+      'AmneziaWG Android v3.1.20260814 (commit 5c16489e2cd9). '
+      'FuzeVPN adapted the Java backend, JNI and Go bridge for the '
+      'shared Android VPN service.\n\n'
+      'GoBackend.java\n'
+      'Copyright © 2017-2023 WireGuard LLC. All Rights Reserved.\n'
+      'jni.c\n'
+      'Copyright © 2017-2021 Jason A. Donenfeld <Jason@zx2c4.com>. '
+      'All Rights Reserved.\n'
+      'api-android.go\n'
+      'Copyright © 2017-2022 Jason A. Donenfeld <Jason@zx2c4.com>. '
+      'All Rights Reserved.\n\n'
+      '${await rootBundle.loadString('assets/licenses/WIREGUARD.txt')}',
+    );
+    yield LicenseEntryWithLineBreaks(
+      <String>['github.com/amnezia-vpn/amneziawg-go/v3'],
+      'AmneziaWG v3.1.20260814 (commit 1b86b2ae0e49).\n\n'
+      '${await rootBundle.loadString('assets/licenses/AMNEZIAWG-GO.txt')}',
+    );
+    yield LicenseEntryWithLineBreaks(
       <String>['github.com/xtls/xray-core'],
       'Xray-core 26.11.9 (commit 676eaf66f8f0), used by Stealth mode. '
       'FuzeVPN modified 2 files, app/proxyman/inbound/worker.go '

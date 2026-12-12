@@ -312,6 +312,48 @@ class AppLocalizationsId extends AppLocalizations {
       'Untuk jaringan dan negara yang memblokir VPN: membuat koneksi Anda tampak seperti lalu lintas web biasa. Lebih lambat: simpan sebagai cadangan.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Terowongan UDP langsung hanya tersedia di server yang kompatibel.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Untuk mengubah lokasi, hapus profil AmneziaWG saat VPN tidak terhubung.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'Hapus profil AmneziaWG?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Aplikasi akan menghapus profil AmneziaWG beserta kuncinya dari perangkat ini. Profil lain akan tetap disimpan.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Ini satu-satunya profil di perangkat ini. Jika Anda menghapusnya, kuncinya akan dihapus dan perangkat ini akan dihapus dari akun Anda. Anda bisa menambahkan satu perangkat lagi.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'Perbarui identitas AmneziaWG?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Akses ke AmneziaWG telah dicabut. Agar Anda dapat terhubung kembali, FuzeVPN akan membuat pasangan kunci baru di perangkat ini.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Profil AmneziaWG Anda sedang diaktifkan. Tunggu sebentar, lalu coba lagi.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Profil AmneziaWG lain sudah ditautkan ke perangkat ini. Hapus profil lama sebelum membuat profil baru.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG gagal terhubung. Coba protokol atau jaringan lain.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'Profil AmneziaWG beserta kuncinya telah dihapus dari perangkat ini.';
+
+  @override
   String get connection_connect => 'Hubungkan';
 
   @override
@@ -506,6 +548,9 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get action_remove => 'Hapus';
+
+  @override
+  String get action_removeAmneziaProfile => 'Hapus AmneziaWG';
 
   @override
   String get settings_title => 'Pengaturan';

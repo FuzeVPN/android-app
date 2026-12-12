@@ -573,7 +573,8 @@ class _TunnelMetrics extends StatelessWidget {
         context.copy('connection.sent'),
         state.sentBytes == null ? '—' : _formatBytes(state.sentBytes!),
       ),
-      if (state.protocol == VpnProtocol.wireGuard)
+      if (state.protocol == VpnProtocol.wireGuard ||
+          state.protocol == VpnProtocol.amneziaWg)
         _MetricValue(
           Icons.sync_lock_outlined,
           context.copy('connection.lastHandshake'),
@@ -886,9 +887,14 @@ class LocationMigrationBanner extends StatelessWidget {
 }
 
 class ProtocolOptions extends StatelessWidget {
-  const ProtocolOptions({super.key, required this.controller});
+  const ProtocolOptions({
+    super.key,
+    required this.controller,
+    this.showAlternatives = false,
+  });
 
   final VpnAppController controller;
+  final bool showAlternatives;
 
   @override
   Widget build(BuildContext context) {
@@ -900,7 +906,12 @@ class ProtocolOptions extends StatelessWidget {
     return Card(
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
-        key: const PageStorageKey<String>('connection-options'),
+        // A collapsed normal panel must not hide alternatives after a direct
+        // connection fails. Keep the two expansion states independent.
+        key: PageStorageKey<String>(
+          showAlternatives ? 'connection-options-failed' : 'connection-options',
+        ),
+        initiallyExpanded: showAlternatives,
         leading: const _ConnectionOptionIcon(icon: Icons.tune_outlined),
         title: Text(context.copy('connection.advancedOptions')),
         subtitle: Text(
@@ -922,8 +933,8 @@ class ProtocolOptions extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          // One choice among the options, each with what it is for. Stealth
-          // is listed only while the mode can be offered.
+          // Keep a saved or running AmneziaWG choice visible when its node
+          // stops advertising it. It must never look like an automatic choice.
           Semantics(
             container: true,
             explicitChildNodes: true,
@@ -933,7 +944,12 @@ class ProtocolOptions extends StatelessWidget {
               children: <Widget>[
                 for (final ProtocolPreference preference
                     in ProtocolPreference.values)
-                  if (preference != ProtocolPreference.stealth || stealth)
+                  if (switch (preference) {
+                    ProtocolPreference.stealth => stealth,
+                    ProtocolPreference.amneziaWg =>
+                      controller.amneziaProposable || displayed == preference,
+                    _ => true,
+                  })
                     _protocolOption(context, preference, selected, displayed),
               ],
             ),
@@ -950,6 +966,10 @@ class ProtocolOptions extends StatelessWidget {
               child: _OpenVpnCertificate(controller: controller),
             ),
           ],
+          if (controller.hasAmneziaProfile) ...<Widget>[
+            const SizedBox(height: 12),
+            _RemoveAmneziaProfile(controller: controller),
+          ],
           if (controller.supportsSplitTunneling) ...<Widget>[
             const SizedBox(height: 12),
             _SplitTunnelEntry(controller: controller),
@@ -965,9 +985,11 @@ class ProtocolOptions extends StatelessWidget {
     Location? location,
     ProtocolPreference displayed,
   ) {
-    final bool available =
-        location != null &&
-        _locationServesPreference(controller, location, preference);
+    final bool available = preference == ProtocolPreference.amneziaWg
+        ? controller.amneziaProposable ||
+              (controller.isTunnelActive && displayed == preference)
+        : location != null &&
+              _locationServesPreference(controller, location, preference);
     final String label = _protocolPreferenceLabel(context, preference);
     return ProtocolOptionTile(
       key: ValueKey<String>('protocol-option-${preference.storageValue}'),
@@ -984,6 +1006,7 @@ class ProtocolOptions extends StatelessWidget {
           'connection.protocolAutomaticDirectHint',
         ProtocolPreference.wireGuard => 'connection.protocolWireGuardHint',
         ProtocolPreference.openVpn => 'connection.protocolOpenVpnHint',
+        ProtocolPreference.amneziaWg => 'connection.protocolAmneziaWgHint',
         ProtocolPreference.stealth => 'connection.protocolStealthHint',
       }),
       selected: displayed == preference,
@@ -1348,8 +1371,14 @@ class PrimaryVpnAction extends StatelessWidget {
         final Widget connect = FilledButton.icon(
           style: actionStyle,
           autofocus: autofocus,
-          onPressed: busy || controller.isIdentityBusy
+          onPressed:
+              busy ||
+                  controller.isIdentityBusy ||
+                  _amneziaSelectionUnavailable(controller)
               ? null
+              : controller.selectedProtocol == VpnProtocol.amneziaWg &&
+                    controller.amneziaRenewalRequired
+              ? () => _confirmAmneziaChange(context, controller, renew: true)
               : controller.connect,
           icon: busy
               ? const SizedBox(

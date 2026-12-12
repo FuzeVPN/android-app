@@ -314,6 +314,50 @@ class AppLocalizationsRw extends AppLocalizations {
       'Ku miyoboro n’ibihugu bihagarika VPN: ituma ihuza ryanyu risa n’urujya n’uruza rusanzwe rwa interineti. Itinda: muyibike nk’inzira y’inyunganizi.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Umuyoboro wa UDP utaziguye ukora gusa kuri seriveri ziwushyigikira.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Kugira ngo muhindure ahantu, mukureho profayili ya AmneziaWG igihe VPN idahujwe.';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'Murashaka gukuraho profayili ya AmneziaWG?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Porogaramu izakuraho profayili ya AmneziaWG isibe n’urufunguzo rwayo kuri iki gikoresho. Izindi profayili zizagumaho.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Iyi ni yo profayili yonyine iri kuri iki gikoresho. Nimuyikuraho, urufunguzo rwayo ruzasibwa, iki gikoresho gikurwe kuri konti yanyu, haboneke umwanya w’ikindi gikoresho.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'Murashaka kuvugurura umwirondoro wa AmneziaWG?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Uburenganzira bwanyu bwo gukoresha AmneziaWG bwakuweho. Kugira ngo mwongere muhuze, FuzeVPN izakora imfunguzo ebyiri nshya zikora hamwe kuri iki gikoresho.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Profayili yanyu ya AmneziaWG iri gutangizwa. Mwongere mugerageze mu kanya.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Hari indi profayili ya AmneziaWG ihujwe n’iki gikoresho. Mubanze mukureho iya kera mbere yo gukora inshya.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Guhuza ukoresheje AmneziaWG byanze. Mugerageze indi protokole cyangwa undi muyoboro.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'Profayili ya AmneziaWG yakuweho kandi urufunguzo rwayo rwasibwe kuri iki gikoresho.';
+
+  @override
   String get connection_connect => 'Guhuza';
 
   @override
@@ -510,6 +554,9 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get action_remove => 'Gukuraho';
+
+  @override
+  String get action_removeAmneziaProfile => 'Gukuraho AmneziaWG';
 
   @override
   String get settings_title => 'Igenamiterere';

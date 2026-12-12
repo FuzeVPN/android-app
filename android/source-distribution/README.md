@@ -3,7 +3,7 @@
 Ce dossier complète les arbres OpenVPN 3 et WireGuard Android déjà présents
 dans le dépôt. Il contient les archives amont complètes d’Asio, fmt, lz4, de Go
 1.27.4 et de chaque module Go de `tunnel/tools/libwg-go/go.sum` qui y a une
-empreinte de ZIP : WireGuard Go, Xray-core (moteur du mode furtif) et leurs
+empreinte de ZIP. Cela inclut WireGuard Go, AmneziaWG Go, Xray-core et leurs
 dépendances. Le compilateur et les outils binaires du poste de préparation ne
 sont pas copiés.
 
@@ -27,6 +27,7 @@ graphe de modules élagué lit sans leurs sources (`chzyer/logex`,
 | lz4 | `v1.10.0`, `ebb370ca83af193212df4dcbadcc5d87bc0de2f0` | BSD-2-Clause pour la bibliothèque |
 | Go, runtime et bibliothèque standard | `1.27.4` | BSD-3-Clause |
 | WireGuard Go | `v0.0.0-20261024220952-b3bc704ef0ee` | MIT |
+| AmneziaWG Go (`github.com/amnezia-vpn/amneziawg-go/v3`) | `v3.1.20260814`, `1b86b2ae0e493e7ea93f8c1a0f0cb6735b1551f1` | MIT |
 | Xray-core | `v1.260327.1-0.20261109052709-676eaf66f8f0` (commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, `core.Version()` 26.11.9) | MPL-2.0, deux fichiers modifiés, voir plus bas |
 | REALITY (`github.com/xtls/reality`) | `v0.0.0-20261108101329-4bb46b2afd8b` | MPL-2.0, code dérivé de Go sous BSD-3-Clause (`LICENSE-Go`) |
 | uTLS (`github.com/refraction-networking/utls`) | `v1.8.3-0.20261108164504-a13c59ffe98b` | BSD-3-Clause |
@@ -50,7 +51,7 @@ Les notices individuelles et les éventuelles licences de fichiers auxiliaires
 restent dans les archives ; le manifeste liste, pour chaque archive, ses
 fichiers `LICENSE`, `COPYING`, `COPYRIGHT` et `NOTICE` avec leurs empreintes.
 Les archives amont comprennent leurs données de tests publiques (l’archive de
-`klauspost/compress`, 40 Mio, en est surtout faite). Les 27 modules marqués
+`klauspost/compress`, 40 Mio, en est surtout faite). Les 28 modules marqués
 `android_runtime_dependency` sont ceux que les informations de build Go de
 chaque `libwg-go.so` enregistrent ; Wintun (Windows seulement, exigé par
 `go mod vendor`) n’est pas compilé pour Android. btree, time et gVisor ne sont
@@ -99,8 +100,8 @@ $env:GOMODCACHE = 'C:/review/go-module-cache'
 ```
 
 Ce proxy suffit à `go mod download`, `go mod verify`, `go list -deps` pour les
-quatre ABI Android et `go mod vendor` de `libwg-go`, sans réseau ni autre cache
-(contrôle du 5 décembre 2026). Le fichier `go.sum` conservé contrôle les sommes
+quatre ABI Android et `go mod vendor` de `libwg-go`, sans réseau ni autre cache.
+Le fichier `go.sum` conservé contrôle les sommes
 des modules. Le compilateur Go 1.27.4 et le NDK épinglé doivent être préparés
 dans l’environnement de reconstruction ; l’archive `go1.27.4.src.tar.gz` fournit
 les sources du runtime et de la bibliothèque standard Go, sans exécutable de
@@ -142,6 +143,14 @@ du module WireGuard `b3bc704ef0ee`. Celui-ci inclut le correctif amont du 25 oct
 GRO du 22 mai 2026. Le quatrième, `0004-stealth-engine-xray-core.patch`, ajoute
 Xray-core à `go.mod`/`go.sum`, sa glue Go et JNI et le correctif d’Xray-core
 décrit ci-dessous.
+
+Le cinquième patch, `0005-amneziawg.patch`, intègre AmneziaWG 3.1 dans
+`libwg-go.so`. Il adapte le backend Android en espace utilisateur du projet
+`amneziawg-android` (commit `5c16489e2cd9ed3a0a7a27c7445bba5238132f86`,
+Apache-2.0) et relie `GoBackend.java` au moteur Go par JNI. La liaison Go
+se trouve dans `tunnel/tools/libwg-go/amnezia-android.go`. Le moteur
+AmneziaWG Go sous licence MIT est fourni dans son ZIP amont intact. Les
+versions et sommes du module figurent dans `go.mod` et `go.sum`.
 
 Archives historiques : Go 1.24.3 et 1.26.9, WireGuard `f333402bd9cb` et
 `2631ce99a06f`, `golang.org/x/crypto` v0.38.0, `x/net` v0.40.0 et `x/sys`

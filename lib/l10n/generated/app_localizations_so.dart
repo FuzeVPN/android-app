@@ -315,6 +315,50 @@ class AppLocalizationsSo extends AppLocalizations {
       'Shabakadaha iyo dalalka xannibaya VPN: xidhiidhkaaga wuxuu u ekaysiiyaa taraafikada caadiga ah ee websaydhka. Ka gaabis badan: u hayso kayd ahaan.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Tunnel UDP oo toos ah ayaa ka shaqeeya oo keliya serverrada taageera.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Si aad goobta u beddesho, ka saar profiilka AmneziaWG marka aanu VPN-ku ku xidhnayn.';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'Ma rabtaa inaad ka saarto profiilka AmneziaWG?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Abku wuxuu ka saari doonaa profiilka AmneziaWG, wuxuuna aaladdan ka tirtiri doonaa furihiisa. Profiillada kale waa la hayn doonaa.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Kani waa profiilka keliya ee aaladdan ku jira. Haddii aad ka saarto, furihiisa waa la tirtiri doonaa, aaladdana waa laga saari doonaa akoonkaaga. Waxaa markaas boos u bannaanaan doona aalad kale.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'Ma rabtaa inaad cusboonaysiiso aqoonsiga AmneziaWG?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Waa lagala noqday oggolaanshihii isticmaalka AmneziaWG. Si aad mar kale ugu xidhanto, FuzeVPN wuxuu aaladdan ku abuuri doonaa laba fure oo cusub oo wada shaqeeya.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Profiilkaaga AmneziaWG ayaa la hawlgelinayaa. Mar kale isku day wax yar ka dib.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Profiil kale oo AmneziaWG ah ayaa ku xidhan aaladdan. Ka saar kii hore ka hor intaadan abuurin mid cusub.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Xidhiidhka AmneziaWG wuu fashilmay. Isku day protokol kale ama shabakad kale.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'Profiilka AmneziaWG waa laga saaray aaladdan, furihiisiina waa laga tirtiray.';
+
+  @override
   String get connection_connect => 'Ku xidh';
 
   @override
@@ -512,6 +556,9 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get action_remove => 'Ka saar';
+
+  @override
+  String get action_removeAmneziaProfile => 'Ka saar AmneziaWG';
 
   @override
   String get settings_title => 'Dejinta';

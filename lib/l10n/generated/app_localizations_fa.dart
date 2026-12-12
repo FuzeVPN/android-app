@@ -314,6 +314,48 @@ class AppLocalizationsFa extends AppLocalizations {
       'برای شبکه‌ها و کشورهایی که VPN را مسدود می‌کنند: اتصال شما را شبیه ترافیک عادی وب نشان می‌دهد. کندتر است: آن را برای مواقع لزوم نگه دارید.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'تونل مستقیم UDP فقط روی سرورهای سازگار در دسترس است.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'برای تغییر مکان، وقتی اتصال وی‌پی‌ان قطع است، نمایهٔ AmneziaWG را حذف کنید.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'نمایهٔ AmneziaWG حذف شود؟';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'برنامه نمایهٔ AmneziaWG را حذف و کلید آن را از این دستگاه پاک می‌کند. سایر نمایه‌ها حفظ می‌شوند.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'این تنها نمایهٔ روی این دستگاه است. با حذف آن، کلیدش پاک می‌شود، دستگاه از حساب شما حذف می‌شود و جا برای یک دستگاه دیگر باز می‌شود.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'هویت AmneziaWG نوسازی شود؟';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'دسترسی به AmneziaWG لغو شده است. برای اتصال دوباره، FuzeVPN یک جفت کلید جدید روی این دستگاه ایجاد می‌کند.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'نمایهٔ AmneziaWG در حال فعال‌سازی است. چند لحظهٔ دیگر دوباره تلاش کنید.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'نمایهٔ دیگری از AmneziaWG به این دستگاه پیوند داده شده است. پیش از ایجاد نمایهٔ جدید، نمایهٔ قبلی را حذف کنید.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'اتصال از طریق AmneziaWG برقرار نشد. پروتکل یا شبکهٔ دیگری را امتحان کنید.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'نمایهٔ AmneziaWG حذف و کلید آن از این دستگاه پاک شد.';
+
+  @override
   String get connection_connect => 'اتصال';
 
   @override
@@ -509,6 +551,9 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get action_remove => 'حذف';
+
+  @override
+  String get action_removeAmneziaProfile => 'حذف AmneziaWG';
 
   @override
   String get settings_title => 'تنظیمات';

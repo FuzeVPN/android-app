@@ -21,6 +21,9 @@ GoBackendPeerUpdateTests check the endpoint and keepalive update of the running
 peer (GoBackend.updatePeerEndpoint) against wgSetConfig's filter and the pinned
 wireguard-go, from the same offline module source.
 
+AmneziaEngineGoTests runs the v3.1 startup and bidirectional UDP loopback
+tests against that archive, using the same Go bridge as the Android build.
+
 A Go toolchain is required: FUZEVPN_GO names go.exe, otherwise go is looked up
 on PATH.
 """
@@ -71,6 +74,49 @@ def build_tag(source: str):
     return match[1].strip() if match else None
 
 
+def offline_go_module(test: unittest.TestCase):
+    """Create an isolated module and caches served only by the reviewed archives."""
+    toolchain = go()
+    test.assertTrue(toolchain and Path(toolchain).is_file(), "a Go toolchain is required: set FUZEVPN_GO or put go on PATH")
+    temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
+    test.addCleanup(temporary.cleanup)
+    root = Path(temporary.name).resolve()
+    proxy = subprocess.run([sys.executable, "-B", str(PREPARE_PROXY), str(root / "proxy")],
+                           capture_output=True, text=True, check=True).stdout.strip()
+    test.assertEqual((root / "proxy").as_uri(), proxy)
+    module = root / "module"
+    module.mkdir()
+    for name in ("go.mod", "go.sum"):
+        shutil.copyfile(LIBWG_GO / name, module / name)
+    environment = {key: value for key, value in os.environ.items() if not key.startswith("GO")}
+    environment.update({
+        "GOPROXY": proxy, "GOSUMDB": "off", "GOFLAGS": "-modcacherw", "GOTOOLCHAIN": "local",
+        "GOWORK": "off", "GOENV": "off", "CGO_ENABLED": "0", "GOMAXPROCS": "2",
+        "GOPATH": str(root / "gopath"), "GOMODCACHE": str(root / "modcache"), "GOCACHE": str(root / "gocache"),
+    })
+
+    def run(*arguments):
+        result = subprocess.run([toolchain, *arguments], cwd=module, env=environment, capture_output=True,
+                                text=True, encoding="utf-8", errors="replace", timeout=1500)
+        return result.returncode, result.stdout + result.stderr
+
+    return module, run
+
+
+class AmneziaEngineGoTests(unittest.TestCase):
+    def test_amnezia_startup_and_protected_loopback_offline(self):
+        module, run = offline_go_module(self)
+        for name in ("amnezia-android.go", "amnezia_test.go"):
+            shutil.copyfile(LIBWG_GO / name, module / name)
+        code, output = run("test", "-mod=readonly", "-count=1", "-v", ".")
+        self.assertEqual(0, code, output)
+        for name in ("TestAmneziaStartupFailure", "TestAmneziaProtectedLoopback"):
+            self.assertRegex(output, rf"(?m)^--- PASS: {name} ", output)
+        self.assertNotRegex(output, r"(?m)^--- (FAIL|SKIP)")
+        for name in ("go.mod", "go.sum"):
+            self.assertEqual((LIBWG_GO / name).read_bytes(), (module / name).read_bytes(), name)
+
+
 class StealthEngineGoTests(unittest.TestCase):
     def xray_overlay(self, module: Path) -> Path:
         # Go refuses overlays within the module cache. Follow the Android
@@ -108,17 +154,8 @@ class StealthEngineGoTests(unittest.TestCase):
         self.assertEqual(set(OFFLINE_TESTS) | set(INFRA_CONF_TESTS), declared, "update the lists of this test")
 
     def test_engine_security_tests_pass_offline(self):
-        toolchain = go()
-        self.assertTrue(toolchain and Path(toolchain).is_file(), "a Go toolchain is required: set FUZEVPN_GO or put go on PATH")
-        temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
-        self.addCleanup(temporary.cleanup)
-        root = Path(temporary.name).resolve()
-        proxy = subprocess.run([sys.executable, "-B", str(PREPARE_PROXY), str(root / "proxy")],
-                               capture_output=True, text=True, check=True).stdout.strip()
-        module = root / "module"
-        (module / "stealth").mkdir(parents=True)
-        for name in ("go.mod", "go.sum"):
-            shutil.copyfile(LIBWG_GO / name, module / name)
+        module, run = offline_go_module(self)
+        (module / "stealth").mkdir()
         for source in STEALTH.glob("*.go"):
             # go mod vendor considers all tags, even when go test would skip this file.
             if source.name == "infraconf_test.go":
@@ -126,17 +163,6 @@ class StealthEngineGoTests(unittest.TestCase):
             shutil.copyfile(source, module / "stealth" / source.name)
         go_mod = (module / "go.mod").read_bytes()
         go_sum = (module / "go.sum").read_bytes()
-        environment = {key: value for key, value in os.environ.items() if not key.startswith("GO")}
-        environment.update({
-            "GOPROXY": proxy, "GOSUMDB": "off", "GOFLAGS": "-modcacherw", "GOTOOLCHAIN": "local",
-            "GOWORK": "off", "GOENV": "off", "CGO_ENABLED": "0", "GOMAXPROCS": "2",
-            "GOPATH": str(root / "gopath"), "GOMODCACHE": str(root / "modcache"), "GOCACHE": str(root / "gocache"),
-        })
-
-        def run(*arguments):
-            result = subprocess.run([toolchain, *arguments], cwd=module, env=environment, capture_output=True,
-                                    text=True, encoding="utf-8", errors="replace", timeout=1500)
-            return result.returncode, result.stdout + result.stderr
 
         code, output = run("mod", "vendor")
         self.assertEqual(0, code, "go mod vendor:\n" + output)
@@ -322,8 +348,6 @@ class GoBackendPeerUpdateTests(unittest.TestCase):
         self.assertRegex(body[1], r'if \(persistentKeepalive != null\)\s*settings \+= "persistent_keepalive_interval="')
 
     def test_pinned_wireguard_go_applies_the_update_without_reopening_sockets(self):
-        toolchain = go()
-        self.assertTrue(toolchain and Path(toolchain).is_file(), "a Go toolchain is required: set FUZEVPN_GO or put go on PATH")
         api = (LIBWG_GO / "api-android.go").read_text(encoding="utf-8").replace("\r\n", "\n")
         peer_filter = re.search(r"(?ms)^func isPeerOnlyConfig\(settings string\) bool \{\n.*?^\}\n", api)
         self.assertIsNotNone(peer_filter, "api-android.go lacks isPeerOnlyConfig")
@@ -332,32 +356,17 @@ class GoBackendPeerUpdateTests(unittest.TestCase):
         self.assertIn("logger := wireGuardLogger(func(code string)", api)
         self.assertEqual(1, api.count("C.__android_log_write("))
         self.assertIn('C.__android_log_write(C.ANDROID_LOG_ERROR, cstring("FuzeVPN/WireGuard"), cstring(code))', api)
-        temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
-        self.addCleanup(temporary.cleanup)
-        root = Path(temporary.name)
-        proxy = subprocess.run([sys.executable, "-B", str(PREPARE_PROXY), str(root / "proxy")],
-                               capture_output=True, text=True, check=True).stdout.strip()
-        go_mod = (LIBWG_GO / "go.mod").read_text(encoding="utf-8")
-        module = root / "module"
-        module.mkdir()
+        module, run = offline_go_module(self)
+        go_mod = (module / "go.mod").read_text(encoding="utf-8")
         (module / "go.mod").write_text(re.sub(r"(?m)^module .*$", "module fuzevpn.tests/peerupdate", go_mod, count=1),
                                        encoding="utf-8", newline="\n")
-        shutil.copyfile(LIBWG_GO / "go.sum", module / "go.sum")
         (module / "filter.go").write_text('package peerupdate\n\nimport "strings"\n\n// From libwg-go/api-android.go.\n'
                                           + peer_filter[0], encoding="utf-8", newline="\n")
         (module / "logger.go").write_text('package peerupdate\n\nimport "sync"\nimport "golang.zx2c4.com/wireguard/device"\n\n'
                                           + logger[0], encoding="utf-8", newline="\n")
         (module / "peer_update_test.go").write_text(PEER_UPDATE_TEST, encoding="utf-8", newline="\n")
-        environment = {key: value for key, value in os.environ.items() if not key.startswith("GO")}
-        environment.update({
-            "GOPROXY": proxy, "GOSUMDB": "off", "GOFLAGS": "-mod=readonly -modcacherw", "GOTOOLCHAIN": "local",
-            "GOWORK": "off", "GOENV": "off", "CGO_ENABLED": "0", "GOMAXPROCS": "2",
-            "GOPATH": str(root / "gopath"), "GOMODCACHE": str(root / "modcache"), "GOCACHE": str(root / "gocache"),
-        })
-        result = subprocess.run([toolchain, "test", "-count=1", "-v", "."], cwd=module, env=environment,
-                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=900)
-        output = result.stdout + result.stderr
-        self.assertEqual(0, result.returncode, output)
+        code, output = run("test", "-mod=readonly", "-count=1", "-v", ".")
+        self.assertEqual(0, code, output)
         self.assertIn("--- PASS: TestUpdateOnlyEndpointAndKeepaliveKeepTheSockets", output)
         self.assertIn("--- PASS: TestWireGuardLogOnlyReportsFixedCategories", output)
 

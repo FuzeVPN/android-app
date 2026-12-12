@@ -305,6 +305,48 @@ class AppLocalizationsAm extends AppLocalizations {
       'VPNን ለሚያግዱ አውታረ መረቦች እና አገሮች፦ ግንኙነትዎን እንደ መደበኛ የድር ትራፊክ ያስመስላል። ቀርፋፋ ነው፦ እንደ ተጠባባቂ ያቆዩት።';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'ቀጥተኛ የUDP ቱነል በተኳሃኝ አገልጋዮች ላይ ብቻ ይሠራል።';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'አካባቢ ለመቀየር የVPN ግንኙነት በተቋረጠበት ጊዜ የAmneziaWG መገለጫውን ያስወግዱ።';
+
+  @override
+  String get connection_removeAmneziaTitle => 'የAmneziaWG መገለጫ ይወገድ?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'መተግበሪያው የAmneziaWG መገለጫውን ያስወግዳል፣ ቁልፉንም ከዚህ መሣሪያ ላይ ይሰርዛል። ሌሎቹ መገለጫዎች ይቆያሉ።';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'በዚህ መሣሪያ ላይ ያለው ብቸኛ መገለጫ ይህ ነው። ካስወገዱት ቁልፉ ይሰረዛል፣ መሣሪያው ከመለያዎ ይወገዳል፣ ለሌላ መሣሪያም ቦታ ይለቀቃል።';
+
+  @override
+  String get connection_renewAmneziaTitle => 'የAmneziaWG ማንነት ይታደስ?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWGን የመጠቀም ፈቃድዎ ተሰርዟል። እንደገና መገናኘት እንዲችሉ FuzeVPN በዚህ መሣሪያ ላይ አዲስ ጥንድ ቁልፎችን ይፈጥራል።';
+
+  @override
+  String get connection_amneziaActivating =>
+      'የAmneziaWG መገለጫዎ እየነቃ ነው። ከጥቂት ጊዜ በኋላ እንደገና ይሞክሩ።';
+
+  @override
+  String get connection_amneziaConflict =>
+      'ሌላ የAmneziaWG መገለጫ ከዚህ መሣሪያ ጋር ተያይዟል። አዲስ መገለጫ ከመፍጠርዎ በፊት የድሮውን ያስወግዱ።';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'በAmneziaWG መገናኘት አልተቻለም። ሌላ ፕሮቶኮል ወይም ሌላ አውታረ መረብ ይሞክሩ።';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'የAmneziaWG መገለጫው ተወግዷል፣ ቁልፉም ከዚህ መሣሪያ ላይ ተሰርዟል።';
+
+  @override
   String get connection_connect => 'ይገናኙ';
 
   @override
@@ -492,6 +534,9 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get action_remove => 'ያስወግዱ';
+
+  @override
+  String get action_removeAmneziaProfile => 'AmneziaWGን ያስወግዱ';
 
   @override
   String get settings_title => 'ቅንብሮች';

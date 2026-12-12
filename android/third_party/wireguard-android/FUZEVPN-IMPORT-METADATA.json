@@ -54,5 +54,19 @@
     "patchManifest": "tunnel/tools/libwg-go/xray-udp-queue.json",
     "patchManifestSha256": "fefc1af1ad07fe383669cb812b81a669c4c1b34a1f8cd57004fa7de4261b7287",
     "purpose": "VLESS + REALITY envelope of WireGuard (raw TCP or XHTTP), with larger UDP queues for the local tunnel inbound and an XHTTP cache scoped to the outbound."
+  },
+  "amneziaWgPatch": {
+    "path": "patches/fuzevpn/0005-amneziawg.patch",
+    "sha256": "b48f7d9f0bb59fa2a44abbc04ca79039502baf896cd7fc31b8d216e03fe98971",
+    "purpose": "Build the AmneziaWG 3.1 user-space engine in the shared libwg-go, with its own keys and protected UDP sockets before peer activation."
+  },
+  "amneziaWg": {
+    "module": "github.com/amnezia-vpn/amneziawg-go/v3",
+    "version": "v3.1.20260814",
+    "commit": "1b86b2ae0e493e7ea93f8c1a0f0cb6735b1551f1",
+    "license": "MIT",
+    "androidCommit": "5c16489e2cd9ed3a0a7a27c7445bba5238132f86",
+    "androidLicense": "Apache-2.0",
+    "protocolVersion": "3.1"
   }
 }

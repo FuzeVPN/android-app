@@ -33,6 +33,11 @@ extension VpnLocationChange on VpnAppController {
   }
 
   bool get canChangeLocation =>
+      _canConnectAtLocation &&
+      !amneziaLocationLocked &&
+      !amneziaRenewalRequired;
+
+  bool get _canConnectAtLocation =>
       !_disposed &&
       _sessionOperation.isCurrent &&
       isSignedIn &&
@@ -92,7 +97,13 @@ extension VpnLocationChange on VpnAppController {
     Location location, {
     bool reconnect = false,
   }) async {
-    if (!canChangeLocation) return;
+    bool canProceed() =>
+        canChangeLocation ||
+        (reconnect &&
+            _canConnectAtLocation &&
+            !amneziaRenewalRequired &&
+            tunnelState.locationId == location.id);
+    if (!canProceed()) return;
     final candidates = locations.where((item) => item.id == location.id);
     final Location? target = candidates.isEmpty ? null : candidates.first;
     final protocol = isTunnelActive
@@ -123,7 +134,7 @@ extension VpnLocationChange on VpnAppController {
     // that names the phone's network when it is the cause.
     if (_guestSessionNearExpiry) {
       if (!await _renewGuestForConnection(allowCache: false)) return;
-      if (!canChangeLocation) return;
+      if (!canProceed()) return;
       // Renewal may have refreshed the catalogue or replaced the tunnel.
       // A reconnect may only stop the tunnel for the original destination.
       if (reconnect &&

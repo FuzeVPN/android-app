@@ -2,8 +2,8 @@
 
 [English](README.md)
 
-L'application FuzeVPN pour Android : tunnels WireGuard et OpenVPN, soixante-dix
-langues, abonnements Google Play et accès invité. Elle fonctionne sur
+L’application FuzeVPN pour Android propose WireGuard, AmneziaWG et OpenVPN
+en soixante-dix langues, avec abonnements Google Play et accès invité. Elle fonctionne sur
 téléphone, tablette et téléviseur (Android TV, Google TV, Fire TV), avec
 **Android 8.0 (API 26) ou ultérieur** ; son package est `com.fuzevpn`.
 
@@ -11,52 +11,45 @@ Ce dépôt contient le code source de l'application et ses entrées natives de
 compilation revues. Le backend et l'infrastructure VPN FuzeVPN sont des
 services distincts, absents de ce dépôt.
 
+## Version 1.3.0 en développement (build 80300)
+
+Dans **Connexion > Options avancées > Protocole**, choisissez **AmneziaWG**
+sur un emplacement compatible avec la version 3.1. La connexion utilise
+UDP sur le port 51821. Si le réseau bloque ce port, vous pouvez choisir un
+autre protocole. Le mode **Automatique** essaie WireGuard puis, si nécessaire
+et disponible, Stealth. Il ne sélectionne jamais AmneziaWG.
+
+AmneziaWG utilise une clé distincte sur le même appareil, sans prendre de
+place supplémentaire dans le quota. Un profil AmneziaWG actif lie l’appareil
+à son emplacement, même après un changement de protocole. Pour changer
+d’emplacement, déconnectez le VPN, choisissez **Retirer AmneziaWG** et
+confirmez. Les autres profils sont conservés. Si vous retirez le dernier
+profil, l’appareil disparaît du compte et sa place est libérée.
+
+Consultez les [notes de version](docs/RELEASE_NOTES.md) pour l’historique
+et le [guide d’architecture](docs/ARCHITECTURE.md#amneziawg-direct) pour
+les contrôles de connexion et les essais à effectuer sur les nœuds.
+
 ## Télécharger
 
-Version actuelle : **1.2.1** (build 80201).
-
-Des APK signés sont joints à chaque
-[release GitHub](https://github.com/FuzeVPN/android-app/releases), avec leurs
-empreintes SHA-256 et l'archive des sources correspondantes. Aucun App Bundle
-n'est publié. Le [guide des APK](docs/APK.fr.md) indique quel fichier convient
-à votre téléphone et comment le vérifier avant de l'installer.
+La 1.3.0 n’est pas encore publiée. Les APK signés disponibles figurent dans
+les fichiers joints aux [versions GitHub](https://github.com/FuzeVPN/android-app/releases).
+Le [guide des APK](docs/APK.fr.md) explique quel fichier choisir et comment
+le vérifier avant installation.
 
 Si vous avez installé FuzeVPN depuis Google Play, continuez à le mettre à jour
-par Google Play : les versions Google Play et GitHub sont signées avec des clés
-différentes, l'une ne peut pas mettre à jour l'autre.
-
-## Nouveautés de la 1.2.1
-
-- Protocole : Connexion > Options avancées > Protocole propose Automatique
-  (par défaut), WireGuard, OpenVPN et Stealth, chacun avec une courte
-  description.
-- Stealth : pour les réseaux et les pays qui bloquent les VPN, la connexion
-  WireGuard passe pour du trafic Web ordinaire (VLESS + REALITY, par Xray-core
-  intégré à l'app). Plus lent, il sert de secours et n'est proposé que lorsque
-  le service FuzeVPN l'active pour le compte.
-- Automatique : l'app se connecte en WireGuard et, si WireGuard est bloqué,
-  essaie Stealth dans le même tunnel, sans couper la protection.
-- Hors ligne ou service injoignable : l'app distingue un téléphone sans
-  Internet, un portail captif, un réseau sans accès validé et un service
-  FuzeVPN injoignable, au lieu d'afficher une erreur d'API.
-- VPN permanent : un redémarrage ou une extinction pendant l'attente du réseau
-  ne bloque plus la reprise, et l'écran affiche « En attente de réseau ».
-- Appareils sans réglages VPN d'Android (téléviseurs Android 8 et 9
-  notamment) : « Se déconnecter » arrête le VPN dans l'app.
-- Corrections issues d'un audit de l'app : changement d'emplacement en
-  attente, mention VPN, gestionnaire de mots de passe et certificat OpenVPN
-  sur un téléphone dont l'horloge retarde.
-
-Détails dans les [notes de version](docs/RELEASE_NOTES.md).
+via Google Play. Les signatures de Google Play et de GitHub sont différentes
+et empêchent la mise à jour d’une version par l’autre.
 
 ## Fonctionnalités
 
-- Tunnels WireGuard et OpenVPN intégrés aux services VPN Android.
+- Tunnels WireGuard, AmneziaWG et OpenVPN intégrés aux services VPN Android,
+  avec les modes Automatique et Stealth.
 - Mention VPN dédiée avec accord explicite avant la permission Android et
   possibilité de refuser. Voir le [parcours à filmer](docs/VPN_DISCLOSURE.md).
 - Emplacements par pays/ville, recherche, favoris et changement confirmé.
-- Apps hors VPN (split tunneling) : les apps choisies passent par le réseau
-  habituel, en WireGuard comme en OpenVPN ; FuzeVPN reste toujours dans le VPN.
+- Avec **Apps hors VPN**, les applications choisies utilisent le réseau
+  habituel quel que soit le protocole. FuzeVPN reste toujours dans le VPN.
 - Bloqueur de publicité assuré par les serveurs FuzeVPN, à activer dans
   Compte > Protection.
 - Android TV, Google TV et Fire TV, pilotés à la télécommande.

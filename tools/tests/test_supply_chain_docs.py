@@ -10,6 +10,7 @@ import json
 from pathlib import Path
 import re
 import unittest
+import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 WIREGUARD = ROOT / "android/third_party/wireguard-android"
@@ -50,6 +51,35 @@ class PinnedSupplyChainDocumentTests(unittest.TestCase):
                 self.assertRegex(text, r"\bGo \**" + re.escape(self.pins["go"]))
         for patch in self.pins["series"]:
             self.assertIn(patch, self.texts["docs/SOURCE_DISTRIBUTION.md"])
+
+    def test_amnezia_android_and_go_notices_match_the_approved_aar(self):
+        metadata = json.loads((WIREGUARD / "dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json").read_text(encoding="utf-8"))
+        record = metadata["amneziaWg"]
+        self.assertEqual(record, metadata["nativeBuild"]["amneziaWg"])
+        app = (ROOT / "lib/app.dart").read_text(encoding="utf-8")
+        notices = self.texts["THIRD_PARTY_NOTICES.md"]
+        for package, commit, license_id, asset in (
+                ("github.com/amnezia-vpn/amneziawg-android", record["androidCommit"], record["androidLicense"], "WIREGUARD"),
+                (record["module"], record["commit"], record["license"], "AMNEZIAWG-GO")):
+            with self.subTest(package=package):
+                entry = app.split(f"<String>['{package}'],", 1)[1].split("yield LicenseEntry", 1)[0]
+                self.assertIn(f"{record['version']} (commit {commit[:12]})", entry)
+                self.assertIn(f"rootBundle.loadString('assets/licenses/{asset}.txt')", entry)
+                rows = [line for line in notices.splitlines() if line.startswith("| ") and commit in line]
+                self.assertEqual(1, len(rows))
+                self.assertIn(record["version"], rows[0])
+                self.assertIn(f"| {license_id} |", rows[0])
+                self.assertIn(package.removesuffix("/v3") + "/tree/" + commit, rows[0])
+
+    def test_amnezia_assets_match_the_redistributed_license_texts(self):
+        licenses = ROOT / "assets/licenses"
+        self.assertEqual((WIREGUARD / "COPYING").read_bytes(), (licenses / "WIREGUARD.txt").read_bytes())
+        distribution = ROOT / "android/source-distribution"
+        manifest = json.loads((distribution / "completeness.manifest.json").read_text(encoding="utf-8"))
+        module = next(c for c in manifest["components"] if c["name"] == "github.com/amnezia-vpn/amneziawg-go/v3")
+        with zipfile.ZipFile(ROOT / module["path"]) as archive:
+            license_text = archive.read(f"{module['name']}@{module['version']}/LICENSE")
+        self.assertEqual(license_text, (licenses / "AMNEZIAWG-GO.txt").read_bytes())
 
     def test_no_document_keeps_another_engine_version(self):
         for name, text in self.texts.items():

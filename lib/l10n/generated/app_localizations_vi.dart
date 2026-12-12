@@ -311,6 +311,48 @@ class AppLocalizationsVi extends AppLocalizations {
       'Dành cho mạng và quốc gia chặn VPN: khiến kết nối của bạn trông như lưu lượng web thông thường. Chậm hơn: hãy giữ làm phương án dự phòng.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Đường hầm UDP trực tiếp chỉ dùng được trên các máy chủ tương thích.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Để thay đổi vị trí, hãy xóa hồ sơ AmneziaWG khi VPN đã ngắt kết nối.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'Xóa hồ sơ AmneziaWG?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Ứng dụng sẽ xóa hồ sơ AmneziaWG cùng khóa của hồ sơ này khỏi thiết bị. Các hồ sơ khác vẫn được giữ lại.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Đây là hồ sơ duy nhất trên thiết bị này. Khi bạn xóa hồ sơ, khóa của hồ sơ cũng sẽ bị xóa và thiết bị này sẽ bị gỡ khỏi tài khoản của bạn. Bạn sẽ có thể thêm một thiết bị khác.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'Gia hạn danh tính AmneziaWG?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Quyền truy cập AmneziaWG đã bị thu hồi. FuzeVPN sẽ tạo một cặp khóa mới trên thiết bị này để bạn có thể kết nối lại.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Hồ sơ AmneziaWG của bạn đang được kích hoạt. Hãy thử lại sau giây lát.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Một hồ sơ AmneziaWG khác đã được liên kết với thiết bị này. Hãy xóa hồ sơ cũ trước khi tạo hồ sơ mới.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Không thể kết nối AmneziaWG. Hãy thử dùng giao thức hoặc mạng khác.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'Đã xóa hồ sơ AmneziaWG cùng khóa của hồ sơ này khỏi thiết bị.';
+
+  @override
   String get connection_connect => 'Kết nối';
 
   @override
@@ -503,6 +545,9 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get action_remove => 'Xóa';
+
+  @override
+  String get action_removeAmneziaProfile => 'Xóa AmneziaWG';
 
   @override
   String get settings_title => 'Cài đặt';

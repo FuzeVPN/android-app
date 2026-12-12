@@ -10,6 +10,7 @@ Future<void> _showProtocolOptions(
   Locale locale = const Locale('fr'),
   double textScale = 1,
   double width = 800,
+  bool television = false,
 }) async {
   tester.view.physicalSize = Size(width, 1400);
   tester.view.devicePixelRatio = 1;
@@ -17,6 +18,10 @@ Future<void> _showProtocolOptions(
   await tester.pumpWidget(
     MaterialApp(
       theme: FuzeVpnTheme.light(),
+      builder: (_, child) => DeviceProfileScope(
+        profile: DeviceProfile(television: television),
+        child: child!,
+      ),
       locale: locale,
       localizationsDelegates: AppLocalizationDelegates.all,
       supportedLocales: AppLocalizations.supportedLocales,
@@ -45,9 +50,12 @@ Future<void> _showProtocolOptions(
     ),
   );
   await tester.pumpAndSettle();
-  await tester.tap(
-    find.byKey(const PageStorageKey<String>('connection-options')),
+  final options = find.byKey(
+    const PageStorageKey<String>('connection-options'),
   );
+  await tester.ensureVisible(options);
+  await tester.pumpAndSettle();
+  await tester.tap(options);
   await tester.pumpAndSettle();
 }
 

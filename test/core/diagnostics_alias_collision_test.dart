@@ -19,6 +19,7 @@ import 'package:fuzevpn_android/native_vpn_bridge.dart';
 // Controller codes that deliberately share an alias, with the category the
 // controller's own diagnostic reference or meaning requires.
 const _sharedControllerAliases = <String, String>{
+  'amneziawg_configuration_invalid': 'invalid_configuration',
   // Same refusal as the native one: the user declined the VPN permission.
   'vpn_permission_denied': 'permission_denied',
   // The same refusal, explained: another app's VPN kept Android from granting it.
