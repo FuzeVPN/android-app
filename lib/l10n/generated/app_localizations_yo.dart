@@ -311,6 +311,50 @@ class AppLocalizationsYo extends AppLocalizations {
       'Fún àwọn nẹ́tíwọ̀ọ̀kì àti orílẹ̀-èdè tó ń dí VPN: ó ń jẹ́ kí ìsopọ̀ yín dà bí ìrìn wẹ́ẹ̀bù lásán. Ó lọ́ra jù: ẹ fi í pamọ́ fún ìgbà pàjáwìrì.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Ọ̀nà ìsopọ̀ UDP tààrà lórí àwọn olùpín tó ń ṣe àtìlẹ́yìn fún un nìkan.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Láti yí ibi padà, ẹ yọ pírófáìlì AmneziaWG kúrò nígbà tí VPN kò bá ní àsopọ̀.';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'Ṣé ẹ fẹ́ yọ pírófáìlì AmneziaWG kúrò?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Ohun èlò náà yóò yọ pírófáìlì AmneziaWG kúrò, yóò sì pa kọ́kọ́rọ́ rẹ̀ rẹ́ lórí ẹ̀rọ yìí. Àwọn pírófáìlì yòókù yóò wà níbẹ̀.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Èyí nìkan ni pírófáìlì tó wà lórí ẹ̀rọ yìí. Tí ẹ bá yọ ọ́ kúrò, a ó pa kọ́kọ́rọ́ rẹ̀ rẹ́, a ó sì yọ ẹ̀rọ náà kúrò nínú àkántì yín, kí àyè lè wà fún ẹ̀rọ mìíràn.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'Ṣé ẹ fẹ́ sọ ìdánimọ̀ AmneziaWG di tuntun?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'A ti fagilé àṣẹ láti lo AmneziaWG. Kí ẹ lè tún sopọ̀, FuzeVPN yóò ṣẹ̀dá kọ́kọ́rọ́ tuntun méjì tó ń ṣiṣẹ́ pa pọ̀ lórí ẹ̀rọ yìí.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'À ń mú pírófáìlì AmneziaWG yín ṣiṣẹ́. Ẹ tún gbìyànjú láìpẹ́.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Pírófáìlì AmneziaWG mìíràn ti wà ní àsopọ̀ pẹ̀lú ẹ̀rọ yìí. Ẹ yọ ti tẹ́lẹ̀ kúrò kí ẹ tó ṣẹ̀dá tuntun.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Àsopọ̀ AmneziaWG kò ṣàṣeyọrí. Ẹ gbìyànjú ìlànà mìíràn tàbí nẹ́tíwọ̀ọ̀kì mìíràn.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'A ti yọ pírófáìlì AmneziaWG kúrò, a sì ti pa kọ́kọ́rọ́ rẹ̀ rẹ́ lórí ẹ̀rọ yìí.';
+
+  @override
   String get connection_connect => 'Sopọ̀';
 
   @override
@@ -503,6 +547,9 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get action_remove => 'Yọ kúrò';
+
+  @override
+  String get action_removeAmneziaProfile => 'Yọ AmneziaWG kúrò';
 
   @override
   String get settings_title => 'Ìṣètò';

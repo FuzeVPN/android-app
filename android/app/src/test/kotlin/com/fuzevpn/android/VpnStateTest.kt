@@ -65,6 +65,25 @@ class VpnStateTest {
         assertFalse(VpnState(status = VpnStatus.CONNECTED).toChannelMap().containsKey("excluded_apps"))
     }
 
+    @Test fun amneziaIsItsOwnProtocolOnTheChannelIncludingRecovery() {
+        val state = VpnState(protocol = VpnProtocol.WIREGUARD, amnezia = true)
+        for (status in VpnStatus.entries) {
+            val channel = state.copy(status = status).toChannelMap()
+            assertEquals(status.name, "amneziawg", channel["protocol"])
+            assertFalse(channel.containsKey("transport"))
+        }
+        val recovery = state.copy(status = VpnStatus.CONNECTING, messageCode = "wireguard_waiting_network")
+        assertTrue(recovery.isWireGuardRecovery)
+        assertTrue(recovery.isWaitingForNetwork)
+        val sample = recovery.withTunnelStatistics(TunnelStatistics(125L, 418L, 1000L)).toChannelMap()
+        assertEquals("amneziawg", sample["protocol"])
+        assertEquals(125L, sample["received_bytes"])
+        assertEquals(418L, sample["sent_bytes"])
+        assertFalse(state.copy(stealth = true).toChannelMap().containsKey("transport"))
+        assertEquals("openvpn", state.copy(protocol = VpnProtocol.OPENVPN).toChannelMap()["protocol"])
+        assertFalse(state.copy(protocol = null).toChannelMap().containsKey("protocol"))
+    }
+
     // A WireGuard tunnel through the stealth engine says so; its protocol stays WireGuard.
     @Test fun aTunnelThroughTheStealthEngineIsNamedAsSuch() {
         for (status in VpnStatus.entries) {

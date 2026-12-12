@@ -670,6 +670,7 @@ extension VpnStealth on VpnAppController {
   /// entries (started by native code alone, or before this process), those
   /// entries' own device, location and destination.
   _StealthTarget? _stealthRefreshTarget(_StealthState state) {
+    if (protocolPreference == ProtocolPreference.amneziaWg) return null;
     final _StealthTarget? target = state.target;
     final _StealthCache? cache = state.cache;
     if (target != null) {

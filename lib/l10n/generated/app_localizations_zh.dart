@@ -296,6 +296,44 @@ class AppLocalizationsZh extends AppLocalizations {
       '适用于封锁 VPN 的网络和国家：让你的连接看起来像普通网页流量。速度较慢：建议作为备用。';
 
   @override
+  String get connection_protocolAmneziaWgHint => '仅兼容的服务器支持直连 UDP 隧道。';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      '如需更改位置，请在 VPN 断开连接时移除 AmneziaWG 配置文件。';
+
+  @override
+  String get connection_removeAmneziaTitle => '要移除 AmneziaWG 配置文件吗？';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      '应用将从此设备移除 AmneziaWG 配置文件并删除其密钥。其他配置文件将保留。';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      '这是此设备上唯一的配置文件。移除后，系统将删除其密钥，并从您的账户中移除此设备，腾出一个设备名额。';
+
+  @override
+  String get connection_renewAmneziaTitle => '要更新 AmneziaWG 身份吗？';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWG 访问权限已被撤销。为重新连接，FuzeVPN 将在此设备上生成新的密钥对。';
+
+  @override
+  String get connection_amneziaActivating => '正在激活您的 AmneziaWG 配置文件。请稍后重试。';
+
+  @override
+  String get connection_amneziaConflict =>
+      '此设备已关联另一个 AmneziaWG 配置文件。请先移除旧配置文件，再创建新的配置文件。';
+
+  @override
+  String get connection_amneziaTimeout => 'AmneziaWG 连接失败。请尝试其他协议或网络。';
+
+  @override
+  String get connection_amneziaRemoved => '已从此设备移除 AmneziaWG 配置文件并删除其密钥。';
+
+  @override
   String get connection_connect => '连接';
 
   @override
@@ -480,6 +518,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get action_remove => '移除';
+
+  @override
+  String get action_removeAmneziaProfile => '移除 AmneziaWG';
 
   @override
   String get settings_title => '设置';
@@ -2424,6 +2465,44 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       '适用于封锁 VPN 的网络和国家：让你的连接看起来像普通网页流量。速度较慢：建议作为备用。';
 
   @override
+  String get connection_protocolAmneziaWgHint => '仅兼容的服务器支持直连 UDP 隧道。';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      '如需更改位置，请在 VPN 断开连接时移除 AmneziaWG 配置文件。';
+
+  @override
+  String get connection_removeAmneziaTitle => '要移除 AmneziaWG 配置文件吗？';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      '应用将从此设备移除 AmneziaWG 配置文件并删除其密钥。其他配置文件将保留。';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      '这是此设备上唯一的配置文件。移除后，系统将删除其密钥，并从您的账户中移除此设备，腾出一个设备名额。';
+
+  @override
+  String get connection_renewAmneziaTitle => '要更新 AmneziaWG 身份吗？';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWG 访问权限已被撤销。为重新连接，FuzeVPN 将在此设备上生成新的密钥对。';
+
+  @override
+  String get connection_amneziaActivating => '正在激活您的 AmneziaWG 配置文件。请稍后重试。';
+
+  @override
+  String get connection_amneziaConflict =>
+      '此设备已关联另一个 AmneziaWG 配置文件。请先移除旧配置文件，再创建新的配置文件。';
+
+  @override
+  String get connection_amneziaTimeout => 'AmneziaWG 连接失败。请尝试其他协议或网络。';
+
+  @override
+  String get connection_amneziaRemoved => '已从此设备移除 AmneziaWG 配置文件并删除其密钥。';
+
+  @override
   String get connection_connect => '连接';
 
   @override
@@ -2608,6 +2687,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get action_remove => '移除';
+
+  @override
+  String get action_removeAmneziaProfile => '移除 AmneziaWG';
 
   @override
   String get settings_title => '设置';
@@ -4552,6 +4634,44 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       '適用於封鎖 VPN 的網路和國家：讓你的連線看起來像一般網頁流量。速度較慢：建議作為備用。';
 
   @override
+  String get connection_protocolAmneziaWgHint => '僅相容的伺服器支援直連 UDP 通道。';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      '如要變更位置，請在 VPN 連線中斷時移除 AmneziaWG 設定檔。';
+
+  @override
+  String get connection_removeAmneziaTitle => '要移除 AmneziaWG 設定檔嗎？';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      '應用程式將從此裝置移除 AmneziaWG 設定檔並刪除其金鑰。其他設定檔會保留。';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      '這是此裝置上唯一的設定檔。移除後，系統會刪除其金鑰，並從您的帳戶移除此裝置，空出一個裝置名額。';
+
+  @override
+  String get connection_renewAmneziaTitle => '要更新 AmneziaWG 身分嗎？';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWG 存取權已遭撤銷。為了重新連線，FuzeVPN 將在此裝置上產生新的金鑰組。';
+
+  @override
+  String get connection_amneziaActivating => '正在啟用您的 AmneziaWG 設定檔。請稍後再試。';
+
+  @override
+  String get connection_amneziaConflict =>
+      '此裝置已連結其他 AmneziaWG 設定檔。請先移除舊設定檔，再建立新的設定檔。';
+
+  @override
+  String get connection_amneziaTimeout => 'AmneziaWG 連線失敗。請嘗試其他通訊協定或網路。';
+
+  @override
+  String get connection_amneziaRemoved => '已從此裝置移除 AmneziaWG 設定檔並刪除其金鑰。';
+
+  @override
   String get connection_connect => '連線';
 
   @override
@@ -4736,6 +4856,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get action_remove => '移除';
+
+  @override
+  String get action_removeAmneziaProfile => '移除 AmneziaWG';
 
   @override
   String get settings_title => '設定';

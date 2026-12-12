@@ -124,7 +124,17 @@ MODULE_METADATA_ROOT = "android/source-distribution/module-metadata/"
 # Upstream files changed by a reviewed patch, published at <module>@<version>/<file>.
 MODIFIED_SOURCES_ROOT = "android/source-distribution/modified/"
 WIREGUARD_ROOT = "android/third_party/wireguard-android"
-GO_SUM = f"{WIREGUARD_ROOT}/tunnel/tools/libwg-go/go.sum"
+WIREGUARD_IMPORT = f"{WIREGUARD_ROOT}/FUZEVPN-IMPORT-METADATA.json"
+WIREGUARD_AAR_METADATA = f"{WIREGUARD_ROOT}/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json"
+LIBWG_GO = f"{WIREGUARD_ROOT}/tunnel/tools/libwg-go"
+GO_SUM = f"{LIBWG_GO}/go.sum"
+AMNEZIAWG_PATCH = "0005-amneziawg.patch"
+AMNEZIAWG = {
+    "module": "github.com/amnezia-vpn/amneziawg-go/v3", "version": "v3.1.20260814",
+    "commit": "1b86b2ae0e493e7ea93f8c1a0f0cb6735b1551f1", "license": "MIT",
+    "androidCommit": "5c16489e2cd9ed3a0a7a27c7445bba5238132f86", "androidLicense": "Apache-2.0",
+    "protocolVersion": "3.1",
+}
 OPENSSL_SHA256 = "603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a"
 # Official go.dev source archives of the reviewed toolchains. The approved AAR's provenance
 # selects the one the distribution must ship.
@@ -1447,8 +1457,8 @@ def collect_versions(root: Path) -> dict:
     native = read_json(root, f"{NATIVE_ROOT}/IMPORT-METADATA.json")
     openssl = read_json(root, f"{NATIVE_ROOT}/openssl/IMPORT-METADATA.json")
     dependencies = read_json(root, f"{NATIVE_ROOT}/deps/DEPENDENCIES-METADATA.json")
-    wireguard = read_json(root, f"{WIREGUARD_ROOT}/FUZEVPN-IMPORT-METADATA.json")
-    aar = read_json(root, f"{WIREGUARD_ROOT}/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json")
+    wireguard = read_json(root, WIREGUARD_IMPORT)
+    aar = read_json(root, WIREGUARD_AAR_METADATA)
     # The repository metadata itself is shipped byte for byte, even in a partial export.
     if "path" in aar["nativeBuild"].get("ndk", {}):
         raise PackageError("WireGuard AAR metadata contains a local NDK path. Rebuild the native libraries and AAR.")
@@ -1475,6 +1485,7 @@ def collect_versions(root: Path) -> dict:
         "wireguard_aar_sha256": aar["sha256"],
         "go_toolchain": aar["nativeBuild"]["go"].split()[2].removeprefix("go"),
         "go_modules": go_sums,
+        **({"amneziawg": aar["amneziaWg"]} if "amneziaWg" in aar else {}),
         # Xray-core linked into libwg-go and its reviewed patch, as the approved AAR records them.
         "xray_core": aar.get("xrayCore"),
         "release_abis": ["arm64-v8a", "armeabi-v7a", "x86_64"],
@@ -1555,6 +1566,91 @@ def verify_go_module_metadata(root: Path, entries: dict[str, dict], extras: dict
             continue
         if item.get("go_mod_sum") != expected or go_mod_h1((root / item["go_mod_file"]).read_bytes()) != expected:
             raise PackageError(f"go.mod checksum differs from go.sum: {name}@{version}")
+    return missing
+
+
+def verify_amneziawg_build(root: Path, entries: dict[str, dict], versions: dict) -> list[str]:
+    """Bind the Android adaptation and both patch copies to the libwg-go build."""
+    module, version = AMNEZIAWG["module"], AMNEZIAWG["version"]
+    series = versions.get("wireguard_patch_series", [])
+    if (versions["application"].partition("+")[0] != "1.3.0" and "amneziawg" not in versions
+            and module not in versions["go_modules"] and AMNEZIAWG_PATCH not in series
+            and f"patches/wireguard-android/{AMNEZIAWG_PATCH}" not in entries
+            and f"{LIBWG_GO}/amnezia-android.go" not in entries):
+        return []  # Historical releases predate the AmneziaWG integration.
+    aar, imported = read_json(root, WIREGUARD_AAR_METADATA), read_json(root, WIREGUARD_IMPORT)
+    native = aar["nativeBuild"]
+    if any(source.get("amneziaWg") != AMNEZIAWG for source in (aar, imported, native)):
+        raise PackageError("AmneziaWG provenance differs from the reviewed Go and Android revisions")
+    patch = imported.get("amneziaWgPatch", {})
+    patch_path = f"patches/fuzevpn/{AMNEZIAWG_PATCH}"
+    if (not isinstance(patch, dict) or patch.get("path") != patch_path
+            or patch.get("sha256") != aar.get("amneziaWgPatchSha256")
+            or not re.fullmatch(r"[a-f0-9]{64}", str(patch.get("sha256")))):
+        raise PackageError("AmneziaWG patch differs between the Android import and AAR")
+    if f"{WIREGUARD_ROOT}/patches/fuzevpn/series" in entries and (
+            series[3:5] != ["0004-stealth-engine-xray-core.patch", AMNEZIAWG_PATCH]
+            or series.count(AMNEZIAWG_PATCH) != 1):
+        raise PackageError("AmneziaWG patch must appear once after the stealth engine in the WireGuard series")
+
+    backend = "tunnel/src/main/java/com/wireguard/android/backend/GoBackend.java"
+    expected = {
+        f"patches/wireguard-android/{AMNEZIAWG_PATCH}": patch["sha256"],
+        f"{WIREGUARD_ROOT}/{patch_path}": patch["sha256"],
+        f"{WIREGUARD_ROOT}/{backend}": aar.get("tunnelSourceHashes", {}).get(backend),
+    }
+    for name in ("api-android.go", "amnezia-android.go", "jni.c", "go.mod", "go.sum"):
+        expected[f"{LIBWG_GO}/{name}"] = native.get("sourceHashes", {}).get(name)
+    missing = []
+    for path, digest in expected.items():
+        if path not in entries:
+            missing.append(f"Missing AmneziaWG build input: {path}")
+        elif entries[path]["sha256"] != digest:
+            raise PackageError(f"AmneziaWG source differs from AAR provenance: {path}")
+
+    pinned = versions["go_modules"].get(module, {})
+    if pinned.get("version") != version or (module, version) not in read_go_sum(root)[1]:
+        raise PackageError("AmneziaWG ZIP and go.mod must both be pinned in go.sum")
+    return missing
+
+
+def verify_amneziawg_module(root: Path, entries: dict[str, dict], item: dict, versions: dict) -> list[str]:
+    """Check the offline module's origin, inventory and packaged MIT notice."""
+    module, version = AMNEZIAWG["module"], AMNEZIAWG["version"]
+    pinned = versions["go_modules"].get(module)
+    if pinned is None or versions.get("amneziawg") != AMNEZIAWG:
+        raise PackageError("AmneziaWG module is absent from the AAR provenance or go.sum")
+    missing = []
+    if (any(item.get(key) != AMNEZIAWG[key] for key in ("version", "commit", "license"))
+            or item.get("android_runtime_dependency") is not True or item.get("go_sum") != pinned["go_sum"]):
+        raise PackageError("AmneziaWG source manifest differs from the compiled module")
+    info_path = item.get("version_info_file")
+    if info_path in entries:
+        info = read_json(root, info_path)
+        if (not isinstance(info, dict) or info.get("Version") != version or
+                not isinstance(info.get("Origin"), dict) or info["Origin"].get("Hash") != item["commit"]):
+            raise PackageError("AmneziaWG offline proxy metadata differs from the compiled module")
+    inventory = item.get("contents_inventory")
+    if inventory not in entries:
+        missing.append(f"Missing AmneziaWG source inventory: {inventory}")
+    else:
+        # Go's h1 is the base64-encoded SHA-256 of the sorted per-file checksum inventory.
+        digest = entries[inventory]["sha256"]
+        if (digest != item.get("contents_inventory_sha256") or
+                "h1:" + base64.b64encode(bytes.fromhex(digest)).decode("ascii") != pinned["go_sum"]):
+            raise PackageError("AmneziaWG source inventory differs from go.sum")
+    notice = "assets/licenses/AMNEZIAWG-GO.txt"
+    if notice not in entries:
+        missing.append(f"Missing AmneziaWG license: {notice}")
+    elif item["path"] in entries:
+        with zipfile.ZipFile(root / item["path"]) as archive:
+            license_path = f"{module}@{version}/LICENSE"
+            if license_path not in archive.namelist():
+                raise PackageError("AmneziaWG license absent from the Go module")
+            with archive.open(license_path) as source:
+                digest = digest_stream(source)
+            if digest != entries[notice]["sha256"]:
+                raise PackageError("AmneziaWG license differs from the Go module")
     return missing
 
 
@@ -1683,6 +1779,7 @@ def verify_inputs(root: Path, entries: dict[str, dict], versions: dict) -> list[
     aar = f"{WIREGUARD_ROOT}/dist/tunnel-1.0.20260102-fuzevpn-fgs.aar"
     if entries.get(aar, {}).get("sha256") != versions["wireguard_aar_sha256"]:
         raise PackageError("WireGuard AAR does not match its distribution metadata")
+    missing.extend(verify_amneziawg_build(root, entries, versions))
     if EXTRA_MANIFEST not in entries:
         return missing + ["Missing reviewed supplementary native source manifest"]
     inventory = "android/source-distribution/SHA256SUMS"
@@ -1730,6 +1827,8 @@ def verify_inputs(root: Path, entries: dict[str, dict], versions: dict) -> list[
                go.get("sha256") != GO_SOURCE_SHA256.get(versions["go_toolchain"])):
         raise PackageError(f"Official Go {versions['go_toolchain']} source archive identity mismatch")
     missing.extend(verify_go_module_metadata(root, entries, extras, components))
+    if AMNEZIAWG["module"] in components:
+        missing.extend(verify_amneziawg_module(root, entries, components[AMNEZIAWG["module"]], versions))
     missing.extend(verify_modified_sources(root, entries, extras, components, versions))
     return sorted(set(missing))
 
@@ -1816,6 +1915,14 @@ def source_readme(versions: dict, apks: list[dict], missing: list[str]) -> bytes
     ]
     rows += [(item["name"], item["ref"] + " / " + item["commit"]) for item in versions["native_dependencies"]]
     rows += [(name, item["version"]) for name, item in sorted(versions["go_modules"].items())]
+    amnezia = ""
+    if awg := versions.get("amneziawg"):
+        rows.append(("AmneziaWG Go", f"{awg['commit']} ({awg['license']})"))
+        rows.append(("AmneziaWG Android", f"{awg['androidCommit']} ({awg['androidLicense']})"))
+        amnezia = (
+            f"   AmneziaWG {awg['protocolVersion']} is linked into libwg-go.so. The Android adaptation\n"
+            f"   is in `{AMNEZIAWG_PATCH}` and includes tunnel/tools/libwg-go/amnezia-android.go.\n"
+            f"   The offline proxy serves the unmodified `{awg['module']}@{awg['version']}` ZIP.\n")
     engine = versions.get("xray_core")
     stealth = ""
     if engine:
@@ -1896,7 +2003,7 @@ not repeat an OpenPGP trust decision.
    (FUZEVPN-IMPORT-METADATA.json, nativeRuntime) and adds the Go runtime
    CLOCK_BOOTTIME patch kept in tunnel/tools/libwg-go. Both copies of
    each WireGuard patch and all build scripts are included.
-{stealth}{core_series}5. Build ARM64, ARMv7 and x86_64 using the release commands in docs/DEVELOPMENT.md with
+{amnezia}{stealth}{core_series}5. Build ARM64, ARMv7 and x86_64 using the release commands in docs/DEVELOPMENT.md with
    `-Pfuzevpn.usePatchedWireGuardAar=true`. Keep dependency locking and checksum
    verification enabled. Signing is supplied separately in the release environment.
 

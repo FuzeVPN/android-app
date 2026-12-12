@@ -45,6 +45,18 @@ $copiedRuntimeUpdatePatch = Join-Path $sourceRoot 'patches\fuzevpn\0003-go-runti
 $stealthEnginePatch = Join-Path $root 'patches\wireguard-android\0004-stealth-engine-xray-core.patch'
 $copiedStealthEnginePatch = Join-Path $sourceRoot 'patches\fuzevpn\0004-stealth-engine-xray-core.patch'
 $expectedStealthEnginePatchSha256 = '0591920aa28293dd0954df3912f6ec223474987588831c8da686764b8014b843'
+$amneziaWgPatch = Join-Path $root 'patches\wireguard-android\0005-amneziawg.patch'
+$copiedAmneziaWgPatch = Join-Path $sourceRoot 'patches\fuzevpn\0005-amneziawg.patch'
+$expectedAmneziaWgPatchSha256 = 'b48f7d9f0bb59fa2a44abbc04ca79039502baf896cd7fc31b8d216e03fe98971'
+$expectedAmneziaWg = [ordered]@{
+    module = 'github.com/amnezia-vpn/amneziawg-go/v3'
+    version = 'v3.1.20260814'
+    commit = '1b86b2ae0e493e7ea93f8c1a0f0cb6735b1551f1'
+    license = 'MIT'
+    androidCommit = '5c16489e2cd9ed3a0a7a27c7445bba5238132f86'
+    androidLicense = 'Apache-2.0'
+    protocolVersion = '3.1'
+}
 $expectedXrayCore = [ordered]@{
     module = 'github.com/xtls/xray-core'
     version = 'v1.260327.1-0.20261109052709-676eaf66f8f0'
@@ -92,6 +104,8 @@ Require-Path $startupPatch 'Protected-start WireGuard patch'
 Require-Path $copiedStartupPatch 'Copied protected-start patch'
 Require-Path $runtimeUpdatePatch 'Go runtime and handshake update patch'
 Require-Path $copiedRuntimeUpdatePatch 'Copied Go runtime and handshake update patch'
+Require-Path $amneziaWgPatch 'AmneziaWG engine patch'
+Require-Path $copiedAmneziaWgPatch 'Copied AmneziaWG engine patch'
 Require-Path $stealthEnginePatch 'Stealth engine patch'
 Require-Path $copiedStealthEnginePatch 'Copied stealth engine patch'
 
@@ -142,6 +156,21 @@ if ($nativeMetadata.go -ne 'go version go1.27.4 windows/amd64' -or
     $nativeMetadata.module -ne 'golang.zx2c4.com/wireguard v0.0.0-20261024220952-b3bc704ef0ee' -or
     $nativeMetadata.runtimePatchManifestSha256 -ne 'd91f7f4fe3410eff447e4845a8af2431db8114eae13a0c90cd36e062cdadfc54') {
     throw 'Native metadata does not identify the reviewed Go 1.27.4 runtime and WireGuard handshake and IPv6 length corrections.'
+}
+$amneziaWgPatchHash = (Get-FileHash -LiteralPath $amneziaWgPatch -Algorithm SHA256).Hash.ToLowerInvariant()
+if ($amneziaWgPatchHash -ne $expectedAmneziaWgPatchSha256 -or
+    $amneziaWgPatchHash -ne $importMetadata.amneziaWgPatch.sha256 -or
+    $amneziaWgPatchHash -ne (Get-FileHash -LiteralPath $copiedAmneziaWgPatch -Algorithm SHA256).Hash.ToLowerInvariant()) {
+    throw 'AmneziaWG source patch does not match its reviewed metadata.'
+}
+foreach ($key in $expectedAmneziaWg.Keys) {
+    if ($nativeMetadata.amneziaWg.$key -cne $expectedAmneziaWg[$key] -or
+        $importMetadata.amneziaWg.$key -cne $expectedAmneziaWg[$key]) {
+        throw "Native metadata names another AmneziaWG engine ($key)."
+    }
+}
+if (-not $nativeMetadata.sourceHashes.PSObject.Properties['amnezia-android.go']) {
+    throw 'Missing AmneziaWG engine source hash.'
 }
 $nativeXray = $nativeMetadata.PSObject.Properties['xrayCore']
 if (-not $nativeXray) { throw 'Native metadata does not identify the linked Xray-core.' }
@@ -310,6 +339,8 @@ try {
         -not ($goBackendJavap -match 'startHost') -or
         -not ($goBackendJavap -match 'getActiveHost') -or
         -not ($goBackendJavap -match 'stopHost') -or
+        -not ($goBackendJavap -match 'awgTurnOn') -or
+        -not ($goBackendJavap -match 'setAmneziaState\(com\.wireguard\.android\.backend\.Tunnel, com\.wireguard\.config\.Config, java\.lang\.String\)') -or
         -not ($goBackendJavap -match 'wgSetConfig')) {
         throw 'Patched WireGuard AAR lacks the audited shared VPN host lifecycle API.'
     }
@@ -342,6 +373,9 @@ try {
         $nativeLibraries = @(Get-ChildItem -LiteralPath $nativeDirectory -Filter '*.so' -File)
         if ($nativeLibraries.Count -eq 0) { throw "WireGuard native libraries are missing for $abi" }
         $packagedGo = [Text.Encoding]::GetEncoding(28591).GetString([IO.File]::ReadAllBytes((Join-Path $verifiedNativeDirectory 'libwg-go.so')))
+        if (-not $packagedGo.Contains('Java_com_wireguard_android_backend_GoBackend_awgTurnOn')) {
+            throw "Patched AAR lacks the AmneziaWG user-space JNI for $abi"
+        }
         foreach ($method in @('xrayVersion', 'xrayStart', 'xrayLocalPort', 'xraySwitch', 'xrayStop', 'xrayStopAll', 'xrayDownlinkPackets')) {
             if (-not $packagedGo.Contains("Java_com_fuzevpn_android_stealth_XrayNative_$method")) {
                 throw "Patched WireGuard AAR lacks the stealth engine JNI for ${abi}: $method"
@@ -370,10 +404,12 @@ try {
         protectedStartPatchSha256 = $startupPatchHash
         nativeRuntimePatchSha256 = $runtimeUpdatePatchHash
         stealthEnginePatchSha256 = $stealthEnginePatchHash
+        amneziaWgPatchSha256 = $amneziaWgPatchHash
+        amneziaWg = $nativeMetadata.amneziaWg
         tunnelSourceHashes = $tunnelSourceHashes
         xrayCore = $nativeXray.Value
         jdk = (& (Join-Path $JavaHome 'bin\java.exe') -version 2>&1 | Select-Object -First 1).ToString()
-        nativeLibraries = 'libwg-go rebuilt from pinned source with protected-start JNI and the Xray-core stealth engine; other libraries unchanged from official AAR.'
+        nativeLibraries = 'libwg-go rebuilt from pinned source with protected-start JNI, AmneziaWG and the Xray-core stealth engine; other libraries unchanged from official AAR.'
         nativeBuild = $nativeMetadata
         emptyRTxt = 'Excluded because AGP 9.3 fails transforming a local AAR with empty R.txt.'
         abi = @('arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64')

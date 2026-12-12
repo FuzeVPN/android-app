@@ -63,14 +63,23 @@ internal object Settings {
 internal object WireGuardForegroundNotifier {
     fun startProtocol(context: Any, protocol: VpnProtocol?, status: VpnStatus,
         requiresAction: Boolean = false, isReconnecting: Boolean = false, isWaitingForNetwork: Boolean = false,
-        openApp: Boolean = false) {}
+        openApp: Boolean = false, amnezia: Boolean = false) {}
 }
 internal object NativeConnectionTiming {
     fun <T> span(timing: Any?, stage: String, block: () -> T): T = block()
 }
-internal data class VpnState(val status: VpnStatus = VpnStatus.IDLE, val protocol: VpnProtocol? = null, val messageCode: String? = null)
-internal data class WireGuardRequest(val accountId: String = "synthetic-account", val deviceId: String = "synthetic-device")
-internal data class QuickTileProfile(val protocol: VpnProtocol, val wireGuardRequest: WireGuardRequest? = WireGuardRequest())
+internal data class VpnState(val status: VpnStatus = VpnStatus.IDLE, val protocol: VpnProtocol? = null,
+    val messageCode: String? = null, val amnezia: Boolean = false)
+internal class AmneziaParameters {
+    companion object {
+        fun parseRequest(values: Map<String, Any?>): WireGuardRequest = WireGuardRequest(amnezia = AmneziaParameters())
+    }
+}
+internal data class WireGuardRequest(val accountId: String = "synthetic-account", val deviceId: String = "synthetic-device",
+    val amnezia: AmneziaParameters? = null)
+internal data class QuickTileProfile(val protocol: VpnProtocol, val wireGuardRequest: WireGuardRequest? = WireGuardRequest()) {
+    val amnezia: Boolean get() = wireGuardRequest?.amnezia != null
+}
 internal data class ResumeFixture(val profile: QuickTileProfile,
     val isResumable: Boolean = true, val errorCode: String? = null, val recoveryConsumed: Boolean = false)
 // The record the extracted process-restart checks return.
@@ -158,6 +167,7 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
     private val publicationSequence = AtomicLong()
     private val tunnelInstanceEpoch = AtomicLong()
     @Volatile var activeProtocol: VpnProtocol? = null
+    @Volatile private var wireGuardAmnezia = false
     private val stateLock = Any()
     @Volatile private var currentState = VpnState()
     var status: VpnStatus
@@ -258,9 +268,10 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
         return "synthetic-identity"
     }
     // [restore]: the extracted restore marks its own states without a tunnel; nothing here reads it.
-    private fun emitState(value: VpnStatus, protocol: VpnProtocol?, code: String?, restore: Boolean = false) {
+    private fun emitState(value: VpnStatus, protocol: VpnProtocol?, code: String?, restore: Boolean = false,
+        amnezia: Boolean = protocol == VpnProtocol.WIREGUARD && wireGuardAmnezia) {
         observeEffect("state")
-        synchronized(stateLock) { currentState = VpnState(value, protocol, code) }
+        synchronized(stateLock) { currentState = VpnState(value, protocol, code, amnezia) }
         publicationSequence.incrementAndGet()
         published += "$value/$protocol/$code"
         if (code?.startsWith("system_vpn_resume_") == true && value == VpnStatus.ERROR) systemFailed.countDown()
@@ -272,7 +283,7 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
         systemAuthority: Long? = null): Boolean = withTunnelOperation {
         val timing: Any? = null
 /* PRODUCTION_WG_ADMISSION */
-        connect(VpnProtocol.WIREGUARD, restoring)
+        connect(VpnProtocol.WIREGUARD, restoring, amnezia = request.amnezia != null)
     }
     private suspend fun reconnectOpenVpn(profile: QuickTileProfile, ticket: Long,
         requestEpoch: Long = tunnelRequestEpoch.get(), restoring: Boolean = false,
@@ -282,7 +293,7 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
         connect(VpnProtocol.OPENVPN, restoring)
     }
     /** Engine body after admission, in production order. */
-    private fun connect(protocol: VpnProtocol, restoring: Boolean): Boolean {
+    private fun connect(protocol: VpnProtocol, restoring: Boolean, amnezia: Boolean = false): Boolean {
         if (restoring) {
             systemRestoreHoldOpen = true
             if (!resumeRegistry.reserved) throw VpnNativeException("system_vpn_resume_identity_changed")
@@ -292,11 +303,13 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
         tunnelInstanceEpoch.incrementAndGet()
         if (restoring) systemRestoreInstance = tunnelInstanceEpoch.get()
         activeProtocol = protocol
+        wireGuardAmnezia = amnezia
         (if (restoring) restoreFailure else explicitFailure)?.let { code ->
             // A confirmed engine stop clears the marker before ERROR (connectWireGuard); a restore
             // attempt without answer publishes none: its restore shows itself again.
             activeProtocol = null
-            if (!restoring || !startFailureIsTransient(code)) emitState(VpnStatus.ERROR, protocol, code)
+            wireGuardAmnezia = false
+            if (!restoring || !startFailureIsTransient(code)) emitState(VpnStatus.ERROR, protocol, code, amnezia = amnezia)
             throw VpnNativeException(code)
         }
         connections.incrementAndGet()
@@ -328,6 +341,7 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
         if (!userInitiated) autoStops.incrementAndGet()
         emitState(VpnStatus.DISCONNECTING, protocol, null)
         activeProtocol = null
+        wireGuardAmnezia = false
         emitState(VpnStatus.IDLE, null, null)
         return true
     }

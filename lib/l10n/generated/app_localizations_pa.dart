@@ -310,6 +310,49 @@ class AppLocalizationsPa extends AppLocalizations {
       'VPN ਬਲੌਕ ਕਰਨ ਵਾਲੇ ਨੈੱਟਵਰਕਾਂ ਅਤੇ ਦੇਸ਼ਾਂ ਲਈ: ਤੁਹਾਡੇ ਕਨੈਕਸ਼ਨ ਨੂੰ ਆਮ ਵੈੱਬ ਟ੍ਰੈਫ਼ਿਕ ਵਰਗਾ ਦਿਖਾਉਂਦਾ ਹੈ। ਹੌਲੀ: ਇਸਨੂੰ ਬੈਕਅੱਪ ਵਜੋਂ ਰੱਖੋ।';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'ਸਿੱਧੀ UDP ਟਨਲ ਸਿਰਫ਼ ਅਨੁਕੂਲ ਸਰਵਰਾਂ ’ਤੇ ਉਪਲਬਧ ਹੈ।';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'ਟਿਕਾਣਾ ਬਦਲਣ ਲਈ VPN ਡਿਸਕਨੈਕਟ ਹੋਣ ’ਤੇ AmneziaWG ਪ੍ਰੋਫ਼ਾਈਲ ਹਟਾਓ।';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'ਕੀ AmneziaWG ਪ੍ਰੋਫ਼ਾਈਲ ਹਟਾਉਣੀ ਹੈ?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'ਐਪ AmneziaWG ਪ੍ਰੋਫ਼ਾਈਲ ਹਟਾ ਦੇਵੇਗੀ ਅਤੇ ਇਸ ਡੀਵਾਈਸ ਤੋਂ ਉਸ ਦੀ ਕੁੰਜੀ ਮਿਟਾ ਦੇਵੇਗੀ। ਬਾਕੀ ਪ੍ਰੋਫ਼ਾਈਲਾਂ ਬਰਕਰਾਰ ਰਹਿਣਗੀਆਂ।';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'ਇਸ ਡੀਵਾਈਸ ’ਤੇ ਸਿਰਫ਼ ਇਹੀ ਪ੍ਰੋਫ਼ਾਈਲ ਹੈ। ਇਸ ਨੂੰ ਹਟਾਉਣ ਨਾਲ ਇਸ ਦੀ ਕੁੰਜੀ ਮਿਟ ਜਾਵੇਗੀ ਅਤੇ ਇਹ ਡੀਵਾਈਸ ਤੁਹਾਡੇ ਖਾਤੇ ਤੋਂ ਹਟ ਜਾਵੇਗਾ। ਇਸ ਨਾਲ ਇੱਕ ਹੋਰ ਡੀਵਾਈਸ ਜੋੜਨ ਲਈ ਥਾਂ ਖਾਲੀ ਹੋ ਜਾਵੇਗੀ।';
+
+  @override
+  String get connection_renewAmneziaTitle => 'ਕੀ AmneziaWG ਪਛਾਣ ਨਵਿਆਉਣੀ ਹੈ?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWG ਵਰਤਣ ਦੀ ਇਜਾਜ਼ਤ ਰੱਦ ਕਰ ਦਿੱਤੀ ਗਈ ਹੈ। ਮੁੜ ਕਨੈਕਟ ਕਰਨ ਲਈ FuzeVPN ਇਸ ਡੀਵਾਈਸ ’ਤੇ ਕੁੰਜੀਆਂ ਦੀ ਨਵੀਂ ਜੋੜੀ ਬਣਾਏਗਾ।';
+
+  @override
+  String get connection_amneziaActivating =>
+      'ਤੁਹਾਡੀ AmneziaWG ਪ੍ਰੋਫ਼ਾਈਲ ਕਿਰਿਆਸ਼ੀਲ ਕੀਤੀ ਜਾ ਰਹੀ ਹੈ। ਕੁਝ ਪਲਾਂ ਬਾਅਦ ਦੁਬਾਰਾ ਕੋਸ਼ਿਸ਼ ਕਰੋ।';
+
+  @override
+  String get connection_amneziaConflict =>
+      'ਇਸ ਡੀਵਾਈਸ ਨਾਲ ਇੱਕ ਹੋਰ AmneziaWG ਪ੍ਰੋਫ਼ਾਈਲ ਲਿੰਕ ਹੈ। ਨਵੀਂ ਪ੍ਰੋਫ਼ਾਈਲ ਬਣਾਉਣ ਤੋਂ ਪਹਿਲਾਂ ਪੁਰਾਣੀ ਹਟਾਓ।';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG ਕਨੈਕਟ ਨਹੀਂ ਹੋ ਸਕਿਆ। ਕੋਈ ਹੋਰ ਪ੍ਰੋਟੋਕੋਲ ਜਾਂ ਨੈੱਟਵਰਕ ਅਜ਼ਮਾਓ।';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'AmneziaWG ਪ੍ਰੋਫ਼ਾਈਲ ਹਟਾ ਦਿੱਤੀ ਗਈ ਹੈ ਅਤੇ ਇਸ ਡੀਵਾਈਸ ਤੋਂ ਉਸ ਦੀ ਕੁੰਜੀ ਮਿਟਾ ਦਿੱਤੀ ਗਈ ਹੈ।';
+
+  @override
   String get connection_connect => 'ਕਨੈਕਟ ਕਰੋ';
 
   @override
@@ -504,6 +547,9 @@ class AppLocalizationsPa extends AppLocalizations {
 
   @override
   String get action_remove => 'ਹਟਾਓ';
+
+  @override
+  String get action_removeAmneziaProfile => 'AmneziaWG ਹਟਾਓ';
 
   @override
   String get settings_title => 'ਸੈਟਿੰਗਾਂ';

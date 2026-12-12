@@ -312,6 +312,48 @@ class AppLocalizationsMs extends AppLocalizations {
       'Untuk rangkaian dan negara yang menyekat VPN: menjadikan sambungan anda kelihatan seperti trafik web biasa. Lebih perlahan: simpan sebagai sandaran.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Terowong UDP langsung hanya tersedia pada pelayan yang serasi.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Untuk menukar lokasi, alih keluar profil AmneziaWG semasa VPN tidak disambungkan.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'Alih keluar profil AmneziaWG?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Aplikasi akan mengalih keluar profil AmneziaWG dan memadamkan kuncinya daripada peranti ini. Profil lain akan dikekalkan.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Ini satu-satunya profil pada peranti ini. Jika anda mengalih keluar profil ini, kuncinya akan dipadamkan dan peranti ini akan dialih keluar daripada akaun anda. Anda boleh menambah satu lagi peranti.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'Perbaharui identiti AmneziaWG?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Akses kepada AmneziaWG telah dibatalkan. Untuk menyambung semula, FuzeVPN akan mencipta sepasang kunci baharu pada peranti ini.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Profil AmneziaWG anda sedang diaktifkan. Cuba lagi sebentar nanti.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Profil AmneziaWG lain telah dipautkan kepada peranti ini. Alih keluar profil lama sebelum mencipta profil baharu.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG gagal disambungkan. Cuba protokol atau rangkaian lain.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'Profil AmneziaWG telah dialih keluar dan kuncinya telah dipadamkan daripada peranti ini.';
+
+  @override
   String get connection_connect => 'Sambung';
 
   @override
@@ -506,6 +548,9 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get action_remove => 'Alih keluar';
+
+  @override
+  String get action_removeAmneziaProfile => 'Alih keluar AmneziaWG';
 
   @override
   String get settings_title => 'Tetapan';

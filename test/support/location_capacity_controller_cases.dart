@@ -11,15 +11,19 @@ void locationCapacityControllerTests() {
           test(
             '$code registration $protocol hides target and refreshes once ($refreshResult)',
             () async {
-              final h = await _capacityHarness();
+              final amnezia = protocol == VpnProtocol.amneziaWg;
+              final h = await _capacityHarness(amnezia: amnezia);
               addTearDown(h.close);
               await h.controller.selectProtocol(protocol);
               await h.controller.toggleFavoriteLocation(_frankfurt);
-              h.api.registerDeviceFailure = ApiException(
-                statusCode: status,
-                errorCode: code,
-              );
-              h.api.hooks['registerDevice'] = () async {
+              final failure = ApiException(statusCode: status, errorCode: code);
+              if (amnezia) {
+                h.api.enrolmentFailure = failure;
+              } else {
+                h.api.registerDeviceFailure = failure;
+              }
+              final action = amnezia ? 'createAmneziaDevice' : 'registerDevice';
+              h.api.hooks[action] = () async {
                 switch (refreshResult) {
                   case 'success':
                     h.api.locationsResult = [_frankfurt02];
@@ -35,7 +39,9 @@ void locationCapacityControllerTests() {
               await h.controller.connect();
 
               expect(h.api.catalogueCalls, 2); // IP capability + recovery.
-              expect(h.api.registerDeviceCalls, hasLength(1));
+              expect(h.api.createdAmnezia, hasLength(amnezia ? 1 : 0));
+              expect(h.api.registerDeviceCalls, hasLength(amnezia ? 0 : 1));
+              expect(h.tunnel.amneziaConnections, isEmpty);
               expect(h.tunnel.wireGuardConnections, isEmpty);
               expect(h.tunnel.openVpnConnections, isEmpty);
               expect(h.controller.notice?.arguments['code'], code);
@@ -60,7 +66,8 @@ void locationCapacityControllerTests() {
                 h.controller.locations.map((item) => item.id),
                 contains(_frankfurt.id),
               );
-              expect(h.api.registerDeviceCalls, hasLength(1));
+              expect(h.api.createdAmnezia, hasLength(amnezia ? 1 : 0));
+              expect(h.api.registerDeviceCalls, hasLength(amnezia ? 0 : 1));
             },
           );
         }
@@ -474,9 +481,25 @@ void locationCapacityControllerTests() {
 Future<_CapacityHarness> _capacityHarness({
   bool existingDevice = false,
   bool savedMigration = false,
+  bool amnezia = false,
 }) async {
   final api = _CapacityApi()
-    ..locationsResult = [_frankfurt, _frankfurt02]
+    ..locationsResult = [
+      if (amnezia)
+        Location(
+          id: _frankfurt.id,
+          city: _frankfurt.city,
+          countryCode: _frankfurt.countryCode,
+          displayName: _frankfurt.displayName,
+          supportedProtocols: {
+            ..._frankfurt.supportedProtocols,
+            VpnProtocol.amneziaWg,
+          },
+        )
+      else
+        _frankfurt,
+      _frankfurt02,
+    ]
     ..profilesByToken['session-a'] = _profile('user-a')
     ..deviceListResult = existingDevice
         ? _devices('device-current')
@@ -491,7 +514,7 @@ Future<_CapacityHarness> _capacityHarness({
     );
   }
   final preferences = _FavoritesPreferences();
-  final tunnel = _FakeTunnel();
+  final tunnel = _AmneziaTunnel();
   final controller = _controller(
     api: api,
     store: store,
@@ -514,7 +537,7 @@ class _CapacityHarness {
   );
   final _CapacityApi api;
   final _FakeSessionStore store;
-  final _FakeTunnel tunnel;
+  final _AmneziaTunnel tunnel;
   final _FavoritesPreferences preferences;
   final VpnAppController controller;
   Future<void> close() async {
@@ -528,7 +551,7 @@ class _CapacityCatalogueReply {
   final result = Completer<List<Location>>();
 }
 
-class _CapacityApi extends _FakeApi {
+class _CapacityApi extends _AmneziaApi {
   int catalogueCalls = 0;
   final catalogueReplies = <_CapacityCatalogueReply>[];
   @override

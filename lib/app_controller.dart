@@ -9,6 +9,7 @@ import 'package:flutter/foundation.dart'
 import 'package:flutter/material.dart';
 
 import 'billing_controller.dart';
+import 'core/amneziawg.dart';
 import 'core/api_exception.dart';
 import 'core/connection_timing.dart';
 import 'core/diagnostic_schema.dart' show DiagnosticMetadata;
@@ -30,6 +31,7 @@ import 'l10n/app_languages.dart';
 import 'native_vpn_bridge.dart';
 
 part 'app_controller_ad_blocker.dart';
+part 'app_controller_amneziawg.dart';
 part 'app_controller_capacity.dart';
 part 'app_controller_diagnostics.dart';
 part 'app_controller_favorites.dart';
@@ -47,8 +49,12 @@ class AppNotice {
     required this.messageKey,
     this.arguments = const <String, Object?>{},
     this.diagnosticCode,
+    this.requestId,
   });
 
+  /// Server support reference retained only while this notice is displayed.
+  /// Never include it in diagnostics or persisted state.
+  final String? requestId;
   final String titleKey;
   final String messageKey;
   final Map<String, Object?> arguments;
@@ -440,6 +446,7 @@ class VpnAppController extends ChangeNotifier {
 
   ThemeMode themeMode = ThemeMode.system;
   Locale? locale;
+
   /// The saved protocol choice. Only this choice is persisted; a location
   /// change never rewrites it from the engine of the running tunnel.
   ProtocolPreference protocolPreference = ProtocolPreference.automatic;
@@ -455,6 +462,9 @@ class VpnAppController extends ChangeNotifier {
   DeviceList deviceList = const DeviceList(limit: 2, devices: <VpnDevice>[]);
   UserProfile? profile;
   AuthSession? _session;
+  Object? _amneziaRenewalLineage;
+  ({Object lineage, DateTime deadline, ApiFailure error})? _amneziaRetry;
+  SessionOperation? _amneziaActivation;
   String? _currentDeviceId;
   int _deviceEpoch = 0;
   String? get currentDeviceId => _currentDeviceId;
@@ -704,8 +714,9 @@ class VpnAppController extends ChangeNotifier {
 
   Future<void> _refreshIpCapability(
     IpActivationAttempt attempt,
-    String locationId,
-  ) => ConnectionTiming.measure('prepare.capabilities', () async {
+    String locationId, {
+    bool amnezia = false,
+  }) => ConnectionTiming.measure('prepare.capabilities', () async {
     attempt.check();
     final SessionOperation operation = _sessionOperation;
     final int generation = ++_locationsRefreshGeneration;
@@ -719,9 +730,22 @@ class VpnAppController extends ChangeNotifier {
         _setCatalogue(_filterCapacityRejections(received, capacityGeneration));
       }
       final matching = received.where((item) => item.id == locationId);
-      attempt.requestIpv6 = matching.isNotEmpty && matching.first.supportsIpv6;
+      if (amnezia) {
+        final offered = matching.firstOrNull;
+        if (generation == _locationsRefreshGeneration && offered != null) {
+          selectedLocation = offered;
+        }
+        if (offered == null || !offered.supports(VpnProtocol.amneziaWg)) {
+          throw const _ControllerFailure('protocol_unavailable_at_location');
+        }
+        attempt.requestIpv6 = offered.supportsAmneziaIpv6;
+      } else {
+        attempt.requestIpv6 =
+            matching.isNotEmpty && matching.first.supportsIpv6;
+      }
     } on ApiFailure {
       attempt.check();
+      if (amnezia) rethrow;
       // Omission preserves an existing device's family choice on the server.
       attempt.requestIpv6 = false;
     } finally {
@@ -908,6 +932,8 @@ class VpnAppController extends ChangeNotifier {
   // The only place connection work ends: its owner and the public flag are
   // released together.
   void _releaseConnectionWork() {
+    _amneziaActivation?.invalidate();
+    _amneziaActivation = null;
     _connectionOwner = null;
     isConnecting = false;
     // Native code says `connected` before it answers the start: a tunnel
@@ -1465,9 +1491,15 @@ class VpnAppController extends ChangeNotifier {
     _setCatalogue(_filterCapacityRejections(received, capacityGeneration));
     final bool selectionChanged =
         selectionGeneration != _locationSelectionGeneration;
+    final lockedId = amneziaLocationLocked && !keepSelection
+        ? activeDeviceLocation?.id
+        : null;
     final String? preferredId = selectionChanged
         ? selectedLocation?.id
-        : savedLocation ?? selectedLocation?.id ?? _preferredLocationId;
+        : lockedId ??
+              savedLocation ??
+              selectedLocation?.id ??
+              _preferredLocationId;
     selectedLocation = locations.cast<Location?>().firstWhere(
       (Location? location) => location?.id == preferredId,
       // A catalogue cannot replace an explicit newer choice or the target of
@@ -1790,6 +1822,11 @@ class VpnAppController extends ChangeNotifier {
   }
 
   Future<void> selectLocation(Location location) async {
+    if (amneziaLocationLocked && location.id != activeDeviceLocation?.id) {
+      notice = _amneziaNotice('connection.amneziaLocationLocked');
+      notifyListeners();
+      return;
+    }
     _cancelLocationChange();
     await _selectLocation(location);
   }
@@ -1901,6 +1938,8 @@ class VpnAppController extends ChangeNotifier {
     var attemptEpoch = -1;
     try {
       final VpnProtocol connectionProtocol = engineOverride ?? selectedProtocol;
+      final amnezia = connectionProtocol == VpnProtocol.amneziaWg;
+      if (amnezia && _amneziaKeyRevoked) return false;
       // Stealth was shown selected when the user asked or as this attempt
       // begins: it then never becomes a direct connection. The saved
       // choice, which the waits above leave free to change, still decides.
@@ -1925,7 +1964,9 @@ class VpnAppController extends ChangeNotifier {
         notifyListeners();
         return false;
       }
-      if (location == null || !location.supports(connectionProtocol)) {
+      if (location == null ||
+          !location.supports(connectionProtocol) ||
+          (amnezia && !amneziaProposable)) {
         notice = _controllerNotice('protocol_unavailable_at_location');
         notifyListeners();
         return false;
@@ -1962,10 +2003,15 @@ class VpnAppController extends ChangeNotifier {
           if (!await _renewAccessForOperation()) return false;
           networkAttempt.check();
         }
+        if (amnezia) _checkAmneziaRetry();
         await _prepareTunnelRequest(activeProfile.userId);
         operation.check();
         networkAttempt.check();
-        await _refreshIpCapability(networkAttempt, location.id);
+        await _refreshIpCapability(
+          networkAttempt,
+          location.id,
+          amnezia: amnezia,
+        );
         networkAttempt.check();
         final _LocationPreparation locationPreparation =
             await _prepareLocationForConnection(
@@ -2000,13 +2046,24 @@ class VpnAppController extends ChangeNotifier {
         var releasedBlockingOpenVpnProfile = false;
         while (true) {
           try {
-            if (connectionProtocol == VpnProtocol.wireGuard) {
+            if (amnezia) {
+              await _connectAmnezia(
+                activeProfile,
+                networkAttempt,
+                migrationContext,
+                missingDevice: locationPreparation.missingDevice,
+              );
+              operation.check();
+              networkAttempt.check();
+              migrationContext?.check();
+            } else if (connectionProtocol == VpnProtocol.wireGuard) {
               await _connectWireGuard(
                 activeProfile,
                 location,
                 stealthShown: stealthShown,
                 networkAttempt: networkAttempt,
                 migrationContext: migrationContext,
+                amneziaDevice: locationPreparation.amneziaDevice,
                 expectedDeviceId: migratedCurrentDevice
                     ? migrationContext?.deviceId
                     : null,
@@ -2020,6 +2077,7 @@ class VpnAppController extends ChangeNotifier {
                 location,
                 networkAttempt: networkAttempt,
                 migrationContext: migrationContext,
+                amneziaDevice: locationPreparation.amneziaDevice,
                 expectedDeviceId: migratedCurrentDevice
                     ? migrationContext?.deviceId
                     : null,
@@ -2036,10 +2094,40 @@ class VpnAppController extends ChangeNotifier {
             operation.check();
             networkAttempt.check();
             migrationContext?.check();
+            if (amnezia ||
+                _amneziaKeyRevoked ||
+                locationPreparation.amneziaDevice != null ||
+                hasAmneziaProfile) {
+              // A profile lock is not permission to delete a sibling profile.
+              if (amnezia && error.code == 'device_identity_revoked') {
+                _amneziaRenewalLineage = operation.lineage;
+              }
+              rethrow;
+            }
             if (!releasedBlockingOpenVpnProfile &&
                 error.code == 'device_location_locked' &&
                 connectionProtocol == VpnProtocol.wireGuard &&
                 currentDeviceId != null) {
+              if (_api is AmneziaApiRepository) {
+                // A concurrent AmneziaWG attachment can itself explain the
+                // lock. Never infer permission to remove OpenVPN from a 409.
+                final latest = await _refreshDevicesForConnection(
+                  migrationContext: migrationContext,
+                );
+                networkAttempt.check();
+                migrationContext?.check();
+                final device = _deviceFromSnapshot(latest, currentDeviceId);
+                if (device == null ||
+                    _hasAmnezia(device) ||
+                    hasAmneziaProfile ||
+                    !device.profiles.any(
+                      (item) =>
+                          item.protocol == VpnProtocol.openVpn &&
+                          item.status == 'active',
+                    )) {
+                  rethrow;
+                }
+              }
               releasedBlockingOpenVpnProfile = true;
               await _releaseOpenVpnForWireGuard(
                 activeProfile: activeProfile,
@@ -2145,6 +2233,7 @@ class VpnAppController extends ChangeNotifier {
           return false;
         }
         final bool suggestStealth =
+            !amnezia &&
             reachability == NetworkReachability.online &&
             await _suggestsStealth(error, location.id);
         check();
@@ -2155,15 +2244,20 @@ class VpnAppController extends ChangeNotifier {
             suggestStealth: suggestStealth,
           ),
         );
-        await _refreshAfterCapacityFailure(
-          error,
-          location.id,
-          check: () {
-            operation.check();
-            networkAttempt.check();
-            migrationContext?.check();
-          },
-        );
+        if (amnezia || hasAmneziaProfile) {
+          _explainAmneziaFailure(error, amnezia: amnezia);
+          if (error.code == 'amneziawg_version_unsupported' ||
+              error.code == 'ipv6_unavailable' ||
+              (amneziaLocationLocked &&
+                  (error.code == 'capacity_unavailable' ||
+                      error.code == 'server_full'))) {
+            await refreshLocations(quiet: true);
+            check();
+          }
+        }
+        if (!amneziaLocationLocked) {
+          await _refreshAfterCapacityFailure(error, location.id, check: check);
+        }
       } on VpnDisclosureCancelled {
         operation.check();
         networkAttempt.check();
@@ -2603,12 +2697,24 @@ class VpnAppController extends ChangeNotifier {
   Future<bool> _revokeDeviceById(
     String deviceId, {
     bool afterGuestRenewal = false,
+    bool amneziaOnly = false,
   }) async {
+    final lineage = _sessionOperation.lineage;
+    final epoch = _deviceEpoch;
+    final lastProfile = amneziaOnly && amneziaOnlyProfile;
     if (_accessDueForRenewal && !await _renewAccessForOperation()) {
       return false;
     }
     final SessionOperation operation = _sessionOperation;
-    if (!operation.isCurrent) return false;
+    if (!operation.isCurrent ||
+        !identical(lineage, operation.lineage) ||
+        epoch != _deviceEpoch ||
+        (amneziaOnly &&
+            (!canRevokeAmneziaProfile ||
+                currentDeviceId != deviceId ||
+                lastProfile != amneziaOnlyProfile))) {
+      return false;
+    }
     var guestRenewed = false;
     try {
       final UserProfile? activeProfile = profile;
@@ -2631,16 +2737,54 @@ class VpnAppController extends ChangeNotifier {
             ? _identityScope(deviceId)
             : null;
         if (revokingCurrent) {
+          final guarded = amneziaOnly || hasAmneziaProfile;
           await disconnect();
           operation.check();
           target!.check();
+          if (guarded && tunnelState.phase != VpnRuntimePhase.idle) {
+            return false;
+          }
         }
-        await _authorized(
-          (access) => _api.revokeDevice(token: access, deviceId: deviceId),
-        );
+        if (amneziaOnly) {
+          _checkAmneziaRetry();
+          // The confirmation distinguished a profile-only removal from
+          // releasing the last slot. Recheck that distinction at the API.
+          final devices = await _refreshDevicesForConnection();
+          target!.check();
+          final device = _deviceFromSnapshot(devices, deviceId);
+          if (!_hasAmnezia(device) ||
+              !hasAmneziaProfile ||
+              lastProfile != amneziaOnlyProfile ||
+              tunnelState.phase != VpnRuntimePhase.idle) {
+            return false;
+          }
+        }
+        await _authorized((access) {
+          operation.check();
+          target?.check();
+          if (amneziaOnly) {
+            if (!hasAmneziaProfile ||
+                lastProfile != amneziaOnlyProfile ||
+                tunnelState.phase != VpnRuntimePhase.idle) {
+              throw const SessionOperationCancelled();
+            }
+            return (_api as AmneziaApiRepository).revokeAmneziaProfile(
+              token: access,
+              deviceId: deviceId,
+            );
+          }
+          return _api.revokeDevice(token: access, deviceId: deviceId);
+        });
         operation.check();
         target?.check();
-        if (revokingCurrent) {
+        if (amneziaOnly && !lastProfile) {
+          await (_tunnel as AmneziaNativeGateway).clearAmneziaIdentity(
+            accountId: activeProfile.userId,
+            deviceId: deviceId,
+          );
+          target!.check();
+          _removeAmneziaMetadata(deviceId);
+        } else if (revokingCurrent) {
           await _tunnel.clearAccountIdentity(
             accountId: activeProfile.userId,
             expectedDeviceId: deviceId,
@@ -2669,9 +2813,12 @@ class VpnAppController extends ChangeNotifier {
           currentDeviceId = null;
           _resetMigration();
         }
+        if (revokingCurrent) _amneziaRenewalLineage = null;
         await refreshDevices();
         operation.check();
-        notice = _controllerNotice('device_revoked');
+        notice = amneziaOnly
+            ? _amneziaNotice('connection.amneziaRemoved')
+            : _controllerNotice('device_revoked');
         return true;
       } on SessionOperationCancelled {
         return false;
@@ -2685,6 +2832,7 @@ class VpnAppController extends ChangeNotifier {
         );
         operation.check();
         _setApiFailureNotice(error);
+        if (amneziaOnly) _explainAmneziaFailure(error, amnezia: true);
         return false;
       } catch (_) {
         operation.check();
@@ -2707,10 +2855,20 @@ class VpnAppController extends ChangeNotifier {
       // The renewal retired this operation: revoke once more with its token.
       if (!guestRenewed) return false;
     }
-    return _revokeDeviceById(deviceId, afterGuestRenewal: true);
+    if (!identical(lineage, _sessionOperation.lineage) ||
+        epoch != _deviceEpoch ||
+        (amneziaOnly && lastProfile != amneziaOnlyProfile)) {
+      return false;
+    }
+    return _revokeDeviceById(
+      deviceId,
+      afterGuestRenewal: true,
+      amneziaOnly: amneziaOnly,
+    );
   }
 
   Future<void> resetRevokedIdentity() async {
+    if (_amneziaKeyRevoked || hasAmneziaProfile) return;
     final SessionOperation operation = _sessionOperation;
     if (!operation.isCurrent ||
         isConnecting ||
@@ -3126,6 +3284,8 @@ class VpnAppController extends ChangeNotifier {
     _releaseConnectionWork();
     _completedRevocations.clear();
     _forgetRevocation();
+    _amneziaRenewalLineage = null;
+    _amneziaRetry = null;
     _session = null;
     _accountRestorationOwner = null;
     _pendingVerificationNeeded = null;
@@ -3237,12 +3397,11 @@ class VpnAppController extends ChangeNotifier {
     }
     final List<SessionEndCause> causes = _requiredEndCauses;
     _sentEndCauses.addAll(causes);
-    final List<SessionTerminationResult> results = await Future.wait(
-      <Future<SessionTerminationResult>>[
-        for (final SessionEndCause cause in causes)
-          (store as SessionEndCauseStore).clearSessionFor(cause),
-      ],
-    );
+    final List<SessionTerminationResult> results =
+        await Future.wait(<Future<SessionTerminationResult>>[
+          for (final SessionEndCause cause in causes)
+            (store as SessionEndCauseStore).clearSessionFor(cause),
+        ]);
     return results.last;
   }
 
@@ -3271,7 +3430,9 @@ class VpnAppController extends ChangeNotifier {
   void _applySessionTermination(SessionTerminationResult result) {
     sessionTermination = result.isComplete ? null : result;
     tunnelState = VpnRuntimeState(
-      phase: result.tunnelStopped ? VpnRuntimePhase.idle : VpnRuntimePhase.error,
+      phase: result.tunnelStopped
+          ? VpnRuntimePhase.idle
+          : VpnRuntimePhase.error,
       protocol: result.tunnelStopped ? null : tunnelState.protocol,
       messageCode: result.stopError,
     );
@@ -3869,6 +4030,21 @@ class VpnAppController extends ChangeNotifier {
       );
       context.check();
       if (context.deviceId == null) return const _LocationPreparation.ready();
+      final VpnDevice? device = _deviceFromSnapshot(snapshot, context.deviceId);
+      final amneziaDevice = _hasAmnezia(device) ? device : null;
+      if (amneziaDevice != null && amneziaDevice.location?.id != location.id) {
+        // An attachment made since the selection may lock this device.
+        // Keep the existing tunnel and let the next tap use its real node.
+        final lockedId = amneziaDevice.location?.id;
+        final node = locations.where((item) => item.id == lockedId).firstOrNull;
+        if (node != null && selectedLocation?.id == location.id) {
+          selectedLocation = node;
+          _preferredLocationId = node.id;
+          _locationSelectionGeneration++;
+        }
+        notice = _amneziaNotice('connection.amneziaLocationLocked');
+        return const _LocationPreparation(ready: false, migrated: false);
+      }
       final DeviceLocationMigration? saved =
           context.value ?? await _readLocationMigration(context);
       context.check();
@@ -3896,14 +4072,17 @@ class VpnAppController extends ChangeNotifier {
             ready: ready,
             migrated: ready,
             context: ready ? context : null,
+            amneziaDevice: amneziaDevice,
           );
         }
       }
-      final VpnDevice? device = _deviceFromSnapshot(snapshot, context.deviceId);
       if (device == null ||
           device.location == null ||
           device.location!.id == location.id) {
-        return const _LocationPreparation.ready();
+        return _LocationPreparation.ready(
+          amneziaDevice: amneziaDevice,
+          missingDevice: device == null,
+        );
       }
       // WireGuard keeps its direct device registration contract.
       if (protocol == VpnProtocol.wireGuard) {
@@ -4249,6 +4428,7 @@ class VpnAppController extends ChangeNotifier {
     Location location, {
     required bool stealthShown,
     required IpActivationAttempt networkAttempt,
+    required VpnDevice? amneziaDevice,
     String? expectedDeviceId,
     _MigrationContext? migrationContext,
   }) => ConnectionTiming.measure('wireguard.prepare_connect', () async {
@@ -4262,16 +4442,11 @@ class VpnAppController extends ChangeNotifier {
     operation.check();
     networkAttempt.check();
     migrationContext?.check();
-    final DeviceConfiguration configuration = await networkAttempt.request(
-      (ipv6) => _authorized(
-        (access) => _api.registerDevice(
-          token: access,
-          name: 'FuzeVPN — Android',
-          publicKey: publicKey,
-          locationId: location.id,
-          requestIpv6: ipv6,
-        ),
-      ),
+    final DeviceConfiguration configuration = await _wireGuardConfiguration(
+      networkAttempt,
+      amneziaDevice,
+      publicKey,
+      location,
     );
     operation.check();
     networkAttempt.check();
@@ -4338,6 +4513,7 @@ class VpnAppController extends ChangeNotifier {
     UserProfile activeProfile,
     Location location, {
     required IpActivationAttempt networkAttempt,
+    required VpnDevice? amneziaDevice,
     String? expectedDeviceId,
     _MigrationContext? migrationContext,
     bool preserveExistingCertificate = false,
@@ -4350,6 +4526,7 @@ class VpnAppController extends ChangeNotifier {
       activeProfile: activeProfile,
       location: location,
       networkAttempt: networkAttempt,
+      amneziaDevice: amneziaDevice,
       expectedDeviceId: expectedDeviceId,
       migrationContext: migrationContext,
     );
@@ -4436,6 +4613,7 @@ class VpnAppController extends ChangeNotifier {
     required UserProfile activeProfile,
     required Location location,
     required IpActivationAttempt networkAttempt,
+    required VpnDevice? amneziaDevice,
     String? expectedDeviceId,
     _MigrationContext? migrationContext,
   }) => ConnectionTiming.measure('device.ensure', () async {
@@ -4449,16 +4627,11 @@ class VpnAppController extends ChangeNotifier {
     operation.check();
     networkAttempt.check();
     migrationContext?.check();
-    final DeviceConfiguration configuration = await networkAttempt.request(
-      (ipv6) => _authorized(
-        (access) => _api.registerDevice(
-          token: access,
-          name: 'FuzeVPN — Android',
-          publicKey: publicKey,
-          locationId: location.id,
-          requestIpv6: ipv6,
-        ),
-      ),
+    final DeviceConfiguration configuration = await _wireGuardConfiguration(
+      networkAttempt,
+      amneziaDevice,
+      publicKey,
+      location,
     );
     operation.check();
     networkAttempt.check();
@@ -4543,19 +4716,17 @@ class VpnAppController extends ChangeNotifier {
       _tunnelAlreadyStopped ||
       (tunnelState.phase == VpnRuntimePhase.error && tunnelState.noTunnelLeft);
 
-  Future<void> _stopActiveTunnelBeforeChange() => ConnectionTiming.measure(
-    'tunnel.stop_previous',
-    () async {
-      final SessionOperation operation = _sessionOperation;
-      operation.check();
-      if (_tunnelAlreadyStopped) return;
-      await disconnect(cancelPendingConnection: false);
-      operation.check();
-      if (tunnelState.phase != VpnRuntimePhase.idle) {
-        throw const _ControllerFailure('tunnel_stop_failed');
-      }
-    },
-  );
+  Future<void> _stopActiveTunnelBeforeChange() =>
+      ConnectionTiming.measure('tunnel.stop_previous', () async {
+        final SessionOperation operation = _sessionOperation;
+        operation.check();
+        if (_tunnelAlreadyStopped) return;
+        await disconnect(cancelPendingConnection: false);
+        operation.check();
+        if (tunnelState.phase != VpnRuntimePhase.idle) {
+          throw const _ControllerFailure('tunnel_stop_failed');
+        }
+      });
 
   void _onTunnelState(VpnRuntimeState state) {
     if (_disposed) return;
@@ -4723,7 +4894,8 @@ class VpnAppController extends ChangeNotifier {
     final bool hiddenSteadyWireGuard =
         _appInBackground &&
         tunnelState.phase == VpnRuntimePhase.connected &&
-        tunnelState.protocol == VpnProtocol.wireGuard;
+        (tunnelState.protocol == VpnProtocol.wireGuard ||
+            tunnelState.protocol == VpnProtocol.amneziaWg);
     if (hiddenSteadyWireGuard ||
         (tunnelState.phase != VpnRuntimePhase.connected &&
             !tunnelState.isWireGuardRecovery)) {
@@ -4802,7 +4974,11 @@ class VpnAppController extends ChangeNotifier {
         : null;
     return AppNotice(
       titleKey: 'notice.native.title',
-      messageKey: wait == null ? 'notice.native.message' : 'notice.retryAfter',
+      messageKey: protocol == VpnProtocol.amneziaWg && code.contains('timeout')
+          ? 'connection.amneziaTimeout'
+          : wait == null
+          ? 'notice.native.message'
+          : 'notice.retryAfter',
       arguments: <String, Object?>{
         'code': localizationCode,
         'protocol': _protocolName(protocol),
@@ -4857,10 +5033,20 @@ class VpnAppController extends ChangeNotifier {
   String _protocolName(VpnProtocol? protocol) => switch (protocol) {
     VpnProtocol.wireGuard => 'WireGuard',
     VpnProtocol.openVpn => 'OpenVPN',
+    VpnProtocol.amneziaWg => 'AmneziaWG',
     null => 'VPN',
   };
 
   String _diagnosticStage(String code, VpnProtocol? protocol) {
+    if (code.startsWith('amneziawg_')) {
+      if (code.contains('stop')) return 'AWG-STOP';
+      if (code.contains('handshake')) return 'AWG-HANDSHAKE';
+      if (code.contains('identity') || code.contains('key')) {
+        return 'AWG-IDENTITY';
+      }
+      if (code.contains('configuration')) return 'AWG-CONFIG';
+      return 'AWG-START';
+    }
     if (code.startsWith('wireguard_')) {
       if (code.contains('stop')) return 'WG-STOP';
       if (code.contains('handshake')) return 'WG-HANDSHAKE';
@@ -4897,6 +5083,7 @@ class VpnAppController extends ChangeNotifier {
       return switch (protocol) {
         VpnProtocol.wireGuard => 'WG-STOP',
         VpnProtocol.openVpn => 'OVPN-STOP',
+        VpnProtocol.amneziaWg => 'AWG-STOP',
         null => 'VPN-STOP',
       };
     }
@@ -5274,9 +5461,7 @@ class VpnAppController extends ChangeNotifier {
     Future<T> Function(String token) request,
   ) async {
     final AuthSession? session = _session;
-    if (session == null ||
-        session.accessToken != token ||
-        !_personalSession) {
+    if (session == null || session.accessToken != token || !_personalSession) {
       return request(token);
     }
     final _SessionIdentity identity = _identityOf(session)!;
@@ -5491,12 +5676,22 @@ class VpnAppController extends ChangeNotifier {
     return 'vpn_permission_denied';
   }
 
-  AppNotice _controllerFailureNotice(_ControllerFailure failure) =>
-      _controllerNotice(
+  AppNotice _controllerFailureNotice(_ControllerFailure failure) {
+    if (failure.code == 'amneziawg_activating') {
+      return _amneziaNotice('connection.amneziaActivating');
+    }
+    if (failure.code == 'amneziawg_configuration_invalid') {
+      return _controllerNotice(
         failure.code,
-        arguments: failure.arguments,
-        diagnosticCode: 'APP-LOGIC · ${failure.code}',
+        diagnosticCode: 'APP-LOGIC · invalid_configuration',
       );
+    }
+    return _controllerNotice(
+      failure.code,
+      arguments: failure.arguments,
+      diagnosticCode: 'APP-LOGIC · ${failure.code}',
+    );
+  }
 
   String _migrationTargetLabel([String? target]) {
     final String? targetId = target ?? locationMigration?.targetLocationId;
@@ -5673,12 +5868,18 @@ class _LocationPreparation {
     required this.ready,
     required this.migrated,
     this.context,
-  });
+    this.amneziaDevice,
+  }) : missingDevice = false;
 
-  const _LocationPreparation.ready()
-    : ready = true,
-      migrated = false,
-      context = null;
+  final VpnDevice? amneziaDevice;
+  final bool missingDevice;
+
+  const _LocationPreparation.ready({
+    this.amneziaDevice,
+    this.missingDevice = false,
+  }) : ready = true,
+       migrated = false,
+       context = null;
 
   final bool ready;
   final bool migrated;

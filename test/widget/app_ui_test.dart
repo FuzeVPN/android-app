@@ -3136,6 +3136,8 @@ void main() {
           'OpenSSL',
           'WireGuard Android tunnel library',
           'wireguard-go',
+          'github.com/amnezia-vpn/amneziawg-android',
+          'github.com/amnezia-vpn/amneziawg-go/v3',
           'Asio',
           'fmt',
           'LZ4',
@@ -3186,6 +3188,12 @@ void main() {
       ]) {
         expect(text(name).length, greaterThan(500));
       }
+      final android = text('github.com/amnezia-vpn/amneziawg-android');
+      expect(android, contains('Apache License'));
+      expect(android, contains('Jason A. Donenfeld'));
+      final go = text('github.com/amnezia-vpn/amneziawg-go/v3');
+      expect(go, contains('Copyright (C) 2017-2025 WireGuard LLC.'));
+      expect(go, contains('Permission is hereby granted'));
       // MPL-2.0: both modified Xray-core files and where their sources are published.
       expect(text('github.com/xtls/xray-core'), contains('worker.go'));
       expect(text('github.com/xtls/xray-core'), contains('dialer.go'));

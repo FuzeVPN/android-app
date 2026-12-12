@@ -315,6 +315,49 @@ class AppLocalizationsMl extends AppLocalizations {
       'VPN തടയുന്ന നെറ്റ്‌വർക്കുകൾക്കും രാജ്യങ്ങൾക്കും: നിങ്ങളുടെ കണക്ഷനെ സാധാരണ വെബ് ട്രാഫിക് പോലെ തോന്നിക്കുന്നു. വേഗം കുറവ്: ഒരു ബദലായി സൂക്ഷിക്കുക.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'നേരിട്ടുള്ള UDP ടണൽ അനുയോജ്യമായ സെർവറുകളിൽ മാത്രം ലഭ്യമാണ്.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'ലൊക്കേഷൻ മാറ്റാൻ VPN വിച്ഛേദിച്ചിരിക്കുമ്പോൾ AmneziaWG പ്രൊഫൈൽ നീക്കം ചെയ്യുക.';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'AmneziaWG പ്രൊഫൈൽ നീക്കം ചെയ്യണോ?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'ആപ്പ് AmneziaWG പ്രൊഫൈൽ നീക്കം ചെയ്യുകയും അതിന്റെ കീ ഈ ഉപകരണത്തിൽ നിന്ന് മായ്ക്കുകയും ചെയ്യും. മറ്റ് പ്രൊഫൈലുകൾ അതേപടി നിലനിൽക്കും.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'ഈ ഉപകരണത്തിലെ ഏക പ്രൊഫൈലാണിത്. ഇത് നീക്കം ചെയ്താൽ അതിന്റെ കീ മായ്ക്കുകയും നിങ്ങളുടെ അക്കൗണ്ടിൽ നിന്ന് ഈ ഉപകരണം നീക്കം ചെയ്യുകയും ചെയ്യും. ഇതോടെ മറ്റൊരു ഉപകരണം ചേർക്കാൻ ഇടം ലഭിക്കും.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'AmneziaWG ഐഡന്റിറ്റി പുതുക്കണോ?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWG ഉപയോഗിക്കാനുള്ള അനുമതി റദ്ദാക്കി. വീണ്ടും ബന്ധിപ്പിക്കാൻ FuzeVPN ഈ ഉപകരണത്തിൽ ഒരു ജോടി പുതിയ കീകൾ സൃഷ്ടിക്കും.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'നിങ്ങളുടെ AmneziaWG പ്രൊഫൈൽ സജീവമാക്കുകയാണ്. അൽപ്പസമയത്തിന് ശേഷം വീണ്ടും ശ്രമിക്കുക.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'ഈ ഉപകരണവുമായി മറ്റൊരു AmneziaWG പ്രൊഫൈൽ ലിങ്ക് ചെയ്തിട്ടുണ്ട്. പുതിയ പ്രൊഫൈൽ സൃഷ്ടിക്കുന്നതിന് മുമ്പ് പഴയത് നീക്കം ചെയ്യുക.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG വഴി ബന്ധിപ്പിക്കാനായില്ല. മറ്റൊരു പ്രോട്ടോക്കോളോ നെറ്റ്‌വർക്കോ പരീക്ഷിക്കുക.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'AmneziaWG പ്രൊഫൈൽ നീക്കം ചെയ്യുകയും അതിന്റെ കീ ഈ ഉപകരണത്തിൽ നിന്ന് മായ്ക്കുകയും ചെയ്തു.';
+
+  @override
   String get connection_connect => 'ബന്ധിപ്പിക്കുക';
 
   @override
@@ -511,6 +554,9 @@ class AppLocalizationsMl extends AppLocalizations {
 
   @override
   String get action_remove => 'നീക്കം ചെയ്യുക';
+
+  @override
+  String get action_removeAmneziaProfile => 'AmneziaWG നീക്കം ചെയ്യുക';
 
   @override
   String get settings_title => 'ക്രമീകരണങ്ങൾ';

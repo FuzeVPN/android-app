@@ -317,6 +317,49 @@ class AppLocalizationsEl extends AppLocalizations {
       'Για δίκτυα και χώρες που αποκλείουν τα VPN: κάνει τη σύνδεσή σας να μοιάζει με συνηθισμένη κίνηση ιστού. Πιο αργό: κρατήστε το ως εφεδρεία.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Απευθείας σήραγγα UDP μόνο σε συμβατούς διακομιστές.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Για να αλλάξετε τοποθεσία, αφαιρέστε το προφίλ AmneziaWG ενώ το VPN είναι αποσυνδεδεμένο.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'Αφαίρεση του προφίλ AmneziaWG;';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Η εφαρμογή θα αφαιρέσει το προφίλ AmneziaWG και θα διαγράψει το κλειδί του από αυτή τη συσκευή. Τα άλλα προφίλ θα διατηρηθούν.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Αυτό είναι το μόνο προφίλ της συσκευής. Αν το αφαιρέσετε, θα διαγραφεί το κλειδί του, θα αφαιρεθεί η συσκευή από τον λογαριασμό σας και θα ελευθερωθεί μία θέση.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'Ανανέωση της ταυτότητας AmneziaWG;';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Η πρόσβαση στο AmneziaWG ανακλήθηκε. Για να συνδεθείτε ξανά, το FuzeVPN θα δημιουργήσει ένα νέο ζεύγος κλειδιών σε αυτή τη συσκευή.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Το προφίλ AmneziaWG ενεργοποιείται. Δοκιμάστε ξανά σε λίγο.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Αυτή η συσκευή είναι συνδεδεμένη με άλλο προφίλ AmneziaWG. Αφαιρέστε το παλιό προφίλ πριν δημιουργήσετε νέο.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Η σύνδεση με το AmneziaWG απέτυχε. Δοκιμάστε άλλο πρωτόκολλο ή δίκτυο.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'Το προφίλ AmneziaWG αφαιρέθηκε και το κλειδί του διαγράφηκε από αυτή τη συσκευή.';
+
+  @override
   String get connection_connect => 'Σύνδεση';
 
   @override
@@ -516,6 +559,9 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get action_remove => 'Αφαίρεση';
+
+  @override
+  String get action_removeAmneziaProfile => 'Αφαίρεση AmneziaWG';
 
   @override
   String get settings_title => 'Ρυθμίσεις';

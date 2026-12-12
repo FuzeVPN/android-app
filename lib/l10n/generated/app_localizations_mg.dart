@@ -314,6 +314,50 @@ class AppLocalizationsMg extends AppLocalizations {
       'Ho an’ny tambajotra sy firenena manakana VPN: mampiseho ny fifandraisanao ho toy ny fifamoivoizana tranonkala tsotra. Miadana kokoa: tehirizo ho solony.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Tunnel UDP mivantana amin’ireo mpizara mifanaraka aminy ihany.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Raha hanova toerana, esory ny profil AmneziaWG rehefa tapaka ny fifandraisana VPN.';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'Hesorina ve ny profil AmneziaWG?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Hesorin’ny rindranasa ny profil AmneziaWG ary hofafany amin’ity fitaovana ity ny fanalahidiny. Hotazonina ny profil hafa.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Io ihany no profil amin’ity fitaovana ity. Raha esorina io, dia ho voafafa ny fanalahidiny ary hesorina amin’ny kaontinao ity fitaovana ity, ka hisy toerana ho an’ny fitaovana iray hafa.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'Havaozina ve ny fanamarinan-tena AmneziaWG?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Nofoanana ny fahazoanao mampiasa AmneziaWG. Hamorona fanalahidy vaovao roa mifameno amin’ity fitaovana ity ny FuzeVPN mba hahafahanao mifandray indray.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Eo am-pampandehanana ny profil AmneziaWG ny rindranasa. Andramo indray afaka fotoana fohy.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Misy profil AmneziaWG hafa mifandray amin’ity fitaovana ity. Esory aloha ny taloha vao mamorona vaovao.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Tsy nahomby ny fifandraisana tamin’ny alalan’ny AmneziaWG. Manandrama protokole na tambajotra hafa.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'Nesorina ny profil AmneziaWG ary voafafa tamin’ity fitaovana ity ny fanalahidiny.';
+
+  @override
   String get connection_connect => 'Hifandray';
 
   @override
@@ -509,6 +553,9 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get action_remove => 'Esory';
+
+  @override
+  String get action_removeAmneziaProfile => 'Esory ny AmneziaWG';
 
   @override
   String get settings_title => 'Fikirana';

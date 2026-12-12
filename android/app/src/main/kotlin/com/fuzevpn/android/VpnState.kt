@@ -60,6 +60,8 @@ internal data class VpnState(
     val stealth: Boolean = false,
     /** A copy of the TUN actually retained across an OpenVPN restart, when known. */
     val openVpnInterfaceHeld: Boolean? = null,
+    /** AmneziaWG shares WireGuard's lifecycle but has its own public protocol and identity. */
+    val amnezia: Boolean = false,
 ) {
     /**
      * The recovery of the WireGuard tunnel the bridge holds (« Reconnexion… »), which its observer
@@ -85,6 +87,11 @@ internal data class VpnState(
     val isWaitingForNetwork: Boolean get() = isWireGuardRecovery && messageCode == "wireguard_waiting_network" ||
         isSystemRestore && systemProtection["resume_state"] == "waiting_network"
 
+    /** Stable protocol name used by Flutter and the diagnostic snapshot. */
+    val channelProtocol: String? get() = protocol?.let {
+        if (it == VpnProtocol.WIREGUARD && amnezia) "amneziawg" else it.wireValue
+    }
+
     /** A failed read preserves an unknown first sample or the last successful one. */
     fun withTunnelStatistics(statistics: TunnelStatistics?): VpnState = statistics?.let {
         copy(
@@ -97,7 +104,7 @@ internal data class VpnState(
     fun toChannelMap(): Map<String, Any?> = buildMap {
         put("status", status.wireValue)
         if (status == VpnStatus.CONNECTED && ipFamilies.isNotEmpty()) put("ip_families", ipFamilies)
-        protocol?.let { put("protocol", it.wireValue) }
+        channelProtocol?.let { put("protocol", it) }
         messageCode?.let { put("message_code", it) }
         connectedAtMillis?.takeIf { it > 0 }?.let { put("connected_at", it) }
         locationId?.let { put("location_id", it) }
@@ -116,7 +123,7 @@ internal data class VpnState(
         }
         if (status == VpnStatus.ERROR && hostWithoutTunnel) put("host_without_tunnel", true)
         if (isOpenVpnRecovery) openVpnInterfaceHeld?.let { put("openvpn_interface_held", it) }
-        if (stealth && protocol == VpnProtocol.WIREGUARD) put("transport", "stealth")
+        if (stealth && !amnezia && protocol == VpnProtocol.WIREGUARD) put("transport", "stealth")
     }
 }
 

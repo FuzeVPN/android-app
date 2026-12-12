@@ -25,7 +25,10 @@ param(
     [string]$NativeRuntimePatch = (Join-Path $PSScriptRoot '..\patches\wireguard-android\0003-go-runtime-and-handshake-update.patch'),
 
     [ValidateScript({ Test-Path -LiteralPath $_ -PathType Leaf })]
-    [string]$StealthEnginePatch = (Join-Path $PSScriptRoot '..\patches\wireguard-android\0004-stealth-engine-xray-core.patch')
+    [string]$StealthEnginePatch = (Join-Path $PSScriptRoot '..\patches\wireguard-android\0004-stealth-engine-xray-core.patch'),
+
+    [ValidateScript({ Test-Path -LiteralPath $_ -PathType Leaf })]
+    [string]$AmneziaWgPatch = (Join-Path $PSScriptRoot '..\patches\wireguard-android\0005-amneziawg.patch')
 )
 
 Set-StrictMode -Version Latest
@@ -145,6 +148,7 @@ try {
         [ordered]@{ path = $ProtectedStartPatch; purpose = 'Protect bound UDP sockets before installing WireGuard peers, avoid rebinding on activation and report only fixed error codes in logcat.' },
         [ordered]@{ path = $NativeRuntimePatch; purpose = 'Update the pinned Go toolchain, reviewed CLOCK_BOOTTIME adaptation and upstream WireGuard handshake concurrency and IPv6 length fixes.' },
         [ordered]@{ path = $StealthEnginePatch; purpose = 'Link the Xray-core stealth engine into libwg-go with its JNI glue, and move the running peer to another endpoint without restarting the tunnel.' }
+        [ordered]@{ path = $AmneziaWgPatch; purpose = 'Build the AmneziaWG 3.1 user-space engine in the shared libwg-go, with its own keys and protected UDP sockets before peer activation.' }
     )
     # The reviewed patches mix CRLF and LF preimages: apply them independently of
     # line endings (tools/wireguard_patch_series.ps1). Files they touch end in LF.
@@ -187,6 +191,20 @@ try {
             path = "patches/fuzevpn/$($patches[3].name)"
             sha256 = $patches[3].sha256
             purpose = $patches[3].purpose
+        }
+        amneziaWgPatch = [ordered]@{
+            path = "patches/fuzevpn/$($patches[4].name)"
+            sha256 = $patches[4].sha256
+            purpose = $patches[4].purpose
+        }
+        amneziaWg = [ordered]@{
+            module = 'github.com/amnezia-vpn/amneziawg-go/v3'
+            version = 'v3.1.20260814'
+            commit = '1b86b2ae0e493e7ea93f8c1a0f0cb6735b1551f1'
+            license = 'MIT'
+            androidCommit = '5c16489e2cd9ed3a0a7a27c7445bba5238132f86'
+            androidLicense = 'Apache-2.0'
+            protocolVersion = '3.1'
         }
         stealthEngine = [ordered]@{
             module = 'github.com/xtls/xray-core'

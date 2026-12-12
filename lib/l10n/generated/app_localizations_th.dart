@@ -307,6 +307,49 @@ class AppLocalizationsTh extends AppLocalizations {
       'สำหรับเครือข่ายและประเทศที่บล็อก VPN: ทำให้การเชื่อมต่อของคุณดูเหมือนการใช้งานเว็บทั่วไป ช้ากว่า: เก็บไว้เป็นตัวสำรอง';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'อุโมงค์ UDP แบบตรง ใช้ได้เฉพาะกับเซิร์ฟเวอร์ที่รองรับ';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'หากต้องการเปลี่ยนตำแหน่ง ให้นำโปรไฟล์ AmneziaWG ออกขณะที่ไม่ได้เชื่อมต่อ VPN';
+
+  @override
+  String get connection_removeAmneziaTitle => 'นำโปรไฟล์ AmneziaWG ออกไหม';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'แอปจะนำโปรไฟล์ AmneziaWG ออกและลบคีย์ของโปรไฟล์นี้ออกจากอุปกรณ์ โดยจะเก็บโปรไฟล์อื่นไว้';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'อุปกรณ์นี้มีเพียงโปรไฟล์เดียว หากนำโปรไฟล์นี้ออก ระบบจะลบคีย์ของโปรไฟล์และนำอุปกรณ์นี้ออกจากบัญชีของคุณ คุณจะเพิ่มอุปกรณ์ได้อีก 1 เครื่อง';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'ต่ออายุข้อมูลระบุตัวตน AmneziaWG ไหม';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'สิทธิ์เข้าถึง AmneziaWG ถูกเพิกถอนแล้ว FuzeVPN จะสร้างคีย์คู่ใหม่บนอุปกรณ์นี้เพื่อให้คุณเชื่อมต่อได้อีกครั้ง';
+
+  @override
+  String get connection_amneziaActivating =>
+      'กำลังเปิดใช้งานโปรไฟล์ AmneziaWG ของคุณ โปรดลองอีกครั้งในอีกสักครู่';
+
+  @override
+  String get connection_amneziaConflict =>
+      'อุปกรณ์นี้เชื่อมโยงกับโปรไฟล์ AmneziaWG อื่นอยู่แล้ว ให้นำโปรไฟล์เดิมออกก่อนสร้างโปรไฟล์ใหม่';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'เชื่อมต่อ AmneziaWG ไม่สำเร็จ ลองใช้โปรโตคอลหรือเครือข่ายอื่น';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'นำโปรไฟล์ AmneziaWG ออกและลบคีย์ของโปรไฟล์ออกจากอุปกรณ์นี้แล้ว';
+
+  @override
   String get connection_connect => 'เชื่อมต่อ';
 
   @override
@@ -502,6 +545,9 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get action_remove => 'นำออก';
+
+  @override
+  String get action_removeAmneziaProfile => 'นำ AmneziaWG ออก';
 
   @override
   String get settings_title => 'การตั้งค่า';

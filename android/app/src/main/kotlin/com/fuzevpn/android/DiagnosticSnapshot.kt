@@ -7,7 +7,7 @@ internal object DiagnosticSnapshot {
 
     fun fromState(state: VpnState): Map<String, Any?> = buildMap {
         put("status", state.status.wireValue)
-        state.protocol?.let { put("protocol", it.wireValue) }
+        state.channelProtocol?.let { put("protocol", it) }
         state.messageCode?.takeIf(safeCode::matches)?.let { put("message_code", it) }
         state.connectedAtMillis?.takeIf { it > 0 }?.let { put("connected_at", it) }
         state.receivedBytes?.takeIf { it >= 0 }?.let { put("received_bytes", it) }

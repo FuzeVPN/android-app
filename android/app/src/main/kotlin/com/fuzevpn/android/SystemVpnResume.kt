@@ -300,7 +300,7 @@ internal enum class SystemVpnResumeStatus(internal val wireValue: String) {
     }
 }
 
-/** Strictly decoded durable record.  `profilePayload` contains no token or private key. */
+/** Encrypted record. The profile may carry a node's AmneziaWG header key. */
 internal data class SystemVpnResumeRecord(
     val profilePayload: String,
     val sessionFingerprint: String,
@@ -316,6 +316,8 @@ internal data class SystemVpnResumeRecord(
             ?: throw SystemVpnResumeException("system_vpn_resume_corrupt")
 
     val isResumable: Boolean get() = status == SystemVpnResumeStatus.READY
+
+    override fun toString() = "SystemVpnResumeRecord(status=$status, redacted=true)"
 
     fun encode(): String = JSONObject().apply {
         put("version", version)

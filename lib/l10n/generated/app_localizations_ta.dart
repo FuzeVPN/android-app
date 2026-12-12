@@ -315,6 +315,49 @@ class AppLocalizationsTa extends AppLocalizations {
       'VPN-களைத் தடுக்கும் நெட்வொர்க்குகள், நாடுகளுக்கு: உங்கள் இணைப்பைச் சாதாரண இணையப் போக்குவரத்து போலக் காட்டுகிறது. மெதுவானது: மாற்று வழியாக வைத்திருங்கள்.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'நேரடி UDP சுரங்கப்பாதை இணக்கமான சர்வர்களில் மட்டுமே கிடைக்கும்.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'இடத்தை மாற்ற, VPN இணைப்பு துண்டிக்கப்பட்டிருக்கும்போது AmneziaWG சுயவிவரத்தை அகற்றவும்.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'AmneziaWG சுயவிவரத்தை அகற்றவா?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'பயன்பாடு AmneziaWG சுயவிவரத்தை அகற்றி, அதன் விசையை இந்தச் சாதனத்திலிருந்து அழிக்கும். மற்ற சுயவிவரங்கள் அப்படியே இருக்கும்.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'இந்தச் சாதனத்தில் உள்ள ஒரே சுயவிவரம் இதுதான். இதை அகற்றினால் இதன் விசை அழிக்கப்படும். உங்கள் கணக்கிலிருந்து இந்தச் சாதனம் அகற்றப்பட்டு, மற்றொரு சாதனத்தைச் சேர்க்க இடம் கிடைக்கும்.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'AmneziaWG அடையாளத்தைப் புதுப்பிக்கவா?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWG பயன்படுத்துவதற்கான அனுமதி திரும்பப் பெறப்பட்டது. மீண்டும் இணைக்க, FuzeVPN இந்தச் சாதனத்தில் புதிய விசை ஜோடியை உருவாக்கும்.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'உங்கள் AmneziaWG சுயவிவரம் செயல்படுத்தப்படுகிறது. சிறிது நேரம் கழித்து மீண்டும் முயலவும்.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'இந்தச் சாதனத்துடன் வேறொரு AmneziaWG சுயவிவரம் இணைக்கப்பட்டுள்ளது. புதிய சுயவிவரத்தை உருவாக்கும் முன் பழையதை அகற்றவும்.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG மூலம் இணைக்க முடியவில்லை. வேறொரு நெறிமுறையை அல்லது நெட்வொர்க்கைப் பயன்படுத்திப் பார்க்கவும்.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'AmneziaWG சுயவிவரம் அகற்றப்பட்டு, அதன் விசை இந்தச் சாதனத்திலிருந்து அழிக்கப்பட்டது.';
+
+  @override
   String get connection_connect => 'இணைக்கவும்';
 
   @override
@@ -512,6 +555,9 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get action_remove => 'அகற்றவும்';
+
+  @override
+  String get action_removeAmneziaProfile => 'AmneziaWG-ஐ அகற்றவும்';
 
   @override
   String get settings_title => 'அமைப்புகள்';

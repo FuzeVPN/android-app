@@ -3,7 +3,7 @@
 Audit de qualification du 14 octobre 2026 : [Q001](VALIDATION.md#q001), [Q004](VALIDATION.md#q004), [Q005](VALIDATION.md#q005), [Q006](VALIDATION.md#q006), [Q007](VALIDATION.md#q007), [Q010](VALIDATION.md#q010), [Q011](VALIDATION.md#q011), [Q012](VALIDATION.md#q012), [Q013](VALIDATION.md#q013), [Q014](VALIDATION.md#q014), [Q015](VALIDATION.md#q015), [Q016](VALIDATION.md#q016), [Q031](VALIDATION.md#q031).
 
 
-Version source **1.2.2+80202**. Les commandes partent de la racine du dépôt. Les prérequis généraux
+Version source **1.3.0+80300** en développement. Les commandes partent de la racine du dépôt. Les prérequis généraux
 et les commandes de l’application sont dans [DEVELOPMENT.md](DEVELOPMENT.md).
 Les versions épinglées actuelles sont dans
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) et dans le SBOM release
@@ -49,8 +49,10 @@ Les patches s’appliquent dans cet ordre :
 4. `0004-stealth-engine-xray-core.patch` lie Xray-core (moteur du mode furtif)
    à `libwg-go`, avec sa glue JNI pour `com.fuzevpn.android.stealth.XrayNative`,
    et ajoute `GoBackend.updatePeerEndpoint` (avec et sans keepalive persistant).
+5. `0005-amneziawg.patch` ajoute le moteur AmneziaWG 3.1, son entrée
+   `GoBackend.setAmneziaState` et le pont JNI `awgTurnOn`.
 
-`GoBackend$VpnService` héberge successivement WireGuard et OpenVPN. Le contrôleur
+`GoBackend$VpnService` héberge successivement WireGuard, AmneziaWG et OpenVPN. Le contrôleur
 Android décide de sa libération après l’arrêt confirmé du moteur. Les événements
 système lui sont transmis ; le service ne crée pas de tunnel de lui-même.
 Le support Always-On du manifeste est activé lorsque l’AAR patché est sélectionné.
@@ -67,6 +69,41 @@ Le socket UAPI local de `libwg-go.so` utilise
 installé. Le namespace Kotlin/JNI de l'application reste `com.fuzevpn.android`. Le build natif
 fixe ce chemin à l'édition des liens et la politique de l'AAR en vérifie la
 présence dans les quatre ABI, en plus du contrat JNI et de l'empreinte approuvée.
+
+### AmneziaWG direct
+
+Le client reprend le backend utilisateur du module Android
+[`tunnel`](https://github.com/amnezia-vpn/amneziawg-android/tree/5c16489e2cd9ed3a0a7a27c7445bba5238132f86/tunnel)
+(`v3.1.20260814`, Apache-2.0) dans le service existant. L’adaptation de
+`GoBackend` et du JNI conserve un seul `libwg-go.so` par ABI. Aucun outil
+noyau AmneziaWG n’est inclus. La dépendance
+`github.com/amnezia-vpn/amneziawg-go/v3 v3.1.20260814` (MIT, commit
+`1b86b2ae0e493e7ea93f8c1a0f0cb6735b1551f1`) est fournie dans le dépôt
+Go hors ligne. Les métadonnées d’import et de compilation indiquent les deux
+révisions et le contrat réseau 3.1.
+
+`awgTurnOn` valide les paramètres, ouvre les sockets sans pair et interdit
+l’envoi tant que le service n’a pas protégé les sockets. `wgSetConfig`
+applique le pair et libère la lecture du TUN après configuration de S4.
+Un changement de réseau qui exige de nouveaux sockets impose de redémarrer
+et de refaire la protection. Le moteur AmneziaWG n’ouvre aucun socket de
+configuration UAPI sur disque. Le secret d’en-tête et la clé privée distincte
+restent hors des journaux.
+
+Le test Go relie deux moteurs locaux par des interfaces TUN simulées.
+Dans `tunnel/tools/libwg-go`, avec Go 1.27.4 et le proxy de sources local,
+lancer `go test -mod=readonly -count=100 -timeout=90s amnezia-android.go amnezia_test.go`.
+Le 12 décembre 2026, un essai d’interopérabilité entre le client et
+`amneziawg-go/v3 v3.1.20261116` du nœud (commit
+`08fe3d33bbb116be09a6183d02609311b8b0c9e8`) a réussi 20 fois en IPv4 et
+20 fois en double pile sur la boucle locale de Windows, avec deux processus
+et des TUN simulés. Le test vérifie l’échange authentifié, les paquets et
+les compteurs sur les deux moteurs Go.
+
+La qualification sur Android doit encore comparer l’adresse de sortie à celle
+attestée pour le nœud, en IPv4 et en IPv6 séparément, vérifier DNS AAAA,
+la reprise et la révocation. La sonde HTTPS de l’application ne fournit
+aucune attestation d’adresse.
 
 ### Moteur furtif (Xray-core)
 
@@ -153,7 +190,7 @@ métadonnées de l’AAR.
 `go.sum` est minimal, et non « tidy » : il ne contient que les lignes
 nécessaires pour charger les paquets non-test du module principal sur toutes
 les plateformes, c’est-à-dire ce que lisent les quatre builds Android et
-`go mod vendor`. Ce sont 61 lignes : les `h1:` des 27 modules liés dans
+`go mod vendor`. Ce sont 63 lignes, avec les `h1:` des 28 modules liés dans
 `libwg-go.so` et de `golang.zx2c4.com/wintun` (importé par `wireguard/tun` sous
 Windows seulement, exigé par `go mod vendor`, jamais compilé pour Android), et
 les `/go.mod` que la sélection de versions élaguée exige. Les dépendances des
@@ -205,7 +242,7 @@ Les deux fichiers modifiés par `xray-udp-queue.patch` y sont publiés tels
 qu’ils sont compilés (`modified/`). `tools/package_android_sources.py` vérifie
 que chacun correspond au fichier amont après application du correctif désigné
 par les métadonnées de l’AAR. Le SBOM release les attribue au module (MPL-2.0), au correctif et aux
-quatre `libwg-go.so`. Les licences des 27 modules liés sont affichées dans
+quatre `libwg-go.so`. Les licences des 28 modules liés sont affichées dans
 l’application (`assets/licenses/`) ; `github.com/juju/ratelimit` (LGPL-3.0 avec
 exception de liaison) y est accompagné des textes LGPL-3.0 et GPL-3.0. Toute
 montée d’un module de `go.sum` doit mettre à jour, dans le même changement, son
@@ -337,34 +374,32 @@ Les métadonnées de l’AAR approuvé la portent depuis sa reconstruction du
 10/12/2026 (voir plus bas) : plus aucun AAR approuvé ne la précède, et le test
 l’exige sans exception (des métadonnées écrites par une version antérieure du
 script échouent). En CI, `tools/tests/test_wireguard_aar_provenance.py` compare
-l’empreinte de chacun des quatre patches de la série
+l’empreinte de chacun des cinq patches de la série
 (`patches/wireguard-android`) à celles des métadonnées d’import et de l’AAR
 approuvé (un patch régénéré sans reconstruire l’AAR échoue), puis ces deux
 sources à l’arbre ; il vérifie aussi que la liste hachée
 par `build_wireguard_native.ps1` nomme chaque source non-test de `libwg-go` et
-reste celle de `nativeBuild.sourceHashes`, dont les douze empreintes sont
+reste celle de `nativeBuild.sourceHashes`, dont les treize empreintes sont
 comparées à l’arbre par `tools/tests/test_generate_release_sbom.py`.
 
 L'AAR actuellement approuvé porte le SHA-256
-`6e58436d2f0012f95ce7b3de6b62b3d99df7d163930c98e45d9eb03aca9eaa6c`
-(Go 1.27.4, Xray-core 26.11.9). Son manifeste conserve le minimum SDK 24 de
+`494eba785cc44b74e4195bbc087145eaf8a5d1bf67a1d0e1b9b0d4ef98631f60`
+(Go 1.27.4, Xray-core 26.11.9, AmneziaWG 3.1). Son manifeste conserve le minimum SDK 24 de
 l'artefact officiel ; le minimum de l'application reste Android 26. Il a été
 assemblé le 12 décembre 2026 par `build_wireguard_patched_aar.ps1` à partir de
 l’AAR officiel `com.wireguard.android:tunnel:1.0.20260102` (Maven Central,
 SHA-256 `2b9c16db026496123e4db695d26d03d1958a201096c7c4c89b21077dc70f3119`,
-`upstreamAarSha256`). Par rapport à l’AAR livré avec la version 1.2.1, le manifeste,
-`META-INF`, `classes.jar`, `libwg.so` et `libwg-quick.so` sont identiques.
-Seuls les quatre `libwg-go.so` changent. La reconstruction hors ligne du
-12 décembre utilise le journal WireGuard réduit et le cache XHTTP propre à
-chaque sortie. Le champ `nativeBuild.ndk` décrit la version du NDK et
+`upstreamAarSha256`). La version 1.3.0 modifie les classes de `GoBackend` et les
+quatre bibliothèques `libwg-go.so` pour intégrer AmneziaWG. Le manifeste,
+`libwg.so` et `libwg-quick.so` sont conservés. Le champ `nativeBuild.ndk` décrit la version du NDK et
 l’empreinte de ses propriétés sans inscrire le chemin local du compilateur.
 `tools/release_aab_safe.py` refuse tout build de publication (`build`,
 `apk-build`) dont l’AAR porterait une clé `provisional…` dans ses métadonnées
 (AAR qui ne viendrait pas de ce script).
 
-Avec Xray-core, `libwg-go.so` passe d’environ 5 Mo à 25,9 Mo (arm64-v8a),
-25,5 Mo (armeabi-v7a), 27,8 Mo (x86_64) et 25,9 Mo (x86), soit 12,6 à 13,8 Mo
-compressés dans l’AAR (53,2 Mo au total, contre 11,3 Mo). Les symboles ne
+Avec Xray-core et AmneziaWG, `libwg-go.so` pèse 26,5 Mo (arm64-v8a),
+26,0 Mo (armeabi-v7a), 28,4 Mo (x86_64) et 26,5 Mo (x86), soit 12,8 à 14,1 Mo
+compressés dans l’AAR (54,3 Mo au total). Les symboles ne
 sont pas retirés (`-s -w`) : `tools/tests/test_wireguard_native_clock.py` lit
 `runtime.nanotime1`.
 

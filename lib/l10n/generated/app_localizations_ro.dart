@@ -312,6 +312,49 @@ class AppLocalizationsRo extends AppLocalizations {
       'Pentru rețele și țări care blochează VPN-urile: conexiunea arată ca un trafic web obișnuit. Mai lent: păstrează-l ca rezervă.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Tunel UDP direct, doar pe serverele compatibile.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Pentru a schimba locația, elimină profilul AmneziaWG când VPN-ul este deconectat.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'Elimini profilul AmneziaWG?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Aplicația va elimina profilul AmneziaWG și îi va șterge cheia de pe acest dispozitiv. Celelalte profiluri vor fi păstrate.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Acesta este singurul profil al dispozitivului. Dacă îl elimini, cheia va fi ștearsă, dispozitivul va fi eliminat din cont și se va elibera un loc.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'Reînnoiești identitatea AmneziaWG?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Accesul la AmneziaWG a fost revocat. Pentru a te reconecta, FuzeVPN va crea o nouă pereche de chei pe acest dispozitiv.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Profilul AmneziaWG este în curs de activare. Încearcă din nou peste câteva momente.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Un alt profil AmneziaWG este asociat acestui dispozitiv. Elimină profilul vechi înainte de a crea unul nou.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Conectarea prin AmneziaWG a eșuat. Încearcă alt protocol sau altă rețea.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'Profilul AmneziaWG a fost eliminat, iar cheia lui a fost ștearsă de pe acest dispozitiv.';
+
+  @override
   String get connection_connect => 'Conectează-te';
 
   @override
@@ -508,6 +551,9 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get action_remove => 'Elimină';
+
+  @override
+  String get action_removeAmneziaProfile => 'Elimină AmneziaWG';
 
   @override
   String get settings_title => 'Setări';

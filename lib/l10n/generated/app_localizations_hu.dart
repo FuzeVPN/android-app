@@ -313,6 +313,50 @@ class AppLocalizationsHu extends AppLocalizations {
       'VPN-t tiltó hálózatokhoz és országokhoz: a kapcsolat hétköznapi webes forgalomnak látszik. Lassabb: tartsa tartaléknak.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Közvetlen UDP-alagút, csak kompatibilis szervereken.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'A hely megváltoztatásához bontsd a VPN-kapcsolatot, majd távolítsd el az AmneziaWG-profilt.';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'Eltávolítod az AmneziaWG-profilt?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Az alkalmazás eltávolítja az AmneziaWG-profilt, és törli a kulcsát erről az eszközről. A többi profil megmarad.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Ez az eszköz egyetlen profilja. Ha eltávolítod, a kulcsa törlődik, az eszköz lekerül a fiókodról, és felszabadul egy hely.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'Megújítod az AmneziaWG-azonosítót?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Az AmneziaWG-hozzáférést visszavonták. Az újbóli csatlakozáshoz a FuzeVPN új kulcspárt hoz létre ezen az eszközön.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Az AmneziaWG-profil aktiválása folyamatban van. Próbáld újra néhány pillanat múlva.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Ehhez az eszközhöz már tartozik egy másik AmneziaWG-profil. Új profil létrehozása előtt távolítsd el a régit.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Az AmneziaWG nem tudott csatlakozni. Próbálj másik protokollt vagy hálózatot.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'Az AmneziaWG-profilt eltávolítottuk, és a kulcsát töröltük erről az eszközről.';
+
+  @override
   String get connection_connect => 'Csatlakozás';
 
   @override
@@ -508,6 +552,9 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get action_remove => 'Eltávolítás';
+
+  @override
+  String get action_removeAmneziaProfile => 'AmneziaWG eltávolítása';
 
   @override
   String get settings_title => 'Beállítások';

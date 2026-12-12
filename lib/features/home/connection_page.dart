@@ -39,6 +39,8 @@ class ConnectionPage extends StatelessWidget {
               'capacity_unavailable',
               'target_unavailable',
               'invalid_location',
+              'amneziawg_version_unsupported',
+              'ipv6_unavailable',
             }.contains(controller.notice?.arguments['code'])) ...<Widget>[
           const SizedBox(height: 8),
           Wrap(
@@ -127,7 +129,13 @@ class ConnectionPage extends StatelessWidget {
           TunnelMetricsCard(controller: controller),
           const SizedBox(height: 12),
         ],
-        ProtocolOptions(controller: controller),
+        ProtocolOptions(
+          controller: controller,
+          showAlternatives:
+              _amneziaSelectionUnavailable(controller) ||
+              (controller.selectedProtocol == VpnProtocol.amneziaWg &&
+                  controller.tunnelState.phase == VpnRuntimePhase.error),
+        ),
         const SizedBox(height: 12),
         const TunnelTrustNote(),
       ],

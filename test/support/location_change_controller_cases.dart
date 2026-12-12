@@ -15,6 +15,21 @@ Future<_SignedInHarness> _switchHarness({VpnProtocol? active}) async {
   return h;
 }
 
+Future<_SignedInHarness> _initialConnectionHarness(VpnProtocol protocol) async {
+  if (protocol == VpnProtocol.amneziaWg) {
+    final h = await _amneziaHarness();
+    return _SignedInHarness(
+      api: h.api,
+      store: h.store,
+      tunnel: h.tunnel,
+      controller: h.controller,
+    );
+  }
+  final h = await _signedInHarness();
+  addTearDown(h.close);
+  return h;
+}
+
 void locationChangeControllerTests() {
   group('protocol choice', () {
     test('an absent, unknown or saved choice is read as such', () async {
@@ -25,6 +40,7 @@ void locationChangeControllerTests() {
             ('automatic', ProtocolPreference.automatic),
             ('wireguard', ProtocolPreference.wireGuard),
             ('openvpn', ProtocolPreference.openVpn),
+            ('amneziawg', ProtocolPreference.amneziaWg),
             ('stealth', ProtocolPreference.stealth),
           ]) {
         final preferences = _FakePreferences()..selectedProtocol = saved;
@@ -55,6 +71,10 @@ void locationChangeControllerTests() {
         expect(h.controller.protocolPreference, ProtocolPreference.openVpn);
         expect(h.controller.selectedProtocol, VpnProtocol.openVpn);
         expect(preferences.selectedProtocol, 'openvpn');
+        await h.controller.selectProtocol(VpnProtocol.amneziaWg);
+        expect(h.controller.protocolPreference, ProtocolPreference.amneziaWg);
+        expect(h.controller.selectedProtocol, VpnProtocol.amneziaWg);
+        expect(preferences.selectedProtocol, 'amneziawg');
       },
     );
 
@@ -1203,20 +1223,26 @@ void locationChangeControllerTests() {
         'prepareTunnelRequest',
         'locations',
         'requestVpnPermission',
-        'registerDevice',
-        if (protocol == VpnProtocol.openVpn) 'createOpenVpnProfile',
-        if (protocol == VpnProtocol.openVpn) 'getOrCreateOpenVpnCsr',
-        if (protocol == VpnProtocol.openVpn)
-          'connectOpenVpn'
-        else
-          'connectWireGuard',
+        ...switch (protocol) {
+          VpnProtocol.wireGuard => ['registerDevice', 'connectWireGuard'],
+          VpnProtocol.openVpn => [
+            'registerDevice',
+            'createOpenVpnProfile',
+            'getOrCreateOpenVpnCsr',
+            'connectOpenVpn',
+          ],
+          VpnProtocol.amneziaWg => [
+            'getOrCreateAmneziaPublicKey',
+            'createAmneziaDevice',
+            'connectAmneziaWg',
+          ],
+        },
       ];
       for (final stage in stages) {
         testWidgets('initial $protocol connection can cancel during $stage', (
           tester,
         ) async {
-          final h = await _signedInHarness();
-          addTearDown(h.close);
+          final h = await _initialConnectionHarness(protocol);
           await h.controller.selectProtocol(protocol);
           final entered = Completer<void>(), release = Completer<void>();
           Future<void> pause() async {
@@ -1228,6 +1254,7 @@ void locationChangeControllerTests() {
             'locations',
             'registerDevice',
             'createOpenVpnProfile',
+            'createAmneziaDevice',
           ].contains(stage)) {
             h.api.hooks[stage] = pause;
           } else {
@@ -1235,7 +1262,7 @@ void locationChangeControllerTests() {
           }
           final connecting = h.controller.connect();
           await tester.pump();
-          await entered.future;
+          expect(entered.isCompleted, isTrue, reason: '$protocol: $stage');
           if (stage == 'requestVpnPermission') {
             h.controller.tunnelState = VpnRuntimeState(
               phase: VpnRuntimePhase.authorizing,
@@ -1277,9 +1304,12 @@ void locationChangeControllerTests() {
           expect(h.controller.isConnecting, isFalse);
           expect(h.tunnel.disconnectCalls, 1);
           await h.controller.connect();
-          final before =
-              h.tunnel.wireGuardConnections.length +
-              h.tunnel.openVpnConnections.length;
+          final tunnel = h.tunnel;
+          int connectionCalls() =>
+              tunnel.wireGuardConnections.length +
+              tunnel.openVpnConnections.length +
+              (tunnel is _AmneziaTunnel ? tunnel.amneziaConnections.length : 0);
+          final before = connectionCalls();
           stopping.complete();
           await tester.pump();
           release.complete();
@@ -1287,11 +1317,7 @@ void locationChangeControllerTests() {
           await tester.pump();
           expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
           expect(h.controller.isDisconnecting, isFalse);
-          expect(
-            h.tunnel.wireGuardConnections.length +
-                h.tunnel.openVpnConnections.length,
-            before,
-          );
+          expect(connectionCalls(), before);
           expect(before, stage.startsWith('connect') ? 1 : 0);
           expect(h.controller.notice, isNull);
         });

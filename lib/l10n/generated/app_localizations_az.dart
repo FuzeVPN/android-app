@@ -312,6 +312,48 @@ class AppLocalizationsAz extends AppLocalizations {
       'VPN-ləri bloklayan şəbəkə və ölkələr üçün: bağlantınızı adi veb trafiki kimi göstərir. Daha yavaş: ehtiyat kimi saxlayın.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Birbaşa UDP tuneli yalnız uyğun serverlərdə mövcuddur.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Məkanı dəyişmək üçün VPN bağlantısını kəsin, sonra AmneziaWG profilini silin.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'AmneziaWG profili silinsin?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Tətbiq AmneziaWG profilini və onun açarını bu cihazdan siləcək. Digər profillər saxlanılacaq.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Bu cihazda yalnız bu profil var. Profili silsəniz, onun açarı silinəcək, cihaz hesabınızdan çıxarılacaq və başqa cihaz üçün yer açılacaq.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'AmneziaWG kimliyi yenilənsin?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWG giriş icazəsi ləğv edilib. Yenidən qoşulmağınız üçün FuzeVPN bu cihazda yeni açar cütü yaradacaq.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'AmneziaWG profili aktivləşdirilir. Bir az sonra yenidən cəhd edin.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Bu cihaza başqa AmneziaWG profili bağlıdır. Yeni profil yaratmazdan əvvəl köhnəsini silin.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG bağlantısı qurulmadı. Başqa protokol və ya şəbəkə sınayın.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'AmneziaWG profili və onun açarı bu cihazdan silindi.';
+
+  @override
   String get connection_connect => 'Qoşulun';
 
   @override
@@ -505,6 +547,9 @@ class AppLocalizationsAz extends AppLocalizations {
 
   @override
   String get action_remove => 'Çıxarın';
+
+  @override
+  String get action_removeAmneziaProfile => 'AmneziaWG profilini silin';
 
   @override
   String get settings_title => 'Ayarlar';

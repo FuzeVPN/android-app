@@ -313,6 +313,48 @@ class AppLocalizationsNl extends AppLocalizations {
       'Voor netwerken en landen die VPN’s blokkeren: laat je verbinding eruitzien als gewoon webverkeer. Trager: houd het achter de hand.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Rechtstreekse UDP-tunnel, alleen op compatibele servers.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Als je van locatie wilt wisselen, verbreek dan de VPN-verbinding en verwijder het AmneziaWG-profiel.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'AmneziaWG-profiel verwijderen?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'De app verwijdert het AmneziaWG-profiel en wist de sleutel van dit apparaat. Andere profielen blijven behouden.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Dit is het enige profiel op dit apparaat. Als je het verwijdert, wordt de sleutel gewist en wordt het apparaat uit je account verwijderd. Er komt dan een plek vrij.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'AmneziaWG-identiteit vernieuwen?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'De toegang tot AmneziaWG is ingetrokken. FuzeVPN maakt een nieuw sleutelpaar op dit apparaat zodat je opnieuw verbinding kunt maken.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Je AmneziaWG-profiel wordt geactiveerd. Probeer het over enkele ogenblikken opnieuw.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Er is een ander AmneziaWG-profiel aan dit apparaat gekoppeld. Verwijder het oude profiel voordat je een nieuw profiel maakt.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG kon geen verbinding maken. Probeer een ander protocol of netwerk.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'Het AmneziaWG-profiel is verwijderd en de sleutel is van dit apparaat gewist.';
+
+  @override
   String get connection_connect => 'Verbinden';
 
   @override
@@ -508,6 +550,9 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get action_remove => 'Verwijderen';
+
+  @override
+  String get action_removeAmneziaProfile => 'AmneziaWG verwijderen';
 
   @override
   String get settings_title => 'Instellingen';

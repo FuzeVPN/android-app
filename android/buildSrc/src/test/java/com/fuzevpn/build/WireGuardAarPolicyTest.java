@@ -42,6 +42,10 @@ public final class WireGuardAarPolicyTest {
             Path noNative = fixture(temporary, "no-native", true, true, "()V", 0x0109, true, true, false);
             rejects("native protected-start contract is required on every ABI", "WG_AAR_API",
                     () -> WireGuardAarPolicy.verifyApi(noNative));
+            Path noAmnezia = fixture(temporary, "no-amnezia", true, true, "()V", 0x0109, true, true, true,
+                    "/data/data/com.fuzevpn/cache/wireguard", true, STEALTH_METHODS, false);
+            rejects("AmneziaWG JNI is required on every ABI", "WG_AAR_API",
+                    () -> WireGuardAarPolicy.verifyApi(noAmnezia));
             Path previousPackage = fixture(temporary, "previous-package", true, true, "()V", 0x0109,
                     true, true, true, "/data/data/com.fuzevpn.android/cache/wireguard");
             rejects("native IPC must use the installed application ID", "WG_AAR_API",
@@ -119,6 +123,14 @@ public final class WireGuardAarPolicyTest {
             String refreshDescriptor, int refreshFlags, boolean factoryInterface, boolean includeHost,
             boolean includeNative, String socketDirectory, boolean includeEndpointUpdate,
             String[] stealthMethods) throws Exception {
+        return fixture(directory, name, includeJar, includeFactory, refreshDescriptor, refreshFlags,
+                factoryInterface, includeHost, includeNative, socketDirectory, includeEndpointUpdate, stealthMethods, true);
+    }
+
+    private static Path fixture(Path directory, String name, boolean includeJar, boolean includeFactory,
+            String refreshDescriptor, int refreshFlags, boolean factoryInterface, boolean includeHost,
+            boolean includeNative, String socketDirectory, boolean includeEndpointUpdate,
+            String[] stealthMethods, boolean includeAmnezia) throws Exception {
         Path path = directory.resolve(name + ".aar");
         try (ZipOutputStream aar = new ZipOutputStream(Files.newOutputStream(path))) {
             if (includeJar) {
@@ -127,13 +139,16 @@ public final class WireGuardAarPolicyTest {
                     addClass(jar, BACKEND, false,
                             includeHost
                                     ? new String[]{"setForegroundNotificationFactory", "setHostLifecycleListener", "startHost", "getActiveHost", "stopHost", "wgSetConfig",
+                                            "awgTurnOn", "setAmneziaState",
                                             includeEndpointUpdate ? "updatePeerEndpoint" : "updatePeer"}
                                     : new String[]{"setForegroundNotificationFactory"},
                             includeHost
                                     ? new String[]{"(L" + BACKEND + "$ForegroundNotificationFactory;)V", "(L" + BACKEND + "$HostLifecycleListener;)V", "(Landroid/content/Context;)Z", "()L" + BACKEND + "$VpnService;", "()V", "(ILjava/lang/String;)I",
+                                            "(Ljava/lang/String;ILjava/lang/String;)I",
+                                            "(Lcom/wireguard/android/backend/Tunnel;Lcom/wireguard/config/Config;Ljava/lang/String;)Lcom/wireguard/android/backend/Tunnel$State;",
                                             "(Lcom/wireguard/android/backend/Tunnel;Ljava/lang/String;)V"}
                                     : new String[]{"(L" + BACKEND + "$ForegroundNotificationFactory;)V"},
-                            includeHost ? new int[]{0x0109, 0x0109, 0x0109, 0x0109, 0x0109, 0x010A, 0x0021} : new int[]{0x0109});
+                            includeHost ? new int[]{0x0109, 0x0109, 0x0109, 0x0109, 0x0109, 0x010A, 0x010A, 0x0021, 0x0021} : new int[]{0x0109});
                     addClass(jar, BACKEND + "$VpnService", false,
                             new String[]{"refreshForegroundNotification", "getBuilder"},
                             new String[]{refreshDescriptor, "()Landroid/net/VpnService$Builder;"},
@@ -154,6 +169,10 @@ public final class WireGuardAarPolicyTest {
                     aar.putNextEntry(new ZipEntry("jni/" + abi + "/libwg-go.so"));
                     aar.write("\u007FELFJava_com_wireguard_android_backend_GoBackend_wgSetConfig"
                             .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+                    if (includeAmnezia || !abi.equals("x86_64")) {
+                        aar.write("Java_com_wireguard_android_backend_GoBackend_awgTurnOn"
+                                .getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
+                    }
                     aar.write(socketDirectory.getBytes(java.nio.charset.StandardCharsets.ISO_8859_1));
                     for (String method : stealthMethods) {
                         aar.write(("Java_com_fuzevpn_android_stealth_XrayNative_" + method + "\u0000")

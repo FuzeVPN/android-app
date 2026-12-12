@@ -499,6 +499,100 @@ class ReleaseSbomTest(unittest.TestCase):
             self.assertTrue(all(self.related(result, files[name], "GENERATED_FROM", files[item["path"]]) for name in libraries))
         self.assertEqual("MPL-2.0", names["github.com/xtls/xray-core"]["licenseDeclared"])
 
+        # The Android adaptation and each ELF's linked Go module have distinct origins.
+        self.assertEqual("Apache-2.0", names["amneziawg-android"]["licenseDeclared"])
+        self.assertEqual("MIT", names[sbom.AMNEZIA_MODULE]["licenseDeclared"])
+        self.assertEqual("MIT", names[sbom.WIREGUARD_MODULE]["licenseDeclared"])
+        for name in libraries:
+            self.assertTrue(self.related(result, files[name], "GENERATED_FROM", names["amneziawg-android"]["SPDXID"]))
+            self.assertTrue(self.related(result, files[name], "STATIC_LINK", names[sbom.AMNEZIA_MODULE]["SPDXID"]))
+            self.assertTrue(self.related(result, files[name], "STATIC_LINK", names[sbom.WIREGUARD_MODULE]["SPDXID"]))
+
+    def use_amnezia_engine(self, *, second=None, checksum="", lock=True):
+        record = {"module": sbom.AMNEZIA_MODULE, "version": "v3.1.20260814", "protocolVersion": "3.1",
+                  "commit": "a" * 40, "license": "MIT", "androidCommit": "b" * 40, "androidLicense": "Apache-2.0"}
+        native = self.metadata["nativeBuild"]
+        self.metadata["amneziaWg"] = record
+        native["amneziaWg"] = record.copy()
+        wireguard, wg_version = native["module"].split()
+        go_sum = f"{native['module']} h1:fixture\n".encode()
+        if lock:
+            go_sum += f"{record['module']} {record['version']} h1:fixture=\n".encode()
+        self.write(sbom.SOURCE_MANIFEST, json.dumps({"components": [
+            {"name": wireguard, "version": wg_version, "commit": wg_version[-12:] + "f" * 28, "go_sum": "h1:fixture",
+             "repository": "https://git.zx2c4.com/wireguard-go", "license": "MIT", "android_runtime_dependency": True},
+            {"name": record["module"], "version": record["version"], "commit": record["commit"], "go_sum": "h1:fixture=",
+             "repository": "https://github.com/amnezia-vpn/amneziawg-go", "license": "MIT", "android_runtime_dependency": True}]}))
+        for name, data in (("go.sum", go_sum), ("amnezia-android.go", b"fixture Go bridge"), ("jni.c", b"fixture JNI")):
+            self.write(Path(sbom.GO_MOD).parent / name, data)
+            native["sourceHashes"][name] = sbom.digest(data)
+        first = elf(extra=f"dep\t{record['module']}\t{record['version']}\t{checksum}\n")
+        libraries = {"arm64-v8a/libwg-go.so": first, "x86_64/libwg-go.so": second or first}
+        native["abi"] = [{"file": name, "sha256": sbom.digest(data)} for name, data in libraries.items()]
+        self.aar_data = zipped({"jni/" + name: data for name, data in libraries.items()})
+        self.metadata["sha256"] = sbom.digest(self.aar_data)
+        self.write(sbom.AAR_METADATA, json.dumps(self.metadata))
+        self.write(Path(sbom.AAR_METADATA).parent / self.metadata["artifact"], self.aar_data)
+
+    def test_amnezia_go_and_android_have_distinct_licenses_and_no_inferred_historical_linkage(self):
+        self.use_amnezia_engine()
+        result = self.generate(aab=self.binary, binary_label="historical-74016")
+        android = self.package(result, "amneziawg-android")
+        module = self.package(result, sbom.AMNEZIA_MODULE)
+        self.assertEqual(f"pkg:github/amnezia-vpn/amneziawg-android@{'b' * 40}", self.purl(android))
+        self.assertEqual(f"pkg:golang/{sbom.AMNEZIA_MODULE}@v3.1.20260814", self.purl(module))
+        self.assertEqual(("Apache-2.0", f"git+{sbom.AMNEZIA_ANDROID_URL}@{'b' * 40}"),
+                         (android["licenseDeclared"], android["downloadLocation"]))
+        self.assertEqual(("MIT", f"git+https://github.com/amnezia-vpn/amneziawg-go@{'a' * 40}"),
+                         (module["licenseDeclared"], module["downloadLocation"]))
+        self.assertEqual(("h1:fixture=", "go.sum of the AAR provenance"),
+                         (annotation(module)["goSum"], annotation(module)["goSumSource"]))
+        self.assertEqual("3.1", annotation(android)["protocolVersion"])
+        coverage = annotation(result)["coverage"]["nativeComponents"]
+        self.assertTrue({"amneziawg-android", sbom.WIREGUARD_MODULE, sbom.AMNEZIA_MODULE} <= set(coverage))
+        self.assertIn(sbom.SOURCE_MANIFEST, [item["path"] for item in
+            annotation(self.package(result, "FuzeVPN Android release source-input snapshot"))["inputs"]])
+        aar = self.package(result, self.metadata["artifact"])
+        self.assertTrue(self.related(result, android["SPDXID"], "BUILD_DEPENDENCY_OF", aar["SPDXID"]))
+        for file in result["files"]:
+            if file["fileName"].endswith("/libwg-go.so"):
+                current = file["fileName"].startswith("jni/")
+                self.assertEqual(current, self.related(result, file["SPDXID"], "STATIC_LINK", module["SPDXID"]))
+                self.assertEqual(current, self.related(result, file["SPDXID"], "GENERATED_FROM", android["SPDXID"]))
+
+    def test_amnezia_requires_consistent_aar_provenance(self):
+        self.use_amnezia_engine()
+        for change in ({"license": "Apache-2.0"}, {"androidLicense": "MIT"}, {"androidCommit": "short"},
+                       {"version": "v3.1.20260815"}, {"protocolVersion": "2.0"}, {"module": "unrelated"}, {"commit": "d" * 40}):
+            metadata = json.loads(json.dumps(self.metadata))
+            for parent in (metadata, metadata["nativeBuild"]):
+                parent["amneziaWg"].update(change)
+            self.write(sbom.AAR_METADATA, json.dumps(metadata))
+            with self.subTest(change=change), self.assertRaisesRegex(ValueError, "AmneziaWG"):
+                self.generate()
+        for parent in (self.metadata, self.metadata["nativeBuild"]):
+            parent.pop("amneziaWg")
+            self.write(sbom.AAR_METADATA, json.dumps(self.metadata))
+            with self.assertRaisesRegex(ValueError, "matching AAR and native build provenance"):
+                self.generate()
+
+    def test_tunnel_attribution_requires_matching_source_pins_for_both_engines(self):
+        self.use_amnezia_engine()
+        original = (self.root / sbom.SOURCE_MANIFEST).read_text(encoding="utf-8")
+        for index, engine in enumerate(("WireGuard", "AmneziaWG")):
+            for change in ({"commit": "f" * 40}, {"go_sum": "h1:different="}, {"license": "Apache-2.0"}):
+                manifest = json.loads(original)
+                manifest["components"][index].update(change)
+                self.write(sbom.SOURCE_MANIFEST, json.dumps(manifest))
+                with self.subTest(engine=engine, change=change), self.assertRaisesRegex(ValueError, engine + " module"):
+                    self.generate()
+
+    def test_amnezia_requires_each_abi_and_the_locked_checksum(self):
+        for options in ({"second": elf()}, {"checksum": "h1:different="}, {"lock": False}):
+            self.use_amnezia_engine(**options)
+            with self.subTest(options=options.keys()), self.assertRaisesRegex(ValueError, "AmneziaWG module"):
+                self.generate()
+
     # Stealth engine: Xray-core is linked into libwg-go with one reviewed patched file.
     def use_stealth_engine(self):
         original, patched = b"pipe(16*1024)\nhub(256)\n", b"pipe(1024*1024)\nhub(2048)\n"

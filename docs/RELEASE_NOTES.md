@@ -1,3 +1,37 @@
+# Android 1.3.0+80300 — En développement / Unreleased
+
+## Français
+
+- Dans Connexion > Options avancées > Protocole, vous pouvez choisir
+  AmneziaWG 3.1 sur les emplacements compatibles, en IPv4 ou en double
+  pile IPv4 et IPv6. Si le réseau bloque UDP 51821, choisissez un autre
+  protocole. Le mode Automatique ne sélectionne jamais AmneziaWG.
+- AmneziaWG utilise une clé distincte de WireGuard sur le même appareil,
+  y compris en mode invité. Ajouter ce profil ne prend aucune place
+  supplémentaire dans votre quota.
+- Changer de protocole conserve le profil et son emplacement. Pour choisir
+  un autre emplacement, déconnectez le VPN, sélectionnez **Retirer AmneziaWG**
+  et confirmez. Les autres profils sont conservés. Si c’était le dernier
+  profil, l’appareil est retiré du compte et sa place est libérée.
+
+La vérification de l’IP de sortie sur un nœud réel reste à effectuer.
+
+## English
+
+- In Connection > Advanced options > Protocol, choose AmneziaWG 3.1 at
+  supported locations with IPv4 or dual-stack IPv4 and IPv6. If the network
+  blocks UDP port 51821, choose another protocol. Automatic never selects AmneziaWG.
+- AmneziaWG uses a separate key from WireGuard on the same device, including
+  for guests. Adding the profile uses no additional device slot.
+- Switching protocols keeps the profile and its location. To change
+  locations, disconnect the VPN, select **Remove AmneziaWG** and confirm.
+  Other profiles stay in place. If it was the last
+  profile, the device is removed from the account and its slot is freed.
+
+Exit IP verification on a live node is pending.
+
+---
+
 # Android 1.2.2+80202 — 2026-12-12
 
 ## Français

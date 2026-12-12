@@ -307,6 +307,48 @@ class AppLocalizationsAr extends AppLocalizations {
       'للشبكات والدول التي تحظر شبكات VPN: يجعل اتصالك يبدو كحركة ويب عادية. أبطأ: احتفظ به كخيار احتياطي.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'نفق UDP مباشر على الخوادم المتوافقة فقط.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'لتغيير الموقع، أزل ملف AmneziaWG عندما يكون اتصال VPN متوقفًا.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'هل تريد إزالة ملف AmneziaWG؟';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'سيزيل التطبيق ملف AmneziaWG ويمحو مفتاحه من هذا الجهاز. سيحتفظ بالملفات الأخرى.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'هذا هو الملف الوحيد على هذا الجهاز. ستؤدي إزالته إلى محو مفتاحه وإزالة الجهاز من حسابك وإتاحة مكان لجهاز آخر.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'هل تريد تجديد هوية AmneziaWG؟';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'أُلغي إذن الوصول إلى AmneziaWG. سينشئ FuzeVPN زوجًا جديدًا من المفاتيح على هذا الجهاز لتتمكن من الاتصال مجددًا.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'جارٍ تفعيل ملف AmneziaWG. حاول مرة أخرى بعد قليل.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'يرتبط بهذا الجهاز ملف AmneziaWG آخر. أزل الملف القديم قبل إنشاء ملف جديد.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'تعذّر الاتصال عبر AmneziaWG. جرّب بروتوكولًا آخر أو شبكة أخرى.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'أُزيل ملف AmneziaWG ومُحي مفتاحه من هذا الجهاز.';
+
+  @override
   String get connection_connect => 'اتصال';
 
   @override
@@ -497,6 +539,9 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get action_remove => 'إزالة';
+
+  @override
+  String get action_removeAmneziaProfile => 'إزالة AmneziaWG';
 
   @override
   String get settings_title => 'الإعدادات';

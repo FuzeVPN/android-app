@@ -311,6 +311,48 @@ class AppLocalizationsEn extends AppLocalizations {
       'For networks and countries that block VPNs: makes your connection look like ordinary web traffic. Slower: keep it as a fallback.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Direct UDP tunnel on compatible servers only.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'To change location, remove the AmneziaWG profile while the VPN is disconnected.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'Remove the AmneziaWG profile?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'The app will remove the AmneziaWG profile and erase its key from this device. Other profiles will be kept.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'This is the only profile on this device. Removing it will erase its key, remove the device from your account and free up a device slot.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'Renew the AmneziaWG identity?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWG access was revoked. To reconnect, FuzeVPN will create a new key pair on this device.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Your AmneziaWG profile is being activated. Try again in a moment.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Another AmneziaWG profile is linked to this device. Remove the old profile before creating a new one.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG could not connect. Try a different protocol or network.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'The AmneziaWG profile was removed and its key erased from this device.';
+
+  @override
   String get connection_connect => 'Connect';
 
   @override
@@ -504,6 +546,9 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get action_remove => 'Remove';
+
+  @override
+  String get action_removeAmneziaProfile => 'Remove AmneziaWG';
 
   @override
   String get settings_title => 'Settings';

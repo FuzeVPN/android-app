@@ -304,6 +304,10 @@ const _nativeWireFields = <String>{
   // Error value of the OpenVPN renewal API: the bridge renews once more with a
   // new key, then reports its own code (openvpn_renewal_required).
   'openvpn_renewal_expired',
+  // AmneziaWG profile fields read by the native validator and quick tile.
+  'persistent_keepalive_seconds',
+  'protocol_version',
+  'schema_version',
   // Members of the stealth entries (API body and encrypted record) and of
   // the Xray configuration native code writes; never a failure cause.
   'address_ipv6',

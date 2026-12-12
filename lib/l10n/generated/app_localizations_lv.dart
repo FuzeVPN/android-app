@@ -312,6 +312,49 @@ class AppLocalizationsLv extends AppLocalizations {
       'Tīkliem un valstīm, kas bloķē VPN: savienojums izskatās kā parasta tīmekļa datplūsma. Lēnāks: paturiet to rezervē.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Tiešs UDP tunelis tikai saderīgos serveros.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Lai mainītu atrašanās vietu, atvienojiet VPN un noņemiet AmneziaWG profilu.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'Vai noņemt AmneziaWG profilu?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Lietotne noņems AmneziaWG profilu un izdzēsīs tā atslēgu no šīs ierīces. Pārējie profili tiks saglabāti.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Šis ir vienīgais ierīces profils. Noņemot to, tiks izdzēsta tā atslēga, ierīce tiks noņemta no jūsu konta un atbrīvosies vieta citai ierīcei.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'Vai atjaunot AmneziaWG identitāti?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Piekļuve AmneziaWG ir atsaukta. Lai atkal varētu izveidot savienojumu, FuzeVPN šajā ierīcē izveidos jaunu atslēgu pāri.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Notiek AmneziaWG profila aktivizēšana. Pēc brīža mēģiniet vēlreiz.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Šai ierīcei ir piesaistīts cits AmneziaWG profils. Pirms jauna profila izveides noņemiet veco.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Neizdevās izveidot AmneziaWG savienojumu. Izmēģiniet citu protokolu vai tīklu.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'AmneziaWG profils ir noņemts, un tā atslēga ir izdzēsta no šīs ierīces.';
+
+  @override
   String get connection_connect => 'Savienot';
 
   @override
@@ -510,6 +553,9 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get action_remove => 'Noņemt';
+
+  @override
+  String get action_removeAmneziaProfile => 'Noņemt AmneziaWG';
 
   @override
   String get settings_title => 'Iestatījumi';

@@ -17,8 +17,9 @@ import java.util.zip.ZipInputStream;
 /** Distribution policy. The approved digest is code, never read from mutable artifact metadata. */
 public final class WireGuardAarPolicy {
     public static final String APPROVED_SHA256 =
-            "6e58436d2f0012f95ce7b3de6b62b3d99df7d163930c98e45d9eb03aca9eaa6c";
+            "494eba785cc44b74e4195bbc087145eaf8a5d1bf67a1d0e1b9b0d4ef98631f60";
     private static final String BACKEND = "com/wireguard/android/backend/GoBackend";
+    private static final String AMNEZIA_START_SYMBOL = "Java_com_wireguard_android_backend_GoBackend_awgTurnOn";
     private static final String PROTECTED_START_SYMBOL = "Java_com_wireguard_android_backend_GoBackend_wgSetConfig";
     private static final String UAPI_SOCKET_DIRECTORY = "/data/data/com.fuzevpn/cache/wireguard";
     private static final String TUNNEL = "com/wireguard/android/backend/Tunnel";
@@ -86,6 +87,9 @@ public final class WireGuardAarPolicy {
                 "()L" + BACKEND + "$VpnService;", 0x0009, false);
         requireMethod(classes, BACKEND, "stopHost", "()V", 0x0009, false);
         requireMethod(classes, BACKEND, "wgSetConfig", "(ILjava/lang/String;)I", 0x010A, false);
+        requireMethod(classes, BACKEND, "awgTurnOn", "(Ljava/lang/String;ILjava/lang/String;)I", 0x010A, false);
+        requireMethod(classes, BACKEND, "setAmneziaState",
+                "(L" + TUNNEL + ";Lcom/wireguard/config/Config;Ljava/lang/String;)L" + TUNNEL + "$State;", 0x0001, false);
         // Stealth: the peer moves to Xray's local entry without restarting the tunnel.
         requireMethod(classes, BACKEND, "updatePeerEndpoint",
                 "(L" + TUNNEL + ";Ljava/lang/String;)V", 0x0001, false);
@@ -109,6 +113,9 @@ public final class WireGuardAarPolicy {
                 if (bytes.length < 4 || bytes[0] != 0x7F || bytes[1] != 'E' || bytes[2] != 'L' || bytes[3] != 'F'
                         || !binary.contains(PROTECTED_START_SYMBOL)) {
                     throw apiFailure("protected-start JNI missing: " + abi);
+                }
+                if (!binary.contains(AMNEZIA_START_SYMBOL)) {
+                    throw apiFailure("AmneziaWG JNI missing: " + abi);
                 }
                 if (!binary.contains(UAPI_SOCKET_DIRECTORY)) {
                     throw apiFailure("application UAPI socket directory missing: " + abi);

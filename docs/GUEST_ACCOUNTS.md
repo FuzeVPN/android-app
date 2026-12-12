@@ -3,7 +3,7 @@
 Audit de qualification du 14 octobre 2026 : [Q020](VALIDATION.md#q020), [Q022](VALIDATION.md#q022), [Q024](VALIDATION.md#q024), [Q025](VALIDATION.md#q025), [Q029](VALIDATION.md#q029).
 
 
-Version source **0.2.10+74016**. Les contrats ci-dessous sont ceux attendus
+Version source **1.3.0+80300** en développement. Les contrats ci-dessous sont ceux attendus
 par le client ; le backend et son état en production ne sont pas inclus ni
 vérifiés par cette publication.
 
@@ -285,9 +285,15 @@ Une restauration en attente apparue derrière une page poussée (connexion par
 email ouverte pendant une reprise invitée automatique, par exemple) ferme
 cette page pour montrer la restauration et son bouton « Réessayer ».
 
-Le claim ne réécrit pas la session native : il préserve le tunnel courant,
-la clé WireGuard, le CSR et le certificat OpenVPN, le `device_id` et les
-informations de reprise. Ces éléments restent attachés au même `user_id`.
+Le rattachement du compte conserve la session native et le même `user_id`.
+Le tunnel courant, les clés distinctes WireGuard et AmneziaWG, le CSR et le
+certificat OpenVPN, le `device_id` et les informations de reprise restent
+associés à cet utilisateur.
+
+L’invité peut créer son appareil directement avec AmneziaWG ou ajouter ce
+profil à l’appareil existant. L’ajout de WireGuard à un appareil AmneziaWG
+réutilise aussi la même place. Le [cycle de vie du profil](ARCHITECTURE.md#amneziawg-direct)
+précise les conditions de retrait et de changement d’emplacement.
 
 ## Qualification
 
@@ -301,7 +307,7 @@ La recette de bout en bout reste propre à l’environnement ciblé. Utiliser un
 compte Google testeur de licence et un moyen de paiement explicitement de test.
 Confirmer l’accès via l’API, la restauration du même propriétaire sur un nouvel
 appareil et le claim sans perte des identités/appareils/clés. Vérifier la
-continuité des tunnels WireGuard et OpenVPN pendant la conversion.
+continuité des tunnels WireGuard, AmneziaWG et OpenVPN pendant la conversion.
 
 La fenêtre de connexion des Réglages doit conserver l’invité à la fermeture,
 l’annulation Google et l’échec. Une connexion à un autre compte doit remplacer

@@ -1,14 +1,17 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
  * Copyright © 2017-2021 Jason A. Donenfeld <Jason@zx2c4.com>. All Rights Reserved.
+ * FuzeVPN adaptation of amneziawg-android/tunnel v3.1.20260814.
  */
 
 #include <jni.h>
 #include <pthread.h>
 #include <stdlib.h>
+#include <unistd.h>
 #include <string.h>
 
 struct go_string { const char *str; long n; };
+extern int awgTurnOn(struct go_string ifname, int tun_fd, struct go_string settings);
 extern int wgTurnOn(struct go_string ifname, int tun_fd, struct go_string settings);
 extern void wgTurnOff(int handle);
 extern int wgSetConfig(int handle, struct go_string settings);
@@ -39,6 +42,32 @@ JNIEXPORT jint JNICALL Java_com_wireguard_android_backend_GoBackend_wgTurnOn(JNI
 	});
 	(*env)->ReleaseStringUTFChars(env, ifname, ifname_str);
 	(*env)->ReleaseStringUTFChars(env, settings, settings_str);
+	return ret;
+}
+
+JNIEXPORT jint JNICALL Java_com_wireguard_android_backend_GoBackend_awgTurnOn(JNIEnv *env, jclass c, jstring ifname, jint tun_fd, jstring settings)
+{
+	const char *ifname_str = NULL, *settings_str = NULL;
+	int ret = -1;
+	if (ifname && settings)
+		ifname_str = (*env)->GetStringUTFChars(env, ifname, NULL);
+	if (ifname_str)
+		settings_str = (*env)->GetStringUTFChars(env, settings, NULL);
+	if (settings_str) {
+		ret = awgTurnOn((struct go_string){
+			.str = ifname_str,
+			.n = (*env)->GetStringUTFLength(env, ifname)
+		}, tun_fd, (struct go_string){
+			.str = settings_str,
+			.n = (*env)->GetStringUTFLength(env, settings)
+		});
+		(*env)->ReleaseStringUTFChars(env, settings, settings_str);
+	} else {
+		/* Java detached this descriptor but Go has not taken ownership. */
+		close(tun_fd);
+	}
+	if (ifname_str)
+		(*env)->ReleaseStringUTFChars(env, ifname, ifname_str);
 	return ret;
 }
 

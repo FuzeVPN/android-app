@@ -23,7 +23,7 @@ import javax.crypto.spec.GCMParameterSpec
  * key and authenticated with their storage slot as additional data, preventing
  * ciphertext swapping between accounts or keys.
  *
- * WireGuard/OpenVPN private material is only ever read by native code. The
+ * WireGuard, AmneziaWG and OpenVPN private keys are only read by native code. The
  * typed method-channel contract in [AndroidVpnBridge] exposes only dedicated
  * business operations; native slot names are never accepted from Dart.
  */
@@ -60,31 +60,31 @@ internal class SecureKeystoreStore(
         require(value.length <= MAX_VALUE_CHARS) { "storage_value_too_large" }
         val storageKey = storageKey(scope, key)
         val encoded = encrypt(storageKey, value)
-        if (storageKey == excludedAppsRecord) {
-            writeExclusions(encoded)
+        val amnezia = SecureStorageKeyPolicy.isAmneziaPrivateKey(key)
+        if (storageKey == excludedAppsRecord || amnezia) {
+            writeConfirmed(storageKey, encoded, createOnly = amnezia)
         } else {
             preferences.edit().putString(storageKey, encoded).commitEncryptedOrThrow()
         }
     }
 
-    private fun encodedValue(record: String): String? {
-        if (record != excludedAppsRecord) return preferences.getString(record, null)
-        return synchronized(encryptedCommitLock) {
-            if (exclusionRollbacks.containsKey(preferences)) exclusionRollbacks[preferences]
-            else preferences.getString(record, null)
-        }
+    private fun encodedValue(record: String): String? = synchronized(encryptedCommitLock) {
+        val pending = rollbacks[preferences]
+        if (pending != null && pending.containsKey(record)) pending[record]
+        else preferences.getString(record, null)
     }
 
     // SharedPreferences publishes changes in memory even if its disk commit fails.
-    // Restore only this slot, without decrypting the prior value or needing the key again.
-    private fun writeExclusions(encoded: String) {
+    // Never return the public key for an AmneziaWG identity that was not committed. A second
+    // creator must read the winner's pair on retry. Only explicit removal permits replacement.
+    private fun writeConfirmed(record: String, encoded: String, createOnly: Boolean) {
         synchronized(encryptedCommitLock) {
-            val previous = encodedValue(excludedAppsRecord)
+            val previous = encodedValue(record)
+            if (createOnly && previous != null) throw SecureStorageException("secure_storage_write_failed")
             try {
-                preferences.edit().putString(excludedAppsRecord, encoded).commitOrThrow()
-                exclusionRollbacks.remove(preferences)
+                preferences.edit().putString(record, encoded).commitEncryptedOrThrow(replacing = record)
             } catch (failure: Exception) {
-                exclusionRollbacks[preferences] = previous
+                rollbacks.getOrPut(preferences) { mutableMapOf() }[record] = previous
                 runCatching { preferences.edit().commitEncryptedOrThrow() }
                 if (failure is SecureStorageException) throw failure
                 throw SecureStorageException("secure_storage_write_failed", failure)
@@ -139,6 +139,12 @@ internal class SecureKeystoreStore(
     @Synchronized
     fun delete(scope: String, key: String) {
         preferences.edit().remove(storageKey(scope, key)).commitEncryptedOrThrow()
+    }
+
+    /** Also valid if enrolment has not returned a device id or the Keystore is unavailable. */
+    fun clearAmneziaIdentity(accountId: String) {
+        val slot = SecureStorageKeyPolicy.amneziaPrivateKey(accountId)
+        delete(slot.scope, slot.key)
     }
 
     /** Erase tokens even when the active-account pointer cannot be decrypted. */
@@ -306,14 +312,14 @@ internal class SecureKeystoreStore(
     }
 
     // Other store instances (Google, OpenVPN) can flush the same preferences file.
-    // If even the rollback failed, repair this one record in the next commit.
-    private fun SharedPreferences.Editor.commitEncryptedOrThrow() {
+    // If even a rollback failed, repair the affected records in the next commit.
+    private fun SharedPreferences.Editor.commitEncryptedOrThrow(replacing: String? = null) {
         synchronized(encryptedCommitLock) {
-            if (exclusionRollbacks.containsKey(preferences)) {
-                putString(excludedAppsRecord, exclusionRollbacks[preferences]) // null removes a first write
+            rollbacks[preferences]?.forEach { (record, previous) ->
+                if (record != replacing) putString(record, previous) // null removes a first write
             }
             commitOrThrow()
-            exclusionRollbacks.remove(preferences)
+            rollbacks.remove(preferences)
         }
     }
 
@@ -365,7 +371,7 @@ internal class SecureKeystoreStore(
         const val GLOBAL_SCOPE = "global"
         private val excludedAppsRecord = "$FORMAT_VERSION:$GLOBAL_SCOPE:${SecureAppPreference.EXCLUDED_APPS.storageKey}"
         private val encryptedCommitLock = Any()
-        private val exclusionRollbacks = WeakHashMap<SharedPreferences, String?>()
+        private val rollbacks = WeakHashMap<SharedPreferences, MutableMap<String, String?>>()
 
         /** A stable opaque scope, so account identifiers are not preference keys. */
         fun accountScope(accountId: String): String {

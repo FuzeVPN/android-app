@@ -313,6 +313,50 @@ class AppLocalizationsUz extends AppLocalizations {
       'VPN’ni bloklaydigan tarmoq va mamlakatlar uchun: ulanishingizni oddiy veb-trafikdek koʻrsatadi. Sekinroq: zaxira sifatida saqlang.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Bevosita UDP tunneli faqat mos serverlarda mavjud.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Joylashuvni oʻzgartirish uchun VPN’ni uzing, soʻng AmneziaWG profilini olib tashlang.';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'AmneziaWG profilini olib tashlaysizmi?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Ilova AmneziaWG profilini olib tashlaydi va uning kalitini shu qurilmadan oʻchiradi. Boshqa profillar saqlanadi.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Bu qurilmada faqat shu profil bor. Uni olib tashlasangiz, kaliti oʻchiriladi, qurilma hisobingizdan olib tashlanadi va boshqa qurilma uchun joy boʻshaydi.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'AmneziaWG identifikatorini yangilaysizmi?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWG’dan foydalanish ruxsati bekor qilindi. Qayta ulanishingiz uchun FuzeVPN shu qurilmada yangi kalitlar juftligini yaratadi.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'AmneziaWG profili faollashtirilmoqda. Birozdan keyin qayta urinib koʻring.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Bu qurilmaga boshqa AmneziaWG profili bogʻlangan. Yangi profil yaratishdan oldin eskisini olib tashlang.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG orqali ulanib boʻlmadi. Boshqa protokol yoki tarmoqni sinab koʻring.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'AmneziaWG profili olib tashlandi va uning kaliti shu qurilmadan oʻchirildi.';
+
+  @override
   String get connection_connect => 'Ulanish';
 
   @override
@@ -509,6 +553,9 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get action_remove => 'Olib tashlash';
+
+  @override
+  String get action_removeAmneziaProfile => 'AmneziaWG’ni olib tashlash';
 
   @override
   String get settings_title => 'Sozlamalar';

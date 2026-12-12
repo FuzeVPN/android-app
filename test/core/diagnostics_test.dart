@@ -165,6 +165,61 @@ void main() {
   );
 
   test(
+    'v1 reports keep AmneziaWG profiles private and use existing categories',
+    () async {
+      final transport = _Transport();
+      final service = _service(transport, _Clock());
+      final protocol = VpnProtocol.amneziaWg.apiValue;
+      const profile = {
+        'device_id': 'private-device',
+        'location_id': 'private-location',
+        'endpoint': '192.0.2.1:51820',
+        'addresses': ['192.0.2.2/32'],
+        'dns': ['192.0.2.3'],
+        'server_public_key': 'private-server-key',
+        'parameters': {'HeaderProtectionKey': 'private-header-key', 'S1': 16},
+      };
+      service.setMetadata({'app_version': '1.3.0', ...profile});
+      service.setAutomaticConsent(true);
+      service.recordError(
+        'amneziawg_configuration_invalid',
+        protocol: protocol,
+        operation: 'connect',
+        domain: 'client',
+      );
+      await service.retryPending();
+      final full = service.prepareFull(
+        state: 'error',
+        protocol: protocol,
+        snapshot: {
+          ...profile,
+          'ip_families': ['ipv4'],
+        },
+        checks: [
+          {'id': 'tunnel_connection', 'result': 'failed', ...profile},
+        ],
+      );
+      expect(full.toJson()['snapshot'], {
+        'ip_families': ['ipv4'],
+      });
+      for (final body in [full.json, transport.requests.single.body!]) {
+        final report = jsonDecode(body) as Map<String, dynamic>;
+        expect(report['protocol'], 'unknown');
+        expect((report['error'] as Map)['code'], 'invalid_configuration');
+        for (final value in [
+          ...profile.keys,
+          'HeaderProtectionKey',
+          'private-',
+          '192.0.2.',
+          protocol,
+        ]) {
+          expect(body, isNot(contains(value)));
+        }
+      }
+    },
+  );
+
+  test(
     'full collection works offline but cannot send or transfer after login',
     () async {
       final transport = _Transport();

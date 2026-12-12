@@ -34,6 +34,16 @@ $runtimePatchManifestSha256 = 'd91f7f4fe3410eff447e4845a8af2431db8114eae13a0c90c
 $goDownload = "https://dl.google.com/go/$goArchive"
 $ndkVersion = '28.2.13676358'
 $apiLevel = 21
+$amneziaWg = [ordered]@{
+    module = 'github.com/amnezia-vpn/amneziawg-go/v3'
+    version = 'v3.1.20260814'
+    commit = '1b86b2ae0e493e7ea93f8c1a0f0cb6735b1551f1'
+    license = 'MIT'
+    androidCommit = '5c16489e2cd9ed3a0a7a27c7445bba5238132f86'
+    androidLicense = 'Apache-2.0'
+    protocolVersion = '3.1'
+}
+$expectedAmneziaModule = "$($amneziaWg.module) $($amneziaWg.version)"
 $expectedWireGuardModule = 'golang.zx2c4.com/wireguard v0.0.0-20261024220952-b3bc704ef0ee'
 $xrayModule = 'github.com/xtls/xray-core'
 $xrayVersion = 'v1.260327.1-0.20261109052709-676eaf66f8f0'
@@ -265,6 +275,9 @@ function New-VendoredBuildTree {
 
     # Every vendored file must be the verified module cache's bytes.
     $modulesText = Get-Content -LiteralPath (Join-Path $work 'vendor\modules.txt') -Raw
+    if ($modulesText -notmatch ('(?m)^# ' + [regex]::Escape($expectedAmneziaModule) + '\r?$')) {
+        throw "vendor/modules.txt does not pin $expectedAmneziaModule"
+    }
     if ($modulesText -notmatch ('(?m)^# ' + [regex]::Escape("$xrayModule $xrayVersion") + '\r?$')) {
         throw "vendor/modules.txt does not pin $xrayModule $xrayVersion"
     }
@@ -368,12 +381,15 @@ $abiSpec = @{
 }
 
 Require-Directory $source 'WireGuard libwg-go source'
-$nativeInputs = @('api-android.go', 'jni.c', 'xray-android.go', 'stealth/config.go', 'stealth/stealth.go', 'go.mod', 'go.sum',
+$nativeInputs = @('api-android.go', 'jni.c', 'amnezia-android.go', 'xray-android.go', 'stealth/config.go', 'stealth/stealth.go', 'go.mod', 'go.sum',
     'goruntime-boottime-over-monotonic.diff', 'goruntime-go1.27.4-boottime.diff', 'goruntime-go1.27.4-boottime.json',
     'xray-udp-queue.json', 'xray-udp-queue.patch')
 foreach ($required in @($readelf, $nm)) { Require-File $required 'Build tool' }
 foreach ($inputName in $nativeInputs) { Require-File (Join-Path $source $inputName) 'Build input' }
 $goModText = Get-Content -LiteralPath (Join-Path $source 'go.mod') -Raw
+if ($goModText -notmatch ('(?m)^\s*' + [regex]::Escape($expectedAmneziaModule) + '\s*$')) {
+    throw "go.mod does not require the reviewed AmneziaWG module: $expectedAmneziaModule"
+}
 if ($goModText -notmatch [regex]::Escape($expectedWireGuardModule)) {
     throw "go.mod does not retain the reviewed WireGuard module: $expectedWireGuardModule"
 }
@@ -428,6 +444,7 @@ $metadata = [ordered]@{
     ndk = [ordered]@{ version = $ndkVersion; revision = $ndkInfo.revision; sourcePropertiesSha256 = $ndkInfo.sourcePropertiesSha256 }
     api = $apiLevel
     module = $expectedWireGuardModule
+    amneziaWg = $amneziaWg
     xrayCore = $vendored.XrayCore
     sourceHashes = $sourceHashes
     abi = @()
@@ -476,6 +493,7 @@ foreach ($name in $Abi) {
         }
     }
     foreach ($symbol in @('wgTurnOn', 'wgTurnOff', 'wgGetSocketV4', 'wgGetSocketV6', 'wgSetConfig', 'xrayDownlinkPackets',
+        'awgTurnOn', 'Java_com_wireguard_android_backend_GoBackend_awgTurnOn',
         'Java_com_wireguard_android_backend_GoBackend_wgSetConfig',
         'Java_com_fuzevpn_android_stealth_XrayNative_xrayVersion', 'Java_com_fuzevpn_android_stealth_XrayNative_xrayStart',
         'Java_com_fuzevpn_android_stealth_XrayNative_xrayLocalPort', 'Java_com_fuzevpn_android_stealth_XrayNative_xraySwitch',

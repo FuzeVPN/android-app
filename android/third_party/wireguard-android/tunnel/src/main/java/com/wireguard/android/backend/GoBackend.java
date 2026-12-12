@@ -65,6 +65,7 @@ public final class GoBackend implements Backend {
     });
     private final Context context;
     @Nullable private Config currentConfig;
+    private boolean currentAmnezia;
     @Nullable private Tunnel currentTunnel;
     private int currentTunnelHandle = -1;
 
@@ -150,6 +151,11 @@ public final class GoBackend implements Backend {
     private static native void wgTurnOff(int handle);
 
     private static native int wgTurnOn(String ifName, int tunFd, String settings);
+
+    // User-space entry point adapted from amneziawg-android's GoBackend
+    // (5c16489e2cd9ed3a0a7a27c7445bba5238132f86). Both engines share one
+    // Android host and JNI library, and the same protected two-phase start.
+    private static native int awgTurnOn(String ifName, int tunFd, String settings);
 
     /** Applies peer state after the Android VPN service has protected the already-bound sockets. */
     private static native int wgSetConfig(int handle, String settings);
@@ -298,6 +304,10 @@ public final class GoBackend implements Backend {
         if (state == originalState && tunnel == currentTunnel && config == currentConfig)
             return originalState;
         if (state == State.UP) {
+            // An AmneziaWG session must be stopped explicitly. Its Config alone
+            // cannot be used to roll it back with the ordinary WireGuard engine.
+            if (currentAmnezia)
+                throw new BackendException(Reason.UNABLE_TO_START_VPN);
             final Config originalConfig = currentConfig;
             final Tunnel originalTunnel = currentTunnel;
             if (currentTunnel != null)
@@ -356,7 +366,7 @@ public final class GoBackend implements Backend {
     private void updateRunningPeer(final Tunnel tunnel, final String endpoint,
                                    @Nullable final Integer persistentKeepalive) throws Exception {
         final Config config = currentConfig;
-        if (tunnel != currentTunnel || currentTunnelHandle == -1 || config == null)
+        if (currentAmnezia || tunnel != currentTunnel || currentTunnelHandle == -1 || config == null)
             throw new IllegalStateException("Tunnel " + tunnel.getName() + " is not running");
         if (config.getPeers().size() != 1)
             throw new IllegalStateException("Updating an endpoint requires exactly one peer");
@@ -372,8 +382,25 @@ public final class GoBackend implements Backend {
             throw new BackendException(Reason.GO_ACTIVATION_ERROR_CODE, ret);
     }
 
+    /** Start a direct AmneziaWG connection. No active tunnel may be displaced. */
+    public synchronized State setAmneziaState(final Tunnel tunnel, final Config config, final String settings)
+            throws Exception {
+        if (currentTunnel != null || currentTunnelHandle != -1)
+            throw new BackendException(Reason.UNABLE_TO_START_VPN);
+        if (settings == null || settings.isEmpty() || !settings.endsWith("\n") ||
+                config == null || config.getPeers().size() != 1)
+            throw new BackendException(Reason.TUNNEL_MISSING_CONFIG);
+        setStateInternal(tunnel, config, State.UP, settings);
+        return getState(tunnel);
+    }
+
     private void setStateInternal(final Tunnel tunnel, @Nullable final Config config, final State state)
             throws Exception {
+        setStateInternal(tunnel, config, state, null);
+    }
+
+    private void setStateInternal(final Tunnel tunnel, @Nullable final Config config, final State state,
+                                  @Nullable final String amneziaSettings) throws Exception {
         Log.i(TAG, "Bringing tunnel " + tunnel.getName() + ' ' + state);
 
         if (state == State.UP) {
@@ -468,10 +495,14 @@ public final class GoBackend implements Backend {
                 if (tun == null)
                     throw new BackendException(Reason.TUN_CREATION_ERROR);
                 Log.d(TAG, "Go backend " + wgVersion());
-                currentTunnelHandle = wgTurnOn(tunnel.getName(), tun.detachFd(), interfaceConfig);
+                if (amneziaSettings == null)
+                    currentTunnelHandle = wgTurnOn(tunnel.getName(), tun.detachFd(), interfaceConfig);
+                else
+                    currentTunnelHandle = awgTurnOn(tunnel.getName(), tun.detachFd(), interfaceConfig + amneziaSettings);
             }
             if (currentTunnelHandle < 0)
                 throw new BackendException(Reason.GO_ACTIVATION_ERROR_CODE, currentTunnelHandle);
+            currentAmnezia = amneziaSettings != null;
             final TwoPhaseResult activation = activatePeersAfterProtection(currentTunnelHandle, peerConfig,
                     new TwoPhaseOperations() {
                         @Override public int socketV4(final int handle) { return wgGetSocketV4(handle); }
@@ -484,6 +515,7 @@ public final class GoBackend implements Backend {
                     });
             if (!activation.activated) {
                 if (activation.handleReleased) {
+                    currentAmnezia = false;
                     currentTunnelHandle = -1;
                 } else {
                     // A throwing native stop leaves the detached TUN's state
@@ -507,6 +539,7 @@ public final class GoBackend implements Backend {
             wgTurnOff(currentTunnelHandle);
             currentTunnel = null;
             currentTunnelHandle = -1;
+            currentAmnezia = false;
             currentConfig = null;
         }
 
@@ -593,6 +626,7 @@ public final class GoBackend implements Backend {
         wgTurnOff(currentTunnelHandle);
         currentTunnel = null;
         currentTunnelHandle = -1;
+        currentAmnezia = false;
         currentConfig = null;
         tunnel.onStateChange(State.DOWN);
     }

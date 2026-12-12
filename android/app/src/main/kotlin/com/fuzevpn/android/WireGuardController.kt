@@ -1,6 +1,9 @@
 package com.fuzevpn.android
 
 import android.content.Context
+import android.net.ConnectivityManager
+import android.net.NetworkCapabilities
+import com.fuzevpn.android.openvpn.OpenVpnRenewalContract
 import com.wireguard.android.backend.Backend
 import com.wireguard.android.backend.GoBackend
 import com.wireguard.android.backend.Tunnel
@@ -16,17 +19,21 @@ import java.lang.reflect.InvocationTargetException
 import java.lang.reflect.Method
 import java.net.DatagramSocket
 import java.net.InetSocketAddress
+import java.net.Proxy
+import java.net.URL
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
 import java.time.Instant
 import java.util.concurrent.CancellationException
 import java.util.concurrent.Executors
 import java.util.concurrent.ExecutionException
+import java.util.concurrent.FutureTask
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadLocalRandom
 import java.util.concurrent.TimeUnit
 import java.util.concurrent.TimeoutException
 import java.util.concurrent.atomic.AtomicInteger
+import javax.net.ssl.HttpsURLConnection
 
 /**
  * Remote configuration passed by Flutter only for the duration of a connect. [endpoint] stays the
@@ -45,20 +52,27 @@ internal data class WireGuardRequest(
     val allowedIps: List<String>,
     val network: TunnelNetworkSpec = TunnelNetworkSpec.ipv4(address, allowedIps),
     val transport: WireGuardTransport = WireGuardTransport.DIRECT,
+    val amnezia: AmneziaParameters? = null,
 ) {
     init {
         require(TunnelNetworkSpec.numericAddress(address.substringBefore('/')).address.size == 4)
         require(network.addresses.first() == TunnelNetworkSpec.ipv4(address, listOf("0.0.0.0/0")).addresses.first())
         require(allowedIps == network.allowedIps)
         require(dns.isNotEmpty() && dns.size <= 8 && dns.all { TunnelNetworkSpec.numericAddress(it).address.size == 4 })
-        require(endpoint.endsWith(":51820") && TunnelNetworkSpec.numericAddress(endpoint.removeSuffix(":51820")).address.size == 4)
+        if (amnezia == null) {
+            require(endpoint.endsWith(":51820") && TunnelNetworkSpec.numericAddress(endpoint.removeSuffix(":51820")).address.size == 4)
+        } else {
+            amnezia.validate(this)
+        }
     }
+
+    override fun toString() = "WireGuardRequest(amnezia=${amnezia != null}, redacted=true)"
 }
 
 /**
  * Thin adapter over WireGuard's official Android tunnel library. It owns no
- * credentials itself: the only private key is encrypted in [SecureKeystoreStore]
- * and is passed directly into the WireGuard parser on the worker thread.
+ * credentials itself. The two protocols have distinct encrypted identities in
+ * [SecureKeystoreStore], loaded only on demand for the requested account.
  */
 internal class WireGuardController(
     context: Context,
@@ -70,6 +84,7 @@ internal class WireGuardController(
     peerEndpointsFactory: ((Backend) -> PeerEndpoints)? = null,
     private val listenPorts: ListenPorts = ListenPorts(),
     private val now: () -> Instant = Instant::now,
+    private val amneziaProbe: ((TunnelNetworkSpec, Long) -> Boolean)? = null,
 ) {
     /** Upper bound of each call on the engine worker; tests may shorten them. */
     internal data class Timeouts(
@@ -149,22 +164,28 @@ internal class WireGuardController(
     @Volatile
     private var runningCall: WorkerCall? = null
 
+    private fun identitySlot(accountId: String, amnezia: Boolean): SecureStorageSlot =
+        if (amnezia) SecureStorageKeyPolicy.amneziaPrivateKey(accountId)
+        else SecureStorageSlot(SecureKeystoreStore.accountScope(accountId), PRIVATE_KEY_SLOT)
+
     /** Bounded, and refused at once behind an abandoned start or stop. */
-    fun getOrCreatePublicKey(accountId: String): String = runBackend(timeouts.identityMillis, expiredCode = "wireguard_operation_pending") {
-        val scope = SecureKeystoreStore.accountScope(accountId)
-        val saved = secureStore.read(scope, PRIVATE_KEY_SLOT)
-        val pair = if (saved == null) {
-            KeyPair().also { secureStore.write(scope, PRIVATE_KEY_SLOT, it.privateKey.toBase64()) }
-        } else {
-            try {
-                KeyPair(Key.fromBase64(saved))
-            } catch (error: Exception) {
-                secureStore.delete(scope, PRIVATE_KEY_SLOT)
-                throw VpnNativeException("wireguard_identity_invalid", error)
+    fun getOrCreatePublicKey(accountId: String, amnezia: Boolean = false): String =
+        runBackend(timeouts.identityMillis, expiredCode = "wireguard_operation_pending") {
+            val slot = identitySlot(accountId, amnezia)
+            // An enrolled AWG key may be retired only by an explicit profile removal.
+            val saved = secureStore.read(slot.scope, slot.key, removeCorrupt = !amnezia)
+            val pair = if (saved == null) {
+                KeyPair().also { secureStore.write(slot.scope, slot.key, it.privateKey.toBase64()) }
+            } else {
+                try {
+                    KeyPair(Key.fromBase64(saved))
+                } catch (error: Exception) {
+                    if (!amnezia) secureStore.delete(slot.scope, slot.key)
+                    throw VpnNativeException("wireguard_identity_invalid", error)
+                }
             }
+            pair.publicKey.toBase64()
         }
-        pair.publicKey.toBase64()
-    }
 
     /**
      * Fingerprint an already enrolled WireGuard identity without creating,
@@ -172,14 +193,14 @@ internal class WireGuardController(
      * reject a snapshot when its account key changed after it was armed.
      * A storage read on the caller thread: it never waits for the engine.
      */
-    fun existingIdentityFingerprint(accountId: String): String = run {
-        val scope = try {
-            SecureKeystoreStore.accountScope(accountId)
+    fun existingIdentityFingerprint(accountId: String, amnezia: Boolean = false): String = run {
+        val slot = try {
+            identitySlot(accountId, amnezia)
         } catch (error: Exception) {
             throw VpnNativeException("invalid_account_id", error)
         }
         val saved = try {
-            secureStore.read(scope, PRIVATE_KEY_SLOT, removeCorrupt = false)
+            secureStore.read(slot.scope, slot.key, removeCorrupt = false)
         } catch (error: Exception) {
             throw VpnNativeException("wireguard_identity_store_failed", error)
         } ?: throw VpnNativeException("wireguard_identity_unavailable")
@@ -192,8 +213,8 @@ internal class WireGuardController(
     }
 
     /** Evidence from the key actually loaded into this proven tunnel; never waits for the engine. */
-    fun currentConnectionIdentityFingerprint(accountId: String): String = run {
-        val identity = provenConnection?.identity
+    fun currentConnectionIdentityFingerprint(accountId: String, amnezia: Boolean = false): String = run {
+        val identity = provenConnection?.takeIf { it.amnezia == amnezia }?.identity
         if (isOperationUncertain() || !isConnected() || identity?.first != accountId) {
             throw VpnNativeException("wireguard_identity_unavailable")
         }
@@ -218,6 +239,9 @@ internal class WireGuardController(
         timing: NativeConnectionTiming.TraceContext? = null,
         stealth: StealthPlan? = null,
     ): Boolean {
+        if (request.amnezia != null && (stealth != null || request.transport != WireGuardTransport.DIRECT)) {
+            throw VpnNativeException("wireguard_configuration_invalid")
+        }
         val plan = stealth?.takeIf { request.transport != WireGuardTransport.DIRECT && it.candidates.isNotEmpty() }
         if (request.transport == WireGuardTransport.STEALTH && plan == null) {
             throw VpnNativeException(STEALTH_ENTRIES_UNAVAILABLE)
@@ -247,7 +271,10 @@ internal class WireGuardController(
         stealthAttempted = false
         outboundGeneration = 0L
         val privateKey = NativeConnectionTiming.span(timing, "wireguard_identity_config") {
-            privateKeyFor(request.accountId, requireExistingIdentity)
+            // AWG enrolment has already supplied the corresponding public key to the API.
+            // A missing identity must never be replaced silently when starting or resuming.
+            val amnezia = request.amnezia != null
+            privateKeyFor(request.accountId, requireExistingIdentity || amnezia, amnezia)
         }
         // Xray accepts on its local entry the datagrams of 127.0.0.1:<ListenPort> only: fixed as
         // soon as a stealth try is possible, the direct one of Automatique included. Without a free
@@ -280,7 +307,9 @@ internal class WireGuardController(
         } else directConfiguration
         try {
             NativeConnectionTiming.span(timing, "wireguard_native_start") {
-                activateBackend(tunnel, configuration, isCurrent)
+                val amnezia = request.amnezia
+                if (amnezia == null) activateBackend(tunnel, configuration, isCurrent)
+                else activateAmnezia(tunnel, configuration, amnezia, isCurrent)
             }
             activeTunnel = tunnel
         } catch (error: Exception) {
@@ -309,7 +338,9 @@ internal class WireGuardController(
         }
         val activation = try {
             NativeConnectionTiming.span(timing, "wireguard_handshake_wait") {
-                if (attempt == null || listenPort == null) {
+                if (request.amnezia != null) {
+                    waitForAmnezia(tunnel, peerKey, request.network, isCurrent)
+                } else if (attempt == null || listenPort == null) {
                     // Direct. Automatique without a free port waits as such, within the bound its call has
                     // for the attempt: with a single candidate, shorter than a direct connection's.
                     val left = attempt?.let {
@@ -329,7 +360,8 @@ internal class WireGuardController(
             safeStop(tunnel)
             false
         } else {
-            provenConnection = ProvenConnection(peerKey, activation, request.accountId to identityFingerprint)
+            provenConnection = ProvenConnection(peerKey, activation, request.accountId to identityFingerprint,
+                amnezia = request.amnezia != null)
             operationUncertain = false
             true
         }
@@ -661,10 +693,22 @@ internal class WireGuardController(
         }
     }
 
-    fun clearAccountIdentity(accountId: String) {
+    private fun requireIdleIdentity() {
         if (activeTunnel != null || isOperationUncertain()) {
             throw VpnNativeException("wireguard_identity_in_use")
         }
+    }
+
+    /** Read-only preflight for a server refusal, under the bridge's tunnel mutex. */
+    fun requireIdleWireGuardIdentity(accountId: String, publicKey: String) {
+        requireIdleIdentity()
+        if (existingIdentityFingerprint(accountId) != fingerprint(publicKey)) {
+            throw VpnNativeException("session_operation_cancelled")
+        }
+    }
+
+    fun clearAccountIdentity(accountId: String) {
+        requireIdleIdentity()
         val scope = SecureKeystoreStore.accountScope(accountId)
         secureStore.delete(scope, PRIVATE_KEY_SLOT)
     }
@@ -676,10 +720,10 @@ internal class WireGuardController(
         worker?.interrupt()
     }
 
-    private fun privateKeyFor(accountId: String, requireExistingIdentity: Boolean): String {
-        val scope = SecureKeystoreStore.accountScope(accountId)
+    private fun privateKeyFor(accountId: String, requireExistingIdentity: Boolean, amnezia: Boolean): String {
+        val slot = identitySlot(accountId, amnezia)
         val saved = try {
-            secureStore.read(scope, PRIVATE_KEY_SLOT, removeCorrupt = !requireExistingIdentity)
+            secureStore.read(slot.scope, slot.key, removeCorrupt = !requireExistingIdentity)
         } catch (error: Exception) {
             if (requireExistingIdentity) {
                 throw VpnNativeException("wireguard_identity_store_failed", error)
@@ -699,7 +743,7 @@ internal class WireGuardController(
         if (requireExistingIdentity) throw VpnNativeException("wireguard_identity_unavailable")
         val pair = KeyPair()
         val privateKey = pair.privateKey.toBase64()
-        secureStore.write(scope, PRIVATE_KEY_SLOT, privateKey)
+        secureStore.write(slot.scope, slot.key, privateKey)
         return privateKey
     }
 
@@ -718,7 +762,7 @@ internal class WireGuardController(
         excludedApplications: List<String>,
         listenPort: Int? = null,
         endpoint: String = request.endpoint,
-        keepalive: Int = DIRECT_KEEPALIVE_SECONDS,
+        keepalive: Int = request.amnezia?.persistentKeepalive ?: DIRECT_KEEPALIVE_SECONDS,
     ): Config {
         fun clean(value: String, field: String): String {
             if (value.isBlank() || value.length > MAX_CONFIGURATION_FIELD || value.any { it == '\n' || it == '\r' || it == '\u0000' }) {
@@ -744,6 +788,7 @@ internal class WireGuardController(
             append("PrivateKey = ").append(clean(privateKey, "private_key")).appendLine()
             append("Address = ").append(request.network.addresses.joinToString(", ")).appendLine()
             append("DNS = ").append(request.dns.joinToString(", ") { clean(it, "dns") }).appendLine()
+            request.amnezia?.let { append("MTU = ").append(it.mtu).appendLine() }
             listenPort?.let { append("ListenPort = ").append(it).appendLine() }
             // GoBackend passes each one to VpnService.Builder.addDisallowedApplication.
             if (excludedApplications.isNotEmpty()) {
@@ -769,6 +814,115 @@ internal class WireGuardController(
         // initialization must never start its prepared tunnel.
         if (!isCurrent()) throw VpnNativeException("session_operation_cancelled")
         initializedBackend.setState(tunnel, Tunnel.State.UP, configuration)
+    }
+
+    /**
+     * The Maven debug backend has no AmneziaWG entry point. Never send this
+     * request through its ordinary WireGuard UP method on lookup or start failure.
+     * API parameters belong to the engine only, outside the wg-quick configuration.
+     */
+    private fun activateAmnezia(
+        tunnel: ManagedTunnel,
+        configuration: Config,
+        parameters: AmneziaParameters,
+        isCurrent: () -> Boolean,
+    ) {
+        val initializedBackend = backend
+        val state = try {
+            val start = initializedBackend.javaClass.getMethod(
+                "setAmneziaState", Tunnel::class.java, Config::class.java, String::class.java,
+            )
+            if (!isCurrent()) throw VpnNativeException("session_operation_cancelled")
+            start.invoke(initializedBackend, tunnel, configuration, parameters.toUapi())
+        } catch (_: ReflectiveOperationException) {
+            // A backend exception may contain a private configuration. Never propagate it.
+            throw VpnNativeException("wireguard_start_failed")
+        }
+        if (state != Tunnel.State.UP) throw VpnNativeException("wireguard_start_failed")
+    }
+
+    /**
+     * A fresh handshake identifies the peer. The subsequent HTTPS round trip must
+     * increase both of that peer's counters, within the same handshake budget.
+     */
+    private fun waitForAmnezia(
+        tunnel: ManagedTunnel,
+        peerKey: Key,
+        network: TunnelNetworkSpec,
+        isCurrent: () -> Boolean,
+    ): TunnelStatistics? {
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeouts.handshakeMillis)
+        fun remaining() = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
+        val before = waitForHandshake(tunnel, peerKey, isCurrent, timeouts.handshakeMillis) ?: return null
+        if (!isCurrent() || remaining() <= 0L) return null
+
+        // DNS and socket I/O may ignore interrupts. Never block the engine worker past
+        // cancellation or the deadline, and never publish a late response as proof.
+        val probe = FutureTask { (amneziaProbe ?: ::checkAmneziaNetwork)(network, deadline) }
+        Thread(probe, "fuzevpn-amnezia-check").apply { isDaemon = true }.start()
+        try {
+            while (true) {
+                val left = remaining()
+                if (left <= 0L || !isCurrent()) return null
+                try {
+                    if (!probe.get(minOf(left, HANDSHAKE_POLL_MS), TimeUnit.MILLISECONDS)) return null
+                    break
+                } catch (_: TimeoutException) {
+                    continue
+                } catch (_: InterruptedException) {
+                    Thread.currentThread().interrupt()
+                    return null
+                } catch (_: ExecutionException) {
+                    return null
+                }
+            }
+        } finally {
+            probe.cancel(true)
+        }
+        return poll(isCurrent, remaining()) {
+            latestHandshake(tunnel, peerKey)?.takeIf {
+                it.receivedBytes > before.receivedBytes && it.sentBytes > before.sentBytes &&
+                    backend.getState(tunnel) == Tunnel.State.UP && isCurrent() && remaining() > 0L
+            }
+        }
+    }
+
+    /** Bind DNS and HTTPS to the current VPN carrying this profile's addresses. */
+    private fun checkAmneziaNetwork(spec: TunnelNetworkSpec, deadline: Long): Boolean {
+        val connectivity = appContext.getSystemService(ConnectivityManager::class.java) ?: return false
+        val expected = spec.addresses.map { TunnelNetworkSpec.numericAddress(it.substringBefore('/')) }
+        fun currentVpn() = connectivity.activeNetwork?.takeIf { active ->
+            connectivity.getNetworkCapabilities(active)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true &&
+                connectivity.getLinkProperties(active)?.linkAddresses?.map { it.address }?.containsAll(expected) == true
+        }
+        // Android may publish the network and its link properties after native UP.
+        while (!Thread.currentThread().isInterrupted && System.nanoTime() < deadline) {
+            val vpn = currentVpn()
+            if (vpn == null) {
+                Thread.sleep(HANDSHAKE_POLL_MS)
+                continue
+            }
+            val origin = OpenVpnRenewalContract.baseUrl(BuildConfig.DEBUG, BuildConfig.DEBUG_API_BASE_URL)
+            val url = URL(URL(origin), "/healthz")
+            val connection = vpn.openConnection(url, Proxy.NO_PROXY) as? HttpsURLConnection ?: return false
+            try {
+                val left = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
+                if (left <= 0L || Thread.currentThread().isInterrupted) return false
+                val timeout = minOf(left, 5_000L).toInt()
+                connection.requestMethod = "GET"
+                connection.allowUserInteraction = false
+                connection.instanceFollowRedirects = false
+                connection.useCaches = false
+                connection.connectTimeout = timeout
+                connection.readTimeout = timeout
+                connection.setRequestProperty("Cache-Control", "no-store")
+                connection.setRequestProperty("Connection", "close")
+                return connection.responseCode == HttpsURLConnection.HTTP_OK && vpn == currentVpn()
+            } finally {
+                connection.disconnect()
+            }
+        }
+        return false
     }
 
     /** The statistics that show the peer's first handshake, or null when none was seen. */
@@ -837,7 +991,7 @@ internal class WireGuardController(
 
     /** A stop begins: the tunnel proves no identity from here on, even if DOWN is never confirmed. */
     private fun withdrawIdentityProof() {
-        provenConnection = provenConnection?.let { ProvenConnection(it.peerKey, it.activationStatistics, null) }
+        provenConnection = provenConnection?.let { ProvenConnection(it.peerKey, it.activationStatistics, null, it.amnezia) }
     }
 
     /** Positive DOWN confirmation; atomic with [markStopUnconfirmed]. */
@@ -928,6 +1082,7 @@ internal class WireGuardController(
         val activationStatistics: TunnelStatistics,
         /** Account and key fingerprint; withdrawn as soon as a stop begins. */
         val identity: Pair<String, String>?,
+        val amnezia: Boolean,
     )
 
     private class ManagedTunnel(

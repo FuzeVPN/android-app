@@ -302,6 +302,48 @@ class AppLocalizationsKo extends AppLocalizations {
       'VPN을 차단하는 네트워크와 국가용: 연결을 일반 웹 트래픽처럼 보이게 합니다. 더 느리므로 대체 수단으로 두세요.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      '호환되는 서버에서만 UDP 터널로 직접 연결할 수 있습니다.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      '위치를 변경하려면 VPN 연결이 해제된 상태에서 AmneziaWG 프로필을 삭제하세요.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'AmneziaWG 프로필을 삭제할까요?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      '앱이 이 기기에서 AmneziaWG 프로필과 해당 키를 삭제합니다. 다른 프로필은 유지됩니다.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      '이 기기에는 이 프로필만 있습니다. 프로필을 삭제하면 해당 키가 지워지고 계정에서 이 기기가 삭제됩니다. 기기를 한 대 더 등록할 수 있게 됩니다.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'AmneziaWG 신원을 갱신할까요?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWG 접근 권한이 취소되었습니다. 다시 연결할 수 있도록 FuzeVPN이 이 기기에 새 키 쌍을 생성합니다.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'AmneziaWG 프로필을 활성화하는 중입니다. 잠시 후 다시 시도하세요.';
+
+  @override
+  String get connection_amneziaConflict =>
+      '이 기기에 다른 AmneziaWG 프로필이 연결되어 있습니다. 새 프로필을 만들려면 먼저 기존 프로필을 삭제하세요.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG에 연결하지 못했습니다. 다른 프로토콜이나 네트워크를 사용해 보세요.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      '이 기기에서 AmneziaWG 프로필과 해당 키가 삭제되었습니다.';
+
+  @override
   String get connection_connect => '연결';
 
   @override
@@ -488,6 +530,9 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get action_remove => '삭제';
+
+  @override
+  String get action_removeAmneziaProfile => 'AmneziaWG 삭제';
 
   @override
   String get settings_title => '설정';

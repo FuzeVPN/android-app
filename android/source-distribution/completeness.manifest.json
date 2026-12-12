@@ -75,6 +75,35 @@
       "contents_inventory_sha256": "620574f1f0916209880eaccbf3514cc215ce06890079f1bed50e46ca6995fa18"
     },
     {
+      "name": "github.com/amnezia-vpn/amneziawg-go/v3",
+      "version": "v3.1.20260814",
+      "path": "android/source-distribution/archives/github.com_amnezia-vpn_amneziawg-go_v3@v3.1.20260814.zip",
+      "sha256": "a28fb9e0d1a560afd0cf396cc15370825799d66a1cf4079d644bcdf66a06bcfa",
+      "origin": "https://proxy.golang.org/github.com/amnezia-vpn/amneziawg-go/v3/@v/v3.1.20260814.zip",
+      "go_sum": "h1:l2AhBD+sFycU8Im81n/bZORMxW7fWtlZJEuJ4Hh0+z0=",
+      "go_mod_sum": "h1:YoPc6qcOZqD7TXZ1xpedD8Sx3aSKsxN05ZqEFmXDNHk=",
+      "repository": "https://github.com/amnezia-vpn/amneziawg-go",
+      "commit": "1b86b2ae0e493e7ea93f8c1a0f0cb6735b1551f1",
+      "license": "MIT",
+      "go_mod_file": "android/source-distribution/module-metadata/github.com_amnezia-vpn_amneziawg-go_v3@v3.1.20260814.mod",
+      "version_info_file": "android/source-distribution/module-metadata/github.com_amnezia-vpn_amneziawg-go_v3@v3.1.20260814.info",
+      "android_runtime_dependency": true,
+      "file_count": 121,
+      "archive_roots": [
+        "github.com"
+      ],
+      "licenses": [
+        {
+          "path": "github.com/amnezia-vpn/amneziawg-go/v3@v3.1.20260814/LICENSE",
+          "sha256": "9ec168d1f4af53f293be8bd2e882588f0e35af0334292d4ca4e5ede84408420e"
+        }
+      ],
+      "go_mod_sha256": "9fd0084da2acc4f96225daee85c0f866a0ec1079d5bdc4cf98c50e8a8fa0baf6",
+      "version_info_sha256": "3effabd19b6e30657a483ced01137068f11dae44d90c5e3442f5dd7c2810acaa",
+      "contents_inventory": "android/source-distribution/inventories/github.com_amnezia-vpn_amneziawg-go_v3@v3.1.20260814.zip.contents.sha256",
+      "contents_inventory_sha256": "976021043fac172714f089bcd67fdb64e44cc56edf5ad959244b89e07874fb3d"
+    },
+    {
       "name": "github.com/apernet/quic-go",
       "version": "v0.61.1-0.20260806010916-184d081eef3e",
       "path": "android/source-distribution/archives/github.com_apernet_quic-go@v0.61.1-0.20260806010916-184d081eef3e.zip",

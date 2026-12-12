@@ -159,8 +159,11 @@ String _errorDetailKey(VpnRuntimeState state) => switch (state.messageCode) {
   _ => 'status.unprotectedDetail',
 };
 
-String _protocolLabel(VpnProtocol protocol) =>
-    protocol == VpnProtocol.wireGuard ? 'WireGuard' : 'OpenVPN';
+String _protocolLabel(VpnProtocol protocol) => switch (protocol) {
+  VpnProtocol.wireGuard => 'WireGuard',
+  VpnProtocol.openVpn => 'OpenVPN',
+  VpnProtocol.amneziaWg => 'AmneziaWG',
+};
 
 /// The protocol in effect: the running tunnel's while one is active, the
 /// selected one otherwise.
@@ -169,7 +172,7 @@ VpnProtocol _effectiveProtocol(VpnAppController controller) =>
     ? controller.tunnelState.protocol ?? controller.selectedProtocol
     : controller.selectedProtocol;
 
-/// WireGuard, OpenVPN and Stealth stay as they are; Automatic is translated.
+/// Only Automatic is translated.
 String _protocolPreferenceLabel(
   BuildContext context,
   ProtocolPreference preference,
@@ -177,6 +180,7 @@ String _protocolPreferenceLabel(
   ProtocolPreference.automatic => context.copy('connection.protocolAutomatic'),
   ProtocolPreference.wireGuard => _protocolLabel(VpnProtocol.wireGuard),
   ProtocolPreference.openVpn => _protocolLabel(VpnProtocol.openVpn),
+  ProtocolPreference.amneziaWg => _protocolLabel(VpnProtocol.amneziaWg),
   ProtocolPreference.stealth => 'Stealth',
 };
 
@@ -188,10 +192,13 @@ String _effectiveProtocolLabel(
   VpnAppController controller,
 ) {
   if (!controller.isTunnelActive) {
-    return _protocolPreferenceLabel(
+    final label = _protocolPreferenceLabel(
       context,
       controller.effectiveProtocolPreference,
     );
+    return _amneziaSelectionUnavailable(controller)
+        ? context.copy('connection.unavailable', arguments: {'protocol': label})
+        : label;
   }
   final VpnProtocol protocol = _effectiveProtocol(controller);
   return protocol == VpnProtocol.wireGuard &&

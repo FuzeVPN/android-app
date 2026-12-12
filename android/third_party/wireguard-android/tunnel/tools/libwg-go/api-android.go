@@ -1,6 +1,7 @@
 /* SPDX-License-Identifier: Apache-2.0
  *
  * Copyright © 2017-2022 Jason A. Donenfeld <Jason@zx2c4.com>. All Rights Reserved.
+ * FuzeVPN adaptation of amneziawg-android/tunnel v3.1.20260814.
  */
 
 package main
@@ -17,6 +18,7 @@ import (
 	"sync"
 	"unsafe"
 
+	awgtun "github.com/amnezia-vpn/amneziawg-go/v3/tun"
 	"golang.org/x/sys/unix"
 	"golang.zx2c4.com/wireguard/conn"
 	"golang.zx2c4.com/wireguard/device"
@@ -69,11 +71,56 @@ func wireGuardLogger(report func(string)) *device.Logger {
 }
 
 type TunnelHandle struct {
-	device *device.Device
-	uapi   net.Listener
+	device interface {
+		Close()
+		IpcSet(string) error
+		IpcGet() (string, error)
+	}
+	sockets conn.PeekLookAtSocketFd
+	uapi    net.Listener
 }
 
-var tunnelHandles = make(map[int32]TunnelHandle)
+var (
+	tunnelMu      sync.RWMutex
+	tunnelHandles = make(map[int32]TunnelHandle)
+	nextHandle    int32
+)
+
+func (h TunnelHandle) close() {
+	if h.uapi != nil {
+		h.uapi.Close()
+	}
+	h.device.Close()
+}
+
+func registerTunnel(handle TunnelHandle) int32 {
+	tunnelMu.Lock()
+	if nextHandle == math.MaxInt32 {
+		tunnelMu.Unlock()
+		handle.close()
+		return -1
+	}
+	// Never recycle a stale handle between engines or sessions.
+	id := nextHandle
+	nextHandle++
+	tunnelHandles[id] = handle
+	tunnelMu.Unlock()
+	return id
+}
+
+//export awgTurnOn
+func awgTurnOn(interfaceName string, tunFd int32, settings string) int32 {
+	t, _, err := awgtun.CreateUnmonitoredTUNFromFD(int(tunFd))
+	if err != nil {
+		unix.Close(int(tunFd))
+		return -1
+	}
+	dev := startAmnezia(t, settings)
+	if dev == nil {
+		return -1
+	}
+	return registerTunnel(TunnelHandle{device: dev, sockets: dev.sockets})
+}
 
 //export wgTurnOn
 func wgTurnOn(interfaceName string, tunFd int32, settings string) int32 {
@@ -92,7 +139,7 @@ func wgTurnOn(interfaceName string, tunFd int32, settings string) int32 {
 
 	err = device.IpcSet(settings)
 	if err != nil {
-		unix.Close(int(tunFd))
+		device.Close()
 		logger.Errorf("IpcSet: %v", err)
 		return -1
 	}
@@ -121,45 +168,32 @@ func wgTurnOn(interfaceName string, tunFd int32, settings string) int32 {
 		}
 	}
 
+	sockets, _ := device.Bind().(conn.PeekLookAtSocketFd)
+	handle := TunnelHandle{device: device, sockets: sockets, uapi: uapi}
 	err = device.Up()
 	if err != nil {
 		logger.Errorf("Unable to bring up device: %v", err)
-		uapiFile.Close()
-		device.Close()
+		handle.close()
 		return -1
 	}
-
-	var i int32
-	for i = 0; i < math.MaxInt32; i++ {
-		if _, exists := tunnelHandles[i]; !exists {
-			break
-		}
-	}
-	if i == math.MaxInt32 {
-		logger.Errorf("Unable to find empty handle")
-		uapiFile.Close()
-		device.Close()
-		return -1
-	}
-	tunnelHandles[i] = TunnelHandle{device: device, uapi: uapi}
-	return i
+	return registerTunnel(handle)
 }
 
 //export wgTurnOff
 func wgTurnOff(tunnelHandle int32) {
+	tunnelMu.Lock()
 	handle, ok := tunnelHandles[tunnelHandle]
-	if !ok {
-		return
-	}
 	delete(tunnelHandles, tunnelHandle)
-	if handle.uapi != nil {
-		handle.uapi.Close()
+	tunnelMu.Unlock()
+	if ok {
+		handle.close()
 	}
-	handle.device.Close()
 }
 
 //export wgSetConfig
 func wgSetConfig(tunnelHandle int32, settings string) int32 {
+	tunnelMu.RLock()
+	defer tunnelMu.RUnlock()
 	handle, ok := tunnelHandles[tunnelHandle]
 	if !ok {
 		return -1
@@ -188,11 +222,13 @@ func isPeerOnlyConfig(settings string) bool {
 
 //export wgGetSocketV4
 func wgGetSocketV4(tunnelHandle int32) int32 {
+	tunnelMu.RLock()
+	defer tunnelMu.RUnlock()
 	handle, ok := tunnelHandles[tunnelHandle]
 	if !ok {
 		return -1
 	}
-	bind, _ := handle.device.Bind().(conn.PeekLookAtSocketFd)
+	bind := handle.sockets
 	if bind == nil {
 		return -1
 	}
@@ -205,11 +241,13 @@ func wgGetSocketV4(tunnelHandle int32) int32 {
 
 //export wgGetSocketV6
 func wgGetSocketV6(tunnelHandle int32) int32 {
+	tunnelMu.RLock()
+	defer tunnelMu.RUnlock()
 	handle, ok := tunnelHandles[tunnelHandle]
 	if !ok {
 		return -1
 	}
-	bind, _ := handle.device.Bind().(conn.PeekLookAtSocketFd)
+	bind := handle.sockets
 	if bind == nil {
 		return -1
 	}
@@ -222,6 +260,8 @@ func wgGetSocketV6(tunnelHandle int32) int32 {
 
 //export wgGetConfig
 func wgGetConfig(tunnelHandle int32) *C.char {
+	tunnelMu.RLock()
+	defer tunnelMu.RUnlock()
 	handle, ok := tunnelHandles[tunnelHandle]
 	if !ok {
 		return nil

@@ -312,6 +312,50 @@ class AppLocalizationsTe extends AppLocalizations {
       'VPNలను బ్లాక్ చేసే నెట్‌వర్క్‌లు, దేశాల కోసం: మీ కనెక్షన్‌ను సాధారణ వెబ్ ట్రాఫిక్‌లా కనిపించేలా చేస్తుంది. నెమ్మది: ప్రత్యామ్నాయంగా ఉంచుకోండి.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'నేరుగా కనెక్ట్ చేసే UDP టన్నెల్ అనుకూలమైన సర్వర్‌లలో మాత్రమే అందుబాటులో ఉంటుంది.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'స్థానాన్ని మార్చడానికి VPN డిస్‌కనెక్ట్ అయి ఉన్నప్పుడు AmneziaWG ప్రొఫైల్‌ను తీసివేయండి.';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'AmneziaWG ప్రొఫైల్‌ను తీసివేయాలా?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'యాప్ AmneziaWG ప్రొఫైల్‌ను తీసివేసి, దాని కీని ఈ పరికరం నుంచి తొలగిస్తుంది. ఇతర ప్రొఫైల్‌లు అలాగే ఉంటాయి.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'ఈ పరికరంలో ఉన్న ఏకైక ప్రొఫైల్ ఇదే. దీన్ని తీసివేస్తే దీని కీ తొలగిపోతుంది. మీ ఖాతా నుంచి ఈ పరికరం తీసివేయబడుతుంది. దీంతో మరో పరికరాన్ని జోడించడానికి చోటు లభిస్తుంది.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'AmneziaWG గుర్తింపును పునరుద్ధరించాలా?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWG ఉపయోగించడానికి ఇచ్చిన అనుమతి రద్దయింది. మళ్లీ కనెక్ట్ చేయడానికి FuzeVPN ఈ పరికరంలో కొత్త కీ జతను సృష్టిస్తుంది.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'మీ AmneziaWG ప్రొఫైల్‌ను యాక్టివేట్ చేస్తున్నాం. కొద్దిసేపటి తర్వాత మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'ఈ పరికరానికి మరో AmneziaWG ప్రొఫైల్ లింక్ అయి ఉంది. కొత్త ప్రొఫైల్‌ను సృష్టించే ముందు పాతదాన్ని తీసివేయండి.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG ద్వారా కనెక్ట్ కాలేకపోయాం. వేరే ప్రోటోకాల్ లేదా నెట్‌వర్క్‌తో ప్రయత్నించండి.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'AmneziaWG ప్రొఫైల్ తీసివేయబడింది. దాని కీ ఈ పరికరం నుంచి తొలగించబడింది.';
+
+  @override
   String get connection_connect => 'కనెక్ట్ చేయండి';
 
   @override
@@ -507,6 +551,9 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get action_remove => 'తీసివేయండి';
+
+  @override
+  String get action_removeAmneziaProfile => 'AmneziaWGని తీసివేయండి';
 
   @override
   String get settings_title => 'సెట్టింగ్‌లు';

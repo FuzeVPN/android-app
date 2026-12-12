@@ -145,7 +145,7 @@ class SystemVpnProcessRestartWiringTest {
         val handOver = restore.indexOf("if (systemStartJob !== job) throw CancellationException", prepare)
         assertTrue(restore, handOver in prepare until reserve)
         assertTrue(restore, restore.indexOf("if (systemStartJob !== job) throw CancellationException") <
-            restore.indexOf("emitState(VpnStatus.CONNECTING, protocol, \"system_vpn_restoring\", restore = true)"))
+            restore.indexOf("emitState(VpnStatus.CONNECTING, protocol, \"system_vpn_restoring\", restore = true,"))
         assertTrue(restore, restore.indexOf("processRestartUnreserved = false", handOver) in handOver until reserve)
         val eligible = restore.indexOf("checkProcessRestartEligible(")
         assertTrue(restore, eligible >= 0 && eligible < reserve)
@@ -196,7 +196,7 @@ class SystemVpnProcessRestartWiringTest {
         // Its notification says the wait, and that the traffic is not protected unless Android blocks it
         // (VM campaign of 28/11, E1).
         val shown = restore.substring(offline, waitingHost)
-        assertTrue(shown, shown.contains("requiresAction = trafficUnprotected(), isWaitingForNetwork = true)"))
+        assertTrue(shown, shown.contains("requiresAction = trafficUnprotected(), isWaitingForNetwork = true, amnezia = saved.profile.amnezia)"))
         // Unused, that host stops at the end, whatever ended the wait first (a plain disconnect shows
         // IDLE and keeps the host); a newer system start keeps it, and a dead process's host is released.
         val end = restore.substring(restore.indexOf("} finally {"))
@@ -401,8 +401,11 @@ class SystemVpnProcessRestartWiringTest {
     // outside disconnectLocked and stopOld, which the bridge-host suite alone pins.
     @Test fun aSystemStartsStateWithoutATunnelDecidesTheFlagsAndTheUserStop() {
         val restore = block(bridge, "private fun startSystemRestore(selfStarted: Boolean)")
-        assertEquals(restore, 2, restore.split("\"system_vpn_restoring\", restore = true)").size - 1)
-        assertTrue(restore, restore.contains("emitState(VpnStatus.ERROR, activeProtocol ?: profile?.protocol, code, restore = activeProtocol == null)"))
+        val calls = restore.lines().joinToString(" ") { it.trim() }
+        assertEquals(restore, 2, calls.split("\"system_vpn_restoring\", restore = true,").size - 1)
+        assertTrue(restore, calls.contains("emitState(VpnStatus.CONNECTING, protocol, \"system_vpn_restoring\", restore = true, amnezia = saved.profile.amnezia)"))
+        assertTrue(restore, calls.contains("emitState(VpnStatus.CONNECTING, shown.protocol, \"system_vpn_restoring\", restore = true, amnezia = shown.amnezia)"))
+        assertTrue(restore, calls.contains("emitState(VpnStatus.ERROR, activeProtocol ?: profile?.protocol, code, restore = activeProtocol == null, amnezia = amnezia)"))
         val publish = block(bridge, "private fun publishState(")
         val assigned = publish.indexOf("currentState = state")
         assertTrue(publish, assigned >= 0 && publish.indexOf("restoreView = nextRestoreView(status, restore)", assigned) > assigned)
@@ -499,23 +502,24 @@ class SystemVpnProcessRestartWiringTest {
     @Test fun theWaitForANetworkAndAHostKeptWithoutATunnelReachWhatAndroidShows() {
         val words = block(kotlin("VpnForegroundService.kt"), "internal fun notificationFor(")
         assertTrue(words, words.contains(
-            "val words = VpnNotificationText.of(protocol, status, reconnecting, actionRequired, waitingForNetwork, stealth, stealthStalled, openApp)"))
+            "val words = VpnNotificationText.of(protocol, status, reconnecting, actionRequired, waitingForNetwork, stealth, stealthStalled, openApp, amnezia)"))
         assertTrue(words, words.contains(".setContentTitle(words.title(localized))") &&
             words.contains(".setContentText(words.text(localized))"))
         assertFalse(words, words.contains("R.string.vpn_notification_"))
         val notifier = kotlin("WireGuardForegroundNotifier.kt")
         val start = block(notifier, "fun startProtocol(")
-        assertTrue(start, start.contains("content.set(Content(newStatus, selected, isReconnecting, requiresAction, isWaitingForNetwork, openApp = openApp))"))
-        assertTrue(notifier, notifier.contains("shown.actionRequired, shown.waitingForNetwork, shown.stealth, shown.stealthStalled, shown.openApp)"))
+        assertTrue(start, start.contains("content.set(Content(newStatus, selected, isReconnecting, requiresAction, isWaitingForNetwork,") &&
+            start.contains("openApp = openApp, amnezia = amnezia))"))
+        assertTrue(notifier, notifier.contains("shown.actionRequired, shown.waitingForNetwork, shown.stealth, shown.stealthStalled, shown.openApp, shown.amnezia)"))
         // « Stealth » reaches the patched AAR's notification and the companion service alike. A stalled
         // stealth recovery is said by each update and reaches the patched AAR's notification only: the
         // companion service never carries a stealth tunnel (WireGuardRuntimePolicy).
         val update = block(notifier, "fun update(")
         assertTrue(update, update.contains("stealthStalled = isStealthStalled,") &&
             update.contains("stealth = isStealth ?: it.stealth)") &&
-            update.contains("isReconnecting, isWaitingForNetwork, shown.stealth)"))
+            update.contains("isReconnecting, isWaitingForNetwork, shown.stealth, shown.amnezia)"))
         val restore = block(bridge, "private fun startSystemRestore(selfStarted: Boolean)")
-        assertTrue(restore, restore.contains("requiresAction = unprotected, isWaitingForNetwork = waiting)"))
+        assertTrue(restore, restore.contains("requiresAction = unprotected, isWaitingForNetwork = waiting, amnezia = shown.amnezia)"))
         assertTrue(restore, restore.contains("onWaiting = { if (!waiting) { waiting = true; showRestoreStep(waiting = true) } },"))
         assertTrue(restore, restore.contains("if (waiting) showRestoreStep(waiting = false)"))
         val destroyed = block(host, "\"onHostDestroyed\" -> {")

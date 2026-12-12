@@ -312,6 +312,48 @@ class AppLocalizationsPt extends AppLocalizations {
       'Para redes e países que bloqueiam VPNs: faz sua conexão parecer tráfego web comum. Mais lento: mantenha como alternativa.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Túnel UDP direto apenas em servidores compatíveis.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Para mudar de localização, remova o perfil AmneziaWG com a VPN desconectada.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'Remover o perfil AmneziaWG?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'O aplicativo removerá o perfil AmneziaWG e apagará a chave dele deste dispositivo. Os outros perfis serão mantidos.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Este é o único perfil do dispositivo. Se você removê-lo, a chave será apagada, o dispositivo será removido da sua conta e uma vaga ficará disponível.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'Renovar a identidade AmneziaWG?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'O acesso ao AmneziaWG foi revogado. Para que você se conecte novamente, o FuzeVPN criará um novo par de chaves neste dispositivo.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Seu perfil AmneziaWG está sendo ativado. Tente novamente em alguns instantes.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Outro perfil AmneziaWG está vinculado a este dispositivo. Remova o perfil antigo antes de criar um novo.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Não foi possível conectar com o AmneziaWG. Tente outro protocolo ou outra rede.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'O perfil AmneziaWG foi removido e a chave dele foi apagada deste dispositivo.';
+
+  @override
   String get connection_connect => 'Conectar';
 
   @override
@@ -508,6 +550,9 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get action_remove => 'Remover';
+
+  @override
+  String get action_removeAmneziaProfile => 'Remover AmneziaWG';
 
   @override
   String get settings_title => 'Configurações';

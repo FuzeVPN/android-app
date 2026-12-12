@@ -313,6 +313,50 @@ class AppLocalizationsMy extends AppLocalizations {
       'VPN ကို ပိတ်ဆို့သော ကွန်ရက်များနှင့် နိုင်ငံများအတွက်- သင့်ချိတ်ဆက်မှုကို သာမန်ဝဘ်အသွားအလာကဲ့သို့ ထင်ရစေသည်။ ပိုနှေးသည်- အရန်အဖြစ် ထားပါ။';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'တိုက်ရိုက် UDP တန်နယ်ကို ပံ့ပိုးပေးသည့် ဆာဗာများတွင်သာ အသုံးပြုနိုင်သည်။';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'တည်နေရာ ပြောင်းရန် VPN ချိတ်ဆက်မထားချိန်တွင် AmneziaWG ပရိုဖိုင်ကို ဖယ်ရှားပါ။';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'AmneziaWG ပရိုဖိုင်ကို ဖယ်ရှားမလား။';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'အက်ပ်က AmneziaWG ပရိုဖိုင်ကို ဖယ်ရှားပြီး ၎င်း၏သော့ကို ဤစက်ပစ္စည်းမှ ဖျက်ပါမည်။ အခြားပရိုဖိုင်များကို ဆက်လက်သိမ်းထားပါမည်။';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'ဤစက်ပစ္စည်းတွင် ဤပရိုဖိုင်တစ်ခုသာ ရှိပါသည်။ ၎င်းကို ဖယ်ရှားပါက ၎င်း၏သော့ကို ဖျက်ပြီး ဤစက်ပစ္စည်းကို သင့်အကောင့်မှ ဖယ်ရှားပါမည်။ ထို့နောက် စက်ပစ္စည်းတစ်ခု ထပ်ထည့်နိုင်ပါမည်။';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'AmneziaWG အထောက်အထားကို အသစ်ပြုလုပ်မလား။';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWG အသုံးပြုခွင့်ကို ရုပ်သိမ်းထားပါသည်။ ပြန်လည်ချိတ်ဆက်နိုင်ရန် FuzeVPN က ဤစက်ပစ္စည်းပေါ်တွင် သော့တွဲအသစ်တစ်စုံ ဖန်တီးပါမည်။';
+
+  @override
+  String get connection_amneziaActivating =>
+      'သင့် AmneziaWG ပရိုဖိုင်ကို အသက်သွင်းနေပါသည်။ ခဏစောင့်ပြီး ထပ်စမ်းကြည့်ပါ။';
+
+  @override
+  String get connection_amneziaConflict =>
+      'ဤစက်ပစ္စည်းနှင့် အခြား AmneziaWG ပရိုဖိုင်တစ်ခု ချိတ်ဆက်ထားပါသည်။ ပရိုဖိုင်အသစ် မဖန်တီးမီ ပရိုဖိုင်အဟောင်းကို အရင်ဖယ်ရှားပါ။';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG ကို ချိတ်ဆက်၍ မရပါ။ အခြားပရိုတိုကော သို့မဟုတ် ကွန်ရက်တစ်ခုကို စမ်းသုံးကြည့်ပါ။';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'AmneziaWG ပရိုဖိုင်ကို ဖယ်ရှားပြီး ၎င်း၏သော့ကို ဤစက်ပစ္စည်းမှ ဖျက်ပြီးပါပြီ။';
+
+  @override
   String get connection_connect => 'ချိတ်ဆက်ရန်';
 
   @override
@@ -510,6 +554,9 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get action_remove => 'ဖယ်ရှားရန်';
+
+  @override
+  String get action_removeAmneziaProfile => 'AmneziaWG ကို ဖယ်ရှားရန်';
 
   @override
   String get settings_title => 'ဆက်တင်များ';

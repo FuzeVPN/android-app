@@ -312,6 +312,48 @@ class AppLocalizationsKa extends AppLocalizations {
       'ქსელებისა და ქვეყნებისთვის, რომლებიც VPN-ს ბლოკავენ: თქვენს კავშირს ჩვეულებრივ ვებტრაფიკს ამსგავსებს. უფრო ნელია: შეინახეთ სათადარიგოდ.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'პირდაპირი UDP გვირაბი მხოლოდ თავსებად სერვერებზე.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'მდებარეობის შესაცვლელად გათიშეთ VPN და შემდეგ წაშალეთ AmneziaWG-ის პროფილი.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'წაიშალოს AmneziaWG-ის პროფილი?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'აპი ამ მოწყობილობიდან წაშლის AmneziaWG-ის პროფილს და მის გასაღებს. სხვა პროფილები შენარჩუნდება.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'ეს ამ მოწყობილობაზე ერთადერთი პროფილია. თუ მას წაშლით, წაიშლება მისი გასაღები, მოწყობილობა თქვენი ანგარიშიდან ამოიშლება და სხვა მოწყობილობისთვის ადგილი გათავისუფლდება.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'განახლდეს AmneziaWG-ის იდენტობა?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWG-ზე წვდომა გაუქმდა. ხელახლა დასაკავშირებლად FuzeVPN ამ მოწყობილობაზე გასაღებების ახალ წყვილს შექმნის.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'მიმდინარეობს AmneziaWG-ის პროფილის გააქტიურება. ცოტა ხანში ხელახლა სცადეთ.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'ამ მოწყობილობას AmneziaWG-ის სხვა პროფილი უკავშირდება. ახალი პროფილის შექმნამდე წაშალეთ ძველი.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG-ით დაკავშირება ვერ მოხერხდა. სცადეთ სხვა პროტოკოლი ან ქსელი.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'ამ მოწყობილობიდან წაიშალა AmneziaWG-ის პროფილი და მისი გასაღები.';
+
+  @override
   String get connection_connect => 'დაკავშირება';
 
   @override
@@ -506,6 +548,9 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get action_remove => 'წაშლა';
+
+  @override
+  String get action_removeAmneziaProfile => 'AmneziaWG-ის წაშლა';
 
   @override
   String get settings_title => 'პარამეტრები';

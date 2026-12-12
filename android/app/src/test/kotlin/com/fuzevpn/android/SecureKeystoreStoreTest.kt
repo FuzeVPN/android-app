@@ -70,6 +70,92 @@ class SecureKeystoreStoreTest {
         }
     }
 
+    @Test fun amneziaKeyIsEncryptedAndCannotReplaceWireGuardOrAnotherAccount() {
+        val fixture = Fixture()
+        val slot = SecureStorageKeyPolicy.amneziaPrivateKey(account)
+        val other = SecureStorageKeyPolicy.amneziaPrivateKey("other-account")
+        val wg = SecureStorageSlot(scope, "fuzevpn.wireguard.private")
+        val identity = java.util.Base64.getEncoder().encodeToString(ByteArray(32) { it.toByte() })
+        fixture.store.write(slot.scope, slot.key, identity)
+        val ciphertext = fixture.encrypted.getString("v1:$scope:${slot.key}", null)!!
+        assertFalse(ciphertext.contains(identity))
+        for (target in listOf(other, wg)) {
+            fixture.encrypted.putRaw("v1:${target.scope}:${target.key}", ciphertext)
+            assertCode("secure_storage_corrupt") { fixture.store.read(target.scope, target.key) }
+        }
+        assertCode("secure_storage_write_failed") { fixture.store.write(scope, slot.key, "other-creator") }
+        assertEquals(identity, fixture.reopen().read(scope, slot.key))
+    }
+
+    @Test fun amneziaRemovalOnlyClearsItsOwnKeyWithoutRequiringADeviceOrKeystore() {
+        val fixture = Fixture()
+        val slot = SecureStorageKeyPolicy.amneziaPrivateKey(account)
+        val kept = listOf(
+            SecureStorageKeyPolicy.amneziaPrivateKey("other-account"),
+            SecureStorageSlot(scope, "fuzevpn.wireguard.private"),
+            SecureStorageSlot(scope, "fuzevpn.openvpn.device.profile"),
+            SecureStorageKeyPolicy.accountSession(account),
+            SecureStorageKeyPolicy.stealthEntries(account),
+            SecureStorageKeyPolicy.preference(SecureAppPreference.VPN_DISCLOSURE_VERSION),
+        )
+        fixture.store.writeAutomaticDiagnosticsConsent(account)
+        (kept + slot).forEach { fixture.store.write(it.scope, it.key, "fixture") }
+        fixture.keys.unavailable = true
+        repeat(2) { fixture.store.clearAmneziaIdentity(account) }
+        fixture.keys.unavailable = false
+        val reopened = fixture.reopen()
+        assertNull(reopened.read(scope, slot.key))
+        kept.forEach { assertEquals("fixture", reopened.read(it.scope, it.key)) }
+        assertTrue(reopened.readAutomaticDiagnosticsConsent(account))
+        reopened.write(scope, slot.key, "renewed")
+        assertEquals("renewed", reopened.read(scope, slot.key))
+    }
+
+    @Test fun anUnreadableAmneziaIdentityCannotBeReplacedBeforeExplicitRemoval() {
+        val fixture = Fixture()
+        val slot = SecureStorageKeyPolicy.amneziaPrivateKey(account)
+        fixture.encrypted.putRaw("v1:$scope:${slot.key}", "malformed")
+        val original = fixture.encrypted.commits
+        assertCode("secure_storage_corrupt") { fixture.store.read(scope, slot.key, removeCorrupt = false) }
+        assertCode("secure_storage_write_failed") { fixture.store.write(scope, slot.key, "replacement") }
+        assertEquals(original, fixture.encrypted.commits)
+        fixture.store.clearAmneziaIdentity(account)
+        assertNull(fixture.reopen().read(scope, slot.key))
+    }
+
+    @Test fun rejectedAmneziaCreationDoesNotBecomeAnIdentityAfterAnUnrelatedWrite() {
+        val fixture = Fixture()
+        val slot = SecureStorageKeyPolicy.amneziaPrivateKey(account)
+        val second = SecureKeystoreStore(fixture.encrypted, fixture.privacy, fixture.keys::get)
+        fixture.encrypted.failNextCommit = true
+        fixture.encrypted.throwBeforeCommit = fixture.encrypted.commits + 2
+        assertCode("secure_storage_write_failed") { fixture.store.write(scope, slot.key, "failed") }
+        assertNull(second.read(scope, slot.key))
+        second.write(scope, "fuzevpn.wireguard.private", "wireguard")
+        assertNull(fixture.reopen().read(scope, slot.key))
+        fixture.store.write(scope, slot.key, "new")
+        assertEquals("new", fixture.reopen().read(scope, slot.key))
+        assertEquals("wireguard", fixture.reopen().read(scope, "fuzevpn.wireguard.private"))
+    }
+
+    @Test fun expiryAndLogoutRemoveAmneziaParametersButPreserveTheRegisteredIdentity() {
+        val slot = SecureStorageKeyPolicy.amneziaPrivateKey(account)
+        val profiles = listOf(SecureStorageKeyPolicy.quickTileProfile(), SecureStorageKeyPolicy.systemVpnResume())
+        for (voluntary in listOf(false, true)) {
+            val fixture = Fixture()
+            fixture.store.write(slot.scope, slot.key, "registered-key")
+            fixture.store.updateSlotsAtomically(profiles.associateWith { "profile-with-secret-parameters" })
+            fixture.keys.unavailable = true
+            fixture.store.clearSessionMaterial(disableGuestAutoResume = voluntary)
+            fixture.keys.unavailable = false
+            val reopened = fixture.reopen()
+            assertEquals("registered-key", reopened.read(slot.scope, slot.key))
+            profiles.forEach { assertNull(reopened.read(it.scope, it.key)) }
+            reopened.clearAmneziaIdentity(account)
+            assertNull(fixture.reopen().read(slot.scope, slot.key))
+        }
+    }
+
     @Test fun sessionPurgeDisablesGuestResumeInOneCommitWithoutUsingAnyKey() {
         val fixture = Fixture()
         val tokens = listOf(SecureStorageKeyPolicy.pendingSession(), SecureStorageKeyPolicy.activeUser(),

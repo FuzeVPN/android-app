@@ -310,6 +310,50 @@ class AppLocalizationsIg extends AppLocalizations {
       'Maka netwọk na mba ndị na-egbochi VPN: ọ na-eme ka njikọ gị yie okporo ụzọ weebụ nkịtị. Ọ dị nwayọ: debe ya ka ọ bụrụ ndabere.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Tunnel UDP na-ejikọ ozugbo naanị na sava ndị na-akwado ya.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Iji gbanwee ebe, wepụ profaịlụ AmneziaWG mgbe VPN gị na-ejikọtaghị.';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'Ị chọrọ iwepụ profaịlụ AmneziaWG?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Ngwa a ga-ewepụ profaịlụ AmneziaWG ma hichapụ igodo ya na ngwaọrụ a. Profaịlụ ndị ọzọ ga-adịgide.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Nke a bụ naanị profaịlụ dị na ngwaọrụ a. Ọ bụrụ na i wepụ ya, a ga-ehichapụ igodo ya ma wepụ ngwaọrụ a na akaụntụ gị. Nke a ga-eme ka e nwee ohere maka ngwaọrụ ọzọ.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'Ị chọrọ imegharị njirimara AmneziaWG?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'A kagbuola ikike gị iji AmneziaWG. Ka i nwee ike jikọọ ọzọ, FuzeVPN ga-emepụta igodo ọhụrụ abụọ na-arụkọ ọrụ ọnụ na ngwaọrụ a.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'A na-eme ka profaịlụ AmneziaWG gị malite ịrụ ọrụ. Nwaa ọzọ n’oge na-adịghị anya.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'E jikọtara profaịlụ AmneziaWG ọzọ na ngwaọrụ a. Wepụ nke ochie tupu i mepụta nke ọhụrụ.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Enweghị ike ijikọ site na AmneziaWG. Nwaa usoro ọzọ ma ọ bụ netwọk ọzọ.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'E wepụrụ profaịlụ AmneziaWG ma hichapụ igodo ya na ngwaọrụ a.';
+
+  @override
   String get connection_connect => 'Jikọọ';
 
   @override
@@ -501,6 +545,9 @@ class AppLocalizationsIg extends AppLocalizations {
 
   @override
   String get action_remove => 'Wepụ';
+
+  @override
+  String get action_removeAmneziaProfile => 'Wepụ AmneziaWG';
 
   @override
   String get settings_title => 'Ntọala';

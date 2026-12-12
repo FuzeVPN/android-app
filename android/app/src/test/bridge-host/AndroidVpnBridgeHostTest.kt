@@ -496,6 +496,355 @@ class AndroidVpnBridgeHostTest {
         assertEquals("wireguard_handshake_timeout", bridge.quickTileState().messageCode)
     }
 
+    private fun registeredWireGuardKey() =
+        call("getOrCreateWireGuardPublicKey", mapOf("account_id" to ACCOUNT)).await().value as String
+
+    private fun renewWireGuardKey(key: String, account: String = ACCOUNT, device: String = DEVICE) =
+        call("renewRevokedWireGuardKey", mapOf("account_id" to account, "device_id" to device, "public_key" to key))
+
+    @Test fun aRevokedWireGuardAttachmentRotatesOnlyItsKeyAndDiscardsItsRecoveryProfiles() {
+        signIn()
+        registerAmnezia()
+        val amnezia = amneziaKey()
+        val oldKey = registeredWireGuardKey()
+        storeTileProfile()
+        armResume()
+        val result = renewWireGuardKey(oldKey).await()
+        assertNull(result.error)
+        assertNotEquals(oldKey, result.value)
+        assertEquals(registeredWireGuardKey(), result.value)
+        assertEquals("session_operation_cancelled", renewWireGuardKey(oldKey).await().error)
+        assertEquals(result.value, registeredWireGuardKey())
+        assertNull(SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile()))
+        assertNull(registry().snapshot())
+        assertEquals(amnezia, amneziaKey())
+        assertEquals(ACCOUNT, SecureKeystoreStore.raw(SecureStorageKeyPolicy.activeUser()))
+        assertEquals(SESSION, SecureKeystoreStore.raw(SecureStorageKeyPolicy.accountSession(ACCOUNT)))
+        assertEquals(DEVICE, SecureKeystoreStore.raw(SecureStorageKeyPolicy.currentDevice(ACCOUNT)))
+        assertEquals(0, VpnService.prepareCalls.get())
+    }
+
+    @Test fun aRejectedWireGuardKeyLeavesOtherAccountsAndProtocolsRecoverable() {
+        signIn()
+        registerAmnezia()
+        val request = AmneziaParameters.parseRequest(amneziaArguments())
+        val profiles = listOf(
+            profile.copy(wireGuardRequest = request),
+            QuickTileProfile(VpnProtocol.OPENVPN, ACCOUNT, DEVICE, "location-1", "Paris"),
+            profile.copy(accountId = "account-2", wireGuardRequest = profile.wireGuardRequest!!.copy(accountId = "account-2")),
+        )
+        for (saved in profiles) {
+            SecureKeystoreStore.put(SecureStorageKeyPolicy.quickTileProfile(), saved.encode())
+            val identity = if (saved.amnezia) WireGuardController.AMNEZIA_IDENTITY else WireGuardController.IDENTITY
+            registry().arm(saved, SESSION, identity)
+            val resume = SecureKeystoreStore.raw(SecureStorageKeyPolicy.systemVpnResume())
+            val key = registeredWireGuardKey()
+            val renewed = renewWireGuardKey(key).await()
+            assertNull(renewed.error)
+            assertNotEquals(key, renewed.value)
+            assertEquals(saved.encode(), SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile()))
+            assertEquals(resume, SecureKeystoreStore.raw(SecureStorageKeyPolicy.systemVpnResume()))
+            assertNotNull(amneziaKey())
+            assertEquals(WireGuardController.IDENTITY, HarnessControl.openVpnIdentity)
+        }
+    }
+
+    @Test fun anObsoleteWireGuardRefusalDoesNotChangeTheIdentityOrItsResume() {
+        signIn()
+        storeTileProfile()
+        armResume()
+        val otherKey = "hSDwCYkwp1R0i33ctD73Wg2/Og0mOBr066SpjqqbTmo="
+        assertEquals("wireguard_identity_unavailable", renewWireGuardKey(otherKey).await().error)
+        val key = registeredWireGuardKey()
+        assertEquals("invalid_arguments", renewWireGuardKey("").await().error)
+        assertEquals("invalid_arguments", renewWireGuardKey("invalid").await().error)
+        assertEquals("session_operation_cancelled", renewWireGuardKey(key, account = "account-2").await().error)
+        assertEquals("session_operation_cancelled", renewWireGuardKey(key, device = "device-2").await().error)
+        assertEquals("session_operation_cancelled", renewWireGuardKey(otherKey).await().error)
+        SecureKeystoreStore.put(SecureStorageKeyPolicy.accountSession(ACCOUNT), access(Duration.ofDays(-1)))
+        assertEquals("system_vpn_resume_session_invalid", renewWireGuardKey(key).await().error)
+        signIn()
+        assertEquals(key, registeredWireGuardKey())
+        assertEquals(profile.encode(), SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile()))
+        assertEquals(SystemVpnResumeStatus.READY, registry().snapshot()!!.status)
+    }
+
+    @Test fun aWireGuardKeyCannotBeRotatedUnderAnActiveAmneziaTunnel() {
+        connectAmnezia()
+        val key = registeredWireGuardKey()
+        assertEquals("wireguard_identity_in_use", renewWireGuardKey(key).await().error)
+        assertEquals(0, HarnessControl.wireGuardStops)
+        assertEquals("amneziawg", stateRead()["protocol"])
+        assertTrue(registry().snapshot()!!.profile.amnezia)
+        assertEquals(key, registeredWireGuardKey())
+    }
+
+    @Test fun aWireGuardKeyRotationInterruptedDuringIdentityCheckLeavesTheStoredKeyAlone() {
+        signIn()
+        val key = registeredWireGuardKey()
+        val checking = Gate("identity verification").also { HarnessControl.identityGate = it }
+        val renewal = renewWireGuardKey(key)
+        val newer = try {
+            checking.awaitReached()
+            call("prepareTunnelRequest", mapOf("account_id" to ACCOUNT))
+        } finally { checking.open() }
+        assertEquals("session_operation_cancelled", renewal.await().error)
+        assertNull(newer.await().error)
+        assertEquals(key, registeredWireGuardKey())
+    }
+
+    @Test fun anUnconfirmedWireGuardStopOrFailedResumeCleanupPreservesTheOldKey() {
+        signIn()
+        val key = registeredWireGuardKey()
+        storeTileProfile()
+        armResume()
+        HarnessControl.wireGuardUp = true
+        assertEquals("wireguard_identity_in_use", renewWireGuardKey(key).await().error)
+        HarnessControl.wireGuardUp = false
+        assertEquals(SystemVpnResumeStatus.READY, registry().snapshot()!!.status)
+        HarnessControl.writeFailure = "secure_storage_write_failed"
+        assertEquals("secure_storage_write_failed", renewWireGuardKey(key).await().error)
+        HarnessControl.writeFailure = null
+        assertEquals(key, registeredWireGuardKey())
+        assertEquals(profile.encode(), SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile()))
+    }
+
+    private fun amneziaArguments() = mapOf(
+        "account_id" to ACCOUNT, "device_id" to DEVICE, "location_id" to "location-1", "location_name" to "Paris",
+        "schema_version" to 1, "protocol" to "amneziawg", "protocol_version" to "3.1", "state" to "ready",
+        "endpoint" to "203.0.113.10:51821", "server_public_key" to "hSDwCYkwp1R0i33ctD73Wg2/Og0mOBr066SpjqqbTmo=",
+        "addresses" to listOf("10.240.0.2/32"), "ip_families" to listOf("ipv4"),
+        "dns" to listOf("10.240.0.1"), "allowed_ips" to listOf("0.0.0.0/0"),
+        "mtu" to 1280, "persistent_keepalive_seconds" to 25,
+        "parameters" to mapOf(
+            "S1" to 16, "S2" to 16, "S3" to 16, "S4" to 16,
+            "H1" to "1", "H2" to "2", "H3" to "3", "H4" to "4",
+            "RandomTrailers" to true, "DisableCookies" to false,
+            "HeaderProtectionKey" to "3p7bfXt9wbTTW2HC7OQ1Nz+DQ8hbeGdNrfx+FG+IK08=",
+        ),
+    )
+
+    private fun amneziaKey() = SecureKeystoreStore.raw(SecureStorageKeyPolicy.amneziaPrivateKey(ACCOUNT))
+    private fun registerAmnezia() {
+        assertEquals("fake-amnezia-public-key",
+            call("getOrCreateAmneziaPublicKey", mapOf("account_id" to ACCOUNT)).await().value)
+        assertNotNull(amneziaKey())
+    }
+
+    private fun connectAmnezia() {
+        signIn()
+        registerAmnezia()
+        assertNull(call("connectAmneziaWg", amneziaArguments()).await().error)
+    }
+
+    private fun clearAmnezia(device: String? = DEVICE) =
+        call("clearAmneziaIdentity", mapOf("account_id" to ACCOUNT, "device_id" to device)).await().error
+
+    @Test fun amneziaRequiresTheCurrentAccountDeviceAndExistingKeyBeforeAndroidPermission() {
+        val account = mapOf("account_id" to ACCOUNT)
+        assertEquals("session_operation_cancelled", call("getOrCreateAmneziaPublicKey", account).await().error)
+        signIn()
+        assertEquals(44, registeredWireGuardKey().length)
+        assertEquals("wireguard_identity_unavailable", call("connectAmneziaWg", amneziaArguments()).await().error)
+        assertNull(amneziaKey())
+        registerAmnezia()
+        assertEquals("system_vpn_resume_identity_changed",
+            call("connectAmneziaWg", amneziaArguments() + ("device_id" to "device-2")).await().error)
+        assertEquals(0, VpnService.prepareCalls.get())
+        assertEquals(0, HarnessControl.wireGuardConnects)
+    }
+
+    @Test fun amneziaRejectsIncompleteProfilesAndStealthWithoutStartingAnyEngine() {
+        signIn()
+        registerAmnezia()
+        for (changes in listOf(
+            mapOf("state" to "activating"), mapOf("protocol" to "wireguard"),
+            mapOf("transport" to "auto"), mapOf("transport" to "stealth"),
+            mapOf("parameters" to emptyMap<String, Any>()),
+        )) {
+            assertEquals("invalid_arguments", call("connectAmneziaWg", amneziaArguments() + changes).await().error)
+        }
+        assertEquals(0, VpnService.prepareCalls.get())
+        assertEquals(0, HarnessControl.wireGuardConnects)
+        assertNull(registry().snapshot())
+        assertNull(SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile()))
+    }
+
+    @Test fun amneziaKeepsItsOwnIdentityAndProtocolForFlutterAndTheTile() {
+        connectAmnezia()
+        val state = stateRead()
+        assertEquals("amneziawg", state["protocol"])
+        assertEquals(listOf("ipv4"), state["ip_families"])
+        assertNull(state["transport"])
+        assertFalse(state.toString().contains("HeaderProtectionKey"))
+        assertTrue(settledEvents().containsAll(listOf(
+            "preparing/amneziawg/null", "connecting/amneziawg/null", "connected/amneziawg/null")))
+        val saved = registry().snapshot()!!
+        assertEquals(WireGuardController.AMNEZIA_IDENTITY, saved.identityFingerprint)
+        assertTrue(saved.profile.amnezia)
+        assertTrue(bridge.quickTileState().amnezia)
+        val request = HarnessControl.wireGuardRequests.single()
+        assertNotNull(request.amnezia)
+        assertEquals(WireGuardTransport.DIRECT, request.transport)
+        assertNull(HarnessControl.wireGuardStealthPlans.single())
+        assertNull(call("disconnect").await().error)
+        assertFalse(bridge.quickTileState().amnezia)
+        await(clickTile(), "Amnezia tile callback")
+        assertNull(tileCallbacks.single())
+        assertEquals(request, HarnessControl.wireGuardRequests.last())
+        assertEquals("amneziawg", stateRead()["protocol"])
+        assertNull(call("connectWireGuard", wireGuardArguments()).await().error)
+        assertEquals("wireguard", stateRead()["protocol"])
+        assertFalse(bridge.quickTileState().amnezia)
+        assertEquals(WireGuardController.IDENTITY, registry().snapshot()!!.identityFingerprint)
+    }
+
+    @Test fun anAmneziaTileIsNeverARegularCachedWireGuardProfile() {
+        connectAmnezia()
+        assertNull(call("disconnect").await().error)
+        val target = mapOf("account_id" to ACCOUNT, "device_id" to DEVICE, "location_id" to "location-1")
+        for (transport in listOf("auto", "stealth")) {
+            assertEquals("cached_profile_unavailable",
+                call("connectCachedWireGuard", target + ("transport" to transport)).await().error)
+        }
+        assertEquals(1, HarnessControl.wireGuardConnects)
+    }
+
+    @Test fun anAmneziaTimeoutKeepsItsProtocolWithoutAnyFallback() {
+        signIn()
+        registerAmnezia()
+        HarnessControl.wireGuardConnect = { false }
+        assertEquals("wireguard_handshake_timeout", call("connectAmneziaWg", amneziaArguments()).await().error)
+        assertEquals("error/amneziawg/wireguard_handshake_timeout", settledEvents().last())
+        assertEquals(1, HarnessControl.wireGuardConnects)
+        assertNull(HarnessControl.wireGuardStealthPlans.single())
+        assertNull(registry().snapshot())
+    }
+
+    @Test fun anAmneziaTunnelRemainsIdentifiableThroughNetworkLossAndAnUnexpectedStop() {
+        connectAmnezia()
+        loseAndRecoverThePhysicalNetwork()
+        assertTrue(settledEvents().containsAll(listOf(
+            "connecting/amneziawg/wireguard_waiting_network", "connecting/amneziawg/wireguard_recovering")))
+        WireGuardController.current!!.tunnelWentDown()
+        eventually("Amnezia interruption") { sink.events.contains("error/amneziawg/tunnel_disconnected") }
+        assertEquals("amneziawg", stateRead()["protocol"])
+    }
+
+    @Test fun aProcessRestartRestoresTheRegisteredAmneziaProfileAfterGuestRenewal() {
+        armed { connectAmnezia(); "connected/amneziawg/null" }
+        val renewed = access(Duration.ofDays(1))
+        assertNull(call("storageReplaceGuestSession", mapOf("account_id" to ACCOUNT, "payload" to renewed)).await().error)
+        val saved = registry().snapshot()!!
+        assertEquals(WireGuardController.AMNEZIA_IDENTITY, saved.identityFingerprint)
+        assertEquals(fingerprint(renewed), saved.sessionFingerprint)
+        processDeath()
+        SharedVpnHost.flags = true to false
+        processRestart()
+        eventually("Amnezia restored", seconds = 10) { sink.events.contains("connected/amneziawg/null") }
+        assertTrue(sink.events.contains("connecting/amneziawg/system_vpn_restoring"))
+        assertEquals(2, HarnessControl.wireGuardConnects)
+        assertEquals(saved.profile.wireGuardRequest, HarnessControl.wireGuardRequests.last())
+        assertEquals(SystemVpnResumeStatus.READY, registry().snapshot()!!.status)
+    }
+
+    @Test fun amneziaRevocationChecksTheAccountAndDeviceBeforeStoppingTheTunnel() {
+        connectAmnezia()
+        assertEquals("invalid_arguments", call("clearAmneziaIdentity", mapOf("account_id" to ACCOUNT)).await().error)
+        assertEquals("session_operation_cancelled", clearAmnezia(null))
+        assertEquals("session_operation_cancelled", clearAmnezia("device-2"))
+        assertEquals("session_operation_cancelled",
+            call("clearAmneziaIdentity", mapOf("account_id" to "account-2", "device_id" to DEVICE)).await().error)
+        assertEquals(0, HarnessControl.wireGuardStops)
+        assertEquals(SystemVpnResumeStatus.READY, registry().snapshot()!!.status)
+        assertNotNull(amneziaKey())
+
+        HarnessControl.wireGuardStopResult = false
+        assertEquals("wireguard_stop_timeout", clearAmnezia())
+        assertNotNull(amneziaKey())
+        HarnessControl.wireGuardStopResult = true
+        assertNull(clearAmnezia())
+        assertFalse(HarnessControl.wireGuardUp)
+        assertNull(amneziaKey())
+        assertNull(registry().snapshot())
+        assertNull(SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile()))
+        assertEquals(DEVICE, SecureKeystoreStore.raw(SecureStorageKeyPolicy.currentDevice(ACCOUNT)))
+    }
+
+    @Test fun revokingOnlyAmneziaPreservesTheWireGuardTunnelTileAndResume() {
+        signIn()
+        registerAmnezia()
+        assertNull(call("connectWireGuard", wireGuardArguments()).await().error)
+        val before = SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile())
+        assertNotNull(before)
+        assertNull(clearAmnezia())
+        assertNull(amneziaKey())
+        assertEquals(before, SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile()))
+        assertEquals(WireGuardController.IDENTITY, registry().snapshot()!!.identityFingerprint)
+        assertEquals(WIREGUARD_CONNECTED, published())
+        assertEquals(0, HarnessControl.wireGuardStops)
+    }
+
+    @Test fun aNewAmneziaKeySurvivesOnlyTheFirstBindingAndTheSameDevice() {
+        signIn()
+        val account = mapOf("account_id" to ACCOUNT)
+        val binding = account + ("device_id" to DEVICE)
+        assertNull(call("storageClearCurrentDevice", account).await().error)
+        registerAmnezia()
+        assertNull(clearAmnezia(null))
+        assertNull(amneziaKey())
+        registerAmnezia()
+        assertNull(call("storageWriteCurrentDevice", binding).await().error)
+        assertNull(call("storageWriteCurrentDevice", binding).await().error)
+        assertNotNull(amneziaKey())
+        assertNull(call("connectAmneziaWg", amneziaArguments()).await().error)
+        assertNull(call("storageWriteCurrentDevice", account + ("device_id" to "device-2")).await().error)
+        assertFalse(HarnessControl.wireGuardUp)
+        assertNull(amneziaKey())
+        assertNull(registry().snapshot())
+        assertNull(SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile()))
+        registerAmnezia()
+        assertNull(call("storageClearCurrentDevice", account).await().error)
+        assertNull(amneziaKey())
+    }
+
+    @Test fun switchingAccountsClearsAmneziaProfilesAndIsolatesTheRegisteredKeys() {
+        connectAmnezia()
+        val key = amneziaKey()
+        assertNull(call("storageWriteAccountSession", mapOf("account_id" to "account-2", "payload" to SESSION)).await().error)
+        assertFalse(HarnessControl.wireGuardUp)
+        assertNull(registry().snapshot())
+        assertNull(SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile()))
+        assertEquals("session_operation_cancelled", clearAmnezia())
+        assertEquals("session_operation_cancelled",
+            call("getOrCreateAmneziaPublicKey", mapOf("account_id" to ACCOUNT)).await().error)
+        assertEquals("system_vpn_resume_identity_changed", call("connectAmneziaWg", amneziaArguments()).await().error)
+        assertEquals("session_operation_cancelled",
+            call("storageClearCurrentDevice", mapOf("account_id" to ACCOUNT)).await().error)
+        assertEquals("session_operation_cancelled", call("storageWriteCurrentDevice",
+            mapOf("account_id" to ACCOUNT, "device_id" to "device-2")).await().error)
+        assertEquals(DEVICE, SecureKeystoreStore.raw(SecureStorageKeyPolicy.currentDevice(ACCOUNT)))
+        assertNull(SecureKeystoreStore.raw(SecureStorageKeyPolicy.amneziaPrivateKey("account-2")))
+        assertEquals(key, amneziaKey())
+        assertNull(call("storageWriteAccountSession", mapOf("account_id" to ACCOUNT, "payload" to SESSION)).await().error)
+        assertNull(call("connectAmneziaWg", amneziaArguments()).await().error)
+    }
+
+    @Test fun clearingAccountIdentityErasesTheAmneziaKeyWhileLogoutKeepsOnlyTheKey() {
+        connectAmnezia()
+        assertNull(call("clearAccountIdentity", mapOf("account_id" to ACCOUNT, "expected_device_id" to DEVICE)).await().error)
+        assertNull(amneziaKey())
+        assertNull(SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile()))
+        registerAmnezia()
+        assertNull(call("connectAmneziaWg", amneziaArguments()).await().error)
+        assertEquals(true, (call("storageClearSession", mapOf("reason" to "voluntary")).await().value as Map<*, *>)["session_cleared"])
+        assertNotNull(amneziaKey())
+        assertEquals("session_operation_cancelled",
+            call("getOrCreateAmneziaPublicKey", mapOf("account_id" to ACCOUNT)).await().error)
+        assertNull(SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile()))
+        assertNull(registry().snapshot())
+    }
+
     // A09-services-01: an active tile is refreshed only when asked; clearing
     // its profile without a state publication must ask for that refresh.
     @Test fun clearingTheTileProfileRefreshesTheActiveTile() {
@@ -1734,6 +2083,13 @@ class AndroidVpnBridgeHostTest {
         assertFalse("stop" in HarnessControl.openVpnService)
     }
 
+    // endOpenVpnRecoveryLocked publishes the state before notifying on the bridge thread.
+    // Observing the new tile state alone does not mean that startProtocol has run.
+    private fun awaitOpenVpnRecoveryErrorNotification(requiresAction: Boolean) {
+        val expected = "startProtocol(OPENVPN,ERROR,reconnecting=false,action=$requiresAction)"
+        eventually("notification $expected") { HarnessControl.notifications.contains(expected) }
+    }
+
     // A definitive refusal still ends the session at once and says so: TUN released, resume blocked.
     @Test fun aDefinitiveFailureDuringTheRecoveryStillEndsTheSession() {
         connectOpenVpn()
@@ -1742,8 +2098,7 @@ class AndroidVpnBridgeHostTest {
         eventually("TUN hold released") { HarnessControl.openVpnService.lastOrNull() == "stop" }
         eventually("error published") { bridge.quickTileState().messageCode == "openvpn_profile_unavailable" }
         assertEquals(VpnStatus.ERROR, bridge.quickTileState().status)
-        assertTrue(HarnessControl.notifications.toString(),
-            HarnessControl.notifications.contains("startProtocol(OPENVPN,ERROR,reconnecting=false,action=true)"))
+        awaitOpenVpnRecoveryErrorNotification(requiresAction = true)
         assertEquals(0, HarnessControl.openVpnReconnects)
         val record = registry().snapshot()!!
         assertEquals(SystemVpnResumeStatus.BLOCKED, record.status)
@@ -1789,8 +2144,7 @@ class AndroidVpnBridgeHostTest {
         assertNull(call("storageWriteCurrentDevice", mapOf("account_id" to ACCOUNT, "device_id" to "device-2")).await().error)
         eventually("TUN hold released", seconds = 3) { HarnessControl.openVpnService.lastOrNull() == "stop" }
         eventually("tunnel ended") { published() == "error/openvpn/openvpn_recovery_exhausted" }
-        assertTrue(HarnessControl.notifications.toString(),
-            HarnessControl.notifications.contains("startProtocol(OPENVPN,ERROR,reconnecting=false,action=true)"))
+        awaitOpenVpnRecoveryErrorNotification(requiresAction = true)
         com.fuzevpn.android.openvpn.OpenVpnController.network = true
         Thread.sleep(300)
         assertEquals(0, HarnessControl.openVpnReconnects)
@@ -1920,10 +2274,7 @@ class AndroidVpnBridgeHostTest {
         HarnessControl.openVpnCertificate = "missing"
         loseNetwork()
         eventually("error published") { bridge.quickTileState().messageCode == "openvpn_profile_unavailable" }
-        // Its notification follows the publication on the bridge's thread (endOpenVpnRecoveryLocked).
-        eventually("error notified") {
-            HarnessControl.notifications.contains("startProtocol(OPENVPN,ERROR,reconnecting=false,action=false)")
-        }
+        awaitOpenVpnRecoveryErrorNotification(requiresAction = false)
         assertFalse(HarnessControl.notifications.toString(),
             HarnessControl.notifications.any { it.contains(",ERROR,") && it.endsWith("action=true)") })
     }
@@ -2013,10 +2364,9 @@ class AndroidVpnBridgeHostTest {
         loseNetwork()
         eventually("renewal refused") { bridge.quickTileState().messageCode == "openvpn_renewal_required" }
         eventually("TUN hold released") { HarnessControl.openVpnService.lastOrNull() == "stop" }
+        awaitOpenVpnRecoveryErrorNotification(requiresAction = true)
         val events = settledEvents()
         assertEquals(events.toString(), "error/openvpn/openvpn_renewal_required", events.last())
-        assertTrue(HarnessControl.notifications.toString(),
-            HarnessControl.notifications.contains("startProtocol(OPENVPN,ERROR,reconnecting=false,action=true)"))
         val record = registry().snapshot()!!
         assertEquals(SystemVpnResumeStatus.BLOCKED, record.status)
         assertEquals("openvpn_renewal_required", record.errorCode)

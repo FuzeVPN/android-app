@@ -8,6 +8,7 @@ partir des fichiers conservés et des sources primaires indiquées, puis mis à
 jour le **29 octobre 2026** pour l’état épinglé du moteur WireGuard (AAR,
 wireguard-go, Go) relu dans le dépôt, puis le **5 décembre 2026** pour le moteur
 du mode furtif (Xray-core et les modules Go qu’il lie à `libwg-go.so`).
+La mise à jour du **12 décembre 2026** ajoute AmneziaWG 3.1 pour la version 1.3.0.
 [LICENSING.md](LICENSING.md) distingue le code propre MPL-2.0, ses exceptions,
 les composants tiers et les marques. Les versions actuelles sont celles de ce
 document et du SBOM release régénéré par `tools/generate_release_sbom.py`
@@ -32,6 +33,8 @@ relevé des composants d’un APK donné.
 | qr | 4.0.1 | BSD-3-Clause | QR code des liens publics (TV sans navigateur) |
 | WireGuard Android Tunnel local | 1.0.20260102-fuzevpn-fgs | Apache-2.0 pour le tunnel Java ; notices natives distinctes | Service VPN partagé et démarrage protégé |
 | wireguard-go | v0.0.0-20261024220952-b3bc704ef0ee (commit `b3bc704ef0ee21a36298601a9e1e5ff90377ac52`) | MIT | Moteur Go, via le pont natif modifié |
+| AmneziaWG Android | v3.1.20260814 (commit [`5c16489e2cd9ed3a0a7a27c7445bba5238132f86`](https://github.com/amnezia-vpn/amneziawg-android/tree/5c16489e2cd9ed3a0a7a27c7445bba5238132f86)) | Apache-2.0 | Adaptation du tunnel Java et du pont JNI/Go au service VPN partagé |
+| `github.com/amnezia-vpn/amneziawg-go/v3` | v3.1.20260814 (commit [`1b86b2ae0e493e7ea93f8c1a0f0cb6735b1551f1`](https://github.com/amnezia-vpn/amneziawg-go/tree/1b86b2ae0e493e7ea93f8c1a0f0cb6735b1551f1)) | MIT | Moteur AmneziaWG 3.1 en espace utilisateur, lié à `libwg-go.so` |
 | Xray-core | v1.260327.1-0.20261109052709-676eaf66f8f0 (commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, 26.11.9) | MPL-2.0, deux fichiers modifiés et publiés avec leur correctif | Mode furtif (VLESS + REALITY), lié à `libwg-go.so`. Voir « Moteur furtif » ci-dessous |
 | wireguard-tools | e2ecaaa739144997ccff89d6ad6ec81698ea6ced | GPL-2.0-only ; nombreux fichiers GPL-2.0-only OR MIT, netlink LGPL-2.1-or-later | Outils `libwg.so` / `libwg-quick.so` conservés dans l’AAR, exclus de l’APK et de l’AAB (`packaging.jniLibs.excludes`) : non livrés |
 | OpenVPN 3 Core | 28469efe3ae770268b2b5c6aa607ed1489e101f0, avec le rétroportage amont de CVE-2026-106017 (`patches/openvpn3`) | MPL-2.0, option retenue | Moteur JNI et XKey amont |
@@ -105,13 +108,29 @@ tests AndroidX et Coroutines Test déclarent Apache-2.0 ; JUnit 4.13.2 déclare
 EPL-1.0. Le POM JSON-java 20240303 indique « Public Domain » : la conclusion
 SPDX reste `NOASSERTION`, avec cette déclaration et son URL dans le SBOM.
 
+## AmneziaWG 3.1
+
+FuzeVPN adapte le backend Java d’AmneziaWG Android et son pont JNI/Go
+pour utiliser le service VPN existant. Les sources amont sous Apache-2.0
+portent les mentions suivantes.
+
+- `GoBackend.java` — Copyright © 2017-2023 WireGuard LLC. All Rights Reserved.
+- `jni.c` — Copyright © 2017-2021 Jason A. Donenfeld <Jason@zx2c4.com>. All Rights Reserved.
+- `api-android.go` — Copyright © 2017-2022 Jason A. Donenfeld <Jason@zx2c4.com>. All Rights Reserved.
+
+Le tunnel utilise le module Go en espace utilisateur, sans module noyau
+ni outils système AmneziaWG. Le texte [Apache-2.0](assets/licenses/WIREGUARD.txt)
+correspond au fichier `COPYING` d’AmneziaWG Android. Le [texte MIT du module
+Go](assets/licenses/AMNEZIAWG-GO.txt) conserve la mention « Copyright (C)
+2017-2025 WireGuard LLC. All Rights Reserved. » du fichier `LICENSE` amont.
+
 ## Moteur furtif : Xray-core et modules Go liés à `libwg-go.so`
 
 Les informations de build Go de chacun des quatre `libwg-go.so` de l’AAR
-enregistrent ces modules, en plus de wireguard-go. Les versions sont celles de
-`tunnel/tools/libwg-go/go.sum` ; chaque archive complète, ses textes de
-licence et leurs empreintes sont dans `android/source-distribution/` et son
-manifeste.
+enregistrent ces modules, en plus de wireguard-go et d’amneziawg-go/v3.
+Les versions figurent dans `tunnel/tools/libwg-go/go.sum`. Chaque archive,
+ses textes de licence et leurs empreintes sont conservés dans
+`android/source-distribution/` et son manifeste.
 
 | Module | Version | Licence déclarée / retenue |
 | --- | --- | --- |
@@ -218,22 +237,25 @@ le logo Google restent distincts. Voir [LICENSING.md](LICENSING.md).
 ## Provenance native
 
 L’AAR local WireGuard part du commit Android
-`09b75c2bd37f749e2a8c85876394854113c74be7`. Il applique, dans l’ordre du fichier
-`android/third_party/wireguard-android/patches/fuzevpn/series`, quatre patches :
-service au premier plan (0001), démarrage protégé (0002), recette du runtime
-Go avec l’adaptation CLOCK_BOOTTIME revue et wireguard-go `b3bc704ef0ee`, qui
-ajoute au correctif amont de concurrence du handshake celui de la longueur IPv6
-(0003), puis le moteur du mode furtif, Xray-core, avec sa glue JNI (0004).
+`09b75c2bd37f749e2a8c85876394854113c74be7`. Il applique cinq correctifs dans
+l’ordre du fichier `android/third_party/wireguard-android/patches/fuzevpn/series`.
+Les deux premiers ajoutent le service au premier plan (0001) et le démarrage
+protégé (0002). Le troisième (0003) adapte le runtime Go à CLOCK_BOOTTIME
+et utilise wireguard-go `b3bc704ef0ee`, qui ajoute au correctif amont de
+concurrence du handshake celui de la longueur IPv6. Les deux derniers ajoutent
+Xray-core et son pont JNI pour le mode furtif (0004), puis AmneziaWG au
+service VPN partagé (0005).
 L’AAR approuvé a été compilé avec Go 1.27.4 et l’adaptation revue pour cette
-version. **libwg-go est reconstruit** avec le nouveau contrat JNI et Xray-core ;
-les autres bibliothèques restent celles de l’AAR officiel vérifié. Les sources, patches et `.metadata.json` associés doivent rester avec
+version. **libwg-go est reconstruit** avec le pont JNI, Xray-core et AmneziaWG.
+Les autres bibliothèques restent celles de l’AAR officiel vérifié. Les sources,
+les correctifs et les fichiers `.metadata.json` associés doivent rester avec
 l’artefact. Le sous-module `wireguard-tools` possède ses propres notices ; la
 licence Apache du tunnel Java ne décrit pas à elle seule tous les fichiers natifs.
 
 L'AAR approuvé a pour SHA-256
-`6e58436d2f0012f95ce7b3de6b62b3d99df7d163930c98e45d9eb03aca9eaa6c`
+`494eba785cc44b74e4195bbc087145eaf8a5d1bf67a1d0e1b9b0d4ef98631f60`
 (`WireGuardAarPolicy.APPROVED_SHA256` et `tunnel-1.0.20260102-fuzevpn-fgs.metadata.json`).
-Les quatre versions de `libwg-go.so` fixent leur socket UAPI local à
+Pour WireGuard, les quatre versions de `libwg-go.so` fixent le socket UAPI local à
 `/data/data/com.fuzevpn/cache/wireguard`. Les autres bibliothèques natives
 sont identiques à celles de l'AAR local précédemment approuvé ; seules les
 classes `GoBackend` changent dans `classes.jar`. Cet AAR est assemblé à partir
@@ -279,7 +301,9 @@ textes et comparé leurs empreintes au manifeste
 2026** pour l’archive actuelle `go1.27.4.src.tar.gz` (mêmes 21 fichiers
 `LICENSE` aux mêmes chemins) et les modules liés par Xray-core, dont le
 manifeste liste chaque fichier `LICENSE`, `COPYING`, `COPYRIGHT` et `NOTICE`
-avec son empreinte. Ce contrôle n’a modifié aucune archive.
+avec son empreinte. Le **12 décembre 2026**, les deux licences embarquées
+pour AmneziaWG ont été comparées à `COPYING` du dépôt Android et à `LICENSE`
+du ZIP du module Go. Ce contrôle n’a modifié aucune archive.
 
 | Source redistribuée | Licence principale et texte effectivement présent |
 | --- | --- |
@@ -290,6 +314,7 @@ avec son empreinte. Ce contrôle n’a modifié aucune archive.
 | `github.com/juju/ratelimit` v1.0.2 | LGPL-3.0 et son exception : `github.com/juju/ratelimit@v1.0.2/LICENSE` dans son ZIP |
 | Autres modules liés par Xray-core | Licences du tableau « Moteur furtif » : `LICENSE`, `LICENSE.md`, `LICENSE.txt`, `COPYRIGHT` (miekg/dns) et `NOTICE.txt` (gRPC) dans chaque ZIP, listés avec leurs empreintes par le manifeste |
 | WireGuard Go v0.0.0-20261024220952-b3bc704ef0ee | MIT : `golang.zx2c4.com/wireguard@v0.0.0-20261024220952-b3bc704ef0ee/LICENSE` dans son ZIP |
+| amneziawg-go/v3 v3.1.20260814 | MIT, texte `github.com/amnezia-vpn/amneziawg-go/v3@v3.1.20260814/LICENSE` dans son ZIP |
 | Wintun v0.0.0-20230126152724-0fa3db229ce2 | MIT : `golang.zx2c4.com/wintun@v0.0.0-20230126152724-0fa3db229ce2/LICENSE` dans son ZIP ; source Windows, inclusion Android non affirmée |
 | `github.com/google/btree` v1.1.2 | Apache-2.0 : `github.com/google/btree@v1.1.2/LICENSE` dans son ZIP |
 | gVisor | Apache-2.0 : `LICENSE` de son ZIP, à la version que retient le module WireGuard (manifeste) |
@@ -303,7 +328,7 @@ WireGuard Go et Wintun ont le texte MIT SHA-256
 Les chemins, origines et autres empreintes figurent dans le SBOM et le
 manifeste conservé. btree, time, Wintun et gVisor accompagnent les sources
 complètes de WireGuard ; leur présence ne constitue pas une inclusion Android.
-Le manifeste marque `android_runtime_dependency` les 27 modules que les
+Le manifeste marque `android_runtime_dependency` les 28 modules que les
 informations de build de `libwg-go.so` enregistrent.
 
 **Complément extérieur au bundle natif** : `wireguard-tools/src/netlink.h`
@@ -319,7 +344,8 @@ une nouvelle licence au code propre de l’application et ne conclut pas le
 régime d’un APK entier.
 
 **Exécutables wireguard-tools non livrés** : l’application n’utilise que
-`GoBackend`, qui charge seulement `libwg-go.so` (wireguard-go et sa glue JNI).
+`GoBackend`, qui charge seulement `libwg-go.so` (wireguard-go, amneziawg-go/v3,
+Xray-core et leur pont JNI).
 `libwg.so` et `libwg-quick.so`, seules cibles de l’AAR qui compilent
 wireguard-tools et son code netlink, servent uniquement `WgQuickBackend` et son
 shell root. `android/app/build.gradle.kts` les exclut de toutes les variantes
@@ -367,7 +393,8 @@ Ces notices doivent être régénérées à chaque changement de version d’un 
 Google ; la rétention de chaque composant après R8 n’est pas établie, elles
 sont affichées par prudence.
 
-Il affiche aussi, depuis `assets/licenses/`, les licences de Xray-core et des
+Il affiche aussi, depuis `assets/licenses/`, les deux notices d’AmneziaWG
+(Android et module Go), ainsi que les licences de Xray-core et des
 modules Go qu’il lie à `libwg-go.so` (tableau « Moteur furtif ») ; l’entrée
 Xray-core nomme les deux fichiers modifiés et l’emplacement de leurs sources.
 

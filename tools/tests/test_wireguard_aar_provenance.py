@@ -10,7 +10,7 @@ tools/build_wireguard_patched_aar.ps1 also records GoBackend.java and the tunnel
 The approved AAR records them since its rebuild of 10/12/2026 (the same bytes as on
 6/12/2026): no approved AAR predates that key, so metadata without it (an AAR from an
 earlier script) fail here, without exception.
-The twelve nativeBuild.sourceHashes are compared with the tree by
+The thirteen nativeBuild.sourceHashes are compared with the tree by
 tools/tests/test_generate_release_sbom.py.
 
 tools/build_wireguard_native.ps1 compiles only the inputs it hashes ($nativeInputs)
@@ -126,6 +126,7 @@ class WireGuardNativeInputTests(unittest.TestCase):
         sources = {name for name in present
                    if name.lower().endswith((".go", ".c", ".h")) and not name.lower().endswith("_test.go")}
         self.assertIn("api-android.go", sources)
+        self.assertIn("amnezia-android.go", sources)
         self.assertEqual(sources, {name for name in inputs if name.endswith((".go", ".c", ".h"))})
         self.assertLessEqual(set(inputs), present)
         self.assertLessEqual({"go.mod", "go.sum"}, set(inputs))

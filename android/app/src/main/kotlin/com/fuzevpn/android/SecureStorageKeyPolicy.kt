@@ -36,6 +36,7 @@ internal object SecureStorageKeyPolicy {
     private const val SESSION_LOGOUT_PENDING = "fuzevpn.session.logout_pending"
     private const val DEVICE_CURRENT = "fuzevpn.device.current"
     private const val DEVICE_LOCATION_MIGRATION_PREFIX = "fuzevpn.device.location_migration."
+    private const val AMNEZIA_PRIVATE = "fuzevpn.amneziawg.private"
     private const val STEALTH_CURRENT = "fuzevpn.stealth.current"
     private const val VERIFICATION_NEEDED = "fuzevpn.preference.account.verification_needed"
     // Former global slots, named by their account identifier: read once to migrate, then deleted.
@@ -90,6 +91,16 @@ internal object SecureStorageKeyPolicy {
         }
 
     fun currentDevice(accountId: String) = account(accountId, DEVICE_CURRENT)
+
+    /**
+     * Native X25519 key for the account's current AmneziaWG profile. It is generated before
+     * enrolment, when the logical device may have no id yet. Like WireGuard's separate key,
+     * this outlives the API session until profile or device removal. The encrypted tile
+     * and resume records hold the profile parameters and leave with the session.
+     */
+    fun amneziaPrivateKey(accountId: String) = account(accountId, AMNEZIA_PRIVATE)
+
+    fun isAmneziaPrivateKey(key: String): Boolean = key == AMNEZIA_PRIVATE
 
     /**
      * Native only: the stealth entries of the account's current device (stealth/StealthEntries.kt),

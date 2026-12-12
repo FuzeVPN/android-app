@@ -312,6 +312,48 @@ class AppLocalizationsSk extends AppLocalizations {
       'Pre siete a krajiny, ktoré blokujú VPN: pripojenie vyzerá ako bežná webová prevádzka. Pomalší: majte ho ako zálohu.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Priamy tunel UDP iba na kompatibilných serveroch.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Ak chcete zmeniť lokalitu, odpojte VPN a potom odstráňte profil AmneziaWG.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'Odstrániť profil AmneziaWG?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Aplikácia odstráni profil AmneziaWG a vymaže z tohto zariadenia jeho kľúč. Ostatné profily zostanú zachované.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Toto je jediný profil v tomto zariadení. Jeho odstránením sa vymaže príslušný kľúč, zariadenie sa odstráni z vášho účtu a uvoľní sa miesto pre ďalšie zariadenie.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'Obnoviť identitu AmneziaWG?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Prístup k AmneziaWG bol zrušený. Na opätovné pripojenie vytvorí FuzeVPN v tomto zariadení nový pár kľúčov.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Prebieha aktivácia profilu AmneziaWG. Skúste to znova o chvíľu.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'S týmto zariadením je prepojený iný profil AmneziaWG. Pred vytvorením nového profilu odstráňte ten starý.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Pripojenie cez AmneziaWG zlyhalo. Skúste iný protokol alebo inú sieť.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'Profil AmneziaWG bol odstránený a jeho kľúč bol z tohto zariadenia vymazaný.';
+
+  @override
   String get connection_connect => 'Pripojiť';
 
   @override
@@ -509,6 +551,9 @@ class AppLocalizationsSk extends AppLocalizations {
 
   @override
   String get action_remove => 'Odstrániť';
+
+  @override
+  String get action_removeAmneziaProfile => 'Odstrániť AmneziaWG';
 
   @override
   String get settings_title => 'Nastavenia';

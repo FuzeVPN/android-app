@@ -30,6 +30,22 @@ class DiagnosticSnapshotTest {
             DiagnosticSnapshot.fromState(state))
     }
 
+    @Test fun amneziaUsesThePublicProtocolWithoutProfileFields() {
+        val state = VpnState(
+            status = VpnStatus.CONNECTED, protocol = VpnProtocol.WIREGUARD, amnezia = true,
+            ipFamilies = listOf("ipv4"), locationId = "private-location",
+            excludedApps = listOf("private-app"),
+            systemProtection = mapOf(
+                "parameters" to mapOf("HeaderProtectionKey" to "private-header-key"),
+                "endpoint" to "192.0.2.1:51820",
+            ),
+        )
+        assertEquals(mapOf(
+            "status" to "connected", "protocol" to "amneziawg",
+            "ip_families" to listOf("ipv4"), "system_protection" to emptyMap<String, Any>(),
+        ), DiagnosticSnapshot.fromState(state))
+    }
+
     @Test fun machineErrorAndRecoveryRemainSafeEnums() {
         val state = VpnState(status = VpnStatus.CONNECTING, protocol = VpnProtocol.OPENVPN,
             messageCode = "openvpn_reconnecting", ipFamilies = listOf("ipv4"),

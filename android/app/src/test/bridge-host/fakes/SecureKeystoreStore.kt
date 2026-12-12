@@ -27,12 +27,21 @@ internal class SecureKeystoreStore(@Suppress("UNUSED_PARAMETER") context: Contex
     }
     fun write(scope: String, key: String, value: String) {
         HarnessControl.writeFailure?.let { throw SecureStorageException(it) }
-        synchronized(VALUES) { VALUES[scope to key] = value }
+        synchronized(VALUES) {
+            if (SecureStorageKeyPolicy.isAmneziaPrivateKey(key) && VALUES.containsKey(scope to key)) {
+                throw SecureStorageException("secure_storage_write_failed")
+            }
+            VALUES[scope to key] = value
+        }
         HarnessControl.corruptSlots -= SecureStorageSlot(scope, key)
     }
     fun delete(scope: String, key: String) {
         synchronized(VALUES) { VALUES.remove(scope to key) }
         HarnessControl.corruptSlots -= SecureStorageSlot(scope, key)
+    }
+    fun clearAmneziaIdentity(accountId: String) {
+        val slot = SecureStorageKeyPolicy.amneziaPrivateKey(accountId)
+        delete(slot.scope, slot.key)
     }
     fun deleteByKeyPrefix(scope: String, keyPrefix: String) {
         synchronized(VALUES) { VALUES.keys.removeAll { (s, k) -> s == scope && k.startsWith(keyPrefix) } }

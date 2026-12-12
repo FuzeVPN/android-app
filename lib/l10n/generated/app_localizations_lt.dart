@@ -313,6 +313,48 @@ class AppLocalizationsLt extends AppLocalizations {
       'Tinklams ir šalims, kurios blokuoja VPN: ryšys atrodo kaip įprastas žiniatinklio srautas. Lėtesnis: laikykite jį atsargai.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Tiesioginis UDP tunelis tik suderinamuose serveriuose.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Norėdami pakeisti vietą, atjunkite VPN ir pašalinkite „AmneziaWG“ profilį.';
+
+  @override
+  String get connection_removeAmneziaTitle => 'Pašalinti „AmneziaWG“ profilį?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Programa pašalins „AmneziaWG“ profilį ir ištrins jo raktą iš šio įrenginio. Kiti profiliai liks.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Tai vienintelis šio įrenginio profilis. Jį pašalinus bus ištrintas jo raktas, įrenginys bus pašalintas iš jūsų paskyros ir atsilaisvins vieta kitam įrenginiui.';
+
+  @override
+  String get connection_renewAmneziaTitle => 'Atnaujinti „AmneziaWG“ tapatybę?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Prieiga prie „AmneziaWG“ atšaukta. Kad vėl galėtumėte prisijungti, „FuzeVPN“ šiame įrenginyje sukurs naują raktų porą.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Aktyvinamas „AmneziaWG“ profilis. Netrukus bandykite dar kartą.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Su šiuo įrenginiu susietas kitas „AmneziaWG“ profilis. Prieš kurdami naują profilį pašalinkite senąjį.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Nepavyko prisijungti per „AmneziaWG“. Išbandykite kitą protokolą arba tinklą.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      '„AmneziaWG“ profilis pašalintas, o jo raktas ištrintas iš šio įrenginio.';
+
+  @override
   String get connection_connect => 'Prisijungti';
 
   @override
@@ -507,6 +549,9 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get action_remove => 'Pašalinti';
+
+  @override
+  String get action_removeAmneziaProfile => 'Pašalinti „AmneziaWG“';
 
   @override
   String get settings_title => 'Nustatymai';

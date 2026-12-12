@@ -214,7 +214,8 @@ extension VpnSplitTunnel on VpnAppController {
   bool get canReconnectToApplyExcludedApps =>
       excludedAppsAwaitReconnect &&
       !excludedAppsSaving &&
-      canChangeLocation &&
+      _canConnectAtLocation &&
+      !amneziaRenewalRequired &&
       _excludedAppsTarget != null;
 
   /// Reconnects the current tunnel at its location, with its protocol, so

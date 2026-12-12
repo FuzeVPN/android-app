@@ -313,6 +313,49 @@ class AppLocalizationsHy extends AppLocalizations {
       'VPN-ներ արգելափակող ցանցերի և երկրների համար․ ձեր կապը դարձնում է սովորական վեբ երթևեկության նման։ Ավելի դանդաղ է․ պահեք որպես պահուստ։';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Ուղիղ UDP թունել՝ միայն համատեղելի սերվերներում։';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Վայրը փոխելու համար անջատեք VPN-ը, ապա հեռացրեք AmneziaWG պրոֆիլը։';
+
+  @override
+  String get connection_removeAmneziaTitle => 'Հեռացնե՞լ AmneziaWG պրոֆիլը։';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Հավելվածը կհեռացնի AmneziaWG պրոֆիլը և կջնջի դրա բանալին այս սարքից։ Մյուս պրոֆիլները կպահպանվեն։';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Սա այս սարքի միակ պրոֆիլն է։ Այն հեռացնելու դեպքում բանալին կջնջվի, սարքը կհեռացվի ձեր հաշվից, և տեղ կազատվի մեկ այլ սարքի համար։';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'Թարմացնե՞լ AmneziaWG-ի ինքնությունը։';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWG-ի հասանելիությունը չեղարկվել է։ Որպեսզի կարողանաք նորից միանալ, FuzeVPN-ն այս սարքում կստեղծի բանալիների նոր զույգ։';
+
+  @override
+  String get connection_amneziaActivating =>
+      'AmneziaWG պրոֆիլն ակտիվացվում է։ Մի փոքր անց նորից փորձեք։';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Այս սարքին արդեն կցված է մեկ այլ AmneziaWG պրոֆիլ։ Նախքան նոր պրոֆիլ ստեղծելը հեռացրեք հինը։';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Չհաջողվեց միանալ AmneziaWG-ի միջոցով։ Փորձեք այլ պրոտոկոլ կամ ցանց։';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'AmneziaWG պրոֆիլը հեռացվել է, իսկ դրա բանալին ջնջվել է այս սարքից։';
+
+  @override
   String get connection_connect => 'Միանալ';
 
   @override
@@ -505,6 +548,9 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get action_remove => 'Հեռացնել';
+
+  @override
+  String get action_removeAmneziaProfile => 'Հեռացնել AmneziaWG-ը';
 
   @override
   String get settings_title => 'Կարգավորումներ';

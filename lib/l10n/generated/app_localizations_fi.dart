@@ -313,6 +313,50 @@ class AppLocalizationsFi extends AppLocalizations {
       'Verkkoihin ja maihin, jotka estävät VPN:t: yhteys näyttää tavalliselta verkkoliikenteeltä. Hitaampi: pidä varavaihtoehtona.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Suora UDP-tunneli vain yhteensopivilla palvelimilla.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Jos haluat vaihtaa sijaintia, poista AmneziaWG-profiili VPN-yhteyden ollessa katkaistuna.';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'Poistetaanko AmneziaWG-profiili?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Sovellus poistaa AmneziaWG-profiilin ja sen avaimen tältä laitteelta. Muut profiilit säilyvät.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Tämä on laitteen ainoa profiili. Kun poistat sen, myös avain poistetaan, laite poistuu tililtäsi ja paikka vapautuu toiselle laitteelle.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'Uusitaanko AmneziaWG-identiteetti?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'AmneziaWG:n käyttöoikeus on peruttu. FuzeVPN luo laitteelle uuden avainparin, jotta voit muodostaa yhteyden uudelleen.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'AmneziaWG-profiilia aktivoidaan. Yritä hetken kuluttua uudelleen.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Tähän laitteeseen on liitetty toinen AmneziaWG-profiili. Poista vanha profiili ennen uuden luomista.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG-yhteyttä ei voitu muodostaa. Kokeile toista protokollaa tai verkkoa.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'AmneziaWG-profiili ja sen avain on poistettu tältä laitteelta.';
+
+  @override
   String get connection_connect => 'Yhdistä';
 
   @override
@@ -507,6 +551,9 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get action_remove => 'Poista';
+
+  @override
+  String get action_removeAmneziaProfile => 'Poista AmneziaWG';
 
   @override
   String get settings_title => 'Asetukset';

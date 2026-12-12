@@ -312,6 +312,50 @@ class AppLocalizationsSw extends AppLocalizations {
       'Kwa mitandao na nchi zinazozuia VPN: hufanya muunganisho wako uonekane kama trafiki ya kawaida ya wavuti. Ni polepole: iweke kama chaguo la akiba.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Handaki la moja kwa moja la UDP kwenye seva zinazooana nalo pekee.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Ili kubadilisha eneo, ondoa wasifu wa AmneziaWG wakati VPN haijaunganishwa.';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'Ungependa kuondoa wasifu wa AmneziaWG?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Programu itaondoa wasifu wa AmneziaWG na kufuta ufunguo wake kwenye kifaa hiki. Wasifu mwingine wote utahifadhiwa.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'Huu ndio wasifu pekee kwenye kifaa hiki. Ukiuondoa, ufunguo wake utafutwa na kifaa hiki kitaondolewa kwenye akaunti yako, hivyo kutakuwa na nafasi ya kifaa kingine.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'Ungependa kufanya upya utambulisho wa AmneziaWG?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Ruhusa ya kutumia AmneziaWG imebatilishwa. Ili uweze kuunganisha tena, FuzeVPN itaunda jozi mpya ya funguo kwenye kifaa hiki.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'Wasifu wako wa AmneziaWG unawashwa. Jaribu tena baada ya muda mfupi.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Wasifu mwingine wa AmneziaWG umeunganishwa na kifaa hiki. Ondoa wasifu wa zamani kabla ya kuunda mpya.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'Imeshindikana kuunganisha kupitia AmneziaWG. Jaribu itifaki au mtandao mwingine.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'Wasifu wa AmneziaWG umeondolewa na ufunguo wake umefutwa kwenye kifaa hiki.';
+
+  @override
   String get connection_connect => 'Unganisha';
 
   @override
@@ -506,6 +550,9 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get action_remove => 'Ondoa';
+
+  @override
+  String get action_removeAmneziaProfile => 'Ondoa AmneziaWG';
 
   @override
   String get settings_title => 'Mipangilio';

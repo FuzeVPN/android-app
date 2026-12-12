@@ -74,6 +74,50 @@ void main() {
     );
   });
 
+  test('AmneziaWG direct conserve ses métriques et ses deux familles IP', () {
+    final state = VpnRuntimeState.fromWire(const {
+      'status': 'connected',
+      'protocol': 'amneziawg',
+      'transport': 'stealth',
+      'location_id': 'test-01',
+      'ip_families': ['ipv4', 'ipv6'],
+      'received_bytes': 120,
+      'sent_bytes': 225,
+      'latest_handshake': 1726000005000,
+      'parameters': {'HeaderProtectionKey': 'opaque'},
+    }).copyWith();
+    expect(state.protocol, VpnProtocol.amneziaWg);
+    expect(state.transport, VpnTransport.direct);
+    expect(state.connectedIpFamilies, ['ipv4', 'ipv6']);
+    expect(state.receivedBytes, 120);
+    expect(state.sentBytes, 225);
+    expect(state.latestHandshake?.millisecondsSinceEpoch, 1726000005000);
+    expect(state.toString(), isNot(contains('opaque')));
+  });
+
+  test('AmneziaWG reprend le tunnel direct sans passer en Stealth', () {
+    VpnRuntimeState recovering(String code) => VpnRuntimeState.fromWire({
+      'status': 'connecting',
+      'protocol': 'amneziawg',
+      'message_code': code,
+      'ip_families': ['ipv4', 'ipv6'],
+      'system_protection': {'resume_state': 'waiting_network'},
+    });
+
+    final waiting = recovering('wireguard_waiting_network');
+    expect(waiting.isReconnecting, isTrue);
+    expect(waiting.isWaitingForNetwork, isTrue);
+    expect(waiting.connectedIpFamilies, isEmpty);
+    final reconnecting = recovering('wireguard_recovering');
+    expect(reconnecting.isWireGuardRecovery, isTrue);
+    expect(reconnecting.isReconnecting, isTrue);
+    expect(reconnecting.isWaitingForNetwork, isFalse);
+    expect(recovering('system_vpn_restoring').isWaitingForNetwork, isTrue);
+    final stalled = recovering(VpnRuntimeState.stealthRecoveryStalledCode);
+    expect(stalled.isStealthRecoveryStalled, isFalse);
+    expect(stalled.isReconnecting, isFalse);
+  });
+
   test('ne relaie pas de détail natif non stable comme message', () {
     final VpnRuntimeState state = VpnRuntimeState.fromWire(<Object?, Object?>{
       'phase': 'error',

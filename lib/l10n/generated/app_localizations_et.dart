@@ -312,6 +312,50 @@ class AppLocalizationsEt extends AppLocalizations {
       'Võrkudele ja riikidele, mis blokeerivad VPN-e: ühendus paistab tavalise veebiliiklusena. Aeglasem: hoia seda varuks.';
 
   @override
+  String get connection_protocolAmneziaWgHint =>
+      'Otsene UDP-tunnel ainult ühilduvates serverites.';
+
+  @override
+  String get connection_amneziaLocationLocked =>
+      'Asukoha muutmiseks eemalda AmneziaWG profiil ajal, mil VPN-ühendus on katkestatud.';
+
+  @override
+  String get connection_removeAmneziaTitle =>
+      'Kas eemaldada AmneziaWG profiil?';
+
+  @override
+  String get connection_removeAmneziaBody =>
+      'Rakendus eemaldab AmneziaWG profiili ja kustutab selle võtme sellest seadmest. Teised profiilid jäävad alles.';
+
+  @override
+  String get connection_removeOnlyAmneziaBody =>
+      'See on seadme ainus profiil. Selle eemaldamisel kustutatakse võti, seade eemaldatakse sinu kontolt ja vabaneb koht teisele seadmele.';
+
+  @override
+  String get connection_renewAmneziaTitle =>
+      'Kas uuendada AmneziaWG identiteeti?';
+
+  @override
+  String get connection_renewAmneziaBody =>
+      'Juurdepääs AmneziaWG-le on tühistatud. Uuesti ühenduse loomiseks loob FuzeVPN selles seadmes uue võtmepaari.';
+
+  @override
+  String get connection_amneziaActivating =>
+      'AmneziaWG profiili aktiveeritakse. Proovi hetke pärast uuesti.';
+
+  @override
+  String get connection_amneziaConflict =>
+      'Selle seadmega on seotud teine AmneziaWG profiil. Enne uue profiili loomist eemalda vana.';
+
+  @override
+  String get connection_amneziaTimeout =>
+      'AmneziaWG ei saanud ühendust luua. Proovi mõnda teist protokolli või võrku.';
+
+  @override
+  String get connection_amneziaRemoved =>
+      'AmneziaWG profiil eemaldati ja selle võti kustutati sellest seadmest.';
+
+  @override
   String get connection_connect => 'Ühenda';
 
   @override
@@ -506,6 +550,9 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get action_remove => 'Eemalda';
+
+  @override
+  String get action_removeAmneziaProfile => 'Eemalda AmneziaWG';
 
   @override
   String get settings_title => 'Seaded';

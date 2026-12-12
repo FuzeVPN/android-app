@@ -26,6 +26,8 @@ internal object WireGuardForegroundNotifier {
         val stealthStalled: Boolean = false,
         /** The app must refresh the entries. Independent of whether Android blocks traffic. */
         val openApp: Boolean = false,
+        /** Set by each new start, retained through recovery and relocalization. */
+        val amnezia: Boolean = false,
     )
 
     private val content = AtomicReference(Content())
@@ -43,18 +45,20 @@ internal object WireGuardForegroundNotifier {
     /** [isWaitingForNetwork]: a system start without a tunnel of this app waits for a network (VpnNotificationText). */
     fun startProtocol(context: Context, selected: VpnProtocol?, newStatus: VpnStatus,
                       isReconnecting: Boolean = false, requiresAction: Boolean = false,
-                      isWaitingForNetwork: Boolean = false, openApp: Boolean = false) {
-        content.set(Content(newStatus, selected, isReconnecting, requiresAction, isWaitingForNetwork, openApp = openApp))
+                      isWaitingForNetwork: Boolean = false, openApp: Boolean = false,
+                      amnezia: Boolean = false) {
+        content.set(Content(newStatus, selected, isReconnecting, requiresAction, isWaitingForNetwork,
+            openApp = openApp, amnezia = amnezia))
         if (BuildConfig.USE_PATCHED_WIREGUARD_AAR) {
             installPatchedApi()
             refreshPatchedNotification()
         }
     }
 
-    fun start(context: Context, initialStatus: VpnStatus) {
-        content.set(Content(initialStatus, VpnProtocol.WIREGUARD))
+    fun start(context: Context, initialStatus: VpnStatus, amnezia: Boolean = false) {
+        content.set(Content(initialStatus, VpnProtocol.WIREGUARD, amnezia = amnezia))
         if (useCompanionService()) {
-            VpnForegroundService.start(context, VpnProtocol.WIREGUARD, initialStatus)
+            VpnForegroundService.start(context, VpnProtocol.WIREGUARD, initialStatus, amnezia)
             return
         }
         installPatchedApi()
@@ -78,7 +82,7 @@ internal object WireGuardForegroundNotifier {
         }
         if (useCompanionService()) {
             VpnForegroundService.update(context, VpnProtocol.WIREGUARD, newStatus,
-                isReconnecting, isWaitingForNetwork, shown.stealth)
+                isReconnecting, isWaitingForNetwork, shown.stealth, shown.amnezia)
             return
         }
         refreshPatchedNotification()
@@ -145,7 +149,7 @@ internal object WireGuardForegroundNotifier {
             "create" -> (arguments?.firstOrNull() as? Context)?.let { context ->
                 val shown = content.get()
                 VpnForegroundService.notificationFor(context, shown.protocol, shown.status, shown.reconnecting,
-                    shown.actionRequired, shown.waitingForNetwork, shown.stealth, shown.stealthStalled, shown.openApp)
+                    shown.actionRequired, shown.waitingForNetwork, shown.stealth, shown.stealthStalled, shown.openApp, shown.amnezia)
             }
             "toString" -> "FuzeVPN WireGuard foreground notification factory"
             "hashCode" -> System.identityHashCode(proxy)

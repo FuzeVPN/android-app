@@ -311,8 +311,8 @@ internal class WireGuardWorkerFixture : AutoCloseable {
         }
     }
 
-    private companion object {
-        fun holdUninterruptibly(gate: CountDownLatch?) {
+    internal companion object {
+        private fun holdUninterruptibly(gate: CountDownLatch?) {
             var interrupted = false
             while (gate != null && gate.count > 0) {
                 try {
