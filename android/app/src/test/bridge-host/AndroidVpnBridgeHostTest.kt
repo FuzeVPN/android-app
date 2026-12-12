@@ -2083,6 +2083,13 @@ class AndroidVpnBridgeHostTest {
         assertFalse("stop" in HarnessControl.openVpnService)
     }
 
+    // endOpenVpnRecoveryLocked publishes the state before notifying on the bridge thread.
+    // Observing the new tile state alone does not mean that startProtocol has run.
+    private fun awaitOpenVpnRecoveryErrorNotification(requiresAction: Boolean) {
+        val expected = "startProtocol(OPENVPN,ERROR,reconnecting=false,action=$requiresAction)"
+        eventually("notification $expected") { HarnessControl.notifications.contains(expected) }
+    }
+
     // A definitive refusal still ends the session at once and says so: TUN released, resume blocked.
     @Test fun aDefinitiveFailureDuringTheRecoveryStillEndsTheSession() {
         connectOpenVpn()
@@ -2091,8 +2098,7 @@ class AndroidVpnBridgeHostTest {
         eventually("TUN hold released") { HarnessControl.openVpnService.lastOrNull() == "stop" }
         eventually("error published") { bridge.quickTileState().messageCode == "openvpn_profile_unavailable" }
         assertEquals(VpnStatus.ERROR, bridge.quickTileState().status)
-        assertTrue(HarnessControl.notifications.toString(),
-            HarnessControl.notifications.contains("startProtocol(OPENVPN,ERROR,reconnecting=false,action=true)"))
+        awaitOpenVpnRecoveryErrorNotification(requiresAction = true)
         assertEquals(0, HarnessControl.openVpnReconnects)
         val record = registry().snapshot()!!
         assertEquals(SystemVpnResumeStatus.BLOCKED, record.status)
@@ -2138,8 +2144,7 @@ class AndroidVpnBridgeHostTest {
         assertNull(call("storageWriteCurrentDevice", mapOf("account_id" to ACCOUNT, "device_id" to "device-2")).await().error)
         eventually("TUN hold released", seconds = 3) { HarnessControl.openVpnService.lastOrNull() == "stop" }
         eventually("tunnel ended") { published() == "error/openvpn/openvpn_recovery_exhausted" }
-        assertTrue(HarnessControl.notifications.toString(),
-            HarnessControl.notifications.contains("startProtocol(OPENVPN,ERROR,reconnecting=false,action=true)"))
+        awaitOpenVpnRecoveryErrorNotification(requiresAction = true)
         com.fuzevpn.android.openvpn.OpenVpnController.network = true
         Thread.sleep(300)
         assertEquals(0, HarnessControl.openVpnReconnects)
@@ -2269,10 +2274,7 @@ class AndroidVpnBridgeHostTest {
         HarnessControl.openVpnCertificate = "missing"
         loseNetwork()
         eventually("error published") { bridge.quickTileState().messageCode == "openvpn_profile_unavailable" }
-        // Its notification follows the publication on the bridge's thread (endOpenVpnRecoveryLocked).
-        eventually("error notified") {
-            HarnessControl.notifications.contains("startProtocol(OPENVPN,ERROR,reconnecting=false,action=false)")
-        }
+        awaitOpenVpnRecoveryErrorNotification(requiresAction = false)
         assertFalse(HarnessControl.notifications.toString(),
             HarnessControl.notifications.any { it.contains(",ERROR,") && it.endsWith("action=true)") })
     }
@@ -2362,10 +2364,9 @@ class AndroidVpnBridgeHostTest {
         loseNetwork()
         eventually("renewal refused") { bridge.quickTileState().messageCode == "openvpn_renewal_required" }
         eventually("TUN hold released") { HarnessControl.openVpnService.lastOrNull() == "stop" }
+        awaitOpenVpnRecoveryErrorNotification(requiresAction = true)
         val events = settledEvents()
         assertEquals(events.toString(), "error/openvpn/openvpn_renewal_required", events.last())
-        assertTrue(HarnessControl.notifications.toString(),
-            HarnessControl.notifications.contains("startProtocol(OPENVPN,ERROR,reconnecting=false,action=true)"))
         val record = registry().snapshot()!!
         assertEquals(SystemVpnResumeStatus.BLOCKED, record.status)
         assertEquals("openvpn_renewal_required", record.errorCode)
