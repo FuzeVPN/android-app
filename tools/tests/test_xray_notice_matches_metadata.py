@@ -2,7 +2,7 @@
 """REL-2: the Xray-core MPL-2.0 notices name the engine the AAR actually carries.
 
 The licence screen (lib/app.dart, "github.com/xtls/xray-core" entry) and
-THIRD_PARTY_NOTICES.md state the Xray-core release, its commit and the file
+THIRD_PARTY_NOTICES.md state the Xray-core release, its commit and the files
 FuzeVPN modified. Those values are read here from the approved AAR's
 metadata and from the reviewed patch manifest it names, never copied into this
 test, so rebuilding the AAR with another Xray-core or another patch fails here
@@ -89,7 +89,10 @@ class XrayNoticeMatchesMetadataTests(unittest.TestCase):
             with self.subTest(field=key):
                 self.assertEqual(xray[key], manifest[key])
         self.assertEqual(xray["patch"]["patchSha256"], manifest["patch_sha256"])
-        self.assertEqual([xray["patch"]["file"]], self.engine["files"])
+        self.assertEqual([{"file": entry["path"], "originalSha256": entry["original_sha256"],
+                           "patchedSha256": entry["patched_sha256"],
+                           "substitutions": sum(s["count"] for s in entry["substitutions"])}
+                          for entry in manifest["files"]], xray["patch"]["files"])
         self.assertRegex(xray["commit"], r"\A[0-9a-f]{40}\Z")
         self.assertTrue(xray["version"].endswith("-" + xray["commit"][:SHORT_COMMIT]))
         self.assertRegex(xray["engineVersion"], r"\A[0-9]+\.[0-9]+\.[0-9]+\Z")
@@ -112,9 +115,9 @@ class XrayNoticeMatchesMetadataTests(unittest.TestCase):
         problems = notice_problems(repatched, self.app, self.notices)
         self.assertIn("lib/app.dart: modified file app/proxyman/outbound/handler.go", problems)
         self.assertIn("THIRD_PARTY_NOTICES.md stealth section: modified file app/proxyman/outbound/handler.go", problems)
-        stale = self.app.replace("app/proxyman/inbound/worker.go", "app/proxyman/inbound/inbound.go")
-        self.assertIn(f"lib/app.dart: modified file {self.engine['files'][0]}",
-                      notice_problems(self.engine, stale, self.notices))
+        for path in self.engine["files"]:
+            stale = self.app.replace(path, "old.go")
+            self.assertIn(f"lib/app.dart: modified file {path}", notice_problems(self.engine, stale, self.notices))
 
 
 if __name__ == "__main__":

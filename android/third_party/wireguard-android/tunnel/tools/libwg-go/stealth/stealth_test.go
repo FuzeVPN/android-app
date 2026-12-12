@@ -568,6 +568,38 @@ func TestStopAndSwitchCloseXHTTPConnections(t *testing.T) {
 	first.none(t, time.Second)
 }
 
+func TestXHTTPPoolsFollowOutboundLifetime(t *testing.T) {
+	install(t)
+	e := newEntry(t)
+	wg := wireGuard(t)
+	server := serverJSONText("127.0.0.1", e.port(), TransportXHTTP, "", `,"path":"/p","mode":"auto"`)
+	for cycle := 0; cycle < 8; cycle++ {
+		handle, local := start(t, wg, server)
+		client := e.dialled(t, wg, local, 5*time.Second)
+		first := current.guard.dialers
+		if first.Len() != 1 {
+			t.Fatal("XHTTP did not use the outbound's pool")
+		}
+		if cycle == 0 {
+			// A replacement with the same destination still has its own pool.
+			if code := Switch(handle, []byte(server)); code != 0 {
+				t.Fatalf("switch: %d", code)
+			}
+			closed(t, client, 3*time.Second)
+			client = e.dialled(t, wg, local, 5*time.Second)
+			if first.Len() != 0 || current.guard.dialers.Len() != 1 {
+				t.Fatal("switch did not retire only the previous pool")
+			}
+		}
+		active := current.guard.dialers
+		Stop(handle)
+		closed(t, client, 3*time.Second)
+		if active.Len() != 0 || tracked() != 0 {
+			t.Fatalf("cycle %d retained %d pools and %d connections", cycle, active.Len(), tracked())
+		}
+	}
+}
+
 func TestVersion(t *testing.T) {
 	if Version() != "26.11.9" {
 		t.Fatalf("version: %s", Version())

@@ -16,6 +16,7 @@ internal object DeviceProfile {
     /** Amazon's own feature for Fire TV devices, and the Amazon Appstore's installer package. */
     private const val FIRE_TV_FEATURE = "amazon.hardware.fire_tv"
     private const val AMAZON_APPSTORE = "com.amazon.venezia"
+    private const val GOOGLE_PLAY = "com.android.vending"
     private val HANDHELD: Map<String, Any> = mapOf("television" to false, "amazon" to false)
 
     fun register(context: Context, messenger: BinaryMessenger) {
@@ -41,9 +42,13 @@ internal object DeviceProfile {
         val fireTv = packages.hasSystemFeature(FIRE_TV_FEATURE)
         val television = uiMode == Configuration.UI_MODE_TYPE_TELEVISION ||
             packages.hasSystemFeature(PackageManager.FEATURE_LEANBACK) || fireTv
+        // Use the installer only to select the update link. Never assume that
+        // a sideload or an unknown source can be replaced by a Play build.
+        val source = installer(context)
         return mapOf(
             "television" to television,
-            "amazon" to (fireTv || installer(context) == AMAZON_APPSTORE),
+            "amazon" to (fireTv || source == AMAZON_APPSTORE),
+            "play_install" to (!fireTv && source == GOOGLE_PLAY),
         )
     }
 

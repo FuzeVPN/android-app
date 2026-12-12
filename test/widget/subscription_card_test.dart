@@ -34,6 +34,51 @@ const _yearly = PlaySubscriptionPlan(
 );
 
 void main() {
+  testWidgets('a Fire TV account refreshes server access without Play', (
+    tester,
+  ) async {
+    final api = _BillingApi();
+    final account = BillingAccount(
+      userId: 'amazon-user',
+      accessToken: 'amazon-session',
+      scope: Object(),
+    );
+    final billing = BillingController(
+      gateway: const UnavailablePlayBillingGateway.otherStore(),
+      api: api,
+      currentAccount: () => account,
+    );
+    addTearDown(billing.dispose);
+    await billing.refreshSubscriptionIfStale();
+    await tester.pumpWidget(_app(billing));
+    await tester.pumpAndSettle();
+    final copy = AppLocalizations.of(
+      tester.element(find.byType(SubscriptionCard)),
+    );
+    expect(find.text(copy.billing_otherStore), findsOneWidget);
+    expect(find.byKey(const ValueKey('subscription-open')), findsNothing);
+    expect(find.byKey(const ValueKey('subscription-restore')), findsNothing);
+    expect(find.byKey(const ValueKey('subscription-refresh')), findsOneWidget);
+    expect(api.subscriptionRequests, 1);
+    expect(api.contextRequests, 0);
+
+    billing.onAppPaused();
+    api.subscription = const BillingSubscription(
+      status: 'active',
+      hasAccess: true,
+      provider: 'google_play',
+    );
+    await billing.onAppResumed();
+    await tester.pumpAndSettle();
+    expect(api.subscriptionRequests, 2);
+    expect(api.contextRequests, 0);
+    expect(billing.messageKey, isNull);
+    expect(billing.subscription?.hasAccess, isTrue);
+    expect(billing.canManagePlaySubscription, isFalse);
+    expect(find.byKey(const ValueKey('subscription-manage')), findsNothing);
+    expect(find.byKey(const ValueKey('subscription-restore')), findsNothing);
+  });
+
   setUpAll(() async {
     if (!_billingReview) return;
     TestWidgetsFlutterBinding.ensureInitialized();

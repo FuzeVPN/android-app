@@ -203,13 +203,13 @@ void diagnosticsControllerTests() {
         'sign-in', () async {
       final h = await _diagnosticHarness();
       addTearDown(h.close);
-      await h.controller.signOut();
       final gate = Completer<void>();
       h.preferences
         ..writes = 0
         ..firstWriteGate = gate;
       final enable = h.controller.setAutomaticDiagnostics(true);
       await Future<void>.delayed(Duration.zero);
+      await h.controller.signOut();
       h.api.loginResult = _session('session-b');
       h.api.profilesByToken['session-b'] = _profile('user-b');
       expect(
@@ -224,9 +224,9 @@ void diagnosticsControllerTests() {
       expect(h.preferences.enabled, isFalse);
     });
 
-    test('a session restored at launch keeps its automatic consent', () async {
-      final h = await _diagnosticHarness();
-      await h.controller.setAutomaticDiagnostics(true);
+    Future<(VpnAppController, _DiagnosticTunnel)> reopen(
+      _DiagnosticsHarness h,
+    ) async {
       await h.close();
       final tunnel = _DiagnosticTunnel();
       h.store.tunnel = tunnel;
@@ -247,21 +247,85 @@ void diagnosticsControllerTests() {
       });
       await controller.initialize();
       await pumpEventQueue();
+      return (controller, tunnel);
+    }
+
+    test('a session restored at launch keeps its automatic consent', () async {
+      final h = await _diagnosticHarness();
+      await h.controller.setAutomaticDiagnostics(true);
+      final (controller, _) = await reopen(h);
       expect(controller.profile?.userId, 'user-a');
       expect(controller.automaticDiagnostics, isTrue);
       expect(h.preferences.enabled, isTrue);
     });
 
-    // F9 review: an admission during the startup read of the preference skips
-    // that stale consent only. The metadata still loads, so that a later
-    // opt-in in this session sends automatic reports.
-    test('an admission during the startup preference read still loads the '
-        'diagnostic metadata', () async {
+    test('a failed reset and restart cannot transfer automatic reporting '
+        'to another account', () async {
+      final h = await _diagnosticHarness();
+      await h.controller.setAutomaticDiagnostics(true);
+      expect(h.preferences.owner, 'user-a');
+      await h.controller.signOut();
+      h.preferences.failWrite = true;
+      h.api.loginResult = _session('session-b');
+      h.api.profilesByToken['session-b'] = _profile('user-b');
+      expect(
+        await h.controller.signIn(
+          email: 'b@example.test',
+          password: 'synthetic',
+        ),
+        isTrue,
+      );
+      await pumpEventQueue();
+      expect(h.controller.automaticDiagnostics, isFalse);
+      expect(h.preferences.owner, 'user-a');
+      h.preferences.failWrite = false;
+      final (controller, tunnel) = await reopen(h);
+      expect(controller.profile?.userId, 'user-b');
+      expect(controller.automaticDiagnostics, isFalse);
+      const failure = VpnRuntimeState(
+        phase: VpnRuntimePhase.error,
+        messageCode: 'vpn_host_destroyed',
+      );
+      tunnel.emitState(failure);
+      await pumpEventQueue();
+      expect(h.transport.requests, isEmpty);
+
+      // Only a successful explicit opt-in by B can authorize these reports.
+      h.preferences.failWrite = true;
+      await controller.setAutomaticDiagnostics(true);
+      expect(controller.diagnosticsPreferenceFailed, isTrue);
+      expect(controller.automaticDiagnostics, isFalse);
+      h.preferences.failWrite = false;
+      await controller.setAutomaticDiagnostics(true);
+      expect(h.preferences.owner, 'user-b');
+      expect(controller.automaticDiagnostics, isTrue);
+      tunnel.emitState(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
+      tunnel.emitState(failure);
+      await pumpEventQueue();
+      expect(h.transport.requests, hasLength(1));
+    });
+
+    test('a delayed consent read cannot undo a manual refusal', () async {
+      final h = await _diagnosticHarness();
+      await h.controller.setAutomaticDiagnostics(true);
+      final gate = Completer<void>();
+      h.preferences.readGate = gate;
+      final (controller, _) = await reopen(h);
+      expect(controller.automaticDiagnostics, isFalse);
+      await controller.setAutomaticDiagnostics(false);
+      gate.complete();
+      await pumpEventQueue();
+      expect(controller.automaticDiagnostics, isFalse);
+      expect(h.preferences.owner, isNull);
+    });
+
+    test('an admission skips the previous consent and still loads '
+        'the diagnostic metadata', () async {
       final readGate = Completer<void>();
       final h = await _diagnosticHarness(
         signedIn: false,
         withPreferences: _DiagnosticPreferences()
-          ..enabled = true
+          ..owner = 'user-a'
           ..readGate = readGate,
       );
       addTearDown(h.close);
@@ -274,7 +338,7 @@ void diagnosticsControllerTests() {
       );
       readGate.complete();
       await pumpEventQueue();
-      // The read began before the admission: its consent is not applied.
+      // An explicit admission never loads the old consent, even for A.
       expect(h.controller.automaticDiagnostics, isFalse);
       expect(h.preferences.enabled, isFalse);
 
@@ -505,7 +569,8 @@ class _DiagnosticsHarness {
 
 class _DiagnosticPreferences extends _FakePreferences
     implements DiagnosticPreferenceStore {
-  bool enabled = false;
+  String? owner;
+  bool get enabled => owner != null;
   bool failWrite = false;
   Completer<void>? firstWriteGate;
 
@@ -513,17 +578,17 @@ class _DiagnosticPreferences extends _FakePreferences
   Completer<void>? readGate;
   int writes = 0;
   @override
-  Future<bool> readAutomaticDiagnostics() async {
-    final bool value = enabled;
+  Future<bool> readAutomaticDiagnostics({required String userId}) async {
+    final bool value = owner == userId;
     await readGate?.future;
     return value;
   }
 
   @override
-  Future<void> writeAutomaticDiagnostics(bool value) async {
+  Future<void> writeAutomaticDiagnostics(String? userId) async {
     if (++writes == 1) await firstWriteGate?.future;
     if (failWrite) throw StateError('storage');
-    enabled = value;
+    owner = userId;
   }
 }
 

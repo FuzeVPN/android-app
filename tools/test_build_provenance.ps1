@@ -27,6 +27,7 @@ if ($LASTEXITCODE -ne 0) { throw 'Native integrity tests failed.' }
 if ($LASTEXITCODE -ne 0) { throw 'Merged permission tests failed.' }
 
 . (Join-Path $PSScriptRoot 'wireguard_manifest.ps1')
+. (Join-Path $PSScriptRoot 'wireguard_aar.ps1')
 . (Join-Path $root 'android/app/src/main/cpp/tools/native_bundle_import.ps1')
 $namespace = 'http://schemas.android.com/apk/res/android'
 $source = '<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application /></manifest>'
@@ -47,6 +48,73 @@ foreach ($invalid in @($source, $published.Replace('minSdkVersion="24"', 'minSdk
     if (-not $rejected) { throw 'Invalid published SDK metadata was accepted.' }
 }
 Write-Host 'PASS: missing/legacy/inconsistent SDK metadata is rejected.'
+
+# Exercise the same directory publication as the AAR repackager, without
+# compiling or publishing anything in the repository's WireGuard tree.
+& {
+    $tree = Join-Path $OutputDirectory ('wireguard-pair-' + [guid]::NewGuid().ToString('N'))
+    $source = Join-Path $tree 'android/third_party/wireguard-android'
+    $work = Join-Path $tree 'build/wireguard-aar-publish'
+    $null = [IO.Directory]::CreateDirectory($source)
+    $name = 'tunnel-1.0.20260102-fuzevpn-fgs.aar'
+    $inputFile = Join-Path $tree 'fixture.aar'
+    $dist = Join-Path $source 'dist'
+    $aarFile = Join-Path $dist $name
+    $metadataFile = Join-Path $dist ([IO.Path]::ChangeExtension($name, 'metadata.json'))
+    function New-TestRecord([string]$Content) {
+        [IO.File]::WriteAllText($inputFile, $Content)
+        return @{
+            artifact = $name
+            sha256 = (Get-FileHash -LiteralPath $inputFile -Algorithm SHA256).Hash.ToLowerInvariant()
+            nativeBuild = @{ ndk = @{ revision = '28.2.13676358' } }
+        }
+    }
+    function Assert-TestPair([string]$Content, [string]$Record) {
+        if ([IO.File]::ReadAllText($aarFile) -cne $Content -or [IO.File]::ReadAllText($metadataFile) -cne $Record) {
+            throw 'Mismatched AAR and metadata after publication.'
+        }
+    }
+    $old = New-TestRecord 'old' | ConvertTo-Json -Depth 4
+    $failed = $false
+    try { Publish-WireGuardAar $source $name $inputFile $old } catch { $failed = $true }
+    if (-not $failed) { throw 'Accepted a source subtree in place of the project root.' }
+    Publish-WireGuardAar $tree $name $inputFile $old
+    Assert-TestPair 'old' $old
+    if (-not [IO.File]::Exists((Join-Path $work 'aar-publish.lock')) -or
+        [IO.Directory]::Exists((Join-Path $source 'build'))) {
+        throw 'WireGuard staging leaked outside the project build directory.'
+    }
+    # No staged candidate remains. The second rename must fail and restore dist.
+    $failed = $false
+    try { Set-WireGuardDistribution (Get-WireGuardPublicationPaths $tree) } catch { $failed = $true }
+    if (-not $failed) { throw 'Published a missing AAR candidate.' }
+    Assert-TestPair 'old' $old
+    $entry = New-TestRecord 'new'
+    $new = $entry | ConvertTo-Json -Depth 4
+    $entry.nativeBuild.ndk.path = 'C:/Users/example/sdk/ndk/28.2.13676358'
+    foreach ($invalid in @($old, ($entry | ConvertTo-Json -Depth 4))) {
+        $failed = $false
+        try { Publish-WireGuardAar $tree $name $inputFile $invalid } catch { $failed = $true }
+        if (-not $failed) { throw 'Accepted an AAR with stale or workstation-specific provenance.' }
+        Assert-TestPair 'old' $old
+    }
+    # Simulate interruption between renames and an unsuccessful next attempt.
+    [IO.Directory]::Move($dist, (Join-Path $work 'aar-previous'))
+    try { Publish-WireGuardAar $tree $name $inputFile $old } catch { }
+    Assert-TestPair 'old' $old
+    Publish-WireGuardAar $tree $name $inputFile $new
+    Assert-TestPair 'new' $new
+    if ([IO.File]::ReadAllText((Join-Path $work "aar-previous/$name")) -cne 'old') {
+        throw 'Previous WireGuard archive missing from the project build directory.'
+    }
+    $other = Join-Path $dist 'other.txt'
+    [IO.File]::WriteAllText($other, 'keep')
+    $failed = $false
+    try { Publish-WireGuardAar $tree $name $inputFile $new } catch { $failed = $true }
+    if (-not $failed -or [IO.File]::ReadAllText($other) -cne 'keep') { throw 'Replaced unrelated files.' }
+    Assert-TestPair 'new' $new
+    Write-Host 'PASS: AAR publication validates the pair, restores on failure and preserves unrelated files.'
+}
 
 $fixture = Join-Path $OutputDirectory ('import-destination-' + [guid]::NewGuid().ToString('N'))
 $importer = Join-Path $fixture 'android/app/src/main/cpp/tools'

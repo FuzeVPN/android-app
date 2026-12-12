@@ -12,9 +12,10 @@ reply to a direct handshake initiation.
 
 The package is copied with libwg-go's go.mod and go.sum into a temporary module.
 Modules come only from the reviewed source distribution (prepare_go_proxy.py),
-with no network access and the local toolchain (GOTOOLCHAIN=local). The
-comparison with Xray's infra/conf needs modules that go.sum does not pin: it is
-behind the stealth_infraconf build tag and does not run here.
+with no network access and the local toolchain (GOTOOLCHAIN=local). Vet and
+tests use the production Xray overlay in a temporary vendor tree. The comparison
+with Xray's infra/conf needs modules that go.sum does not pin: it is behind
+the stealth_infraconf build tag and does not run here.
 
 GoBackendPeerUpdateTests check the endpoint and keepalive update of the running
 peer (GoBackend.updatePeerEndpoint) against wgSetConfig's filter and the pinned
@@ -23,6 +24,8 @@ wireguard-go, from the same offline module source.
 A Go toolchain is required: FUZEVPN_GO names go.exe, otherwise go is looked up
 on PATH.
 """
+import hashlib
+import json
 import os
 from pathlib import Path
 import re
@@ -50,6 +53,7 @@ OFFLINE_TESTS = (
     "TestPortInUse",
     "TestEntryPortIsNeverTheWireGuardPort",
     "TestStopAndSwitchCloseXHTTPConnections",
+    "TestXHTTPPoolsFollowOutboundLifetime",
     "TestVersion",
     "TestDownlinkPacketsCountWhatReachesWireGuardSinceStartOrSwitch",
     "TestDownlinkCountsEachDatagramBeforeItIsWritten",
@@ -68,6 +72,28 @@ def build_tag(source: str):
 
 
 class StealthEngineGoTests(unittest.TestCase):
+    def xray_overlay(self, module: Path) -> Path:
+        # Go refuses overlays within the module cache. Follow the Android
+        # build's vendor + overlay path, using the reviewed source copies.
+        manifest = json.loads((LIBWG_GO / "xray-udp-queue.json").read_text(encoding="utf-8"))
+        name, version = manifest["module"], manifest["version"]
+        vendor = module / "vendor"
+        self.assertIn(f"# {name} {version}", (vendor / "modules.txt").read_text(encoding="utf-8").splitlines())
+        changed = PREPARE_PROXY.parent / "modified" / f"{name}@{version}"
+        replacements = {}
+        for entry in manifest["files"]:
+            original = (vendor / name / entry["path"]).resolve()
+            patched = (changed / entry["path"]).resolve()
+            self.assertTrue(original.is_relative_to(vendor) and patched.is_relative_to(PREPARE_PROXY.parent / "modified"))
+            self.assertEqual(entry["original_sha256"], hashlib.sha256(original.read_bytes()).hexdigest(), original)
+            self.assertEqual(entry["patched_sha256"], hashlib.sha256(patched.read_bytes()).hexdigest(), patched)
+            self.assertNotIn(str(original), replacements)
+            replacements[str(original)] = str(patched)
+        self.assertIn(str(vendor / name / "app/proxyman/inbound/worker.go"), replacements)
+        output = module / "overlay.json"
+        output.write_text(json.dumps({"Replace": replacements}), encoding="utf-8")
+        return output
+
     def test_only_the_infra_conf_comparison_is_behind_its_build_tag(self):
         sources = {path.name: path.read_text(encoding="utf-8") for path in sorted(STEALTH.glob("*.go"))}
         self.assertIn("infraconf_test.go", sources)
@@ -86,7 +112,7 @@ class StealthEngineGoTests(unittest.TestCase):
         self.assertTrue(toolchain and Path(toolchain).is_file(), "a Go toolchain is required: set FUZEVPN_GO or put go on PATH")
         temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(temporary.cleanup)
-        root = Path(temporary.name)
+        root = Path(temporary.name).resolve()
         proxy = subprocess.run([sys.executable, "-B", str(PREPARE_PROXY), str(root / "proxy")],
                                capture_output=True, text=True, check=True).stdout.strip()
         module = root / "module"
@@ -94,11 +120,15 @@ class StealthEngineGoTests(unittest.TestCase):
         for name in ("go.mod", "go.sum"):
             shutil.copyfile(LIBWG_GO / name, module / name)
         for source in STEALTH.glob("*.go"):
+            # go mod vendor considers all tags, even when go test would skip this file.
+            if source.name == "infraconf_test.go":
+                continue
             shutil.copyfile(source, module / "stealth" / source.name)
+        go_mod = (module / "go.mod").read_bytes()
         go_sum = (module / "go.sum").read_bytes()
         environment = {key: value for key, value in os.environ.items() if not key.startswith("GO")}
         environment.update({
-            "GOPROXY": proxy, "GOSUMDB": "off", "GOFLAGS": "-mod=readonly -modcacherw", "GOTOOLCHAIN": "local",
+            "GOPROXY": proxy, "GOSUMDB": "off", "GOFLAGS": "-modcacherw", "GOTOOLCHAIN": "local",
             "GOWORK": "off", "GOENV": "off", "CGO_ENABLED": "0", "GOMAXPROCS": "2",
             "GOPATH": str(root / "gopath"), "GOMODCACHE": str(root / "modcache"), "GOCACHE": str(root / "gocache"),
         })
@@ -108,15 +138,19 @@ class StealthEngineGoTests(unittest.TestCase):
                                     text=True, encoding="utf-8", errors="replace", timeout=1500)
             return result.returncode, result.stdout + result.stderr
 
-        code, output = run("vet", "./stealth")
+        code, output = run("mod", "vendor")
+        self.assertEqual(0, code, "go mod vendor:\n" + output)
+        flags = ("-mod=vendor", f"-overlay={self.xray_overlay(module)}")
+        code, output = run("vet", *flags, "./stealth")
         self.assertEqual(0, code, "go vet ./stealth:\n" + output)
-        code, output = run("test", "-count=1", "-p", "2", "-v", "./stealth")
+        code, output = run("test", *flags, "-count=1", "-p", "2", "-v", "./stealth")
         self.assertEqual(0, code, "go test ./stealth:\n" + output)
         for test in OFFLINE_TESTS:
             self.assertRegex(output, rf"(?m)^--- PASS: {test} ", output)
         for test in INFRA_CONF_TESTS:
             self.assertNotIn(test, output)
         self.assertNotRegex(output, r"(?m)^--- (FAIL|SKIP)")
+        self.assertEqual(go_mod, (module / "go.mod").read_bytes(), "go.mod changed during the test")
         self.assertEqual(go_sum, (module / "go.sum").read_bytes(), "go.sum changed: a module is missing from it")
 
 
@@ -176,6 +210,22 @@ import (
 type countingBind struct {
 	conn.Bind
 	opens atomic.Int32
+}
+
+func TestWireGuardLogOnlyReportsFixedCategories(t *testing.T) {
+	var reports []string
+	report := func(code string) { reports = append(reports, code) }
+	logger := wireGuardLogger(report)
+	logger.Verbosef("Receiving from %v", "192.0.2.1:51820")
+	for i := 0; i < 2; i++ {
+		logger.Errorf("%v - Failed to send data packets: %v", "peer(abc…xyz)", "192.0.2.1:51820")
+	}
+	logger.Errorf("IpcSet: %v", "peer identifier")
+	logger.Errorf("unrecognized [2001:db8::1]:51820")
+	wireGuardLogger(report).Errorf("IpcSet: %v", "new tunnel")
+	if got := strings.Join(reports, ","); got != "wg_send,wg_config,wg_engine_error,wg_config" {
+		t.Fatal(got)
+	}
 }
 
 func (b *countingBind) Open(port uint16) ([]conn.ReceiveFunc, uint16, error) {
@@ -277,6 +327,11 @@ class GoBackendPeerUpdateTests(unittest.TestCase):
         api = (LIBWG_GO / "api-android.go").read_text(encoding="utf-8").replace("\r\n", "\n")
         peer_filter = re.search(r"(?ms)^func isPeerOnlyConfig\(settings string\) bool \{\n.*?^\}\n", api)
         self.assertIsNotNone(peer_filter, "api-android.go lacks isPeerOnlyConfig")
+        logger = re.search(r"(?ms)^func wireGuardLogger\(report func\(string\)\) \*device.Logger \{\n.*?^\}\n", api)
+        self.assertIsNotNone(logger, "api-android.go lacks wireGuardLogger")
+        self.assertIn("logger := wireGuardLogger(func(code string)", api)
+        self.assertEqual(1, api.count("C.__android_log_write("))
+        self.assertIn('C.__android_log_write(C.ANDROID_LOG_ERROR, cstring("FuzeVPN/WireGuard"), cstring(code))', api)
         temporary = tempfile.TemporaryDirectory(ignore_cleanup_errors=True)
         self.addCleanup(temporary.cleanup)
         root = Path(temporary.name)
@@ -290,6 +345,8 @@ class GoBackendPeerUpdateTests(unittest.TestCase):
         shutil.copyfile(LIBWG_GO / "go.sum", module / "go.sum")
         (module / "filter.go").write_text('package peerupdate\n\nimport "strings"\n\n// From libwg-go/api-android.go.\n'
                                           + peer_filter[0], encoding="utf-8", newline="\n")
+        (module / "logger.go").write_text('package peerupdate\n\nimport "sync"\nimport "golang.zx2c4.com/wireguard/device"\n\n'
+                                          + logger[0], encoding="utf-8", newline="\n")
         (module / "peer_update_test.go").write_text(PEER_UPDATE_TEST, encoding="utf-8", newline="\n")
         environment = {key: value for key, value in os.environ.items() if not key.startswith("GO")}
         environment.update({
@@ -302,6 +359,7 @@ class GoBackendPeerUpdateTests(unittest.TestCase):
         output = result.stdout + result.stderr
         self.assertEqual(0, result.returncode, output)
         self.assertIn("--- PASS: TestUpdateOnlyEndpointAndKeepaliveKeepTheSockets", output)
+        self.assertIn("--- PASS: TestWireGuardLogOnlyReportsFixedCategories", output)
 
 
 if __name__ == "__main__":

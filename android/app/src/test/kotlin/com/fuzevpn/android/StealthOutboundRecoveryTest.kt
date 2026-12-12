@@ -53,10 +53,22 @@ class StealthOutboundRecoveryTest {
         assertEquals(Action.NONE, at(3_000, State.WAITING_NETWORK, outage = 2))
         assertEquals(Action.NONE, at(4_000, State.RECOVERING, outage = 2))
         assertEquals(Action.RESTART, at(7_000, State.RECOVERING, outage = 2))
-        // An outage noticed while still connected restarts as well.
+        // The bridge can see a new outage and prove the same path again in a single reading.
         assertEquals(Action.NONE, at(8_000, State.CONNECTED, outage = 2))
-        assertEquals(Action.RESTART, at(30_000, State.CONNECTED, outage = 3))
+        assertEquals(Action.NONE, at(30_000, State.CONNECTED, outage = 3))
         assertEquals(Action.NONE, at(60_000, State.CONNECTED, outage = 3))
+    }
+
+    @Test fun proofDuringTheDebounceCancelsTheDeferredRestartOnly() {
+        recovery.start(0)
+        assertEquals(Action.RESTART, at(0, State.RECOVERING, outage = 1))
+        assertEquals(Action.NEXT, at(20_000, State.RECOVERING, outage = 1))
+        assertEquals(Action.NONE, at(21_000, State.WAITING_NETWORK, outage = 2))
+        assertEquals(Action.NONE, at(22_000, State.RECOVERING, outage = 2))
+        assertEquals(Action.NONE, at(23_000, State.CONNECTED, outage = 2))
+        assertEquals(Action.NONE, at(25_000, State.CONNECTED, outage = 2))
+        assertEquals(Action.NONE, at(60_000, State.CONNECTED, outage = 2))
+        assertEquals(Action.RESTART, at(61_000, State.RECOVERING, outage = 3))
     }
 
     // A restart goes back to the first candidate: the round counts from there, the switches made

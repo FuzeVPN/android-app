@@ -89,8 +89,7 @@ class ConnectionPage extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: TextButton.icon(
               key: const ValueKey('connection-error-update-app'),
-              onPressed: () =>
-                  openExternalLink(context, PublicLinks.playListing),
+              onPressed: () => _openAppUpdate(context),
               icon: const Icon(Icons.open_in_new),
               label: Text(context.copy('action.update')),
             ),

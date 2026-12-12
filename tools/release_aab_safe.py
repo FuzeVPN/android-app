@@ -136,6 +136,20 @@ def delivery_inventory(expected=None, inventory='SHA256SUMS'):
     require(records == actual, 'Delivery inventory fingerprint changed')
     return actual
 
+def verify_build_inputs(mode, tree, *, legacy_aab=False):
+    path = child(REPORT, 'build-inputs.json')
+    require(path.is_file(), 'Build inputs are missing')
+    raw = path.read_bytes()
+    inputs = json.loads(raw)
+    require(mode in ('aab', 'apk') and inputs['commit'] == PIN and inputs['tree'] == tree and
+            inputs['version'] == VERSION_NAME and inputs['version_code'] == VERSION_CODE and
+            inputs['repository'] == CONFIG['source_repository'] and Path(inputs['source']).resolve(strict=True) == REPO and
+            inputs.get('checks_skipped') is False and inputs.get('fuzevpn.usePatchedWireGuardAar') is True and
+            inputs.get('mode', 'aab' if legacy_aab else None) == mode and
+            (mode != 'apk' or inputs.get('abis') == [abi for _, abi in APK_ABIS]),
+            'Build inputs belong to another source or campaign')
+    return hashlib.sha256(raw).hexdigest()
+
 def release_evidence():
     """Bind all final receipts to this commit and these exact delivery bytes."""
     hashes = delivery_inventory()
@@ -144,12 +158,7 @@ def release_evidence():
     mapping, embedded = prefix+'aab-mapping.txt', prefix+'aab-embedded-mapping.txt'
     archive, apk = prefix+'sources.tar.gz', prefix+'universal.apk'
     tree = git('rev-parse', 'HEAD^{tree}')
-    inputs = json.loads(child(REPORT, 'build-inputs.json').read_text(encoding='utf-8'))
-    require(inputs['commit'] == PIN and inputs['tree'] == tree and inputs['version'] == VERSION_NAME and
-            inputs['version_code'] == VERSION_CODE and inputs['repository'] == CONFIG['source_repository'] and
-            Path(inputs['source']).resolve(strict=True) == REPO and inputs.get('checks_skipped') is False and
-            inputs.get('fuzevpn.usePatchedWireGuardAar') is True and inputs.get('mode', 'aab') == 'aab',
-            'Build inputs belong to another source or campaign')
+    verify_build_inputs('aab', tree, legacy_aab=True)
     output = json.loads(child(REPORT, 'build-output.json').read_text(encoding='utf-8'))
     require(output['unsigned_aab_sha256'] == hashes[unsigned] and output['mapping_sha256'] == hashes[mapping] and
             hashes[mapping] == hashes[embedded] and output.get('source_clean') is True, 'Build output fingerprints differ')
@@ -179,10 +188,12 @@ def release_evidence():
     reject_links(TESTED_APK)
     require(comparison['aab_sha256'] == hashes[signed] and comparison['tested_apk_sha256'] == sha(TESTED_APK),
             'Payload comparison identifies another binary')
-    entries = comparison['entries']
-    require(entries and len(entries) == comparison['compared_entries'] == comparison['identical_entries'] and
-            len({row['aab_entry'] for row in entries}) == len(entries) and all(row['same_bytes'] is True for row in entries),
+    # Recheck both archives, including an older receipt produced by the one-way comparison.
+    # A missing entry cannot be detected from the recorded counts alone.
+    actual = compare_payload(DELIVERY/signed, TESTED_APK)
+    require(all(comparison.get(key) == value for key, value in actual.items()),
             'Payload comparison is empty, duplicated or incomplete')
+    entries = actual['entries']
     identity = next((row['detail'] for row in qualification['checks']
                      if row['name'] == 'aab_and_generated_apk_native_identity'), None)
     require(identity and identity.get('all_identical') and identity.get('libraries') and
@@ -386,7 +397,7 @@ def prepare_build(scope, **inputs):
     run('source-integrity', [sys.executable, 'tools/package_android_sources.py', '--check', '--commit', PIN])
 
 def build():
-    prepare_build('AAB ARM32/ARM64 and derived qualification APK', mode='aab')
+    prepare_build('AAB ARM32/ARM64/x86_64 and derived qualification APK', mode='aab')
     # x86_64 is shipped so x86 devices never run the ARM WireGuard runtime under translation
     # (Go 1.26.9 and 1.27.4 procyieldAsm read CNTFRQ_EL0, which ndk_translation 0.2.3 rejects).
     run('build-aab', [FLUTTER, 'build', 'appbundle', '--release', '--no-pub', '--target-platform', 'android-arm64,android-arm,android-x64', '--android-project-arg=fuzevpn.usePatchedWireGuardAar=true'])
@@ -439,17 +450,54 @@ def local_validation():
     require(start <= generated <= finish, 'Canonical summary is outside this validation run')
     return data, proof
 
+COMMON_BUILD_STEPS = ('flutter-version', 'java-version', 'pub-get', 'translations', 'validation-docs', 'source-integrity')
+
+def build_proof(mode):
+    # Bind validation to the actual build of this campaign, including both the unsigned files'
+    # expected hashes and the command receipts. All three APKs share the same validation.
+    inputs = verify_build_inputs(mode, git('rev-parse', 'HEAD^{tree}'))
+    steps = ('build-aab',) if mode == 'aab' else tuple(
+        step + abi for _, abi in APK_ABIS for step in ('build-apk-', 'aapt2-badging-unsigned-'))
+    commands = {name: success_receipt(name) for name in COMMON_BUILD_STEPS + steps}
+    raw = child(REPORT, 'build-output.json' if mode == 'aab' else 'apk-build-output.json').read_bytes()
+    output = json.loads(raw)
+    require(output.get('source_clean') is True, 'Build output does not attest a clean source')
+    return output, {'mode': mode, 'inputs_sha256': inputs, 'output_sha256': hashlib.sha256(raw).hexdigest(),
+                    'commands': commands}
+
+def validated_campaign(mode, *, signing=False):
+    path = child(REPORT, 'project-validation.coverage.json')
+    require(path.is_file(), 'Project validation coverage is missing')
+    coverage = json.loads(path.read_text(encoding='utf-8'))
+    validation, proof = local_validation()
+    require(coverage.get('status') == 'PASS' and coverage.get('commit') == PIN and
+            coverage.get('checks') == validation['checks'] and coverage.get('proof') == proof,
+            'Canonical validation coverage changed after execution')
+    output = None
+    # Older, already signed campaigns have no build fingerprint in their coverage. Their
+    # final receipts can still be checked. Never accept that format to start signing.
+    if signing or 'build' in coverage:
+        output, build = build_proof(mode)
+        require(coverage.get('build') == build, 'Validation belongs to another build')
+    return validation, proof, output
+
 def validate():
     source_guard()
     output_guard()
     require(not (REPORT/'local-validation').exists(), 'Choose a new validation directory; no stale receipts may be reused')
     gradle_user_home_guard()  # The validation runner's Gradle builds use the same GRADLE_USER_HOME.
+    inputs = child(REPORT, 'build-inputs.json')
+    require(inputs.is_file(), 'Build inputs are missing')
+    mode = json.loads(inputs.read_text(encoding='utf-8')).get('mode')
+    _, build = build_proof(mode)
     run('project-validation', [PWSH, '-NoProfile', '-File', REPO/'tools/validate_project.ps1',
         '-FlutterRoot', CONFIG['flutter_root'], '-JavaHome', CONFIG['java_home'],
         '-AndroidSdk', CONFIG['android_sdk'], '-PythonExecutable', sys.executable,
         '-OutputDirectory', REPORT/'local-validation'])
     data, proof = local_validation()
-    save('project-validation.coverage.json', {'status': 'PASS', 'commit': PIN, 'checks': data['checks'], 'proof': proof})
+    require(build == build_proof(mode)[1], 'Build changed during validation')
+    save('project-validation.coverage.json', {'status': 'PASS', 'commit': PIN, 'checks': data['checks'],
+                                              'proof': proof, 'build': build})
     source_guard()
 
 def load_qualifier():
@@ -460,9 +508,16 @@ def load_qualifier():
 
 def qualify():
     source_guard()
-    original = DELIVERY / f'FuzeVPN-Android-v{VERSION_CODE}-release-unsigned.aab'
-    signed = DELIVERY / f'FuzeVPN-Android-v{VERSION_CODE}-release-upload-signed.aab'
-    run('sign-aab', [sys.executable, KIT / 'outils/signer-release.py', '--kind', 'aab', '--input', original, '--output', signed, '--expected-sha256', sha(original), '--report', REPORT])
+    output_guard()
+    _, _, built = validated_campaign('aab', signing=True)
+    prefix = f'FuzeVPN-Android-v{VERSION_CODE}-'
+    original = child(DELIVERY, prefix + 'release-unsigned.aab')
+    signed = child(DELIVERY, prefix + 'release-upload-signed.aab')
+    expected = built['unsigned_aab_sha256']
+    require(sha(original) == expected and sha(child(DELIVERY, prefix + 'aab-mapping.txt')) == built['mapping_sha256'],
+            'Unsigned bundle or R8 mapping changed after its build')
+    run('sign-aab', [sys.executable, KIT / 'outils/signer-release.py', '--kind', 'aab', '--input', original,
+                     '--output', signed, '--expected-sha256', expected, '--report', REPORT])
     mod = load_qualifier()
     q = mod.Qualification(types.SimpleNamespace(source=REPO, delivery=DELIVERY, report=REPORT / 'qualification-aab.json'))
     q.data['scope'] = 'AAB-only delivery: same preserved checks; independent split-APK receipts are not required for this scope'
@@ -483,7 +538,7 @@ def qualify():
     require(receipt['signature_verified'] and receipt['payload_unchanged'], 'Release guard failed at original line 171')
     require(Path(receipt['input']) == original and Path(receipt['output']) == signed, 'Release guard failed at original line 172')
     require(receipt['certificate_sha256'] == q.expected_certificate, 'Release guard failed at original line 173')
-    require(receipt['unsigned_sha256'] == sha(original) and receipt['signed_sha256'] == sha(signed), 'Release guard failed at original line 174')
+    require(receipt['unsigned_sha256'] == expected == sha(original) and receipt['signed_sha256'] == sha(signed), 'Release guard failed at original line 174')
     require(receipt['bytes'] == signed.stat().st_size, 'Release guard failed at original line 175')
     required('signed_bundle_payload', lambda: mod.payload_comparison(original, signed, 'aab'))
     bundle = {'path': str(signed), 'kind': 'aab', 'sha256': sha(signed), 'bytes': signed.stat().st_size}
@@ -522,14 +577,9 @@ def finalize():
     public_tag_guard()
     output_guard()
     evidence = release_evidence()
-    expected = ['flutter-version', 'java-version', 'pub-get', 'translations', 'validation-docs',
-                'source-integrity', 'build-aab', 'sign-aab', 'project-validation', 'source-export']
+    expected = [*COMMON_BUILD_STEPS, 'build-aab', 'sign-aab', 'project-validation', 'source-export']
     checks = [success_receipt(name) for name in expected]
-    validation, proof = local_validation()
-    coverage = json.loads(child(REPORT, 'project-validation.coverage.json').read_text(encoding='utf-8'))
-    require(coverage.get('status') == 'PASS' and coverage.get('commit') == PIN and
-            coverage.get('checks') == validation['checks'] and coverage.get('proof') == proof,
-            'Canonical validation coverage changed after execution')
+    validation, proof, _ = validated_campaign('aab')
     qualification, comparison = evidence['qualification'], evidence['comparison']
     save('config-build-selected.json', CONFIG)
     record = {'status': 'PASS', 'version': f'{VERSION_NAME}+{VERSION_CODE}', 'source_commit': PIN,
@@ -543,24 +593,62 @@ def finalize():
     save('release-validation.json', record)
     print(json.dumps({k: v for k, v in record.items() if k not in ['checks', 'limitations']}, ensure_ascii=False))
 
+def payload_index(archive, *, bundle):
+    # The reference APK is universal. Keep the ABI directory in each key so that an
+    # extra ABI, or a missing library in just one ABI, cannot pass as a matching file.
+    index = {}
+    for entry in archive.infolist():
+        name = entry.filename
+        if entry.is_dir():
+            continue
+        if bundle:
+            # FuzeVPN has one installable module. Debug symbols and signing metadata are
+            # archive records, but a second module's payload must never go unexamined.
+            if name.startswith(('BUNDLE-METADATA/', 'META-INF/')):
+                continue
+            module, _, relative = name.partition('/')
+            if module != 'base':
+                require(not (name.endswith(('.dex', '.so')) or relative.startswith('assets/flutter_assets/')
+                             or name.startswith('assets/flutter_assets/')),
+                        'Unexpected bundle payload outside the base module: ' + name)
+                continue
+            if name.startswith('base/dex/') and name.endswith('.dex'):
+                target = name.removeprefix('base/dex/')
+            elif name.startswith('base/assets/flutter_assets/') or (name.startswith('base/lib/') and name.endswith('.so')):
+                target = name.removeprefix('base/')
+            else:
+                continue
+        elif name.startswith('assets/flutter_assets/') or name.endswith(('.dex', '.so')):
+            target = name
+        else:
+            continue
+        require(target not in index, 'Duplicate payload entry: ' + target)
+        index[target] = name
+    return index
+
+def compare_payload(signed, tested_apk):
+    with zipfile.ZipFile(signed) as aab, zipfile.ZipFile(tested_apk) as apk:
+        source = payload_index(aab, bundle=True)
+        reference = payload_index(apk, bundle=False)
+        require(bool(source), 'No comparable payload entries')
+        mismatch = source.keys() ^ reference.keys()
+        require(not mismatch, 'Bundle and reference APK payload entries differ: ' + ', '.join(sorted(mismatch)[:5]))
+        entries = []
+        for target, name in sorted(source.items(), key=lambda item: item[1]):
+            data = aab.read(name)
+            require(data == apk.read(target), 'Payload differs from the reference tested APK: ' + target)
+            entries.append({'aab_entry': name, 'tested_apk_entry': target,
+                            'new_sha256': hashlib.sha256(data).hexdigest(), 'same_bytes': True})
+    return {'compared_entries': len(entries), 'identical_entries': len(entries),
+            'native_identical': sum(row['aab_entry'].startswith('base/lib/') for row in entries), 'entries': entries}
+
 def compare():
     source_guard()
     require(TESTED_APK is not None, '--tested-apk is required for payload comparison')
     signed = DELIVERY / f'FuzeVPN-Android-v{VERSION_CODE}-release-upload-signed.aab'
-    with zipfile.ZipFile(signed) as aab, zipfile.ZipFile(TESTED_APK) as apk:
-        names = sorted(n for n in aab.namelist() if not n.endswith('/') and
-                       (n.startswith('base/assets/flutter_assets/') or
-                        (n.startswith('base/dex/') and n.endswith('.dex')) or
-                        (n.startswith('base/lib/') and n.endswith('.so'))))
-        require(bool(names), 'No comparable payload entries')
-        entries = []
-        for name in names:
-            target = name.removeprefix('base/dex/') if name.startswith('base/dex/') else name.removeprefix('base/')
-            data = aab.read(name)
-            require(target in apk.namelist(), 'Reference APK payload entry is missing: ' + target)
-            entries.append({'aab_entry': name, 'tested_apk_entry': target, 'new_sha256': hashlib.sha256(data).hexdigest(), 'same_bytes': data == apk.read(target)})
-        require(all((x['same_bytes'] for x in entries)), 'Payload differs from the reference tested APK')
-    save('payload-comparison-vs-tested-apk.json', {'tested_apk_sha256': sha(TESTED_APK), 'aab_sha256': sha(signed), 'compared_entries': len(entries), 'identical_entries': len(entries), 'native_identical': sum((x['aab_entry'].startswith('base/lib/') for x in entries)), 'entries': entries})
+    payload = compare_payload(signed, TESTED_APK)
+    save('payload-comparison-vs-tested-apk.json', {'tested_apk_sha256': sha(TESTED_APK),
+                                                   'aab_sha256': sha(signed), **payload})
 
 # GitHub release APKs: one release build per ABI keeps the versionCode of pubspec.yaml.
 # Stages apk-build, validate, apk-sign, apk-export, then apk-finalize, beside the AAB stages.
@@ -660,7 +748,19 @@ def apk_sign():
     source_guard()
     output_guard()
     certificate = apk_certificate()
-    built = json.loads(child(REPORT, 'apk-build-output.json').read_text(encoding='utf-8'))
+    _, _, built = validated_campaign('apk', signing=True)
+    # Preflight the complete set before asking for even the first signature. A bad last ABI
+    # must leave all three unsigned. Each signer also receives its recorded build hash.
+    require(set(built['apks']) == {abi for _, abi in APK_ABIS}, 'APK build output is incomplete')
+    for _, abi in APK_ABIS:
+        record = built['apks'][abi]
+        stem = apk_name(abi)[:-4]
+        require(record['unsigned'] == stem + '-unsigned.apk' and record['mapping'] == stem + '-mapping.txt',
+                'Unexpected build output name: ' + abi)
+        unsigned = child(REPORT, record['unsigned'])
+        require(sha(unsigned) == record['unsigned_sha256'], 'Unsigned APK changed after its build: ' + abi)
+        require(sha(child(REPORT, record['mapping'])) == record['mapping_sha256'], 'R8 mapping changed: ' + abi)
+        apk_native_libraries(unsigned, abi)
     tools = Path(CONFIG['android_sdk']) / BUILD_TOOLS
     artifacts, checks, signed_names = [], [], set()
     for _, abi in APK_ABIS:
@@ -722,12 +822,7 @@ def apk_release_evidence():
     hashes = delivery_inventory(apk_delivery_names(), APK_INVENTORY)
     tree, certificate = git('rev-parse', 'HEAD^{tree}'), apk_certificate()
     abis = [abi for _, abi in APK_ABIS]
-    inputs = json.loads(child(REPORT, 'build-inputs.json').read_text(encoding='utf-8'))
-    require(inputs['commit'] == PIN and inputs['tree'] == tree and inputs['version'] == VERSION_NAME and
-            inputs['version_code'] == VERSION_CODE and inputs['repository'] == CONFIG['source_repository'] and
-            Path(inputs['source']).resolve(strict=True) == REPO and inputs.get('checks_skipped') is False and
-            inputs.get('fuzevpn.usePatchedWireGuardAar') is True and inputs.get('mode') == 'apk' and inputs.get('abis') == abis,
-            'Build inputs belong to another source or campaign')
+    verify_build_inputs('apk', tree)
     built = json.loads(child(REPORT, 'apk-build-output.json').read_text(encoding='utf-8'))
     qualification = json.loads(child(REPORT, 'qualification-apk.json').read_text(encoding='utf-8'))
     require(built.get('source_clean') is True and sorted(built['apks']) == sorted(abis), 'APK build output is incomplete')
@@ -766,16 +861,12 @@ def apk_finalize():
     public_tag_guard()
     output_guard()
     evidence = apk_release_evidence()
-    expected = ['flutter-version', 'java-version', 'pub-get', 'translations', 'validation-docs', 'source-integrity',
+    expected = [*COMMON_BUILD_STEPS,
                 *[step + abi for _, abi in APK_ABIS for step in ('build-apk-', 'aapt2-badging-unsigned-', 'sign-apk-',
                                                                  'apksigner-verify-', 'zipalign-', 'aapt2-badging-signed-')],
                 'project-validation', 'source-export']
     checks = [success_receipt(name) for name in expected]
-    validation, proof = local_validation()
-    coverage = json.loads(child(REPORT, 'project-validation.coverage.json').read_text(encoding='utf-8'))
-    require(coverage.get('status') == 'PASS' and coverage.get('commit') == PIN and
-            coverage.get('checks') == validation['checks'] and coverage.get('proof') == proof,
-            'Canonical validation coverage changed after execution')
+    validation, proof, _ = validated_campaign('apk')
     qualification, hashes = evidence['qualification'], evidence['hashes']
     save('config-build-selected.json', CONFIG)
     record = {'status': 'PASS', 'kind': 'github-apk', 'version': f'{VERSION_NAME}+{VERSION_CODE}', 'source_commit': PIN,

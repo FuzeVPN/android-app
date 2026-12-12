@@ -105,7 +105,7 @@ régénéré avec le générateur courant.
 ## Go : outil de compilation et runtime statique
 
 L'AAR courant porte le SHA-256
-`0d85a2025d94154cab9669650c78239a7c3d19298f48eb210f025ea86614b9ac` (avec le
+`6e58436d2f0012f95ce7b3de6b62b3d99df7d163930c98e45d9eb03aca9eaa6c` (avec le
 moteur du mode furtif, Xray-core ; assemblé à partir de l'AAR officiel, voir NATIVE_DEPENDENCIES.md).
 Le générateur vérifie son empreinte, celles des ABI et des entrées de sources Go
 énumérées par sa provenance. Les informations de chaque `libwg-go.so` sont
@@ -127,34 +127,36 @@ version trouvée dans un fichier n'est pas acceptée.
   du module, avec `goSumSource: go.sum of the AAR provenance` ; une empreinte
   lue dans l'ELF reste marquée `build-info`.
 
-### Fichier modifié de Xray-core (générateur du 5 décembre 2026)
+### Fichiers modifiés de Xray-core (générateur du 12 décembre 2026)
 
-Le build natif compile `app/proxyman/inbound/worker.go` d'Xray-core avec le
+Le build natif compile `app/proxyman/inbound/worker.go` et
+`transport/internet/splithttp/dialer.go` d'Xray-core avec le
 correctif revu `xray-udp-queue.patch`, par un overlay qui ne laisse aucune trace
 dans les informations de build Go. Le générateur lit donc `xrayCore` dans les
 métadonnées de l'AAR : le correctif et son manifeste `xray-udp-queue.json`
 doivent figurer parmi les entrées hachées de `nativeBuild.sourceHashes` et avoir
 les empreintes enregistrées, avec le même module, la même version, le même
-commit et la même licence. Le fichier modifié est lu là où la distribution de
-sources le publie
-(`android/source-distribution/modified/github.com/xtls/xray-core@<version>/app/proxyman/inbound/worker.go`) ;
-le fichier amont est son inverse exact par les substitutions du manifeste, et
-les deux empreintes doivent correspondre. Le document contient alors :
+commit et la même licence. Chaque fichier indiqué dans `xrayCore.patch.files`
+est lu sous `android/source-distribution/modified/github.com/xtls/xray-core@<version>/`.
+Le générateur reconstitue le fichier amont en inversant les substitutions et vérifie
+les deux empreintes. L'inventaire couvre les éléments suivants.
 
-- le fichier amont et le fichier modifié, avec leurs SHA-256 et SHA-1, reliés
+- chaque fichier amont et sa version modifiée, avec leurs SHA-256 et SHA-1, reliés
   par `FILE_MODIFIED` (fichier modifié vers fichier amont) et annotés du
   module, du commit et de la licence déclarée **MPL-2.0** ;
-- le correctif, relié au fichier amont par `PATCH_APPLIED` ;
-- chaque `libwg-go.so` de l'AAR relié au fichier modifié par `GENERATED_FROM` ;
+- le correctif, relié à chaque fichier amont par `PATCH_APPLIED`
+- chaque `libwg-go.so` de l'AAR relié aux deux fichiers modifiés par `GENERATED_FROM`
 - le paquet du module Xray-core avec `licenseDeclared: MPL-2.0` et son
   emplacement `git+https://github.com/xtls/xray-core@<commit>` ;
 - l'entrée `coverage.modifiedUpstreamFiles` de l'annotation du document.
 
 Un module Xray-core lié sans `xrayCore` dans les métadonnées, une autre version,
 un autre correctif, un correctif absent des entrées hachées ou un fichier publié
-différent sont refusés. Le contrôle sur les entrées du dépôt (5 décembre 2026)
-donne 170 paquets et 19 fichiers : les 16 entrées de l'AAR, le correctif, le
-fichier amont et le fichier modifié.
+différent sont refusés. Le contrôle historique du 5 décembre 2026 relevait
+170 paquets et 19 fichiers. Il concernait uniquement le correctif UDP.
+Le contrôle du 12 décembre 2026 sur les entrées du dépôt et l’AAR reconstruit
+relève 170 paquets et 21 fichiers. Le correctif XHTTP ajoute le fichier amont
+et le fichier modifié du cache.
 - L'AAB historique conserve son runtime **Go 1.24.3** et sa version WireGuard
   `v0.0.0-20250521234502-f333402bd9cb`, lus directement dans les deux ABI livrées.
   Ils ne sont pas remplacés dans l'inventaire par les versions nouvellement
@@ -261,7 +263,7 @@ Les **46 tests** couvrent notamment les 48 omissions de modules et deux écarts
 de version, les deux versions de chaque configuration, le runtime Go statique,
 la coexistence des anciens/nouveaux runtimes, les composants natifs
 Asio/fmt/lz4, wireguard-tools et le moteur Flutter/Dart (y compris sur les
-entrées réelles du dépôt), l'attribution du fichier modifié de Xray-core et
+  entrées réelles du dépôt), l'attribution des fichiers modifiés de Xray-core et
 ses refus, les empreintes des livrables, l'absence de
 provenance inventée, la distinction historique/unsigned-worktree, la stabilité
 de génération et le rejet des entrées corrompues ou remplacées.

@@ -124,16 +124,21 @@ function Restore-StayAwakeSetting {
         [AllowNull()][string]$PreviousValue,
         [bool]$WasUnset
     )
-    if ([string]::IsNullOrEmpty($PreviousValue) -and -not $WasUnset) { return }
     if ($WasUnset) {
-        Invoke-Adb -AllowFailure -Arguments @(
+        Invoke-Adb -Arguments @(
             'shell', 'settings', 'delete', 'global', 'stay_on_while_plugged_in'
         ) | Out-Null
-        return
+    } else {
+        Invoke-Adb -Arguments @(
+            'shell', 'settings', 'put', 'global', 'stay_on_while_plugged_in', $PreviousValue
+        ) | Out-Null
     }
-    Invoke-Adb -AllowFailure -Arguments @(
-        'shell', 'settings', 'put', 'global', 'stay_on_while_plugged_in', $PreviousValue
-    ) | Out-Null
+    $restored = ((Invoke-Adb -Arguments @(
+        'shell', 'settings', 'get', 'global', 'stay_on_while_plugged_in'
+    )).Output -join '').Trim()
+    if ($restored -cne $PreviousValue) {
+        throw 'Echec de la restauration de stay_on_while_plugged_in.'
+    }
 }
 
 function Get-InstalledVersion {
@@ -146,7 +151,7 @@ function Get-InstalledVersion {
 
 function Get-PostRunState {
     $services = (Invoke-Adb -Arguments @('shell', 'dumpsys', 'activity', 'services', $packageName)).Output
-    $vpnServiceCount = @($services | Select-String 'GoBackend\$VpnService|OpenVpnService|VpnForegroundService').Count
+    $vpnServiceCount = @($services | Select-String 'GoBackend\$VpnService|VpnForegroundService').Count
     $connectivity = (Invoke-Adb -Arguments @('shell', 'dumpsys', 'connectivity')).Output
     $vpnNetworkCount = @($connectivity | Select-String 'TRANSPORT_VPN').Count
     # HyperOS refuses `ip link` to the ADB shell. /proc/net/dev exposes the
@@ -172,7 +177,10 @@ $testPassed = $false
 $instrumentationStarted = $false
 $previousStayAwake = $null
 $stayAwakeWasUnset = $false
+$restoreStayAwake = $false
+$failure = $null
 try {
+    if ($SourceLocation -eq $TargetLocation) { throw 'Les deux emplacements doivent etre distincts.' }
     $devicesOutput = (& $script:adbExecutable devices) 2>&1
     if ($LASTEXITCODE -ne 0) { throw "Impossible de lister les appareils ADB.`n$($devicesOutput -join "`n")" }
     $connectedDevices = @(
@@ -194,7 +202,8 @@ try {
 
     $model = ((Invoke-Adb -Arguments @('shell', 'getprop', 'ro.product.model')).Output -join '').Trim()
     $deviceCode = ((Invoke-Adb -Arguments @('shell', 'getprop', 'ro.product.device')).Output -join '').Trim()
-    if (-not $AllowAnyModel -and $model -notmatch 'Redmi|2312DRA50G' -and $deviceCode -ne 'garnet') {
+    $expectedModel = $model -cin @('2312DRA50G', 'Redmi Note 13 Pro 5G')
+    if (-not $AllowAnyModel -and (-not $expectedModel -or $deviceCode -cne 'garnet')) {
         throw "Appareil non Redmi Note 13 Pro detecte : $model ($deviceCode). Utilisez -AllowAnyModel pour l'autoriser."
     }
     $serialSuffix = if ($selectedSerial.Length -gt 4) { $selectedSerial.Substring($selectedSerial.Length - 4) } else { $selectedSerial }
@@ -207,11 +216,13 @@ try {
     $previousStayAwake = ((Invoke-Adb -Arguments @(
         'shell', 'settings', 'get', 'global', 'stay_on_while_plugged_in'
     )).Output -join '').Trim()
-    $stayAwakeWasUnset = [string]::IsNullOrWhiteSpace($previousStayAwake) -or $previousStayAwake -eq 'null'
+    $stayAwakeWasUnset = $previousStayAwake -ceq 'null'
     $stayAwakeValue = 0
-    if (-not [int]::TryParse($previousStayAwake, [ref]$stayAwakeValue)) {
-        $stayAwakeValue = 0
+    if (-not $stayAwakeWasUnset -and
+        ($previousStayAwake -notmatch '^[0-9]+$' -or -not [int]::TryParse($previousStayAwake, [ref]$stayAwakeValue))) {
+        throw 'Valeur initiale de stay_on_while_plugged_in illisible.'
     }
+    $restoreStayAwake = $true
     Invoke-Adb -Arguments @(
         'shell', 'settings', 'put', 'global', 'stay_on_while_plugged_in',
         (($stayAwakeValue -bor 2).ToString())
@@ -256,6 +267,7 @@ try {
     $instrumentation = Invoke-Adb -AllowFailure -Arguments @(
         'shell', 'am', 'instrument', '-w', '-r',
         '-e', 'class', $testClass,
+        '-e', 'redmi_lifecycle', 'true',
         '-e', 'cycles', $Cycles.ToString(),
         '-e', 'source_location', $SourceLocation,
         '-e', 'target_location', $TargetLocation,
@@ -265,10 +277,13 @@ try {
     )
     $instrumentation.Output | ForEach-Object { Add-ReportLine ([string]$_) }
     $instrumentationText = $instrumentation.Output -join "`n"
+    # Both scenarios must finish. A skipped or filtered run can also print OK.
     $testPassed =
         $instrumentation.ExitCode -eq 0 -and
-        $instrumentationText -match 'OK \(' -and
-        $instrumentationText -notmatch 'FAILURES!!!|INSTRUMENTATION_FAILED'
+        $instrumentationText -cmatch '(?m)^OK \(2 tests\)\s*$' -and
+        $instrumentationText.Contains('[FUZEVPN] PASS lifecycle matrix completed and VPN fully stopped') -and
+        $instrumentationText.Contains('[FUZEVPN] PASS OpenVPN to WireGuard location switch without migration banner') -and
+        $instrumentationText -notmatch 'FAILURES!!!|INSTRUMENTATION_FAILED|INSTRUMENTATION_ABORTED'
 
     $postRun = Get-PostRunState
     Add-ReportLine '--- Etat final hote ---'
@@ -281,21 +296,34 @@ try {
     }
 
     if (-not $testPassed) { throw 'La matrice Redmi a echoue. Consultez le rapport.' }
-    Add-ReportLine 'RESULTAT: SUCCES'
 } catch {
-    Add-ReportLine "RESULTAT: ECHEC - $($_.Exception.Message)"
+    $failure = $_.Exception.Message
     if ($instrumentationStarted) {
-        $beforeCleanup = Get-PostRunState
-        if ($beforeCleanup.VpnNetworkCount -ne 0 -or $beforeCleanup.VpnServiceCount -ne 0 -or $beforeCleanup.TunInterfaceCount -ne 0) {
-            Add-ReportLine 'Securite: arret force du processus applicatif apres echec du nettoyage normal.'
-            Invoke-Adb -AllowFailure -Arguments @('shell', 'am', 'force-stop', $packageName) | Out-Null
+        try {
+            $beforeCleanup = Get-PostRunState
+            if ($beforeCleanup.VpnServiceCount -ne 0) {
+                Add-ReportLine 'Securite: arret force du processus applicatif apres echec du nettoyage normal.'
+                Invoke-Adb -Arguments @('shell', 'am', 'force-stop', $packageName) | Out-Null
+            }
+        } catch {
+            $failure += "`nNettoyage impossible : $($_.Exception.Message)"
         }
     }
-    Restore-StayAwakeSetting -PreviousValue $previousStayAwake -WasUnset $stayAwakeWasUnset
-    Write-Error "Validation Redmi echouee. Rapport : $reportPath`n$($_.Exception.Message)"
+} finally {
+    if ($restoreStayAwake) {
+        try {
+            Restore-StayAwakeSetting -PreviousValue $previousStayAwake -WasUnset $stayAwakeWasUnset
+        } catch {
+            $failure += "`nRestauration impossible : $($_.Exception.Message)"
+        }
+    }
+}
+if ($failure) {
+    Add-ReportLine "RESULTAT: ECHEC - $failure"
+    Write-Error "Validation Redmi echouee. Rapport : $reportPath`n$failure"
     exit 1
 }
 
-Restore-StayAwakeSetting -PreviousValue $previousStayAwake -WasUnset $stayAwakeWasUnset
+Add-ReportLine 'RESULTAT: SUCCES'
 Write-Output "Validation Redmi reussie. Rapport : $reportPath"
 exit 0

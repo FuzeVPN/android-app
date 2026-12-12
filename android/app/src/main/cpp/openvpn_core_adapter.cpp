@@ -147,7 +147,12 @@ class TransportSocket {
   // On Core's worker, for each transport socket it opens. Core closes the
   // previous socket itself; the previous duplicate, which still holds it open,
   // is closed here (the last one with the client).
-  void Track(int fd) noexcept { Replace(socket_ops::Duplicate(fd)); }
+  [[nodiscard]] bool Track(int fd) noexcept {
+    const int duplicate = socket_ops::Duplicate(fd);
+    // Retire the previous transport even if its replacement cannot be tracked.
+    Replace(duplicate);
+    return duplicate >= 0;
+  }
 
   void Shutdown() noexcept {
     std::lock_guard<std::mutex> lock(mutex_);
@@ -183,8 +188,9 @@ class AndroidCoreClient final : public ::openvpn::ClientAPI::OpenVPNClient {
     // transport socket.  There is no permissive fallback because it leaks the
     // OpenVPN control channel into the tunnel.
     if (callbacks_ == nullptr || !callbacks_->ProtectSocket(static_cast<int>(socket))) return false;
-    transport_.Track(static_cast<int>(socket));
-    return true;
+    // Refuse the transport before Core connects it if Stop would have no
+    // way to interrupt a blocked send on this socket.
+    return transport_.Track(static_cast<int>(socket));
   }
 
   // Called by Core on its worker every Config::clockTickMS.

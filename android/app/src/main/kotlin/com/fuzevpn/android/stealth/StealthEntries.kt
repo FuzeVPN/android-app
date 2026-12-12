@@ -360,12 +360,31 @@ internal data class StealthEntries(
             val tail = if (halves.size == 2) groups(halves[1], dottedAllowed = true) else emptyList()
             val count = head.size + tail.size
             require(if (halves.size == 2) count <= 7 else count == 8)
-            val bytes = (head + List(8 - count) { 0 } + tail)
-                .flatMap { listOf((it shr 8).toByte(), it.toByte()) }.toByteArray()
+            val words = head + List(8 - count) { 0 } + tail
+            val bytes = words.flatMap { listOf((it shr 8).toByte(), it.toByte()) }.toByteArray()
             // A mapped IPv4 address (::ffff:a.b.c.d) comes back as an Inet4Address: refused.
             val address = InetAddress.getByAddress(bytes)
             require(address is Inet6Address && routable(address))
-            return value
+            return canonicalIpv6(words)
+        }
+
+        // Go's netip.Addr.String() is the required spelling at the engine boundary. Android and
+        // desktop Java differ on zero compression. Compress the first longest run of at least two
+        // zero words, including at the ends, on both an API import and a read of an older record.
+        private fun canonicalIpv6(words: List<Int>): String {
+            var start = -1
+            var longest = 1
+            var length = 0
+            for ((index, word) in words.withIndex()) {
+                length = if (word == 0) length + 1 else 0
+                if (length > longest) {
+                    longest = length
+                    start = index + 1 - length
+                }
+            }
+            val hex = words.map { it.toString(16) }
+            if (start < 0) return hex.joinToString(":")
+            return hex.take(start).joinToString(":") + "::" + hex.drop(start + longest).joinToString(":")
         }
 
         private fun groups(part: String, dottedAllowed: Boolean): List<Int> {

@@ -1595,28 +1595,33 @@ void main() {
     });
   }
 
-  // A recovery keeps its interface and holds traffic back. A restore has none
-  // yet: unless Android blocks traffic outside the VPN, it says the traffic is
-  // not protected and links the protection guide.
-  for (final (String code, bool? lockdown) in <(String, bool?)>[
-    ('openvpn_reconnecting', null),
-    ('system_vpn_restoring', null),
-    ('system_vpn_restoring', true),
+  // Only a confirmed copy of the OpenVPN interface justifies a blocking claim.
+  for (final (code, lockdown, held) in <(String, bool?, Object?)>[
+    ('openvpn_reconnecting', null, true),
+    ('openvpn_reconnecting', null, null),
+    ('openvpn_reconnecting', null, 'true'),
+    ('openvpn_reconnecting', false, false),
+    ('openvpn_reconnecting', true, false),
+    ('system_vpn_restoring', null, true),
+    ('system_vpn_restoring', true, null),
   ]) {
-    testWidgets('$code (lockdown: $lockdown) says whether traffic is held '
-        'back', (tester) async {
+    testWidgets('$code (lockdown: $lockdown, held: $held, ${held.runtimeType}) '
+        'says whether traffic is held back', (tester) async {
       final h = _UiHarness();
       addTearDown(h.close);
       h.store.session = _session;
-      h.tunnel.initialState = VpnRuntimeState(
-        phase: VpnRuntimePhase.connecting,
-        protocol: VpnProtocol.openVpn,
-        messageCode: code,
-        systemProtection: SystemVpnProtection(
-          alwaysOn: lockdown,
-          lockdown: lockdown,
-        ),
-      );
+      h.tunnel.initialState =
+          VpnRuntimeState.fromWire({
+            'status': 'connecting',
+            'protocol': 'openvpn',
+            'message_code': code,
+            if (held != null) 'openvpn_interface_held': held,
+          }).copyWith(
+            systemProtection: SystemVpnProtection(
+              alwaysOn: lockdown,
+              lockdown: lockdown,
+            ),
+          );
       await h.controller.initialize();
       await h.controller.setLocale(const Locale('fr'));
       await tester.pumpWidget(
@@ -1625,12 +1630,13 @@ void main() {
       await tester.pump();
       await tester.pump();
       final l = lookupAppLocalizations(const Locale('fr'));
+      final bool blocked = code == 'openvpn_reconnecting' && held == true;
       final bool unprotected =
-          code == 'system_vpn_restoring' && lockdown != true;
+          (code == 'system_vpn_restoring' || held == false) && lockdown != true;
       expect(find.text(l.status_reconnecting), findsOneWidget);
       expect(
         find.text(l.status_reconnectingDetail),
-        code == 'openvpn_reconnecting' ? findsOneWidget : findsNothing,
+        blocked ? findsOneWidget : findsNothing,
       );
       expect(
         find.text(l.status_unprotectedDetail),
@@ -1638,9 +1644,7 @@ void main() {
       );
       expect(
         find.text(l.status_connectingDetail),
-        code == 'system_vpn_restoring' && !unprotected
-            ? findsOneWidget
-            : findsNothing,
+        !blocked && !unprotected ? findsOneWidget : findsNothing,
       );
       expect(
         find.byKey(const ValueKey('tunnel-protection-guide')),
@@ -1911,7 +1915,8 @@ void main() {
     ) async {
       final (h, tunnel) = await open(tester);
       final l = lookupAppLocalizations(const Locale('fr'));
-      expect(find.text(l.splitTunnel_allInVpn), findsOneWidget);
+      // No connected tunnel can attest to the current exclusions.
+      expect(find.text(l.splitTunnel_allInVpn), findsNothing);
       await openPage(tester);
       expect(find.byKey(const ValueKey('split-tunnel-page')), findsOneWidget);
       expect(find.text(l.splitTunnel_intro), findsOneWidget);
@@ -1950,9 +1955,232 @@ void main() {
       expect(h.controller.excludedApps, <String>{'org.example.bank'});
     });
 
+    for (final lockdown in [false, true]) {
+      testWidgets('removing the last exclusion keeps the actual list in the '
+          'summary until reconnection (lockdown: $lockdown)', (tester) async {
+        const bank = 'org.example.bank';
+        final (h, tunnel) = await open(
+          tester,
+          saved: const {bank},
+          state: VpnRuntimeState(
+            phase: VpnRuntimePhase.connected,
+            protocol: VpnProtocol.wireGuard,
+            locationId: _frankfurt.id,
+            excludedApps: const [bank],
+            systemProtection: SystemVpnProtection(
+              alwaysOn: lockdown,
+              lockdown: lockdown,
+            ),
+          ),
+        );
+        final l = lookupAppLocalizations(const Locale('fr'));
+        await openPage(tester);
+        expect(
+          find.text(l.splitTunnel_lockdownActive),
+          lockdown ? findsOneWidget : findsNothing,
+        );
+        final row = find.byKey(
+          const ValueKey('split-tunnel-app-org.example.bank'),
+        );
+        await tester.ensureVisible(row);
+        await tester.pumpAndSettle();
+        await tester.tap(row);
+        await tester.pumpAndSettle();
+        expect(tunnel.saved, isEmpty);
+        expect(find.text(l.splitTunnel_reconnectMessage), findsOneWidget);
+        expect(find.text(l.splitTunnel_lockdownActive), findsNothing);
+        expect(
+          find.byKey(const ValueKey('split-tunnel-lockdown')),
+          lockdown ? findsOneWidget : findsNothing,
+        );
+        final applied = find.byKey(const ValueKey('split-tunnel-applied'));
+        await tester.tap(applied);
+        await tester.pumpAndSettle();
+        expect(
+          find.descendant(of: applied, matching: find.text(bank)),
+          findsOneWidget,
+        );
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        final entry = find.byKey(const ValueKey('split-tunnel-open'));
+        await _scrollTo(tester, entry);
+        expect(h.controller.appliedExcludedApps, [bank]);
+        expect(h.controller.excludedAppsAwaitReconnect, isTrue);
+        expect(find.text('${l.connection_title} · 1'), findsOneWidget);
+        expect(find.text('${l.nav_settings} · 0'), findsOneWidget);
+        expect(find.text(l.splitTunnel_reconnectMessage), findsOneWidget);
+        expect(find.text(l.splitTunnel_allInVpn), findsNothing);
+
+        tunnel.initialState = const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+          locationId: 'frankfurt-01',
+          excludedApps: [],
+        );
+        tunnel._states.add(tunnel.initialState);
+        await tester.pumpAndSettle();
+        expect(find.text(l.splitTunnel_allInVpn), findsOneWidget);
+        expect(find.text(l.splitTunnel_reconnectMessage), findsNothing);
+        tunnel._states.add(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
+        await tester.pumpAndSettle();
+        expect(find.text(l.splitTunnel_allInVpn), findsNothing);
+      });
+    }
+
+    testWidgets('an unknown active list promises neither inclusion nor '
+        'lockdown for checked apps', (tester) async {
+      await open(
+        tester,
+        state: const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+          locationId: 'frankfurt-01',
+          systemProtection: SystemVpnProtection(alwaysOn: true, lockdown: true),
+        ),
+      );
+      final l = lookupAppLocalizations(const Locale('fr'));
+      expect(find.text(l.splitTunnel_allInVpn), findsNothing);
+      expect(find.text(l.diagnostics_checkResult('unknown')), findsOneWidget);
+      await openPage(tester);
+      await tester.tap(
+        find.byKey(const ValueKey('split-tunnel-app-org.example.bank')),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text(l.diagnostics_checkResult('unknown')), findsOneWidget);
+      expect(find.text(l.splitTunnel_lockdownActive), findsNothing);
+      expect(find.text(l.splitTunnel_intro), findsNothing);
+      expect(
+        find.byKey(const ValueKey('split-tunnel-reconnect')),
+        findsNothing,
+      );
+    });
+
+    for (final (phase, protocol, code) in [
+      (
+        VpnRuntimePhase.connecting,
+        VpnProtocol.wireGuard,
+        'wireguard_recovering',
+      ),
+      (
+        VpnRuntimePhase.connecting,
+        VpnProtocol.wireGuard,
+        'stealth_recovery_stalled',
+      ),
+      (VpnRuntimePhase.connecting, VpnProtocol.openVpn, 'openvpn_reconnecting'),
+      (VpnRuntimePhase.error, VpnProtocol.wireGuard, 'native_operation_failed'),
+    ]) {
+      testWidgets('$code does not infer a retained tunnel’s exclusions '
+          'from the saved checkboxes', (tester) async {
+        await open(
+          tester,
+          saved: const {'org.example.bank'},
+          state: VpnRuntimeState(
+            phase: phase,
+            protocol: protocol,
+            messageCode: code,
+            openVpnInterfaceHeld: protocol == VpnProtocol.openVpn ? true : null,
+            systemProtection: const SystemVpnProtection(
+              alwaysOn: true,
+              lockdown: true,
+            ),
+          ),
+        );
+        final l = lookupAppLocalizations(const Locale('fr'));
+        expect(find.text(l.diagnostics_checkResult('unknown')), findsOneWidget);
+        expect(find.byKey(const ValueKey('split-tunnel-count')), findsNothing);
+        expect(find.text(l.splitTunnel_allInVpn), findsNothing);
+        await openPage(tester);
+        expect(find.text(l.diagnostics_checkResult('unknown')), findsOneWidget);
+        expect(find.text(l.splitTunnel_intro), findsNothing);
+        expect(find.text(l.splitTunnel_lockdownActive), findsNothing);
+        expect(find.text(l.splitTunnel_lockdownNote), findsNothing);
+      });
+    }
+
+    testWidgets('a confirmed stop after failure restores future choices '
+        'without promising traffic protection', (tester) async {
+      await open(
+        tester,
+        state: const VpnRuntimeState(
+          phase: VpnRuntimePhase.error,
+          protocol: VpnProtocol.openVpn,
+          noTunnelLeft: true,
+        ),
+      );
+      final l = lookupAppLocalizations(const Locale('fr'));
+      expect(find.text(l.splitTunnel_allInVpn), findsNothing);
+      await openPage(tester);
+      expect(find.text(l.diagnostics_checkResult('unknown')), findsNothing);
+      expect(find.text(l.splitTunnel_intro), findsOneWidget);
+    });
+
+    testWidgets('when the current server is absent the page offers a '
+        'catalogue refresh instead of disconnecting', (tester) async {
+      final (_, tunnel) = await open(
+        tester,
+        saved: const {'org.example.bank'},
+        state: const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+          locationId: 'unlisted-01',
+          excludedApps: [],
+        ),
+      );
+      await openPage(tester);
+      final button = find.byKey(const ValueKey('split-tunnel-reconnect'));
+      expect(tester.widget<FilledButton>(button).onPressed, isNull);
+      final unavailable = find.byKey(
+        const ValueKey('split-tunnel-target-unavailable'),
+      );
+      expect(unavailable, findsOneWidget);
+      expect(
+        find.descendant(of: unavailable, matching: find.byType(TextButton)),
+        findsOneWidget,
+      );
+      expect(tunnel.disconnectCalls, 0);
+    });
+
+    testWidgets('a failed reconnection leaves the VPN status and its '
+        'failure visible on the exclusions page', (tester) async {
+      const connected = VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: VpnProtocol.wireGuard,
+        locationId: 'frankfurt-01',
+        excludedApps: [],
+        systemProtection: SystemVpnProtection(alwaysOn: false, lockdown: false),
+      );
+      final (h, tunnel) = await open(tester, state: connected);
+      tunnel
+        ..initialState = connected
+        ..completeConnections = true
+        ..prepareFailure = const NativeVpnException('native_operation_failed');
+      await openPage(tester);
+      await tester.tap(
+        find.byKey(const ValueKey('split-tunnel-app-org.example.bank')),
+      );
+      await tester.pumpAndSettle();
+      final button = find.byKey(const ValueKey('split-tunnel-reconnect'));
+      await tester.ensureVisible(button);
+      await tester.pumpAndSettle();
+      await tester.tap(button);
+      await tester.pumpAndSettle();
+      expect(tunnel.disconnectCalls, 1);
+      expect(h.controller.isConnected, isFalse);
+      final notice = h.controller.notice!;
+      expect(notice.arguments['code'], 'native_operation_failed');
+      final page = find.byKey(const ValueKey('split-tunnel-page'));
+      final title = tester
+          .element(page)
+          .copy(notice.titleKey, arguments: notice.arguments);
+      expect(
+        find.descendant(of: page, matching: find.text(title)),
+        findsOneWidget,
+      );
+      expect(find.byKey(const ValueKey('split-tunnel-status')), findsOneWidget);
+    });
+
     testWidgets(
-      'a tunnel started with another list offers a reconnection, and the '
-      'blocking without VPN of Android is named',
+      'a pending exclusion is not reported as blocked before reconnection',
       (tester) async {
         final (h, tunnel) = await open(
           tester,
@@ -1973,14 +2201,27 @@ void main() {
         expect(find.text(l.splitTunnel_reconnectMessage), findsOneWidget);
         final reconnect = find.byKey(const ValueKey('split-tunnel-reconnect'));
         expect(tester.widget<FilledButton>(reconnect).onPressed, isNotNull);
-        expect(find.text(l.splitTunnel_lockdownActive), findsOneWidget);
+        expect(find.text(l.splitTunnel_lockdownActive), findsNothing);
         expect(find.text(l.splitTunnel_lockdownNote), findsNothing);
+        expect(find.text(l.splitTunnel_intro), findsNothing);
+        expect(tunnel.openVpnSettingsCalls, 0);
+        // Only a new native snapshot confirms the app's exclusion.
+        tunnel.initialState = const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+          locationId: 'frankfurt-01',
+          excludedApps: ['org.example.bank'],
+          systemProtection: SystemVpnProtection(alwaysOn: true, lockdown: true),
+        );
+        tunnel._states.add(tunnel.initialState);
+        await tester.pumpAndSettle();
+        expect(find.text(l.splitTunnel_lockdownActive), findsOneWidget);
         await tester.tap(
           find.byKey(const ValueKey('split-tunnel-open-settings')),
         );
         await tester.pumpAndSettle();
         expect(tunnel.openVpnSettingsCalls, 1);
-        // Back to the list the tunnel started with: nothing to apply.
+        // The inverse change is pending until the next connection too.
         await tester.tap(
           find.byKey(const ValueKey('split-tunnel-app-org.example.bank')),
         );
@@ -1988,9 +2229,24 @@ void main() {
         expect(h.controller.excludedApps, isEmpty);
         expect(
           find.byKey(const ValueKey('split-tunnel-pending')),
-          findsNothing,
+          findsOneWidget,
         );
         expect(find.text(l.splitTunnel_lockdownActive), findsNothing);
+        // Android has acknowledged a stop but may still hold the interface.
+        tunnel._states.add(
+          const VpnRuntimeState(
+            phase: VpnRuntimePhase.disconnecting,
+            protocol: VpnProtocol.wireGuard,
+          ),
+        );
+        await tester.pump();
+        await tester.pump();
+        expect(find.text(l.diagnostics_checkResult('unknown')), findsOneWidget);
+        expect(find.text(l.splitTunnel_intro), findsNothing);
+        expect(find.text(l.splitTunnel_lockdownActive), findsNothing);
+        tunnel._states.add(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
+        await tester.pumpAndSettle();
+        expect(find.text(l.splitTunnel_intro), findsOneWidget);
       },
     );
 
@@ -2047,12 +2303,13 @@ void main() {
       final (h, tunnel) = await open(
         tester,
         saved: <String>{'org.example.bank', 'org.example.gone'},
-        // Native code names the list it read, the uninstalled app included.
+        // The native snapshot distinguishes skipped packages.
         state: const VpnRuntimeState(
           phase: VpnRuntimePhase.connected,
           protocol: VpnProtocol.wireGuard,
           locationId: 'frankfurt-01',
-          excludedApps: <String>['org.example.bank', 'org.example.gone'],
+          excludedApps: <String>['org.example.bank'],
+          skippedExclusions: <String>['org.example.gone'],
         ),
       );
       await openPage(tester);
@@ -2929,8 +3186,9 @@ void main() {
       ]) {
         expect(text(name).length, greaterThan(500));
       }
-      // MPL-2.0: the modified Xray-core file and where its source is published.
+      // MPL-2.0: both modified Xray-core files and where their sources are published.
       expect(text('github.com/xtls/xray-core'), contains('worker.go'));
+      expect(text('github.com/xtls/xray-core'), contains('dialer.go'));
       expect(
         text('github.com/xtls/xray-core'),
         contains('https://github.com/FuzeVPN/android-app'),
@@ -3171,6 +3429,44 @@ void main() {
           findsOneWidget,
         );
         expect(find.text('Reprendre le changement'), findsOneWidget);
+      },
+    );
+
+    testWidgets(
+      'une migration prête sans confirmation reste vérifiable depuis la carte',
+      (WidgetTester tester) async {
+        final h = _UiHarness();
+        addTearDown(h.close);
+        h.store.session = _session;
+        h.store._deviceIds['user-test'] = 'device-test';
+        h.store.migrations['user-test/device-test'] =
+            const DeviceLocationMigration(
+              migrationId: 'migration-test',
+              deviceId: 'device-test',
+              sourceLocationId: 'frankfurt-01',
+              targetLocationId: 'frankfurt-02',
+              status: LocationMigrationStatus.ready,
+            );
+        h.api.enrolledLocation = _frankfurt;
+        await h.controller.initialize();
+        await h.controller.setLocale(const Locale('fr'));
+        await tester.pumpWidget(
+          FuzeVpnApp(controller: h.controller, autoInitialize: false),
+        );
+        final retry = find.text('Reprendre le changement');
+        await _scrollTo(tester, retry, settle: false);
+        expect(find.text('Changement non confirmé'), findsOneWidget);
+        expect(find.text('Emplacement mis à jour.'), findsNothing);
+        expect(h.controller.isLocationMigrationLocked, isTrue);
+
+        h.api.enrolledLocation = _frankfurt02;
+        await tester.tap(retry);
+        await tester.pumpAndSettle();
+        expect(h.controller.isLocationMigrationLocked, isFalse);
+        expect(h.store.migrations, isEmpty);
+        expect(h.controller.canSelectProtocol, isTrue);
+        expect(retry, findsNothing);
+        expect(h.tunnel.lifecycle, isEmpty);
       },
     );
 
@@ -4360,6 +4656,33 @@ void main() {
           .evaluate()
           .isNotEmpty;
     }
+
+    testWidgets('la barre latérale reste accessible pendant une recherche '
+        'à la télécommande', (tester) async {
+      await showHome(tester, const DeviceProfile(television: true));
+      final l = lookupAppLocalizations(const Locale('fr'));
+      await _selectReviewDestination(tester, l.nav_locations);
+      final rail = find.byType(NavigationRail);
+      final search = find.byKey(const ValueKey('locations-search'));
+      final field = tester.widget<TextField>(search);
+      final initialHeight = tester.getSize(rail).height;
+
+      // TelevisionRemote reserves half the height even with no system inset.
+      field.focusNode!.requestFocus();
+      await tester.pumpAndSettle();
+      expect(field.focusNode!.hasFocus, isTrue);
+      expect(tester.getSize(rail).height, lessThan(initialHeight));
+      expect(tester.takeException(), isNull);
+      await tester.enterText(search, 'Frank');
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(field.focusNode!.hasFocus, isFalse);
+      expect(tester.getSize(rail).height, initialHeight);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(tester.widget<TextField>(search).controller!.text, isEmpty);
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('l’action principale a le focus, dans les marges de la TV', (
       WidgetTester tester,

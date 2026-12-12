@@ -1,5 +1,6 @@
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fuzevpn_android/core/device_profile.dart';
 import 'package:fuzevpn_android/core/public_links.dart';
 
 void main() {
@@ -35,6 +36,28 @@ void main() {
       PublicLinks.deleteAccount(const Locale('ar')).toString(),
       'https://fuzevpn.com/fr/privacy.html#rights-deletion',
     );
+  });
+
+  test('updates follow the installation channel, even on a TV', () {
+    const fr = Locale('fr');
+    expect(
+      PublicLinks.appUpdate(const DeviceProfile(playInstall: true), fr),
+      PublicLinks.playListing,
+    );
+    for (final profile in const [
+      DeviceProfile.handheld,
+      DeviceProfile(television: true, amazon: true),
+      DeviceProfile(amazon: true, playInstall: true),
+    ]) {
+      expect(
+        PublicLinks.appUpdate(profile, fr).toString(),
+        'https://github.com/FuzeVPN/android-app/blob/main/docs/APK.fr.md',
+      );
+      expect(
+        PublicLinks.appUpdate(profile, const Locale('de')).path,
+        '/FuzeVPN/android-app/blob/main/docs/APK.md',
+      );
+    }
   });
 
   test('opens the app page on Google Play for an update', () {

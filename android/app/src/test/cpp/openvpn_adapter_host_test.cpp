@@ -25,6 +25,7 @@
 namespace fuzevpn::openvpn::socket_ops {
 int Duplicate(int fd) noexcept {
   std::lock_guard<std::mutex> lock(native_fixture::mutex);
+  if (fd == native_fixture::fail_duplicate_for) return -1;
   ++native_fixture::duplicates_open;
   return fd + 1000;
 }
@@ -191,6 +192,37 @@ int main() {
   {
     const CoreTimings timings;
     CHECK(timings.tick == 1000ms && timings.stall_checks == 15 && timings.stop_grace == 3000ms);
+    ++cases;
+  }
+  // A socket we cannot duplicate must never reach the blocking send. This
+  // applies to the first transport and to its replacement. In the latter
+  // case the previous duplicate must already be closed before Stop.
+  for (const int fd : {native_fixture::replaced_socket, native_fixture::protected_socket}) {
+    native_fixture::Reset();
+    native_fixture::fail_duplicate_for = fd;
+    native_fixture::hold_send = true;
+    Recorder recorder;
+    OpenVpn3CoreSession session;
+    CHECK(session.Start(Profile(), "offline.alias", &recorder));
+    CHECK(recorder.WaitFor("error/openvpn_core_status_error", 2s));
+    CHECK(!recorder.Seen("connected/connected") && !session.IsConnected());
+    {
+      std::lock_guard<std::mutex> lock(native_fixture::mutex);
+      CHECK(native_fixture::duplicates_open == 0);
+    }
+    auto stopped = std::async(std::launch::async, [&] { session.Stop(); });
+    CHECK(stopped.wait_for(2s) == std::future_status::ready);
+    stopped.get();
+    CHECK(!native_fixture::transport_shutdown && native_fixture::duplicates_open == 0);
+
+    // The failed transport leaves the same session available for another call.
+    native_fixture::Reset();
+    native_fixture::tick = true;
+    CHECK(session.Start(Profile(), "offline.alias", &recorder));
+    CHECK(recorder.WaitFor("connected/connected", 2s));
+    CHECK(session.IsConnected());
+    session.Stop();
+    CHECK(native_fixture::stop_observed && native_fixture::duplicates_open == 0);
     ++cases;
   }
   // The 13 November freeze: a connected worker blocked in a synchronous send

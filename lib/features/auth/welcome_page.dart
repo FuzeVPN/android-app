@@ -157,7 +157,11 @@ class WelcomePage extends StatelessWidget {
   );
 
   Widget _description(BuildContext context, {bool wide = false}) => Text(
-    context.copy('welcome.description'),
+    context.copy(
+      DeviceProfile.of(context).amazon
+          ? 'billing.otherStore'
+          : 'welcome.description',
+    ),
     textAlign: wide ? TextAlign.start : TextAlign.center,
     style: Theme.of(context).textTheme.bodyLarge?.copyWith(
       color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -233,25 +237,25 @@ class WelcomePage extends StatelessWidget {
           GuestActionMessage(messageKey: controller.guestMessageKey!),
           const SizedBox(height: 16),
         ],
-        FilledButton(
-          key: const ValueKey('welcome-start'),
-          // A remote acts at once on the screen's main action. Fire TV
-          // sells nothing: signing in is its main action.
-          autofocus: device.television && !device.amazon,
-          onPressed: busy
-              ? null
-              : () => Navigator.of(context).push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) =>
-                        SubscriptionPaywallPage(controller: controller),
+        if (!device.amazon) ...[
+          FilledButton(
+            key: const ValueKey('welcome-start'),
+            autofocus: device.television,
+            onPressed: busy
+                ? null
+                : () => Navigator.of(context).push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) =>
+                          SubscriptionPaywallPage(controller: controller),
+                    ),
                   ),
-                ),
-          child: Text(
-            context.copy('welcome.start'),
-            textAlign: TextAlign.center,
+            child: Text(
+              context.copy('welcome.start'),
+              textAlign: TextAlign.center,
+            ),
           ),
-        ),
-        const SizedBox(height: 12),
+          const SizedBox(height: 12),
+        ],
         OutlinedButton(
           key: const ValueKey('welcome-sign-in'),
           autofocus: device.television && device.amazon,
@@ -261,29 +265,31 @@ class WelcomePage extends StatelessWidget {
             textAlign: TextAlign.center,
           ),
         ),
-        const SizedBox(height: 4),
-        TextButton(
-          key: const ValueKey('welcome-restore'),
-          onPressed: busy ? null : controller.restoreGuestPurchases,
-          child: Text(
-            context.copy(
-              guestBusy
-                  ? 'billing.restoring'
-                  : restoreFailed
-                  ? 'action.retry'
-                  : 'welcome.alreadyPurchased',
+        if (!device.amazon) ...[
+          const SizedBox(height: 4),
+          TextButton(
+            key: const ValueKey('welcome-restore'),
+            onPressed: busy ? null : controller.restoreGuestPurchases,
+            child: Text(
+              context.copy(
+                guestBusy
+                    ? 'billing.restoring'
+                    : restoreFailed
+                    ? 'action.retry'
+                    : 'welcome.alreadyPurchased',
+              ),
+              textAlign: TextAlign.center,
             ),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            context.copy('welcome.noAccountRequired'),
             textAlign: TextAlign.center,
+            style: Theme.of(context).textTheme.bodySmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
           ),
-        ),
-        const SizedBox(height: 8),
-        Text(
-          context.copy('welcome.noAccountRequired'),
-          textAlign: TextAlign.center,
-          style: Theme.of(context).textTheme.bodySmall?.copyWith(
-            color: Theme.of(context).colorScheme.onSurfaceVariant,
-          ),
-        ),
+        ],
         const SizedBox(height: 4),
         const OnboardingLegalLinks(showAcceptance: false, centered: true),
       ],

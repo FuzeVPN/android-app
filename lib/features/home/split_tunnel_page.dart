@@ -1,5 +1,10 @@
 part of 'home_shell.dart';
 
+String _unknownExclusions(BuildContext context) => context.copy(
+  'diagnostics.checkResult',
+  arguments: const {'result': 'unknown'},
+);
+
 /// The row of the advanced options that opens [SplitTunnelPage].
 class _SplitTunnelEntry extends StatelessWidget {
   const _SplitTunnelEntry({required this.controller});
@@ -8,19 +13,43 @@ class _SplitTunnelEntry extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final int count = controller.excludedApps.length;
+    final applied = controller.appliedExcludedApps;
+    final pending = controller.excludedAppsAwaitReconnect;
+    final bool different =
+        applied != null &&
+        controller.excludedAppsLoaded &&
+        !controller.excludedAppsMatchTunnel;
+    final int? count =
+        controller.noTunnelForExclusions && controller.excludedAppsLoaded
+        ? controller.excludedApps.length
+        : applied?.length;
+    Widget? summary;
+    if (different) {
+      summary = Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('${context.copy('connection.title')} · ${applied.length}'),
+          Text(
+            '${context.copy('nav.settings')} · ${controller.excludedApps.length}',
+          ),
+          if (pending) Text(context.copy('splitTunnel.reconnectMessage')),
+        ],
+      );
+    } else if (controller.excludedAppsUnknown) {
+      summary = Text(_unknownExclusions(context));
+    } else if (applied?.isEmpty == true && controller.excludedAppsMatchTunnel) {
+      summary = Text(context.copy('splitTunnel.allInVpn'));
+    }
     return ListTile(
       key: const ValueKey('split-tunnel-open'),
       contentPadding: EdgeInsets.zero,
       leading: const _ConnectionOptionIcon(icon: Icons.alt_route_rounded),
       title: Text(context.copy('splitTunnel.title')),
-      subtitle: count == 0 && controller.excludedAppsLoaded
-          ? Text(context.copy('splitTunnel.allInVpn'))
-          : null,
+      subtitle: summary,
       trailing: Row(
         mainAxisSize: MainAxisSize.min,
         children: <Widget>[
-          if (count > 0)
+          if (!different && count != null && count > 0)
             Text(
               '$count',
               key: const ValueKey('split-tunnel-count'),
@@ -52,6 +81,9 @@ class SplitTunnelPage extends StatefulWidget {
 
 class _SplitTunnelPageState extends State<SplitTunnelPage> {
   final TextEditingController _search = TextEditingController();
+  final ScrollController _scroll = ScrollController();
+  bool _requestedReconnect = false;
+  bool _reconnecting = false;
   late Future<List<InstalledApp>> _apps;
   // One read per app while the page is open.
   final Map<String, Future<Uint8List?>> _icons = <String, Future<Uint8List?>>{};
@@ -67,8 +99,26 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
 
   @override
   void dispose() {
+    _scroll.dispose();
     _search.dispose();
     super.dispose();
+  }
+
+  Future<void> _reconnect() async {
+    if (_reconnecting || !widget.controller.canReconnectToApplyExcludedApps) {
+      return;
+    }
+    FocusScope.of(context).unfocus();
+    if (_scroll.hasClients) _scroll.jumpTo(0);
+    setState(() {
+      _requestedReconnect = true;
+      _reconnecting = true;
+    });
+    try {
+      await widget.controller.reconnectToApplyExcludedApps();
+    } finally {
+      if (mounted) setState(() => _reconnecting = false);
+    }
   }
 
   Future<List<InstalledApp>> _readApps() async {
@@ -133,17 +183,74 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
   ) {
     final VpnAppController controller = widget.controller;
     final ThemeData theme = Theme.of(context);
+    final applied = controller.appliedExcludedApps;
+    final pending = controller.excludedAppsAwaitReconnect;
+    // Both the introduction and the lockdown copy refer to the checkboxes.
+    // When the sets differ, identify the actual packages separately.
+    final unknown = controller.excludedAppsUnknown;
+    final matches =
+        controller.noTunnelForExclusions || controller.excludedAppsMatchTunnel;
+    final vpnStatus = _statusPresentation(
+      context,
+      controller.tunnelState,
+      controller.presentedTunnelPhase,
+    );
     final List<Widget> header = <Widget>[
-      Text(
-        context.copy('splitTunnel.intro'),
-        style: theme.textTheme.bodyMedium,
-      ),
-      const SizedBox(height: 12),
+      if (_requestedReconnect) ...[
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            _reconnecting
+                ? context.copy('status.reconnecting')
+                : vpnStatus.label,
+            key: const ValueKey('split-tunnel-status'),
+            style: theme.textTheme.titleMedium,
+          ),
+        ),
+        if (_reconnecting) const LinearProgressIndicator(),
+        const SizedBox(height: 12),
+      ],
+      if (controller.notice != null) ...[
+        NoticeCard(
+          key: const ValueKey('split-tunnel-notice'),
+          notice: controller.notice,
+          onDismiss: controller.clearNotice,
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (matches && !controller.excludedAppsBlockedByLockdown) ...[
+        Text(
+          context.copy('splitTunnel.intro'),
+          style: theme.textTheme.bodyMedium,
+        ),
+        const SizedBox(height: 12),
+      ],
+      if (unknown)
+        Text(_unknownExclusions(context))
+      else if (!matches && applied != null)
+        ExpansionTile(
+          key: const ValueKey('split-tunnel-applied'),
+          tilePadding: EdgeInsets.zero,
+          title: Text(
+            '${context.copy('connection.title')} · ${applied.length}',
+          ),
+          enabled: applied.isNotEmpty,
+          children: [
+            for (final name in applied)
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: Text(name, textDirection: TextDirection.ltr),
+              ),
+          ],
+        ),
       if (controller.excludedAppsBlockedByLockdown)
         _SplitTunnelBanner(
           key: const ValueKey('split-tunnel-lockdown'),
           icon: Icons.block_rounded,
-          message: context.copy('splitTunnel.lockdownActive'),
+          message: matches
+              ? context.copy('splitTunnel.lockdownActive')
+              : '${context.copy('protection.guideBlockTitle')} · '
+                    '${context.copy('protection.active')}',
           error: true,
           // A TV has no VPN settings to open.
           action: DeviceProfile.of(context).television
@@ -154,9 +261,9 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
                   child: Text(context.copy('protection.openSettings')),
                 ),
         )
-      else
+      else if (matches)
         _SplitTunnelNote(text: context.copy('splitTunnel.lockdownNote')),
-      if (controller.excludedAppsAwaitReconnect) ...<Widget>[
+      if (pending && !_reconnecting) ...<Widget>[
         const SizedBox(height: 12),
         _SplitTunnelBanner(
           key: const ValueKey('split-tunnel-pending'),
@@ -165,17 +272,34 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
           action: FilledButton.tonal(
             key: const ValueKey('split-tunnel-reconnect'),
             onPressed: controller.canReconnectToApplyExcludedApps
-                ? controller.reconnectToApplyExcludedApps
+                ? _reconnect
                 : null,
             child: Text(context.copy('splitTunnel.reconnect')),
           ),
         ),
+        if (controller.excludedAppsTargetUnavailable) ...[
+          const SizedBox(height: 12),
+          _SplitTunnelError(
+            key: const ValueKey('split-tunnel-target-unavailable'),
+            text: context.copy(
+              'notice.api.message',
+              arguments: const {'code': 'invalid_location'},
+            ),
+            onRetry: controller.isLoadingLocations
+                ? null
+                : controller.refreshLocations,
+          ),
+        ],
       ],
       if (controller.excludedAppsSaveFailed) ...<Widget>[
         const SizedBox(height: 12),
         _SplitTunnelError(text: context.copy('splitTunnel.saveFailed')),
       ],
       const SizedBox(height: 16),
+      if (!matches && controller.excludedAppsLoaded)
+        Text(
+          '${context.copy('nav.settings')} · ${controller.excludedApps.length}',
+        ),
       TextField(
         key: const ValueKey('split-tunnel-search'),
         controller: _search,
@@ -248,6 +372,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
             : 24;
         return ListView.builder(
           key: const ValueKey('split-tunnel-list'),
+          controller: _scroll,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 32),
           itemCount: rows,

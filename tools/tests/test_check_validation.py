@@ -22,7 +22,9 @@ class QualificationEvidenceTest(unittest.TestCase):
         package = {'SPDXID':'SPDXRef-Test', 'licenseDeclared':'MIT', 'licenseConcluded':'NOASSERTION'}
         (self.root/'docs/SBOM.spdx.json').write_text(json.dumps({'packages':[package]}), encoding='utf-8')
         (self.root/'docs/validation-evidence/licenses.json').write_text(json.dumps({'packages':[{'id':'SPDXRef-Test','licenseDeclared':'MIT','licenseConcluded':'NOASSERTION','reason':'Aggregate conclusion unavailable','remaining_unknown_fields':{'licenseConcluded':'Mixed components'}}]}), encoding='utf-8')
-        self.payload = {'id':'E1','kind':'instrumentation','artifacts':['apk-74016'],'artifact_sha256':{'apk-74016':'a'*64},'test_counts':{'total':2,'passed':1,'failures':0,'errors':0,'skipped':1}}
+        self.payload = {'id':'E1','kind':'instrumentation','artifacts':['apk-74016'],'artifact_sha256':{'apk-74016':'a'*64},
+                        'test_counts':{'total':2,'passed':1,'failures':0,'errors':0,'skipped':1},
+                        'skipped_tests':{'physical_device':'VM only'}}
         self.registry = {'schema':1,'artifacts':{'apk-74016':{'version':'0.2.10+74016','sha256':'a'*64},'apk-old':{'version':'74008','sha256':'b'*64}},'evidence':[], 'items':[{'id':'Q001','claim':'Test claim','verdict':'validated','date':'2026-10-14','environment':'isolated VM','method':'instrumentation','result':'One executed test passed; another was skipped','scope':'VM only','artifacts':['apk-74016'],'evidence':['E1'],'documents':['README.md']}], 'inventory':[{'path':'README.md','line':1,'original_text':'not attested','items':['Q001']}]}
         self.write_evidence()
 
@@ -35,6 +37,26 @@ class QualificationEvidenceTest(unittest.TestCase):
         return qualification.validate(self.root, self.registry)
 
     def test_accepts_scoped_evidence_with_skipped_tests_separately_counted(self):
+        self.assertEqual([], self.errors())
+
+    def test_all_skipped_cannot_qualify_even_with_an_explanation(self):
+        self.payload['test_counts'].update(total=1, passed=0)
+        self.registry['items'][0]['result'] = 'All skipped'
+        self.write_evidence()
+        self.assertTrue(any('no test was executed' in error for error in self.errors()))
+
+    def test_each_skipped_case_needs_its_own_reason(self):
+        for exclusions in ({}, {'': 'VM only'}, {'device': ' '}, {'device': None}, {'one': 'VM', 'two': 'ARM'}):
+            with self.subTest(exclusions=exclusions):
+                self.payload['skipped_tests'] = exclusions
+                self.write_evidence()
+                self.assertTrue(any('name and a reason' in error for error in self.errors()))
+
+    def test_failed_tests_alone_can_document_failure_but_cannot_validate(self):
+        self.payload['test_counts'].update(passed=0, failures=1)
+        self.write_evidence()
+        self.assertTrue(any('no supporting inspection or passed test' in error for error in self.errors()))
+        self.registry['items'][0].update(verdict='failed', prerequisites='Fix and retest')
         self.assertEqual([], self.errors())
 
     def test_rejects_validated_claim_without_evidence(self):

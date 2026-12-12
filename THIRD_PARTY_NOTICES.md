@@ -32,7 +32,7 @@ relevé des composants d’un APK donné.
 | qr | 4.0.1 | BSD-3-Clause | QR code des liens publics (TV sans navigateur) |
 | WireGuard Android Tunnel local | 1.0.20260102-fuzevpn-fgs | Apache-2.0 pour le tunnel Java ; notices natives distinctes | Service VPN partagé et démarrage protégé |
 | wireguard-go | v0.0.0-20261024220952-b3bc704ef0ee (commit `b3bc704ef0ee21a36298601a9e1e5ff90377ac52`) | MIT | Moteur Go, via le pont natif modifié |
-| Xray-core | v1.260327.1-0.20261109052709-676eaf66f8f0 (commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, 26.11.9) | MPL-2.0 ; un fichier modifié, publié avec son correctif | Mode furtif (VLESS + REALITY), lié à `libwg-go.so` ; voir « Moteur furtif » ci-dessous |
+| Xray-core | v1.260327.1-0.20261109052709-676eaf66f8f0 (commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, 26.11.9) | MPL-2.0, deux fichiers modifiés et publiés avec leur correctif | Mode furtif (VLESS + REALITY), lié à `libwg-go.so`. Voir « Moteur furtif » ci-dessous |
 | wireguard-tools | e2ecaaa739144997ccff89d6ad6ec81698ea6ced | GPL-2.0-only ; nombreux fichiers GPL-2.0-only OR MIT, netlink LGPL-2.1-or-later | Outils `libwg.so` / `libwg-quick.so` conservés dans l’AAR, exclus de l’APK et de l’AAB (`packaging.jniLibs.excludes`) : non livrés |
 | OpenVPN 3 Core | 28469efe3ae770268b2b5c6aa607ed1489e101f0, avec le rétroportage amont de CVE-2026-106017 (`patches/openvpn3`) | MPL-2.0, option retenue | Moteur JNI et XKey amont |
 | OpenSSL | 3.5.9 | Apache-2.0 | TLS et cryptographie OpenVPN |
@@ -133,13 +133,13 @@ manifeste.
 | `golang.org/x/crypto` / `net` / `sys` / `text` / `sync` | v0.58.0 / v0.62.0 / v0.49.0 / v0.43.0 / v0.24.0 | BSD-3-Clause |
 | `golang.org/x/exp` / `golang.org/x/crypto/x509roots/fallback` | v0.0.0-20240506185415-9bf2ced13842 / v0.0.0-20261020153306-9f2b28d4331a | BSD-3-Clause |
 
-Le build natif compile `app/proxyman/inbound/worker.go` d’Xray-core avec le
-correctif revu `xray-udp-queue.patch` (files UDP plus grandes ; deux
-substitutions, décrites par `xray-udp-queue.json`). Ce fichier modifié reste
-sous MPL-2.0 ; il est publié tel qu’il est compilé dans
+Le correctif `xray-udp-queue.patch`, décrit par `xray-udp-queue.json`, agrandit
+les files UDP dans `app/proxyman/inbound/worker.go` et rattache le cache XHTTP
+à chaque sortie dans `transport/internet/splithttp/dialer.go`. Ces deux fichiers
+restent sous MPL-2.0 et sont publiés tels qu’ils sont compilés dans
 `android/source-distribution/modified/`, à côté de l’archive inchangée du
-module, et le SBOM release l’attribue au module, au correctif et aux
-bibliothèques qui l’incorporent. Les autres fichiers MPL-2.0 (Xray-core,
+module. Le SBOM release les attribue au module, au correctif et aux
+bibliothèques qui les incorporent. Les autres fichiers MPL-2.0 (Xray-core,
 REALITY, gopher-luar) ne sont pas modifiés ; leurs archives complètes sont
 publiées dans la même distribution de sources.
 
@@ -231,7 +231,7 @@ l’artefact. Le sous-module `wireguard-tools` possède ses propres notices ; la
 licence Apache du tunnel Java ne décrit pas à elle seule tous les fichiers natifs.
 
 L'AAR approuvé a pour SHA-256
-`0d85a2025d94154cab9669650c78239a7c3d19298f48eb210f025ea86614b9ac`
+`6e58436d2f0012f95ce7b3de6b62b3d99df7d163930c98e45d9eb03aca9eaa6c`
 (`WireGuardAarPolicy.APPROVED_SHA256` et `tunnel-1.0.20260102-fuzevpn-fgs.metadata.json`).
 Les quatre versions de `libwg-go.so` fixent leur socket UAPI local à
 `/data/data/com.fuzevpn/cache/wireguard`. Les autres bibliothèques natives
@@ -369,7 +369,7 @@ sont affichées par prudence.
 
 Il affiche aussi, depuis `assets/licenses/`, les licences de Xray-core et des
 modules Go qu’il lie à `libwg-go.so` (tableau « Moteur furtif ») ; l’entrée
-Xray-core nomme le fichier modifié et l’emplacement de ses sources.
+Xray-core nomme les deux fichiers modifiés et l’emplacement de leurs sources.
 
 Le même écran indique où obtenir le code source de l’application et de ses
 composants MPL-2.0 : https://github.com/FuzeVPN/android-app

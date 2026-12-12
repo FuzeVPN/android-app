@@ -265,6 +265,10 @@ ou **409 `account_login_required`** ne remplace aucune credential.
 - **Renouvellement de session** : remplacer le jeton dans le scope du même
   compte. La procédure native vérifie le tunnel, l’appareil et les empreintes
   avant de conserver une reprise système valide ; elle ne migre pas les clés.
+  Si l’horloge locale juge déjà échu le jeton invité que le serveur vient
+  de confirmer avec `/me`, le pont enregistre ce jeton et invalide la reprise
+  système dans la même écriture. Le tunnel en cours reste connecté. Une
+  relance autonome exige toujours un accès valable sur l’appareil.
 
 Chaque adoption de session vérifie le `user_id` retourné avec le profil serveur
 avant de publier un compte utilisable. Les barrières d’opération de session

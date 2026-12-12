@@ -37,7 +37,7 @@ OpenSSL 3.5.9, l’AAR WireGuard et les archives sources complémentaires. Les
 modules Go sont comparés aux empreintes `h1:` du `go.sum` importé, en
 recalculant l’empreinte de leur contenu. Chaque `go.mod` que ce `go.sum`
 authentifie, y compris les cinq que le graphe de modules élagué lit sans leurs
-sources, doit être livré et redonner son `h1:`. Le fichier d’Xray-core que
+sources, doit être livré et redonner son `h1:`. Chaque fichier d’Xray-core que
 modifie le correctif compilé dans l’AAR approuvé doit être publié sous
 `android/source-distribution/modified/` et égal au fichier de l’archive du
 module, corrigé par les substitutions du manifeste du correctif. Il ne lance
@@ -189,10 +189,10 @@ Les entrées natives actuellement revues sont :
 | WireGuard Android | Tag `1.0.20260102`, commit `09b75c2bd37f749e2a8c85876394854113c74be7`, quatre patches FuzeVPN appliqués dans l’ordre du fichier `series` : `0001-go-backend-real-foreground-service.patch`, `0002-go-backend-protected-start.patch`, `0003-go-runtime-and-handshake-update.patch`, `0004-stealth-engine-xray-core.patch` |
 | wireguard-tools / elf-cleaner | Sous-modules exportés aux commits revus, licences et fichiers de construction |
 | wireguard-go | Module `v0.0.0-20261024220952-b3bc704ef0ee` (commit `b3bc704ef0ee21a36298601a9e1e5ff90377ac52`), ZIP canonique vérifié contre `go.sum` |
-| Xray-core (mode furtif) | Module `v1.260327.1-0.20261109052709-676eaf66f8f0` (commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, 26.11.9), MPL-2.0, ZIP canonique vérifié contre `go.sum` ; `app/proxyman/inbound/worker.go` compilé avec le correctif `xray-udp-queue.patch` (`tunnel/tools/libwg-go`), publié modifié sous `android/source-distribution/modified/` |
+| Xray-core (mode furtif) | Module `v1.260327.1-0.20261109052709-676eaf66f8f0` (commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, 26.11.9), MPL-2.0, ZIP canonique vérifié contre `go.sum`. Les fichiers `app/proxyman/inbound/worker.go` et `transport/internet/splithttp/dialer.go` compilés avec le correctif `xray-udp-queue.patch` (`tunnel/tools/libwg-go`) sont publiés sous `android/source-distribution/modified/` |
 | Modules Go | ZIP exact de chaque module qui a une empreinte de ZIP dans `go.sum` (28, dont les 27 liés dans `libwg-go.so`), avec ses `.mod` et `.info` ; `.mod` seuls des cinq modules que le graphe élagué lit sans leurs sources ; btree, time et gVisor accompagnent le module WireGuard complet |
 | Runtime Go | Source officielle 1.27.4 (`go1.27.4.src.tar.gz`) de l’AAR approuvé et son patch `goruntime-go1.27.4-boottime.diff` avec son manifeste `goruntime-go1.27.4-boottime.json`, conservés dans `tunnel/tools/libwg-go` et épinglés par le patch 0003 (recette dans `android/source-distribution/README.md`) ; sans binaire de compilateur |
-| AAR WireGuard approuvé | `tunnel-1.0.20260102-fuzevpn-fgs.aar`, SHA-256 `0d85a2025d94154cab9669650c78239a7c3d19298f48eb210f025ea86614b9ac` (`WireGuardAarPolicy.APPROVED_SHA256`), avec Xray-core ; assemblé à partir de l’AAR officiel (voir NATIVE_DEPENDENCIES.md) |
+| AAR WireGuard approuvé | `tunnel-1.0.20260102-fuzevpn-fgs.aar`, SHA-256 `6e58436d2f0012f95ce7b3de6b62b3d99df7d163930c98e45d9eb03aca9eaa6c` (`WireGuardAarPolicy.APPROVED_SHA256`), avec Xray-core ; assemblé à partir de l’AAR officiel (voir NATIVE_DEPENDENCIES.md) |
 
 `tools/import_wireguard_android.ps1` exporte l’étiquette amont avec
 `core.autocrlf=false` puis applique la série par
@@ -248,7 +248,7 @@ Les sources et entrées natives représentent environ **412 Mio non compressés*
 (`uncompressed_bytes` de `--check`, 5 décembre 2026), surtout des archives
 déjà compressées : une archive complète de sources dépasse largement
 **100 Mio**. L’archive OpenSSL conservée représente environ **51 Mio**, l’AAR
-WireGuard avec Xray-core **53 Mio** (53 197 689 octets) et l’archive du module
+WireGuard avec Xray-core **50,7 Mio** (53 166 708 octets) et l’archive du module
 `klauspost/compress` **40 Mio** ; les ZIP des modules ajoutés avec Xray-core
 totalisent 64 Mio. GitHub avertit pour les fichiers Git supérieurs à 50 Mio
 (l’AAR dépasse ce seuil) et refuse les fichiers supérieurs à 100 Mio. Ne pas ajouter

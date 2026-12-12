@@ -3,13 +3,15 @@
 Audit de qualification du 14 octobre 2026 : [Q001](VALIDATION.md#q001), [Q003](VALIDATION.md#q003), [Q004](VALIDATION.md#q004), [Q006](VALIDATION.md#q006), [Q008](VALIDATION.md#q008), [Q009](VALIDATION.md#q009), [Q010](VALIDATION.md#q010), [Q011](VALIDATION.md#q011), [Q012](VALIDATION.md#q012), [Q013](VALIDATION.md#q013), [Q014](VALIDATION.md#q014), [Q015](VALIDATION.md#q015), [Q016](VALIDATION.md#q016), [Q017](VALIDATION.md#q017), [Q026](VALIDATION.md#q026), [Q027](VALIDATION.md#q027), [Q028](VALIDATION.md#q028), [Q032](VALIDATION.md#q032).
 
 
-Version source **1.2.1+80201**. Le dépôt public contient les sources et entrées
+Version source **1.2.2+80202**. Le dépôt public contient les sources et entrées
 natives nécessaires. Les APK signés sont joints aux GitHub Releases, sans AAB :
 voir le [guide des APK](APK.fr.md).
 
 Les commandes de ce guide partent de la racine du dépôt, sauf
-indication contraire. La validation locale de 1.2.1+80201 passe ses 24 étapes :
-4 365 tests Flutter, 691 JVM, 299 Python et 408 bridge-host, lint sans erreur ni avertissement.
+indication contraire. Le 12 décembre 2026, les correctifs de la 1.2.2 ont passé
+les 24 étapes de validation locale avant le changement de version. Les suites
+comptent 4 445 tests Flutter, 708 JVM, 315 Python et 421 pour `bridge-host`.
+Android Lint ne signale aucune erreur ni aucun avertissement.
 Les contrôles historiques 74016 restent dans le [registre daté](VALIDATION.md). Les résultats d’instrumentation, de signature et de VM sont
 détaillés dans le [registre daté](VALIDATION.md).
 
@@ -499,11 +501,15 @@ Accepter explicitement l'autorisation VPN et, si demandée, celle des
 notifications. L'autorisation de notification ne remplace pas le consentement
 VPN.
 
-Le script `tools/test_redmi_vpn_lifecycle.ps1` pilote l'interface publique et
-contrôle le transport VPN Android, le service et l'interface réseau. Par défaut,
-il vise le Redmi Note 13 Pro ; les autres modèles requièrent `-AllowAnyModel`.
-Avant son lancement, connecter le compte dans l'application, charger le
-catalogue et vérifier les deux protocoles et les emplacements choisis.
+Le script `tools/test_redmi_vpn_lifecycle.ps1` pilote l'interface publique du
+Redmi Note 13 Pro 5G. Il vérifie à la fois le modèle (`2312DRA50G` ou
+`Redmi Note 13 Pro 5G`) et le nom de code `garnet`. Les autres appareils
+requièrent `-AllowAnyModel`. Avant son lancement, connecter le compte dans
+l'application, charger le catalogue et vérifier que les deux emplacements
+distincts acceptent les deux protocoles. Commencer sans VPN permanent, avec
+les autorisations déjà accordées et l'interface en français, anglais, allemand
+ou espagnol. Le test ne valide aucun dialogue Android. Il interrompt les
+gestes si une autre application passe au premier plan ou si l'écran se verrouille.
 
 ```powershell
 powershell -ExecutionPolicy Bypass -File .\tools\test_redmi_vpn_lifecycle.ps1 `
@@ -513,7 +519,9 @@ powershell -ExecutionPolicy Bypass -File .\tools\test_redmi_vpn_lifecycle.ps1 `
   -TargetLocation 'Frankfurt-02'
 ```
 
-Adapter les emplacements au catalogue du compte. Omettre `-ApkPath` teste
+Adapter les emplacements aux noms affichés dans les résultats de recherche
+du catalogue. Par exemple, `Frankfurt-01` accepte aussi « Frankfurt 01 » et
+« Frankfurt 1 ». Omettre `-ApkPath` teste
 l'application déjà installée. `-Serial` choisit l'appareil ; `-AdbPath` peut
 désigner ADB. `-Cycles 1` fournit un contrôle réduit, tandis que la matrice
 normale utilise trois cycles par protocole. `-SkipBuild` réutilise l'APK
@@ -521,16 +529,27 @@ d'instrumentation existant : ne l'utiliser que s'il correspond aux sources à
 valider. Les délais sont réglables avec `-ConnectionTimeoutSeconds` et
 `-MigrationTimeoutSeconds`.
 
-La matrice couvre les connexions et arrêts répétés, la bascule
-WireGuard → OpenVPN → WireGuard, le déplacement OpenVPN et le passage
-OpenVPN → WireGuard vers un autre emplacement sans migration d'appareil.
-Chaque connexion doit avoir une preuve native ; chaque arrêt doit faire
-disparaître le transport, le service et l'interface VPN attendus.
+Le script active explicitement les deux scénarios par `redmi_lifecycle=true`.
+Une suite Android générique les ignore. Le premier couvre les connexions et
+arrêts répétés, la bascule WireGuard → OpenVPN → WireGuard et le déplacement
+OpenVPN. Le second contrôle le passage OpenVPN → WireGuard vers un autre
+emplacement sans carte de migration observée. Le choix du protocole dans
+« Options avancées » précède la recherche, car « Changer et se connecter »
+démarre le tunnel. Les deux moteurs utilisent le même service Android
+`GoBackend$VpnService`. Le test vérifie ce service, le protocole et l'état
+affichés, le transport VPN Android et l'interface réseau. Pour chaque connexion,
+il compare « Emplacement actif » dans les détails du tunnel au serveur attendu.
+Chaque arrêt doit
+faire disparaître le transport, le service et l'interface VPN attendus.
+Le rapport exige deux tests exécutés et les deux marqueurs de fin de scénario.
+Le test d'interface ne vérifie pas les appels de révocation côté serveur.
 
-Le script choisit le français pour stabiliser les libellés, termine déconnecté
-et laisse la destination cible sélectionnée. Il maintient l'écran allumé sur
-USB et restaure ce réglage à la fin. Après un échec dont le nettoyage laisse
-un VPN actif, il peut arrêter le processus de l'application. Il n'efface pas
+Le script choisit le français via Compte → Langue si nécessaire, termine
+déconnecté et laisse la destination cible sélectionnée. Il maintient l'écran
+allumé sur USB et vérifie la restauration de ce réglage à la fin, même si
+la collecte de l'état final échoue. Une restauration impossible fait échouer
+la campagne. Après un échec qui laisse un service VPN de FuzeVPN actif, il
+peut arrêter le processus de l'application. Il n'efface pas
 l'application ni ses données. Les résultats vont dans `build/reports/device/`
 avec étapes, états, version, modèle et suffixe du numéro ADB, sans collecte de
 logcat, profils, clés, certificats, CSR ou réponses API.
@@ -561,7 +580,7 @@ pour cet envoi.
 
 ## Revue de publication des sources
 
-- [ ] Version de `pubspec.yaml` (**1.2.1+80201**), matrice du poste, dépendances et provenance natives
+- [ ] Version de `pubspec.yaml` (**1.2.2+80202**), matrice du poste, dépendances et provenance natives
       décrites ; entrées verrouillées et fixtures amont conservées.
 - [ ] Sources, patches, assets, licences, notices et instructions présentes,
       liens du dépôt utilisables sans historique de rapports locaux.
@@ -781,12 +800,14 @@ chargée peut encore faire dépasser un délai. Elle a été vérifiée seule, e
 avec deux autres suites lancées en même temps ; le runner la lance seule, et
 rien d'autre ne doit charger la machine pendant ce temps. Ces suites ne sont pas
 découvertes par les tests JVM Gradle ; leurs reçus restent séparés et
-obligatoires. L'agrégateur exige au moins les cas exécutés le 30 octobre 2026
-(`HOST_JUNIT_MINIMUMS` de `tools/validation_support.py`) : 44 tests JUnit et
+obligatoires. Les seuils de `HOST_JUNIT_MINIMUMS` dans
+`tools/validation_support.py` imposent 44 tests JUnit et
 20 scénarios JavaScript pour `turnstile-bridge`, 31 tests pour
-`command-epochs` et 408 pour `bridge-host` (9 décembre 2026, attente du réseau avant la réservation au démarrage par Android, puis reprise Stealth sans entrée utilisable qui garde son tunnel ; 10 décembre 2026, connexion refusée avant l'arrêt du tunnel en place et mention VPN avant `VpnService.prepare` ; 11 décembre 2026, arrêt de l'utilisateur dont les réglages VPN d'Android ne s'ouvrent pas). Chaque plancher
-JUnit est égal au
-nombre de `@Test` des sources de sa suite (contrôlé par `tools/tests`) : un
+`command-epochs` et 421 pour `bridge-host`. Le 12 décembre 2026, la suite
+du pont a été étendue aux autorisations de la tuile, aux diagnostics,
+aux invités, au démarrage par Android et à la reprise Stealth.
+Les tests de `tools/tests` comparent chaque seuil JUnit au nombre de
+`@Test` présents dans la suite correspondante. Chaque
 cas ajouté doit relever le plancher dans le même changement. Aucun de ces
 contrôles hôtes n'exécute de WebView ou de tunnel Android réel. Pour
 `wireguard-gate`, l'agrégateur exige une fois chacun des 17 cas nommés de

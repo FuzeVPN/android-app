@@ -203,6 +203,38 @@ void stealthInterfaceTests() {
       expect(h.preferences.selectedProtocol, 'stealth');
     });
 
+    testWidgets('tapping Automatic while Stealth is hidden saves Automatic '
+        'even after the mode returns', (tester) async {
+      final h = await tester.runAsync(
+        () => _stealthHarness(
+          preference: 'stealth',
+          prepare: (api, tunnel) =>
+              api.availabilityAnswer = const StealthAvailability.unavailable(),
+        ),
+      );
+      addTearDown(() => tester.runAsync(h!.close));
+      final controller = h!.controller;
+      await _showProtocolOptions(tester, controller);
+      expect(_protocolTile(tester, 'automatic').selected, isTrue);
+      expect(_protocolTile(tester, 'automatic').onSelected, isNotNull);
+      expect(controller.protocolPreference, ProtocolPreference.stealth);
+      await tester.tap(_protocolOption('automatic'));
+      await tester.pumpAndSettle();
+      await tester.runAsync(pumpEventQueue);
+      expect(h.preferences.selectedProtocol, 'automatic');
+      h.api.availabilityAnswer = _stealthOffered();
+      await tester.runAsync(controller.onAppResumed);
+      await tester.runAsync(pumpEventQueue);
+      await tester.pumpAndSettle();
+      expect(controller.stealthProposable, isTrue);
+      expect(
+        controller.effectiveProtocolPreference,
+        ProtocolPreference.automatic,
+      );
+      expect(_protocolTile(tester, 'automatic').selected, isTrue);
+      expect(_protocolTile(tester, 'stealth').selected, isFalse);
+    });
+
     testWidgets('Stealth is unavailable at a location its entries do not '
         'serve', (tester) async {
       final h = await tester.runAsync(
@@ -346,25 +378,26 @@ void stealthInterfaceTests() {
       expect(find.text('WireGuard'), findsNWidgets(2));
     });
 
-    testWidgets(
-      'an engine too old for the mode offers the Google Play update',
-      (tester) async {
-        final h = await tester.runAsync(
-          () => _stealthHarness(
-            prepare: (api, tunnel) =>
-                api.availabilityAnswer = _stealthOffered(minimum: '26.12.0'),
-          ),
-        );
-        addTearDown(() => tester.runAsync(h!.close));
-        final controller = h!.controller;
-        expect(controller.stealthUpdateRequired, isTrue);
-        await _showProtocolOptions(tester, controller);
+    testWidgets('an engine too old for the mode offers an app update', (
+      tester,
+    ) async {
+      final h = await tester.runAsync(
+        () => _stealthHarness(
+          prepare: (api, tunnel) =>
+              api.availabilityAnswer = _stealthOffered(minimum: '26.12.0'),
+        ),
+      );
+      addTearDown(() => tester.runAsync(h!.close));
+      final controller = h!.controller;
+      expect(controller.stealthUpdateRequired, isTrue);
+      await _showProtocolOptions(tester, controller);
 
-        expect(_protocolOptionsShown(tester), isNot(contains('stealth')));
-        expect(find.byKey(const ValueKey('stealth-update')), findsOneWidget);
-        expect(find.text('Mettre à jour'), findsOneWidget);
-      },
-    );
+      expect(_protocolOptionsShown(tester), isNot(contains('stealth')));
+      expect(find.byKey(const ValueKey('stealth-update')), findsOneWidget);
+      expect(find.text('Mettre à jour'), findsOneWidget);
+      expect(find.text('Mise à jour nécessaire pour Stealth'), findsOneWidget);
+      expect(find.textContaining('Google Play'), findsNothing);
+    });
 
     testWidgets('the notice of an engine too old offers the update', (
       tester,
@@ -374,9 +407,13 @@ void stealthInterfaceTests() {
       tester.view.physicalSize = const Size(800, 2400);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.reset);
-      Future<void> show() async {
+      Future<void> show({bool play = false}) async {
         await tester.pumpWidget(
           MaterialApp(
+            builder: (_, child) => DeviceProfileScope(
+              profile: DeviceProfile(playInstall: play),
+              child: child!,
+            ),
             theme: FuzeVpnTheme.light(),
             locale: const Locale('fr'),
             localizationsDelegates: AppLocalizationDelegates.all,
@@ -418,6 +455,10 @@ void stealthInterfaceTests() {
         find.byKey(const ValueKey('connection-error-update-app')),
         findsOneWidget,
       );
+      expect(find.text('Mettre à jour'), findsOneWidget);
+      expect(find.textContaining('Google Play'), findsNothing);
+      await show(play: true);
+      expect(find.textContaining('Google Play'), findsOneWidget);
       expect(find.text('Mettre à jour'), findsOneWidget);
     });
 

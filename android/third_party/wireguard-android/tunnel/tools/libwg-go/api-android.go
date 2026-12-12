@@ -10,14 +10,11 @@ package main
 import "C"
 
 import (
-	"fmt"
 	"math"
 	"net"
-	"os"
-	"os/signal"
-	"runtime"
 	"runtime/debug"
 	"strings"
+	"sync"
 	"unsafe"
 
 	"golang.org/x/sys/unix"
@@ -26,11 +23,6 @@ import (
 	"golang.zx2c4.com/wireguard/ipc"
 	"golang.zx2c4.com/wireguard/tun"
 )
-
-type AndroidLogger struct {
-	level C.int
-	tag   *C.char
-}
 
 func cstring(s string) *C.char {
 	b, err := unix.BytePtrFromString(s)
@@ -41,8 +33,39 @@ func cstring(s string) *C.char {
 	return (*C.char)(unsafe.Pointer(b))
 }
 
-func (l AndroidLogger) Printf(format string, args ...interface{}) {
-	C.__android_log_write(l.level, l.tag, cstring(fmt.Sprintf(format, args...)))
+// Never format a peer, endpoint, configuration or system error for logcat.
+// The engine can report per-packet failures concurrently. Emit each fixed
+// category only once for this device, including for unknown upstream formats.
+func wireGuardLogger(report func(string)) *device.Logger {
+	var seen sync.Map
+	return &device.Logger{
+		Verbosef: device.DiscardLogf,
+		Errorf: func(format string, _ ...any) {
+			code := "wg_engine_error"
+			switch format {
+			case "CreateUnmonitoredTUNFromFD: %v":
+				code = "wg_tun_open"
+			case "IpcSet: %v":
+				code = "wg_config"
+			case "UAPIOpen: %v", "UAPIListen: %v":
+				code = "wg_uapi"
+			case "Unable to bring up device: %v", "Unable to find empty handle":
+				code = "wg_start"
+			case "Unable to update bind: %v", "Bind close failed: %v":
+				code = "wg_bind"
+			case "Failed to write packets to TUN device: %v", "Failed to read packet from TUN device: %v":
+				code = "wg_tun_io"
+			case "%v - Failed to send data packets: %v":
+				code = "wg_send"
+			case "%v - Failed to send handshake initiation: %v", "%v - Failed to send handshake response: %v",
+				"%v - Failed to derive keypair: %v":
+				code = "wg_handshake"
+			}
+			if _, duplicate := seen.LoadOrStore(code, true); !duplicate {
+				report(code)
+			}
+		},
+	}
 }
 
 type TunnelHandle struct {
@@ -50,35 +73,13 @@ type TunnelHandle struct {
 	uapi   net.Listener
 }
 
-var tunnelHandles map[int32]TunnelHandle
-
-func init() {
-	tunnelHandles = make(map[int32]TunnelHandle)
-	signals := make(chan os.Signal)
-	signal.Notify(signals, unix.SIGUSR2)
-	go func() {
-		buf := make([]byte, os.Getpagesize())
-		for {
-			select {
-			case <-signals:
-				n := runtime.Stack(buf, true)
-				if n == len(buf) {
-					n--
-				}
-				buf[n] = 0
-				C.__android_log_write(C.ANDROID_LOG_ERROR, cstring("WireGuard/GoBackend/Stacktrace"), (*C.char)(unsafe.Pointer(&buf[0])))
-			}
-		}
-	}()
-}
+var tunnelHandles = make(map[int32]TunnelHandle)
 
 //export wgTurnOn
 func wgTurnOn(interfaceName string, tunFd int32, settings string) int32 {
-	tag := cstring("WireGuard/GoBackend/" + interfaceName)
-	logger := &device.Logger{
-		Verbosef: AndroidLogger{level: C.ANDROID_LOG_DEBUG, tag: tag}.Printf,
-		Errorf:   AndroidLogger{level: C.ANDROID_LOG_ERROR, tag: tag}.Printf,
-	}
+	logger := wireGuardLogger(func(code string) {
+		C.__android_log_write(C.ANDROID_LOG_ERROR, cstring("FuzeVPN/WireGuard"), cstring(code))
+	})
 
 	tun, name, err := tun.CreateUnmonitoredTUNFromFD(int(tunFd))
 	if err != nil {
@@ -87,7 +88,6 @@ func wgTurnOn(interfaceName string, tunFd int32, settings string) int32 {
 		return -1
 	}
 
-	logger.Verbosef("Attaching to interface %v", name)
 	device := device.NewDevice(tun, conn.NewStdNetBind(), logger)
 
 	err = device.IpcSet(settings)
@@ -128,7 +128,6 @@ func wgTurnOn(interfaceName string, tunFd int32, settings string) int32 {
 		device.Close()
 		return -1
 	}
-	logger.Verbosef("Device started")
 
 	var i int32
 	for i = 0; i < math.MaxInt32; i++ {

@@ -52,8 +52,14 @@ internal class SecureKeystoreStore(@Suppress("UNUSED_PARAMETER") context: Contex
         }
         HarnessControl.purgeGate?.let { gate -> HarnessControl.purgeGate = null; gate.hold() }
     }
-    fun readAutomaticDiagnosticsConsent(): Boolean = false
-    fun writeAutomaticDiagnosticsConsent(enabled: Boolean) {}
+    fun readAutomaticDiagnosticsConsent(accountId: String): Boolean {
+        val slot = SecureStorageKeyPolicy.preference(SecureAppPreference.DIAGNOSTICS_AUTOMATIC_OPT_IN)
+        return SecureStorageKeyPolicy.automaticDiagnosticsEnabled(raw(slot), accountId)
+    }
+    fun writeAutomaticDiagnosticsConsent(accountId: String?) {
+        val slot = SecureStorageKeyPolicy.preference(SecureAppPreference.DIAGNOSTICS_AUTOMATIC_OPT_IN)
+        if (accountId == null) remove(slot) else put(slot, accountScope(accountId))
+    }
 
     companion object {
         private val VALUES = HashMap<Pair<String, String>, String>()

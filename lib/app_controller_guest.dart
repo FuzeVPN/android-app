@@ -482,22 +482,37 @@ extension GuestAccountsController on VpnAppController {
       return false;
     }
     final operation = _sessionOperation;
+    // Both kinds of claim replace the profile but keep its user ID and
+    // session. A read of the previous profile can no longer publish or end it.
+    bool current() =>
+        operation.isCurrent &&
+        identical(_identityOf(_session), session) &&
+        identical(profile, before);
     try {
       final next = await _authorized(_api.me);
-      operation.check();
-      if (!identical(_identityOf(_session), session) ||
-          profile?.userId != before.userId ||
-          next.userId != before.userId) {
-        return false;
-      }
+      if (!current() || next.userId != before.userId) return false;
       profile = next;
-      if (next.profileRedacted) mayNeedEmailVerification = false;
+      // Play also refreshes personal profiles when access changes.
+      final confirmed = mayNeedEmailVerification && next.hasVerifiedEmail;
+      if (next.profileRedacted || confirmed) mayNeedEmailVerification = false;
       notifyListeners();
+      if (confirmed) {
+        await _safe<void>(
+          _sessionWrite(operation, () async {
+            if (!identical(profile, next) || mayNeedEmailVerification) return;
+            await _preferences.writeVerificationNeeded(
+              userId: next.userId,
+              value: false,
+            );
+          }),
+        );
+        return operation.isCurrent && identical(profile, next);
+      }
       return true;
     } on SessionOperationCancelled {
       return false;
     } on ApiFailure catch (error) {
-      if (operation.isCurrent) await _handleSessionFailure(error, operation);
+      if (current()) await _handleSessionFailure(error, operation);
       return false;
     }
   }
@@ -591,7 +606,16 @@ extension GuestAccountsController on VpnAppController {
 
   void _guestBillingChanged() {
     if (_disposed) return;
-    if (_syncGuestHomeAdmission()) {
+    // A restore may have relayed an outstanding payment to the welcome
+    // page. Further Play callbacks and signed-in restores go through Billing
+    // alone. Retire that relay once its purchase has settled.
+    final settledWait =
+        (_guestMessage == 'billing.pending' ||
+            _guestMessage == 'billing.verifying') &&
+        !_billing.isBusy &&
+        !_billing.hasUnsettledPurchase;
+    if (settledWait) _guestMessage = null;
+    if (_syncGuestHomeAdmission() || settledWait) {
       scheduleMicrotask(() {
         if (!_disposed) notifyListeners();
       });
@@ -789,6 +813,44 @@ extension GuestAccountsController on VpnAppController {
     }
   }
 
+  /// A guest renewal replaces the session operation before activation starts.
+  /// Keep the tap bound to its lineage and cancellable through the store write.
+  Future<bool> _renewGuestForConnection({required bool allowCache}) async {
+    if (isConnecting || isIdentityBusy || isDisconnecting) return false;
+    final lineage = _sessionOperation.lineage;
+    final epoch = ++_networkAttemptEpoch;
+    final owner = _beginConnectionWork();
+    _tunnelAttemptOwner = owner;
+    bool current() =>
+        !_disposed &&
+        _sessionOperation.isCurrent &&
+        identical(_sessionOperation.lineage, lineage) &&
+        _networkAttemptEpoch == epoch;
+    notifyListeners();
+    try {
+      if (!current()) return false;
+      final result = await _renewGuestSession(owner: owner);
+      if (!current()) return false;
+      if (result != _GuestRecovery.admitted) {
+        final cached = allowCache && await _guestConnectsFromCache();
+        if (!current()) return false;
+        if (!cached) {
+          notice = AppNotice(
+            titleKey: 'billing.title',
+            messageKey: _guestNetworkMessageKey ?? 'guest.serviceUnavailable',
+          );
+          return false;
+        }
+      }
+    } finally {
+      if (identical(owner, _connectionOwner)) {
+        _releaseConnectionWork();
+        notifyListeners();
+      }
+    }
+    return current();
+  }
+
   /// [owner] is the connection or identity work whose request was refused: it
   /// hands its session over to the renewal and is released if it succeeds.
   Future<_GuestRecovery> _renewGuestSession({Object? owner}) {
@@ -865,7 +927,9 @@ extension GuestAccountsController on VpnAppController {
       oldOperation.invalidate();
       _invalidateListRefreshes();
       _resetMigration();
-      if (_connectionOwner != null) _releaseConnectionWork();
+      // Keep Cancel available while the replacement is being stored. A new
+      // command admitted after cancellation owns its own progress.
+      final retiringOwner = _connectionOwner;
       _identityMutation = null;
       _sessionOperation = SessionOperation(lineage: oldOperation.lineage);
       final operation = _sessionOperation;
@@ -879,6 +943,9 @@ extension GuestAccountsController on VpnAppController {
       operation.check();
       _session = result.session;
       profile = next;
+      if (retiringOwner != null && identical(retiringOwner, _connectionOwner)) {
+        _releaseConnectionWork();
+      }
       _noticeClockAhead(result.session);
       _revocationOperation = _identityScope(currentDeviceId);
       _revocationTask = null;
@@ -902,14 +969,16 @@ extension GuestAccountsController on VpnAppController {
     } catch (error) {
       final Future<String?>? network = _guestNetworkMessage(error);
       final String? networkMessage = network == null ? null : await network;
-      if (!_disposed) {
-        _guestFailure(
-          error,
-          fallback: networkMessage ?? 'guest.serviceUnavailable',
-        );
+      if (_disposed ||
+          !_sessionOperation.isCurrent ||
+          !identical(oldOperation.lineage, _sessionOperation.lineage)) {
+        return _GuestRecovery.refused;
       }
+      _guestFailure(
+        error,
+        fallback: networkMessage ?? 'guest.serviceUnavailable',
+      );
       if (!oldOperation.isCurrent &&
-          !_disposed &&
           _session != null &&
           profile?.userId == before?.userId) {
         await _terminateSession(expired: true);

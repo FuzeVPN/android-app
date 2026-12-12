@@ -81,7 +81,8 @@ internal object SecureStorageKeyPolicy {
 
     fun isSessionSlot(scope: String, key: String): Boolean =
         if (scope == SecureKeystoreStore.GLOBAL_SCOPE) {
-            key in setOf(SESSION_PENDING, SESSION_ACTIVE_USER, QUICK_TILE_PROFILE, SYSTEM_VPN_RESUME) ||
+            key in setOf(SESSION_PENDING, SESSION_ACTIVE_USER, QUICK_TILE_PROFILE, SYSTEM_VPN_RESUME,
+                SecureAppPreference.DIAGNOSTICS_AUTOMATIC_OPT_IN.storageKey) ||
                 key.startsWith(LEGACY_VERIFICATION_NEEDED_PREFIX)
         } else {
             Regex("account_[a-f0-9]{48}").matches(scope) &&
@@ -103,8 +104,9 @@ internal object SecureStorageKeyPolicy {
 
     fun preference(preference: SecureAppPreference) = global(preference.storageKey)
 
-    /** Missing or unrecognized data never enables automatic reporting. */
-    fun automaticDiagnosticsEnabled(value: String?): Boolean = value == "true"
+    /** The old unbound "true" has no verifiable owner and must be renewed explicitly. */
+    fun automaticDiagnosticsEnabled(value: String?, accountId: String): Boolean =
+        value == SecureKeystoreStore.accountScope(accountId)
 
     fun quickTileProfile() = global(QUICK_TILE_PROFILE)
     fun systemVpnResume() = global(SYSTEM_VPN_RESUME)

@@ -53,7 +53,9 @@ class SubscriptionCard extends StatelessWidget {
                       ? 'billing.checkingAccess'
                       : hasAccess
                       ? _subscriptionManagerKey(subscription)
-                      : 'billing.subtitle',
+                      : controller.supportsPlay
+                      ? 'billing.subtitle'
+                      : 'billing.otherStore',
                 ),
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
@@ -88,7 +90,9 @@ class SubscriptionCard extends StatelessWidget {
               const SizedBox(height: 20),
               // Play refuses a checkout while a premium receipt exists; offer
               // its management instead of a purchase that must fail.
-              if (!hasAccess && !controller.playCheckoutBlocked)
+              if (!hasAccess &&
+                  controller.supportsPlay &&
+                  !controller.playCheckoutBlocked)
                 FilledButton.icon(
                   key: const ValueKey('subscription-open'),
                   onPressed: controller.isBusy
@@ -126,20 +130,21 @@ class SubscriptionCard extends StatelessWidget {
                 runSpacing: 4,
                 alignment: WrapAlignment.center,
                 children: <Widget>[
-                  TextButton(
-                    key: const ValueKey('subscription-restore'),
-                    onPressed: controller.isBusy
-                        ? null
-                        : controller.restorePurchases,
-                    child: Text(
-                      context.copy(
-                        controller.isRestoring
-                            ? 'billing.restoring'
-                            : 'billing.restore',
+                  if (controller.supportsPlay)
+                    TextButton(
+                      key: const ValueKey('subscription-restore'),
+                      onPressed: controller.isBusy
+                          ? null
+                          : controller.restorePurchases,
+                      child: Text(
+                        context.copy(
+                          controller.isRestoring
+                              ? 'billing.restoring'
+                              : 'billing.restore',
+                        ),
+                        textAlign: TextAlign.center,
                       ),
-                      textAlign: TextAlign.center,
                     ),
-                  ),
                   TextButton(
                     key: const ValueKey('subscription-refresh'),
                     onPressed: controller.isBusy
@@ -358,7 +363,8 @@ class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage> {
                                 messageKey: 'billing.pending',
                               ),
                             ],
-                            if (!billing.isLoadingCatalog &&
+                            if (billing.supportsPlay &&
+                                !billing.isLoadingCatalog &&
                                 !hasAccess &&
                                 billing.plans.isEmpty) ...[
                               const SizedBox(height: 12),
@@ -416,18 +422,21 @@ class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage> {
                               ),
                             ],
                             const SizedBox(height: 8),
-                            TextButton(
-                              key: const ValueKey(
-                                'subscription-selection-restore',
+                            if (billing.supportsPlay)
+                              TextButton(
+                                key: const ValueKey(
+                                  'subscription-selection-restore',
+                                ),
+                                onPressed: busy ? null : _restorePurchases,
+                                child: Text(
+                                  context.copy('billing.restore'),
+                                  textAlign: TextAlign.center,
+                                ),
                               ),
-                              onPressed: busy ? null : _restorePurchases,
-                              child: Text(
-                                context.copy('billing.restore'),
-                                textAlign: TextAlign.center,
-                              ),
-                            ),
                             if (controller.guestMessageKey ==
-                                'guest.loginRequired')
+                                    'guest.loginRequired' ||
+                                (!billing.supportsPlay &&
+                                    !controller.isSignedIn))
                               OutlinedButton(
                                 key: const ValueKey('subscription-sign-in'),
                                 onPressed: busy ? null : _signIn,
@@ -436,9 +445,10 @@ class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage> {
                                   textAlign: TextAlign.center,
                                 ),
                               ),
-                            if ((hasAccess &&
-                                    _isGooglePlay(billing.subscription)) ||
-                                billing.playCheckoutBlocked)
+                            if (billing.supportsPlay &&
+                                ((hasAccess &&
+                                        _isGooglePlay(billing.subscription)) ||
+                                    billing.playCheckoutBlocked))
                               OutlinedButton(
                                 key: const ValueKey(
                                   'subscription-paywall-manage',

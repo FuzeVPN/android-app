@@ -313,6 +313,122 @@ void main() {
     },
   );
 
+  test(
+    'automatic consent follows a token rotation but never a new account',
+    () async {
+      final transport = _Transport();
+      final service = _service(transport, _Clock());
+      service.setAutomaticConsent(true);
+      service.setSession(accountId: 'private-account-a', token: 'new-token-a');
+      expect(service.automaticConsent, isTrue);
+      service.setSession(accountId: 'private-account-b', token: 'token-b');
+      expect(service.automaticConsent, isFalse);
+      service.recordError('vpn_host_destroyed');
+      await service.retryPending();
+      expect(transport.requests, isEmpty);
+      service.setAutomaticConsent(true);
+      service.recordError('vpn_host_destroyed');
+      await service.retryPending();
+      expect(transport.requests, hasLength(1));
+    },
+  );
+
+  test('the last Retry-After also holds the next diagnostic', () async {
+    final transport = _Transport()
+      ..respond = (_) => _failure(503, 'diagnostics_unavailable');
+    final clock = _Clock();
+    final service = _service(transport, clock);
+    final report = _full(service);
+    await service.sendManual(report);
+    clock.advance(const Duration(minutes: 3));
+    await service.retryPending();
+    clock.advance(const Duration(minutes: 3));
+    transport.respond = (_) =>
+        _failure(429, 'rate_limited', retryAfter: '3600');
+    await service.retryPending();
+    expect(transport.requests, hasLength(3));
+    expect(service.lastFailure?.retryAfterSeconds, 3600);
+    expect(service.status, DiagnosticStatus.failed);
+    expect(service.pendingCount, 0);
+
+    transport.respond = _received;
+    final next = _full(service);
+    await service.sendManual(next);
+    expect(service.pendingCount, 1);
+    clock.advance(const Duration(seconds: 3599));
+    await service.retryPending();
+    expect(transport.requests, hasLength(3));
+    clock.advance(const Duration(seconds: 1));
+    await service.retryPending();
+    expect(transport.requests, hasLength(4));
+    expect(service.lastReceipt?.clientReportId, next.reportId);
+    expect(service.pendingCount, 0);
+  });
+
+  for (final automatic in [false, true]) {
+    final action = automatic ? 'consent withdrawal' : 'manual cancellation';
+    test('a late 429 after $action still delays the queue', () async {
+      final reply = Completer<ApiHttpResponse>();
+      final transport = _Transport()..respond = (_) => reply.future;
+      final clock = _Clock();
+      final service = _service(transport, clock);
+      final Future<void> sending;
+      if (automatic) {
+        service.setAutomaticConsent(true);
+        service.recordError('vpn_host_destroyed');
+        sending = service.retryPending();
+      } else {
+        sending = service.sendManual(_full(service));
+      }
+      await Future<void>.delayed(Duration.zero);
+      expect(transport.requests, hasLength(1));
+      if (automatic) {
+        service.setAutomaticConsent(false);
+      } else {
+        service.cancelManual();
+      }
+      reply.complete(_failure(429, 'rate_limited', retryAfter: '3600'));
+      await sending;
+      expect(service.pendingCount, 0);
+      expect(service.lastFailure, isNull);
+      expect(
+        service.status,
+        automatic ? DiagnosticStatus.idle : DiagnosticStatus.prepared,
+      );
+
+      transport.respond = _received;
+      final next = _full(service);
+      await service.sendManual(next);
+      expect(service.pendingCount, 1);
+      clock.advance(const Duration(seconds: 3599));
+      await service.retryPending();
+      expect(transport.requests, hasLength(1));
+      clock.advance(const Duration(seconds: 1));
+      await service.retryPending();
+      expect(transport.requests, hasLength(2));
+      expect(service.lastReceipt?.clientReportId, next.reportId);
+      expect(service.pendingCount, 0);
+    });
+  }
+
+  test('a late 429 from a previous login cannot delay a new session', () async {
+    final reply = Completer<ApiHttpResponse>();
+    final transport = _Transport()..respond = (_) => reply.future;
+    final service = _service(transport, _Clock());
+    final sending = service.sendManual(_full(service));
+    await Future<void>.delayed(Duration.zero);
+    expect(transport.requests, hasLength(1));
+    service.setSession();
+    service.setSession(accountId: 'private-account-a', token: 'new-token-a');
+    reply.complete(_failure(429, 'rate_limited', retryAfter: '3600'));
+    await sending;
+    transport.respond = _received;
+    final next = _full(service);
+    await service.sendManual(next);
+    expect(transport.requests, hasLength(2));
+    expect(service.lastReceipt?.clientReportId, next.reportId);
+  });
+
   test('Retry-After is enforced across manual retry clicks', () async {
     final transport = _Transport()
       ..respond = (_) => _failure(429, 'rate_limited', retryAfter: '3600');

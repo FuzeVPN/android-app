@@ -91,8 +91,26 @@ class WireGuardAarPatchProvenanceTests(unittest.TestCase):
         self.assertRegex(script[result:script.index("} | ConvertTo-Json", result)],
                          r"(?m)^\s*tunnelSourceHashes = \$tunnelSourceHashes\s*$")
 
+    def test_only_the_inspected_archive_is_published_with_its_serialized_provenance(self):
+        script = AAR_BUILD.read_text(encoding="utf-8")
+        verify = script.index("& $jar xf $temporaryAar classes.jar AndroidManifest.xml jni")
+        serialized = script.index("} | ConvertTo-Json", verify)
+        publish = script.index("Publish-WireGuardAar $root ")
+        self.assertLess(verify, script.index("& $jar tf $temporaryAar"))
+        self.assertLess(serialized, publish)
+        self.assertIn("Get-FileHash -LiteralPath $temporaryAar", script[verify:serialized])
+        self.assertNotIn("-Destination $outputAar", script)
+        self.assertIn("$temporaryAar ($result.Replace", script[publish:])
+
 
 class WireGuardNativeInputTests(unittest.TestCase):
+    def test_ndk_provenance_is_independent_of_the_build_workstation(self):
+        ndk = json.loads(AAR_METADATA.read_text(encoding="utf-8"))["nativeBuild"]["ndk"]
+        self.assertEqual({"version", "revision", "sourcePropertiesSha256"}, set(ndk))
+        self.assertEqual(ndk["version"], ndk["revision"])
+        self.assertRegex(ndk["revision"], r"^\d+\.\d+\.\d+$")
+        self.assertRegex(ndk["sourcePropertiesSha256"], r"^[a-f0-9]{64}$")
+
     def native_inputs(self):
         script = NATIVE_BUILD.read_text(encoding="utf-8")
         declaration = re.search(r"(?ms)^\$nativeInputs = @\((.*?)\)\s*$", script)

@@ -133,8 +133,10 @@ abstract interface class AppPreferenceStore {
 /// Optional platform extension, kept separate from business storage and VPN
 /// interfaces so unsupported platforms cannot silently opt in.
 abstract interface class DiagnosticPreferenceStore {
-  Future<bool> readAutomaticDiagnostics();
-  Future<void> writeAutomaticDiagnostics(bool enabled);
+  Future<bool> readAutomaticDiagnostics({required String userId});
+
+  /// Only the named account consents. Null revokes even without a session.
+  Future<void> writeAutomaticDiagnostics(String? userId);
 }
 
 abstract interface class FavoriteLocationStore {
@@ -366,8 +368,10 @@ class NativeVpnBridge
   }
 
   @override
-  Future<bool> readAutomaticDiagnostics() async {
-    final value = await _invoke<Object?>('storageReadAutomaticDiagnostics');
+  Future<bool> readAutomaticDiagnostics({required String userId}) async {
+    final value = await _invoke<Object?>('storageReadAutomaticDiagnostics', {
+      'account_id': userId,
+    });
     // Only an explicit native Boolean true is consent.
     if (value == null) return false;
     if (value is! bool) {
@@ -377,10 +381,11 @@ class NativeVpnBridge
   }
 
   @override
-  Future<void> writeAutomaticDiagnostics(bool enabled) => _invoke<void>(
-    'storageWriteAutomaticDiagnostics',
-    <String, Object>{'value': enabled},
-  );
+  Future<void> writeAutomaticDiagnostics(String? userId) =>
+      _invoke<void>('storageWriteAutomaticDiagnostics', <String, Object>{
+        'value': userId != null,
+        if (userId != null) 'account_id': userId,
+      });
 
   @override
   Future<void> disconnectByUser() => _invoke<void>('disconnectByUser');
@@ -1288,21 +1293,23 @@ class NativeSecureStore
   }
 
   @override
-  Future<bool> readAutomaticDiagnostics() async {
+  Future<bool> readAutomaticDiagnostics({required String userId}) async {
     final store = _store;
     return store is DiagnosticPreferenceStore
-        ? await (store as DiagnosticPreferenceStore).readAutomaticDiagnostics()
+        ? await (store as DiagnosticPreferenceStore).readAutomaticDiagnostics(
+            userId: userId,
+          )
         : false;
   }
 
   @override
-  Future<void> writeAutomaticDiagnostics(bool enabled) async {
+  Future<void> writeAutomaticDiagnostics(String? userId) async {
     final store = _store;
     if (store is! DiagnosticPreferenceStore) {
       throw const NativeVpnException('native_bridge_unavailable');
     }
     await (store as DiagnosticPreferenceStore).writeAutomaticDiagnostics(
-      enabled,
+      userId,
     );
   }
 

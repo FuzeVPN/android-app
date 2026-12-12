@@ -729,6 +729,10 @@ class LocationMigrationBanner extends StatelessWidget {
     final bool serverStatus =
         migration != null &&
         (change == null || migration.status != LocationMigrationStatus.ready);
+    // Outside a change, a saved 'ready' still on screen awaits confirmation
+    // from the device list. Do not claim success before that check.
+    final bool awaitingConfirmation =
+        change == null && migration?.status == LocationMigrationStatus.ready;
     final LocationMigrationStatus status = serverStatus
         ? migration.status
         : switch (phase) {
@@ -757,6 +761,13 @@ class LocationMigrationBanner extends StatelessWidget {
             LocationMigrationStatus.activating => context.copy(
               'migration.activating',
             ),
+            LocationMigrationStatus.ready when awaitingConfirmation =>
+              context.copy(
+                'notice.controller.title',
+                arguments: const {
+                  'code': 'location_migration_verification_failed',
+                },
+              ),
             LocationMigrationStatus.ready => context.copy('migration.ready'),
             LocationMigrationStatus.blocked => context.copy(
               'migration.blocked',
@@ -764,7 +775,8 @@ class LocationMigrationBanner extends StatelessWidget {
           };
     final bool pending = status.isPending;
     final bool activelyChecking =
-        pending && (controller.isConnecting || migration == null);
+        (pending || awaitingConfirmation) &&
+        (controller.isConnecting || migration == null);
     final double progress = switch (status) {
       LocationMigrationStatus.draining => 0.35,
       LocationMigrationStatus.activating => 0.75,
@@ -801,6 +813,8 @@ class LocationMigrationBanner extends StatelessWidget {
                     LocationMigrationStatus.draining =>
                       Icons.hourglass_top_rounded,
                     LocationMigrationStatus.activating => Icons.sync,
+                    LocationMigrationStatus.ready when awaitingConfirmation =>
+                      Icons.sync,
                     LocationMigrationStatus.ready => Icons.check_circle_outline,
                     LocationMigrationStatus.blocked => Icons.error_outline,
                   }),
@@ -822,7 +836,8 @@ class LocationMigrationBanner extends StatelessWidget {
                   ),
                   const SizedBox(height: 6),
                   Text(message),
-                  if (status != LocationMigrationStatus.blocked) ...<Widget>[
+                  if (status != LocationMigrationStatus.blocked &&
+                      !awaitingConfirmation) ...<Widget>[
                     const SizedBox(height: 12),
                     Semantics(
                       label: context.copy('migration.progress'),
@@ -851,7 +866,8 @@ class LocationMigrationBanner extends StatelessWidget {
                   ],
                   if (migration != null &&
                       !controller.isConnecting &&
-                      status != LocationMigrationStatus.ready) ...<Widget>[
+                      !controller.isStartingLocationMigration &&
+                      !controller.isChangingLocation) ...<Widget>[
                     const SizedBox(height: 12),
                     OutlinedButton.icon(
                       onPressed: controller.resumeLocationMigration,
@@ -974,7 +990,9 @@ class ProtocolOptions extends StatelessWidget {
       onSelected: !controller.canSelectProtocol || !available
           ? null
           : () {
-              if (displayed != preference) {
+              // Automatic can be shown temporarily for a saved Stealth
+              // preference. An explicit tap makes it the saved choice.
+              if (controller.protocolPreference != preference) {
                 controller.selectProtocolPreference(preference);
               }
             },
@@ -1073,7 +1091,7 @@ class ProtocolOptionTile extends StatelessWidget {
   }
 }
 
-/// Stealth needs a newer engine, so a newer app: its Google Play page.
+/// Only confirmed Play installs get the Play-specific update instructions.
 class _StealthUpdate extends StatelessWidget {
   const _StealthUpdate();
 
@@ -1083,7 +1101,9 @@ class _StealthUpdate extends StatelessWidget {
     children: <Widget>[
       Text(
         context.copy(
-          'notice.controller.message',
+          DeviceProfile.of(context).updatesViaPlay
+              ? 'notice.controller.message'
+              : 'notice.controller.title',
           arguments: const <String, Object?>{'code': 'stealth_update_required'},
         ),
         style: Theme.of(context).textTheme.bodySmall?.copyWith(
@@ -1092,13 +1112,21 @@ class _StealthUpdate extends StatelessWidget {
       ),
       TextButton.icon(
         key: const ValueKey('stealth-update'),
-        onPressed: () => openExternalLink(context, PublicLinks.playListing),
+        onPressed: () => _openAppUpdate(context),
         icon: const Icon(Icons.open_in_new),
         label: Text(context.copy('action.update')),
       ),
     ],
   );
 }
+
+Future<void> _openAppUpdate(BuildContext context) => openExternalLink(
+  context,
+  PublicLinks.appUpdate(
+    DeviceProfile.of(context),
+    Localizations.localeOf(context),
+  ),
+);
 
 /// Lifetime of the stored OpenVPN certificate. Connections and the native
 /// reconnections renew it themselves when it is due; the button renews it at

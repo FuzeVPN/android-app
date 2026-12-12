@@ -1,13 +1,13 @@
 {
   "schema": "https://fuzevpn.com/schemas/wireguard-patched-aar-v1.json",
   "artifact": "tunnel-1.0.20260102-fuzevpn-fgs.aar",
-  "sha256": "0d85a2025d94154cab9669650c78239a7c3d19298f48eb210f025ea86614b9ac",
+  "sha256": "6e58436d2f0012f95ce7b3de6b62b3d99df7d163930c98e45d9eb03aca9eaa6c",
   "upstreamAarSha256": "2b9c16db026496123e4db695d26d03d1958a201096c7c4c89b21077dc70f3119",
   "sourceCommit": "09b75c2bd37f749e2a8c85876394854113c74be7",
   "patchSha256": "777a8563e37ca11c4bf084820c3fd69e12280c5dd48af99274cf407dcfacd92c",
-  "protectedStartPatchSha256": "e6861dba0b06e569b65119029c7d817adc98b4120e36d75c95af7ff4999e1ded",
+  "protectedStartPatchSha256": "38f1018950c27fedf44453dcc5afd92191c2670f5feca92243d28f7681bd3da9",
   "nativeRuntimePatchSha256": "e95ea9af4db4be0b50dab879b143e87d56262cfbefe8cd0bbc8e9c68ed3ae21f",
-  "stealthEnginePatchSha256": "79e60069aacffab2ff1418eb34477a04fedc09a2b1ec441a3b5b063b6f1449e4",
+  "stealthEnginePatchSha256": "0591920aa28293dd0954df3912f6ec223474987588831c8da686764b8014b843",
   "tunnelSourceHashes": {
     "tunnel/src/main/java/com/wireguard/android/backend/GoBackend.java": "df71e5dd3e069518dc9976f52f125b9b4c07c6378cdb25132a07792fc3880266",
     "tunnel/src/main/AndroidManifest.xml": "f41c4c6033c6b224bd1f4d21fe1967632e9340c39a5c0becfcdbe9c29043d47e"
@@ -20,13 +20,23 @@
     "license": "MPL-2.0",
     "patch": {
       "manifest": "xray-udp-queue.json",
-      "manifestSha256": "3e3f17d99b43622e9fe5f4d2faf9756c46fbcd64f9c26cf4aac0299b1f6c16f2",
+      "manifestSha256": "fefc1af1ad07fe383669cb812b81a669c4c1b34a1f8cd57004fa7de4261b7287",
       "patch": "xray-udp-queue.patch",
-      "patchSha256": "a28c858c5fb4afdb6d9976d6f3f61625bae0f67629154941e25041dcc2017abf",
-      "file": "app/proxyman/inbound/worker.go",
-      "originalSha256": "670e88f15842e56b9b6cfd681618d2c737c34c4f9debf850935fb52fb6e196e6",
-      "patchedSha256": "111c19dfda5e299a091f0c66380a5d84a250c2cee1849a5636ae1795f016ca44",
-      "substitutions": 2,
+      "patchSha256": "95a36b5c99100f9e9eadd2448eb79950936919c134e0796cd25cc28a94aee229",
+      "files": [
+        {
+          "file": "app/proxyman/inbound/worker.go",
+          "originalSha256": "670e88f15842e56b9b6cfd681618d2c737c34c4f9debf850935fb52fb6e196e6",
+          "patchedSha256": "111c19dfda5e299a091f0c66380a5d84a250c2cee1849a5636ae1795f016ca44",
+          "substitutions": 2
+        },
+        {
+          "file": "transport/internet/splithttp/dialer.go",
+          "originalSha256": "ed4ec0d02b7f4bed517f1326c534186e7648af81fe0c974f601a1e933666d0cd",
+          "patchedSha256": "3a7e02b5664e8662b0996772d6021fb94a096bfad5e367e9645297fe56c838fc",
+          "substitutions": 3
+        }
+      ],
       "build": "go mod vendor in a temporary copy of the verified module cache, then go build -mod=vendor -overlay"
     }
   },
@@ -34,11 +44,11 @@
   "nativeLibraries": "libwg-go rebuilt from pinned source with protected-start JNI and the Xray-core stealth engine; other libraries unchanged from official AAR.",
   "nativeBuild": {
     "schema": "https://fuzevpn.com/schemas/wireguard-native-build-v1.json",
-    "builtAtUtc": "2026-12-10T17:29:30.8902967Z",
+    "builtAtUtc": "2026-12-12T16:58:57.5551135Z",
     "go": "go version go1.27.4 windows/amd64",
     "goArchive": {
-      "url": "https://dl.google.com/go/go1.27.4.windows-amd64.zip",
-      "sha256": "178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1e7e"
+      "sha256": "178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1e7e",
+      "url": "https://dl.google.com/go/go1.27.4.windows-amd64.zip"
     },
     "goToolchainVerification": {
       "comparedWith": "goArchive",
@@ -55,16 +65,15 @@
       "vendoredFilesComparedWithModuleCache": 2139
     },
     "goSourceArchive": {
-      "url": "https://dl.google.com/go/go1.27.4.src.tar.gz",
-      "sha256": "73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099"
+      "sha256": "73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099",
+      "url": "https://dl.google.com/go/go1.27.4.src.tar.gz"
     },
     "runtimePatchManifestSha256": "d91f7f4fe3410eff447e4845a8af2431db8114eae13a0c90cd36e062cdadfc54",
     "runtimePatchSha256": "8da409e78eb0ba5fa6ea5584f0e7608ab68efcfff2829ea8646b77e44bf9fe54",
     "ndk": {
       "version": "28.2.13676358",
       "revision": "28.2.13676358",
-      "sourcePropertiesSha256": "c00aa236fdb205e9be9edd9e2169763e48aca52735efff4e16f34205d49783b5",
-      "path": "C:\\Users\\Tak\\.codex\\toolchains\\android-sdk\\ndk\\28.2.13676358"
+      "sourcePropertiesSha256": "c00aa236fdb205e9be9edd9e2169763e48aca52735efff4e16f34205d49783b5"
     },
     "api": 21,
     "module": "golang.zx2c4.com/wireguard v0.0.0-20261024220952-b3bc704ef0ee",
@@ -76,53 +85,63 @@
       "license": "MPL-2.0",
       "patch": {
         "manifest": "xray-udp-queue.json",
-        "manifestSha256": "3e3f17d99b43622e9fe5f4d2faf9756c46fbcd64f9c26cf4aac0299b1f6c16f2",
+        "manifestSha256": "fefc1af1ad07fe383669cb812b81a669c4c1b34a1f8cd57004fa7de4261b7287",
         "patch": "xray-udp-queue.patch",
-        "patchSha256": "a28c858c5fb4afdb6d9976d6f3f61625bae0f67629154941e25041dcc2017abf",
-        "file": "app/proxyman/inbound/worker.go",
-        "originalSha256": "670e88f15842e56b9b6cfd681618d2c737c34c4f9debf850935fb52fb6e196e6",
-        "patchedSha256": "111c19dfda5e299a091f0c66380a5d84a250c2cee1849a5636ae1795f016ca44",
-        "substitutions": 2,
+        "patchSha256": "95a36b5c99100f9e9eadd2448eb79950936919c134e0796cd25cc28a94aee229",
+        "files": [
+          {
+            "file": "app/proxyman/inbound/worker.go",
+            "originalSha256": "670e88f15842e56b9b6cfd681618d2c737c34c4f9debf850935fb52fb6e196e6",
+            "patchedSha256": "111c19dfda5e299a091f0c66380a5d84a250c2cee1849a5636ae1795f016ca44",
+            "substitutions": 2
+          },
+          {
+            "file": "transport/internet/splithttp/dialer.go",
+            "originalSha256": "ed4ec0d02b7f4bed517f1326c534186e7648af81fe0c974f601a1e933666d0cd",
+            "patchedSha256": "3a7e02b5664e8662b0996772d6021fb94a096bfad5e367e9645297fe56c838fc",
+            "substitutions": 3
+          }
+        ],
         "build": "go mod vendor in a temporary copy of the verified module cache, then go build -mod=vendor -overlay"
       }
     },
     "sourceHashes": {
-      "api-android.go": "53427a92d20e46e430fd7cfc855c4ac857c3e54a1dff8344f930665e4fa2876c",
+      "api-android.go": "1e0114405ec10546ce5a3630b92156d5cd5af83191a58e2cb002999e9339cc51",
       "jni.c": "4d0a9eace0a1ea7af435f7446ec563a99085287aa3d849664e6214afed035c5f",
       "xray-android.go": "b37f7685e289bc21a7ec510a1c0a02087d1dae23b33972e2f344ec65802b7659",
       "stealth/config.go": "4ae9cc397b7183cc81e41d08a98d9fcc09ed3c55795fc05d53407cd3ab74e273",
-      "stealth/stealth.go": "00f820b54a27697c71366d5208bf1acdbef9483fb8852d3a5c8362d6d7bc49b0",
+      "stealth/stealth.go": "9d6082c923139451263c5505a5169a5c5848147c0dbe543e931980f14491c64a",
       "go.mod": "4f8ea47040c42ebca8b9028490dd01f73efe1d758af19cbe9bc9a1320d4f58e5",
       "go.sum": "0bd9a92c671762d45111b223a72baff07ddffa79e548cb9ebbee5724a5b8d35b",
       "goruntime-boottime-over-monotonic.diff": "ec9a55d3bca1ec38195469c5c863cf3323dff9eb6531383f12c36b9c75acb395",
       "goruntime-go1.27.4-boottime.diff": "8da409e78eb0ba5fa6ea5584f0e7608ab68efcfff2829ea8646b77e44bf9fe54",
       "goruntime-go1.27.4-boottime.json": "d91f7f4fe3410eff447e4845a8af2431db8114eae13a0c90cd36e062cdadfc54",
-      "xray-udp-queue.json": "3e3f17d99b43622e9fe5f4d2faf9756c46fbcd64f9c26cf4aac0299b1f6c16f2",
-      "xray-udp-queue.patch": "a28c858c5fb4afdb6d9976d6f3f61625bae0f67629154941e25041dcc2017abf"
+      "xray-udp-queue.json": "fefc1af1ad07fe383669cb812b81a669c4c1b34a1f8cd57004fa7de4261b7287",
+      "xray-udp-queue.patch": "95a36b5c99100f9e9eadd2448eb79950936919c134e0796cd25cc28a94aee229"
     },
     "abi": [
       {
         "name": "arm64-v8a",
         "file": "arm64-v8a/libwg-go.so",
-        "sha256": "c7adce842208b530b4e0bd67a7ad031c7033967760563df9cec75dc4370b5889",
+        "sha256": "c695971f6c4dae2f4b37b3a53a9481502ac35ebe3bc8e8825ce47571a7ee71d3",
         "log": "logs/arm64-v8a.log"
       },
       {
         "name": "armeabi-v7a",
         "file": "armeabi-v7a/libwg-go.so",
-        "sha256": "a88dc93dfdca632717ebe80fa5f34bd63376f0df5e664058c0ce33e52635016e",
+        "sha256": "0455734fc312e5416b3bce88adef196c45b5a8a317e8d62b7b73a7bd57d6fc2f",
         "log": "logs/armeabi-v7a.log"
       },
       {
         "name": "x86_64",
         "file": "x86_64/libwg-go.so",
-        "sha256": "8448ee759e689109faeda6c2462f82a43a271a96348116cbfde265873418fdc1",
+        "sha256": "760600b2bfc0d44a7b8b51ce11acdda6497b954425dc5bb71ba9abd228f7b955",
         "log": "logs/x86_64.log"
       },
       {
         "name": "x86",
         "file": "x86/libwg-go.so",
-        "sha256": "88db5fa2252f989fb12cab9a4baac6aee528ef9e5fde35391a167682e4ff6af6",
+        "sha256": "13fe5f09d2abdfd747dcaf292cc441fa42071d3df6d5db1813dbc763afe0e978",
         "log": "logs/x86.log"
       }
     ]

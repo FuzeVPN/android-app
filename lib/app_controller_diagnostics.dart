@@ -43,28 +43,36 @@ extension VpnDiagnostics on VpnAppController {
           ? session.expiresAt
           : null,
     );
+    // At startup wait for the account verified by /me. A new admission or
+    // explicit toggle advances the epoch and never loads an old opt-in.
+    if (valid && _diagnostics != null && _diagnosticPreferenceEpoch == 0) {
+      unawaited(_restoreAutomaticDiagnostics(profile!.userId));
+    }
+  }
+
+  Future<void> _restoreAutomaticDiagnostics(String userId) async {
+    final epoch = ++_diagnosticPreferenceEpoch;
+    final operation = _sessionOperation;
+    final preferences = _preferences;
+    if (preferences is! DiagnosticPreferenceStore) return;
+    try {
+      final enabled = await (preferences as DiagnosticPreferenceStore)
+          .readAutomaticDiagnostics(userId: userId)
+          .timeout(const Duration(seconds: 2));
+      if (!_disposed &&
+          epoch == _diagnosticPreferenceEpoch &&
+          operation.isCurrent &&
+          isSignedIn &&
+          profile?.userId == userId) {
+        _diagnostics?.setAutomaticConsent(enabled);
+      }
+    } catch (_) {
+      // An unavailable or unrecognized consent leaves reporting off.
+    }
   }
 
   Future<void> _initializeDiagnostics() async {
-    final service = _diagnostics;
-    if (service == null) return;
-    final preferenceEpoch = _diagnosticPreferenceEpoch;
-    // A toggle or an admission during the read owns the consent; the read
-    // then only skips it, never the metadata that automatic reports need.
-    bool current() =>
-        !_disposed && preferenceEpoch == _diagnosticPreferenceEpoch;
-    try {
-      final preferences = _preferences;
-      final enabled = preferences is DiagnosticPreferenceStore
-          ? await (preferences as DiagnosticPreferenceStore)
-                .readAutomaticDiagnostics()
-                .timeout(const Duration(seconds: 2))
-          : false;
-      if (current()) service.setAutomaticConsent(enabled);
-    } catch (_) {
-      if (current()) service.setAutomaticConsent(false);
-    }
-    if (_disposed) return;
+    if (_diagnostics == null) return;
     try {
       await _loadDiagnosticMetadata();
     } catch (_) {
@@ -104,6 +112,13 @@ extension VpnDiagnostics on VpnAppController {
 
   Future<void> setAutomaticDiagnostics(bool enabled) async {
     if (_disposed || _diagnostics == null) return;
+    final userId = isSignedIn ? profile?.userId : null;
+    final operation = _sessionOperation;
+    if (enabled && (userId == null || !operation.isCurrent)) {
+      diagnosticsPreferenceFailed = true;
+      notifyListeners();
+      return;
+    }
     _diagnosticsPreferenceSaving = true;
     final epoch = ++_diagnosticPreferenceEpoch;
     diagnosticsPreferenceFailed = false;
@@ -119,14 +134,18 @@ extension VpnDiagnostics on VpnAppController {
       // order so a late enable can never undo a more recent revocation.
       final write = _diagnosticPreferenceWrites.then(
         (_) => (preferences as DiagnosticPreferenceStore)
-            .writeAutomaticDiagnostics(enabled),
+            .writeAutomaticDiagnostics(enabled ? userId : null),
       );
       _diagnosticPreferenceWrites = write.then<void>(
         (_) {},
         onError: (Object _) {},
       );
       await write;
-      if (!_disposed && epoch == _diagnosticPreferenceEpoch) {
+      if (!_disposed &&
+          epoch == _diagnosticPreferenceEpoch &&
+          operation.isCurrent &&
+          isSignedIn &&
+          profile?.userId == userId) {
         _diagnostics.setAutomaticConsent(enabled);
       }
     } catch (_) {
@@ -157,7 +176,7 @@ extension VpnDiagnostics on VpnAppController {
     // After any earlier write, so that a late enable cannot outlive it.
     final write = _diagnosticPreferenceWrites.then(
       (_) => (preferences as DiagnosticPreferenceStore)
-          .writeAutomaticDiagnostics(false),
+          .writeAutomaticDiagnostics(null),
     );
     _diagnosticPreferenceWrites = write.then<void>(
       (_) {},

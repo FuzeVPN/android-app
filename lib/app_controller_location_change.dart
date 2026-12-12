@@ -122,15 +122,19 @@ extension VpnLocationChange on VpnAppController {
     // runs: a refused renewal leaves that tunnel untouched, with a notice
     // that names the phone's network when it is the cause.
     if (_guestSessionNearExpiry) {
-      if (await _renewGuestSession() != _GuestRecovery.admitted) {
-        notice = AppNotice(
-          titleKey: 'billing.title',
-          messageKey: _guestNetworkMessageKey ?? 'guest.serviceUnavailable',
-        );
-        notifyListeners();
+      if (!await _renewGuestForConnection(allowCache: false)) return;
+      if (!canChangeLocation) return;
+      // Renewal may have refreshed the catalogue or replaced the tunnel.
+      // A reconnect may only stop the tunnel for the original destination.
+      if (reconnect &&
+          (!isConnected ||
+              tunnelState.locationId != target.id ||
+              tunnelState.protocol != protocol ||
+              !locations.any(
+                (item) => item.id == target.id && item.supports(protocol),
+              ))) {
         return;
       }
-      if (!canChangeLocation) return;
     }
 
     final lineage = _sessionOperation.lineage;

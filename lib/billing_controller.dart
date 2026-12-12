@@ -33,7 +33,7 @@ class _PurchaseContextRead {
     this.readAt,
     this.entitlementSequence,
   );
-  final BillingPurchaseContext context;
+  final BillingPurchaseContext? context;
   final DateTime readAt;
   final int entitlementSequence;
 }
@@ -171,6 +171,9 @@ class BillingController extends ChangeNotifier {
   bool _eventWorking = false;
   final Set<String> _unsettledTokens = {};
   final Map<String, PlayPurchase> _processingPurchases = {};
+  // Only one restore can run at a time. While it reads Play, callbacks for
+  // this account can supply newer evidence, independently for each token.
+  Map<String, PlayPurchase>? _restoreUpdates;
   Duration? _serverRetryDelay;
   Timer? _retryTimer;
   int _retryEpoch = 0;
@@ -198,6 +201,12 @@ class BillingController extends ChangeNotifier {
   bool get isRestoring => _operation == _BillingOperation.restoring;
   bool get isCheckingAccess => _operation == _BillingOperation.checkingAccess;
 
+  /// Fire TV and Amazon Appstore installs can read the common entitlement,
+  /// but cannot query receipts, open Play or sell a subscription.
+  bool get supportsPlay =>
+      _gateway is! UnavailablePlayBillingGateway ||
+      _gateway.code != UnavailablePlayBillingGateway.otherStoreCode;
+
   bool get isBusy =>
       _operation != null || _eventWorking || _waitingOwner != null;
 
@@ -215,6 +224,7 @@ class BillingController extends ChangeNotifier {
   bool get hasUnsettledPurchase => _account != null && _unsettledPurchase;
 
   bool get _purchaseAllowedByServer =>
+      supportsPlay &&
       !_unsettledPurchase &&
       _account != null &&
       _context?.purchaseAllowed == true &&
@@ -227,7 +237,8 @@ class BillingController extends ChangeNotifier {
   PlayCheckoutBlock get playCheckoutBlock {
     final current = subscription;
     final receipts = _playReceipts;
-    if (_account == null ||
+    if (!supportsPlay ||
+        _account == null ||
         current?.hasAccess == true ||
         _unsettledPurchase ||
         receipts is _NoReceipts) {
@@ -254,6 +265,7 @@ class BillingController extends ChangeNotifier {
   /// Play management resolves a hold or shows the receipt that blocks
   /// checkout, even without access.
   bool get canManagePlaySubscription =>
+      supportsPlay &&
       _account != null &&
       (subscription?.provider == 'google_play' || playCheckoutBlocked);
 
@@ -294,6 +306,7 @@ class BillingController extends ChangeNotifier {
     _retryAttempts = 0;
     _serverRetryDelay = null;
     _processingPurchases.clear();
+    _restoreUpdates = null;
     _unsettledTokens.clear();
     _playReceipts = const _UnknownReceipts();
     _activated = false;
@@ -338,6 +351,7 @@ class BillingController extends ChangeNotifier {
     _appliedEntitlementSequence = ++_entitlementSequence;
     _entitlementRevision++;
     subscription = recovered;
+    _restoreUpdates?[purchase.purchaseToken] = purchase;
     _rememberLinkedReceipt(suspended: purchase.suspended, foreign: false);
     _activated = true;
     if (purchaseStatus == 'pending') {
@@ -489,13 +503,14 @@ class BillingController extends ChangeNotifier {
         }
         return true;
       });
-      if (!await read) return false;
-      final contextResult = await _api.getPurchaseContext(
-        _account!.accessToken,
-      );
-      if (!_current(revision)) return false;
-      if (!validBillingAccountId(contextResult.obfuscatedAccountId)) {
-        return false;
+      if (!await read || !_current(revision)) return false;
+      BillingPurchaseContext? contextResult;
+      if (supportsPlay) {
+        contextResult = await _api.getPurchaseContext(_account!.accessToken);
+        if (!_current(revision) ||
+            !validBillingAccountId(contextResult.obfuscatedAccountId)) {
+          return false;
+        }
       }
       _contextRead = _PurchaseContextRead(
         contextResult,
@@ -719,13 +734,21 @@ class BillingController extends ChangeNotifier {
     }
     if (_context == null && !await _refreshContext(revision)) return;
     if (!_current(revision)) return;
-    final owned = event.purchases
-        .where(
-          (p) =>
-              p.obfuscatedAccountId == _context!.obfuscatedAccountId &&
-              !_processingPurchases.containsKey(p.purchaseToken),
-        )
-        .toList();
+    final owned = <PlayPurchase>[];
+    for (final purchase in event.purchases) {
+      if (purchase.productId != 'premium' ||
+          purchase.obfuscatedAccountId != _context!.obfuscatedAccountId) {
+        continue;
+      }
+      final token = purchase.purchaseToken;
+      final processing = _processingPurchases.containsKey(token);
+      // Even a duplicate confirms that Play still holds this purchase. Once
+      // retries are spent, a fresh restore owns the next verification.
+      if (!processing || _retryAttempts < _processingRetryDelays.length) {
+        _restoreUpdates?[token] = purchase;
+      }
+      if (!processing) owned.add(purchase);
+    }
     if (owned.isEmpty) {
       // Recovery identifies the completed flow independently of receipts held
       // by other accounts. Those receipts remain excluded from verification.
@@ -913,11 +936,11 @@ class BillingController extends ChangeNotifier {
   Future<void> restorePurchases() async {
     syncAccount();
     if (isBusy || _account == null) return;
+    if (!supportsPlay) return refreshSubscription();
     _activated = true;
     final revision = accountRevision;
-    _cancelProcessingTimer();
-    _retryAttempts = 0;
-    _serverRetryDelay = null;
+    final updates = <String, PlayPurchase>{};
+    _restoreUpdates = updates;
     _operation = _BillingOperation.restoring;
     messageKey = null;
     final messageRevision = _messageRevision;
@@ -941,16 +964,27 @@ class BillingController extends ChangeNotifier {
       if (!_current(revision)) return;
       final purchases = await _gateway.queryOwnedPurchases();
       if (!_current(revision)) return;
+      _restoreUpdates = null;
       final premium = purchases.where((p) => p.productId == 'premium').toList();
       final owned = premium
           .where((p) => p.obfuscatedAccountId == _context!.obfuscatedAccountId)
           .toList();
-      final suspended = owned.any((p) => p.suspended);
       final foreign = premium.length > owned.length;
-      _processingPurchases.clear();
-      _unsettledTokens.retainAll(owned.map((p) => p.purchaseToken));
-      if (owned.isEmpty) {
-        _unsettledTokens.clear();
+      // Only a successful Play read replaces the previous retry budget.
+      // An older read cannot drop a callback's token or reverify it early.
+      _processingPurchases.removeWhere(
+        (token, _) => !updates.containsKey(token),
+      );
+      if (_processingPurchases.isEmpty) {
+        _cancelProcessingTimer();
+        _retryAttempts = 0;
+        _serverRetryDelay = null;
+      }
+      _unsettledTokens.retainAll([
+        ...owned.map((p) => p.purchaseToken),
+        ...updates.keys,
+      ]);
+      if (owned.isEmpty && updates.isEmpty) {
         // Any premium receipt makes the native pre-check refuse a checkout.
         _playReceipts = premium.isNotEmpty
             ? const _UnlinkedReceipts()
@@ -963,10 +997,23 @@ class BillingController extends ChangeNotifier {
           playCheckoutBlockedMessageKey ?? 'billing.restoreEmpty',
         );
       } else {
-        // Revalidate rather than trusting acknowledgement or a cached entitlement.
-        await _verify(owned, revision, restoring: true);
+        final toVerify = owned.where((purchase) {
+          final update = updates[purchase.purchaseToken];
+          // A purchased state advances a pending callback even if its query
+          // started earlier. Processing still owns its scheduled retries.
+          return update == null ||
+              (update.state == 'pending' &&
+                  purchase.state == 'purchased' &&
+                  !_processingPurchases.containsKey(purchase.purchaseToken));
+        }).toList();
+        if (toVerify.isNotEmpty) {
+          await _verify(toVerify, revision, restoring: true);
+        }
         // The read is remembered with the entitlement its verification set.
         if (_current(revision)) {
+          final suspended =
+              updates.values.any((p) => p.suspended) ||
+              toVerify.any((p) => p.suspended);
           _rememberLinkedReceipt(suspended: suspended, foreign: foreign);
         }
       }
@@ -981,6 +1028,7 @@ class BillingController extends ChangeNotifier {
       }
     } finally {
       if (_current(revision)) {
+        _restoreUpdates = null;
         _endOperation(_BillingOperation.restoring);
         _emit();
       }

@@ -108,9 +108,9 @@ internal class SystemVpnResumeRegistry(
         return ready
     }
 
-    /** Replace only the session revision of a previously proven tunnel.
-     * The owner commits the token and encoded record together; no storage
-     * acknowledgement or new CONNECTED proof is invented by this registry. */
+    /** Adopt the guest session just verified online. If the device clock already
+     * considers it expired, the owner persists the access and a tombstone together.
+     * Only a locally valid access can carry a previously proven tunnel forward. */
     @Synchronized
     fun renewSession(
         oldSessionPayload: String,
@@ -120,14 +120,15 @@ internal class SystemVpnResumeRegistry(
         commit: (String) -> Unit,
     ): Boolean {
         revokeAcknowledgement()
-        val renewedSession = requireValidSession(newSessionPayload)
+        val renewedSession = validateSystemVpnSessionPayload(newSessionPayload, Instant.MIN)
+            ?: throw SystemVpnResumeException("system_vpn_resume_session_invalid")
         // An API renewal may arrive just after expiry. The previous payload
         // still has to be structurally valid and match the exact durable digest.
         val previousSession = validateSystemVpnSessionPayload(oldSessionPayload, Instant.MIN)
             ?: throw SystemVpnResumeException("system_vpn_resume_session_invalid")
         val current = readRecord()
         val renewed = current?.takeIf {
-            it.status == SystemVpnResumeStatus.READY &&
+            renewedSession.expiresAt.isAfter(now()) && it.status == SystemVpnResumeStatus.READY &&
                 provenProfile != null && it.profile == provenProfile &&
                 provenIdentityFingerprint == it.identityFingerprint &&
                 previousSession.fingerprint == it.sessionFingerprint
@@ -235,10 +236,6 @@ internal class SystemVpnResumeRegistry(
         return session.fingerprint == record.sessionFingerprint &&
             identityFingerprint == record.identityFingerprint
     }
-
-    private fun requireValidSession(sessionPayload: String): SystemVpnResumeSession =
-        validateSystemVpnSessionPayload(sessionPayload, now())
-            ?: throw SystemVpnResumeException("system_vpn_resume_session_invalid")
 
     /** A valid access, or an expired one whose session can still be renewed. */
     private fun usableSession(sessionPayload: String, accountId: String): SystemVpnResumeSession? {

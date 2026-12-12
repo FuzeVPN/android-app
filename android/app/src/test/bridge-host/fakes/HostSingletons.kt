@@ -11,16 +11,16 @@ import android.content.Intent
 internal object WireGuardForegroundNotifier {
     private data class Content(val status: VpnStatus = VpnStatus.PREPARING, val protocol: VpnProtocol? = null,
         val reconnecting: Boolean = false, val actionRequired: Boolean = false, val waitingForNetwork: Boolean = false,
-        val stealth: Boolean = false, val stealthStalled: Boolean = false)
+        val stealth: Boolean = false, val stealthStalled: Boolean = false, val openApp: Boolean = false)
     @Volatile private var content = Content()
 
     fun initialize() {}
     fun startProtocol(context: Context, selected: VpnProtocol?, newStatus: VpnStatus,
                       isReconnecting: Boolean = false, requiresAction: Boolean = false,
-                      isWaitingForNetwork: Boolean = false) {
+                      isWaitingForNetwork: Boolean = false, openApp: Boolean = false) {
         HarnessControl.notifications += "startProtocol($selected,$newStatus,reconnecting=$isReconnecting,action=$requiresAction)"
         if (newStatus == VpnStatus.ERROR) HarnessControl.errorNotificationFailure?.let { throw VpnNativeException(it) }
-        show(context, Content(newStatus, selected, isReconnecting, requiresAction, isWaitingForNetwork))
+        show(context, Content(newStatus, selected, isReconnecting, requiresAction, isWaitingForNetwork, openApp = openApp))
     }
     fun start(context: Context, initialStatus: VpnStatus) {
         HarnessControl.notifications += "start($initialStatus)"
@@ -41,7 +41,7 @@ internal object WireGuardForegroundNotifier {
     private fun show(context: Context, shown: Content) = synchronized(this) {
         content = shown
         val words = VpnNotificationText.of(shown.protocol, shown.status, shown.reconnecting, shown.actionRequired,
-            shown.waitingForNetwork, shown.stealth, shown.stealthStalled)
+            shown.waitingForNetwork, shown.stealth, shown.stealthStalled, shown.openApp)
         HarnessControl.shownNotifications += "${words.title(context)} / ${words.text(context)}"
     }
     internal fun resetShown() = synchronized(this) { content = Content() }

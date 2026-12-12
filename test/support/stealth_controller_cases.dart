@@ -314,6 +314,25 @@ Future<_StealthHarness> _stealthHarness({
   return _StealthHarness(api, tunnel, preferences, controller);
 }
 
+Future<_StealthHarness> _twoStealthLocations() => _stealthHarness(
+  preference: 'stealth',
+  prepare: (api, tunnel) {
+    api.locationsResult = const <Location>[_frankfurt, _frankfurt02];
+    api.availabilityAnswer = _stealthOffered(
+      locations: const ['frankfurt-01', 'frankfurt-02'],
+    );
+  },
+);
+
+const _anotherEndpoint = DeviceConfiguration(
+  deviceId: 'device-current',
+  address: '10.10.0.2/32',
+  dns: <String>['1.1.1.1', '1.0.0.1'],
+  serverPublicKey: 'server-public-key-only',
+  endpoint: '198.51.100.11:51820',
+  allowedIps: <String>['0.0.0.0/0'],
+);
+
 void stealthControllerTests() {
   group('stealth: Automatic', () {
     test('a build without the stealth gateway connects as before', () async {
@@ -1208,27 +1227,73 @@ void stealthControllerTests() {
       expect(h.api.entriesRequests, hasLength(2));
     });
 
-    test('new entries after a failure are asked again at the next one',
-        () async {
-      final h = await _stealthHarness(preference: 'stealth');
-      addTearDown(h.close);
-      h.tunnel.nextFingerprints.addAll(<String>[
-        '1111111111111111',
-        '2222222222222222',
-      ]);
-      h.tunnel.transportFailure = const NativeVpnException(
-        'stealth_handshake_timeout',
-      );
-      await h.controller.connect();
-      await pumpEventQueue();
-      expect(h.api.entriesRequests, hasLength(2));
-      h.tunnel.transportFailure = const NativeVpnException(
-        'stealth_handshake_timeout',
-      );
-      await h.controller.connect();
-      await pumpEventQueue();
-      expect(h.api.entriesRequests, hasLength(3));
-    });
+    for (final (name, location, newEndpoint) in const [
+      ('location', _frankfurt02, false),
+      ('endpoint', _frankfurt, true),
+      ('location and endpoint', _frankfurt02, true),
+    ]) {
+      test('identical entries after a timeout still allow a new $name', () async {
+        final h = await _twoStealthLocations();
+        addTearDown(h.close);
+        h.tunnel
+          ..publishRefusals = true
+          ..transportFailure = const NativeVpnException(
+            'stealth_handshake_timeout',
+          );
+        await h.controller.connect();
+        await pumpEventQueue();
+        expect(h.tunnel.imports, [
+          'device-current/frankfurt-01/198.51.100.10:51820',
+          'device-current/frankfurt-01/198.51.100.10:51820',
+        ]);
+        expect(
+          h.controller.tunnelState.messageCode,
+          'stealth_handshake_timeout',
+        );
+        expect(h.controller.isStealthLocation(location), isTrue);
+        if (newEndpoint) h.api.deviceConfiguration = _anotherEndpoint;
+        await h.controller.changeLocationAndConnect(location);
+        await pumpEventQueue();
+        expect(h.api.registerDeviceCalls.map((c) => c.locationId), [
+          _frankfurt.id,
+          location.id,
+        ]);
+        expect(h.api.entriesRequests, hasLength(3));
+        expect(
+          h.tunnel.imports.last,
+          'device-current/${location.id}/${h.api.deviceConfiguration.endpoint}',
+        );
+        expect(h.tunnel.transportConnections, [
+          WireGuardTransport.stealth,
+          WireGuardTransport.stealth,
+        ]);
+        expect(h.tunnel.wireGuardConnections, isEmpty);
+      });
+    }
+
+    test(
+      'new entries after a failure are asked again at the next one',
+      () async {
+        final h = await _stealthHarness(preference: 'stealth');
+        addTearDown(h.close);
+        h.tunnel.nextFingerprints.addAll(<String>[
+          '1111111111111111',
+          '2222222222222222',
+        ]);
+        h.tunnel.transportFailure = const NativeVpnException(
+          'stealth_handshake_timeout',
+        );
+        await h.controller.connect();
+        await pumpEventQueue();
+        expect(h.api.entriesRequests, hasLength(2));
+        h.tunnel.transportFailure = const NativeVpnException(
+          'stealth_handshake_timeout',
+        );
+        await h.controller.connect();
+        await pumpEventQueue();
+        expect(h.api.entriesRequests, hasLength(3));
+      },
+    );
 
     test('entries native code no longer holds: its refusal, never a direct '
         'connection instead', () async {
@@ -1340,6 +1405,84 @@ void stealthControllerTests() {
   });
 
   group('stealth: occasions to read the mode and renew the entries', () {
+    test(
+      'direct WireGuard replaces the previous target for background imports',
+      () async {
+        final h = await _twoStealthLocations();
+        addTearDown(h.close);
+        h.api.entriesAnswers.add(
+          const ApiException(statusCode: 500, errorCode: 'server_error'),
+        );
+        await h.controller.connect();
+        expect(
+          h.controller.tunnelState.messageCode,
+          'stealth_entries_unavailable',
+        );
+        expect(h.tunnel.imports, isEmpty);
+
+        await h.controller.selectProtocol(VpnProtocol.wireGuard);
+        h.api.deviceConfiguration = _anotherEndpoint;
+        await h.controller.changeLocationAndConnect(_frankfurt02);
+        expect(h.tunnel.wireGuardConnections, hasLength(1));
+        h.tunnel.emitState(
+          const VpnRuntimeState(
+            phase: VpnRuntimePhase.connected,
+            protocol: VpnProtocol.wireGuard,
+            locationId: 'frankfurt-02',
+          ),
+        );
+        await pumpEventQueue();
+        await h.controller.disconnect();
+        h.api.deviceListResult = _devices(
+          'device-current',
+          location: _frankfurt02,
+        );
+        await h.controller.refreshDevices();
+        expect(h.controller.currentDevice?.location?.id, 'frankfurt-02');
+        h.controller.onAppPaused();
+        await h.controller.onAppResumed();
+        await pumpEventQueue();
+        expect(h.api.entriesRequests, hasLength(1));
+        expect(h.tunnel.imports, isEmpty);
+
+        // When entries are wanted again, only the new destination is eligible.
+        await h.controller.selectProtocolPreference(ProtocolPreference.stealth);
+        await h.controller.onAppResumed();
+        await pumpEventQueue();
+        expect(h.tunnel.imports, [
+          'device-current/frankfurt-02/198.51.100.11:51820',
+        ]);
+      },
+    );
+
+    test(
+      'a late response for the old peer is not imported after a direct start',
+      () async {
+        final h = await _twoStealthLocations();
+        addTearDown(h.close);
+        final pending = Completer<Object>();
+        h.api.entriesAnswers.addAll([
+          _stealthEntriesFor('device-current'),
+          pending.future,
+        ]);
+        h.tunnel.transportFailure = const NativeVpnException(
+          'stealth_handshake_timeout',
+        );
+        await h.controller.connect();
+        await pumpEventQueue();
+        expect(h.api.entriesRequests, hasLength(2));
+        await h.controller.selectProtocol(VpnProtocol.wireGuard);
+        h.api.deviceConfiguration = _anotherEndpoint;
+        await h.controller.changeLocationAndConnect(_frankfurt02);
+        expect(h.tunnel.wireGuardConnections, hasLength(1));
+        pending.complete(_stealthEntriesFor('device-current'));
+        await pumpEventQueue();
+        expect(h.tunnel.imports, [
+          'device-current/frankfurt-01/198.51.100.10:51820',
+        ]);
+      },
+    );
+
     test('a connection proven while it starts asks due entries again, '
         'through the tunnel, after a failed request before it', () async {
       final h = await _stealthHarness(
@@ -1371,6 +1514,44 @@ void stealthControllerTests() {
       ]);
       expect(h.tunnel.imports, hasLength(1));
     });
+
+    test(
+      'a late Retry-After still prevents a request at the new location',
+      () async {
+        final h = await _twoStealthLocations();
+        addTearDown(h.close);
+        final pending = Completer<Object>();
+        h.api.entriesAnswers.addAll([
+          _stealthEntriesFor('device-current'),
+          pending.future,
+        ]);
+        h.tunnel.transportFailure = const NativeVpnException(
+          'stealth_handshake_timeout',
+        );
+        await h.controller.connect();
+        await pumpEventQueue();
+        expect(h.api.entriesRequests, hasLength(2));
+        h.api.deviceConfiguration = _anotherEndpoint;
+        final change = h.controller.changeLocationAndConnect(_frankfurt02);
+        await pumpEventQueue();
+        expect(h.api.registerDeviceCalls.last.locationId, _frankfurt02.id);
+        pending.complete(
+          const ApiException(
+            statusCode: 429,
+            errorCode: 'rate_limited',
+            retryAfterSeconds: 60,
+          ),
+        );
+        await change;
+        expect(h.api.entriesRequests, hasLength(2));
+        expect(
+          h.controller.tunnelState.messageCode,
+          'stealth_entries_unavailable',
+        );
+        expect(h.tunnel.wireGuardConnections, isEmpty);
+        expect(h.tunnel.transportConnections, [WireGuardTransport.stealth]);
+      },
+    );
 
     test('a tunnel native code started alone renews the entries kept for '
         'its location', () async {
@@ -1614,8 +1795,47 @@ void stealthControllerTests() {
           'API-NETWORK · network_unavailable/dns/online');
     });
 
-    test('a native failure of the cached start shows its own notice',
+    for (final preference in ['stealth', 'automatic']) {
+      test(
+        '$preference refreshes entries once after a cached timeout',
         () async {
+          final h = await _stealthHarness(
+            preference: preference,
+            prepare: (api, tunnel) => tunnel.keepEntries('device-current'),
+          );
+          addTearDown(h.close);
+          h.tunnel
+            ..publishRefusals = true
+            ..cachedFailure = const NativeVpnException(
+              'stealth_handshake_timeout',
+            );
+          h.api.registerDeviceFailure = const ApiNetworkException(
+            stage: 'connect',
+          );
+          final transport = preference == 'stealth' ? 'stealth' : 'auto';
+          for (var attempt = 1; attempt <= 2; attempt++) {
+            await h.controller.connect();
+            await pumpEventQueue();
+            expect(
+              h.tunnel.cachedConnections,
+              List.filled(attempt, 'device-current/frankfurt-01/$transport'),
+            );
+            expect(
+              h.controller.tunnelState.messageCode,
+              'stealth_handshake_timeout',
+            );
+            expect(h.api.entriesRequests, ['device-current']);
+            expect(h.tunnel.imports, [
+              'device-current/frankfurt-01/198.51.100.10:51820',
+            ]);
+            expect(h.tunnel.wireGuardConnections, isEmpty);
+            expect(h.tunnel.transportConnections, isEmpty);
+          }
+        },
+      );
+    }
+
+    test('a native failure of the cached start shows its own notice', () async {
       final h = await _stealthHarness(
         prepare: (api, tunnel) => tunnel.keepEntries('device-current'),
       );
@@ -1624,9 +1844,16 @@ void stealthControllerTests() {
         'stealth_handshake_timeout',
       );
       h.api.listDevicesFailure = const ApiNetworkException();
+      h.api.entriesAnswers.add(const ApiNetworkException());
       await h.controller.connect();
-      expect(h.controller.notice?.arguments['code'],
-          'stealth_handshake_timeout');
+      await pumpEventQueue();
+      expect(h.api.entriesRequests, ['device-current']);
+      expect(h.tunnel.imports, isEmpty);
+      expect(h.tunnel.cachedConnections, hasLength(1));
+      expect(
+        h.controller.notice?.arguments['code'],
+        'stealth_handshake_timeout',
+      );
       expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
     });
 

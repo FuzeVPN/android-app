@@ -486,15 +486,17 @@ class ReleaseSbomTest(unittest.TestCase):
         aar_tools = [f for f in result["files"] if f["fileName"].endswith(("/libwg.so", "/libwg-quick.so"))]
         self.assertTrue(aar_tools)
         self.assertTrue(all(self.related(result, f["SPDXID"], "GENERATED_FROM", names["wireguard-tools"]["SPDXID"]) for f in aar_tools))
-        # The Xray-core file patched in every libwg-go.so of the approved AAR is attributed.
+        # Both overlaid files must be attributed to every libwg-go.so in the AAR.
         modified = annotation(result)["coverage"]["modifiedUpstreamFiles"]
-        self.assertEqual([("github.com/xtls/xray-core", "app/proxyman/inbound/worker.go", "MPL-2.0")],
+        self.assertEqual([("github.com/xtls/xray-core", "app/proxyman/inbound/worker.go", "MPL-2.0"),
+                          ("github.com/xtls/xray-core", "transport/internet/splithttp/dialer.go", "MPL-2.0")],
                          [(item["module"], item["file"], item["declaredLicense"]) for item in modified])
         files = {f["fileName"]: f["SPDXID"] for f in result["files"]}
-        self.assertTrue((ROOT / modified[0]["path"]).is_file())
         libraries = [name for name in files if name.endswith("/libwg-go.so")]
         self.assertEqual(4, len(libraries))
-        self.assertTrue(all(self.related(result, files[name], "GENERATED_FROM", files[modified[0]["path"]]) for name in libraries))
+        for item in modified:
+            self.assertTrue((ROOT / item["path"]).is_file())
+            self.assertTrue(all(self.related(result, files[name], "GENERATED_FROM", files[item["path"]]) for name in libraries))
         self.assertEqual("MPL-2.0", names["github.com/xtls/xray-core"]["licenseDeclared"])
 
     # Stealth engine: Xray-core is linked into libwg-go with one reviewed patched file.
@@ -556,6 +558,8 @@ class ReleaseSbomTest(unittest.TestCase):
     def test_linked_xray_core_without_its_exact_patch_provenance_is_refused(self):
         self.use_stealth_engine()
         cases = [("missing provenance", lambda metadata: metadata.pop("xrayCore"), "needs its recorded patch provenance"),
+                 ("missing overlay", lambda metadata: metadata["xrayCore"]["patch"].update(files=[]),
+                  "files in AAR provenance differ"),
                  ("other version", lambda metadata: metadata["xrayCore"].update(version="v1.0.0"), "Embedded Xray-core module differs"),
                  ("other patch", lambda metadata: metadata["xrayCore"]["patch"].update(patchSha256="0" * 64), "patch differs from AAR provenance"),
                  ("unhashed patch", lambda metadata: metadata["nativeBuild"]["sourceHashes"].pop("xray-udp-queue.patch"),

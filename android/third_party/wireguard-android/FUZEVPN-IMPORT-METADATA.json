@@ -14,8 +14,8 @@
   },
   "protectedStartPatch": {
     "path": "patches/fuzevpn/0002-go-backend-protected-start.patch",
-    "sha256": "e6861dba0b06e569b65119029c7d817adc98b4120e36d75c95af7ff4999e1ded",
-    "purpose": "Protect bound UDP sockets before installing WireGuard peers; never rebind during peer activation."
+    "sha256": "38f1018950c27fedf44453dcc5afd92191c2670f5feca92243d28f7681bd3da9",
+    "purpose": "Protect bound UDP sockets before installing WireGuard peers, avoid rebinding on activation and report only fixed error codes in logcat."
   },
   "nativeRuntime": {
     "goVersion": "1.27.4",
@@ -40,7 +40,7 @@
   },
   "stealthEnginePatch": {
     "path": "patches/fuzevpn/0004-stealth-engine-xray-core.patch",
-    "sha256": "79e60069aacffab2ff1418eb34477a04fedc09a2b1ec441a3b5b063b6f1449e4",
+    "sha256": "0591920aa28293dd0954df3912f6ec223474987588831c8da686764b8014b843",
     "purpose": "Link the Xray-core stealth engine into libwg-go with its JNI glue, and move the running peer to another endpoint without restarting the tunnel."
   },
   "stealthEngine": {
@@ -50,9 +50,9 @@
     "engineVersion": "26.11.9",
     "license": "MPL-2.0",
     "patch": "tunnel/tools/libwg-go/xray-udp-queue.patch",
-    "patchSha256": "a28c858c5fb4afdb6d9976d6f3f61625bae0f67629154941e25041dcc2017abf",
+    "patchSha256": "95a36b5c99100f9e9eadd2448eb79950936919c134e0796cd25cc28a94aee229",
     "patchManifest": "tunnel/tools/libwg-go/xray-udp-queue.json",
-    "patchManifestSha256": "3e3f17d99b43622e9fe5f4d2faf9756c46fbcd64f9c26cf4aac0299b1f6c16f2",
-    "purpose": "VLESS + REALITY envelope of WireGuard (raw TCP or XHTTP), with larger UDP queues for the local tunnel inbound."
+    "patchManifestSha256": "fefc1af1ad07fe383669cb812b81a669c4c1b34a1f8cd57004fa7de4261b7287",
+    "purpose": "VLESS + REALITY envelope of WireGuard (raw TCP or XHTTP), with larger UDP queues for the local tunnel inbound and an XHTTP cache scoped to the outbound."
   }
 }

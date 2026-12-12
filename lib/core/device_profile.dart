@@ -4,10 +4,13 @@ import 'package:flutter/widgets.dart';
 /// What kind of device runs the app, read once at startup.
 @immutable
 class DeviceProfile {
-  const DeviceProfile({this.television = false, this.amazon = false});
+  const DeviceProfile({
+    this.television = false,
+    this.amazon = false,
+    this.playInstall = false,
+  });
 
-  /// A phone or tablet sold through Google Play: the profile when Android
-  /// cannot say otherwise.
+  /// An unknown installer does not change billing support on phones.
   static const DeviceProfile handheld = DeviceProfile();
 
   static const MethodChannel _channel = MethodChannel('com.fuzevpn/device');
@@ -19,6 +22,11 @@ class DeviceProfile {
   /// a subscription through.
   final bool amazon;
 
+  /// Android reported Google Play as the installer.
+  final bool playInstall;
+
+  bool get updatesViaPlay => playInstall && !amazon;
+
   static Future<DeviceProfile> load() async {
     try {
       final Object? raw = await _channel.invokeMethod<Object?>('getProfile');
@@ -28,6 +36,7 @@ class DeviceProfile {
         return DeviceProfile(
           television: raw['television'] as bool,
           amazon: raw['amazon'] as bool,
+          playInstall: raw['play_install'] == true && raw['amazon'] == false,
         );
       }
     } on PlatformException {
@@ -49,10 +58,11 @@ class DeviceProfile {
   bool operator ==(Object other) =>
       other is DeviceProfile &&
       other.television == television &&
-      other.amazon == amazon;
+      other.amazon == amazon &&
+      other.playInstall == playInstall;
 
   @override
-  int get hashCode => Object.hash(television, amazon);
+  int get hashCode => Object.hash(television, amazon, playInstall);
 }
 
 class DeviceProfileScope extends InheritedWidget {

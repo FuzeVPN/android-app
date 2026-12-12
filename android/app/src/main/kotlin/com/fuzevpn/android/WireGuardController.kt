@@ -18,6 +18,7 @@ import java.net.DatagramSocket
 import java.net.InetSocketAddress
 import java.nio.charset.StandardCharsets
 import java.security.MessageDigest
+import java.time.Instant
 import java.util.concurrent.CancellationException
 import java.util.concurrent.Executors
 import java.util.concurrent.ExecutionException
@@ -68,6 +69,7 @@ internal class WireGuardController(
     stealthEngineFactory: (() -> StealthEngine)? = null,
     peerEndpointsFactory: ((Backend) -> PeerEndpoints)? = null,
     private val listenPorts: ListenPorts = ListenPorts(),
+    private val now: () -> Instant = Instant::now,
 ) {
     /** Upper bound of each call on the engine worker; tests may shorten them. */
     internal data class Timeouts(
@@ -115,6 +117,9 @@ internal class WireGuardController(
      */
     @Volatile
     private var stealthSession: StealthSession? = null
+
+    // Read and advanced on the same worker as the peer statistics, even if a switch caller timed out.
+    private var outboundGeneration = 0L
 
     /** Whether the last connect tried the stealth engine (its handshake timeout is then stealth's). */
     @Volatile
@@ -240,6 +245,7 @@ internal class WireGuardController(
         }
         provenConnection = null
         stealthAttempted = false
+        outboundGeneration = 0L
         val privateKey = NativeConnectionTiming.span(timing, "wireguard_identity_config") {
             privateKeyFor(request.accountId, requireExistingIdentity)
         }
@@ -359,12 +365,24 @@ internal class WireGuardController(
             TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())).coerceAtLeast(0L)
 
         if (attempt.directFirst) {
+            val directStart = System.nanoTime()
             waitForHandshake(tunnel, peerKey, isCurrent, window())?.let { return it }
             if (!isCurrent() || !attempt.plan.networkPresent()) return null
             // The node's late reply: a direct connection, the engine never started.
             latestHandshake(tunnel, peerKey)?.let { return it }
             stealthAttempted = true
-            val session = startStealth(tunnel, attempt, listenPort, request.endpoint, isCurrent)
+            val session = try {
+                startStealth(tunnel, attempt, listenPort, request.endpoint, isCurrent)
+            } catch (error: VpnNativeException) {
+                if (error.code != STEALTH_ENTRIES_UNAVAILABLE) throw error
+                // The entries expired during the direct try. Keep that same direct tunnel for the
+                // remainder of its normal handshake wait, within this attempt's overall deadline.
+                stealthAttempted = false
+                val checkedAt = System.nanoTime()
+                val remaining = minOf(timeouts.handshakeMillis - TimeUnit.NANOSECONDS.toMillis(checkedAt - directStart),
+                    TimeUnit.NANOSECONDS.toMillis(deadline - checkedAt))
+                return waitForHandshake(tunnel, peerKey, isCurrent, remaining.coerceAtLeast(0L))
+            }
             // Still direct while the peer points at the node: the engine carried nothing, no
             // candidate is retained. A failure here stops the engine with the tunnel (safeStop).
             latestHandshake(tunnel, peerKey)?.let { direct ->
@@ -403,7 +421,7 @@ internal class WireGuardController(
                 if (next >= attempt.candidates.size) return null
                 // A late reply proves the candidate that carries the tunnel now.
                 proven()?.let { return it }
-                val code = stealthEngine.switch(session.handle, attempt.candidates[next].serverConfig())
+                val code = switchStealth(session.handle, attempt.candidates[next], attempt.plan.entries.validUntil)
                 if (code == 0) {
                     session.moveTo(next)
                     directInFlight = false
@@ -436,7 +454,9 @@ internal class WireGuardController(
         var index = 0
         var instanceRetried = false
         while (true) {
-            val handle = stealthEngine.start(StealthEngine.startConfig(listenPort, destination, candidates[index]))
+            val config = StealthEngine.startConfig(listenPort, destination, candidates[index])
+            requireUnexpiredEntries(attempt.plan.entries.validUntil)
+            val handle = stealthEngine.start(config)
             when {
                 handle >= 0 -> {
                     val session = StealthSession(tunnel, handle, candidates, index,
@@ -461,6 +481,18 @@ internal class WireGuardController(
                 else -> throw VpnNativeException(StealthEngine.UNAVAILABLE)
             }
         }
+    }
+
+    // Admission on the bridge precedes the worker queue and possibly several handshake windows.
+    // Recheck on the worker at each opening, including retries, without ending a proven tunnel.
+    private fun requireUnexpiredEntries(validUntil: Instant) {
+        if (!now().isBefore(validUntil)) throw VpnNativeException(STEALTH_ENTRIES_UNAVAILABLE)
+    }
+
+    private fun switchStealth(handle: Int, candidate: StealthCandidate, validUntil: Instant): Int {
+        val config = candidate.serverConfig()
+        requireUnexpiredEntries(validUntil)
+        return stealthEngine.switch(handle, config)
     }
 
     /**
@@ -514,14 +546,16 @@ internal class WireGuardController(
      * [candidates]: those the stored entries offer now, in the contract's order, as the bridge
      * read them again for this action (a renewal imported since the connection, their end, the
      * physical network's IPv6 route). A list other than the session's replaces it from its first
-     * candidate, once the engine took one of them; an empty one calls nothing.
+     * candidate, once the engine took one of them; an empty one calls nothing. At [validUntil] the
+     * worker refuses any further opening with stealth_entries_unavailable, keeping the tunnel.
      *
      * [keepalive]: the persistent keepalive of those entries (stealth-api.md: applied to the stealth
      * profile). Once the engine took a candidate, the peer gets it when it differs from the one in
      * effect, whether the candidates changed or not; a failed update throws, the keepalive in effect
      * unchanged, so the next restart tries again.
      */
-    fun restartStealthOutbound(next: Boolean, candidates: List<StealthCandidate>, keepalive: Int): StealthCandidate? {
+    fun restartStealthOutbound(next: Boolean, candidates: List<StealthCandidate>, keepalive: Int,
+                               validUntil: Instant): StealthCandidate? {
         if (candidates.isEmpty()) return null
         return runBackend(timeouts.stealthSwitchMillis) {
             val tunnel = activeTunnel
@@ -533,9 +567,11 @@ internal class WireGuardController(
             val count = candidates.size
             var index = if (next && !renewed) (session.index + 1) % count else 0
             repeat(count) {
-                when (stealthEngine.switch(session.handle, candidates[index].serverConfig())) {
+                when (switchStealth(session.handle, candidates[index], validUntil)) {
                     0 -> {
                         session.moveTo(index, candidates)
+                        // The switch has already taken effect even if updating the keepalive fails.
+                        outboundGeneration++
                         if (keepalive != session.keepalive) {
                             peerEndpoints.update(tunnel, session.localEndpoint, keepalive)
                             session.keepalive = keepalive
@@ -566,6 +602,7 @@ internal class WireGuardController(
         if (tunnel == null || session == null || session.tunnel !== tunnel || !session.carriesTunnel ||
             operationUncertain || provenConnection?.identity == null) return@runBackend false
         peerEndpoints.update(tunnel, endpoint, DIRECT_KEEPALIVE_SECONDS)
+        outboundGeneration++
         stopStealth(tunnel)
         true
     }
@@ -619,6 +656,7 @@ internal class WireGuardController(
                 receivedBytes = peer.rxBytes().coerceAtLeast(0L),
                 sentBytes = peer.txBytes().coerceAtLeast(0L),
                 latestHandshakeMillis = peer.latestHandshakeEpochMillis().takeIf { it > 0L },
+                outboundGeneration = outboundGeneration,
             )
         }
     }

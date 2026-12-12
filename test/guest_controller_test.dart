@@ -120,7 +120,7 @@ void main() {
 
   test('a new guest account starts without a stored automatic diagnostics '
       'consent', () async {
-    final preferences = _DiagnosticPreferences()..automatic = true;
+    final preferences = _DiagnosticPreferences()..owner = 'previous-account';
     final h = _Harness(
       preferences: preferences,
       diagnostics: DiagnosticService(
@@ -132,8 +132,9 @@ void main() {
     addTearDown(h.close);
     await h.controller.initialize();
     await pumpEventQueue();
-    // Left by an earlier session of this install.
-    expect(h.controller.automaticDiagnostics, isTrue);
+    // Nothing is authorized until an account has been verified.
+    expect(h.controller.automaticDiagnostics, isFalse);
+    expect(preferences.owner, 'previous-account');
     await h.controller.billing.loadPlans();
     h.api.onCreate = (_) async => GuestSessionResult(
       session: _session('guest-token'),
@@ -143,7 +144,7 @@ void main() {
     await pumpEventQueue();
     expect(h.controller.profile?.isGuest, isTrue);
     expect(h.controller.automaticDiagnostics, isFalse);
-    expect(preferences.automatic, isFalse);
+    expect(preferences.owner, isNull);
   });
 
   test(
@@ -348,6 +349,24 @@ void main() {
       expect(h.controller.billing.purchaseAllowed, isFalse);
       expect(h.gateway.openedOwners, isEmpty);
       expect(h.controller.profile?.isGuest, isTrue);
+
+      // After recovery the paywall is signed in. Further restores run on
+      // Billing directly and must retire the guest's pending explanation.
+      expect(h.controller.guestMessageKey, 'billing.pending');
+      h.api.subscription = _active;
+      h.gateway.owned = const [
+        PlayPurchase(
+          productId: 'premium',
+          purchaseToken: 'pending-fixture',
+          state: 'purchased',
+          obfuscatedAccountId: 'owner-fixture',
+          acknowledged: true,
+        ),
+      ];
+      await h.controller.billing.restorePurchases();
+      expect(h.controller.billing.hasUnsettledPurchase, isFalse);
+      expect(h.controller.billing.messageKey, 'billing.restored');
+      expect(h.controller.guestMessageKey, isNull);
     },
   );
 
@@ -676,6 +695,57 @@ void main() {
     expect(h.store.sessionWrites, isEmpty);
     expect(h.controller.notice, isNotNull);
   });
+
+  for (final refused in [false, true]) {
+    test('a delayed guest profile cannot undo a successful claim '
+        '(refused: $refused)', () async {
+      final h = await _signedInGuest();
+      addTearDown(h.close);
+      await pumpEventQueue();
+      final entered = Completer<void>();
+      final delayed = Completer<UserProfile>();
+      h.api.onMe = (token) async {
+        if (!entered.isCompleted) {
+          entered.complete();
+          return delayed.future;
+        }
+        return h.api.profiles[token]!;
+      };
+      final resume = h.controller.onAppResumed();
+      await entered.future;
+      expect(h.controller.isGuestActionBusy, isFalse);
+      h.api.onClaim = (_, _, _) async {
+        h.api.profiles['guest-token'] = _claimed();
+        return const GuestClaimResult(
+          emailVerified: false,
+          verificationEmailSent: true,
+        );
+      };
+      expect(
+        await h.controller.claimGuestAccount(
+          email: 'new@example.test',
+          password: 'fixture-password',
+        ),
+        isTrue,
+      );
+      expect(h.controller.profile?.isGuest, isFalse);
+      expect(h.store.credential, isNull);
+      if (refused) {
+        delayed.completeError(
+          const ApiException(statusCode: 401, errorCode: 'unauthorized'),
+        );
+      } else {
+        delayed.complete(_guest());
+      }
+      await resume;
+      await pumpEventQueue();
+      expect(h.controller.profile?.isGuest, isFalse);
+      expect(h.controller.profile?.canManageAccount, isTrue);
+      expect(h.controller.token, 'guest-token');
+      expect(h.controller.mayNeedEmailVerification, isTrue);
+      expect(h.store.clearCalls, 0);
+    });
+  }
 
   test('a claim tells the form once the account holds its credentials, '
       'before the claim shows that account', () async {
@@ -1100,6 +1170,69 @@ void main() {
           expect(h.controller.isAuthenticating, isFalse);
         },
       );
+    }
+  }
+
+  for (final holdProfile in [false, true]) {
+    for (final pauseAgain in [false, true]) {
+      for (final processing in [false, true]) {
+        testWidgets('only the current resume restarts Play after a held '
+            '${holdProfile ? 'profile' : 'tunnel'} read '
+            '(pauseAgain=$pauseAgain, processing=$processing)', (tester) async {
+          final h = await _signedInGuest(
+            tunnelState: const VpnRuntimeState(phase: VpnRuntimePhase.idle),
+          );
+          addTearDown(h.close);
+          await tester.pump();
+          h.gateway.owned = [_purchase];
+          if (processing) {
+            h.api.verificationStatus = 'processing';
+            await h.controller.billing.restorePurchases();
+            expect(h.controller.billing.hasUnsettledPurchase, isTrue);
+            h.api.verificationStatus = 'verified';
+          }
+          final contexts = h.api.billingContextTokens.length;
+          final queries = h.gateway.ownedQueries;
+          final checks = h.api.verifiedTokens.length;
+          final entered = Completer<void>();
+          final release = Completer<void>();
+          Future<void> waitForRead() {
+            if (!entered.isCompleted) entered.complete();
+            return release.future;
+          }
+
+          if (holdProfile) {
+            h.api.onMe = (_) async {
+              await waitForRead();
+              return _guest();
+            };
+          } else {
+            h.tunnel.onGetState = () async {
+              await waitForRead();
+              return h.tunnel.state;
+            };
+          }
+          h.controller.onAppPaused();
+          final resuming = h.controller.onAppResumed();
+          await tester.pump();
+          expect(entered.isCompleted, isTrue);
+          if (pauseAgain) h.controller.onAppPaused();
+          expect(h.gateway.ownedQueries, queries);
+          release.complete();
+          await resuming;
+          await tester.pump();
+          final restores = processing || pauseAgain ? 0 : 1;
+          expect(h.api.billingContextTokens, hasLength(contexts + restores));
+          expect(h.gateway.ownedQueries, queries + restores);
+          expect(h.api.verifiedTokens, hasLength(checks + restores));
+          await tester.pump(const Duration(seconds: 2));
+          expect(
+            h.api.verifiedTokens,
+            hasLength(checks + (pauseAgain ? 0 : 1)),
+          );
+          await h.close();
+        });
+      }
     }
   }
 
@@ -2151,6 +2284,7 @@ class _Api extends Fake
   Future<DeviceConfiguration> Function(String, String)? onRegister;
   Future<AuthSession> Function(String, String)? onLogin;
   Object? verifyFailure;
+  String verificationStatus = 'verified';
 
   @override
   Future<AuthSession> login({
@@ -2290,7 +2424,7 @@ class _Api extends Fake
     verifiedTokens.add(purchaseToken);
     if (verifyFailure != null) throw verifyFailure!;
     return BillingVerification(
-      purchaseStatus: 'verified',
+      purchaseStatus: verificationStatus,
       subscription: subscription,
     );
   }
@@ -2525,12 +2659,13 @@ class _Preferences extends Fake implements AppPreferenceStore {
 
 class _DiagnosticPreferences extends _Preferences
     implements DiagnosticPreferenceStore {
-  bool automatic = false;
+  String? owner;
   @override
-  Future<bool> readAutomaticDiagnostics() async => automatic;
+  Future<bool> readAutomaticDiagnostics({required String userId}) async =>
+      userId == owner;
   @override
-  Future<void> writeAutomaticDiagnostics(bool enabled) async {
-    automatic = enabled;
+  Future<void> writeAutomaticDiagnostics(String? userId) async {
+    owner = userId;
   }
 }
 

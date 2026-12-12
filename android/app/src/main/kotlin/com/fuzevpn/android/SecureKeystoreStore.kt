@@ -10,6 +10,7 @@ import java.nio.charset.StandardCharsets
 import java.security.KeyStore
 import java.security.MessageDigest
 import java.util.Base64
+import java.util.WeakHashMap
 import javax.crypto.AEADBadTagException
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
@@ -40,7 +41,7 @@ internal class SecureKeystoreStore(
     @Synchronized
     fun read(scope: String, key: String, removeCorrupt: Boolean = true): String? {
         val storageKey = storageKey(scope, key)
-        val encoded = preferences.getString(storageKey, null) ?: return null
+        val encoded = encodedValue(storageKey) ?: return null
         return try {
             decrypt(storageKey, encoded)
         } catch (error: SecureStorageException) {
@@ -48,7 +49,7 @@ internal class SecureKeystoreStore(
             // A temporarily unavailable Keystore must never destroy valid data.
             // Admission markers must survive a failed read: absence would unlock enrollment.
             if (removeCorrupt && error.code == "secure_storage_corrupt") {
-                preferences.edit().remove(storageKey).commitOrThrow()
+                preferences.edit().remove(storageKey).commitEncryptedOrThrow()
             }
             throw error
         }
@@ -58,7 +59,37 @@ internal class SecureKeystoreStore(
     fun write(scope: String, key: String, value: String) {
         require(value.length <= MAX_VALUE_CHARS) { "storage_value_too_large" }
         val storageKey = storageKey(scope, key)
-        preferences.edit().putString(storageKey, encrypt(storageKey, value)).commitOrThrow()
+        val encoded = encrypt(storageKey, value)
+        if (storageKey == excludedAppsRecord) {
+            writeExclusions(encoded)
+        } else {
+            preferences.edit().putString(storageKey, encoded).commitEncryptedOrThrow()
+        }
+    }
+
+    private fun encodedValue(record: String): String? {
+        if (record != excludedAppsRecord) return preferences.getString(record, null)
+        return synchronized(encryptedCommitLock) {
+            if (exclusionRollbacks.containsKey(preferences)) exclusionRollbacks[preferences]
+            else preferences.getString(record, null)
+        }
+    }
+
+    // SharedPreferences publishes changes in memory even if its disk commit fails.
+    // Restore only this slot, without decrypting the prior value or needing the key again.
+    private fun writeExclusions(encoded: String) {
+        synchronized(encryptedCommitLock) {
+            val previous = encodedValue(excludedAppsRecord)
+            try {
+                preferences.edit().putString(excludedAppsRecord, encoded).commitOrThrow()
+                exclusionRollbacks.remove(preferences)
+            } catch (failure: Exception) {
+                exclusionRollbacks[preferences] = previous
+                runCatching { preferences.edit().commitEncryptedOrThrow() }
+                if (failure is SecureStorageException) throw failure
+                throw SecureStorageException("secure_storage_write_failed", failure)
+            }
+        }
     }
 
     /**
@@ -77,7 +108,7 @@ internal class SecureKeystoreStore(
         }
         val editor = preferences.edit()
         encrypted.forEach { (storageKey, value) -> editor.putString(storageKey, value) }
-        editor.commitOrThrow()
+        editor.commitEncryptedOrThrow()
     }
 
     /**
@@ -102,12 +133,12 @@ internal class SecureKeystoreStore(
         val editor = preferences.edit()
         encrypted.forEach { (storageKey, value) -> editor.putString(storageKey, value) }
         deletedStorageKeys.forEach(editor::remove)
-        editor.commitOrThrow()
+        editor.commitEncryptedOrThrow()
     }
 
     @Synchronized
     fun delete(scope: String, key: String) {
-        preferences.edit().remove(storageKey(scope, key)).commitOrThrow()
+        preferences.edit().remove(storageKey(scope, key)).commitEncryptedOrThrow()
     }
 
     /** Erase tokens even when the active-account pointer cannot be decrypted. */
@@ -125,11 +156,11 @@ internal class SecureKeystoreStore(
             if (parts.size == 3 && parts[0] == FORMAT_VERSION &&
                 SecureStorageKeyPolicy.isSessionSlot(parts[1], parts[2])) editor.remove(record)
         }
-        editor.commitOrThrow()
+        editor.commitEncryptedOrThrow()
     }
 
     /** Refusal is durable independently of the encrypted store/Keystore. */
-    fun readAutomaticDiagnosticsConsent(): Boolean = synchronized(consentLock) {
+    fun readAutomaticDiagnosticsConsent(accountId: String): Boolean = synchronized(consentLock) {
         val denied = try {
             privacyPreferences.getBoolean(DIAGNOSTICS_DENIED_KEY, false)
         } catch (_: ClassCastException) {
@@ -137,23 +168,26 @@ internal class SecureKeystoreStore(
         }
         if (denied) return@synchronized false
         val slot = SecureStorageKeyPolicy.preference(SecureAppPreference.DIAGNOSTICS_AUTOMATIC_OPT_IN)
-        SecureStorageKeyPolicy.automaticDiagnosticsEnabled(read(slot.scope, slot.key, removeCorrupt = false))
+        SecureStorageKeyPolicy.automaticDiagnosticsEnabled(read(slot.scope, slot.key, removeCorrupt = false), accountId)
     }
 
     /** A new explicit opt-in must persist before removing a previous refusal. */
-    fun writeAutomaticDiagnosticsConsent(enabled: Boolean): Unit = synchronized(consentLock) {
+    fun writeAutomaticDiagnosticsConsent(accountId: String?): Unit = synchronized(consentLock) {
         val slot = SecureStorageKeyPolicy.preference(SecureAppPreference.DIAGNOSTICS_AUTOMATIC_OPT_IN)
-        if (!enabled) {
-            privacyPreferences.edit().putBoolean(DIAGNOSTICS_DENIED_KEY, true).commitOrThrow()
-            // The independently committed refusal is sufficient. A cleanup
-            // failure cannot re-enable diagnostics or turn this into a failure.
-            runCatching { delete(slot.scope, slot.key) }
+        if (accountId == null) {
+            try {
+                privacyPreferences.edit().putBoolean(DIAGNOSTICS_DENIED_KEY, true).commitOrThrow()
+            } finally {
+                // Attempt both independent writes even if the marker failed.
+                // A durable marker alone is sufficient when deletion fails.
+                runCatching { delete(slot.scope, slot.key) }
+            }
             Unit
         } else {
             // Also cover a first opt-in: a failed encrypted commit may already
-            // have published true in SharedPreferences memory.
+            // have published the owner in SharedPreferences memory.
             privacyPreferences.edit().putBoolean(DIAGNOSTICS_DENIED_KEY, true).commitOrThrow()
-            write(slot.scope, slot.key, "true")
+            write(slot.scope, slot.key, accountScope(accountId))
             try {
                 privacyPreferences.edit().remove(DIAGNOSTICS_DENIED_KEY).commitOrThrow()
             } catch (error: Exception) {
@@ -183,7 +217,7 @@ internal class SecureKeystoreStore(
         val editor = preferences.edit()
         encrypted.forEach { (storageKey, value) -> editor.putString(storageKey, value) }
         deletedKeys.forEach(editor::remove)
-        editor.commitOrThrow()
+        editor.commitEncryptedOrThrow()
     }
 
     /** Removes one related record set in a single committed transaction. */
@@ -193,7 +227,7 @@ internal class SecureKeystoreStore(
         val storageKeys = keys.map { key -> storageKey(scope, key) }
         val editor = preferences.edit()
         storageKeys.forEach(editor::remove)
-        editor.commitOrThrow()
+        editor.commitEncryptedOrThrow()
     }
 
     @Synchronized
@@ -201,7 +235,7 @@ internal class SecureKeystoreStore(
         val prefix = "$FORMAT_VERSION:$scope:"
         val editor = preferences.edit()
         preferences.all.keys.filter { it.startsWith(prefix) }.forEach(editor::remove)
-        editor.commitOrThrow()
+        editor.commitEncryptedOrThrow()
     }
 
     /**
@@ -216,7 +250,7 @@ internal class SecureKeystoreStore(
         val storagePrefix = "$FORMAT_VERSION:$scope:$keyPrefix"
         val editor = preferences.edit()
         preferences.all.keys.filter { it.startsWith(storagePrefix) }.forEach(editor::remove)
-        editor.commitOrThrow()
+        editor.commitEncryptedOrThrow()
     }
 
     private fun storageKey(scope: String, key: String): String {
@@ -271,6 +305,18 @@ internal class SecureKeystoreStore(
         throw SecureStorageException("secure_storage_read_failed", error)
     }
 
+    // Other store instances (Google, OpenVPN) can flush the same preferences file.
+    // If even the rollback failed, repair this one record in the next commit.
+    private fun SharedPreferences.Editor.commitEncryptedOrThrow() {
+        synchronized(encryptedCommitLock) {
+            if (exclusionRollbacks.containsKey(preferences)) {
+                putString(excludedAppsRecord, exclusionRollbacks[preferences]) // null removes a first write
+            }
+            commitOrThrow()
+            exclusionRollbacks.remove(preferences)
+        }
+    }
+
     private fun SharedPreferences.Editor.commitOrThrow() {
         if (!commit()) throw SecureStorageException("secure_storage_write_failed")
     }
@@ -317,6 +363,9 @@ internal class SecureKeystoreStore(
         }
 
         const val GLOBAL_SCOPE = "global"
+        private val excludedAppsRecord = "$FORMAT_VERSION:$GLOBAL_SCOPE:${SecureAppPreference.EXCLUDED_APPS.storageKey}"
+        private val encryptedCommitLock = Any()
+        private val exclusionRollbacks = WeakHashMap<SharedPreferences, String?>()
 
         /** A stable opaque scope, so account identifiers are not preference keys. */
         fun accountScope(accountId: String): String {

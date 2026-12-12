@@ -3,7 +3,7 @@
 Audit de qualification du 14 octobre 2026 : [Q001](VALIDATION.md#q001), [Q004](VALIDATION.md#q004), [Q005](VALIDATION.md#q005), [Q006](VALIDATION.md#q006), [Q007](VALIDATION.md#q007), [Q010](VALIDATION.md#q010), [Q011](VALIDATION.md#q011), [Q012](VALIDATION.md#q012), [Q013](VALIDATION.md#q013), [Q014](VALIDATION.md#q014), [Q015](VALIDATION.md#q015), [Q016](VALIDATION.md#q016), [Q031](VALIDATION.md#q031).
 
 
-Version source **1.2.1+80201**. Les commandes partent de la racine du dépôt. Les prérequis généraux
+Version source **1.2.2+80202**. Les commandes partent de la racine du dépôt. Les prérequis généraux
 et les commandes de l’application sont dans [DEVELOPMENT.md](DEVELOPMENT.md).
 Les versions épinglées actuelles sont dans
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) et dans le SBOM release
@@ -38,7 +38,11 @@ l’importateur contrôle son identité, sans vérifier cette signature.
 Les patches s’appliquent dans cet ordre :
 
 1. `0001-go-backend-real-foreground-service.patch` expose le service partagé.
-2. `0002-go-backend-protected-start.patch` protège les sockets avant les pairs.
+2. `0002-go-backend-protected-start.patch` protège les sockets avant les pairs
+   et limite les journaux du moteur WireGuard à des codes d’erreur fixes.
+   Chaque catégorie apparaît au plus une fois par instance du moteur. Le
+   pont écarte les traces de débogage, les arguments des erreurs et les
+   formats libres, qui peuvent inclure des adresses ou identifier un pair.
 3. `0003-go-runtime-and-handshake-update.patch` épingle Go 1.27.4 et
    wireguard-go b3bc704, qui ajoute au correctif amont de concurrence du
    handshake du 6 octobre 2026 celui de la longueur des paquets IPv6.
@@ -112,11 +116,11 @@ emballe en VLESS + REALITY (TCP brut ou XHTTP) jusqu’à l’endpoint réel du 
   l’enregistrement du contrôleur). Un changement de candidat ou l’arrêt ouvre
   une nouvelle génération et ferme, une fois les sessions annulées, toutes les
   connexions de la précédente ; une connexion encore en cours de numérotation
-  pour l’ancienne génération est fermée à son retour. Cela couvre les
-  connexions HTTP/2 qu’XHTTP garde dans sa table globale au processus
-  (`globalDialerMap`), jusqu’à 300 s d’inactivité avec des PING : aucune ne
-  survit à `xraySwitch` ou `xrayStop`. La table d’Xray garde une entrée sans
-  connexion par instance XHTTP, faute d’API pour la vider.
+  pour l’ancienne génération est fermée à son retour. Cela couvre aussi les
+  connexions HTTP/2 persistantes. Chaque sortie fournit son propre cache XHTTP
+  par le contexte de numérotation. `xraySwitch` et `xrayStop` libèrent les
+  références à ses clients et à sa configuration. Une numérotation tardive ne
+  peut ni remplir le cache fermé ni basculer vers la table globale d’Xray.
 - `xrayDownlinkPackets(handle)` (`long`, `-6` pour un handle inconnu) compte
   les datagrammes remis à `127.0.0.1:<wireguard_port>` depuis `xrayStart` ou
   le dernier `xraySwitch` : chaque sortie a son propre compteur, parti de 0, et
@@ -128,20 +132,22 @@ emballe en VLESS + REALITY (TCP brut ou XHTTP) jusqu’à l’endpoint réel du 
   gestionnaire au niveau Warning jette les messages d’accès et n’écrit que des
   codes fixes (`xray_error`, `xray_dial_refused`, etc.).
 
-Le correctif de deux lignes du LAB (`xray-udp-queue.patch` :
-`app/proxyman/inbound/worker.go`, file du pipe UDP 16 Kio → 1 Mio, capacité du
-hub UDP 256 → 2048) est décrit par `xray-udp-queue.json` (empreintes avant
-`670e88f1…` et après `111c19df…`, deux substitutions). Go refuse un overlay
+Le correctif `xray-udp-queue.patch` est décrit par `xray-udp-queue.json`.
+Dans `app/proxyman/inbound/worker.go`, deux substitutions portent la file du
+pipe UDP de 16 Kio à 1 Mio et la capacité du hub de 256 à 2048
+(`670e88f1…` → `111c19df…`). Dans `transport/internet/splithttp/dialer.go`,
+trois substitutions limitent la durée de vie du cache XHTTP à celle de la
+sortie (`ed4ec0d0…` → `3a7e02b5…`). Go refuse un overlay
 sous `GOMODCACHE`, et un `replace` sortirait le module de `go.sum` : le build
 natif copie les entrées non-test de `libwg-go` dans `build/wireguard-native/source`
 (il refuse tout fichier `.go`, `.c` ou `.h` que ne nomme pas la liste qu’il
 hache dans `nativeBuild.sourceHashes` : un fichier de travail oublié ou une
 source ajoutée sans mise à jour de cette liste ne peut être lié sans provenance),
 y fait `go mod vendor`, compare chaque fichier vendu au cache de modules vérifié,
-puis compile avec `-mod=vendor` et un overlay de ce seul fichier, recalculé et
+puis compile avec `-mod=vendor` et un overlay des deux fichiers, recalculé et
 vérifié à chaque build. En mode vendor, les informations de build de
 `libwg-go.so` ne gardent ni les `h1:` ni la trace de l’overlay : le correctif
-est donc déclaré dans `metadata.json` (`xrayCore.patch`) et dans les
+est donc déclaré dans `metadata.json` (`xrayCore.patch.files`) et dans les
 métadonnées de l’AAR.
 
 `go.sum` est minimal, et non « tidy » : il ne contient que les lignes
@@ -159,20 +165,27 @@ d’Xray fait passer `golang.org/x/crypto`, `x/net` et `x/sys` de wireguard-go �
 v0.58.0, v0.62.0 et v0.49.0 ; le module `golang.zx2c4.com/wireguard` reste
 `b3bc704ef0ee`.
 
-Les tests de la glue s’exécutent sur l’hôte (`go test ./stealth`, `GOOS` de
-l’hôte) : décodage strict, refus de la deuxième instance, filtre de source,
-contrôleur de numérotation, changement de sortie, arrêt sans socket ni
-numérotation résiduels, port d’entrée différent de celui de WireGuard,
-fermeture des connexions XHTTP gardées au-delà des sessions.
-`tools/tests/test_stealth_engine_go.py` les lance en CI (`go vet`, puis
-`go test`), hors ligne : copie de `stealth/` avec `go.mod` et `go.sum`,
-`-mod=readonly`, `GOTOOLCHAIN=local` et le seul proxy de
-`android/source-distribution` (`prepare_go_proxy.py`) ; `go.sum` doit en
-sortir inchangé. La comparaison avec `infra/conf` (`stealth/infraconf_test.go`)
-exige des modules absents de `go.sum` : elle est derrière l’étiquette de build
-`stealth_infraconf` et se lance à la main, dans une copie où `-mod=mod`
-complète `go.mod` et `go.sum` depuis un cache qui contient ces modules
-(`go test -tags stealth_infraconf ./stealth`).
+Les tests de la glue s’exécutent sur l’hôte. Ils vérifient le décodage strict,
+le refus de la deuxième instance, le filtre de source, le contrôle des
+connexions, le changement de sortie, l’absence de socket ou de connexion en
+cours après arrêt, les ports distincts du tunnel et de WireGuard, la fermeture
+des connexions XHTTP et la libération de leur cache.
+`tools/tests/test_stealth_engine_go.py` utilise le proxy hors ligne de
+`android/source-distribution` (`prepare_go_proxy.py`) et `GOTOOLCHAIN=local`.
+Dans une copie temporaire de `stealth/` avec `go.mod` et `go.sum`, le test
+lance `go mod vendor` puis vérifie, pour chaque fichier du manifeste
+`xray-udp-queue.json`, les empreintes de la source amont et de la copie
+modifiée distribuée. Les commandes `go vet` et `go test` utilisent toutes
+les substitutions via `-mod=vendor -overlay=…`, comme le build Android.
+Les fichiers `go.mod` et `go.sum` doivent rester inchangés.
+
+La comparaison avec `infra/conf` (`stealth/infraconf_test.go`) exige des
+modules absents de `go.sum`. Elle reste derrière l’étiquette de build
+`stealth_infraconf` et hors de la copie utilisée en CI, car `go mod vendor`
+considère aussi les tests sous étiquette. Pour la lancer manuellement, préparer
+une copie incluant ce test, compléter les dépendances depuis un cache qui les
+contient et refaire le vendoring et l’overlay dans cette copie avant
+`go test -mod=vendor -overlay=overlay.json -tags stealth_infraconf ./stealth`.
 
 Le `Makefile` amont de `libwg-go` (chemin CMake/Gradle de wireguard-android)
 compilerait en mode module, sans vendoring ni overlay, donc Xray-core sans
@@ -188,10 +201,10 @@ canonique, son `.mod`, son `.info`, l’inventaire de son contenu et la liste de
 ses textes de licence ; les cinq `go.mod` lus seuls par le graphe élagué y sont
 aussi (`go_mod_only`), car `go mod download` et `go mod verify` les exigent.
 `prepare_go_proxy.py` en fait un proxy hors ligne suffisant pour le build natif.
-Le `worker.go` modifié par `xray-udp-queue.patch` y est publié tel qu’il est
-compilé (`modified/`), et `tools/package_android_sources.py` vérifie qu’il est le
-fichier amont corrigé par ce correctif, celui que nomment les métadonnées de
-l’AAR. Le SBOM release l’attribue au module (MPL-2.0), au correctif et aux
+Les deux fichiers modifiés par `xray-udp-queue.patch` y sont publiés tels
+qu’ils sont compilés (`modified/`). `tools/package_android_sources.py` vérifie
+que chacun correspond au fichier amont après application du correctif désigné
+par les métadonnées de l’AAR. Le SBOM release les attribue au module (MPL-2.0), au correctif et aux
 quatre `libwg-go.so`. Les licences des 27 modules liés sont affichées dans
 l’application (`assets/licenses/`) ; `github.com/juju/ratelimit` (LGPL-3.0 avec
 exception de liaison) y est accompagné des textes LGPL-3.0 et GPL-3.0. Toute
@@ -224,7 +237,9 @@ la chaîne conservée est comparé à cette archive, hors cibles revues du patch
 runtime et son marqueur : un fichier ajouté, retiré ou modifié, ou un lien,
 arrête le build avant tout appel à `go`. Le SDK est fourni via `ANDROID_SDK_ROOT`
 ou `-AndroidSdk` ; la révision de son NDK (`source.properties`) doit être
-28.2.13676358 et figure dans `metadata.json`. Les modules Go viennent du cache
+28.2.13676358 et figure dans `metadata.json` avec la version et l’empreinte
+de `source.properties`. L’assembleur et l’export des sources refusent les
+métadonnées qui conserveraient le chemin local du NDK. Les modules Go viennent du cache
 de modules du poste : `go mod download` puis `go mod verify`, avec
 `GOFLAGS=-mod=readonly` et `GOWORK=off`, les comparent au `go.sum` avant de
 compiler (`logs/go-mod-verify.log`). La compilation part ensuite de la copie
@@ -303,6 +318,16 @@ Le résultat est
 accompagné de `.metadata.json`. Ce JSON donne les empreintes des patches,
 sources et bibliothèques ; `WireGuardAarPolicy.java` fixe indépendamment
 l’empreinte de l’AAR approuvé. Produire un nouvel AAR ne l’approuve pas.
+L’assembleur vérifie le contenu de l’archive temporaire avant de préparer la
+paire AAR et JSON sous `build/wireguard-aar-publish/` à la racine du dépôt,
+hors des sources publiées et sur le même volume que le répertoire cible.
+Il vérifie à nouveau l’empreinte après copie et remplace `dist/` par renommage
+de répertoires sous verrou. Le répertoire peut être momentanément absent.
+L’ancien contenu est restauré si le second renommage échoue. En cas d’arrêt
+brutal entre les deux renommages, la publication suivante récupère
+`build/wireguard-aar-publish/aar-previous/` avant de continuer. Les fichiers étrangers à la paire
+dans `dist/` bloquent le remplacement.
+
 Depuis l’audit du 9/12/2026 (B3), le script y inscrit aussi
 `tunnelSourceHashes` : les SHA-256 de `GoBackend.java` (compilé) et de
 `tunnel/src/main/AndroidManifest.xml` (fusionné dans le manifeste de l’AAR),
@@ -321,28 +346,24 @@ reste celle de `nativeBuild.sourceHashes`, dont les douze empreintes sont
 comparées à l’arbre par `tools/tests/test_generate_release_sbom.py`.
 
 L'AAR actuellement approuvé porte le SHA-256
-`0d85a2025d94154cab9669650c78239a7c3d19298f48eb210f025ea86614b9ac`
+`6e58436d2f0012f95ce7b3de6b62b3d99df7d163930c98e45d9eb03aca9eaa6c`
 (Go 1.27.4, Xray-core 26.11.9). Son manifeste conserve le minimum SDK 24 de
 l'artefact officiel ; le minimum de l'application reste Android 26. Il a été
-assemblé le 6 décembre 2026 par `build_wireguard_patched_aar.ps1` à partir de
+assemblé le 12 décembre 2026 par `build_wireguard_patched_aar.ps1` à partir de
 l’AAR officiel `com.wireguard.android:tunnel:1.0.20260102` (Maven Central,
 SHA-256 `2b9c16db026496123e4db695d26d03d1958a201096c7c4c89b21077dc70f3119`,
-`upstreamAarSha256`). Par rapport à l’AAR précédent, le manifeste, `META-INF`,
-`libwg.so`, `libwg-quick.so` et la liste des classes sont identiques ; seules
-changent quatre classes `GoBackend` et les quatre `libwg-go.so`.
-Le 10 décembre 2026, après les corrections B3 et B4 de l’audit du 9/12,
-`build_wireguard_native.ps1` (chaîne Go réextraite de son archive vérifiée)
-puis `build_wireguard_patched_aar.ps1` l’ont reconstruit hors ligne à partir
-des mêmes entrées : les quatre `libwg-go.so`, `classes.jar` et l’AAR entier
-sont identiques à l’octet, et l’empreinte approuvée ne change pas. Seules ses
-métadonnées changent : `tunnelSourceHashes` s’y ajoute et
-`nativeBuild.builtAtUtc` date ce dernier build.
+`upstreamAarSha256`). Par rapport à l’AAR livré avec la version 1.2.1, le manifeste,
+`META-INF`, `classes.jar`, `libwg.so` et `libwg-quick.so` sont identiques.
+Seuls les quatre `libwg-go.so` changent. La reconstruction hors ligne du
+12 décembre utilise le journal WireGuard réduit et le cache XHTTP propre à
+chaque sortie. Le champ `nativeBuild.ndk` décrit la version du NDK et
+l’empreinte de ses propriétés sans inscrire le chemin local du compilateur.
 `tools/release_aab_safe.py` refuse tout build de publication (`build`,
 `apk-build`) dont l’AAR porterait une clé `provisional…` dans ses métadonnées
 (AAR qui ne viendrait pas de ce script).
 
 Avec Xray-core, `libwg-go.so` passe d’environ 5 Mo à 25,9 Mo (arm64-v8a),
-25,5 Mo (armeabi-v7a), 27,8 Mo (x86_64) et 25,9 Mo (x86), soit 12,5 à 13,8 Mo
+25,5 Mo (armeabi-v7a), 27,8 Mo (x86_64) et 25,9 Mo (x86), soit 12,6 à 13,8 Mo
 compressés dans l’AAR (53,2 Mo au total, contre 11,3 Mo). Les symboles ne
 sont pas retirés (`-s -w`) : `tools/tests/test_wireguard_native_clock.py` lit
 `runtime.nanotime1`.

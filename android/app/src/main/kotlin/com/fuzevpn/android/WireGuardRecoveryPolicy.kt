@@ -199,6 +199,13 @@ internal class WireGuardRecoveryPolicy(
         }
         if (state != State.RECOVERING) return
         val before = baseline
+        // The old outbound may have received traffic between our last read and its replacement.
+        // Even a handshake after the network returned can belong to it. Require a second read.
+        val previousOutbound = (before ?: connectedStatistics)?.outboundGeneration ?: 0L
+        if (statistics.outboundGeneration != previousOutbound) {
+            baseline = statistics
+            return
+        }
         if (before == null) {
             // A known pre-loss handshake is a veto against reinterpreting old
             // peer state after clock rollback/catch-up. With no such sample,

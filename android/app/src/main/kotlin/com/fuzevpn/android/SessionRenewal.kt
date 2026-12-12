@@ -289,12 +289,12 @@ internal object SessionRenewalContract {
     private fun lifetime(from: Instant, to: Instant): Duration =
         Duration.between(from, to).coerceIn(MAX_LIFETIME.negated(), MAX_LIFETIME)
 
-    /** Delta-seconds or an HTTP date; bounded to one day. */
-    fun retryAfterSeconds(value: String?, now: Instant): Long? {
+    /** An absolute Retry-After uses the same clock as the server's Date. Only fall
+     * back to device time when that header is absent or unreadable. */
+    fun retryAfterSeconds(value: String?, now: Instant, date: String? = null): Long? {
         val text = value?.trim()?.takeIf { it.isNotEmpty() } ?: return null
-        val seconds = text.toLongOrNull() ?: runCatching {
-            Duration.between(now, ZonedDateTime.parse(text, DateTimeFormatter.RFC_1123_DATE_TIME).toInstant()).seconds
-        }.getOrNull() ?: return null
+        val seconds = text.toLongOrNull()
+            ?: Duration.between(serverDate(date) ?: now, serverDate(text) ?: return null).seconds
         return seconds.coerceIn(0L, MAX_RETRY_AFTER_SECONDS)
     }
 
@@ -890,7 +890,7 @@ internal class SessionRenewal(
     private fun classify(route: String, response: SessionRenewalContract.Response?, firstSend: Boolean,
         receivedAt: Long): Outcome {
         if (response == null) return Outcome.Transient(null, null)
-        val retryAfter = SessionRenewalContract.retryAfterSeconds(response.retryAfter, now())
+        val retryAfter = SessionRenewalContract.retryAfterSeconds(response.retryAfter, now(), response.date)
         return when (response.status) {
             200 -> SessionRenewalContract.pair(response, now())?.let { Outcome.Renewed(it, !firstSend, receivedAt) }
                 ?: Outcome.Transient(200, retryAfter)

@@ -41,11 +41,10 @@ internal data class VpnState(
      * milliseconds), so that Flutter can say how long to wait.
      */
     val retryAtMillis: Long? = null,
-    /**
-     * While CONNECTED: the apps excluded from the VPN (split tunneling) that were saved when this tunnel
-     * started. Flutter compares them with the saved list to offer a reconnection.
-     */
+    /** While CONNECTED: the list of exclusions sent to this tunnel's engine, null if unknown. */
     val excludedApps: List<String>? = null,
+    /** Saved exclusions left out at startup because Android could not find the package. */
+    val skippedExclusions: List<String> = emptyList(),
     /**
      * With ERROR: a VPN host of this app runs, and no tunnel of this app (the host a restore that failed for
      * good keeps for Android's permanent VPN, or, on Android 10+, the one an explicit connection's engine
@@ -59,6 +58,8 @@ internal data class VpnState(
      * entry): sent as transport "stealth". VpnProtocol stays WIREGUARD.
      */
     val stealth: Boolean = false,
+    /** A copy of the TUN actually retained across an OpenVPN restart, when known. */
+    val openVpnInterfaceHeld: Boolean? = null,
 ) {
     /**
      * The recovery of the WireGuard tunnel the bridge holds (« Reconnexion… »), which its observer
@@ -109,8 +110,12 @@ internal data class VpnState(
         sessionTermination?.let { put("session_termination", it.toMap()) }
         openVpnRevocation?.let { put("openvpn_revocation", it.toMap()) }
         retryAtMillis?.takeIf { status == VpnStatus.ERROR && it > 0 }?.let { put("retry_at", it) }
-        excludedApps?.takeIf { status == VpnStatus.CONNECTED }?.let { put("excluded_apps", it) }
+        excludedApps?.takeIf { status == VpnStatus.CONNECTED }?.let {
+            put("excluded_apps", it)
+            if (skippedExclusions.isNotEmpty()) put("skipped_exclusions", skippedExclusions)
+        }
         if (status == VpnStatus.ERROR && hostWithoutTunnel) put("host_without_tunnel", true)
+        if (isOpenVpnRecovery) openVpnInterfaceHeld?.let { put("openvpn_interface_held", it) }
         if (stealth && protocol == VpnProtocol.WIREGUARD) put("transport", "stealth")
     }
 }
@@ -119,4 +124,6 @@ internal data class TunnelStatistics(
     val receivedBytes: Long = 0L,
     val sentBytes: Long = 0L,
     val latestHandshakeMillis: Long? = null,
+    // Internal to WireGuard recovery. The peer keeps its counters across outbound changes.
+    val outboundGeneration: Long = 0L,
 )

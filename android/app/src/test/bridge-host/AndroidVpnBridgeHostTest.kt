@@ -232,9 +232,32 @@ class AndroidVpnBridgeHostTest {
         VpnService.consentIntent = Intent("android.net.vpn.CONSENT")
         val done = clickTile()
         await(done, "tile callback")
-        assertTrue(VpnService.prepareCalls.get() >= 1)
+        assertEquals(1, VpnService.prepareCalls.get())
         assertEquals(0, HarnessControl.wireGuardConnects)
         assertEquals(listOf<String?>("vpn_permission_required"), tileCallbacks.toList())
+        assertEquals(VpnStatus.IDLE, bridge.quickTileState().status)
+        assertFalse(settledEvents().any { it.startsWith("error/") })
+    }
+
+    @Test fun anOpenVpnTileChecksPermissionSilentlyBeforeItsLocalReconnect() {
+        connectOpenVpn()
+        assertNull(call("disconnect").await().error)
+        val before = settledEvents()
+        val notifications = HarnessControl.notifications.toList()
+        VpnService.reset()
+        VpnService.consentIntent = Intent("android.net.vpn.CONSENT")
+        await(clickTile(), "refused tile callback")
+        assertEquals(listOf<String?>("vpn_permission_required"), tileCallbacks.toList())
+        assertEquals(1, VpnService.prepareCalls.get())
+        assertEquals(0, HarnessControl.openVpnReconnects)
+        assertEquals(before, settledEvents())
+        assertEquals(notifications, HarnessControl.notifications.toList())
+        VpnService.consentIntent = null
+        await(clickTile(), "accepted tile callback")
+        assertEquals(listOf("vpn_permission_required", null), tileCallbacks.toList())
+        assertEquals(2, VpnService.prepareCalls.get())
+        assertEquals(1, HarnessControl.openVpnReconnects)
+        assertEquals(OPENVPN_CONNECTED, published())
     }
 
     @Test fun tileShowsSetupWhenAnExplicitCheckFoundNoAndroidConsent() {
@@ -2364,6 +2387,24 @@ class AndroidVpnBridgeHostTest {
         assertEquals(false, call("anotherVpnActive").await().value)
     }
 
+    @Test fun onlyTheActiveAccountCanOptIntoAutomaticDiagnosticsAndAnyoneCanRefuse() {
+        signIn()
+        val owner = mapOf("account_id" to ACCOUNT)
+        val other = mapOf("account_id" to "other")
+        assertEquals(false, call("storageReadAutomaticDiagnostics", owner).await().value)
+        assertEquals("invalid_arguments", call("storageWriteAutomaticDiagnostics", mapOf("value" to true)).await().error)
+        assertNull(call("storageWriteAutomaticDiagnostics", owner + ("value" to true)).await().error)
+        assertEquals(true, call("storageReadAutomaticDiagnostics", owner).await().value)
+        assertEquals(false, call("storageReadAutomaticDiagnostics", other).await().value)
+        assertEquals("session_operation_cancelled",
+            call("storageWriteAutomaticDiagnostics", other + ("value" to true)).await().error)
+        SecureKeystoreStore.remove(SecureStorageKeyPolicy.activeUser())
+        assertEquals(false, call("storageReadAutomaticDiagnostics", owner).await().value)
+        assertNull(call("storageWriteAutomaticDiagnostics", mapOf("value" to false)).await().error)
+        signIn()
+        assertEquals(false, call("storageReadAutomaticDiagnostics", owner).await().value)
+    }
+
     // Split tunneling: the apps kept out of the VPN, saved as package names in their own preference,
     // sorted and without duplicates. FuzeVPN itself, or anything else than a package name, is refused.
     @Test fun excludedAppsRoundTripInTheirOwnPreferenceAndNeverExcludeThisApp() {
@@ -2394,22 +2435,26 @@ class AndroidVpnBridgeHostTest {
     }
 
     // Each WireGuard start excludes the saved apps still installed (Android refuses an unknown package),
-    // and the state names the list saved when it started. A list saved since applies from the next one.
+    // and the state distinguishes what reached the engine from what was skipped at startup.
     @Test fun wireGuardExcludesTheSavedAppsStillInstalledFromTheNextConnection() {
         signIn()
         HarnessControl.installedApps += listOf(BANK, GAME)
         assertNull(call("storageWriteExcludedApps", mapOf("value" to listOf(BANK, GAME, REMOVED))).await().error)
         assertNull(call("connectWireGuard", wireGuardArguments()).await().error)
         assertEquals(listOf(listOf(GAME, BANK)), HarnessControl.wireGuardExclusions.toList())
-        assertEquals(listOf(GAME, BANK, REMOVED), publishedExclusions())
+        assertEquals(listOf(GAME, BANK), publishedExclusions())
+        assertEquals(listOf(REMOVED), publishedSkippedExclusions())
         assertNull(call("storageWriteExcludedApps", mapOf("value" to listOf(BANK))).await().error)
         assertEquals("a saved list never restarts the tunnel", 1, HarnessControl.wireGuardConnects)
-        assertEquals(listOf(GAME, BANK, REMOVED), publishedExclusions())
+        assertEquals(listOf(GAME, BANK), publishedExclusions())
+        assertEquals(listOf(REMOVED), publishedSkippedExclusions())
         assertNull(call("disconnect").await().error)
         assertNull("only a connected tunnel names its list", publishedExclusions())
+        assertNull(publishedSkippedExclusions())
         assertNull(call("connectWireGuard", wireGuardArguments()).await().error)
         assertEquals(listOf(BANK), HarnessControl.wireGuardExclusions.last())
         assertEquals(listOf(BANK), publishedExclusions())
+        assertNull(publishedSkippedExclusions())
     }
 
     // The permanent VPN and the tile start tunnels without Flutter: they apply the list saved then.
@@ -2443,7 +2488,8 @@ class AndroidVpnBridgeHostTest {
         eventually("reconnected") { sink.events.count { it == OPENVPN_CONNECTED } == 2 }
         assertEquals(listOf("start(reconnecting=false)", "start(reconnecting=true)"), HarnessControl.openVpnService.toList())
         assertEquals(listOf(listOf(BANK)), HarnessControl.openVpnExclusions.toList())
-        assertEquals(listOf(BANK, REMOVED), publishedExclusions())
+        assertEquals(listOf(BANK), publishedExclusions())
+        assertEquals(listOf(REMOVED), publishedSkippedExclusions())
         assertNull(call("disconnect").await().error)
         assertNull(call("connectOpenVpn", openVpnArguments()).await().error)
         assertEquals(listOf(listOf(BANK), listOf(GAME)), HarnessControl.openVpnExclusions.toList())
@@ -5590,6 +5636,8 @@ class AndroidVpnBridgeHostTest {
         assertEquals(RECONNECTING, published())
         assertEquals(1, HarnessControl.openVpnStops)
         assertFalse("the TUN hold was released", "stop" in HarnessControl.openVpnService)
+        assertEquals(HarnessControl.openVpnHoldsInterface,
+            (call("getState").await().value as Map<*, *>)["openvpn_interface_held"])
     }
 
     /** « Annuler » of that recovery, as Flutter sends it: stopped in the app, the TUN released, no settings. */
@@ -6955,6 +7003,22 @@ class AndroidVpnBridgeHostTest {
         assertNull(SecureKeystoreStore.raw(renewalPendingSlot()))
     }
 
+    @Test fun aGuestAccessVerifiedOnlineSurvivesAFastClockWithoutAuthorizingOfflineResume() {
+        signIn()
+        assertNull(call("connectWireGuard", wireGuardArguments()).await().error)
+        assertEquals(SystemVpnResumeStatus.READY, registry().snapshot()!!.status)
+        val replacement = access(Duration.ofSeconds(-1))
+        assertNull(call("storageReplaceGuestSession", mapOf("account_id" to ACCOUNT, "payload" to replacement)).await().error)
+        assertEquals(replacement, SecureKeystoreStore.raw(SecureStorageKeyPolicy.accountSession(ACCOUNT)))
+        assertNull(registry().snapshot())
+        assertEquals(VpnStatus.CONNECTED, bridge.quickTileState().status)
+        assertNull(call("disconnect").await().error)
+        storeTileProfile()
+        await(clickTile(), "guest tile callback")
+        assertEquals(listOf("system_vpn_resume_session_invalid"), tileCallbacks.toList())
+        assertEquals(1, HarnessControl.wireGuardConnects)
+    }
+
     // A converted session's access lasts one hour. The tile, a system restore and an OpenVPN
     // recovery run hours later without Flutter: the session stays usable while it can be renewed.
     @Test fun aTileClickHoursAfterTheAccessExpiredConnectsWhileTheSessionCanBeRenewed() {
@@ -7511,6 +7575,112 @@ class AndroidVpnBridgeHostTest {
         assertEquals(0, HarnessControl.wireGuardConnects)
         assertNull(bridgeField("systemStartReadyWait"))
         assertEquals(false, HarnessControl.sentinel.lastOrNull())
+    }
+
+    // Android started the host, but no wait was published and nothing was prepared before unlock.
+    @Test fun androidsFirstPrepareYieldsToAnotherVpnChosenBeforeUnlock() {
+        android.os.Build.VERSION.SDK_INT = 30
+        android.provider.Settings.Secure.readable = true
+        android.provider.Settings.Secure.alwaysOnVpnApp = context.packageName
+        signIn()
+        storeTileProfile()
+        armResume()
+        HarnessControl.hostRunning = true
+        val unlock = holdNextSystemStart()
+        systemStart()
+        val start = try {
+            unlock.awaitReached()
+            android.provider.Settings.Secure.alwaysOnVpnApp = "com.example.othervpn"
+            ConnectivityManager.vpn = Network()
+            systemJob()!!
+        } finally {
+            unlock.open()
+        }
+        joinJob(start)
+        settleSystemJob()
+        assertEquals(0, VpnService.prepareCalls.get())
+        assertEquals(0, HarnessControl.wireGuardConnects)
+        assertEquals(SystemVpnResumeStatus.READY, registry().snapshot()?.status)
+        assertFalse(HarnessControl.hostRunning)
+        assertEquals("idle/null/null", published())
+    }
+
+    // An unbound waiting service need not receive a revocation when the user changes VPNs.
+    @Test fun androidsWaitingStartRespectsAnotherVpnOnAndroid11() =
+        abandonAndroidsWait(sdk = 30, otherVpn = true)
+
+    @Test fun androidsWaitingStartRespectsAlwaysOnSwitchedOffOnAndroid10() =
+        abandonAndroidsWait(sdk = 29, otherVpn = false)
+
+    @Test fun androidsWaitingStartRespectsAnotherVpnWithUnreadableSettingsOnAndroid14() =
+        abandonAndroidsWait(sdk = 34, otherVpn = true)
+
+    private fun abandonAndroidsWait(sdk: Int, otherVpn: Boolean) {
+        android.os.Build.VERSION.SDK_INT = sdk
+        android.provider.Settings.Secure.readable = true
+        android.provider.Settings.Secure.alwaysOnVpnApp = context.packageName
+        android.provider.Settings.Secure.alwaysOnVpnLockdown = "0"
+        val start = androidsStartWaitingBeforeItsReservation()
+        eventually("armed before the change of settings") { HarnessControl.sentinel.lastOrNull() == true }
+        val before = VpnService.prepareCalls.get()
+        android.provider.Settings.Secure.alwaysOnVpnApp = null
+        if (otherVpn) ConnectivityManager.vpn = Network()
+        com.fuzevpn.android.openvpn.OpenVpnController.network = true
+        joinJob(start)
+        settleSystemJob()
+        assertEquals("no further preparation", before, VpnService.prepareCalls.get())
+        assertEquals(0, HarnessControl.wireGuardConnects)
+        assertEquals(SystemVpnResumeStatus.READY, registry().snapshot()?.status)
+        assertEquals("ready" to null, shownResume())
+        assertEquals(false, HarnessControl.sentinel.lastOrNull())
+        assertFalse(HarnessControl.hostRunning)
+        assertEquals("idle/null/null", published())
+    }
+
+    @Test fun androidsStartAlsoYieldsToAnotherVpnAfterReserving() {
+        signIn()
+        storeTileProfile()
+        armResume()
+        HarnessControl.hostRunning = true
+        systemStartWaitingOnceReserved()
+        val start = systemJob()!!
+        val before = VpnService.prepareCalls.get()
+        ConnectivityManager.vpn = Network()
+        com.fuzevpn.android.openvpn.OpenVpnController.network = true
+        joinJob(start)
+        settleSystemJob()
+        assertEquals(before, VpnService.prepareCalls.get())
+        assertEquals(0, HarnessControl.wireGuardConnects)
+        assertFalse(HarnessControl.hostRunning)
+        assertEquals("idle/null/null", published())
+        // An interrupted reservation stays non-resumable, as after process death.
+        assertEquals(SystemVpnResumeStatus.RESERVED, registry().snapshot()?.status)
+        assertEquals("blocked" to "system_vpn_resume_blocked", shownResume())
+    }
+
+    @Test fun anOpenVpnRestoreYieldsToAnotherVpnDuringItsRetryPause() {
+        armed { connectOpenVpn(); OPENVPN_CONNECTED }
+        processDeath()
+        HarnessControl.hostRunning = true
+        HarnessControl.openVpnFailedStartEvent = "openvpn_connection_timeout"
+        HarnessControl.openVpnReconnect = { false }
+        systemStart()
+        eventually("the first attempt failed") { HarnessControl.openVpnReconnects == 1 &&
+            published() == "connecting/openvpn/system_vpn_restoring" }
+        awaitRecoveryPause()
+        val start = systemJob()!!
+        val before = VpnService.prepareCalls.get()
+        ConnectivityManager.vpn = Network()
+        HarnessControl.openVpnReconnect = { true }
+        com.fuzevpn.android.openvpn.OpenVpnController.network = false
+        com.fuzevpn.android.openvpn.OpenVpnController.network = true
+        joinJob(start)
+        settleSystemJob()
+        assertEquals(before, VpnService.prepareCalls.get())
+        assertEquals(1, HarnessControl.openVpnReconnects)
+        assertFalse(HarnessControl.hostRunning)
+        assertEquals("idle/null/null", published())
+        assertEquals("blocked" to "system_vpn_resume_blocked", shownResume())
     }
 
     @Test fun anIdentityChangedDuringAndroidsWaitIsRefusedAtTheNetworksReturn() {
@@ -8707,11 +8877,13 @@ class AndroidVpnBridgeHostTest {
         await(clickTile(), "tile callback")
         assertEquals(listOf<String?>("stealth_entries_unavailable"), tileCallbacks.toList())
         assertTrue(quickTileFailureOpensApplication("stealth_entries_unavailable"))
+        assertEquals("an unusable Stealth profile must not prepare the VPN", 0, VpnService.prepareCalls.get())
         assertEquals(0, HarnessControl.wireGuardConnects)
         assertFalse(settledEvents().toString(), settledEvents().any { it.startsWith("error/") })
         assertNull(stealthImport().await().error)
         await(clickTile(), "second tile callback")
         assertEquals(listOf("stealth_entries_unavailable", null), tileCallbacks.toList())
+        assertEquals(1, VpnService.prepareCalls.get())
         assertNotNull(HarnessControl.wireGuardStealthPlans.single())
         assertEquals("connected:stealth", sink.transports.last())
         assertNull(call("disconnect").await().error)
@@ -8726,7 +8898,13 @@ class AndroidVpnBridgeHostTest {
 
     // A restore of a stealth profile whose entries are gone cannot import them: it fails for good and its
     // notification asks for an action, also where the lockdown holds the traffic back.
-    @Test fun aStealthRestoreWithoutEntriesAsksForAnActionEvenUnderLockdown() {
+    @Test fun aStealthRestoreWithoutEntriesAsksForAnActionEvenUnderLockdown() =
+        stealthRestoreWithoutEntries(lockdown = true)
+
+    @Test fun aStealthRestoreWithoutEntriesAlsoWarnsAboutTrafficWithoutLockdown() =
+        stealthRestoreWithoutEntries(lockdown = false)
+
+    private fun stealthRestoreWithoutEntries(lockdown: Boolean) {
         armed {
             assertNull(stealthImport().await().error)
             assertNull(call("connectWireGuard", wireGuardArguments() + ("transport" to "stealth")).await().error)
@@ -8734,12 +8912,15 @@ class AndroidVpnBridgeHostTest {
         }
         assertNull(call("storageClearStealthEntries", mapOf("account_id" to ACCOUNT)).await().error)
         processDeath()
-        SharedVpnHost.flags = true to true
+        android.provider.Settings.Secure.alwaysOnVpnLockdown = if (lockdown) "1" else "0"
+        SharedVpnHost.flags = false to false // no established VPN to ask yet
         systemStart()
         eventually("the restore failed") { published() == "error/wireguard/stealth_entries_unavailable" }
         settleSystemJob()
         assertEquals(1, HarnessControl.wireGuardConnects)
-        assertEquals("startProtocol(WIREGUARD,ERROR,reconnecting=false,action=true)", HarnessControl.notifications.last())
+        assertEquals("startProtocol(WIREGUARD,ERROR,reconnecting=false,action=${!lockdown})", HarnessControl.notifications.last())
+        val text = if (lockdown) "string#15[WireGuard]" else "string#18[WireGuard]"
+        assertEquals("string#9 / $text", HarnessControl.shownNotifications.last())
     }
 
     // A restore that may go through the stealth engine waits for a network present, not a validated one
@@ -8809,6 +8990,93 @@ class AndroidVpnBridgeHostTest {
         android.os.SystemClock.advancedMillis += 60_000L
         Thread.sleep(1_200)
         assertEquals("nothing after the stop", restarts, HarnessControl.stealthRestarts.size)
+    }
+
+    // A second outage ends before the 5 s debounce expires. XHTTP is proven again, so the pending
+    // RESTART must not put RAW back under a CONNECTED state supported only by XHTTP's RX.
+    @Test fun aStealthProofDuringTheDebounceKeepsTheWorkingCandidate() {
+        signIn()
+        assertNull(stealthImport(nodeAndRelayPayload()).await().error)
+        HarnessControl.wireGuardStealthWinner = 1
+        assertNull(call("connectWireGuard", wireGuardArguments() + ("transport" to "stealth")).await().error)
+        eventually("connected") { published() == WIREGUARD_CONNECTED }
+        val plan = HarnessControl.wireGuardStealthPlans.single()!!
+        assertEquals(listOf("node/raw/ipv4", "node/xhttp/ipv4"), candidateNames(plan).take(2))
+        fun current() = WireGuardController.current!!.stealthCandidate()
+        fun sample() { assertNull(call("getState").await().error) }
+        val rx = java.util.concurrent.atomic.AtomicLong(100L)
+        HarnessControl.wireGuardStatistics = { TunnelStatistics(receivedBytes = rx.get()) }
+        loseAndRecoverThePhysicalNetwork()
+        assertEquals(plan.candidates[0], current())
+        android.os.SystemClock.advancedMillis += 21_000L
+        sample()
+        assertEquals(plan.candidates[1], current())
+        loseAndRecoverThePhysicalNetwork()
+        sample()
+        assertEquals(plan.candidates[1], current())
+        rx.addAndGet(100L)
+        sample()
+        assertEquals(WIREGUARD_CONNECTED, published())
+        for (elapsed in listOf(6_000L, 30_000L, 120_000L)) {
+            android.os.SystemClock.advancedMillis += elapsed
+            sample()
+            assertEquals(WIREGUARD_CONNECTED, published())
+            assertEquals(listOf("restart", "next"), HarnessControl.stealthRestarts.toList())
+            assertEquals(plan.candidates[1], current())
+        }
+        assertTrue(HarnessControl.stealthReturnsToNode.isEmpty())
+        assertEquals(0, HarnessControl.wireGuardStops)
+        assertNull(call("disconnect").await().error)
+    }
+
+    @Test fun lateRxBeforeAStealthSwitchCannotProveTheNextCandidate() {
+        signIn()
+        assertNull(stealthImport(nodeAndRelayPayload()).await().error)
+        assertNull(call("connectWireGuard", wireGuardArguments() + ("transport" to "stealth")).await().error)
+        eventually("connected") { published() == WIREGUARD_CONNECTED }
+        val controller = WireGuardController.current!!
+        val plan = HarnessControl.wireGuardStealthPlans.single()!!
+        val rx = java.util.concurrent.atomic.AtomicLong(100L)
+        HarnessControl.wireGuardStatistics = { TunnelStatistics(receivedBytes = rx.get()) }
+        fun sample() { assertNull(call("getState").await().error) }
+        loseAndRecoverThePhysicalNetwork()
+        sample()
+        assertEquals(plan.candidates[0], controller.stealthCandidate())
+
+        // The last RAW packet reaches WireGuard after the bridge read 100 but before XHTTP takes over.
+        controller.beforeStealthSwitch = { rx.set(200L) }
+        android.os.SystemClock.advancedMillis += 21_000L
+        sample()
+        assertEquals(plan.candidates[1], controller.stealthCandidate())
+        assertEquals(200L, rx.get())
+        repeat(2) {
+            sample()
+            assertEquals("connecting/wireguard/wireguard_recovering", published())
+        }
+        rx.incrementAndGet()
+        sample()
+        assertEquals(WIREGUARD_CONNECTED, published())
+        assertNull(call("disconnect").await().error)
+    }
+
+    @Test fun anEntryExpiringOnTheWorkerKeepsTheSameStalledRecoveryPolicy() {
+        signIn()
+        assertNull(stealthImport().await().error)
+        assertNull(call("connectWireGuard", wireGuardArguments() + ("transport" to "stealth")).await().error)
+        val end = HarnessControl.wireGuardStealthPlans.single()!!.entries.validUntil
+        // The bridge reads usable entries. Only the worker sees their deadline pass.
+        WireGuardController.current!!.workerNow = { end }
+        loseAndRecoverThePhysicalNetwork()
+        android.os.SystemClock.advancedMillis += 21_000L
+        assertNull(call("getState").await().error)
+        assertEquals(STEALTH_STALLED, published())
+        android.os.SystemClock.advancedMillis += 6_000L
+        loseAndRecoverThePhysicalNetwork(awaitRecovering = false)
+        eventually("the expiry still applies on the worker") { published() == STEALTH_STALLED }
+        assertTrue(HarnessControl.stealthRestarts.isEmpty())
+        assertEquals(0, HarnessControl.wireGuardStops)
+        assertTrue(HarnessControl.wireGuardUp)
+        assertNull(call("disconnect").await().error)
     }
 
     // Each restart of a connected stealth tunnel reads the stored entries again: a renewal imported through
@@ -9201,6 +9469,7 @@ class AndroidVpnBridgeHostTest {
     // Split tunneling: the preference by its stored name, and the list the state names.
     private fun excludedAppsSlot() = SecureStorageSlot(SecureKeystoreStore.GLOBAL_SCOPE, "fuzevpn.preference.vpn.excluded_apps")
     private fun publishedExclusions(): Any? = (call("getState").await().value as Map<*, *>)["excluded_apps"]
+    private fun publishedSkippedExclusions(): Any? = (call("getState").await().value as Map<*, *>)["skipped_exclusions"]
 
     private fun registry() = SystemVpnResumeRegistry(
         readRaw = { SecureKeystoreStore.raw(SecureStorageKeyPolicy.systemVpnResume()) },

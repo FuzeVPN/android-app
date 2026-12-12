@@ -41,6 +41,24 @@ class WireGuardClockRecoveryTest {
         f.assertConnected()
     }
 
+    @Test fun aFreshHandshakeAfterNetworkReturnMayStillBelongToThePreviousOutbound() {
+        for (readBeforeSwitch in listOf(false, true)) {
+            val f = Fixture()
+            f.change(false, 6_000, 6_000)
+            f.change(true, 7_000, 7_000)
+            f.at(7_002, 7_002)
+            if (readBeforeSwitch) f.sample(5_000)
+            val generation = f.tracker.snapshot().generation
+            val first = TunnelStatistics(200, 200, 7_001, outboundGeneration = 1L)
+            repeat(2) {
+                f.policy.observe(1, generation, first)
+                f.assertRecovering()
+            }
+            f.policy.observe(1, generation, first.copy(latestHandshakeMillis = 7_002))
+            f.assertConnected()
+        }
+    }
+
     @Test fun delayedSchedulerKeepsTheCallbackTimeForTheFirstFreshHandshake() {
         val f = Fixture()
         f.change(false, 6_000, 6_000)

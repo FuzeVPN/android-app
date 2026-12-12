@@ -537,6 +537,16 @@ flutter:
         self.assertEqual("required-project-native-inputs-present", result["coverage_status"])
         self.assertEqual([], result["missing_sources"])
 
+    def test_local_ndk_paths_never_ship_even_in_partial_source_exports(self):
+        aar = f"{package.WIREGUARD_ROOT}/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json"
+        metadata = json.loads((self.root / aar).read_text(encoding="utf-8"))
+        metadata["nativeBuild"]["ndk"] = {"version": "28.2.13676358", "path": "C:/Users/example/sdk/ndk/28.2.13676358"}
+        self.write_json(aar, metadata)
+        output = self.root.parent / "partial.tar.gz"
+        with self.assertRaisesRegex(package.PackageError, "local NDK path"):
+            package.package_sources(self.root, output, allow_incomplete=True)
+        self.assertFalse(output.exists())
+
     def test_go_source_archive_is_the_official_one_of_the_aar_toolchain(self):
         # The AAR provenance names the Go release whose official sources must be shipped.
         aar = f"{package.WIREGUARD_ROOT}/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json"
@@ -1214,6 +1224,24 @@ flutter:
         metadata["xrayCore"]["patch"]["patchSha256"] = "0" * 64
         self.write_json(aar, metadata)
         with self.assertRaisesRegex(package.PackageError, "is not the patch compiled into the AAR"):
+            package.package_sources(self.root, check_only=True)
+
+    def test_every_compiled_overlay_is_listed_and_a_missing_file_is_reported(self):
+        self.add_stealth_engine()
+        aar = f"{package.WIREGUARD_ROOT}/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json"
+        metadata = json.loads((self.root / aar).read_text(encoding="utf-8"))
+        patch = metadata["xrayCore"]["patch"]
+        first = {k: patch.pop(k) for k in ("file", "originalSha256", "patchedSha256", "substitutions")}
+        patch["files"] = [first, dict(first, file="transport/dialer.go", patchedSha256="b" * 64)]
+        self.write_json(aar, metadata)
+        readme = package.source_readme(package.collect_versions(self.root), [], []).decode("utf-8")
+        for entry in patch["files"]:
+            self.assertIn(f"`{entry['file']}`", readme)
+            self.assertIn(entry["patchedSha256"], readme)
+        self.assert_missing(f"Missing modified source: {self.XRAY}@{self.XRAY_VERSION}/transport/dialer.go")
+        patch["files"] = [dict(first, patchedSha256="0" * 64)]
+        self.write_json(aar, metadata)
+        with self.assertRaisesRegex(package.PackageError, "Modified source differs from AAR provenance"):
             package.package_sources(self.root, check_only=True)
 
     def test_offline_proxy_serves_go_mod_only_files_with_escaped_upper_case(self):

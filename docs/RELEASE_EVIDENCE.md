@@ -128,9 +128,14 @@ Pour une future livraison locale décidée séparément, l’outil exige :
   historique codé en dur. Les timestamps, fichiers JUnit frais et empreintes
   des preuves sont recontrôlés avant la synthèse finale.
 - Les étapes `build`, `validate`, `qualify`, `compare`, `export`,
-  puis `finalize`. `compare` exige l’APK effectivement retesté correspondant à
-  cette campagne ; la comparaison couvre DEX, assets Flutter et bibliothèques
-  natives, sans prétendre à l’identité des archives complètes.
+  puis `finalize`. Fournir à `compare` et à `finalize` l’APK universel retesté
+  de cette campagne. Les deux étapes comparent dans les deux sens les noms
+  et les octets des DEX, assets Flutter et bibliothèques natives de chaque
+  ABI. Les préfixes propres au bundle sont retirés et un doublon, une entrée
+  manquante ou supplémentaire dans ce périmètre entraîne un refus. Seul le
+  module `base` peut fournir ces fichiers. Les métadonnées du bundle et de
+  sa signature restent hors du périmètre de comparaison. La preuve
+  d’exécution sur appareil reste distincte de cette comparaison de fichiers.
 - Les reçus de tests complets et leur intégrité avant toute synthèse `PASS`.
   Le kit externe de qualification/signature demeure un prérequis explicite ;
   la nouvelle version ne le remplace pas et ne lit pas ses valeurs secrètes.
@@ -157,6 +162,18 @@ Pour une future livraison locale décidée séparément, l’outil exige :
   `git push origin refs/tags/v<version>`).
   Ce contrôle n’est pas dans `validate_project.ps1` ni la CI, où les commits
   de développement n’ont pas de tag.
+
+`validate` enregistre dans `project-validation.coverage.json` les empreintes des
+reçus d’entrée et de sortie de la compilation et les résultats des commandes
+de construction vérifiés avant et après les tests. Avant le premier appel au
+signataire, `qualify` et `apk-sign` contrôlent cette association, le commit,
+l’arbre, la version et le mode de construction. Ils recalculent les résultats
+et empreintes des preuves locales puis vérifient les fichiers non signés et
+les mappings R8 de toute la campagne, y compris les trois ABI en mode APK.
+Le signataire reçoit l’empreinte attendue inscrite à la compilation. Les
+anciennes preuves sans association de compilation restent lisibles lors de la
+vérification finale. Une nouvelle signature exige une validation avec cette
+association.
 
 La finalisation relie les entrées de construction au commit, à l’arbre et à
 la version courants, puis rapproche les empreintes des sorties, de la
@@ -282,11 +299,14 @@ Un signataire simulé qui laisse un `.idsig` dans la livraison arrête
 fichier étranger arrête `apk-export` avant tout reçu.
 
 Le contrôleur historique [check_validation.py](../tools/check_validation.py)
-reste un vérificateur de structure, liens et empreintes publiques. Il exige
-qu’une preuve lie par SHA-256 chaque artefact qu’elle cite et, sauf
-inspection statique, fournisse des comptes de tests non vides ; les preuves
-et artefacts 74016 antérieurs à cette règle y sont exemptés nommément, chaque
-preuve par son empreinte. Son `PASS`
+vérifie la structure, les liens et les empreintes publiques. Il exige qu’une
+preuve lie par SHA-256 chaque artefact qu’elle cite. Une preuve dynamique
+doit compter au moins un test exécuté. Si `test_counts.skipped` est positif,
+l’objet `skipped_tests` associe le nom de chaque test ignoré à son motif.
+Un verdict validé exige pour chaque artefact une preuve avec au moins un
+succès ou une inspection statique. Les preuves et artefacts 74016 antérieurs
+à cette règle restent exemptés nommément, chaque preuve par son empreinte.
+Son `PASS`
 ne certifie pas la vérité d’un texte ou l’état d’un service distant. Une
 qualification binaire locale n’atteste ni les tests de code omis par une
 option de runner, ni ARM natif, ARM32 dynamique, pages 16 Kio dynamiques,

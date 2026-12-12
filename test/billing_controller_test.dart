@@ -1359,6 +1359,208 @@ void main() {
     );
   }
 
+  for (final status in ['pending', 'processing']) {
+    for (final eventFirst in [true, false]) {
+      testWidgets(
+        'an empty receipt read preserves a $status callback, eventFirst=$eventFirst',
+        (tester) async {
+          final f = _Fixture(processingRetryDelays: _shortRetryDelays);
+          addTearDown(f.dispose);
+          await f.controller.loadPlans();
+          final read = Completer<void>();
+          f.gateway.onQueryOwned = () => read.future;
+          final restoring = f.controller.restorePurchases();
+          await tester.pump();
+          expect(f.gateway.ownedQueries, 1);
+          if (!eventFirst) {
+            read.complete();
+            await restoring;
+          }
+          f.api.verification = BillingVerification(
+            purchaseStatus: status,
+            subscription: _inactive,
+          );
+          f.gateway.emitPurchase(
+            _purchase(state: status == 'pending' ? 'pending' : 'purchased'),
+          );
+          await tester.pump();
+          expect(f.api.verifications, hasLength(1));
+          expect(f.controller.hasUnsettledPurchase, isTrue);
+          if (eventFirst) {
+            read.complete();
+            await restoring;
+          }
+          expect(f.controller.hasUnsettledPurchase, isTrue);
+          expect(f.controller.purchaseAllowed, isFalse);
+          f.api.verification = BillingVerification(
+            purchaseStatus: 'verified',
+            subscription: _active(),
+          );
+          await tester.pump(const Duration(seconds: 1));
+          expect(
+            f.api.verifications,
+            hasLength(status == 'processing' ? 2 : 1),
+          );
+          expect(f.controller.hasUnsettledPurchase, status == 'pending');
+          f.dispose();
+        },
+      );
+    }
+  }
+
+  testWidgets('a duplicate during a restore keeps the processing timer', (
+    tester,
+  ) async {
+    final f = _Fixture();
+    addTearDown(f.dispose);
+    f.api.verification = _processing;
+    f.gateway.owned = [_purchase()];
+    await f.controller.restorePurchases();
+    await tester.pump(const Duration(seconds: 1));
+    final read = Completer<void>();
+    f.gateway.owned = [];
+    f.gateway.onQueryOwned = () => read.future;
+    final restoring = f.controller.restorePurchases();
+    await tester.pump();
+    f.gateway.emitPurchase(_purchase(acknowledged: true));
+    await tester.pump();
+    read.complete();
+    await restoring;
+    expect(f.controller.hasUnsettledPurchase, isTrue);
+    expect(f.api.verifications, hasLength(1));
+    await tester.pump(const Duration(seconds: 1));
+    expect(f.api.verifications, hasLength(2));
+    f.dispose();
+  });
+
+  testWidgets('a purchased read advances a pending Play callback', (
+    tester,
+  ) async {
+    final f = _Fixture();
+    addTearDown(f.dispose);
+    final read = Completer<void>();
+    f.gateway.onQueryOwned = () => read.future;
+    f.gateway.owned = [_purchase()];
+    f.api.verification = const BillingVerification(
+      purchaseStatus: 'pending',
+      subscription: _inactive,
+    );
+    final restoring = f.controller.restorePurchases();
+    await tester.pump();
+    f.gateway.emitPurchase(_purchase(state: 'pending'));
+    await tester.pump();
+    expect(f.controller.hasUnsettledPurchase, isTrue);
+    f.api.verification = BillingVerification(
+      purchaseStatus: 'verified',
+      subscription: _active(),
+    );
+    read.complete();
+    await restoring;
+    expect(f.api.verifications, hasLength(2));
+    expect(f.controller.hasUnsettledPurchase, isFalse);
+    expect(f.controller.subscription?.hasAccess, isTrue);
+    f.dispose();
+  });
+
+  testWidgets(
+    'a late read merges other receipts without retrying a processing token early',
+    (tester) async {
+      final f = _Fixture();
+      addTearDown(f.dispose);
+      final read = Completer<void>();
+      f.gateway.onQueryOwned = () => read.future;
+      f.gateway.owned = [_purchase(), _purchase(token: 'other')];
+      f.api.onVerify = (_, token) async => token == 'other'
+          ? const BillingVerification(
+              purchaseStatus: 'verified',
+              subscription: _inactive,
+            )
+          : _processing;
+      final restoring = f.controller.restorePurchases();
+      await tester.pump();
+      f.gateway.emitPurchase(_purchase());
+      await tester.pump();
+      read.complete();
+      await restoring;
+      expect(f.api.verifications.map((r) => r.purchaseToken), [
+        'purchase-token-test',
+        'other',
+      ]);
+      expect(f.controller.hasUnsettledPurchase, isTrue);
+      expect(f.controller.purchaseAllowed, isFalse);
+      await tester.pump(const Duration(seconds: 2));
+      expect(f.api.verifications, hasLength(3));
+      expect(f.api.verifications.last.purchaseToken, 'purchase-token-test');
+      f.dispose();
+    },
+  );
+
+  testWidgets(
+    'an older restore and its callbacks cannot change a new session',
+    (tester) async {
+      final f = _Fixture();
+      addTearDown(f.dispose);
+      final read = Completer<void>();
+      f.gateway.onQueryOwned = () => read.future;
+      f.api.verification = _processing;
+      final restoring = f.controller.restorePurchases();
+      await tester.pump();
+      f.gateway.emitPurchase(_purchase());
+      await tester.pump();
+      expect(f.controller.hasUnsettledPurchase, isTrue);
+      f.switchToB();
+      await f.controller.loadPlans();
+      read.complete();
+      await restoring;
+      await tester.pump(const Duration(minutes: 2));
+      expect(f.controller.hasUnsettledPurchase, isFalse);
+      expect(f.controller.purchaseAllowed, isTrue);
+      expect(f.api.verifications, hasLength(1));
+      f.dispose();
+    },
+  );
+
+  for (final contextFailure in [true, false]) {
+    testWidgets(
+      'failed restore preserves processing delay and budget, contextFailure=$contextFailure',
+      (tester) async {
+        final f = _Fixture(processingRetryDelays: _shortRetryDelays);
+        addTearDown(f.dispose);
+        f.api.verification = const BillingVerification(
+          purchaseStatus: 'processing',
+          subscription: _inactive,
+          retryAfter: Duration(seconds: 5),
+        );
+        f.gateway.owned = [_purchase()];
+        await f.controller.restorePurchases();
+        await tester.pump(const Duration(seconds: 5));
+        expect(f.api.verifications, hasLength(2));
+        await tester.pump(const Duration(seconds: 2));
+        if (contextFailure) {
+          f.api.onContext = (_) async => throw const ApiException(
+            statusCode: 503,
+            errorCode: 'google_play_unavailable',
+          );
+        } else {
+          f.gateway.onQueryOwned = () async =>
+              throw const PlayBillingException('network');
+        }
+        await f.controller.restorePurchases();
+        expect(f.controller.hasUnsettledPurchase, isTrue);
+        await tester.pump(const Duration(milliseconds: 2999));
+        expect(f.api.verifications, hasLength(2));
+        await tester.pump(const Duration(milliseconds: 1));
+        expect(f.api.verifications, hasLength(3));
+        for (var i = 0; i < 5; i++) {
+          await tester.pump(const Duration(seconds: 5));
+        }
+        expect(f.api.verifications, hasLength(6));
+        expect(f.controller.purchaseAllowed, isFalse);
+        f.dispose();
+      },
+    );
+  }
+
   testWidgets(
     'processing verification survives a failed context refresh for the same account',
     (tester) async {

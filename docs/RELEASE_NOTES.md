@@ -1,3 +1,77 @@
+# Android 1.2.2+80202 — 2026-12-12
+
+## Français
+
+- « Apps hors VPN » distingue les exclusions du tunnel en cours des choix
+  enregistrés pour la prochaine connexion. Une app sans icône reste comptée
+  si elle passe encore hors du VPN. Si la reconnexion échoue, l'écran affiche
+  l'état du VPN et la cause de l'échec.
+- Vous pouvez annuler une connexion dès le renouvellement des accès, même
+  après deux appuis sur le bouton. Une demande en cours ne reprend pas sous
+  un autre compte.
+- Quand le VPN permanent attend le réseau ou le déverrouillage, FuzeVPN cède
+  la place si Android lui signale qu'un autre VPN a pris le relais.
+- OpenVPN vérifie l'emplacement de l'appareil avant de renouveler son profil.
+  Pendant une reconnexion, l'écran indique que le trafic est bloqué seulement
+  si l'app confirme que l'interface VPN est toujours en place.
+- Un échec de Stealth sur un serveur ne bloque plus les essais sur les autres.
+  Si vous choisissez Automatique quand Stealth est indisponible, ce choix
+  reste enregistré. Le bouton « Mettre à jour » ouvre Google Play pour une
+  installation Play confirmée et le guide des APK dans les autres cas.
+- Au redémarrage, l'app vérifie si un changement d'emplacement s'est terminé
+  et rend alors les sélecteurs d'emplacement et de protocole disponibles.
+- La restauration des achats Google Play tient compte des achats reçus en
+  cours de vérification. Pour les invités, le message d'attente disparaît
+  après confirmation de l'achat. Une réponse tardive du serveur ne rétablit
+  plus le profil invité après le rattachement du compte.
+- L'envoi automatique des diagnostics est lié au compte. Si votre ancien
+  accord ne précisait pas le compte, réactivez « Envoyer les erreurs
+  importantes » dans « Diagnostic de l’application » si vous le souhaitez.
+- Sur TV, la navigation reste accessible pendant la recherche d'un
+  emplacement. Sur Fire TV, l'app masque les commandes Google Play.
+
+La bibliothèque WireGuard a été reconstruite pour les quatre architectures.
+Elle libère les connexions XHTTP de Stealth à l'arrêt et limite les journaux
+WireGuard aux codes d'erreur. Les contrôles locaux couvrent le code et les
+moteurs. Ils ne constituent pas un essai sur appareil ou sur émulateur.
+
+## English
+
+- “Apps outside the VPN” distinguishes the apps excluded from the current
+  tunnel from the choices saved for the next connection. An app still counts
+  if it loses its launcher icon but continues to bypass the VPN. If
+  reconnection fails, the screen shows the VPN status and the error.
+- You can cancel a connection while the app renews your access, even if you
+  tapped Connect twice. A pending connection cannot resume under another
+  account.
+- When always-on VPN is waiting for a network or for you to unlock the
+  device, FuzeVPN steps aside if Android reports another active VPN.
+- OpenVPN checks the device's location before renewing its profile. During
+  reconnection, the screen says traffic is blocked only if the app confirms
+  that the VPN interface is still in place.
+- A failed Stealth connection to one server no longer prevents you from
+  trying another. If you choose Automatic while Stealth is unavailable,
+  the app remembers that choice. The Update button opens Google Play for
+  confirmed Play installations and the APK guide otherwise.
+- On startup, the app checks whether a pending location change has completed.
+  Once confirmed, you can choose a location and protocol again.
+- Restoring Google Play purchases now accounts for purchases that arrive
+  during verification. For guests, the pending message clears after purchase
+  confirmation. A late server response no longer restores the guest profile
+  after you link your account.
+- Automatic diagnostic reports are tied to your account. If your previous
+  consent was not tied to an account, you can turn “Send important errors”
+  back on under “App diagnostics”.
+- On TVs, navigation stays accessible during location searches. On Fire TV,
+  the app hides Google Play controls.
+
+The WireGuard library was rebuilt for all four architectures. It releases
+Stealth's XHTTP connections on shutdown and limits WireGuard logs to error
+codes. Local checks cover the code and engines. They do not establish how
+this build performs on devices or emulators.
+
+---
+
 # Android 1.2.1+80201 — 2026-12-06
 
 ## Français

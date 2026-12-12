@@ -6,7 +6,7 @@ The source-input snapshot and an optional inspected AAB are separate subjects.
 Lockfile selection is never promoted to proof of retention after R8. Go runtime
 and module composition is read from the ELF Go build-info record, not strings;
 a -mod=vendor build takes its module h1 from the go.sum of the AAR provenance, and
-the Xray-core file changed by the reviewed patch is attributed from that provenance
+the Xray-core files changed by the reviewed patch are attributed from that provenance
 and the copy the source distribution publishes.
 Only Python's standard library is required. No artifact is executed/extracted.
 """
@@ -355,9 +355,13 @@ def read_modified_xray_files(xray: dict, read, go_source_dir: str, source_hashes
         if digest(original) != entry.get("original_sha256"):
             raise ValueError("Upstream Xray-core file differs from its patch manifest: " + upstream)
         files.append({"path": entry["path"], "upstream": upstream, "published": published, "original": original,
-                      "patched": patched, "substitutions": len(entry.get("substitutions", []))})
-    if not any(item["path"] == patch.get("file") for item in files):
-        raise ValueError("The Xray-core file recorded by the AAR provenance is not in its patch manifest")
+                      "patched": patched, "substitutions": sum(s["count"] for s in entry.get("substitutions", []))})
+    expected = [{"file": item["path"], "originalSha256": digest(item["original"]),
+                 "patchedSha256": digest(item["patched"]), "substitutions": item["substitutions"]} for item in files]
+    # The first builds with Stealth carried one file directly on the patch object.
+    recorded = patch.get("files", [{key: patch.get(key) for key in expected[0]}] if expected else [])
+    if not files or len({item["path"] for item in files}) != len(files) or recorded != expected:
+        raise ValueError("The Xray-core files in AAR provenance differ from the patch manifest")
     return {"module": module, "version": version, "commit": commit, "license": license_id, "patch": patch,
             "patchName": go_source_dir + "/" + patch["patch"], "patchBytes": patch_bytes,
             "manifestName": go_source_dir + "/" + patch["manifest"], "purpose": record.get("purpose"), "files": files}

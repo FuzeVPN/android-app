@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "purpose": "Larger UDP queues for the local tunnel inbound (LAB 2026-12-02): pipe limit 16 KiB -> 1 MiB, UDP hub capacity 256 -> 2048.",
+  "purpose": "Larger UDP queues for the local tunnel inbound (LAB 2026-12-02): pipe limit 16 KiB -> 1 MiB, UDP hub capacity 256 -> 2048. Scope the XHTTP client pool to the lifetime of its outbound.",
   "module": "github.com/xtls/xray-core",
   "version": "v1.260327.1-0.20261109052709-676eaf66f8f0",
   "commit": "676eaf66f8f05d4d558ee7a74b4736623d3feeb9",
   "license": "MPL-2.0",
   "patch": "xray-udp-queue.patch",
-  "patch_sha256": "a28c858c5fb4afdb6d9976d6f3f61625bae0f67629154941e25041dcc2017abf",
+  "patch_sha256": "95a36b5c99100f9e9eadd2448eb79950936919c134e0796cd25cc28a94aee229",
   "files": [
     {
       "path": "app/proxyman/inbound/worker.go",
@@ -21,6 +21,28 @@
         {
           "before": "udp.HubCapacity(256)",
           "after": "udp.HubCapacity(2048)",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "transport/internet/splithttp/dialer.go",
+      "original_sha256": "ed4ec0d02b7f4bed517f1326c534186e7648af81fe0c974f601a1e933666d0cd",
+      "patched_sha256": "3a7e02b5664e8662b0996772d6021fb94a096bfad5e367e9645297fe56c838fc",
+      "substitutions": [
+        {
+          "before": "func getHTTPClient(ctx context.Context, dest net.Destination, streamSettings *internet.MemoryStreamConfig) (DialerClient, *XmuxClient) {",
+          "after": "// FuzeVPN: one XHTTP pool per outbound. The process-wide map otherwise\n// keeps its stream settings and clients after that outbound has stopped.\ntype DialerCache struct {\n\tpools map[dialerConf]*XmuxManager\n}\n\ntype dialerCacheKey struct{}\n\nfunc NewDialerCache() *DialerCache {\n\treturn &DialerCache{pools: make(map[dialerConf]*XmuxManager)}\n}\n\nfunc (c *DialerCache) WithContext(ctx context.Context) context.Context {\n\treturn context.WithValue(ctx, dialerCacheKey{}, c)\n}\n\nfunc (c *DialerCache) Len() int {\n\tglobalDialerAccess.Lock()\n\tdefer globalDialerAccess.Unlock()\n\treturn len(c.pools)\n}\n\n// Close releases this outbound's references only. The caller cancels its\n// sessions and closes their sockets separately. A late dial cannot repopulate\n// a closed cache or place its clients in the process-wide map.\nfunc (c *DialerCache) Close() {\n\tglobalDialerAccess.Lock()\n\tdefer globalDialerAccess.Unlock()\n\tc.pools = nil\n}\n\nfunc getHTTPClient(ctx context.Context, dest net.Destination, streamSettings *internet.MemoryStreamConfig) (DialerClient, *XmuxClient) {",
+          "count": 1
+        },
+        {
+          "before": "\tif globalDialerMap == nil {\n\t\tglobalDialerMap = make(map[dialerConf]*XmuxManager)\n\t}\n\n\tkey := dialerConf{dest, streamSettings}\n\n\txmuxManager, found := globalDialerMap[key]",
+          "after": "\tvar pools map[dialerConf]*XmuxManager\n\tif cache, ok := ctx.Value(dialerCacheKey{}).(*DialerCache); ok {\n\t\tpools = cache.pools\n\t} else {\n\t\tif globalDialerMap == nil {\n\t\t\tglobalDialerMap = make(map[dialerConf]*XmuxManager)\n\t\t}\n\t\tpools = globalDialerMap\n\t}\n\n\tkey := dialerConf{dest, streamSettings}\n\n\txmuxManager, found := pools[key]",
+          "count": 1
+        },
+        {
+          "before": "\t\tglobalDialerMap[key] = xmuxManager",
+          "after": "\t\tif pools != nil {\n\t\t\tpools[key] = xmuxManager\n\t\t}",
           "count": 1
         }
       ]

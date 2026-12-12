@@ -139,6 +139,20 @@ void main() {
     expect(state(null).excludedApps, isNull);
     expect(state(['org.example.bank', '../x']).excludedApps, isNull);
     expect(state('org.example.bank').excludedApps, isNull);
+    final filtered = VpnRuntimeState.fromWire({
+      'status': 'connected',
+      'excluded_apps': ['org.example.bank'],
+      'skipped_exclusions': ['org.example.gone'],
+    }).copyWith(systemProtection: const SystemVpnProtection(lockdown: true));
+    expect(filtered.excludedApps, ['org.example.bank']);
+    expect(filtered.skippedExclusions, ['org.example.gone']);
+    expect(
+      VpnRuntimeState.fromWire({
+        'status': 'connected',
+        'skipped_exclusions': ['../x'],
+      }).skippedExclusions,
+      isEmpty,
+    );
     expect(
       state(<String>[])
           .copyWith(systemProtection: const SystemVpnProtection(lockdown: true))
@@ -150,13 +164,13 @@ void main() {
   test(
     'diagnostic consent is a typed encrypted preference, disabled by default',
     () async {
-      expect(await store.readAutomaticDiagnostics(), isFalse);
+      expect(await store.readAutomaticDiagnostics(userId: 'owner'), isFalse);
       responses['storageReadAutomaticDiagnostics'] = true;
-      expect(await store.readAutomaticDiagnostics(), isTrue);
+      expect(await store.readAutomaticDiagnostics(userId: 'owner'), isTrue);
       responses['storageReadAutomaticDiagnostics'] = false;
-      expect(await store.readAutomaticDiagnostics(), isFalse);
-      await store.writeAutomaticDiagnostics(true);
-      await store.writeAutomaticDiagnostics(false);
+      expect(await store.readAutomaticDiagnostics(userId: 'other'), isFalse);
+      await store.writeAutomaticDiagnostics('owner');
+      await store.writeAutomaticDiagnostics(null);
       expect(calls.map((call) => call.method), [
         'storageReadAutomaticDiagnostics',
         'storageReadAutomaticDiagnostics',
@@ -164,7 +178,9 @@ void main() {
         'storageWriteAutomaticDiagnostics',
         'storageWriteAutomaticDiagnostics',
       ]);
-      expect(calls[3].arguments, {'value': true});
+      expect(calls[1].arguments, {'account_id': 'owner'});
+      expect(calls[2].arguments, {'account_id': 'other'});
+      expect(calls[3].arguments, {'value': true, 'account_id': 'owner'});
       expect(calls[4].arguments, {'value': false});
     },
   );
@@ -174,7 +190,7 @@ void main() {
     () async {
       responses['storageReadAutomaticDiagnostics'] = 'true';
       await expectLater(
-        store.readAutomaticDiagnostics(),
+        store.readAutomaticDiagnostics(userId: 'owner'),
         throwsA(
           isA<NativeVpnException>().having(
             (error) => error.code,

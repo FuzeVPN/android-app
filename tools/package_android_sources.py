@@ -1449,6 +1449,9 @@ def collect_versions(root: Path) -> dict:
     dependencies = read_json(root, f"{NATIVE_ROOT}/deps/DEPENDENCIES-METADATA.json")
     wireguard = read_json(root, f"{WIREGUARD_ROOT}/FUZEVPN-IMPORT-METADATA.json")
     aar = read_json(root, f"{WIREGUARD_ROOT}/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json")
+    # The repository metadata itself is shipped byte for byte, even in a partial export.
+    if "path" in aar["nativeBuild"].get("ndk", {}):
+        raise PackageError("WireGuard AAR metadata contains a local NDK path. Rebuild the native libraries and AAR.")
     go_sums, _ = read_go_sum(root)
     series_path = root / WIREGUARD_ROOT / "patches/fuzevpn/series"
     series = [line.strip() for line in series_path.read_text(encoding="utf-8").splitlines()
@@ -1555,6 +1558,16 @@ def verify_go_module_metadata(root: Path, entries: dict[str, dict], extras: dict
     return missing
 
 
+def compiled_xray_files(patch: dict) -> list[dict]:
+    # Older AARs recorded the only changed file directly in the patch.
+    files = patch.get("files", [patch] if "file" in patch else [])
+    if (not isinstance(files, list) or not files or
+            not all(isinstance(item, dict) and isinstance(item.get("file"), str) for item in files) or
+            len({item["file"] for item in files}) != len(files)):
+        raise PackageError("Missing or repeated Xray-core file in AAR provenance")
+    return files
+
+
 def verify_modified_sources(root: Path, entries: dict[str, dict], extras: dict, components: dict,
                             versions: dict) -> list[str]:
     """Upstream files changed by a reviewed patch are published with it.
@@ -1572,6 +1585,8 @@ def verify_modified_sources(root: Path, entries: dict[str, dict], extras: dict, 
         relative = str(safe_relative(item["path"]))
         if relative != f"{MODIFIED_SOURCES_ROOT}{module}@{version}/{name}":
             raise PackageError(f"Modified source outside its allowlist: {relative}")
+        if (module, version, name) in published:
+            raise PackageError(f"Duplicate modified source: {relative}")
         published.add((module, version, name))
         component = components.get(module)
         if component is None or component.get("version") != version:
@@ -1615,11 +1630,18 @@ def verify_modified_sources(root: Path, entries: dict[str, dict], extras: dict, 
     engine = versions.get("xray_core")
     if engine:
         patch = engine.get("patch") or {}
+        compiled = {entry["file"]: entry for entry in compiled_xray_files(patch)}
         for item in records:
-            if item["module"] == engine.get("module") and (item["patch_sha256"], item["patch_manifest_sha256"]) != (
+            if item["module"] != engine.get("module"):
+                continue
+            if (item["patch_sha256"], item["patch_manifest_sha256"]) != (
                     patch.get("patchSha256"), patch.get("manifestSha256")):
                 raise PackageError(f"Modified source of {item['module']} is not the patch compiled into the AAR")
-        declared.add((engine.get("module"), engine.get("version"), patch.get("file")))
+            built = compiled.get(item["file"], {})
+            if (engine.get("version"), built.get("originalSha256"), built.get("patchedSha256")) != (
+                    item["version"], item["original_sha256"], item["sha256"]):
+                raise PackageError(f"Modified source differs from AAR provenance: {item['file']}")
+        declared.update((engine.get("module"), engine.get("version"), name) for name in compiled)
     for module, version, name in sorted(declared - published, key=str):
         missing.append(f"Missing modified source: {module}@{version}/{name}")
     return missing
@@ -1800,11 +1822,13 @@ def source_readme(versions: dict, apks: list[dict], missing: list[str]) -> bytes
         patch = engine.get("patch") or {}
         rows.append(("Xray-core engine", f"{engine.get('engineVersion')} / {engine.get('commit')}"))
         stealth = (
-            f"   libwg-go also links Xray-core `{engine.get('version')}` ({engine.get('license')}). The\n"
-            f"   native build compiles its `{patch.get('file')}` with the reviewed patch\n"
-            f"   `{patch.get('patch')}` (tunnel/tools/libwg-go, {patch.get('substitutions')} substitutions, SHA-256\n"
-            f"   `{patch.get('originalSha256')}` before and `{patch.get('patchedSha256')}` after); the\n"
-            "   modified file is published under android/source-distribution/modified/.\n")
+            f"   libwg-go also links Xray-core `{engine.get('version')}` ({engine.get('license')}).\n"
+            f"   The native build applies `{patch.get('patch')}` (tunnel/tools/libwg-go).\n"
+            "   The modified sources are published under android/source-distribution/modified/.\n")
+        for item in compiled_xray_files(patch):
+            stealth += (
+                f"   - `{item['file']}` ({item['substitutions']} substitutions), SHA-256\n"
+                f"     `{item['originalSha256']}` before and `{item['patchedSha256']}` after.\n")
     coverage = "PARTIAL: see missing source inputs below." if missing else (
         "No missing input was detected by the exporter's checks: declared build, validation and\n"
         "native inputs; Dart imports, goldens and files read by Dart tests; Android\n"

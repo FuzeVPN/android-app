@@ -389,11 +389,29 @@ class SystemVpnResumeTest {
         assertEquals(validateSystemVpnSessionPayload(session(), now)!!.fingerprint, registry.snapshot()!!.sessionFingerprint)
     }
 
-    @Test fun invalidReplacementSessionNeverInvokesTheDurableCommit() {
+    @Test fun aVerifiedGuestRenewalAlreadyDueByTheDeviceClockAlsoCommitsAnInvalidation() {
+        for (replacement in listOf(expiredSession(), """{"access_token":"token-b","expires_at":"$now"}""")) {
+            val memory = Memory()
+            val registry = registry(memory)
+            registry.arm(profile(), session(), identity)
+            var commits = 0
+            assertFalse(registry.renewSession(session(), replacement, profile(), identity) { encoded ->
+                memory.value = encoded
+                commits++
+            })
+            assertEquals(1, commits)
+            assertNull(registry.snapshot())
+            assertNull(registry.reserve(session(), identity))
+            assertNull(registry.reserve(replacement, identity))
+            assertThrows(SystemVpnResumeException::class.java) { registry.arm(profile(), replacement, identity) }
+        }
+    }
+
+    @Test fun malformedReplacementSessionNeverInvokesTheDurableCommit() {
         val registry = registry()
         registry.arm(profile(), session(), identity)
         var committed = false
-        for (replacement in listOf(expiredSession(), "{}", "{bad")) {
+        for (replacement in listOf("{}", "{bad", """{"access_token":"token-b","expires_at":"bad"}""")) {
             assertThrows(SystemVpnResumeException::class.java) {
                 registry.renewSession(session(), replacement, profile(), identity) { committed = true }
             }

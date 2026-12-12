@@ -64,7 +64,7 @@ class MaintainedReleaseTest(unittest.TestCase):
         path.write_text(json.dumps(metadata), encoding='utf-8')
 
     def canonical_fixture(self):
-        (self.root/'tools').mkdir()
+        (self.root/'tools').mkdir(exist_ok=True)
         shutil.copyfile(TOOLS/'validation_support.py', self.root/'tools/validation_support.py')
         directory = self.module.REPORT/'local-validation'
         directory.mkdir()
@@ -81,7 +81,8 @@ class MaintainedReleaseTest(unittest.TestCase):
                 'startedAt': (now-timedelta(seconds=4)).isoformat(), 'finishedAt': (now-timedelta(seconds=1)).isoformat()})
         (directory/'steps.json').write_text(json.dumps(steps), encoding='utf-8')
         # Each suite at its floor (validation_support.SUITE_MINIMUMS).
-        floors = load('validation_support').SUITE_MINIMUMS
+        helper = load('validation_support')
+        floors = helper.SUITE_MINIMUMS
         events = [{'type': 'testDone', 'hidden': False, 'result': 'success', 'skipped': False}, {'type': 'done', 'success': True}]
         (directory/'flutter-test.log').write_text('\n'.join(map(json.dumps, events[:1]*floors['flutter'] + events[1:])), encoding='utf-8')
         font_names = ['APP10 recovery controls remain reachable'] + [f'disconnected status keeps its word {i}' for i in range(6)]
@@ -109,8 +110,8 @@ class MaintainedReleaseTest(unittest.TestCase):
         (directory/'wireguard-gate/results.json').write_text(json.dumps(gate), encoding='utf-8')
         (directory/'dependency-integrity').mkdir()
         (directory/'dependency-integrity/results.json').write_text(json.dumps([{'passed': True}]*4), encoding='utf-8')
-        # Cases executed by each host suite on 30/10/2026 (validation_support minimums).
-        for name, count in [('turnstile-bridge', 44), ('command-epochs', 31), ('bridge-host', 408)]:
+        # A complete synthetic report at the current mandatory host floors.
+        for name, count in helper.HOST_JUNIT_MINIMUMS.items():
             folder = directory/name
             folder.mkdir()
             (folder/'compile.log').write_text('synthetic compilation success', encoding='utf-8')
@@ -128,7 +129,6 @@ class MaintainedReleaseTest(unittest.TestCase):
                           'junit_exit_code': 0, 'expect_failure': False}
                 receipt = 'execution.json'
             (folder/receipt).write_text(json.dumps(record), encoding='utf-8')
-        helper = load('validation_support')
         data = helper.summarize(directory)
         (directory/'summary.json').write_text(json.dumps(data), encoding='utf-8')
         log = self.module.REPORT/'project-validation.txt'
@@ -138,17 +138,58 @@ class MaintainedReleaseTest(unittest.TestCase):
             'started_utc': (now-timedelta(seconds=5)).isoformat(), 'finished_utc': (now+timedelta(seconds=5)).isoformat()}), encoding='utf-8')
         return directory, junit
 
+    def build_receipts(self, mode, abis=()):
+        inputs = {'commit': 'a'*40, 'tree': 'c'*40, 'version': '1.2.3', 'version_code': 123,
+                  'repository': self.module.CONFIG['source_repository'], 'source': str(self.root),
+                  'checks_skipped': False, 'fuzevpn.usePatchedWireGuardAar': True, 'mode': mode}
+        commands = ['flutter-version', 'java-version', 'pub-get', 'translations', 'validation-docs', 'source-integrity']
+        if mode == 'apk':
+            inputs['abis'] = list(abis)
+            commands += [step + abi for abi in abis for step in ('build-apk-', 'aapt2-badging-unsigned-')]
+        else:
+            commands.append('build-aab')
+        self.replace_document('build-inputs.json', inputs)
+        for name in commands:
+            log = self.module.REPORT/(name+'.txt')
+            log.write_text('synthetic ' + name, encoding='utf-8')
+            self.replace_document(name+'.result.json', {'name': name, 'exit_code': 0, 'log': log.name,
+                                                        'log_sha256': self.module.sha(log)})
+
+    def built_bundle(self):
+        self.build_receipts('aab')
+        unsigned = self.module.DELIVERY/'FuzeVPN-Android-v123-release-unsigned.aab'
+        mapping = self.module.DELIVERY/'FuzeVPN-Android-v123-aab-mapping.txt'
+        unsigned.write_bytes(b'synthetic build')
+        mapping.write_bytes(b'synthetic mapping')
+        self.replace_document('build-output.json', {'unsigned_aab_sha256': self.module.sha(unsigned),
+                              'mapping_sha256': self.module.sha(mapping), 'source_clean': True})
+        return unsigned
+
+    def validate_campaign(self):
+        # Stand in for the external command only. Real validate(), local_validation() and
+        # build receipt checks write the coverage consumed by the signing stages.
+        self.module.CONFIG.update(flutter_root='synthetic-flutter', java_home='synthetic-java', android_sdk='synthetic-sdk')
+        self.module.PWSH = Path('synthetic-pwsh')
+        with (mock.patch.object(self.module, 'source_guard'), mock.patch.object(self.module, 'git', return_value='c'*40),
+              mock.patch.object(self.module, 'run', side_effect=lambda *_: self.canonical_fixture()) as run):
+            self.module.validate()
+        run.assert_called_once()
+        return run.call_args.args[1]
+
     def release_fixture(self):
         prefix = 'FuzeVPN-Android-v123-'
         for name in self.module.delivery_names():
             content = b'synthetic mapping' if name.endswith('mapping.txt') else ('synthetic '+name).encode()
             (self.module.DELIVERY/name).write_bytes(content)
+        signed = prefix+'release-upload-signed.aab'
+        self.module.TESTED_APK = self.root/'tested.apk'
+        with zipfile.ZipFile(self.module.DELIVERY/signed, 'w') as bundle, zipfile.ZipFile(self.module.TESTED_APK, 'w') as tested:
+            bundle.writestr('base/lib/arm64-v8a/fixture.so', b'synthetic')
+            tested.writestr('lib/arm64-v8a/fixture.so', b'synthetic')
         hashes = {name: self.module.sha(self.module.DELIVERY/name) for name in self.module.delivery_names()}
         manifest = self.module.DELIVERY/'SHA256SUMS'
         manifest.write_text(''.join(f'{hashes[name]}  {name}\n' for name in sorted(hashes)), encoding='ascii')
         unsigned, signed, apk = (prefix+'release-unsigned.aab', prefix+'release-upload-signed.aab', prefix+'universal.apk')
-        self.module.TESTED_APK = self.root/'tested.apk'
-        self.module.TESTED_APK.write_bytes(b'synthetic tested APK')
         documents = {
             'build-inputs.json': {'commit': 'a'*40, 'tree': 'c'*40, 'version': '1.2.3', 'version_code': 123,
                 'repository': self.module.CONFIG['source_repository'], 'source': str(self.root),
@@ -166,7 +207,8 @@ class MaintainedReleaseTest(unittest.TestCase):
                     'bytes': (self.module.DELIVERY/name).stat().st_size, 'status': 'PASS'} for name, kind in [(signed, 'aab'), (apk, 'universal-apk')]]},
             'payload-comparison-vs-tested-apk.json': {'aab_sha256': hashes[signed], 'tested_apk_sha256': self.module.sha(self.module.TESTED_APK),
                 'compared_entries': 1, 'identical_entries': 1, 'native_identical': 1,
-                'entries': [{'aab_entry': 'base/lib/arm64-v8a/fixture.so', 'same_bytes': True}]},
+                'entries': [{'aab_entry': 'base/lib/arm64-v8a/fixture.so', 'tested_apk_entry': 'lib/arm64-v8a/fixture.so',
+                             'new_sha256': hashlib.sha256(b'synthetic').hexdigest(), 'same_bytes': True}]},
             'bundle-source-association.json': {'commit': 'a'*40, 'tree': 'c'*40, 'signed_aab': signed,
                 'signed_aab_sha256': hashes[signed], 'source_archive': prefix+'sources.tar.gz',
                 'source_archive_sha256': hashes[prefix+'sources.tar.gz'], 'derived_universal_apk_sha256': hashes[apk]},
@@ -513,6 +555,113 @@ class MaintainedReleaseTest(unittest.TestCase):
                 self.module.compare()
         self.assertFalse((self.module.REPORT/'payload-comparison-vs-tested-apk.json').exists())
 
+    def test_compare_is_symmetric_for_dex_flutter_and_every_abi(self):
+        signed = self.module.DELIVERY/'FuzeVPN-Android-v123-release-upload-signed.aab'
+        self.module.TESTED_APK = self.root/'tested.apk'
+        receipt = self.module.REPORT/'payload-comparison-vs-tested-apk.json'
+        entries = {'classes.dex': b'dex', 'assets/flutter_assets/a': b'asset', 'lib/arm64-v8a/libapp.so': b'native'}
+        with zipfile.ZipFile(signed, 'w') as bundle:
+            for name, value in entries.items():
+                bundle.writestr(('base/dex/' if name.endswith('.dex') else 'base/') + name, value)
+        with mock.patch.object(self.module, 'source_guard'):
+            for extra in ('classes2.dex', 'assets/flutter_assets/extra', 'lib/arm64-v8a/extra.so', 'lib/x86/libapp.so'):
+                with self.subTest(extra=extra):
+                    with zipfile.ZipFile(self.module.TESTED_APK, 'w') as tested:
+                        for name, value in entries.items():
+                            tested.writestr(name, value)
+                        tested.writestr(extra, b'extra')
+                    with self.assertRaisesRegex(RuntimeError, 'entries differ'):
+                        self.module.compare()
+                    self.assertFalse(receipt.exists())
+            with zipfile.ZipFile(self.module.TESTED_APK, 'w') as tested:
+                tested.writestr('classes.dex', b'dex')
+            with self.assertRaisesRegex(RuntimeError, 'entries differ'):
+                self.module.compare()
+            with zipfile.ZipFile(self.module.TESTED_APK, 'a') as tested:
+                tested.writestr('AndroidManifest.xml', b'APK format')
+                tested.writestr('assets/flutter_assets/a', b'asset')
+                tested.writestr('lib/arm64-v8a/libapp.so', b'native')
+            self.module.compare()
+        data = json.loads(receipt.read_text(encoding='utf-8'))
+        self.assertEqual((3, 1), (data['identical_entries'], data['native_identical']))
+        self.assertEqual(set(entries), {row['tested_apk_entry'] for row in data['entries']})
+
+    def test_compare_rejects_payload_outside_the_base_module_but_allows_bundle_metadata(self):
+        signed = self.module.DELIVERY/'FuzeVPN-Android-v123-release-upload-signed.aab'
+        self.module.TESTED_APK = self.root/'tested.apk'
+        receipt = self.module.REPORT/'payload-comparison-vs-tested-apk.json'
+        with zipfile.ZipFile(self.module.TESTED_APK, 'w') as tested:
+            tested.writestr('classes.dex', b'dex')
+        with mock.patch.object(self.module, 'source_guard'):
+            for extra in ('feature/dex/classes.dex', 'feature/lib/arm64-v8a/libextra.so',
+                          'feature/assets/flutter_assets/extra', 'assets/flutter_assets/extra', None):
+                with self.subTest(extra=extra):
+                    with zipfile.ZipFile(signed, 'w') as bundle:
+                        bundle.writestr('base/dex/classes.dex', b'dex')
+                        bundle.writestr('BUNDLE-METADATA/com.android.tools.build.debugsymbols/arm64-v8a/libapp.so', b'symbols')
+                        bundle.writestr('META-INF/MANIFEST.MF', b'manifest')
+                        if extra:
+                            bundle.writestr(extra, b'additional code or asset')
+                    if extra:
+                        with self.assertRaisesRegex(RuntimeError, 'outside the base module'):
+                            self.module.compare()
+                        self.assertFalse(receipt.exists())
+                    else:
+                        self.module.compare()
+                        self.assertEqual(1, json.loads(receipt.read_text(encoding='utf-8'))['identical_entries'])
+
+    def test_finalization_rechecks_legacy_comparisons_against_both_archives(self):
+        documents, _ = self.release_fixture()
+        with zipfile.ZipFile(self.module.TESTED_APK, 'a') as tested:
+            tested.writestr('assets/flutter_assets/extra', b'extra')
+        name = 'payload-comparison-vs-tested-apk.json'
+        self.replace_document(name, {**documents[name], 'tested_apk_sha256': self.module.sha(self.module.TESTED_APK)})
+        with self.assertRaisesRegex(RuntimeError, 'entries differ'):
+            self.check_release()
+
+    def test_bundle_signing_requires_verified_validation_and_the_exact_build(self):
+        unsigned = self.built_bundle()
+        expected = self.module.sha(unsigned)
+        report = self.module.REPORT
+        with (mock.patch.object(self.module, 'source_guard'), mock.patch.object(self.module, 'git', return_value='c'*40),
+              mock.patch.object(self.module, 'run', side_effect=InterruptedError('synthetic signer')) as signer):
+            with self.assertRaisesRegex(RuntimeError, 'coverage is missing'):
+                self.module.qualify()
+            self.validate_campaign()
+            for path, replacement, message in (
+                    (unsigned, b'wrong build', 'changed after its build'),
+                    (self.module.DELIVERY/'FuzeVPN-Android-v123-aab-mapping.txt', b'wrong mapping', 'changed after its build'),
+                    (report/'build-aab.txt', b'wrong log', 'Command log changed'),
+                    (report/'local-validation/toolchain.log', b'changed proof', 'coverage changed')):
+                with self.subTest(path=path):
+                    original = path.read_bytes()
+                    path.write_bytes(replacement)
+                    with self.assertRaisesRegex(RuntimeError, message):
+                        self.module.qualify()
+                    path.write_bytes(original)
+            for name, field, value, message in (
+                    ('build-inputs.json', 'commit', 'b'*40, 'Build inputs'),
+                    ('build-inputs.json', 'tree', 'd'*40, 'Build inputs'),
+                    ('build-inputs.json', 'mode', 'apk', 'Build inputs'),
+                    ('build-output.json', 'unsigned_aab_sha256', 'd'*64, 'another build'),
+                    ('project-validation.coverage.json', 'proof', [], 'coverage changed'),
+                    ('project-validation.coverage.json', 'commit', 'b'*40, 'coverage changed'),
+                    ('project-validation.coverage.json', 'status', 'FAIL', 'coverage changed'),
+                    ('project-validation.coverage.json', 'build', None, 'another build')):
+                with self.subTest(name=name, field=field):
+                    original = (report/name).read_bytes()
+                    self.replace_document(name, {**json.loads(original), field: value})
+                    with self.assertRaisesRegex(RuntimeError, message):
+                        self.module.qualify()
+                    (report/name).write_bytes(original)
+            signer.assert_not_called()
+            with self.assertRaisesRegex(InterruptedError, 'synthetic signer'):
+                self.module.qualify()
+            signer.assert_called_once()
+            name, args = signer.call_args.args
+            self.assertEqual('sign-aab', name)
+            self.assertEqual(expected, args[args.index('--expected-sha256')+1])
+
     def test_canonical_receipt_recomputes_all_suites_and_fonts(self):
         self.canonical_fixture()
         data, proof = self.module.local_validation()
@@ -525,7 +674,7 @@ class MaintainedReleaseTest(unittest.TestCase):
         self.assertEqual(44, data['checks']['turnstile-bridge']['junit']['passed'])
         self.assertEqual(20, data['checks']['turnstile-bridge']['javascript']['passed'])
         self.assertEqual(31, data['checks']['command-epochs']['junit']['passed'])
-        self.assertEqual(408, data['checks']['bridge-host']['junit']['passed'])
+        self.assertEqual(load('validation_support').HOST_JUNIT_MINIMUMS['bridge-host'], data['checks']['bridge-host']['junit']['passed'])
         self.assertEqual(17, data['checks']['wireguard-gate']['passed'])
         self.assertTrue({'turnstile-bridge/result.json',
                          'turnstile-bridge/junit.log', 'turnstile-bridge/javascript.log',
@@ -546,12 +695,8 @@ class MaintainedReleaseTest(unittest.TestCase):
             self.module.local_validation()
 
     def test_validation_calls_single_canonical_runner(self):
-        self.module.CONFIG.update(flutter_root='synthetic-flutter', java_home='synthetic-java', android_sdk='synthetic-sdk')
-        self.module.PWSH = Path('synthetic-pwsh')
-        with (mock.patch.object(self.module, 'source_guard'), mock.patch.object(self.module, 'run') as run,
-              mock.patch.object(self.module, 'local_validation', return_value=({'checks': {'fixture': True}}, []))):
-            self.module.validate()
-        arguments = list(map(str, run.call_args.args[1]))
+        self.built_bundle()
+        arguments = list(map(str, self.validate_campaign()))
         self.assertIn(str(self.root/'tools/validate_project.ps1'), arguments)
         self.assertNotIn('-PlanOnly', arguments)
 
@@ -835,6 +980,7 @@ class GitHubApkReleaseTest(unittest.TestCase):
 
     def built(self):
         """REPORT after apk-build: one unsigned APK per ABI and its receipt."""
+        self.fixture.build_receipts('apk', self.ABIS)
         apks = {}
         for abi in self.ABIS:
             unsigned = self.module.REPORT/f'FuzeVPN-1.2.3-{abi}-unsigned.apk'
@@ -846,8 +992,14 @@ class GitHubApkReleaseTest(unittest.TestCase):
         (self.module.REPORT/'apk-build-output.json').write_text(json.dumps({'apks': apks, 'source_clean': True}), encoding='utf-8')
         return apks
 
+    def validated_build(self):
+        apks = self.built()
+        self.fixture.validate_campaign()
+        return apks
+
     def sign(self):
-        with (mock.patch.object(self.module, 'source_guard'), mock.patch.object(self.module, 'run', side_effect=self.fake_run),
+        with (mock.patch.object(self.module, 'source_guard'), mock.patch.object(self.module, 'git', return_value='c'*40),
+              mock.patch.object(self.module, 'run', side_effect=self.fake_run),
               contextlib.redirect_stdout(io.StringIO())):
             self.module.apk_sign()
 
@@ -887,7 +1039,7 @@ class GitHubApkReleaseTest(unittest.TestCase):
         self.assertFalse((self.module.REPORT/'apk-build-output.json').exists())
 
     def test_apk_sign_verifies_each_apk_independently_of_the_signer(self):
-        self.built()
+        self.validated_build()
         self.sign()
         qualification = json.loads((self.module.REPORT/'qualification-apk.json').read_text(encoding='utf-8'))
         self.assertEqual(('PASS', self.CERTIFICATE), (qualification['status'], qualification['certificate_sha256']))
@@ -899,6 +1051,30 @@ class GitHubApkReleaseTest(unittest.TestCase):
             self.assertEqual('apk', commands['sign-apk-'+abi][commands['sign-apk-'+abi].index('--kind')+1])
             self.assertEqual(['verify', '--verbose', '--print-certs', signed], commands['apksigner-verify-'+abi][1:])
             self.assertEqual(['-c', '-P', '16', '4', signed], commands['zipalign-'+abi][1:])
+
+    def test_apk_no_signature_without_validation_or_with_an_inconsistent_campaign(self):
+        apks = self.built()
+        with self.assertRaisesRegex(RuntimeError, 'coverage is missing'):
+            self.sign()
+        self.fixture.validate_campaign()
+        report = self.module.REPORT
+        for name, changes, message in (
+                ('build-inputs.json', {'abis': ['arm64-v8a']}, 'Build inputs'),
+                ('project-validation.coverage.json', {'proof': []}, 'coverage changed'),
+                ('project-validation.coverage.json', {'checks': {}}, 'coverage changed'),
+                ('project-validation.result.json', {'exit_code': 1}, 'Required command failed'),
+                ('build-apk-x86_64.result.json', {'exit_code': 1}, 'Required command failed')):
+            with self.subTest(name=name):
+                original = (report/name).read_bytes()
+                self.fixture.replace_document(name, {**json.loads(original), **changes})
+                with self.assertRaisesRegex(RuntimeError, message):
+                    self.sign()
+                (report/name).write_bytes(original)
+        (report/apks['x86_64']['mapping']).write_text('stale mapping', encoding='utf-8')
+        with self.assertRaisesRegex(RuntimeError, 'R8 mapping changed'):
+            self.sign()
+        self.assertEqual([], self.commands)
+        self.assertFalse((report/'qualification-apk.json').exists())
 
     def test_apk_sign_refuses_any_signature_version_abi_or_payload_difference(self):
         other = 'cd'*32
@@ -923,17 +1099,22 @@ class GitHubApkReleaseTest(unittest.TestCase):
                 for directory in (self.module.REPORT, self.module.DELIVERY):
                     shutil.rmtree(directory)
                     directory.mkdir()
-                self.built()
+                self.validated_build()
                 self.variant = variant
                 with self.assertRaises(RuntimeError):
                     self.sign()
                 self.assertFalse((self.module.REPORT/'qualification-apk.json').exists())
+        for directory in (self.module.REPORT, self.module.DELIVERY):
+            shutil.rmtree(directory)
+            directory.mkdir()
         self.variant = {}
-        apks = self.built()
+        self.commands.clear()
+        apks = self.validated_build()
         unsigned = self.module.REPORT/apks['x86_64']['unsigned']
         unsigned.write_bytes(unsigned.read_bytes() + b'changed')
         with self.assertRaisesRegex(RuntimeError, 'changed after its build'):
             self.sign()
+        self.assertEqual([], self.commands, 'a stale final ABI must prevent all signatures')
 
     def test_apk_sign_refuses_a_signer_side_file_right_after_signing(self):
         for abi in self.ABIS:
@@ -941,7 +1122,7 @@ class GitHubApkReleaseTest(unittest.TestCase):
                 for directory in (self.module.REPORT, self.module.DELIVERY):
                     shutil.rmtree(directory)
                     directory.mkdir()
-                self.built()
+                self.validated_build()
                 self.commands.clear()
                 idsig = f'FuzeVPN-1.2.3-{abi}.apk.idsig'
                 self.variant = {'side-file': {abi: idsig}}
@@ -955,7 +1136,7 @@ class GitHubApkReleaseTest(unittest.TestCase):
                 self.assertFalse((self.module.DELIVERY/'SHA256SUMS.txt').exists())
 
     def test_apk_export_refuses_a_stray_delivery_file_before_any_receipt(self):
-        self.built()
+        self.validated_build()
         self.sign()
         stray = self.module.DELIVERY/'notes.txt'
         stray.write_text('operator note', encoding='utf-8')
@@ -1003,7 +1184,7 @@ class GitHubApkReleaseTest(unittest.TestCase):
             with self.assertRaisesRegex(RuntimeError, 'native libraries differ'):
                 self.module.apk_build()
         self.assertFalse((self.module.REPORT/'apk-build-output.json').exists())
-        self.built()
+        self.validated_build()
         with self.assertRaisesRegex(RuntimeError, 'native libraries differ'):
             self.sign()
         self.assertFalse((self.module.REPORT/'qualification-apk.json').exists())
@@ -1060,14 +1241,11 @@ class GitHubApkReleaseTest(unittest.TestCase):
 
     def campaign(self):
         """A complete synthetic APK campaign up to the export marker."""
-        apks = self.built()
+        apks = self.validated_build()
         self.sign()
         with (mock.patch.object(self.module, 'source_guard'), mock.patch.object(self.module, 'git', return_value='c'*40),
               mock.patch.object(self.module, 'run', side_effect=self.fake_run)):
             self.module.apk_export()
-        (self.module.REPORT/'build-inputs.json').write_text(json.dumps({
-            'commit': 'a'*40, 'tree': 'c'*40, 'version': '1.2.3', 'version_code': 123, 'repository': self.module.CONFIG['source_repository'],
-            'source': str(self.root), 'checks_skipped': False, 'fuzevpn.usePatchedWireGuardAar': True, 'mode': 'apk', 'abis': list(self.ABIS)}), encoding='utf-8')
         return apks
 
     def evidence(self):

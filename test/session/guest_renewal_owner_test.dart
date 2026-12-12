@@ -149,23 +149,118 @@ void main() {
     });
   });
 
+  for (final duringWrite in [false, true]) {
+    test('Cancel retires both Connect taps during a guest renewal '
+        '(during write: $duringWrite)', () async {
+      final h = await _signedInGuest(remaining: const Duration(seconds: 90));
+      addTearDown(h.close);
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      Future<void> wait() {
+        entered.complete();
+        return release.future;
+      }
+
+      if (duringWrite) {
+        h.store.onReplace = wait;
+      } else {
+        h.api.onCreate = wait;
+      }
+      final first = h.controller.connect();
+      await entered.future;
+      expect(h.controller.canCancelConnectionAttempt, isTrue);
+      final second = h.controller.connect();
+      await h.controller.cancelConnectionAttempt();
+      expect(h.controller.isConnecting, isFalse);
+      release.complete();
+      await Future.wait([first, second]);
+      expect(h.api.createdCredentials, hasLength(1));
+      expect(h.controller.token, 'token-a1');
+      expect(h.api.registered, isEmpty);
+      expect(h.tunnel.connections, isEmpty);
+      await h.controller.connect();
+      expect(h.tunnel.connections, [frankfurt.id]);
+    });
+  }
+
+  test(
+    'a failed guest renewal cannot end a newer login with the same user ID',
+    () async {
+      final h = await _signedInGuest(remaining: const Duration(seconds: 90));
+      addTearDown(h.close);
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      h.api.onCreate = () {
+        entered.complete();
+        return release.future;
+      };
+      h.api.createFailures.add(
+        const ApiException(statusCode: 503, errorCode: 'service_unavailable'),
+      );
+      final first = h.controller.connect();
+      await entered.future;
+      await h.controller.signOut();
+      h.api.meScript['token-b'] = [
+        const UserProfile(userId: 'guest-a', email: 'a@example.test'),
+      ];
+      expect(
+        await h.controller.signIn(email: 'a@example.test', password: 'fixture'),
+        isTrue,
+      );
+      release.complete();
+      await first;
+      expect(h.controller.token, 'token-b');
+      expect(h.controller.isGuestActionBusy, isFalse);
+      expect(h.controller.guestMessageKey, isNull);
+      expect(h.store.clears, [false]);
+      expect(h.tunnel.connections, isEmpty);
+    },
+  );
+
   group('A13-dart-vpn-01 guest near expiry during a location change', () {
-    test('renewed first, then the confirmed destination is connected', () async {
+    test('a stop during guest renewal cancels the destination too', () async {
       final h = await _signedInGuest(
         remaining: const Duration(seconds: 90),
         tunnel: connectedAt(frankfurt),
       );
       addTearDown(h.close);
-      await h.controller.changeLocationAndConnect(paris);
-      await pumpEventQueue();
-      expect(h.api.createdCredentials, [guestCredential], reason: observe(h));
-      expect(h.controller.token, 'token-a1');
-      expect(h.tunnel.disconnectCalls, 1);
-      expect(h.api.registered, [('token-a1', paris.id)]);
-      expect(h.tunnel.connections, [paris.id]);
-      expect(h.controller.isConnected, isTrue);
+      final entered = Completer<void>();
+      final release = Completer<void>();
+      h.api.onCreate = () {
+        entered.complete();
+        return release.future;
+      };
+      final change = h.controller.changeLocationAndConnect(paris);
+      await entered.future;
+      await h.controller.requestUserDisconnect();
+      release.complete();
+      await change;
       expect(h.controller.isChangingLocation, isFalse);
+      expect(h.controller.isConnecting, isFalse);
+      expect(h.tunnel.disconnectCalls, 1);
+      expect(h.api.registered, isEmpty);
+      expect(h.tunnel.connections, isEmpty);
     });
+
+    test(
+      'renewed first, then the confirmed destination is connected',
+      () async {
+        final h = await _signedInGuest(
+          remaining: const Duration(seconds: 90),
+          tunnel: connectedAt(frankfurt),
+        );
+        addTearDown(h.close);
+        await h.controller.changeLocationAndConnect(paris);
+        await pumpEventQueue();
+        expect(h.api.createdCredentials, [guestCredential], reason: observe(h));
+        expect(h.controller.token, 'token-a1');
+        expect(h.tunnel.disconnectCalls, 1);
+        expect(h.api.registered, [('token-a1', paris.id)]);
+        expect(h.tunnel.connections, [paris.id]);
+        expect(h.controller.isConnected, isTrue);
+        expect(h.controller.isChangingLocation, isFalse);
+      },
+    );
 
     test('a refused renewal leaves the current tunnel untouched, with a notice', () async {
       final h = await _signedInGuest(

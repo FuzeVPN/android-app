@@ -133,6 +133,61 @@ class SecureKeystoreStoreTest {
         }
     }
 
+    @Test fun failedFirstExclusionCannotAffectTheNextTunnelOrAnUnrelatedWrite() {
+        val fixture = Fixture()
+        val slot = SecureStorageKeyPolicy.preference(SecureAppPreference.EXCLUDED_APPS)
+        val own = "com.fuzevpn"
+        val payload = SplitTunnelPolicy.encode(listOf("org.example.bank"), own)
+        fun exclusions(store: SecureKeystoreStore) = SplitTunnelPolicy.forTunnel(
+            SplitTunnelPolicy.decode(store.read(slot.scope, slot.key), own), own,
+        ) { true }
+
+        fixture.encrypted.failNextCommit = true
+        assertCode("secure_storage_write_failed") { fixture.store.write(slot.scope, slot.key, payload) }
+        assertTrue(exclusions(fixture.store).isEmpty())
+        assertTrue(exclusions(fixture.reopen()).isEmpty())
+        fixture.store.write(scope, "another.preference", "saved")
+        val reopened = fixture.reopen()
+        assertTrue(exclusions(reopened).isEmpty())
+        assertEquals("saved", reopened.read(scope, "another.preference"))
+    }
+
+    @Test fun failedExclusionReplacementAndFailedRollbackKeepTheLastConfirmedListUntilSuccessfulRetry() {
+        val fixture = Fixture()
+        val slot = SecureStorageKeyPolicy.preference(SecureAppPreference.EXCLUDED_APPS)
+        val original = """["org.example.one"]"""
+        val replacement = """["org.example.two"]"""
+        fixture.store.write(slot.scope, slot.key, original)
+        fixture.encrypted.failNextCommit = true
+        fixture.encrypted.failOnCommit = fixture.encrypted.commits + 2
+        assertCode("secure_storage_write_failed") { fixture.store.write(slot.scope, slot.key, replacement) }
+        assertEquals(original, fixture.store.read(slot.scope, slot.key))
+        assertEquals(original, fixture.reopen().read(slot.scope, slot.key))
+
+        fixture.store.write(slot.scope, slot.key, replacement)
+        fixture.store.write(scope, "another.preference", "saved")
+        assertEquals(replacement, fixture.store.read(slot.scope, slot.key))
+        assertEquals(replacement, fixture.reopen().read(slot.scope, slot.key))
+    }
+
+    @Test fun anotherStoreCannotRepublishRejectedExclusionsEvenIfRollbackCouldNotTouchMemory() {
+        val fixture = Fixture()
+        val other = SecureKeystoreStore(fixture.encrypted, fixture.privacy, fixture.keys::get)
+        val slot = SecureStorageKeyPolicy.preference(SecureAppPreference.EXCLUDED_APPS)
+        val original = """["org.example.one"]"""
+        fixture.store.write(slot.scope, slot.key, original)
+        fixture.encrypted.failNextCommit = true
+        fixture.encrypted.throwBeforeCommit = fixture.encrypted.commits + 2
+        assertCode("secure_storage_write_failed") {
+            fixture.store.write(slot.scope, slot.key, """["org.example.two"]""")
+        }
+        assertEquals(original, other.read(slot.scope, slot.key))
+        other.writeAtomically(scope, mapOf("profile" to "saved"))
+        val reopened = fixture.reopen()
+        assertEquals(original, reopened.read(slot.scope, slot.key))
+        assertEquals("saved", reopened.read(scope, "profile"))
+    }
+
     @Test fun failedEncryptionNeverPartiallyPublishesAnAtomicReplacement() {
         val fixture = Fixture()
         fixture.store.writeAtomically(scope, mapOf("profile" to "old-profile", "certificate" to "old-cert"))
@@ -147,73 +202,91 @@ class SecureKeystoreStoreTest {
 
     @Test fun diagnosticsRefusalSurvivesProviderFailureCleanupFailureAndRecreation() {
         val fixture = Fixture()
-        fixture.store.writeAutomaticDiagnosticsConsent(true)
-        assertTrue(fixture.store.readAutomaticDiagnosticsConsent())
+        fixture.store.writeAutomaticDiagnosticsConsent(account)
+        assertTrue(fixture.store.readAutomaticDiagnosticsConsent(account))
         fixture.keys.unavailable = true
         fixture.encrypted.failNextCommit = true
-        fixture.store.writeAutomaticDiagnosticsConsent(false)
-        assertFalse(fixture.reopen().readAutomaticDiagnosticsConsent())
+        fixture.store.writeAutomaticDiagnosticsConsent(null)
+        assertFalse(fixture.reopen().readAutomaticDiagnosticsConsent(account))
         fixture.keys.unavailable = false
-        assertFalse(fixture.reopen().readAutomaticDiagnosticsConsent())
+        assertFalse(fixture.reopen().readAutomaticDiagnosticsConsent(account))
         val consent = SecureStorageKeyPolicy.preference(SecureAppPreference.DIAGNOSTICS_AUTOMATIC_OPT_IN)
-        assertEquals("true", fixture.reopen().read(consent.scope, consent.key))
+        assertEquals(scope, fixture.reopen().read(consent.scope, consent.key))
     }
 
-    @Test fun existingEncryptedDiagnosticsConsentRemainsReadableWithoutAMigration() {
+    @Test fun anUnboundConsentNeedsANewExplicitOptIn() {
         val fixture = Fixture()
         val slot = SecureStorageKeyPolicy.preference(SecureAppPreference.DIAGNOSTICS_AUTOMATIC_OPT_IN)
         fixture.store.write(slot.scope, slot.key, "true")
-        assertTrue(fixture.reopen().readAutomaticDiagnosticsConsent())
-        fixture.store.writeAutomaticDiagnosticsConsent(false)
-        assertFalse(fixture.reopen().readAutomaticDiagnosticsConsent())
+        assertFalse(fixture.reopen().readAutomaticDiagnosticsConsent(account))
+        fixture.store.writeAutomaticDiagnosticsConsent(account)
+        assertTrue(fixture.reopen().readAutomaticDiagnosticsConsent(account))
+        assertFalse(fixture.reopen().readAutomaticDiagnosticsConsent("other"))
+        fixture.store.writeAutomaticDiagnosticsConsent(null)
+        assertFalse(fixture.reopen().readAutomaticDiagnosticsConsent(account))
     }
 
     @Test fun failedOptInCannotRemoveDurableRefusalButExplicitSuccessfulOptInCan() {
         val fixture = Fixture()
-        fixture.store.writeAutomaticDiagnosticsConsent(false)
+        fixture.store.writeAutomaticDiagnosticsConsent(null)
         fixture.keys.unavailable = true
-        assertCode("secure_storage_write_failed") { fixture.store.writeAutomaticDiagnosticsConsent(true) }
-        assertFalse(fixture.reopen().readAutomaticDiagnosticsConsent())
+        assertCode("secure_storage_write_failed") { fixture.store.writeAutomaticDiagnosticsConsent(account) }
+        assertFalse(fixture.reopen().readAutomaticDiagnosticsConsent(account))
         fixture.keys.unavailable = false
-        fixture.store.writeAutomaticDiagnosticsConsent(true)
-        assertTrue(fixture.reopen().readAutomaticDiagnosticsConsent())
+        fixture.store.writeAutomaticDiagnosticsConsent(account)
+        assertTrue(fixture.reopen().readAutomaticDiagnosticsConsent(account))
     }
 
     @Test fun failedRefusalCommitReportsFailureAndStillDeniesCurrentProcess() {
         val fixture = Fixture()
-        fixture.store.writeAutomaticDiagnosticsConsent(true)
+        fixture.store.writeAutomaticDiagnosticsConsent(account)
         fixture.privacy.failNextCommit = true
-        assertCode("secure_storage_write_failed") { fixture.store.writeAutomaticDiagnosticsConsent(false) }
-        assertFalse(fixture.store.readAutomaticDiagnosticsConsent())
-        // Total disk failure cannot promise a durable refusal. The caller is
-        // told persistence failed, rather than receiving a false acknowledgement.
-        assertTrue(fixture.reopen().readAutomaticDiagnosticsConsent())
+        assertCode("secure_storage_write_failed") { fixture.store.writeAutomaticDiagnosticsConsent(null) }
+        assertFalse(fixture.store.readAutomaticDiagnosticsConsent(account))
+        // The second independent write still removed the encrypted owner.
+        assertFalse(fixture.reopen().readAutomaticDiagnosticsConsent(account))
+    }
+
+    @Test fun failureOfBothRefusalWritesNeverConsentsForAnotherAccount() {
+        val fixture = Fixture()
+        fixture.store.writeAutomaticDiagnosticsConsent(account)
+        fixture.privacy.failNextCommit = true
+        fixture.encrypted.failNextCommit = true
+        assertCode("secure_storage_write_failed") { fixture.store.writeAutomaticDiagnosticsConsent(null) }
+        assertFalse(fixture.store.readAutomaticDiagnosticsConsent(account))
+        // With both writes lost, the previous owner remains on disk.
+        val reopened = fixture.reopen()
+        assertTrue(reopened.readAutomaticDiagnosticsConsent(account))
+        assertFalse(reopened.readAutomaticDiagnosticsConsent("other"))
+        // Ending the session removes that consent with the session material.
+        reopened.clearSessionMaterial()
+        assertFalse(fixture.reopen().readAutomaticDiagnosticsConsent(account))
     }
 
     @Test fun failedOptInMarkerRemovalRestoresRefusalInMemoryAndOnDisk() {
         val fixture = Fixture()
-        fixture.store.writeAutomaticDiagnosticsConsent(false)
+        fixture.store.writeAutomaticDiagnosticsConsent(null)
         fixture.privacy.failOnCommit = fixture.privacy.commits + 2
-        assertCode("secure_storage_write_failed") { fixture.store.writeAutomaticDiagnosticsConsent(true) }
-        assertFalse(fixture.store.readAutomaticDiagnosticsConsent())
-        assertFalse(fixture.reopen().readAutomaticDiagnosticsConsent())
-        fixture.store.writeAutomaticDiagnosticsConsent(true)
-        assertTrue(fixture.reopen().readAutomaticDiagnosticsConsent())
+        assertCode("secure_storage_write_failed") { fixture.store.writeAutomaticDiagnosticsConsent(account) }
+        assertFalse(fixture.store.readAutomaticDiagnosticsConsent(account))
+        assertFalse(fixture.reopen().readAutomaticDiagnosticsConsent(account))
+        fixture.store.writeAutomaticDiagnosticsConsent(account)
+        assertTrue(fixture.reopen().readAutomaticDiagnosticsConsent(account))
     }
 
     @Test fun failedFirstOptInEncryptedCommitCannotPublishConsentInMemoryOrAfterRecreation() {
         val fixture = Fixture()
         fixture.encrypted.failNextCommit = true
-        assertCode("secure_storage_write_failed") { fixture.store.writeAutomaticDiagnosticsConsent(true) }
-        assertFalse(fixture.store.readAutomaticDiagnosticsConsent())
-        assertFalse(fixture.reopen().readAutomaticDiagnosticsConsent())
+        assertCode("secure_storage_write_failed") { fixture.store.writeAutomaticDiagnosticsConsent(account) }
+        assertFalse(fixture.store.readAutomaticDiagnosticsConsent(account))
+        assertFalse(fixture.reopen().readAutomaticDiagnosticsConsent(account))
     }
 
     @Test fun malformedRefusalMarkerDeniesInsteadOfConsenting() {
         val fixture = Fixture()
-        fixture.store.writeAutomaticDiagnosticsConsent(true)
+        fixture.store.writeAutomaticDiagnosticsConsent(account)
         fixture.privacy.putRaw("automatic_diagnostics_denied", "wrong-type")
-        assertFalse(fixture.store.readAutomaticDiagnosticsConsent())
+        assertFalse(fixture.store.readAutomaticDiagnosticsConsent(account))
     }
 
     // C5-03: the Google continuation, read as GoogleAuthBridge reads it, is
@@ -328,6 +401,7 @@ class SecureKeystoreStoreTest {
         var commits = 0
         var failNextCommit = false
         var failOnCommit = -1
+        var throwBeforeCommit = -1
         fun reopen() = MemoryPreferences(disk)
         fun putRaw(key: String, value: Any) { memory[key] = value; disk[key] = value }
         override fun getAll(): MutableMap<String, *> = memory.toMutableMap()
@@ -356,6 +430,7 @@ class SecureKeystoreStoreTest {
             override fun apply() { commit() }
             override fun commit(): Boolean {
                 commits++
+                if (commits == throwBeforeCommit) throw IllegalStateException("synthetic commit unavailable")
                 if (clear) memory.clear()
                 changes.forEach { (key, value) -> if (value == null) memory.remove(key) else memory[key] = value }
                 if (failNextCommit || commits == failOnCommit) { failNextCommit = false; return false }

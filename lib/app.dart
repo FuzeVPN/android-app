@@ -746,9 +746,10 @@ void _registerBundledLicenses() {
     yield LicenseEntryWithLineBreaks(
       <String>['github.com/xtls/xray-core'],
       'Xray-core 26.11.9 (commit 676eaf66f8f0), used by Stealth mode. '
-      'FuzeVPN modified one file, app/proxyman/inbound/worker.go '
-      '(larger local UDP queues). Source code, including the modified '
-      'file and its patch: https://github.com/FuzeVPN/android-app '
+      'FuzeVPN modified 2 files, app/proxyman/inbound/worker.go '
+      '(larger local UDP queues) and transport/internet/splithttp/dialer.go '
+      '(an XHTTP cache per outbound). The modified files and their patch '
+      'are available at https://github.com/FuzeVPN/android-app '
       '(android/source-distribution).\n\n'
       '${await rootBundle.loadString('assets/licenses/XRAY-CORE.txt')}',
     );

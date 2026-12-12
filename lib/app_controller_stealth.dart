@@ -147,16 +147,18 @@ extension VpnStealth on VpnAppController {
   /// entries still valid (native code checks it again).
   bool _stealthCacheServes(_StealthState state, _StealthTarget target) {
     final _StealthCache? cache = state.cache;
-    return _stealthCacheValid(state, target.deviceId) &&
-        cache!.locationId == target.locationId &&
-        cache.destination == target.destination;
+    return _stealthCacheValid(state, target.deviceId) && cache!.matches(target);
   }
 
-  bool _stealthTargetCurrent(_StealthState state, _StealthTarget target) =>
+  bool _stealthDeviceCurrent(_StealthState state, _StealthTarget target) =>
       !_disposed &&
       identical(_stealth, state) &&
       currentDeviceId == target.deviceId &&
       profile?.userId == target.accountId;
+
+  bool _stealthTargetCurrent(_StealthState state, _StealthTarget target) =>
+      _stealthDeviceCurrent(state, target) &&
+      _stealthRefreshTarget(state) == target;
 
   /// GET /v1/me/stealth. A 404 is an API older than the mode; 409
   /// account_login_required keeps the mode from this session; any other
@@ -244,8 +246,10 @@ extension VpnStealth on VpnAppController {
     final DateTime now = DateTime.now();
     final String device = target.deviceId;
     final StealthAvailability? availability = state.availability;
-    final _SameEntries? same = state.sameEntries;
+    final _StealthCache? same = state.sameEntries;
+    final bool serves = _stealthCacheServes(state, target);
     if (availability == null ||
+        state.loginRequired ||
         !availability.acceptsEngine(engine) ||
         state.refusedDevices.contains(device) ||
         state.outdatedEngines[device] == engine ||
@@ -253,12 +257,15 @@ extension VpnStealth on VpnAppController {
         (!occasion && state.unavailableDevices.contains(device)) ||
         (state.notBefore?.isAfter(now) ?? false) ||
         isLocationMigrationPending ||
-        (same != null && same.deviceId == device && now.isBefore(same.until))) {
+        (same != null &&
+            serves &&
+            same.matches(target) &&
+            same.status.fingerprint == state.cache!.status.fingerprint &&
+            now.isBefore(same.status.refreshAfter))) {
       return false;
     }
     if (afterFailure) return true;
-    return !_stealthCacheServes(state, target) ||
-        state.cache!.status.refreshDueAt(now);
+    return !serves || state.cache!.status.refreshDueAt(now);
   }
 
   /// POST /v1/devices/{id}/stealth, then the raw body to native code. Each
@@ -299,23 +306,22 @@ extension VpnStealth on VpnAppController {
           status: status,
         );
         state.unavailableDevices.remove(target.deviceId);
-        // The API hands out a blocked entry while it stays active: the same
-        // entries for the same destination are not asked again before their
-        // refresh date.
-        if (afterFailure &&
-            previous != null &&
-            previous.deviceId == target.deviceId &&
-            previous.destination == target.destination &&
-            previous.status.fingerprint == status.fingerprint) {
-          state.sameEntries = _SameEntries(
-            target.deviceId,
-            status.refreshAfter,
-          );
-        }
+        // Suppress repeats only while the identical entries are still
+        // cached for this device, location and WireGuard endpoint.
+        state.sameEntries =
+            afterFailure &&
+                previous != null &&
+                previous.matches(target) &&
+                previous.status.fingerprint == status.fingerprint
+            ? state.cache
+            : null;
         return;
       } on ApiFailure catch (error) {
-        if (!_stealthTargetCurrent(state, target)) return;
+        // A new destination cancels the old request's retry and local
+        // unavailability. Device refusals and Retry-After still apply.
+        if (!_stealthDeviceCurrent(state, target)) return;
         if (error.code == 'account_changed_concurrently' && attempt == 0) {
+          if (!_stealthTargetCurrent(state, target)) return;
           continue;
         }
         await _noteStealthRefusal(state, target, engine, error);
@@ -347,7 +353,8 @@ extension VpnStealth on VpnAppController {
       case ApiFailure(code: 'stealth_unavailable'):
         // Nothing new: the cache serves while valid; without it, no stealth
         // for this device until the next connection or location change.
-        if (!_stealthCacheValid(state, device)) {
+        if (_stealthTargetCurrent(state, target) &&
+            !_stealthCacheValid(state, device)) {
           state.unavailableDevices.add(device);
         }
       case ApiFailure(code: 'stealth_engine_outdated'):
@@ -374,7 +381,7 @@ extension VpnStealth on VpnAppController {
   /// Stealth waits for both, since it needs the entries they allow.
   static const Duration _stealthConnectionWait = Duration(seconds: 2);
 
-  /// Before a WireGuard connection with [configuration], fresh from POST
+  /// Before a WireGuard connection with [target], fresh from POST
   /// /v1/devices: the transport asked of native code, or null for the
   /// direct connection, unchanged. Automatic and Stealth decide with the
   /// availability already read (at startup, a sign-in, a return to the
@@ -396,9 +403,7 @@ extension VpnStealth on VpnAppController {
   /// (entries renewed meanwhile): it then decides from what is known,
   /// without asking anything; Stealth waits for those entries.
   Future<WireGuardTransport?> _stealthTransport({
-    required String accountId,
-    required DeviceConfiguration configuration,
-    required Location location,
+    required _StealthTarget target,
     required bool stealthShown,
     required void Function() check,
   }) async {
@@ -419,12 +424,6 @@ extension VpnStealth on VpnAppController {
       }
       return null;
     }
-    final _StealthTarget target = _StealthTarget(
-      accountId: accountId,
-      deviceId: configuration.deviceId,
-      locationId: location.id,
-      destination: configuration.endpoint,
-    );
     return ConnectionTiming.measure('prepare.stealth', () async {
       // One bound for every wait below, started by the first one.
       Future<void>? bound;
@@ -450,7 +449,6 @@ extension VpnStealth on VpnAppController {
         if (!idle) {
           // Nothing is read or asked outside the queue: the cache as known
           // decides, and the direct connection is made without it.
-          state.target = target;
           return stealthProposable && _stealthCacheServes(state, target)
               ? WireGuardTransport.auto
               : null;
@@ -458,10 +456,9 @@ extension VpnStealth on VpnAppController {
       }
       return state.serial(() async {
         check();
-        state.target = target;
         // A connection is an occasion to ask again.
         state.unavailableDevices.remove(target.deviceId);
-        await _readStealthCache(state, accountId, target.deviceId);
+        await _readStealthCache(state, target.accountId, target.deviceId);
         check();
         if (_stealthEntriesWanted(state, target, engine, occasion: true)) {
           await _requestStealthEntries(state, target, engine);
@@ -536,6 +533,11 @@ extension VpnStealth on VpnAppController {
       );
       check();
       if (!granted) throw _ControllerFailure(await _vpnPermissionRefusal());
+      final _StealthTarget? cached = _cachedStealthTarget(
+        accountId,
+        device,
+        location.id,
+      );
       try {
         await gateway.connectCachedWireGuard(
           accountId: accountId,
@@ -544,12 +546,18 @@ extension VpnStealth on VpnAppController {
           transport: transport,
         );
       } on NativeVpnException catch (error) {
-        if (error.code != 'cached_profile_unavailable') rethrow;
         check();
-        return false;
+        if (error.code == 'cached_profile_unavailable') return false;
+        // Native code verified this profile and tried all its candidates.
+        // Refresh its entries once, never restart or change transport.
+        if (error.code == 'stealth_handshake_timeout' && cached != null) {
+          _stealth?.target = cached;
+          _requestStealthAfterFailure();
+        }
+        rethrow;
       }
       check();
-      _targetCachedStealthEntries(accountId, device, location.id);
+      _stealth?.target = cached;
       return true;
     });
   }
@@ -558,22 +566,20 @@ extension VpnStealth on VpnAppController {
   /// become the target of the next requests, through the tunnel, as POST
   /// /v1/devices sets it. Their destination is the one native code keeps
   /// them for; it checks it again at each start.
-  void _targetCachedStealthEntries(
+  _StealthTarget? _cachedStealthTarget(
     String accountId,
     String device,
     String locationId,
   ) {
-    final _StealthState? state = _stealth;
-    final _StealthCache? cache = state?.cache;
+    final _StealthCache? cache = _stealth?.cache;
     final String? destination = cache?.destination;
-    if (state == null ||
-        cache == null ||
+    if (cache == null ||
         destination == null ||
         cache.deviceId != device ||
         cache.locationId != locationId) {
-      return;
+      return null;
     }
-    state.target = _StealthTarget(
+    return (
       accountId: accountId,
       deviceId: device,
       locationId: locationId,
@@ -665,8 +671,17 @@ extension VpnStealth on VpnAppController {
   /// entries' own device, location and destination.
   _StealthTarget? _stealthRefreshTarget(_StealthState state) {
     final _StealthTarget? target = state.target;
-    if (target != null) return target;
     final _StealthCache? cache = state.cache;
+    if (target != null) {
+      // Direct WireGuard and OpenVPN may refresh an existing cache, but
+      // never acquire entries for a new destination on their own.
+      if ((protocolPreference == ProtocolPreference.wireGuard ||
+              protocolPreference == ProtocolPreference.openVpn) &&
+          cache?.matches(target) != true) {
+        return null;
+      }
+      return target;
+    }
     final String? location = cache?.locationId;
     final String? destination = cache?.destination;
     if (cache == null ||
@@ -678,7 +693,7 @@ extension VpnStealth on VpnAppController {
         tunnelState.locationId != location) {
       return null;
     }
-    return _StealthTarget(
+    return (
       accountId: state.accountId,
       deviceId: cache.deviceId,
       locationId: location,
@@ -809,7 +824,7 @@ class _StealthState {
   DateTime? notBefore;
 
   /// The same entries handed out again after a failure.
-  _SameEntries? sameEntries;
+  _StealthCache? sameEntries;
 
   bool preferenceNoticeShown = false;
 
@@ -846,27 +861,18 @@ class _StealthCache {
   final String? locationId;
   final String? destination;
   final StealthCacheStatus status;
+
+  bool matches(_StealthTarget target) =>
+      deviceId == target.deviceId &&
+      locationId == target.locationId &&
+      destination == target.destination;
 }
 
-class _StealthTarget {
-  const _StealthTarget({
-    required this.accountId,
-    required this.deviceId,
-    required this.locationId,
-    required this.destination,
-  });
-
-  final String accountId;
-  final String deviceId;
-  final String locationId;
-
-  /// The WireGuard endpoint of POST /v1/devices (`IPv4:51820`).
-  final String destination;
-}
-
-class _SameEntries {
-  const _SameEntries(this.deviceId, this.until);
-
-  final String deviceId;
-  final DateTime until;
-}
+/// Two registrations for the same device may have different locations or
+/// WireGuard endpoints. Compare the whole target, including on late replies.
+typedef _StealthTarget = ({
+  String accountId,
+  String deviceId,
+  String locationId,
+  String destination,
+});

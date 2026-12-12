@@ -288,9 +288,10 @@ class _DiagnosticStore implements SecureSessionStore {
 class _DiagnosticPreferences
     implements AppPreferenceStore, DiagnosticPreferenceStore {
   @override
-  Future<bool> readAutomaticDiagnostics() async => false;
+  Future<bool> readAutomaticDiagnostics({required String userId}) async =>
+      false;
   @override
-  Future<void> writeAutomaticDiagnostics(bool enabled) async {}
+  Future<void> writeAutomaticDiagnostics(String? userId) async {}
   @override
   Future<String?> readThemeMode() async => null;
   @override

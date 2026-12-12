@@ -29,13 +29,15 @@ internal data class VpnNotificationText(val title: Int, val text: Int, val proto
          * tunnel goes through the stealth engine (VpnState.stealth). [stealthStalled]: that tunnel
          * recovers without any usable stealth entry (stealth_recovery_stalled): it keeps its interface,
          * so the text still says that the traffic is blocked, and the title sends the user to the app,
-         * where the state says why.
+         * where the state says why. [openApp] asks the user to open the app on a failed restore,
+         * whether or not Android blocks traffic.
          */
         fun of(protocol: VpnProtocol?, status: VpnStatus, reconnecting: Boolean = false,
                actionRequired: Boolean = false, waitingForNetwork: Boolean = false,
-               stealth: Boolean = false, stealthStalled: Boolean = false): VpnNotificationText {
+               stealth: Boolean = false, stealthStalled: Boolean = false, openApp: Boolean = false): VpnNotificationText {
             val label = protocol?.let { protocolLabel(it, stealth) } ?: "VPN"
-            val title = R.string.vpn_notification_title
+            val title = if (openApp && status == VpnStatus.ERROR) R.string.vpn_tile_setup_required
+                else R.string.vpn_notification_title
             return when {
                 // A wait for a network says so, as a WireGuard recovery's does (campaign 28/11, E1). Without
                 // a tunnel and without Android's lockdown, the text still says that the traffic is not

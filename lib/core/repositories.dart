@@ -444,8 +444,10 @@ class VpnRuntimeState {
     this.systemProtection = const SystemVpnProtection(),
     this.retryAt,
     this.excludedApps,
+    this.skippedExclusions = const <String>[],
     this.noTunnelLeft = false,
     this.hostWithoutTunnel = false,
+    this.openVpnInterfaceHeld,
   });
 
   final VpnRuntimePhase phase;
@@ -471,10 +473,12 @@ class VpnRuntimeState {
   /// again (`retry_at`, device clock).
   final DateTime? retryAt;
 
-  /// While connected: the apps excluded from the VPN (split tunneling) that
-  /// were saved when this tunnel started (`excluded_apps`), as package names.
+  /// While connected: the exclusions passed to the engine at tunnel start.
   /// Null when native code did not say.
   final List<String>? excludedApps;
+
+  /// Saved exclusions Android could not find when the tunnel started.
+  final List<String> skippedExclusions;
 
   /// An error known to have left no tunnel of this app: native code had
   /// released it when it published the error, or the app had none when its
@@ -493,6 +497,9 @@ class VpnRuntimeState {
   /// (requestUserDisconnect). False when no host of this app runs, or when
   /// nothing says.
   final bool hostWithoutTunnel;
+
+  /// During OpenVPN recovery only. An older bridge may not report the TUN.
+  final bool? openVpnInterfaceHeld;
   List<String> get connectedIpFamilies =>
       isConnected ? ipFamilies : const <String>[];
 
@@ -558,6 +565,14 @@ class VpnRuntimeState {
       return raw is int && raw >= 0 ? raw : null;
     }
 
+    List<String>? packages(String key) => switch (value[key]) {
+      final List<Object?> apps
+          when apps.length <= ExcludedApps.maxApps &&
+              apps.every(ExcludedApps.isPackageName) =>
+        List<String>.unmodifiable(apps.cast<String>().toSet().toList()..sort()),
+      _ => null,
+    };
+
     String? safeText(String key, {bool identifier = false}) {
       final Object? raw = value[key];
       if (raw is! String || raw.isEmpty || raw.length > 160) return null;
@@ -588,6 +603,13 @@ class VpnRuntimeState {
           value['connected_at'] == null,
       hostWithoutTunnel:
           rawPhase == 'error' && value['host_without_tunnel'] == true,
+      openVpnInterfaceHeld:
+          rawPhase == 'connecting' &&
+              protocol == VpnProtocol.openVpn &&
+              messageCode == 'openvpn_reconnecting' &&
+              value['openvpn_interface_held'] is bool
+          ? value['openvpn_interface_held'] as bool
+          : null,
       ipFamilies: switch (value['ip_families']) {
         ['ipv4', 'ipv6'] => const ['ipv4', 'ipv6'],
         ['ipv4'] => const ['ipv4'],
@@ -614,15 +636,8 @@ class VpnRuntimeState {
       retryAt: messageCode == 'openvpn_renewal_rate_limited'
           ? timestamp('retry_at')
           : null,
-      excludedApps: switch (value['excluded_apps']) {
-        final List<Object?> apps
-            when apps.length <= ExcludedApps.maxApps &&
-                apps.every(ExcludedApps.isPackageName) =>
-          List<String>.unmodifiable(
-            apps.cast<String>().toSet().toList()..sort(),
-          ),
-        _ => null,
-      },
+      excludedApps: packages('excluded_apps'),
+      skippedExclusions: packages('skipped_exclusions') ?? const <String>[],
     );
   }
 
@@ -644,8 +659,10 @@ class VpnRuntimeState {
         systemProtection: systemProtection ?? this.systemProtection,
         retryAt: retryAt,
         excludedApps: excludedApps,
+        skippedExclusions: skippedExclusions,
         noTunnelLeft: noTunnelLeft,
         hostWithoutTunnel: hostWithoutTunnel,
+        openVpnInterfaceHeld: openVpnInterfaceHeld,
       );
 
   @override

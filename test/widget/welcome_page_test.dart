@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/app_controller.dart';
+import 'package:fuzevpn_android/core/device_profile.dart';
 import 'package:fuzevpn_android/core/models.dart';
 import 'package:fuzevpn_android/features/auth/auth_page.dart';
 import 'package:fuzevpn_android/features/auth/guest_claim_page.dart';
@@ -14,6 +15,31 @@ import 'package:fuzevpn_android/l10n/generated/app_localizations.dart';
 import '../support/welcome_ui_fixture.dart';
 
 void main() {
+  testWidgets('Fire TV directs subscribers to sign in without a Play action', (
+    tester,
+  ) async {
+    final controller = WelcomeUiController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      welcomeUiTestApp(
+        controller,
+        DeviceProfileScope(
+          profile: const DeviceProfile(television: true, amazon: true),
+          child: WelcomePage(controller: controller),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final copy = AppLocalizations.of(tester.element(find.byType(WelcomePage)));
+    expect(find.text(copy.billing_otherStore), findsOneWidget);
+    expect(find.byKey(const ValueKey('welcome-start')), findsNothing);
+    expect(find.byKey(const ValueKey('welcome-restore')), findsNothing);
+    final signIn = find.byKey(const ValueKey('welcome-sign-in'));
+    await _reveal(tester, signIn);
+    expect(tester.widget<OutlinedButton>(signIn).onPressed, isNotNull);
+    expect(tester.widget<OutlinedButton>(signIn).autofocus, isTrue);
+  });
+
   for (final language in AppLanguages.all) {
     testWidgets(
       'welcome ${language.tag} keeps every entry action reachable at 320dp and 200% text',

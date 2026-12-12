@@ -50,6 +50,7 @@ Future<(_SignedInHarness, _SplitTunnelTunnel)> _splitTunnelHarness({
 void _connectedWith(
   _SignedInHarness h,
   List<String>? apps, {
+  List<String> skipped = const <String>[],
   SystemVpnProtection protection = const SystemVpnProtection(),
 }) {
   h.tunnel.state = VpnRuntimeState(
@@ -57,6 +58,7 @@ void _connectedWith(
     protocol: VpnProtocol.wireGuard,
     locationId: _frankfurt.id,
     excludedApps: apps,
+    skippedExclusions: skipped,
     systemProtection: protection,
   );
   h.controller.tunnelState = h.tunnel.state;
@@ -154,6 +156,26 @@ void splitTunnelControllerTests() {
       expect(h.controller.canReconnectToApplyExcludedApps, isFalse);
     });
 
+    test('a server missing from the catalogue prevents a split tunnel '
+        'reconnection before any stop', () async {
+      final (h, tunnel) = await _splitTunnelHarness();
+      addTearDown(h.close);
+      _connectedWith(h, const <String>[]);
+      await h.controller.setAppExcluded(_bank, true);
+      h.api.locationsResult = const [_frankfurt02];
+      await h.controller.refreshLocations();
+      expect(h.controller.excludedAppsAwaitReconnect, isTrue);
+      expect(h.controller.excludedAppsTargetUnavailable, isTrue);
+      expect(h.controller.canReconnectToApplyExcludedApps, isFalse);
+      await h.controller.reconnectToApplyExcludedApps();
+      expect(tunnel.disconnectCalls, 0);
+      expect(h.controller.isConnected, isTrue);
+      h.api.locationsResult = const [_frankfurt];
+      await h.controller.refreshLocations();
+      expect(h.controller.excludedAppsTargetUnavailable, isFalse);
+      expect(h.controller.canReconnectToApplyExcludedApps, isTrue);
+    });
+
     test('without a connected tunnel, or a list it did not name, nothing is '
         'offered', () async {
       final (h, tunnel) = await _splitTunnelHarness(saved: {_bank});
@@ -184,15 +206,21 @@ void splitTunnelControllerTests() {
       _connectedWith(h, const <String>[], protection: lockdown);
       expect(h.controller.excludedAppsBlockedByLockdown, isFalse);
       await h.controller.setAppExcluded(_bank, true);
+      expect(h.controller.excludedAppsBlockedByLockdown, isFalse);
+      _connectedWith(h, null, protection: lockdown);
+      expect(h.controller.excludedAppsBlockedByLockdown, isFalse);
+      _connectedWith(h, const <String>[_bank], protection: lockdown);
+      expect(h.controller.excludedAppsBlockedByLockdown, isTrue);
+      await h.controller.setAppExcluded(_bank, false);
       expect(h.controller.excludedAppsBlockedByLockdown, isTrue);
       _connectedWith(
         h,
-        const <String>[],
+        const <String>[_bank],
         protection: const SystemVpnProtection(alwaysOn: true, lockdown: false),
       );
       expect(h.controller.excludedAppsBlockedByLockdown, isFalse);
       // Unknown: never presented as on.
-      _connectedWith(h, const <String>[]);
+      _connectedWith(h, const <String>[_bank]);
       expect(h.controller.excludedAppsBlockedByLockdown, isFalse);
     });
 
@@ -261,8 +289,7 @@ void splitTunnelControllerTests() {
       const String gone = 'org.example.gone';
       final (h, tunnel) = await _splitTunnelHarness(saved: {_bank, gone});
       addTearDown(h.close);
-      // Native code names the list it read, the uninstalled app included.
-      _connectedWith(h, const <String>[_bank, gone]);
+      _connectedWith(h, const <String>[_bank], skipped: const [gone]);
       expect(h.controller.excludedAppsAwaitReconnect, isFalse);
       // The forgetting fails first, then succeeds.
       tunnel.writeFailure = const NativeVpnException(
@@ -286,6 +313,57 @@ void splitTunnelControllerTests() {
       await h.controller.setAppExcluded(_game, true);
       expect(h.controller.excludedAppsAwaitReconnect, isTrue);
     });
+
+    test('an app that loses its launcher remains in the current tunnel '
+        'until a new tunnel reports its removal', () async {
+      final (h, tunnel) = await _splitTunnelHarness(saved: {_bank});
+      addTearDown(h.close);
+      _connectedWith(h, const [_bank]);
+      tunnel.apps = const [InstalledApp(packageName: _game, label: 'Game')];
+      await h.controller.launchableApps();
+      await pumpEventQueue();
+      expect(tunnel.saved, isEmpty);
+      expect(h.controller.appliedExcludedApps, [_bank]);
+      expect(h.controller.excludedAppsAwaitReconnect, isTrue);
+      _connectedWith(h, const []);
+      expect(h.controller.excludedAppsAwaitReconnect, isFalse);
+    });
+
+    test('a launcher result from before startup cannot override an '
+        'exclusion Android skipped', () async {
+      final (h, tunnel) = await _splitTunnelHarness(saved: {_bank});
+      addTearDown(h.close);
+      await h.controller.launchableApps();
+      await pumpEventQueue();
+      tunnel.emitState(
+        VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+          locationId: _frankfurt.id,
+          excludedApps: const [],
+          skippedExclusions: const [_bank],
+        ),
+      );
+      await pumpEventQueue();
+      expect(h.controller.appliedExcludedApps, isEmpty);
+      expect(h.controller.excludedAppsAwaitReconnect, isFalse);
+      // Only a new launcher query can prove the app is available again.
+      await h.controller.launchableApps();
+      await pumpEventQueue();
+      expect(h.controller.excludedAppsAwaitReconnect, isTrue);
+    });
+
+    test(
+      'an app skipped at startup can be selected again once reinstalled',
+      () async {
+        final (h, _) = await _splitTunnelHarness();
+        addTearDown(h.close);
+        _connectedWith(h, const [], skipped: const [_bank]);
+        await h.controller.launchableApps();
+        await h.controller.setAppExcluded(_bank, true);
+        expect(h.controller.excludedAppsAwaitReconnect, isTrue);
+      },
+    );
 
     test('an empty launcher answer forgets nothing', () async {
       final (h, tunnel) = await _splitTunnelHarness(saved: {_bank});

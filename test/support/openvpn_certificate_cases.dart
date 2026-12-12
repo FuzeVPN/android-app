@@ -163,6 +163,87 @@ void openVpnCertificateTests() {
       expect(h.controller.canRenewOpenVpnCertificate, isFalse);
     });
 
+    test('a renewal uses the device location after a failed startup read, '
+        'even when a different selection survived a restart', () async {
+      final h = await _restoredHarness(
+        events: [],
+        preferences: _FakePreferences()
+          ..selectedProtocol = 'openvpn'
+          ..selectedLocation = _frankfurt02.id,
+        prepare: (api, store, tunnel) {
+          api.locationsResult = [_frankfurt, _frankfurt02];
+          api.deviceListResult = _devices(
+            'device-current',
+            location: _listed(_frankfurt),
+          );
+          api.listDevicesFailure = const ApiNetworkException();
+          api.openVpnActivation = _openVpnActivation('device-current');
+          tunnel.openVpnCertificateStatus = _certificate(
+            OpenVpnCertificatePhase.valid,
+            renewed,
+          );
+        },
+      );
+      addTearDown(h.close);
+      await pumpEventQueue();
+      expect(h.controller.selectedLocation?.id, _frankfurt02.id);
+      expect(h.controller.activeDeviceLocation, isNull);
+      expect(h.controller.canRenewOpenVpnCertificate, isTrue);
+
+      h.api.listDevicesFailure = null;
+      await h.controller.renewOpenVpnProfile();
+      expect(h.api.renewOpenVpnCalls, 1);
+      expect(h.api.startMigrationCalls, isEmpty);
+      expect(h.api.registerDeviceCalls, isEmpty);
+      final sent = h.tunnel.openVpnConnections.single;
+      expect(
+        sent.activation.serverName,
+        'frankfurt-01.openvpn.fuzevpn.internal',
+      );
+      expect(sent.location.id, _frankfurt.id);
+      expect(sent.location.displayName, _frankfurt.displayName);
+      expect(h.controller.activeDeviceLocation?.id, _frankfurt.id);
+      expect(h.controller.selectedLocation?.id, _frankfurt02.id);
+    });
+
+    for (final cause in ['offline', 'missing', 'unsupported']) {
+      test('a renewal keeps a live tunnel when the new device check '
+          'fails ($cause)', () async {
+        final h = await _certificateHarness(
+          prepare: (api, store, tunnel) => tunnel.openVpnCertificateStatus =
+              _certificate(OpenVpnCertificatePhase.valid, renewed),
+        );
+        addTearDown(h.close);
+        h.tunnel.emitConnected(VpnProtocol.openVpn);
+        await pumpEventQueue();
+        expect(h.controller.canRenewOpenVpnCertificate, isTrue);
+        if (cause == 'offline') {
+          h.api.listDevicesFailure = const ApiNetworkException();
+        } else if (cause == 'missing') {
+          h.api.deviceListResult = _devices('another-device');
+        } else {
+          h.api.locationsResult = const [
+            Location(
+              id: 'frankfurt-01',
+              city: 'Frankfurt',
+              countryCode: 'DE',
+              displayName: 'Frankfurt 1',
+              supportedProtocols: {VpnProtocol.wireGuard},
+            ),
+          ];
+        }
+
+        await h.controller.renewOpenVpnProfile();
+        expect(h.controller.notice, isNotNull);
+        expect(h.controller.isConnected, isTrue);
+        expect(h.controller.isConnecting, isFalse);
+        expect(h.tunnel.disconnectCalls, 0);
+        expect(h.tunnel.openVpnCsrCalls, isEmpty);
+        expect(h.api.renewOpenVpnCalls, 0);
+        expect(h.tunnel.openVpnConnections, isEmpty);
+      });
+    }
+
     // The device list names the location without its protocols: reading them
     // there disabled the button as soon as the list included this device
     // (found on the Android 14 VM, 11/11/2026).

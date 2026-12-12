@@ -223,6 +223,21 @@ void main() {
       expect(received?.arguments, isNull);
     });
 
+    testWidgets('identifie Play seulement sur déclaration explicite', (
+      tester,
+    ) async {
+      for (final source in <Object?>[true, false, 'true', null]) {
+        answer(
+          (_) => <String, Object?>{
+            'television': false,
+            'amazon': false,
+            'play_install': source,
+          },
+        );
+        expect((await DeviceProfile.load()).playInstall, source == true);
+      }
+    });
+
     testWidgets('garde le téléphone sans réponse valable', (tester) async {
       answer((_) => <String, Object>{'television': 'yes', 'amazon': false});
       expect(await DeviceProfile.load(), DeviceProfile.handheld);

@@ -502,6 +502,33 @@ class SessionRenewalTest {
         assertNull(SessionRenewalContract.retryAfterSeconds("soon", clock))
     }
 
+    @Test fun absoluteRetryAfterUsesServerTimeAndThenTheMonotonicDeadline() {
+        val date = "Sat, 14 Nov 2026 12:00:00 GMT"
+        val retry = "Sat, 14 Nov 2026 12:02:00 GMT"
+        val noon = Instant.parse("2026-11-14T12:00:00Z")
+        for (deviceTime in listOf(noon.minusSeconds(3600), noon.plusSeconds(3600))) {
+            assertEquals(120L, SessionRenewalContract.retryAfterSeconds(retry, deviceTime, date))
+            assertEquals(120L, SessionRenewalContract.retryAfterSeconds("120", deviceTime, date))
+            assertEquals(0L, SessionRenewalContract.retryAfterSeconds(date, deviceTime, retry))
+            assertEquals(86_400L, SessionRenewalContract.retryAfterSeconds(
+                "Mon, 16 Nov 2026 12:00:00 GMT", deviceTime, date))
+        }
+        assertEquals(120L, SessionRenewalContract.retryAfterSeconds(retry, noon, "unreadable"))
+        renewable(accessIn = Duration.ofMinutes(1))
+        skew = Duration.ofHours(-1)
+        val renewal = renewal()
+        answers += { response(429, """{"error":"rate_limited"}""",
+            DateTimeFormatter.RFC_1123_DATE_TIME.format(clock.plusSeconds(120).atOffset(ZoneOffset.UTC))) }
+        fun remaining() = assertThrows(SessionRenewalException::class.java) {
+            runBlocking { renewal.ensureFresh(ACCOUNT, host, force = true) }
+        }.retryAfterSeconds
+        assertEquals(120L, remaining())
+        clock = clock.plusSeconds(30)
+        skew = Duration.ofHours(1)
+        assertEquals(90L, remaining())
+        assertEquals(1, sent.size)
+    }
+
     @Test fun onlyAnExpiringRenewableSessionIsRenewed() = runBlocking {
         classic()
         assertEquals(SessionAccess(SessionKind.CLASSIC, classicPayload()), renewal().ensureFresh(ACCOUNT, host))

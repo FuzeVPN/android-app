@@ -42,7 +42,7 @@ internal class StealthPlan(
  * from the first candidate (the node's entry: the relay stays the last resort, stealth-api.md
  * « Ordre d'essai »); in RECOVERING without proof, the next candidate in that order every
  * [candidateMillis], back to the first after the last, and after a whole round the same with a
- * growing pause (reconnectBackoffMillis), as the tunnel and its kill switch stay. Used under the
+ * growing pause (reconnectBackoffMillis). A fresh proof cancels any restart still pending. Used under the
  * bridge's tunnel mutex, from its recovery refresh; a monotonic clock.
  */
 internal class StealthOutboundRecovery(
@@ -83,9 +83,14 @@ internal class StealthOutboundRecovery(
         }
         when (state) {
             WireGuardRecoveryPolicy.State.CONNECTED -> {
+                // The bridge observes the peer before asking for an action. Even a new outage may
+                // already have a fresh proof. A deferred RESTART would replace that working path
+                // and leave its unproven replacement labelled CONNECTED, without a NEXT.
+                restartPending = false
                 recovering = false
                 switchesThisRound = 0
                 rounds = 0
+                return Action.NONE
             }
             WireGuardRecoveryPolicy.State.WAITING_NETWORK -> {
                 // Nothing reaches an entry without a network: act once it is back.

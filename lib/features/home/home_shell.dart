@@ -145,6 +145,18 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
               ? Row(
                   children: <Widget>[
                     NavigationRail(
+                      // On TV the keyboard reserves half the screen. Short
+                      // windows and enlarged labels also need a scrollable
+                      // rail. Leave the page as the only scrollable otherwise.
+                      scrollable:
+                          MediaQuery.viewInsetsOf(context).bottom > 0 ||
+                          constraints.maxHeight -
+                                  MediaQuery.paddingOf(context).vertical <
+                              320 +
+                                  destinations.length *
+                                      MediaQuery.textScalerOf(
+                                        context,
+                                      ).scale(16),
                       selectedIndex: _index,
                       groupAlignment: -0.85,
                       minWidth: 104,

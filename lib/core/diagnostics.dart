@@ -261,7 +261,7 @@ class DiagnosticService extends ChangeNotifier {
   int _blockedUntil = 0;
   int? _lastAutomaticAt;
   bool _disposed = false;
-  bool _automaticConsent = false;
+  String? _consentingAccount;
   Timer? _retryTimer;
   Future<void>? _pumpFuture;
   DiagnosticError? _lastError;
@@ -279,7 +279,8 @@ class DiagnosticService extends ChangeNotifier {
   /// leaves the current access.
   Future<void> Function()? sessionRefresher;
 
-  bool get automaticConsent => _automaticConsent;
+  bool get automaticConsent =>
+      _account != null && _account == _consentingAccount;
   DiagnosticSendStatus get status => _status;
   DiagnosticReport? get preparedReport {
     // Local-only reports have no delivery timer. Enforce their lifetime on
@@ -347,8 +348,9 @@ class DiagnosticService extends ChangeNotifier {
   }
 
   void setAutomaticConsent(bool value) {
-    if (_disposed || value == _automaticConsent) return;
-    _automaticConsent = value;
+    final owner = value ? _account : null;
+    if (_disposed || owner == _consentingAccount) return;
+    _consentingAccount = owner;
     if (!value) {
       _queue.removeWhere((report) => report.automatic);
     }
@@ -421,7 +423,7 @@ class DiagnosticService extends ChangeNotifier {
       httpStatus: httpStatus,
     );
     final now = _tick();
-    if (!_automaticConsent ||
+    if (!automaticConsent ||
         !_sessionUsable ||
         _metadata.appVersion == null ||
         !_importantCodes.contains(error.code) ||
@@ -591,7 +593,7 @@ class DiagnosticService extends ChangeNotifier {
   }
 
   /// Withdraws pending manual delivery without clearing observations or auto consent.
-  /// An already submitted request cannot be unsent; its late result is ignored.
+  /// A late response can still delay the queue without changing the report.
   void cancelManual() {
     if (_disposed) return;
     for (final report in _queue.where((report) => !report.automatic)) {
@@ -672,7 +674,7 @@ class DiagnosticService extends ChangeNotifier {
 
   bool _eligible(DiagnosticReport report, int now) =>
       _owns(report) &&
-      (!report.automatic || _automaticConsent) &&
+      (!report.automatic || automaticConsent) &&
       !report._delivery.terminal &&
       report._delivery.attempts < maxAttempts &&
       now - report._collectedAt < queueTtlMs &&
@@ -723,7 +725,7 @@ class DiagnosticService extends ChangeNotifier {
       if (!_owns(report) ||
           !_queue.contains(report) ||
           !_sessionUsable ||
-          (report.automatic && !_automaticConsent) ||
+          (report.automatic && !automaticConsent) ||
           _token != token ||
           delivery.revision != revision) {
         _sending = null;
@@ -736,16 +738,23 @@ class DiagnosticService extends ChangeNotifier {
         if (_owns(report) &&
             _queue.contains(report) &&
             delivery.revision == revision &&
-            (!report.automatic || _automaticConsent)) {
+            (!report.automatic || automaticConsent)) {
           delivery.end = _Delivered(receipt);
           _queue.remove(report);
           _showDelivery(report, DiagnosticSendStatus.sent, receipt: receipt);
         }
       } on DiagnosticFailure catch (failure) {
-        if (_owns(report) &&
-            _queue.contains(report) &&
+        if (!_owns(report)) continue;
+        // Retry-After covers this account's entire queue, even if the request
+        // was cancelled in flight or exhausted its final attempt.
+        final serverDelay = failure.retryAfterSeconds;
+        if (serverDelay != null &&
+            (failure.retryable || failure.httpStatus == 429)) {
+          _blockedUntil = max(_blockedUntil, _tick() + serverDelay * 1000);
+        }
+        if (_queue.contains(report) &&
             delivery.revision == revision &&
-            (!report.automatic || _automaticConsent)) {
+            (!report.automatic || automaticConsent)) {
           delivery.failure = failure;
           if (failure.httpStatus == 401 || failure.httpStatus == 403) {
             delivery.rejectedToken = token;
@@ -755,10 +764,8 @@ class DiagnosticService extends ChangeNotifier {
               failure: failure,
             );
           } else if (failure.retryable && delivery.attempts < maxAttempts) {
-            final delaySeconds = max(
-              failure.retryAfterSeconds ?? 0,
-              (delivery.attempts == 1 ? 30 : 120) + _jitter.nextInt(10),
-            );
+            final delaySeconds =
+                (delivery.attempts == 1 ? 30 : 120) + _jitter.nextInt(10);
             delivery.nextAt = _tick() + delaySeconds * 1000;
             // Back pressure applies to this account's whole queue.
             _blockedUntil = max(_blockedUntil, delivery.nextAt);
@@ -821,7 +828,7 @@ class DiagnosticService extends ChangeNotifier {
       (report) =>
           !_owns(report) ||
           now - report._collectedAt >= queueTtlMs ||
-          (report.automatic && !_automaticConsent),
+          (report.automatic && !automaticConsent),
     );
   }
 

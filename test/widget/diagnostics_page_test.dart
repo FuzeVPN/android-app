@@ -685,16 +685,18 @@ class _DiagnosticStore implements SecureSessionStore {
 
 class _DiagnosticPreferences
     implements AppPreferenceStore, DiagnosticPreferenceStore {
-  bool automatic = false;
+  String? owner;
+  bool get automatic => owner != null;
   bool failWrite = false;
   @override
-  Future<bool> readAutomaticDiagnostics() async => automatic;
+  Future<bool> readAutomaticDiagnostics({required String userId}) async =>
+      userId == owner;
   @override
-  Future<void> writeAutomaticDiagnostics(bool enabled) async {
+  Future<void> writeAutomaticDiagnostics(String? userId) async {
     if (failWrite) {
       throw const NativeVpnException('secure_storage_write_failed');
     }
-    automatic = enabled;
+    owner = userId;
   }
 
   @override

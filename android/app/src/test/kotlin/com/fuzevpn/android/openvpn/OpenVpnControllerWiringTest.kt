@@ -1,5 +1,6 @@
 package com.fuzevpn.android.openvpn
 
+import com.fuzevpn.android.openvpn.OpenVpnController.IdentityGeneration
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertTrue
@@ -41,5 +42,68 @@ class OpenVpnControllerWiringTest {
             .findAll(source).map { it.groupValues[1] }.toList()
         assertEquals(guards.toString(), 3, guards.size)
         assertTrue(guards.toString(), guards.all { it == "ownedNative.nativeSessionInUse()" })
+    }
+
+    @Test fun bothStartsRetireThePreviousGenerationOnlyAfterTheNativeProof() {
+        val start = source.substringAfter("private suspend fun startValidatedProfileLocked(")
+            .substringBefore("private fun persistActivation(")
+        assertTrue(start.contains("if (terminal?.isConnected() == true && isConnected()) {"))
+        assertTrue(start.substringAfter("if (terminal?.isConnected() == true && isConnected()) {")
+            .substringBefore("return OpenVpnStartResult.connected()").contains("finishRetirementAfterProof("))
+        assertEquals(2, source.split("val started = startValidatedProfileLocked(").size - 1)
+        val persist = source.substringAfter("private fun persistActivation(").substringBefore("private fun deleteIdentity(")
+        assertTrue(persist.contains("values.putAll(renewalGenerations(identity.baseIdentityId, identity.generation))"))
+        assertTrue(persist.contains("secureStore.updateAtomically("))
+    }
+
+    @Test fun aLocalProofAfterProcessDeathCompletesThePersistedRenewalOnceInEitherDirection() {
+        for (proven in IdentityGeneration.entries) {
+            // Renewal committed, but no network or Core proof before process
+            // death. Only the durable fields reach the local restart.
+            val stored = OpenVpnController.renewalGenerations("device", proven).toMutableMap()
+            val deleted = mutableListOf<IdentityGeneration>()
+            assertEquals(proven.wireValue, stored["fuzevpn.openvpn.device.active_generation"])
+            assertEquals(proven.other().wireValue, stored["fuzevpn.openvpn.device.retired_generation"])
+            repeat(2) {
+                OpenVpnController.finishRetirementAfterProof(
+                    "device", proven, stored::get,
+                    deleteGeneration = { deleted.add(it) },
+                    clearMarker = { stored.remove(it) },
+                )
+            }
+            assertEquals(listOf(proven.other()), deleted)
+            assertEquals(mapOf("fuzevpn.openvpn.device.active_generation" to proven.wireValue), stored)
+        }
+    }
+
+    @Test fun anUnavailableKeystoreDefersCleanupAndAStaleMarkerNeverDeletesAnActiveOrPendingKey() {
+        val active = IdentityGeneration.ALTERNATE
+        val stored = OpenVpnController.renewalGenerations("device", active).toMutableMap()
+        val deleted = mutableListOf<IdentityGeneration>()
+        var unavailable = true
+        fun prove() = OpenVpnController.finishRetirementAfterProof(
+            "device", active, stored::get,
+            deleteGeneration = {
+                if (unavailable) error("Keystore unavailable")
+                deleted.add(it)
+            },
+            clearMarker = { stored.remove(it) },
+        )
+        prove()
+        assertEquals("a", stored["fuzevpn.openvpn.device.retired_generation"])
+        unavailable = false
+        stored["fuzevpn.openvpn.device.renewal_pending"] = "a"
+        prove()
+        stored.remove("fuzevpn.openvpn.device.renewal_pending")
+        stored["fuzevpn.openvpn.device.active_generation"] = "a"
+        prove()
+        stored["fuzevpn.openvpn.device.active_generation"] = "b"
+        stored["fuzevpn.openvpn.device.retired_generation"] = "b"
+        prove()
+        assertTrue(deleted.isEmpty())
+        stored["fuzevpn.openvpn.device.retired_generation"] = "a"
+        prove()
+        assertEquals(listOf(IdentityGeneration.LEGACY), deleted)
+        assertEquals(setOf("fuzevpn.openvpn.device.active_generation"), stored.keys)
     }
 }

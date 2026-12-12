@@ -74,6 +74,7 @@ def validate(root, registry):
         if 'sha256' in artifact or LEGACY_ARTIFACTS.get(key) != artifact.get('version'):
             require(bool(re.fullmatch('[0-9a-f]{64}', str(artifact.get('sha256')))), f'{key}: missing or invalid artifact hash')
     evidence = {}
+    supporting_evidence = set()
     for entry in registry.get('evidence', []):
         key = entry.get('id')
         require(key not in evidence, f'Duplicate evidence: {key}')
@@ -89,19 +90,33 @@ def validate(root, registry):
                 require(artifact_id in artifacts, f'{key}: unknown artifact {artifact_id}')
             bound = payload.get('artifact_sha256', {})
             counts = payload.get('test_counts')
-            if LEGACY_EVIDENCE.get(key) != digest:
+            historical = LEGACY_EVIDENCE.get(key) == digest
+            static = entry.get('kind') in STATIC_EVIDENCE_KINDS
+            if not historical:
                 require(isinstance(bound, dict) and set(bound) == set(entry.get('artifacts', [])) and bool(bound)
                         and all(re.fullmatch('[0-9a-f]{64}', str(value)) for value in bound.values()),
                         f'{key}: evidence must bind each cited artifact by SHA-256')
-                require(entry.get('kind') in STATIC_EVIDENCE_KINDS or (isinstance(counts, dict) and counts.get('total')),
+                require(static or (isinstance(counts, dict) and counts.get('total')),
                         f'{key}: test evidence without executed test counts')
             for artifact_id, artifact_digest in (bound.items() if isinstance(bound, dict) else []):
                 require(artifact_digest == artifacts.get(artifact_id, {}).get('sha256'), f'{key}: wrong APK or artifact hash')
-            if counts:
+            if historical or static:
+                supporting_evidence.add(key)
+            if counts is not None:
                 fields = ['total', 'passed', 'failures', 'errors', 'skipped']
-                require(all(type(counts.get(f)) is int and counts[f] >= 0 for f in fields), f'{key}: invalid test counts')
-                if all(type(counts.get(f)) is int for f in fields):
+                valid = isinstance(counts, dict) and all(type(counts.get(f)) is int and counts[f] >= 0 for f in fields)
+                require(valid, f'{key}: invalid test counts')
+                if valid:
                     require(counts['total'] == sum(counts[f] for f in fields[1:]), f'{key}: ignored/failed tests counted as passed')
+                    if not historical and not static:
+                        require(counts['total'] > counts['skipped'], f'{key}: no test was executed')
+                        exclusions = payload.get('skipped_tests', {})
+                        require(isinstance(exclusions, dict) and len(exclusions) == counts['skipped']
+                                and all(name.strip() and isinstance(reason, str) and reason.strip()
+                                        for name, reason in exclusions.items()),
+                                f'{key}: each skipped test needs a name and a reason')
+                    if counts['passed']:
+                        supporting_evidence.add(key)
             text = path.read_text(encoding='utf-8')
             mac_prefix = '/' + 'Users' + '/'
             linux_prefix = '/' + 'home' + '/'
@@ -124,10 +139,13 @@ def validate(root, registry):
         require(bool(refs), f'{key}: verdict without evidence')
         for ref in refs:
             require(ref in evidence, f'{key}: missing evidence {ref}')
+        if item.get('verdict') == 'validated':
+            require(any(ref in supporting_evidence for ref in refs), f'{key}: no supporting inspection or passed test')
         for artifact_id in item.get('artifacts', []):
             require(artifact_id in artifacts, f'{key}: unknown artifact {artifact_id}')
             if item.get('verdict') == 'validated':
-                require(any(artifact_id in evidence.get(ref, {}).get('artifacts', []) for ref in refs), f'{key}: evidence linked to wrong APK/version')
+                require(any(ref in supporting_evidence and artifact_id in evidence.get(ref, {}).get('artifacts', [])
+                            for ref in refs), f'{key}: evidence linked to wrong APK/version or no passed test')
         if item.get('verdict') in ['blocked', 'failed']:
             require(bool(item.get('prerequisites')), f'{key}: missing next prerequisite')
         for doc in item.get('documents', []):

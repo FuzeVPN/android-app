@@ -62,7 +62,8 @@ internal object Settings {
 }
 internal object WireGuardForegroundNotifier {
     fun startProtocol(context: Any, protocol: VpnProtocol?, status: VpnStatus,
-        requiresAction: Boolean = false, isReconnecting: Boolean = false, isWaitingForNetwork: Boolean = false) {}
+        requiresAction: Boolean = false, isReconnecting: Boolean = false, isWaitingForNetwork: Boolean = false,
+        openApp: Boolean = false) {}
 }
 internal object NativeConnectionTiming {
     fun <T> span(timing: Any?, stage: String, block: () -> T): T = block()

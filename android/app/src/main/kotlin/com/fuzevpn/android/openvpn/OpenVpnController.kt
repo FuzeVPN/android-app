@@ -369,12 +369,15 @@ internal class OpenVpnController(context: Context) {
             }
             try {
                 if (renewal) {
-                    secureStore.writeAtomically(
+                    // This slot now belongs to the pending CSR. Preparing it
+                    // already removed the previous occupant and its key.
+                    secureStore.updateAtomically(
                         identity.scope,
                         mapOf(
                             csrSlot(identity.identityId) to csr,
                             renewalPendingSlot(identity.baseIdentityId) to identity.generation.wireValue,
                         ),
+                        setOf(retiredGenerationSlot(identity.baseIdentityId)),
                     )
                 } else {
                     secureStore.write(identity.scope, csrSlot(identity.identityId), csr)
@@ -534,9 +537,6 @@ internal class OpenVpnController(context: Context) {
 
         val started = startValidatedProfileLocked(identity, profile.canonical, profile.network, ::requestIsCurrent, timing)
         if (started.isConnected()) {
-            if (renewal && previousIdentity.identityAlias != identity.identityAlias) {
-                runCatching { deleteIdentity(previousIdentity) }
-            }
             connectionIdentity = connection.copy(nativeGeneration = sessionGeneration)
         }
         started
@@ -718,6 +718,7 @@ internal class OpenVpnController(context: Context) {
                 setOf(
                     activeGenerationSlot(legacy.baseIdentityId),
                     renewalPendingSlot(legacy.baseIdentityId),
+                    retiredGenerationSlot(legacy.baseIdentityId),
                 ),
             )
             if (activeSession?.baseIdentityId == legacy.baseIdentityId) activeSession = null
@@ -854,6 +855,15 @@ internal class OpenVpnController(context: Context) {
         }
         if (!isCurrent()) return failAndStopLocked("session_operation_cancelled")
         if (terminal?.isConnected() == true && isConnected()) {
+            // Both a fresh activation and a local restart can be the first
+            // proof after a renewal, including in another process.
+            finishRetirementAfterProof(
+                identity.baseIdentityId,
+                identity.generation,
+                read = { secureStore.read(identity.scope, it, removeCorrupt = false) },
+                deleteGeneration = { deleteIdentity(identityForGeneration(identity.accountId, identity.deviceId, it)) },
+                clearMarker = { secureStore.delete(identity.scope, it) },
+            )
             return OpenVpnStartResult.connected()
         }
         val code = terminal?.messageCode()
@@ -877,7 +887,7 @@ internal class OpenVpnController(context: Context) {
             notAfterSlot(identity.identityId) to profile.notAfter.toString(),
         )
         if (activateGeneration) {
-            values[activeGenerationSlot(identity.baseIdentityId)] = identity.generation.wireValue
+            values.putAll(renewalGenerations(identity.baseIdentityId, identity.generation))
         }
         secureStore.updateAtomically(
             identity.scope,
@@ -1259,7 +1269,7 @@ internal class OpenVpnController(context: Context) {
         val generation: IdentityGeneration,
     )
 
-    private enum class IdentityGeneration(val wireValue: String) {
+    internal enum class IdentityGeneration(val wireValue: String) {
         LEGACY("a"),
         ALTERNATE("b");
 
@@ -1450,7 +1460,36 @@ internal class OpenVpnController(context: Context) {
         private fun notAfterSlot(id: String) = "$OPENVPN_SLOT_PREFIX$id.not_after"
         private fun activeGenerationSlot(baseId: String) = "$OPENVPN_SLOT_PREFIX$baseId.active_generation"
         private fun renewalPendingSlot(baseId: String) = "$OPENVPN_SLOT_PREFIX$baseId.renewal_pending"
+        private fun retiredGenerationSlot(baseId: String) = "$OPENVPN_SLOT_PREFIX$baseId.retired_generation"
         private fun revocationSlot(baseId: String) = "$OPENVPN_SLOT_PREFIX$baseId.revocation_pending"
+
+        /** Committed with the new profile and removal of the pending CSR marker. */
+        internal fun renewalGenerations(baseId: String, generation: IdentityGeneration) = mapOf(
+            activeGenerationSlot(baseId) to generation.wireValue,
+            retiredGenerationSlot(baseId) to generation.other().wireValue,
+        )
+
+        /** Under operationMutex. Cleanup is idempotent and never invalidates a successful start. */
+        internal fun finishRetirementAfterProof(
+            baseId: String,
+            proven: IdentityGeneration,
+            read: (String) -> String?,
+            deleteGeneration: (IdentityGeneration) -> Unit,
+            clearMarker: (String) -> Unit,
+        ) {
+            val marker = retiredGenerationSlot(baseId)
+            val retired = proven.other()
+            try {
+                if (read(marker) != retired.wireValue ||
+                    read(activeGenerationSlot(baseId)) != proven.wireValue ||
+                    read(renewalPendingSlot(baseId)) != null) return
+                deleteGeneration(retired)
+                clearMarker(marker)
+            } catch (_: Exception) {
+                // Keep the marker until both the records and the Keystore alias
+                // are gone. The next proven connection will retry.
+            }
+        }
 
         private fun isCsrPem(value: String): Boolean =
             value.length <= MAX_CERTIFICATE_LENGTH &&

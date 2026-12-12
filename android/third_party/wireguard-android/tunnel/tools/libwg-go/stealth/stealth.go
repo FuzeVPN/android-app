@@ -53,7 +53,7 @@ import (
 	_ "github.com/xtls/xray-core/proxy/dokodemo"
 	_ "github.com/xtls/xray-core/proxy/vless/outbound"
 	_ "github.com/xtls/xray-core/transport/internet/reality"
-	_ "github.com/xtls/xray-core/transport/internet/splithttp"
+	"github.com/xtls/xray-core/transport/internet/splithttp"
 	_ "github.com/xtls/xray-core/transport/internet/tcp"
 )
 
@@ -185,8 +185,8 @@ func registerController() error {
 
 // connections are the sockets the dialer opened for the current candidate.
 // Sessions are cancelled by their context, but a transport may keep a
-// connection beyond them: XHTTP pools its HTTP/2 connections in a table global
-// to the process, idle for up to 300 s with keepalive pings. Each change of
+// connection beyond them: XHTTP pools its HTTP/2 connections across sessions,
+// idle for up to 300 s with keepalive pings. Each change of
 // candidate (switch, stop) starts a new generation and closes the connections
 // of the previous one.
 var connections struct {
@@ -283,6 +283,7 @@ type guard struct {
 	outbound.Handler
 	source   xnet.Destination
 	downlink atomic.Int64
+	dialers  *splithttp.DialerCache
 
 	lock    sync.Mutex
 	closed  bool
@@ -314,7 +315,11 @@ func (w *downlinkWriter) Close() error { return common.Close(w.Writer) }
 func (w *downlinkWriter) Interrupt() { common.Interrupt(w.Writer) }
 
 func newGuard(handler outbound.Handler, wireGuardPort uint16) *guard {
-	return &guard{Handler: handler, source: xnet.UDPDestination(xnet.LocalHostIP, xnet.Port(wireGuardPort))}
+	return &guard{
+		Handler: handler,
+		source:  xnet.UDPDestination(xnet.LocalHostIP, xnet.Port(wireGuardPort)),
+		dialers: splithttp.NewDialerCache(),
+	}
 }
 
 func drop(link *transport.Link) {
@@ -353,10 +358,12 @@ func (g *guard) Dispatch(ctx context.Context, link *transport.Link) {
 		}
 		g.lock.Unlock()
 	}()
-	g.Handler.Dispatch(ctx, &transport.Link{Reader: link.Reader, Writer: &downlinkWriter{Writer: link.Writer, packets: &g.downlink}})
+	// All sessions of this candidate share its XHTTP pool and limits. A new
+	// guard never inherits the previous candidate's settings or clients.
+	g.Handler.Dispatch(g.dialers.WithContext(ctx), &transport.Link{Reader: link.Reader, Writer: &downlinkWriter{Writer: link.Writer, packets: &g.downlink}})
 }
 
-func (g *guard) Close() error {
+func (g *guard) retire() {
 	g.lock.Lock()
 	g.closed = true
 	if g.cancel != nil {
@@ -364,6 +371,11 @@ func (g *guard) Close() error {
 		g.cancel = nil
 	}
 	g.lock.Unlock()
+	g.dialers.Close()
+}
+
+func (g *guard) Close() error {
+	g.retire()
 	return g.Handler.Close()
 }
 
@@ -406,6 +418,10 @@ func newInstance(config *StartConfig, localPort uint16) (*instance, error) {
 // shutdown cancels every session, then closes the instance within stopTimeout.
 func (i *instance) shutdown() {
 	i.cancel()
+	if i.guard != nil {
+		// Release the pool even if closing the core times out.
+		i.guard.retire()
+	}
 	done := make(chan struct{})
 	go func() {
 		i.xray.Close()

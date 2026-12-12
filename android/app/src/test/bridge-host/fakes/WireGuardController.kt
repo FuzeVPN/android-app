@@ -2,6 +2,7 @@ package com.fuzevpn.android
 
 import android.content.Context
 import com.fuzevpn.android.stealth.StealthCandidate
+import java.time.Instant
 
 // Data types copied from WireGuardController.kt: the engine itself needs GoBackend.
 internal data class WireGuardRequest(
@@ -72,6 +73,7 @@ internal class WireGuardController(
         HarnessControl.wireGuardUp = true
         stealthCandidates = plan?.candidates.orEmpty()
         stealthCandidate = null
+        outboundGeneration = 0L
         HarnessControl.wireGuardConnectGate?.let { gate -> HarnessControl.wireGuardConnectGate = null; gate.hold() }
         val connected = HarnessControl.wireGuardConnect(isCurrent)
         // STEALTH starts through the engine; AUTO reaches it only once its direct window failed.
@@ -87,18 +89,25 @@ internal class WireGuardController(
     @Volatile private var stealthCandidates: List<StealthCandidate> = emptyList()
     fun stealthAttempted(): Boolean = stealthAttempted
     fun stealthCandidate(): StealthCandidate? = stealthCandidate.takeIf { HarnessControl.wireGuardUp }
+    @Volatile var workerNow: () -> Instant = Instant::now
+    @Volatile var beforeStealthSwitch: () -> Unit = {}
+    private var outboundGeneration = 0L
     /**
      * As the engine: RESTART goes back to the first candidate, NEXT to the one after, in a loop; a
      * list other than the tunnel's replaces it from its first candidate, an empty one does nothing.
      */
-    fun restartStealthOutbound(next: Boolean, candidates: List<StealthCandidate>, keepalive: Int): StealthCandidate? {
+    fun restartStealthOutbound(next: Boolean, candidates: List<StealthCandidate>, keepalive: Int,
+                               validUntil: Instant): StealthCandidate? {
         if (candidates.isEmpty()) return null
+        if (!workerNow().isBefore(validUntil)) throw VpnNativeException("stealth_entries_unavailable")
         HarnessControl.stealthRestarts += if (next) "next" else "restart"
         HarnessControl.stealthRestartCandidates += candidates
         HarnessControl.stealthRestartKeepalives += keepalive
         val current = stealthCandidate ?: return null
         val renewed = candidates != stealthCandidates
         val index = if (next && !renewed) (stealthCandidates.indexOf(current) + 1) % candidates.size else 0
+        beforeStealthSwitch()
+        outboundGeneration++
         stealthCandidates = candidates
         return candidates[index].also { stealthCandidate = it }
     }
@@ -109,6 +118,7 @@ internal class WireGuardController(
     fun returnStealthTunnelToNode(endpoint: String): Boolean {
         if (stealthCandidate == null || !HarnessControl.wireGuardUp) return false
         HarnessControl.stealthReturnsToNode += endpoint
+        outboundGeneration++
         stealthCandidate = null
         stealthCandidates = emptyList()
         if (HarnessControl.stealthReturnExpires) {
@@ -127,7 +137,7 @@ internal class WireGuardController(
     }
     fun isConnected(): Boolean = HarnessControl.wireGuardUp
     fun recoveryBaseline(): TunnelStatistics? = null
-    fun statistics(): TunnelStatistics = HarnessControl.wireGuardStatistics()
+    fun statistics(): TunnelStatistics = HarnessControl.wireGuardStatistics().copy(outboundGeneration = outboundGeneration)
     fun clearAccountIdentity(accountId: String) {}
     fun close() {}
 

@@ -1,5 +1,7 @@
 import 'package:flutter/widgets.dart';
 
+import 'device_profile.dart';
+
 /// Public FuzeVPN pages, the app's Google Play page and the independent
 /// Google Play subscription manager.
 abstract final class PublicLinks {
@@ -15,6 +17,17 @@ abstract final class PublicLinks {
     '/store/apps/details',
     <String, String>{'id': 'com.fuzevpn'},
   );
+
+  /// Play and the APK releases use different signing keys. Unknown installers
+  /// get the installation guide, including the release link and channel rules.
+  static Uri appUpdate(DeviceProfile profile, Locale locale) {
+    if (profile.updatesViaPlay) return playListing;
+    final String guide = locale.languageCode == 'fr' ? 'APK.fr.md' : 'APK.md';
+    return Uri.https(
+      'github.com',
+      '/FuzeVPN/android-app/blob/main/docs/$guide',
+    );
+  }
 
   static const Set<String> _supportedLanguages = <String>{
     'fr',

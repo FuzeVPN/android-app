@@ -266,6 +266,29 @@ class StealthEntriesTest {
             names(oneTransportFirst.candidates(ipv6Route = true)))
     }
 
+    // The upper-case literal is refused by the Go decoder (stealth/config_test.go). Kotlin accepts
+    // valid IPv6 literals and must pass their canonical spelling to the engine, also from old storage.
+    @Test fun ipv6CandidatesUseTheCanonicalFormExpectedByGo() {
+        val vectors = listOf(
+            "2001:DB8::24" to "2001:db8::24",
+            "2001:0db8:0000:0000:0000:0000:0000:0024" to "2001:db8::24",
+            "2001:db8:0:0:1:0:0:24" to "2001:db8::1:0:0:24",
+            "2001:db8:0:0:1:0:0:0" to "2001:db8:0:0:1::",
+            "2001:db8::1:2:3:4:5" to "2001:db8:0:1:2:3:4:5",
+            "0:0:0:1:2:3:4:5" to "::1:2:3:4:5",
+            "2001:db8::192.0.2.1" to "2001:db8::c000:201",
+        )
+        for ((input, expected) in vectors) {
+            val entries = import(body(entries = listOf(entry(ipv6 = input))))
+            val oldRecord = entries.encode().replace(expected, input)
+            for (record in listOf(entries, StealthEntries.decode(oldRecord)!!)) {
+                val candidate = record.candidates(ipv6Route = true).last()
+                assertEquals(input, expected, candidate.address)
+                assertEquals(input, expected, (plain(candidate.serverConfig()) as Map<*, *>)["address"])
+            }
+        }
+    }
+
     @Test fun usableOnlyForItsDeviceLocationAndEndpointBeforeItsValidity() {
         val entries = import(body())
         val end = entries.validUntil

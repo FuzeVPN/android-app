@@ -142,7 +142,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw 'Unable to select reviewed LF source line endings.' }
     $patches = @(
         [ordered]@{ path = $ForegroundServicePatch; purpose = 'Expose the shared Android VPN host, its foreground notification and lifecycle callbacks.' },
-        [ordered]@{ path = $ProtectedStartPatch; purpose = 'Start wireguard-go without peers, protect its bound sockets, then install peer-only configuration.' },
+        [ordered]@{ path = $ProtectedStartPatch; purpose = 'Protect bound UDP sockets before installing WireGuard peers, avoid rebinding on activation and report only fixed error codes in logcat.' },
         [ordered]@{ path = $NativeRuntimePatch; purpose = 'Update the pinned Go toolchain, reviewed CLOCK_BOOTTIME adaptation and upstream WireGuard handshake concurrency and IPv6 length fixes.' },
         [ordered]@{ path = $StealthEnginePatch; purpose = 'Link the Xray-core stealth engine into libwg-go with its JNI glue, and move the running peer to another endpoint without restarting the tunnel.' }
     )
@@ -195,10 +195,10 @@ try {
             engineVersion = '26.11.9'
             license = 'MPL-2.0'
             patch = 'tunnel/tools/libwg-go/xray-udp-queue.patch'
-            patchSha256 = 'a28c858c5fb4afdb6d9976d6f3f61625bae0f67629154941e25041dcc2017abf'
+            patchSha256 = '95a36b5c99100f9e9eadd2448eb79950936919c134e0796cd25cc28a94aee229'
             patchManifest = 'tunnel/tools/libwg-go/xray-udp-queue.json'
-            patchManifestSha256 = '3e3f17d99b43622e9fe5f4d2faf9756c46fbcd64f9c26cf4aac0299b1f6c16f2'
-            purpose = 'VLESS + REALITY envelope of WireGuard (raw TCP or XHTTP), with larger UDP queues for the local tunnel inbound.'
+            patchManifestSha256 = 'fefc1af1ad07fe383669cb812b81a669c4c1b34a1f8cd57004fa7de4261b7287'
+            purpose = 'VLESS + REALITY envelope of WireGuard (raw TCP or XHTTP), with larger UDP queues for the local tunnel inbound and an XHTTP cache scoped to the outbound.'
         }
         nativeRuntime = [ordered]@{
             goVersion = '1.27.4'

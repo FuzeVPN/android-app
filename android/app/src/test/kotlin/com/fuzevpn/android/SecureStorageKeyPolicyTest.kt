@@ -10,10 +10,11 @@ class SecureStorageKeyPolicyTest {
         val slot = SecureStorageKeyPolicy.preference(SecureAppPreference.DIAGNOSTICS_AUTOMATIC_OPT_IN)
         assertEquals(SecureStorageSlot(SecureKeystoreStore.GLOBAL_SCOPE,
             "fuzevpn.preference.diagnostics.automatic_opt_in"), slot)
-        assertEquals(false, SecureStorageKeyPolicy.isSessionSlot(slot.scope, slot.key))
-        assertEquals(true, SecureStorageKeyPolicy.automaticDiagnosticsEnabled("true"))
-        for (value in listOf(null, "", "false", "TRUE", "1", " true ", "corrupt")) {
-            assertEquals(false, SecureStorageKeyPolicy.automaticDiagnosticsEnabled(value))
+        assertEquals(true, SecureStorageKeyPolicy.isSessionSlot(slot.scope, slot.key))
+        val owner = SecureKeystoreStore.accountScope("user-a")
+        assertEquals(true, SecureStorageKeyPolicy.automaticDiagnosticsEnabled(owner, "user-a"))
+        for (value in listOf(null, "", "true", "false", "TRUE", "1", " true ", "corrupt", owner)) {
+            assertEquals(false, SecureStorageKeyPolicy.automaticDiagnosticsEnabled(value, "user-b"))
         }
     }
 

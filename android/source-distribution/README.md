@@ -27,7 +27,7 @@ graphe de modules élagué lit sans leurs sources (`chzyer/logex`,
 | lz4 | `v1.10.0`, `ebb370ca83af193212df4dcbadcc5d87bc0de2f0` | BSD-2-Clause pour la bibliothèque |
 | Go, runtime et bibliothèque standard | `1.27.4` | BSD-3-Clause |
 | WireGuard Go | `v0.0.0-20261024220952-b3bc704ef0ee` | MIT |
-| Xray-core | `v1.260327.1-0.20261109052709-676eaf66f8f0` (commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, `core.Version()` 26.11.9) | MPL-2.0 ; un fichier modifié, voir plus bas |
+| Xray-core | `v1.260327.1-0.20261109052709-676eaf66f8f0` (commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, `core.Version()` 26.11.9) | MPL-2.0, deux fichiers modifiés, voir plus bas |
 | REALITY (`github.com/xtls/reality`) | `v0.0.0-20261108101329-4bb46b2afd8b` | MPL-2.0, code dérivé de Go sous BSD-3-Clause (`LICENSE-Go`) |
 | uTLS (`github.com/refraction-networking/utls`) | `v1.8.3-0.20261108164504-a13c59ffe98b` | BSD-3-Clause |
 | quic-go (`github.com/apernet/quic-go`) / qpack | `v0.61.1-0.20260806010916-184d081eef3e` / `v0.6.0` | MIT ; les logos de `assets/` sont exclus de la licence de quic-go |
@@ -122,7 +122,7 @@ les neuf fichiers et les quatorze substitutions CLOCK_BOOTTIME à chaque invocat
 y compris après préparation ; un marqueur existant ne dispense jamais de ces
 contrôles. Le Makefile Linux/macOS déclare la même adaptation et les archives
 officielles de Go 1.27.4 avec leurs SHA-256, mais refuse de compiler
-`libwg-go.so` (voir « Fichier modifié de Xray-core »).
+`libwg-go.so` (voir « Fichiers modifiés de Xray-core »).
 
 Le rapprochement du compilateur Go 1.27.4 préparé par ce script avec l’archive
 officielle a trouvé 12 017 fichiers source identiques, exactement les neuf
@@ -153,24 +153,23 @@ l’AAR de la 1.1.0 a été compilé avec Go 1.26.9 et l’adaptation
 sont plus des composants du manifeste. Ne pas les substituer au runtime courant
 ni attribuer le nouveau moteur à un ancien APK/AAB.
 
-## Fichier modifié de Xray-core
+## Fichiers modifiés de Xray-core
 
-Le build natif compile `app/proxyman/inbound/worker.go` d’Xray-core avec le
-correctif revu `xray-udp-queue.patch` (file du pipe UDP 16 Kio → 1 Mio,
-capacité du hub UDP 256 → 2048), décrit par `xray-udp-queue.json` ; les deux
-sont dans `tunnel/tools/libwg-go` et dans les métadonnées de l’AAR
-(`xrayCore.patch`). Seul `tools/build_wireguard_native.ps1` l’applique (module
-vendu, overlay) et reproduit `libwg-go.so` : le `Makefile` amont de
-`tunnel/tools/libwg-go` (chemin CMake/Gradle de wireguard-android) compilerait
-le module non modifié, et sa cible `libwg-go.so` échoue donc avec un message
-qui renvoie à ce script. Ce fichier modifié, sous MPL-2.0 comme le module, est
-publié tel qu’il est compilé :
+Le correctif `xray-udp-queue.patch` et son manifeste `xray-udp-queue.json`
+figurent dans `tunnel/tools/libwg-go`. Le script de construction
+`tools/build_wireguard_native.ps1` applique les modifications par un overlay Go
+et enregistre leurs empreintes dans `xrayCore.patch.files` de l’AAR. La cible
+`libwg-go.so` du `Makefile` amont renvoie à ce script pour éviter de compiler
+le module sans le correctif. Les deux fichiers compilés, sous MPL-2.0,
+sont publiés sous
+`modified/github.com/xtls/xray-core@v1.260327.1-0.20261109052709-676eaf66f8f0/`.
 
-`modified/github.com/xtls/xray-core@v1.260327.1-0.20261109052709-676eaf66f8f0/app/proxyman/inbound/worker.go`
+| Fichier et modification | SHA-256 dans l’archive du module | SHA-256 après correctif |
+|---|---|---|
+| `app/proxyman/inbound/worker.go`, file UDP de 16 Kio à 1 Mio et capacité du hub de 256 à 2048 | `670e88f15842e56b9b6cfd681618d2c737c34c4f9debf850935fb52fb6e196e6` | `111c19dfda5e299a091f0c66380a5d84a250c2cee1849a5636ae1795f016ca44` |
+| `transport/internet/splithttp/dialer.go`, cache XHTTP propre à chaque sortie | `ed4ec0d02b7f4bed517f1326c534186e7648af81fe0c974f601a1e933666d0cd` | `3a7e02b5664e8662b0996772d6021fb94a096bfad5e367e9645297fe56c838fc` |
 
-Empreintes : `670e88f15842e56b9b6cfd681618d2c737c34c4f9debf850935fb52fb6e196e6`
-dans l’archive du module, `111c19dfda5e299a091f0c66380a5d84a250c2cee1849a5636ae1795f016ca44`
-après correctif. `modified_files` du manifeste les associe au module, au
+`modified_files` du manifeste les associe au module, au
 correctif et à son manifeste. `tools/package_android_sources.py` refuse un
 fichier publié qui n’est pas le fichier de l’archive du module avec les
 substitutions du manifeste appliquées, un correctif autre que celui de l’AAR

@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../app_controller.dart';
 import '../app_theme.dart';
+import '../core/device_profile.dart';
 import '../l10n/app_copy.dart';
 
 class NoticeCard extends StatelessWidget {
@@ -56,6 +57,11 @@ class NoticeCard extends StatelessWidget {
         ),
       );
     }
+    // The localized update body explicitly directs the user to Google Play.
+    final bool hidePlayInstructions =
+        current.messageKey == 'notice.controller.message' &&
+        current.arguments['code'] == 'stealth_update_required' &&
+        !DeviceProfile.of(context).updatesViaPlay;
     final message = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
@@ -66,13 +72,15 @@ class NoticeCard extends StatelessWidget {
             fontWeight: FontWeight.w700,
           ),
         ),
-        const SizedBox(height: 4),
-        Text(
-          context.copy(current.messageKey, arguments: current.arguments),
-          style: Theme.of(
-            context,
-          ).textTheme.bodyMedium?.copyWith(color: foreground),
-        ),
+        if (!hidePlayInstructions) ...<Widget>[
+          const SizedBox(height: 4),
+          Text(
+            context.copy(current.messageKey, arguments: current.arguments),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: foreground),
+          ),
+        ],
         if (current.diagnosticCode != null) ...<Widget>[
           const SizedBox(height: 10),
           Container(

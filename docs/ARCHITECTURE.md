@@ -3,7 +3,7 @@
 Audit de qualification du 14 octobre 2026 : [Q008](VALIDATION.md#q008), [Q009](VALIDATION.md#q009), [Q010](VALIDATION.md#q010), [Q011](VALIDATION.md#q011), [Q014](VALIDATION.md#q014), [Q017](VALIDATION.md#q017), [Q018](VALIDATION.md#q018), [Q025](VALIDATION.md#q025), [Q026](VALIDATION.md#q026), [Q027](VALIDATION.md#q027), [Q028](VALIDATION.md#q028), [Q029](VALIDATION.md#q029), [Q032](VALIDATION.md#q032).
 
 
-Version source **1.2.1+80201**. Ce guide décrit le comportement implémenté
+Version source **1.2.2+80202**. Ce guide décrit le comportement implémenté
 dans ce client. Les réponses API
 attendues ci-dessous sont les contraintes du client ; ce document ne remplace
 pas le contrat serveur et ne constate pas l'état de la production. Les
@@ -274,6 +274,14 @@ ne fait jamais perdre une migration acceptée. Le nombre de vérifications est
 borné. Après `ready`, une lecture des appareils doit confirmer la destination
 avant de préparer le tunnel.
 
+Si l'application a été fermée entre `ready` et cette vérification, la liste
+des appareils lue à la restauration suffit à confirmer le même appareil à la
+destination prévue. L'application efface alors la migration et libère les
+choix de protocole et de lieu, même si le serveur ne propose plus le protocole
+mémorisé. Si la liste manque, si le rattachement diffère ou si l'effacement
+échoue, « Reprendre le changement » relit la liste sans relancer la migration
+ni arrêter un tunnel déjà en service.
+
 Une migration mémorisée encore en attente n'est suivie d'elle-même, à la
 restauration du compte ou au renouvellement du jeton invité, que sans tunnel
 à couper : tunnel au repos, erreur hors OpenVPN (que le suivi n'arrête pas),
@@ -343,8 +351,11 @@ et sa métadonnée chiffrée. Un certificat expiré ou arrivant à échéance da
 sept jours passe directement par `/renew`. Le renouvellement utilise deux
 générations Keystore : l'identité active reste disponible pendant l'appel, le
 nouveau CSR est réutilisé après interruption et la nouvelle génération n'est
-publiée qu'avec une activation validée. L'ancienne génération est libérée après
-une preuve native de connexion. Une divergence entre `not_after` API et le
+publiée qu'avec une activation validée. La même écriture chiffrée désigne
+l'ancienne génération à effacer. Si le premier démarrage échoue, la prochaine
+preuve native de connexion déclenche cet effacement, même après un redémarrage
+du processus et une reconnexion locale. Un échec du nettoyage conserve la
+marque pour la preuve suivante. Une divergence entre `not_after` API et le
 certificat produit `openvpn_certificate_expiry_mismatch`.
 Avant de persister le certificat ou de démarrer Core, le natif vérifie qu'il
 porte la clé de l'appareil et n'a pas expiré ; il ne juge pas son `NotBefore`,
@@ -419,8 +430,12 @@ aussitôt, puis connexion avec la nouvelle génération.
 Un tunnel resté connecté n'est pas interrompu pour renouveler : le serveur
 révoque l'ancien certificat à chaque renouvellement. Il l'est à sa prochaine
 reconnexion. Les options de connexion affichent l'échéance du certificat
-stocké et un bouton « Renouveler », qui arrête le tunnel, renouvelle et
-reconnecte en OpenVPN.
+stocké et un bouton « Renouveler ». Avant d'arrêter le tunnel, cette action
+relit la liste des appareils pour connaître l'emplacement de l'appareil actuel.
+Si le lieu reste inconnu ou si le catalogue y exclut OpenVPN, le renouvellement
+est suspendu. Sinon, l'application renouvelle le certificat et reconnecte
+OpenVPN en transmettant au pont le lieu confirmé, même si la préférence
+mémorisée désigne un autre lieu.
 
 ### Erreurs et reprises
 
@@ -683,13 +698,14 @@ erreur construite par l'app garde la dernière protection connue. La
 notification d'une erreur dit « non connecté · trafic non protégé », dans les
 mêmes cas seulement, et jamais tant qu'un tunnel ou son interface retenue reste
 en place (une connexion refusée avant d'arrêter le tunnel précédent, faute de
-consentement VPN par exemple) ; sinon, « interrompu ». Pendant une reprise, qui garde
-l'interface du tunnel, l'état et la notification disent que le trafic reste
-bloqué jusqu'à la reconnexion. La notification d'une reprise OpenVPN ne le dit
-que si l'interface retenue existe bien : quand sa copie a échoué à
-l'établissement (descripteurs épuisés), rien ne retient le trafic pendant
-l'arrêt de Core, et elle dit seulement « Connexion OpenVPN en cours ». Une
-reprise système n'a pas encore d'interface : sauf blocage par Android, son état
+consentement VPN par exemple) ; sinon, « interrompu ». Pendant une reprise, l'état et la notification
+annoncent le blocage du trafic quand le moteur conserve l'interface du tunnel.
+Pour OpenVPN, le pont transmet `openvpn_interface_held` et réévalue cette
+information à chaque tentative. Sans copie du descripteur, Core peut laisser
+le trafic passer hors du tunnel pendant son arrêt. Si Android ne signale pas
+de blocage, l'accueil indique alors que le VPN ne protège pas le trafic.
+Si le pont ne précise pas l'état de la copie, l'accueil décrit uniquement
+la connexion en cours. Une reprise système n'a pas encore d'interface : sauf blocage par Android, son état
 et sa notification disent que le trafic n'est pas protégé, avec le même lien.
 C'est aussi le cas de la relance qui, après la mort du processus, attend le
 réseau. Tant qu'une reprise système (cette relance, ou le démarrage du VPN
@@ -798,18 +814,25 @@ dans sa configuration
 pour la même liste. Les reprises d'un tunnel gardent la liste de son
 démarrage.
 
-Android n'applique une liste qu'en établissant une interface VPN. Un tunnel
-connecté garde donc la liste de son démarrage, que l'état publié nomme
-(`excluded_apps`). Si la liste enregistrée diffère, sans compter les apps que le
-lanceur ne propose plus, l'écran le dit et propose
-« Reconnecter », qui refait la connexion au même emplacement, avec le même
-protocole (une brève coupure). Quand « Bloquer les connexions sans VPN » est
-actif, Android coupe tout accès réseau aux apps exclues : l'écran l'indique
-lorsque le tunnel de l'app, connecté, permet de le savoir, et propose les
-réglages VPN d'Android ; sinon, une phrase le rappelle. Sans ce tunnel, Android
-12 et plus disent le blocage quelle que soit l'app VPN permanent : celui d'une
-autre app n'applique jamais cette liste, et ses apps gardent son VPN. La liste
-n'entre dans aucun diagnostic.
+Android applique la liste à la création de l'interface VPN. L'état connecté
+publie les exclusions transmises au moteur au démarrage (`excluded_apps`) et,
+s'il y en a, les paquets introuvables alors (`skipped_exclusions`). Ces derniers
+ne motivent pas de reconnexion tant que le lanceur ne les propose pas de
+nouveau. La disparition d'une icône ne retire jamais un paquet de la liste
+du tunnel en cours. Aucune de ces listes n'entre dans les diagnostics.
+
+Les options avancées et l'écran des exclusions distinguent la connexion en
+cours et les choix du prochain démarrage. Sans liste native connue, le résumé
+ne garantit rien sur les exclusions. Quand le blocage Android est actif, il
+concerne les paquets effectivement exclus. Le message qui désigne les cases
+cochées ne s'affiche que si elles correspondent à la liste du tunnel connecté.
+Sans ce tunnel, Android 12 et plus peuvent annoncer le blocage d'un autre VPN,
+qui n'applique jamais cette liste.
+
+« Reconnecter » reprend le même emplacement et le même protocole après une
+brève coupure. Si le catalogue ne les propose plus, l'écran permet de
+l'actualiser et le tunnel reste en place. La progression, l'état final du VPN
+et l'éventuel message d'erreur s'affichent sur l'écran des exclusions.
 
 La reprise système utilise seulement un profil local ayant déjà obtenu une
 preuve native de connexion, avec vérification de sa session et de son identité.
@@ -1047,9 +1070,15 @@ permanent actif (aucun tunnel n'est établi) : une extinction ou une mort du
 processus pendant l'attente est suivie de la même reprise, par le démarrage
 suivant d'Android ou par la relance. Sur Android 8 et 9, rien n'est armé :
 seul le démarrage suivant d'Android reprend, ce que l'état resté prêt permet.
-Le réseau revenu, tout est vérifié de nouveau sous le verrou du tunnel (état,
-session, identité, consentement, réseau), puis l'état est réservé, ce qui
-désarme la relance jusqu'à la preuve du tunnel, et la reprise système suit.
+Le réseau revenu, le pont revérifie sous le verrou du tunnel l'état, la session,
+l'identité, le consentement et le réseau. Avant chaque préparation, y compris
+la première après déverrouillage, il abandonne si un autre VPN transporte
+désormais le trafic de l'app ou si le réglage lisible ne désigne plus FuzeVPN.
+Le service d'attente peut survivre à ce changement. L'état reste alors prêt.
+Sinon, le pont réserve l'état, ce qui désarme la relance jusqu'à la preuve du
+tunnel. Chaque tentative après réservation revérifie aussi le choix du VPN.
+Si ce choix a changé, la reprise interrompue garde sa réservation et demande
+une nouvelle connexion explicite.
 Un réseau disparu entre le réveil de l'attente et ce regard ramène à
 l'attente, sans rien réserver ni afficher de nouveau. Une commande explicite,
 la fin de session ou la perte du service terminent cette attente comme toute
@@ -1179,7 +1208,12 @@ sélectionnables les emplacements WireGuard que l'offre nomme (`location_ids`),
 l'emplacement actuel de l'appareil et celui de ses accès encore valables ; la
 demande d'accès décide ensuite. Un moteur trop ancien (minimum de l'API plus
 élevé, ou `409 stealth_engine_outdated`) fait afficher dans les options qu'une
-mise à jour est nécessaire, avec un lien vers la fiche Google Play.
+mise à jour est nécessaire. Les deux liens de mise à jour ouvrent la fiche
+Google Play si Android identifie Play comme installateur. Sur Fire TV, pour
+un APK installé directement ou si l'installateur est inconnu, ils ouvrent le
+guide des APK du projet en français ou en anglais. Le guide indique les
+canaux de mise à jour et les contraintes de signature. Ce choix du lien ne
+change pas les droits de facturation.
 
 **Offre et accès.** L'app lit l'offre (`GET /v1/me/stealth`) à chaque
 admission de session, démarrage compris, et à chaque retour au premier plan.
@@ -1276,11 +1310,13 @@ Stealth garde son tunnel (voir « Reprise Stealth sans accès utilisable », dan
 
 **Tuile, VPN permanent et reprise système.** Le dernier profil validé garde le
 transport demandé (direct, Automatique ou Stealth), jamais celui qui a gagné.
-Rejoué par la tuile ou une reprise système, un profil Stealth sans accès
-utilisable échoue (`stealth_entries_unavailable`) : la tuile ouvre l'app, la
-reprise système échoue pour de bon ; un profil Automatique sans accès se
-connecte en direct. Pour un profil qui peut passer par le moteur (Stealth, ou
-Automatique avec des accès utilisables), la reprise système se contente d'un
+Un profil Stealth sans accès utilisable échoue (`stealth_entries_unavailable`).
+La tuile ouvre alors l'app sans appeler `VpnService.prepare()`. La reprise
+système échoue pour de bon et sa notification invite à ouvrir l'app. Elle
+ne dit « trafic non protégé » qu'en l'absence de blocage Android connu.
+Un profil Automatique sans accès se connecte en direct. Pour un profil qui
+peut passer par le moteur (Stealth, ou Automatique avec des accès
+utilisables), la reprise système se contente d'un
 réseau physique présent, validé ou non : la validation d'Android peut ne jamais
 aboutir là où ce moteur sert.
 
@@ -1428,10 +1464,19 @@ traduction. Pour reproduire un défaut, relever ce code, le protocole, la versio
 et les étapes ; aucun secret n'est nécessaire.
 
 Dans Compte > Diagnostics, l'envoi automatique des erreurs importantes est
-désactivé par défaut. Son consentement persiste dans le stockage chiffré et
-appartient à la session de compte où il a été donné : chaque nouvelle admission
-(connexion, inscription, Google, compte invité) le retire, aussitôt en mémoire
-puis dans le stockage ; une session restaurée au démarrage le garde.
+désactivé par défaut. Le réglage chiffré contient l'empreinte du compte qui a
+donné son accord. Au démarrage, seule une session restaurée et vérifiée par
+`/me` pour ce même compte peut le réactiver. L'ancien booléen `true`, dont
+le titulaire est inconnu, demande un nouvel accord. Une nouvelle admission
+(connexion, inscription, Google, compte invité) retire l'accord en mémoire
+puis dans le stockage. La purge de session efface aussi ce réglage.
+
+Un refus coupe les envois automatiques dès l'appui. Le stockage tente à la
+fois de poser un marqueur de refus indépendant et de supprimer l'accord
+chiffré. Si les deux écritures échouent lors d'un refus manuel, l'écran
+signale l'échec. Le même compte peut alors retrouver son ancien choix après
+redémarrage. Un autre compte ne peut pas utiliser cet accord.
+
 Le diagnostic manuel et sa case d'envoi sont indépendants. Un utilisateur
 déconnecté peut préparer et exporter un rapport, mais ne peut pas l'envoyer.
 L'export utilise le sélecteur de fichiers Android et un JSON lisible.
@@ -1450,7 +1495,7 @@ stockage.
 | Rapport simple / complet | 8 Kio / 512 Kio maximum |
 | Rapport complet | 1 000 événements sur dix minutes, 64 contrôles maximum |
 | File en mémoire | 32 rapports, 2 Mio, durée maximale de 24 heures |
-| Réessais | Trois tentatives par rapport, `Retry-After`, attente croissante avec aléa, plafond de 30 tentatives par heure |
+| Réessais | Trois tentatives par rapport, `Retry-After` partagé par la file du compte même après le dernier essai, attente croissante avec aléa, plafond de 30 tentatives par heure |
 | Erreurs automatiques | Au plus un nouveau rapport par minute |
 | Accusé de réception | `201` ou `200` validé, identifiant client inchangé et expiration annoncée à 30 jours |
 

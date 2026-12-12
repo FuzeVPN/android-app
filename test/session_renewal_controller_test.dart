@@ -656,6 +656,93 @@ void main() {
       expect(h.controller.notice?.arguments['code'], 'unauthorized');
     });
 
+    test(
+      'a Connect tap waiting for renewal never starts on a new account',
+      () async {
+        final h = await _Harness.ready();
+        addTearDown(h.close);
+        h.native.accessLifetime = const Duration(minutes: 2);
+        await h.signIn();
+        expect(h.controller.profile?.userId, 'user-1');
+        final initial = h.controller.sessionIdentity;
+        final gate = Completer<void>();
+        h.native.ensureGate = gate;
+        final connecting = h.controller.connect();
+        await pumpEventQueue();
+        expect(h.native.calls, contains('ensure:user-1'));
+        expect(h.controller.canCancelConnectionAttempt, isTrue);
+
+        await h.controller.signOut();
+        h.native.accessLifetime = const Duration(hours: 1);
+        h.api.profileOverride = const UserProfile(userId: 'user-2');
+        await h.signIn();
+        expect(h.controller.profile?.userId, 'user-2');
+        expect(h.controller.sessionIdentity, isNot(same(initial)));
+        h.api.calls.clear();
+        h.native.ensureFailure = const NativeVpnException(
+          'session_operation_cancelled',
+        );
+        gate.complete();
+        await connecting;
+        await pumpEventQueue();
+        expect(h.api.calls, isEmpty);
+        expect(h.tunnel.connected, isEmpty);
+        expect(h.controller.isConnecting, isFalse);
+        expect(h.controller.profile?.userId, 'user-2');
+      },
+    );
+
+    for (final cancelDuringRenewal in [true, false]) {
+      test('Cancel covers both Connect taps during a slow renewal '
+          '(cancel during renewal: $cancelDuringRenewal)', () async {
+        final h = await _Harness.ready();
+        addTearDown(h.close);
+        h.native.accessLifetime = const Duration(minutes: 2);
+        await h.signIn();
+        final renewal = Completer<void>();
+        final devices = Completer<void>();
+        h.native
+          ..accessLifetime = const Duration(hours: 1)
+          ..ensureGate = renewal;
+        if (!cancelDuringRenewal) {
+          h.native.ensureFailure = const SessionRenewalFailure(
+            SessionRenewalError.unavailable,
+          );
+        }
+        h.api.devicesGate = devices;
+        h.api.calls.clear();
+
+        final first = h.controller.connect();
+        await pumpEventQueue();
+        expect(h.native.calls, contains('ensure:user-1'));
+        expect(h.controller.isConnecting, isTrue);
+        expect(h.controller.isIdentityBusy, isTrue);
+        expect(h.controller.presentedTunnelPhase, VpnRuntimePhase.preparing);
+        final second = h.controller.connect();
+        if (!cancelDuringRenewal) {
+          renewal.complete();
+          await pumpEventQueue();
+          expect(h.api.calls, ['devices:access-r1']);
+        }
+        expect(h.controller.canCancelConnectionAttempt, isTrue);
+        await h.controller.cancelConnectionAttempt();
+        expect(h.controller.isConnecting, isFalse);
+        expect(h.controller.isIdentityBusy, isFalse);
+        if (cancelDuringRenewal) renewal.complete();
+        devices.complete();
+        await Future.wait([first, second]);
+        expect(h.native.calls.where((c) => c == 'ensure:user-1'), hasLength(1));
+        if (cancelDuringRenewal) expect(h.api.calls, isEmpty);
+        expect(h.api.calls, isNot(contains(startsWith('register:'))));
+        expect(h.tunnel.connected, isEmpty);
+
+        // A new, explicit tap is still admitted.
+        h.native.ensureFailure = null;
+        await h.controller.connect();
+        expect(h.tunnel.connected, ['device-1']);
+      });
+    }
+
     test('a renewal during a connection keeps that connection alive with the '
         'new access', () async {
       final h = await _Harness.ready();
@@ -1208,6 +1295,7 @@ class _Api extends Fake implements VpnApiRepository {
   final List<String> calls = <String>[];
   final Set<String> refused = <String>{};
   bool guest = false;
+  UserProfile? profileOverride;
   Completer<void>? devicesGate;
 
   void _send(String name, String token) {
@@ -1249,10 +1337,11 @@ class _Api extends Fake implements VpnApiRepository {
   @override
   Future<UserProfile> me(String token) async {
     _send('me', token);
-    return UserProfile(
-      userId: 'user-1',
-      identityKind: guest ? 'guest' : 'registered',
-    );
+    return profileOverride ??
+        UserProfile(
+          userId: 'user-1',
+          identityKind: guest ? 'guest' : 'registered',
+        );
   }
 
   @override

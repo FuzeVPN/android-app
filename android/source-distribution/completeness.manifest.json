@@ -1240,9 +1240,22 @@
       "original_sha256": "670e88f15842e56b9b6cfd681618d2c737c34c4f9debf850935fb52fb6e196e6",
       "sha256": "111c19dfda5e299a091f0c66380a5d84a250c2cee1849a5636ae1795f016ca44",
       "patch": "android/third_party/wireguard-android/tunnel/tools/libwg-go/xray-udp-queue.patch",
-      "patch_sha256": "a28c858c5fb4afdb6d9976d6f3f61625bae0f67629154941e25041dcc2017abf",
+      "patch_sha256": "95a36b5c99100f9e9eadd2448eb79950936919c134e0796cd25cc28a94aee229",
       "patch_manifest": "android/third_party/wireguard-android/tunnel/tools/libwg-go/xray-udp-queue.json",
-      "patch_manifest_sha256": "3e3f17d99b43622e9fe5f4d2faf9756c46fbcd64f9c26cf4aac0299b1f6c16f2"
+      "patch_manifest_sha256": "fefc1af1ad07fe383669cb812b81a669c4c1b34a1f8cd57004fa7de4261b7287"
+    },
+    {
+      "module": "github.com/xtls/xray-core",
+      "version": "v1.260327.1-0.20261109052709-676eaf66f8f0",
+      "file": "transport/internet/splithttp/dialer.go",
+      "path": "android/source-distribution/modified/github.com/xtls/xray-core@v1.260327.1-0.20261109052709-676eaf66f8f0/transport/internet/splithttp/dialer.go",
+      "license": "MPL-2.0",
+      "original_sha256": "ed4ec0d02b7f4bed517f1326c534186e7648af81fe0c974f601a1e933666d0cd",
+      "sha256": "3a7e02b5664e8662b0996772d6021fb94a096bfad5e367e9645297fe56c838fc",
+      "patch": "android/third_party/wireguard-android/tunnel/tools/libwg-go/xray-udp-queue.patch",
+      "patch_sha256": "95a36b5c99100f9e9eadd2448eb79950936919c134e0796cd25cc28a94aee229",
+      "patch_manifest": "android/third_party/wireguard-android/tunnel/tools/libwg-go/xray-udp-queue.json",
+      "patch_manifest_sha256": "fefc1af1ad07fe383669cb812b81a669c4c1b34a1f8cd57004fa7de4261b7287"
     }
   ],
   "missing_sources": [],

@@ -54,23 +54,24 @@ class _Tunnel implements VpnTunnelGateway, DiagnosticPlatformGateway {
 /// Models the native privacy gate, separately durable from encrypted cleanup.
 /// Native persistence and failed-commit behavior are covered by JVM tests.
 class _Preferences implements AppPreferenceStore, DiagnosticPreferenceStore {
-  bool encryptedConsent = true;
+  String? encryptedOwner = 'previous';
   bool denied = false;
   bool failEncryptedWrite = false;
   @override
-  Future<bool> readAutomaticDiagnostics() async => !denied && encryptedConsent;
+  Future<bool> readAutomaticDiagnostics({required String userId}) async =>
+      !denied && encryptedOwner == userId;
   @override
-  Future<void> writeAutomaticDiagnostics(bool value) async {
-    if (!value) {
+  Future<void> writeAutomaticDiagnostics(String? userId) async {
+    if (userId == null) {
       denied = true;
       // Revocation remains effective even if the old ciphertext cannot clear.
-      if (!failEncryptedWrite) encryptedConsent = false;
+      if (!failEncryptedWrite) encryptedOwner = null;
       return;
     }
     if (failEncryptedWrite) {
       throw StateError('synthetic encrypted write failure');
     }
-    encryptedConsent = true;
+    encryptedOwner = userId;
     denied = false;
   }
 
@@ -146,11 +147,15 @@ void main() {
       final first = controller();
       await first.initialize();
       await Future<void>.delayed(Duration.zero);
-      expect(first.automaticDiagnostics, isTrue);
+      expect(first.automaticDiagnostics, isFalse);
+      expect(
+        await preferences.readAutomaticDiagnostics(userId: 'previous'),
+        isTrue,
+      );
       preferences.failEncryptedWrite = true;
       await first.setAutomaticDiagnostics(false);
       expect(first.automaticDiagnostics, isFalse);
-      expect(preferences.encryptedConsent, isTrue);
+      expect(preferences.encryptedOwner, 'previous');
       first.dispose();
 
       final second = controller();
@@ -161,11 +166,19 @@ void main() {
       await second.setAutomaticDiagnostics(true);
       expect(second.diagnosticsPreferenceFailed, isTrue);
       expect(second.automaticDiagnostics, isFalse);
-      expect(await preferences.readAutomaticDiagnostics(), isFalse);
+      expect(
+        await preferences.readAutomaticDiagnostics(userId: 'previous'),
+        isFalse,
+      );
       preferences.failEncryptedWrite = false;
       await second.setAutomaticDiagnostics(true);
-      expect(second.automaticDiagnostics, isTrue);
-      expect(await preferences.readAutomaticDiagnostics(), isTrue);
+      // An unknown account cannot opt in, even with working storage.
+      expect(second.diagnosticsPreferenceFailed, isTrue);
+      expect(second.automaticDiagnostics, isFalse);
+      expect(
+        await preferences.readAutomaticDiagnostics(userId: 'previous'),
+        isFalse,
+      );
     },
   );
 

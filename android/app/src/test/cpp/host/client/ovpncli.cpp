@@ -35,6 +35,7 @@ inline int connect_delay_ms = 0;
 // The transport is opened twice (a replaced remote): only the second is current.
 inline const int replaced_socket = 40;
 inline const int protected_socket = 41;
+inline int fail_duplicate_for = -1;
 inline bool transport_shutdown = false;
 inline int duplicates_open = 0;
 // What the last eval_config received (synthetic profile text only).
@@ -49,6 +50,7 @@ inline void Reset(bool hold_setup = false) {
   hold_send = tick = transport_shutdown = false;
   clock_tick_ms = 0;
   connect_delay_ms = 0;
+  fail_duplicate_for = -1;
   duplicates_open = 0;
   evaluations = 0;
   content.clear();

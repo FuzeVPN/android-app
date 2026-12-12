@@ -25,6 +25,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 . (Join-Path $PSScriptRoot 'wireguard_manifest.ps1')
+. (Join-Path $PSScriptRoot 'wireguard_aar.ps1')
 
 $expectedAarSha256 = '2b9c16db026496123e4db695d26d03d1958a201096c7c4c89b21077dc70f3119'
 $expectedCommit = '09b75c2bd37f749e2a8c85876394854113c74be7'
@@ -43,17 +44,16 @@ $runtimeUpdatePatch = Join-Path $root 'patches\wireguard-android\0003-go-runtime
 $copiedRuntimeUpdatePatch = Join-Path $sourceRoot 'patches\fuzevpn\0003-go-runtime-and-handshake-update.patch'
 $stealthEnginePatch = Join-Path $root 'patches\wireguard-android\0004-stealth-engine-xray-core.patch'
 $copiedStealthEnginePatch = Join-Path $sourceRoot 'patches\fuzevpn\0004-stealth-engine-xray-core.patch'
-$expectedStealthEnginePatchSha256 = '79e60069aacffab2ff1418eb34477a04fedc09a2b1ec441a3b5b063b6f1449e4'
+$expectedStealthEnginePatchSha256 = '0591920aa28293dd0954df3912f6ec223474987588831c8da686764b8014b843'
 $expectedXrayCore = [ordered]@{
     module = 'github.com/xtls/xray-core'
     version = 'v1.260327.1-0.20261109052709-676eaf66f8f0'
     commit = '676eaf66f8f05d4d558ee7a74b4736623d3feeb9'
     engineVersion = '26.11.9'
 }
-$expectedXrayPatchManifestSha256 = '3e3f17d99b43622e9fe5f4d2faf9756c46fbcd64f9c26cf4aac0299b1f6c16f2'
+$expectedXrayPatchManifestSha256 = 'fefc1af1ad07fe383669cb812b81a669c4c1b34a1f8cd57004fa7de4261b7287'
 $outputDirectory = Join-Path $sourceRoot 'dist'
 $outputAar = Join-Path $outputDirectory "tunnel-$version-fuzevpn-fgs.aar"
-$outputMetadata = Join-Path $outputDirectory "tunnel-$version-fuzevpn-fgs.metadata.json"
 $verificationMetadata = Join-Path $root 'android\gradle\verification-metadata.xml'
 $archiveTimestamp = '2026-01-02T00:00:00Z'
 
@@ -148,8 +148,28 @@ if (-not $nativeXray) { throw 'Native metadata does not identify the linked Xray
 foreach ($key in $expectedXrayCore.Keys) {
     if ($nativeXray.Value.$key -ne $expectedXrayCore[$key]) { throw "Native metadata names another Xray-core ($key)." }
 }
-if ($nativeXray.Value.patch.manifestSha256 -ne $expectedXrayPatchManifestSha256 -or $nativeXray.Value.patch.substitutions -ne 2) {
-    throw 'Native metadata does not identify the reviewed Xray-core change.'
+$xrayPatch = $nativeXray.Value.patch
+$xrayManifestFile = Join-Path $sourceRoot 'tunnel\tools\libwg-go\xray-udp-queue.json'
+if ($xrayPatch.manifest -cne 'xray-udp-queue.json' -or
+    $xrayPatch.manifestSha256 -ne $expectedXrayPatchManifestSha256 -or
+    $nativeMetadata.sourceHashes.'xray-udp-queue.json' -ne $expectedXrayPatchManifestSha256 -or
+    (Get-FileHash -LiteralPath $xrayManifestFile -Algorithm SHA256).Hash -ne $expectedXrayPatchManifestSha256) {
+    throw 'Native metadata does not identify the reviewed Xray-core manifest.'
+}
+$xrayManifest = Get-Content -LiteralPath $xrayManifestFile -Raw | ConvertFrom-Json
+if ($xrayPatch.patch -cne $xrayManifest.patch -or $xrayPatch.patchSha256 -ne $xrayManifest.patch_sha256 -or
+    $nativeMetadata.sourceHashes.'xray-udp-queue.patch' -ne $xrayManifest.patch_sha256 -or
+    @($xrayPatch.files).Count -ne @($xrayManifest.files).Count) {
+    throw 'Native metadata does not identify the reviewed Xray-core changes.'
+}
+for ($i = 0; $i -lt $xrayManifest.files.Count; $i++) {
+    $expected = $xrayManifest.files[$i]
+    $actual = $xrayPatch.files[$i]
+    if ($actual.file -cne $expected.path -or $actual.originalSha256 -ne $expected.original_sha256 -or
+        $actual.patchedSha256 -ne $expected.patched_sha256 -or
+        $actual.substitutions -ne ($expected.substitutions | Measure-Object -Property count -Sum).Sum) {
+        throw "Xray-core metadata differs from the reviewed patch for $($expected.path)"
+    }
 }
 foreach ($inputFile in $nativeMetadata.sourceHashes.PSObject.Properties) {
     $inputPath = Join-Path $sourceRoot ("tunnel\tools\libwg-go\" + $inputFile.Name)
@@ -258,7 +278,6 @@ try {
     }
     if (Test-Path -LiteralPath $rTxt) { Remove-Item -LiteralPath $rTxt -Force }
 
-    New-Item -ItemType Directory -Path $outputDirectory -Force | Out-Null
     $temporaryAar = Join-Path $stage 'tunnel-patched.aar'
     Push-Location $contents
     try {
@@ -267,13 +286,12 @@ try {
     } finally {
         Pop-Location
     }
-    Copy-Item -LiteralPath $temporaryAar -Destination $outputAar -Force
 
     $verifyDirectory = Join-Path $stage 'verify'
     New-Item -ItemType Directory -Path $verifyDirectory -Force | Out-Null
     Push-Location $verifyDirectory
     try {
-        & $jar xf $outputAar classes.jar AndroidManifest.xml jni
+        & $jar xf $temporaryAar classes.jar AndroidManifest.xml jni
         if ($LASTEXITCODE -ne 0) { throw 'Unable to inspect patched WireGuard AAR.' }
     } finally {
         Pop-Location
@@ -314,7 +332,7 @@ try {
         $verifiedManifest -notmatch 'android.net.VpnService.SUPPORTS_ALWAYS_ON"\s+android:value="true"') {
         throw 'Patched WireGuard AAR manifest lacks the approved system VPN host declaration.'
     }
-    $aarEntries = & $jar tf $outputAar
+    $aarEntries = & $jar tf $temporaryAar
     if ($LASTEXITCODE -ne 0 -or $aarEntries -contains 'R.txt') {
         throw 'Patched WireGuard AAR unexpectedly contains R.txt.'
     }
@@ -345,7 +363,7 @@ try {
     $result = [ordered]@{
         schema = 'https://fuzevpn.com/schemas/wireguard-patched-aar-v1.json'
         artifact = [IO.Path]::GetFileName($outputAar)
-        sha256 = (Get-FileHash -LiteralPath $outputAar -Algorithm SHA256).Hash.ToLowerInvariant()
+        sha256 = (Get-FileHash -LiteralPath $temporaryAar -Algorithm SHA256).Hash.ToLowerInvariant()
         upstreamAarSha256 = $officialAarHash
         sourceCommit = $expectedCommit
         patchSha256 = $expectedPatchSha256
@@ -360,7 +378,7 @@ try {
         emptyRTxt = 'Excluded because AGP 9.3 fails transforming a local AAR with empty R.txt.'
         abi = @('arm64-v8a', 'armeabi-v7a', 'x86', 'x86_64')
     } | ConvertTo-Json -Depth 8
-    [IO.File]::WriteAllText($outputMetadata, ($result.Replace("`r`n", "`n") + "`n"), [Text.UTF8Encoding]::new($false))
+    Publish-WireGuardAar $root ([IO.Path]::GetFileName($outputAar)) $temporaryAar ($result.Replace("`r`n", "`n") + "`n")
     Write-Host "Built audited WireGuard AAR: $outputAar"
 } finally {
     if (Test-Path -LiteralPath $stage) {

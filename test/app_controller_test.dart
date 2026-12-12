@@ -11,6 +11,7 @@ import 'package:fuzevpn_android/core/api_client.dart'
     show ApiHttpTransport, ApiHttpRequest, ApiHttpResponse;
 import 'package:fuzevpn_android/core/api_exception.dart';
 import 'package:fuzevpn_android/core/connection_timing.dart';
+import 'package:fuzevpn_android/core/device_profile.dart';
 import 'package:fuzevpn_android/core/diagnostics.dart';
 import 'package:fuzevpn_android/core/excluded_apps.dart';
 import 'package:fuzevpn_android/core/google_auth.dart';
@@ -1120,7 +1121,10 @@ void main() {
           final h = await _signedInHarness();
           addTearDown(h.close);
           await h.controller.selectProtocol(VpnProtocol.openVpn);
-          if (renewal) await h.controller.connect();
+          if (renewal) {
+            await h.controller.connect();
+            h.api.deviceListResult = _devices('device-android');
+          }
           h.api.ipRequests.clear();
           h.api.locationsResult = [dualLocation];
           final method = renewal
@@ -2021,6 +2025,49 @@ void main() {
         expect(h.controller.notice, isNull);
       });
     }
+
+    test('user disconnect during access rotation cancels a manual OpenVPN '
+        'renewal and its restart', () async {
+      final store = _HeldRenewalSessionStore();
+      final h = await _restoredHarness(
+        events: [],
+        withStore: store,
+        prepare: (api, _, tunnel) {
+          api.openVpnActivation = _openVpnActivation('device-current');
+          tunnel.systemProtection = const SystemVpnProtection(
+            alwaysOn: false,
+            lockdown: false,
+          );
+        },
+      );
+      addTearDown(h.close);
+      h.tunnel.emitConnected(VpnProtocol.openVpn);
+      await pumpEventQueue();
+      expect(h.controller.isConnected, isTrue);
+      final renewal = h.controller.renewOpenVpnProfile();
+      await pumpEventQueue();
+      expect(store.refreshing, isTrue);
+      expect(h.controller.canCancelConnectionAttempt, isTrue);
+      expect(h.tunnel.disconnectCalls, 0);
+
+      await h.controller.requestUserDisconnect();
+      expect(h.tunnel.disconnectByUserCalls, 1);
+      expect(h.controller.isIdentityBusy, isFalse);
+      store.release.complete();
+      await renewal;
+
+      expect(h.controller.token, 'rotated');
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      expect(h.controller.notice, isNull);
+      expect(h.tunnel.openVpnCsrCalls, isEmpty);
+      expect(h.api.renewOpenVpnCalls, 0);
+      expect(h.tunnel.openVpnConnections, isEmpty);
+
+      // Only a new explicit command can reconnect the device.
+      await h.controller.renewOpenVpnProfile();
+      expect(h.api.renewOpenVpnCalls, 1);
+      expect(h.tunnel.openVpnConnections.single.renewal, isTrue);
+    });
 
     test('late renewal activation cannot restart after logout', () async {
       final h = await _restoredHarness(events: []);
@@ -3028,6 +3075,103 @@ void main() {
         'location_migration_blocked',
       );
     });
+
+    test('a confirmed ready migration releases both selectors on restart '
+        'even when the saved protocol is no longer offered', () async {
+      const destination = Location(
+        id: 'frankfurt-02',
+        city: 'Frankfurt',
+        countryCode: 'DE',
+        displayName: 'Frankfurt 2',
+        supportedProtocols: <VpnProtocol>{VpnProtocol.wireGuard},
+      );
+      final h = await _restoredHarness(
+        events: [],
+        preferences: _FakePreferences()
+          ..selectedLocation = destination.id
+          ..selectedProtocol = VpnProtocol.openVpn.apiValue,
+        prepare: (api, store, tunnel) {
+          api.locationsResult = const [_frankfurt, destination];
+          api.deviceListResult = _devices(
+            'device-current',
+            location: destination,
+          );
+          store.migrations['user-a/device-current'] = _locationMigration(
+            status: LocationMigrationStatus.ready,
+          );
+        },
+      );
+      addTearDown(h.close);
+      expect(h.controller.selectedLocation?.id, destination.id);
+      expect(h.controller.currentDevice?.location?.id, destination.id);
+      expect(h.controller.locationMigration, isNull);
+      expect(h.store.migrations, isEmpty);
+      expect(h.controller.selectedProtocol, VpnProtocol.openVpn);
+      await h.controller.connect();
+      expect(
+        h.controller.notice?.arguments['code'],
+        'protocol_unavailable_at_location',
+      );
+      expect(h.controller.canSelectProtocol, isTrue);
+      expect(h.controller.canChangeLocation, isTrue);
+      await h.controller.selectProtocol(VpnProtocol.wireGuard);
+      expect(h.controller.selectedProtocol, VpnProtocol.wireGuard);
+      expect(h.api.listDeviceTokens, hasLength(1));
+      expect(h.api.startMigrationCalls, isEmpty);
+      expect(h.api.migrationPollCalls, isEmpty);
+      expect(h.api.registerDeviceCalls, isEmpty);
+      expect(h.tunnel.openVpnConnections, isEmpty);
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+    });
+
+    for (final failure in ['list', 'other device', 'clear']) {
+      test('ready migration after a failed $failure check stays retryable '
+          'without disconnecting a running tunnel', () async {
+        final h = await _restoredHarness(
+          events: [],
+          prepare: (api, store, tunnel) {
+            tunnel.state = const VpnRuntimeState(
+              phase: VpnRuntimePhase.connected,
+              protocol: VpnProtocol.wireGuard,
+            );
+            store.migrations['user-a/device-current'] = _locationMigration(
+              status: LocationMigrationStatus.ready,
+            );
+            api.deviceListResult = _devices(
+              failure == 'other device' ? 'device-other' : 'device-current',
+              location: _frankfurt02,
+            );
+            if (failure == 'list') {
+              api.listDevicesFailure = const ApiNetworkException();
+            } else if (failure == 'clear') {
+              store.hooks['clearLocationMigration'] = () async {
+                throw const NativeVpnException('secure_storage_write_failed');
+              };
+            }
+          },
+        );
+        addTearDown(h.close);
+        expect(h.controller.isSignedIn, isTrue);
+        expect(h.controller.isLocationMigrationLocked, isTrue);
+        expect(h.store.migrations, hasLength(1));
+        expect(h.store.clearedMigrations, isEmpty);
+        expect(h.api.listDeviceTokens, hasLength(1));
+        h.store.hooks.remove('clearLocationMigration');
+        h.api.listDevicesFailure = null;
+        h.api.deviceListResult = _devices(
+          'device-current',
+          location: _frankfurt02,
+        );
+        await h.controller.resumeLocationMigration();
+        expect(h.controller.isLocationMigrationLocked, isFalse);
+        expect(h.store.migrations, isEmpty);
+        expect(h.api.listDeviceTokens, hasLength(2));
+        expect(h.api.migrationPollCalls, isEmpty);
+        expect(h.api.startMigrationCalls, isEmpty);
+        expect(h.tunnel.disconnectCalls, 0);
+        expect(h.controller.isConnected, isTrue);
+      });
+    }
 
     test('reprend une migration mémorisée après redémarrage', () async {
       final _FakeApi api = _FakeApi()
@@ -4338,23 +4482,116 @@ void main() {
       expect(h.controller.mayNeedEmailVerification, isFalse);
     });
 
-    test('the server refusing an unconfirmed address shows the confirmation', () async {
-      final h = await _signedInHarness();
+    test('a confirmation since the last launch clears only that account’s '
+        'reminder', () async {
+      final preferences = _FakePreferences();
+      preferences.verificationNeeded.addAll({'user-a': true, 'user-b': true});
+      final h = await _restoredHarness(events: [], preferences: preferences);
       addTearDown(h.close);
+      expect(h.controller.profile?.emailVerified, isTrue);
       expect(h.controller.mayNeedEmailVerification, isFalse);
-      h.api.registerDeviceFailures.add(
-        const ApiException(
-          statusCode: 403,
-          errorCode: 'email_verification_required',
+      expect(preferences.verificationNeeded, {'user-a': false, 'user-b': true});
+
+      await h.controller.signOut();
+      h.api
+        ..loginResult = _session('session-b')
+        ..profilesByToken['session-b'] = const UserProfile(
+          userId: 'user-b',
+          emailVerified: false,
+        );
+      expect(
+        await h.controller.signIn(email: 'b@example.test', password: 'fixture'),
+        isTrue,
+      );
+      expect(h.controller.profile?.userId, 'user-b');
+      expect(h.controller.mayNeedEmailVerification, isTrue);
+      expect(preferences.verificationNeeded, {'user-a': false, 'user-b': true});
+    });
+
+    test('a personal profile refreshed after an access change clears the '
+        'reminder only once verification is confirmed', () async {
+      final preferences = _FakePreferences();
+      final h = await _signedInHarness(
+        withPreferences: preferences,
+        withProfile: const UserProfile(
+          userId: 'user-a',
+          canUseVpn: false,
+          emailVerified: false,
         ),
       );
-      await h.controller.connect();
-      expect(
-        h.controller.notice?.arguments['code'],
-        'email_verification_required',
-      );
+      addTearDown(h.close);
       expect(h.controller.mayNeedEmailVerification, isTrue);
+      expect(preferences.verificationNeeded['user-a'], isTrue);
+
+      h.api.profilesByToken['session-a'] = const UserProfile(
+        userId: 'user-a',
+        canUseVpn: false,
+      );
+      expect(await h.controller.refreshGuestAccount(), isTrue);
+      expect(h.controller.mayNeedEmailVerification, isTrue);
+      expect(preferences.verificationNeeded['user-a'], isTrue);
+
+      h.api.profilesByToken['session-a'] = _profile('user-a');
+      expect(await h.controller.refreshGuestAccount(), isTrue);
+      expect(h.controller.profile?.hasVerifiedEmail, isTrue);
+      expect(h.controller.mayNeedEmailVerification, isFalse);
+      expect(preferences.verificationNeeded['user-a'], isFalse);
     });
+
+    test(
+      'a reminder that cannot be cleared does not block a verified account',
+      () async {
+        final preferences = _FakePreferences()..failVerificationWrite = true;
+        preferences.verificationNeeded['user-a'] = true;
+        final h = await _restoredHarness(events: [], preferences: preferences);
+        addTearDown(h.close);
+        expect(h.controller.isSignedIn, isTrue);
+        expect(h.controller.mayNeedEmailVerification, isFalse);
+        expect(preferences.verificationNeeded['user-a'], isTrue);
+      },
+    );
+
+    test(
+      'a profile without a confirmation status keeps the stored reminder',
+      () async {
+        final preferences = _FakePreferences();
+        preferences.verificationNeeded['user-a'] = true;
+        final h = await _restoredHarness(
+          events: [],
+          preferences: preferences,
+          prepare: (api, _, _) {
+            api.profilesByToken['session-a'] = const UserProfile(
+              userId: 'user-a',
+            );
+          },
+        );
+        addTearDown(h.close);
+        expect(h.controller.profile?.emailVerified, isNull);
+        expect(h.controller.mayNeedEmailVerification, isTrue);
+        expect(preferences.verificationNeeded['user-a'], isTrue);
+      },
+    );
+
+    test(
+      'the server refusing an unconfirmed address shows the confirmation',
+      () async {
+        final h = await _signedInHarness();
+        addTearDown(h.close);
+        expect(h.controller.mayNeedEmailVerification, isFalse);
+        h.api.registerDeviceFailures.add(
+          const ApiException(
+            statusCode: 403,
+            errorCode: 'email_verification_required',
+          ),
+        );
+        await h.controller.connect();
+        expect(
+          h.controller.notice?.arguments['code'],
+          'email_verification_required',
+        );
+        expect(h.controller.mayNeedEmailVerification, isTrue);
+      },
+    );
   });
 }
 
@@ -4445,13 +4682,15 @@ Future<_RestoredHarness> _restoredHarness({
   Future<void> Function(Duration)? migrationDelay,
   _FakePreferences? preferences,
   _FakeTunnel? withTunnel,
+  _FakeSessionStore? withStore,
 }) async {
   final _FakeApi api = _FakeApi(events: events)
     ..profilesByToken['session-a'] = _profile('user-a')
     ..deviceListResult = _devices('device-current');
-  final _FakeSessionStore store = _FakeSessionStore(events: events)
-    ..storedSession = _session('session-a')
-    ..deviceIds['user-a'] = 'device-current';
+  final _FakeSessionStore store =
+      (withStore ?? _FakeSessionStore(events: events))
+        ..storedSession = _session('session-a')
+        ..deviceIds['user-a'] = 'device-current';
   final _FakeTunnel tunnel = withTunnel ?? _FakeTunnel(events: events);
   prepare?.call(api, store, tunnel);
   final VpnAppController controller = _controller(
@@ -4833,6 +5072,37 @@ class _FakeApi implements VpnApiRepository {
   }
 }
 
+class _HeldRenewalSessionStore extends _FakeSessionStore
+    implements SessionRenewalStore {
+  final release = Completer<void>();
+  bool refreshing = false;
+
+  @override
+  Future<SessionRenewal> upgradeSession({required String userId}) async {
+    storedSession = AuthSession(
+      accessToken: storedSession!.accessToken,
+      expiresAt: DateTime.now().toUtc().add(const Duration(minutes: 2)),
+    );
+    return SessionRenewal(renewable: true, session: storedSession!);
+  }
+
+  @override
+  Future<SessionRenewal> ensureFreshSession({
+    String? userId,
+    bool force = false,
+    String? refusedAccessToken,
+  }) async {
+    refreshing = true;
+    await release.future;
+    storedSession = _session('rotated');
+    return SessionRenewal(renewable: true, session: storedSession!);
+  }
+
+  @override
+  Future<bool> logoutSession({String? userId, String? accessToken}) async =>
+      true;
+}
+
 class _FakeSessionStore implements SecureSessionStore {
   _FakeSessionStore({List<String>? events}) : _events = events ?? <String>[];
 
@@ -4866,6 +5136,7 @@ class _FakeSessionStore implements SecureSessionStore {
     required String userId,
     required String deviceId,
   }) async {
+    await hooks['clearLocationMigration']?.call();
     clearedMigrations.add('$userId/$deviceId');
     migrations.remove('$userId/$deviceId');
   }
@@ -4946,6 +5217,7 @@ class _FakePreferences implements AppPreferenceStore {
   String? selectedProtocol;
   String? selectedLocation;
   final Map<String, bool> verificationNeeded = <String, bool>{};
+  bool failVerificationWrite = false;
 
   @override
   Future<String?> readLocale() async => locale;
@@ -4988,6 +5260,9 @@ class _FakePreferences implements AppPreferenceStore {
     required String userId,
     required bool value,
   }) async {
+    if (failVerificationWrite) {
+      throw const NativeVpnException('secure_storage_write_failed');
+    }
     verificationNeeded[userId] = value;
   }
 }
@@ -5138,6 +5413,7 @@ class _FakeTunnel implements VpnTunnelGateway, VpnSystemProtectionGateway {
       _OpenVpnConnection(
         accountId: accountId,
         activation: activation,
+        location: location,
         preserveExistingCertificate: preserveExistingCertificate,
         renewal: renewal,
       ),
@@ -5363,12 +5639,14 @@ class _OpenVpnConnection {
   const _OpenVpnConnection({
     required this.accountId,
     required this.activation,
+    required this.location,
     required this.preserveExistingCertificate,
     required this.renewal,
   });
 
   final String accountId;
   final OpenVpnActivation activation;
+  final Location location;
   final bool preserveExistingCertificate;
   final bool renewal;
 }

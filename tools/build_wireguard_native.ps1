@@ -8,11 +8,11 @@ the reviewed Go 1.27.4 adaptation of WireGuard's CLOCK_BOOTTIME patch, rather th
 Go installation. Every output and its verification record is placed below
 build/wireguard-native.
 
-libwg-go links Xray-core (stealth engine) with one reviewed change
+libwg-go links Xray-core (stealth engine) with two reviewed source changes
 (xray-udp-queue.json). Go refuses an overlay beneath GOMODCACHE, and a replace
 directive would take the module out of go.sum: the module is compiled from a
 temporary vendored copy of the verified module cache, with -mod=vendor and an
-overlay of that single file, both checked against the reviewed hashes.
+overlay of both files, checked against the reviewed hashes.
 #>
 [CmdletBinding()]
 param(
@@ -39,7 +39,7 @@ $xrayModule = 'github.com/xtls/xray-core'
 $xrayVersion = 'v1.260327.1-0.20261109052709-676eaf66f8f0'
 $xrayCommit = '676eaf66f8f05d4d558ee7a74b4736623d3feeb9'
 $xrayEngineVersion = '26.11.9'
-$xrayPatchManifestSha256 = '3e3f17d99b43622e9fe5f4d2faf9756c46fbcd64f9c26cf4aac0299b1f6c16f2'
+$xrayPatchManifestSha256 = 'fefc1af1ad07fe383669cb812b81a669c4c1b34a1f8cd57004fa7de4261b7287'
 
 $root = Split-Path -Parent $PSScriptRoot
 $source = Join-Path $root 'android\third_party\wireguard-android\tunnel\tools\libwg-go'
@@ -291,43 +291,53 @@ function New-VendoredBuildTree {
     $engine = @('x', 'y', 'z' | ForEach-Object { [regex]::Match($coreVersion, "(?m)^\s*Version_$_\s+byte\s*=\s*(\d+)\s*$").Groups[1].Value }) -join '.'
     if ($engine -ne $xrayEngineVersion) { throw "Vendored Xray-core reports version $engine; $xrayEngineVersion is required." }
 
-    # The reviewed Xray change, as an overlay of the vendored file.
+    # Both reviewed Xray changes must be applied to the same vendored build.
     if ((Get-FileHash -LiteralPath $xrayPatchManifest -Algorithm SHA256).Hash.ToLowerInvariant() -ne $xrayPatchManifestSha256) {
         throw 'The reviewed Xray-core patch manifest changed.'
     }
     $review = Get-Content -LiteralPath $xrayPatchManifest -Raw | ConvertFrom-Json
     if ($review.schema -ne 1 -or $review.module -ne $xrayModule -or $review.version -ne $xrayVersion -or
         $review.commit -ne $xrayCommit -or $review.patch_sha256 -ne (Get-FileHash -LiteralPath $xrayPatch -Algorithm SHA256).Hash.ToLowerInvariant() -or
-        @($review.files).Count -ne 1 -or $review.files[0].path -ne 'app/proxyman/inbound/worker.go') {
+        @($review.files).Count -ne 2 -or $review.files[0].path -cne 'app/proxyman/inbound/worker.go' -or
+        $review.files[1].path -cne 'transport/internet/splithttp/dialer.go') {
         throw 'The Xray-core patch manifest does not match the pinned module and patch.'
-    }
-    $file = $review.files[0]
-    $vendored = Assert-ChildPath (Join-Path $vendor ('github.com\xtls\xray-core\' + $file.path.Replace('/', '\'))) $vendor 'Vendored Xray-core file'
-    if ((Get-FileHash -LiteralPath $vendored -Algorithm SHA256).Hash.ToLowerInvariant() -ne $file.original_sha256) {
-        throw "Vendored Xray-core file differs from its reviewed original: $($file.path)"
-    }
-    $content = [IO.File]::ReadAllText($vendored, [Text.UTF8Encoding]::new($false))
-    $substitutions = 0
-    foreach ($change in $file.substitutions) {
-        if ([regex]::Matches($content, [regex]::Escape($change.before)).Count -ne $change.count) {
-            throw "The reviewed Xray-core patch has an incompatible target: $($file.path)"
-        }
-        $content = $content.Replace($change.before, $change.after)
-        $substitutions += $change.count
-    }
-    $bytes = [Text.UTF8Encoding]::new($false).GetBytes($content)
-    if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant() -ne $file.patched_sha256) {
-        throw "Xray-core change differs from reviewed output: $($file.path)"
     }
     $overlayDirectory = Assert-ChildPath (Join-Path $output 'overlay') $output 'Xray-core overlay'
     if (Test-Path -LiteralPath $overlayDirectory) { Remove-Item -LiteralPath $overlayDirectory -Recurse -Force }
     New-Item -ItemType Directory -Force -Path $overlayDirectory | Out-Null
-    $patched = Join-Path $overlayDirectory 'worker.go'
-    [IO.File]::WriteAllBytes($patched, $bytes)
+    $replacements = [ordered]@{}
+    $patchedFiles = foreach ($file in $review.files) {
+        $vendored = Assert-ChildPath (Join-Path $vendor ('github.com\xtls\xray-core\' + $file.path.Replace('/', '\'))) $vendor 'Vendored Xray-core file'
+        if ((Get-FileHash -LiteralPath $vendored -Algorithm SHA256).Hash.ToLowerInvariant() -ne $file.original_sha256) {
+            throw "Vendored Xray-core file differs from its reviewed original: $($file.path)"
+        }
+        $content = [IO.File]::ReadAllText($vendored, [Text.UTF8Encoding]::new($false))
+        $substitutions = 0
+        foreach ($change in $file.substitutions) {
+            if ([regex]::Matches($content, [regex]::Escape($change.before)).Count -ne $change.count) {
+                throw "The reviewed Xray-core patch has an incompatible target: $($file.path)"
+            }
+            $content = $content.Replace($change.before, $change.after)
+            $substitutions += $change.count
+        }
+        $bytes = [Text.UTF8Encoding]::new($false).GetBytes($content)
+        if ([Convert]::ToHexString([Security.Cryptography.SHA256]::HashData($bytes)).ToLowerInvariant() -ne $file.patched_sha256) {
+            throw "Xray-core change differs from reviewed output: $($file.path)"
+        }
+        $patched = Join-Path $overlayDirectory ([IO.Path]::GetFileName($file.path))
+        [IO.File]::WriteAllBytes($patched, $bytes)
+        $replacements[[IO.Path]::GetFullPath($vendored)] = [IO.Path]::GetFullPath($patched)
+        Add-Content -LiteralPath $vendorLog -Value "Overlay of $xrayModule/$($file.path): $($file.original_sha256) -> $($file.patched_sha256) ($substitutions substitutions)"
+        [ordered]@{
+            file = $file.path
+            originalSha256 = $file.original_sha256
+            patchedSha256 = $file.patched_sha256
+            substitutions = $substitutions
+        }
+    }
     $overlay = Join-Path $overlayDirectory 'overlay.json'
-    $overlayJson = @{ Replace = @{ ([IO.Path]::GetFullPath($vendored)) = ([IO.Path]::GetFullPath($patched)) } } | ConvertTo-Json -Depth 3
+    $overlayJson = @{ Replace = $replacements } | ConvertTo-Json -Depth 3
     [IO.File]::WriteAllText($overlay, $overlayJson, [Text.UTF8Encoding]::new($false))
-    Add-Content -LiteralPath $vendorLog -Value "Overlay of $xrayModule/$($file.path): $($file.original_sha256) -> $($file.patched_sha256) ($substitutions substitutions)"
     return [pscustomobject]@{
         Work = $work
         Overlay = $overlay
@@ -343,10 +353,7 @@ function New-VendoredBuildTree {
                 manifestSha256 = $xrayPatchManifestSha256
                 patch = 'xray-udp-queue.patch'
                 patchSha256 = $review.patch_sha256
-                file = $file.path
-                originalSha256 = $file.original_sha256
-                patchedSha256 = $file.patched_sha256
-                substitutions = $substitutions
+                files = @($patchedFiles)
                 build = 'go mod vendor in a temporary copy of the verified module cache, then go build -mod=vendor -overlay'
             }
         }
@@ -417,7 +424,8 @@ $metadata = [ordered]@{
     goSourceArchive = @{ url = "https://dl.google.com/go/go${goVersion}.src.tar.gz"; sha256 = $goSourceArchiveSha256 }
     runtimePatchManifestSha256 = $runtimePatchManifestSha256
     runtimePatchSha256 = (Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant()
-    ndk = [ordered]@{ version = $ndkVersion; revision = $ndkInfo.revision; sourcePropertiesSha256 = $ndkInfo.sourcePropertiesSha256; path = $ndk }
+    # This record ships in the AAR provenance and in the public source archive.
+    ndk = [ordered]@{ version = $ndkVersion; revision = $ndkInfo.revision; sourcePropertiesSha256 = $ndkInfo.sourcePropertiesSha256 }
     api = $apiLevel
     module = $expectedWireGuardModule
     xrayCore = $vendored.XrayCore

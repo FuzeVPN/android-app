@@ -63,6 +63,13 @@ class VpnNotificationTextTest {
                 actionRequired = true, stealth = true, stealthStalled = true))
     }
 
+    @Test fun aRestoreCanAskToOpenTheAppWithOrWithoutAWarningAboutTraffic() {
+        assertEquals(words(R.string.vpn_tile_setup_required, R.string.vpn_notification_interrupted, "WireGuard"),
+            VpnNotificationText.of(VpnProtocol.WIREGUARD, VpnStatus.ERROR, openApp = true))
+        assertEquals(words(R.string.vpn_tile_setup_required, R.string.vpn_notification_unprotected, "WireGuard"),
+            VpnNotificationText.of(VpnProtocol.WIREGUARD, VpnStatus.ERROR, actionRequired = true, openApp = true))
+    }
+
     @Test fun everythingElseSaysWhatItSaidBefore() {
         val title = R.string.vpn_notification_title
         assertEquals(words(title, R.string.vpn_notification_unprotected),

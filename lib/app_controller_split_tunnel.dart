@@ -15,22 +15,39 @@ extension VpnSplitTunnel on VpnAppController {
   bool get excludedAppsLoaded => _excludedAppsLoaded;
   bool get excludedAppsSaving => _excludedAppWritesPending > 0;
 
-  /// The connected tunnel started with another list than the one saved: the
-  /// saved one applies from the next connection. Native code names the list
-  /// it read, uninstalled apps included, though Android excluded only those
-  /// still installed: the apps the launcher no longer offers, which the saved
-  /// list forgets, are left out of the comparison.
+  /// Only a connected tunnel with a native snapshot can say which apps it
+  /// excludes. Losing a launcher icon does not change an existing interface.
+  List<String>? get appliedExcludedApps =>
+      tunnelState.isConnected ? tunnelState.excludedApps : null;
+
+  bool get noTunnelForExclusions =>
+      tunnelState.phase == VpnRuntimePhase.idle ||
+      (tunnelState.phase == VpnRuntimePhase.error && tunnelState.noTunnelLeft);
+
+  /// Recoveries may hold a TUN with its original exclusions. Until native
+  /// code reports the list again, the saved preferences say nothing about it.
+  bool get excludedAppsUnknown =>
+      !noTunnelForExclusions && appliedExcludedApps == null;
+
+  /// True only when the checkboxes describe the current tunnel exactly.
+  bool get excludedAppsMatchTunnel {
+    final applied = appliedExcludedApps;
+    return applied != null &&
+        _excludedAppsLoaded &&
+        applied.length == _excludedApps.length &&
+        _excludedApps.containsAll(applied);
+  }
+
+  /// Ignore a saved package skipped at startup until the launcher offers it
+  /// again. Never filter the applied list through the current launcher.
   bool get excludedAppsAwaitReconnect {
-    final List<String>? applied = tunnelState.excludedApps;
-    if (!_excludedAppsLoaded || !tunnelState.isConnected || applied == null) {
-      return false;
-    }
-    final Set<String>? offered = _launcherApps;
-    bool counts(String app) => offered == null || offered.contains(app);
-    return !setEquals(
-      applied.where(counts).toSet(),
-      _excludedApps.where(counts).toSet(),
+    final List<String>? applied = appliedExcludedApps;
+    if (!_excludedAppsLoaded || applied == null) return false;
+    final Set<String> skipped = tunnelState.skippedExclusions.toSet();
+    final requested = _excludedApps.where(
+      (app) => !skipped.contains(app) || _launcherApps?.contains(app) == true,
     );
+    return !setEquals(applied.toSet(), requested.toSet());
   }
 
   /// Android's « Block connections without VPN » is on: Android then cuts the
@@ -38,8 +55,7 @@ extension VpnSplitTunnel on VpnAppController {
   /// without it, Android 12+ tell a lockdown whichever app the permanent VPN
   /// is, and another app's never applies this list (its apps keep its VPN).
   bool get excludedAppsBlockedByLockdown =>
-      _excludedApps.isNotEmpty &&
-      tunnelState.isConnected &&
+      appliedExcludedApps?.isNotEmpty == true &&
       systemProtection.lockdown == true;
 
   Future<void> _initializeExcludedApps() => loadExcludedApps();
@@ -182,22 +198,30 @@ extension VpnSplitTunnel on VpnAppController {
     }
   }
 
+  /// Reconnecting must never switch to a different, merely selected server.
+  Location? get _excludedAppsTarget {
+    final id = tunnelState.locationId;
+    final protocol = tunnelState.protocol;
+    if (id == null || protocol == null) return null;
+    return locations
+        .where((location) => location.id == id && location.supports(protocol))
+        .firstOrNull;
+  }
+
+  bool get excludedAppsTargetUnavailable =>
+      excludedAppsAwaitReconnect && _excludedAppsTarget == null;
+
   bool get canReconnectToApplyExcludedApps =>
-      excludedAppsAwaitReconnect && !excludedAppsSaving && canChangeLocation;
+      excludedAppsAwaitReconnect &&
+      !excludedAppsSaving &&
+      canChangeLocation &&
+      _excludedAppsTarget != null;
 
   /// Reconnects the current tunnel at its location, with its protocol, so
   /// that the saved list applies now. Android only applies a list when it
   /// establishes a VPN interface: the traffic stops for a moment.
   Future<void> reconnectToApplyExcludedApps() async {
     if (!canReconnectToApplyExcludedApps) return;
-    final String? id =
-        tunnelState.locationId ??
-        activeDeviceLocation?.id ??
-        selectedLocation?.id;
-    final Iterable<Location> matches = locations.where(
-      (Location location) => location.id == id,
-    );
-    if (matches.isEmpty) return;
-    await changeLocationAndConnect(matches.first, reconnect: true);
+    await changeLocationAndConnect(_excludedAppsTarget!, reconnect: true);
   }
 }

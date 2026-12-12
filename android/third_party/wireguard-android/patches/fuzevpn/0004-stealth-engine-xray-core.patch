@@ -1036,7 +1036,7 @@
 +}
 --- /dev/null
 +++ b/tunnel/tools/libwg-go/stealth/stealth.go
-@@ -0,0 +1,562 @@
+@@ -0,0 +1,578 @@
 +/* SPDX-License-Identifier: Apache-2.0
 + *
 + * The one Xray-core instance of the process. libwg-go's JNI glue
@@ -1092,7 +1092,7 @@
 +	_ "github.com/xtls/xray-core/proxy/dokodemo"
 +	_ "github.com/xtls/xray-core/proxy/vless/outbound"
 +	_ "github.com/xtls/xray-core/transport/internet/reality"
-+	_ "github.com/xtls/xray-core/transport/internet/splithttp"
++	"github.com/xtls/xray-core/transport/internet/splithttp"
 +	_ "github.com/xtls/xray-core/transport/internet/tcp"
 +)
 +
@@ -1224,8 +1224,8 @@
 +
 +// connections are the sockets the dialer opened for the current candidate.
 +// Sessions are cancelled by their context, but a transport may keep a
-+// connection beyond them: XHTTP pools its HTTP/2 connections in a table global
-+// to the process, idle for up to 300 s with keepalive pings. Each change of
++// connection beyond them: XHTTP pools its HTTP/2 connections across sessions,
++// idle for up to 300 s with keepalive pings. Each change of
 +// candidate (switch, stop) starts a new generation and closes the connections
 +// of the previous one.
 +var connections struct {
@@ -1322,6 +1322,7 @@
 +	outbound.Handler
 +	source   xnet.Destination
 +	downlink atomic.Int64
++	dialers  *splithttp.DialerCache
 +
 +	lock    sync.Mutex
 +	closed  bool
@@ -1353,7 +1354,11 @@
 +func (w *downlinkWriter) Interrupt() { common.Interrupt(w.Writer) }
 +
 +func newGuard(handler outbound.Handler, wireGuardPort uint16) *guard {
-+	return &guard{Handler: handler, source: xnet.UDPDestination(xnet.LocalHostIP, xnet.Port(wireGuardPort))}
++	return &guard{
++		Handler: handler,
++		source:  xnet.UDPDestination(xnet.LocalHostIP, xnet.Port(wireGuardPort)),
++		dialers: splithttp.NewDialerCache(),
++	}
 +}
 +
 +func drop(link *transport.Link) {
@@ -1392,10 +1397,12 @@
 +		}
 +		g.lock.Unlock()
 +	}()
-+	g.Handler.Dispatch(ctx, &transport.Link{Reader: link.Reader, Writer: &downlinkWriter{Writer: link.Writer, packets: &g.downlink}})
++	// All sessions of this candidate share its XHTTP pool and limits. A new
++	// guard never inherits the previous candidate's settings or clients.
++	g.Handler.Dispatch(g.dialers.WithContext(ctx), &transport.Link{Reader: link.Reader, Writer: &downlinkWriter{Writer: link.Writer, packets: &g.downlink}})
 +}
 +
-+func (g *guard) Close() error {
++func (g *guard) retire() {
 +	g.lock.Lock()
 +	g.closed = true
 +	if g.cancel != nil {
@@ -1403,6 +1410,11 @@
 +		g.cancel = nil
 +	}
 +	g.lock.Unlock()
++	g.dialers.Close()
++}
++
++func (g *guard) Close() error {
++	g.retire()
 +	return g.Handler.Close()
 +}
 +
@@ -1445,6 +1457,10 @@
 +// shutdown cancels every session, then closes the instance within stopTimeout.
 +func (i *instance) shutdown() {
 +	i.cancel()
++	if i.guard != nil {
++		// Release the pool even if closing the core times out.
++		i.guard.retire()
++	}
 +	done := make(chan struct{})
 +	go func() {
 +		i.xray.Close()
@@ -1601,7 +1617,7 @@
 +}
 --- /dev/null
 +++ b/tunnel/tools/libwg-go/stealth/stealth_test.go
-@@ -0,0 +1,745 @@
+@@ -0,0 +1,777 @@
 +/* SPDX-License-Identifier: Apache-2.0 */
 +
 +package stealth
@@ -2172,6 +2188,38 @@
 +	first.none(t, time.Second)
 +}
 +
++func TestXHTTPPoolsFollowOutboundLifetime(t *testing.T) {
++	install(t)
++	e := newEntry(t)
++	wg := wireGuard(t)
++	server := serverJSONText("127.0.0.1", e.port(), TransportXHTTP, "", `,"path":"/p","mode":"auto"`)
++	for cycle := 0; cycle < 8; cycle++ {
++		handle, local := start(t, wg, server)
++		client := e.dialled(t, wg, local, 5*time.Second)
++		first := current.guard.dialers
++		if first.Len() != 1 {
++			t.Fatal("XHTTP did not use the outbound's pool")
++		}
++		if cycle == 0 {
++			// A replacement with the same destination still has its own pool.
++			if code := Switch(handle, []byte(server)); code != 0 {
++				t.Fatalf("switch: %d", code)
++			}
++			closed(t, client, 3*time.Second)
++			client = e.dialled(t, wg, local, 5*time.Second)
++			if first.Len() != 0 || current.guard.dialers.Len() != 1 {
++				t.Fatal("switch did not retire only the previous pool")
++			}
++		}
++		active := current.guard.dialers
++		Stop(handle)
++		closed(t, client, 3*time.Second)
++		if active.Len() != 0 || tracked() != 0 {
++			t.Fatalf("cycle %d retained %d pools and %d connections", cycle, active.Len(), tracked())
++		}
++	}
++}
++
 +func TestVersion(t *testing.T) {
 +	if Version() != "26.11.9" {
 +		t.Fatalf("version: %s", Version())
@@ -2413,16 +2461,16 @@
 +}
 --- /dev/null
 +++ b/tunnel/tools/libwg-go/xray-udp-queue.json
-@@ -0,0 +1,29 @@
+@@ -0,0 +1,51 @@
 +{
 +  "schema": 1,
-+  "purpose": "Larger UDP queues for the local tunnel inbound (LAB 2026-12-02): pipe limit 16 KiB -> 1 MiB, UDP hub capacity 256 -> 2048.",
++  "purpose": "Larger UDP queues for the local tunnel inbound (LAB 2026-12-02): pipe limit 16 KiB -> 1 MiB, UDP hub capacity 256 -> 2048. Scope the XHTTP client pool to the lifetime of its outbound.",
 +  "module": "github.com/xtls/xray-core",
 +  "version": "v1.260327.1-0.20261109052709-676eaf66f8f0",
 +  "commit": "676eaf66f8f05d4d558ee7a74b4736623d3feeb9",
 +  "license": "MPL-2.0",
 +  "patch": "xray-udp-queue.patch",
-+  "patch_sha256": "a28c858c5fb4afdb6d9976d6f3f61625bae0f67629154941e25041dcc2017abf",
++  "patch_sha256": "95a36b5c99100f9e9eadd2448eb79950936919c134e0796cd25cc28a94aee229",
 +  "files": [
 +    {
 +      "path": "app/proxyman/inbound/worker.go",
@@ -2440,12 +2488,34 @@
 +          "count": 1
 +        }
 +      ]
++    },
++    {
++      "path": "transport/internet/splithttp/dialer.go",
++      "original_sha256": "ed4ec0d02b7f4bed517f1326c534186e7648af81fe0c974f601a1e933666d0cd",
++      "patched_sha256": "3a7e02b5664e8662b0996772d6021fb94a096bfad5e367e9645297fe56c838fc",
++      "substitutions": [
++        {
++          "before": "func getHTTPClient(ctx context.Context, dest net.Destination, streamSettings *internet.MemoryStreamConfig) (DialerClient, *XmuxClient) {",
++          "after": "// FuzeVPN: one XHTTP pool per outbound. The process-wide map otherwise\n// keeps its stream settings and clients after that outbound has stopped.\ntype DialerCache struct {\n\tpools map[dialerConf]*XmuxManager\n}\n\ntype dialerCacheKey struct{}\n\nfunc NewDialerCache() *DialerCache {\n\treturn &DialerCache{pools: make(map[dialerConf]*XmuxManager)}\n}\n\nfunc (c *DialerCache) WithContext(ctx context.Context) context.Context {\n\treturn context.WithValue(ctx, dialerCacheKey{}, c)\n}\n\nfunc (c *DialerCache) Len() int {\n\tglobalDialerAccess.Lock()\n\tdefer globalDialerAccess.Unlock()\n\treturn len(c.pools)\n}\n\n// Close releases this outbound's references only. The caller cancels its\n// sessions and closes their sockets separately. A late dial cannot repopulate\n// a closed cache or place its clients in the process-wide map.\nfunc (c *DialerCache) Close() {\n\tglobalDialerAccess.Lock()\n\tdefer globalDialerAccess.Unlock()\n\tc.pools = nil\n}\n\nfunc getHTTPClient(ctx context.Context, dest net.Destination, streamSettings *internet.MemoryStreamConfig) (DialerClient, *XmuxClient) {",
++          "count": 1
++        },
++        {
++          "before": "\tif globalDialerMap == nil {\n\t\tglobalDialerMap = make(map[dialerConf]*XmuxManager)\n\t}\n\n\tkey := dialerConf{dest, streamSettings}\n\n\txmuxManager, found := globalDialerMap[key]",
++          "after": "\tvar pools map[dialerConf]*XmuxManager\n\tif cache, ok := ctx.Value(dialerCacheKey{}).(*DialerCache); ok {\n\t\tpools = cache.pools\n\t} else {\n\t\tif globalDialerMap == nil {\n\t\t\tglobalDialerMap = make(map[dialerConf]*XmuxManager)\n\t\t}\n\t\tpools = globalDialerMap\n\t}\n\n\tkey := dialerConf{dest, streamSettings}\n\n\txmuxManager, found := pools[key]",
++          "count": 1
++        },
++        {
++          "before": "\t\tglobalDialerMap[key] = xmuxManager",
++          "after": "\t\tif pools != nil {\n\t\t\tpools[key] = xmuxManager\n\t\t}",
++          "count": 1
++        }
++      ]
 +    }
 +  ]
 +}
 --- /dev/null
 +++ b/tunnel/tools/libwg-go/xray-udp-queue.patch
-@@ -0,0 +1,22 @@
+@@ -0,0 +1,98 @@
 +diff --git a/app/proxyman/inbound/worker.go b/app/proxyman/inbound/worker.go
 +index 4a3bb6d..e809876 100644
 +--- a/app/proxyman/inbound/worker.go
@@ -2468,3 +2538,79 @@
 + 	if err != nil {
 + 		return err
 + 	}
++diff --git a/transport/internet/splithttp/dialer.go b/transport/internet/splithttp/dialer.go
++index b52f5a7..05c3e64 100644
++--- a/transport/internet/splithttp/dialer.go
+++++ b/transport/internet/splithttp/dialer.go
++@@ -44,6 +44,37 @@
++ 	globalDialerAccess sync.Mutex
++ )
++ 
+++// FuzeVPN: one XHTTP pool per outbound. The process-wide map otherwise
+++// keeps its stream settings and clients after that outbound has stopped.
+++type DialerCache struct {
+++	pools map[dialerConf]*XmuxManager
+++}
+++
+++type dialerCacheKey struct{}
+++
+++func NewDialerCache() *DialerCache {
+++	return &DialerCache{pools: make(map[dialerConf]*XmuxManager)}
+++}
+++
+++func (c *DialerCache) WithContext(ctx context.Context) context.Context {
+++	return context.WithValue(ctx, dialerCacheKey{}, c)
+++}
+++
+++func (c *DialerCache) Len() int {
+++	globalDialerAccess.Lock()
+++	defer globalDialerAccess.Unlock()
+++	return len(c.pools)
+++}
+++
+++// Close releases this outbound's references only. The caller cancels its
+++// sessions and closes their sockets separately. A late dial cannot repopulate
+++// a closed cache or place its clients in the process-wide map.
+++func (c *DialerCache) Close() {
+++	globalDialerAccess.Lock()
+++	defer globalDialerAccess.Unlock()
+++	c.pools = nil
+++}
+++
++ func getHTTPClient(ctx context.Context, dest net.Destination, streamSettings *internet.MemoryStreamConfig) (DialerClient, *XmuxClient) {
++ 	realityConfig := reality.ConfigFromStreamSettings(streamSettings)
++ 
++@@ -54,13 +85,19 @@
++ 	globalDialerAccess.Lock()
++ 	defer globalDialerAccess.Unlock()
++ 
++-	if globalDialerMap == nil {
++-		globalDialerMap = make(map[dialerConf]*XmuxManager)
+++	var pools map[dialerConf]*XmuxManager
+++	if cache, ok := ctx.Value(dialerCacheKey{}).(*DialerCache); ok {
+++		pools = cache.pools
+++	} else {
+++		if globalDialerMap == nil {
+++			globalDialerMap = make(map[dialerConf]*XmuxManager)
+++		}
+++		pools = globalDialerMap
++ 	}
++ 
++ 	key := dialerConf{dest, streamSettings}
++ 
++-	xmuxManager, found := globalDialerMap[key]
+++	xmuxManager, found := pools[key]
++ 
++ 	if !found {
++ 		transportConfig := streamSettings.ProtocolSettings.(*Config)
++@@ -72,7 +109,9 @@
++ 		xmuxManager = NewXmuxManager(xmuxConfig, func() XmuxConn {
++ 			return createHTTPClient(dest, streamSettings)
++ 		})
++-		globalDialerMap[key] = xmuxManager
+++		if pools != nil {
+++			pools[key] = xmuxManager
+++		}
++ 	}
++ 
++ 	xmuxClient := xmuxManager.GetXmuxClient(ctx)
