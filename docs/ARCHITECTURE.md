@@ -78,7 +78,8 @@ logotype latin conserve son sens d'origine.
 
 Les trois onglets présentent la connexion, les emplacements et le compte.
 L'écran de connexion affiche l'état natif, l'emplacement actif, la durée et
-les compteurs reçus/envoyés ; WireGuard ajoute l'âge du dernier handshake.
+les compteurs reçus/envoyés. WireGuard et AmneziaWG ajoutent l’âge de la
+dernière poignée de main.
 Ces mesures proviennent du moteur local et ne créent pas d'historique serveur
 de navigation ou de trafic.
 
@@ -258,13 +259,14 @@ traduit.
 
 ### AmneziaWG direct
 
-Le choix est manuel. Pour proposer AmneziaWG, le client vérifie dans
+AmneziaWG est disponible en sélection manuelle et en deuxième étape du
+mode Automatique. Pour le proposer, le client vérifie dans
 `GET /v1/locations` que `supported_protocols` contient `amneziawg` et que
 `protocol_capabilities.amneziawg` annonce la version `3.1` et IPv4.
 Le client lit la disponibilité d’IPv6 dans
 `protocol_capabilities.amneziawg.supported_ip_families`. Si le réseau bloque
-UDP 51821, la tentative échoue et l’utilisateur peut choisir un autre
-protocole. Automatique reste inchangé.
+UDP 51821, le choix manuel aboutit à un échec. Automatique continue en mode
+furtif si l’appareil a les accès requis.
 
 `lib/app_controller_amneziawg.dart` crée l’appareil avec sa clé publique
 AmneziaWG ou rattache le profil à l’appareil existant, y compris pour un
@@ -287,17 +289,15 @@ le client réessaie une fois. La clé AmneziaWG reste disponible.
 Pour `ready`, `lib/core/amneziawg.dart` et le pont Android vérifient le schéma
 JSON 1, la version réseau 3.1, l’adresse IPv4 du nœud, les paramètres, les
 adresses et les routes. Le moteur utilise le service VPN partagé et protège
-les sockets UDP avant l’activation du pair. `WireGuardController` attend un
-handshake avec le pair prévu, puis un HTTP 200 sur `GET /healthz` en HTTPS
-à l’origine de l’API du build via le réseau VPN Android portant les adresses
-du profil. Il vérifie ensuite la progression des compteurs reçus et envoyés
-du même pair.
+les sockets UDP avant l’activation du pair. `WireGuardController` valide la
+connexion dès la poignée de main avec le pair prévu. La
+[surveillance initiale](#mode-furtif-et-protocole-automatique) intervient
+ensuite. La réponse de l’API ne conditionne pas l’état « connecté ».
 
-Cette requête ne donne pas l’IP publique de sortie. La qualification sur un
-nœud réel reste à faire. Elle doit comparer l’IP observée à une référence
-externe, tester séparément IPv4 et IPv6, la résolution AAAA, la reprise après
-redémarrage, la protection lors des changements de réseau et le blocage après
-révocation.
+La qualification sur un nœud réel reste à faire. Elle doit comparer l’IP
+de sortie observée à une référence externe, tester séparément IPv4 et IPv6,
+la résolution AAAA, la reprise après redémarrage, la protection lors des
+changements de réseau et le blocage après révocation.
 
 ### Déplacement et révocation
 
@@ -497,7 +497,7 @@ mémorisée désigne un autre lieu.
 | `location_migration_blocked`, `target_ca_mismatch` | Conserve l'état et indique l'intervention nécessaire. |
 | `location_migration_conflict` | Actualise les appareils avant un nouvel essai contrôlé. |
 | `target_unavailable`, `node_unavailable`, `openvpn_signer_unavailable` | Affiche l'indisponibilité et respecte les délais applicables sans recréer l'appareil. |
-| `stealth_entries_unavailable` (connexion sous Stealth sans accès utilisable) | Stealth affiché (proposable à la demande, au début de la tentative ou à la décision, ou tunnel Stealth en cours qu'un changement d'emplacement ou « Reconnecter » remplace) : la connexion échoue, rien ne part en WireGuard direct, départ sans API compris ; un refus natif reste l'erreur. Si l'échec retire le mode, l'écran passe à Automatique et l'avis annonce que la connexion suivante se fait en Automatique (ou la mise à jour nécessaire). Après un `409 stealth_unavailable`, cette connexion redemande les accès : accordés, elle part en Stealth ; refusés de nouveau, elle est directe avec l'avis ; demande échouée sans retirer le mode (500, 429, réseau), elle échoue encore par `stealth_entries_unavailable`, Stealth de nouveau affiché. Stealth enregistré mais jamais proposé pendant la tentative (Automatique affiché) : connexion directe avec un avis, une fois par session. La tuile et le VPN permanent rejouent le transport de la dernière connexion réussie. |
+| `stealth_entries_unavailable` | Furtif exige des accès valables pour le profil WireGuard actif du nœud sélectionné. S’ils manquent, la tentative échoue, y compris sans API. Le choix reste Furtif. Automatique peut essayer ses étapes directes sans ces accès. |
 
 Le `Retry-After` d'une erreur accepte des secondes ou une HTTP-date (mesurée
 depuis l'en-tête `Date`, sinon l'horloge locale) ; une valeur supérieure à
@@ -515,8 +515,9 @@ du moteur ne sont pas affichés.
 ## Tunnels et protection Android
 
 Les commandes de tunnel sont sérialisées : arrêt confirmé, préparation,
-autorisation Android, démarrage, puis preuve native. WireGuard requiert un
-handshake après démarrage ; OpenVPN requiert l'événement Core `CONNECTED`.
+autorisation Android, démarrage, puis preuve native. WireGuard et AmneziaWG
+requièrent une poignée de main après démarrage. OpenVPN requiert
+l’événement Core `CONNECTED`.
 Un arrêt expiré interdit le lancement d'un deuxième tunnel.
 
 Avec l'AAR local approuvé, `GoBackend$VpnService` est l'unique `VpnService`
@@ -884,10 +885,10 @@ La reprise système utilise seulement un profil local ayant déjà obtenu une
 preuve native de connexion, avec vérification de sa session et de son identité.
 Elle ne prépare pas une nouvelle identité par l'API, sauf pour renouveler un
 certificat OpenVPN à échéance (voir « Profil et renouvellement OpenVPN »).
-Le dernier profil validé ne sert pas qu'à elle : la tuile le reconnecte (voir
-plus bas), et une connexion Automatique ou Stealth demandée dans l'app le
-démarre quand l'API ne répond pas (voir « Mode furtif et protocole
-Automatique »).
+La tuile utilise également le dernier profil validé. Le
+[cache de préparation](#mode-furtif-et-protocole-automatique) sert à une
+connexion demandée depuis l’app même si le service devient inaccessible.
+La préparation seule n’établit aucune preuve de connexion.
 L'accès au stockage
 Keystore peut nécessiter le premier déverrouillage après redémarrage. La
 reprise système attend un réseau physique validé aussi longtemps qu'il le
@@ -1219,8 +1220,9 @@ mémoire, ANR, ressources, permission retirée ou fournisseur mort. Un arrêt fo
 annule la marque, même processus déjà mort ; un démarrage d'appareil l'efface.
 Android 10 n'enregistre pas la raison d'une mort : seule la sentinelle y reprend.
 
-La tuile Réglages rapides reconnecte ce dernier profil validé sans autre accès
-API que le renouvellement d'un certificat OpenVPN à échéance. Elle ouvre
+La tuile Réglages rapides reconnecte ce dernier profil validé sans nouvelle
+préparation par l’API, sauf renouvellement d’un certificat OpenVPN à échéance.
+Elle ouvre
 l'application lorsqu'une préparation ou un consentement VPN est requis, ou
 quand ce renouvellement est refusé. La déconnexion du compte et la suppression de
 l'identité invalident ce raccourci. Le runtime Maven de debug ne propose pas
@@ -1228,32 +1230,47 @@ le mode VPN permanent.
 
 ## Mode furtif et protocole Automatique
 
-Connexion > Options avancées > Protocole propose Automatique, WireGuard,
-OpenVPN, [AmneziaWG](#amneziawg-direct) aux emplacements compatibles et
-Stealth quand le mode furtif est disponible. Seul ce choix est
-enregistré (`fuzevpn.preference.ui.selected_protocol`) : une valeur absente ou
-inconnue vaut Automatique, le choix par défaut ; un choix WireGuard ou OpenVPN
-déjà enregistré, y compris par une version précédente, est conservé.
-Automatique et Stealth démarrent WireGuard ; le mode furtif y ajoute Xray-core,
-lié à `libwg-go` et décrit dans
-[NATIVE_DEPENDENCIES.md](NATIVE_DEPENDENCIES.md#moteur-furtif-xray-core). Le
-pair WireGuard parle alors à une entrée locale d'Xray (`127.0.0.1`), qui porte
-ses datagrammes en VLESS + REALITY (TCP brut ou XHTTP) jusqu'à l'endpoint
-WireGuard du nœud, par une entrée furtive : celle du nœud ou celle d'un relais.
-Le tunnel n'est jamais démonté pour changer de chemin : seuls l'endpoint du
-pair et la sortie d'Xray changent. Ce que l'app apprend du mode (offre, refus,
-cible) vaut pour la session de compte en cours et reste en mémoire ; seul le
-natif garde les accès.
+Dans Connexion > Options avancées > Protocole, l’app présente dans cet
+ordre Automatique, WireGuard, [AmneziaWG](#amneziawg-direct), OpenVPN et
+Furtif. La préférence `fuzevpn.preference.ui.selected_protocol` conserve le
+choix de l’utilisateur. Une valeur inconnue ou absente vaut Automatique.
+Une connexion réussie laisse ce choix intact.
 
-**Mode proposable.** Le mode furtif est proposable quand ce build lie un moteur
-au moins égal au minimum (`min_version`) que l'API annonce, et que l'API offre
-le mode au compte ou que l'appareil courant garde des accès encore valables
-(avant leur `valid_until`), sauf refus en cours (voir « Offre et accès »).
-Tant qu'il ne l'est pas, Stealth enregistré vaut Automatique, sans réécriture
-du choix, et l'écran affiche Automatique. Sous Stealth, seuls sont
-sélectionnables les emplacements WireGuard que l'offre nomme (`location_ids`),
-l'emplacement actuel de l'appareil et celui de ses accès encore valables ; la
-demande d'accès décide ensuite. Un moteur trop ancien (minimum de l'API plus
+| Choix | Ordre des essais au même emplacement |
+| --- | --- |
+| Automatique (par défaut) | WireGuard direct, puis AmneziaWG, puis Furtif. Chaque étape nécessite son profil et ses accès. Le premier succès arrête la séquence. |
+| WireGuard | WireGuard direct uniquement. |
+| AmneziaWG | AmneziaWG 3.1 uniquement, aux emplacements compatibles. |
+| OpenVPN | OpenVPN uniquement, sur sélection manuelle. |
+| Furtif | WireGuard via les entrées furtives, dans l’ordre de l’API. Aucun essai direct. |
+
+**Préparation.** Dès que la session autorise l’accès VPN et que l’API a
+fourni le catalogue et les appareils, `lib/app_controller_preparation.dart`
+prépare les profils en arrière-plan, quel que soit le mode choisi. L’app
+réévalue les besoins au retour au premier plan et à l’actualisation des
+données du compte. Si l’utilisateur se connecte pendant l’inscription du
+premier appareil, la connexion attend le rattachement en cours pour éviter
+deux inscriptions. La préparation ne démarre aucun tunnel.
+
+1. Pour un nouvel appareil, l’app inscrit WireGuard à l’emplacement choisi.
+   Sur un appareil existant, elle réutilise son identifiant et rattache
+   WireGuard si nécessaire via `POST /v1/devices/{id}/profiles/wireguard`.
+2. À un emplacement compatible, elle prépare le profil AmneziaWG sur le
+   même appareil via `POST /v1/devices/{id}/profiles/amneziawg`. Les deux clés
+   sont distinctes et les deux profils occupent ensemble une place dans le
+   quota. La préparation ne déplace aucun appareil.
+3. Dès que WireGuard est actif, l’app peut obtenir ses entrées furtives.
+   Cette demande est indépendante du succès d’AmneziaWG. Une entrée
+   furtive mène au nœud du profil WireGuard de l’appareil, y compris
+   lorsqu’elle utilise un relais.
+
+**Disponibilité de Furtif.** Le moteur
+[Xray-core](NATIVE_DEPENDENCIES.md#moteur-furtif-xray-core) doit atteindre
+la version minimale de l’offre (`min_version`). L’app tient compte des
+emplacements annoncés (`location_ids`), de l’appareil courant et des
+accès encore valables (`valid_until`). Si le mode enregistré est Furtif
+et qu’il est indisponible, la connexion échoue sans changer de mode.
+Un moteur trop ancien (minimum de l'API plus
 élevé, ou `409 stealth_engine_outdated`) fait afficher dans les options qu'une
 mise à jour est nécessaire. Les deux liens de mise à jour ouvrent la fiche
 Google Play si Android identifie Play comme installateur. Sur Fire TV, pour
@@ -1262,39 +1279,45 @@ guide des APK du projet en français ou en anglais. Le guide indique les
 canaux de mise à jour et les contraintes de signature. Ce choix du lien ne
 change pas les droits de facturation.
 
-**Offre et accès.** L'app lit l'offre (`GET /v1/me/stealth`) à chaque
-admission de session, démarrage compris, et à chaque retour au premier plan.
-Un `404` vaut une API antérieure au mode, `409 account_login_required` retire
-le mode jusqu'à une lecture qui réussit, et toute autre issue garde ce qui
-était connu. Les accès (`POST /v1/devices/{id}/stealth`) sont demandés et
-rangés pour une cible : l'appareil, l'emplacement et la destination
-(`IPv4:51820`) de la dernière configuration WireGuard reçue par l'app. Une
-connexion les demande quand ceux que garde l'appareil ne servent pas cette
-cible ou ont passé leur `refresh_after`, à condition que la dernière offre
-lue soit `available: true` et que ce moteur atteigne son `min_version` :
-sans elle (offre inconnue, `404` ou `available: false`), aucune demande ne
-part et seuls servent les accès déjà gardés. Aux mêmes occasions que l'offre, et
-après une connexion prouvée dont les accès sont dus, l'app les redemande au
-besoin en arrière-plan, par le tunnel s'il tourne, jamais pendant une connexion
-ni une déconnexion ; après l'échec de tous les candidats d'une connexion de
-l'app (`stealth_handshake_timeout`), une fois de plus. Rien n'est demandé
-pendant une migration d'emplacement en attente, avant le `Retry-After` d'un
-`429` (60 s sans en-tête), ni, quand l'API a rendu après un échec les mêmes
-accès, avant leur `refresh_after`. Les autres réponses de cette demande :
-`404` ou `409 device_not_wireguard` effacent les accès et retirent le mode à
-cet appareil, sans nouvelle demande ; `409 stealth_unavailable` laisse servir des
-accès encore valables et, sans eux, retire le mode à l'appareil jusqu'à sa
-connexion Automatique ou Stealth suivante ; `409 stealth_engine_outdated`
-retire le mode à ce moteur pour cet appareil et donne l'avis de mise à jour ;
-`409 account_login_required` agit comme sur l'offre ; `invalid_json` ou
-`invalid_stealth_request`, défaut de l'app, bloquent la même demande ;
-`409 account_changed_concurrently` est réessayé une fois aussitôt ; toute autre
-issue (`500`, réseau) garde les accès valables pour une occasion suivante.
-Aucun refus ne s'affiche en lui-même, l'avis de mise à jour excepté : la
-connexion qui avait besoin des accès dit ce qu'elle fait sans eux.
+**Offre et accès.** À chaque ouverture de session, démarrage et retour
+au premier plan, l’app vérifie l’offre par `GET /v1/me/stealth`. Un
+`404` indique une API antérieure au mode furtif. Un
+`409 account_login_required` suspend l’offre jusqu’à une lecture réussie.
+Sur erreur temporaire, l’app conserve les informations disponibles.
 
-**Cache chiffré.** Flutter vérifie la réponse puis en remet le corps brut au
-natif, qui la vérifie de nouveau (même `device_id`, appareil courant), la
+Avec une offre compatible (`available: true`, version du moteur suffisante),
+l’app demande les entrées par `POST /v1/devices/{id}/stealth` pour l’appareil,
+l’emplacement et la destination WireGuard (`IPv4:51820`). Elle renouvelle
+les entrées quand la cible change ou à partir de `refresh_after`, par le
+tunnel s’il est ouvert. Elle cesse de les utiliser à `valid_until`. Aucune
+demande ne part pendant une migration d’emplacement.
+
+Après l’échec de tous les candidats (`stealth_handshake_timeout`), l’app
+peut anticiper le renouvellement une fois. Si les mêmes entrées et les
+mêmes identifiants reviennent, elle attend `refresh_after`.
+
+| Réponse à la demande d’entrées | Traitement |
+| --- | --- |
+| `404` ou `409 device_not_wireguard` | Effacer les accès et suspendre les demandes pour cet appareil. |
+| `409 stealth_unavailable` | Conserver les accès encore valables. Réessayer à une occasion ultérieure. |
+| `409 stealth_engine_outdated` | Inviter à mettre à jour l’app et suspendre les demandes avec ce moteur. |
+| `409 account_login_required` | Appliquer la même règle que pour l’offre. |
+| `invalid_json` ou `invalid_stealth_request` | Bloquer la répétition de la demande invalide. |
+| `409 account_changed_concurrently` | Réessayer immédiatement une fois. |
+| `429` | Respecter `Retry-After` ou attendre 60 s s’il manque. |
+| Erreur temporaire du serveur ou du réseau | Garder les accès valables pour une tentative ultérieure. |
+
+**Cache chiffré.** Les configurations WireGuard et AmneziaWG sont stockées
+séparément dans la portée du compte. Pour réutiliser un profil préparé,
+Android vérifie le protocole, le compte, l’appareil, l’emplacement et
+l’empreinte de la clé locale correspondante. Ces deux configurations
+restent distinctes du dernier profil de connexion validé pour la tuile et
+la reprise système. Si le serveur confirme le retrait d’un profil, l’app
+écarte sa configuration. Le retrait de WireGuard invalide également les
+entrées furtives associées.
+
+Pour les entrées furtives, Flutter vérifie la réponse puis en remet le corps
+brut au natif, qui la vérifie de nouveau (même `device_id`, appareil courant), la
 rattache à la cible et la range, chiffrée, dans le créneau
 `fuzevpn.stealth.current` de la portée du compte, avec les secrets porteurs qui
 ouvrent les entrées (UUID VLESS, clé publique et `short_id` REALITY). Flutter
@@ -1305,93 +1328,88 @@ courant change ou est effacé, quand l'identité du compte est supprimée, aprè
 un `404` ou un `409 device_not_wireguard`, et quand l'enregistrement relu est
 illisible.
 
-**Connexion.** Avant une connexion WireGuard sous Automatique ou Stealth, après
-`POST /v1/devices`, l'app relit l'offre si elle est encore inconnue, relit les
-accès gardés et les demande au besoin. La connexion ne passe par le mode furtif
-que si le mode est proposable et que des accès encore valables servent cet
-appareil, cet emplacement et cet endpoint ; le natif le vérifie de nouveau avant
-de rien changer. Sinon Automatique se connecte exactement comme WireGuard, sans
-avis, et Stealth suit la ligne `stealth_entries_unavailable` du tableau
-« Erreurs et reprises ». Automatique n'attend que 2 s en tout une offre encore
-inconnue et un travail du mode déjà en cours : passé ce délai, il décide avec ce
-qui est connu. Stealth attend l'une et l'autre.
+**Ordre des entrées.** Le pair WireGuard envoie ses datagrammes au moteur
+Xray local sur `127.0.0.1`. Chaque nouvelle séquence furtive commence à la
+première entrée de la réponse (`policy.order: as_listed`), même si le dernier
+succès passait par un relais. Le client parcourt les entrées dans cet ordre,
+le nœud d’abord puis les relais. Pour chaque entrée, il essaie REALITY sur
+TCP brut (`vless-reality-raw`) puis XHTTP (`vless-reality-xhttp`) quand
+proposé. Pour chaque transport, IPv4 précède IPv6 si l’entrée dispose
+d’IPv6 et que le réseau physique a une route IPv6 par défaut. Les trois
+entrées possibles donnent au plus douze candidats. Si aucun port local
+n’est libre, Furtif échoue avec `stealth_engine_unavailable`.
 
-Avec ces accès, Automatique commence par une fenêtre de 12 s en WireGuard
-direct (`STEALTH_WINDOW_MS`), tuile et reprise système comprises. Sans
-handshake et avec un réseau physique présent, il démarre Xray-core dans le même
-tunnel et pointe le pair sur son entrée locale, avec le keepalive persistant
-des accès. Une réponse tardive du nœud garde la connexion directe : un
-handshake ne prouve un candidat que si le moteur a remis des datagrammes à
-WireGuard. Stealth démarre le moteur avant le tunnel et n'envoie aucun paquet
-WireGuard directement au nœud. Dès qu'un essai furtif est possible, le port
-d'écoute de WireGuard est tiré dans la plage dynamique ; sans port libre,
-Stealth échoue (`stealth_engine_unavailable`) et Automatique se connecte en
-direct.
+**Connexion et gel initial.** Chaque essai direct et chaque candidat
+furtif disposent d’environ 8 s après démarrage pour obtenir une poignée
+de main du pair attendu. En mode furtif, le compteur de réception de la
+sortie Xray permet d’écarter un paquet tardif du chemin précédent. Une
+fois la poignée de main obtenue, le pont publie l’état connecté. Une
+connexion furtive porte `transport: stealth`. L’interface indique le mode
+utilisé, même avec la préférence Automatique.
 
-Les candidats suivent la liste remise par le service (`as_listed` : l'entrée du
-nœud avant celle du relais), chaque entrée avec TCP brut avant XHTTP, chaque
-transport en IPv4 puis en IPv6 quand le réseau physique a une route IPv6 par
-défaut : le même ordre à chaque connexion et à chaque reprise, quel que soit le
-candidat qui a gagné. Chaque candidat a sa fenêtre de 12 s, et le suivant ne
-remplace que la sortie d'Xray. Une connexion dispose de 15 s pour démarrer,
-plus la fenêtre directe d'Automatique et une fenêtre par candidat essayé, sans
-dépasser 120 s : elle essaie au plus 8 candidats en Stealth et 7 en
-Automatique. Au-delà, elle garde le premier candidat de chaque entrée et laisse
-d'abord, en partant de la fin, les candidats IPv6, puis les autres transports ;
-seule la reprise du tunnel connecté essaie ceux qu'elle a laissés. Quand le
-moteur a été essayé sans preuve, l'échec est `stealth_handshake_timeout` ; sans
-réseau physique présent, une tentative qui pouvait passer par le moteur échoue
-par `network_unavailable`.
+Juste après la connexion, le pont surveille la progression du trafic reçu.
+Au besoin, il lance en arrière-plan des sondes HTTPS sans authentification
+vers `GET /healthz` à travers le réseau VPN du profil, au début du suivi,
+puis après 5 et 10 s. Le statut HTTP n’entre pas dans la preuve de connexion.
+Si les envois restent sans réponse pendant environ 15 s, le client considère
+l’essai comme bloqué et passe au prochain essai autorisé. Un tunnel au
+repos sans envoi et un relevé de compteurs manquant ne suffisent pas à
+conclure à un gel. Pendant une même séquence furtive, le pont poursuit
+au candidat suivant. Un changement de réseau interrompt ce suivi initial.
+Les [essais sur téléphone](DEVELOPMENT.md#essais-sur-téléphone) doivent
+encore permettre d’ajuster ces deux délais.
 
-**Pendant le tunnel.** Un tunnel porté par le moteur publie
-`transport: stealth` : l'app, la notification et la tuile disent alors
-« Stealth », quel que soit le choix enregistré. En reprise, la sortie d'Xray
-repart du premier candidat à l'entrée en reprise et à chaque nouvelle coupure
-du réseau physique, jamais deux fois en 5 s, puis passe au candidat suivant
-toutes les 20 s sans preuve, avec une pause croissante après chaque tour
-complet ; chaque redémarrage relit les accès stockés, y compris ceux renouvelés
-par le tunnel. Sans accès utilisable au bout d'une fenêtre sans preuve,
-Automatique ramène le même tunnel à son nœud et le suit comme un tunnel direct ;
-Stealth garde son tunnel (voir « Reprise Stealth sans accès utilisable », dans
-« Corrections de reprise 0.2.7+74013 »).
+**Mémoire des blocages.** Le pont retient en mémoire les échecs de
+WireGuard direct et d’AmneziaWG pour le compte, l’appareil, l’emplacement
+et le réseau physique en cours. Automatique saute les étapes bloquées au
+prochain démarrage. Un changement de réseau physique Android
+(`INTERNET` et `NOT_VPN`), la perte puis le retour du réseau ou 24 h
+écoulées depuis le premier blocage rétablissent l’ordre initial. Un
+redémarrage du processus efface aussi cette mémoire. Les échecs hors
+réseau ou pendant un changement de réseau ne marquent aucune étape.
+Si les blocages excluent toutes les étapes encore disponibles, le pont
+rétablit l’ordre initial. Une sélection manuelle ignore ces blocages.
+Le pont ne conserve aucun
+SSID ni aucun rang de relais pour les prochains essais.
 
-**Tuile, VPN permanent et reprise système.** Le dernier profil validé garde le
-transport demandé (direct, Automatique ou Stealth), jamais celui qui a gagné.
-Un profil Stealth sans accès utilisable échoue (`stealth_entries_unavailable`).
-La tuile ouvre alors l'app sans appeler `VpnService.prepare()`. La reprise
-système échoue pour de bon et sa notification invite à ouvrir l'app. Elle
-ne dit « trafic non protégé » qu'en l'absence de blocage Android connu.
-Un profil Automatique sans accès se connecte en direct. Pour un profil qui
-peut passer par le moteur (Stealth, ou Automatique avec des accès
-utilisables), la reprise système se contente d'un
-réseau physique présent, validé ou non : la validation d'Android peut ne jamais
-aboutir là où ce moteur sert.
+**Reprise du tunnel.** En cas de perte du réseau physique, la reprise
+furtive repart du premier candidat. Elle relit les accès conservés,
+y compris ceux renouvelés depuis le dernier démarrage. Sans preuve, elle
+essaie le candidat suivant après environ 8 s et applique une attente
+croissante après chaque tour complet. Sans accès utilisable sous Furtif,
+le tunnel existant reste en place (voir « Reprise Stealth sans accès
+utilisable » dans les [corrections de reprise](#corrections-de-reprise-02774013)).
 
-**Connexion sans API.** Quand une connexion demandée dans l'app sous
-Automatique ou Stealth échoue faute de réponse de confiance de l'API
-(`ApiNetworkException` : DNS, connexion, TLS ou délai), l'app peut démarrer le
-dernier profil WireGuard validé. Il faut que le natif voie un réseau physique
-présent (`online`, ou `unvalidated` : Android n'a pas pu le valider, ce que les
-réseaux censurés empêchent souvent), sans tunnel de l'app en cours au moment de
-l'échec, que l'appareil courant soit connu et que le mode soit proposable
-d'après les accès que cet appareil garde, relus au natif et encore valables.
-L'app arrête alors le tunnel en place, s'il en reste un, demande l'autorisation
-VPN et passe au natif (`connectCachedWireGuard`) le compte, l'appareil,
-l'emplacement choisi et le transport du choix enregistré : Stealth n'est jamais
-démarré en Automatique à sa place. Le natif ne démarre que le profil de la
-tuile, avec la clé WireGuard existante et une session locale utilisable, et
-seulement s'il nomme exactement ce compte, cet appareil et cet emplacement :
-sinon il répond `cached_profile_unavailable`, et l'app affiche l'échec de
-l'API. Stealth sans accès utilisables pour ce profil échoue
-(`stealth_entries_unavailable`) ; Automatique sans eux se connecte en direct.
-Le tunnel prouvé, les accès gardés pour cet emplacement deviennent la cible des
-demandes suivantes, qui passent par lui. Un invité sous Automatique ou Stealth
-dont le jeton, valable moins de 2 min encore, n'a pas pu être renouvelé parce
-que l'API ne répond pas depuis un réseau présent peut se connecter de même tant
-que ce jeton reste valable. Sous WireGuard, un échec réseau de l'API sur un
-réseau `online` ne conseille Automatique ou Stealth que si le mode est
-proposable et que l'appareil garde des accès encore valables pour l'emplacement
-choisi ; jamais sous OpenVPN.
+**Tuile, VPN permanent et reprise système.** Le dernier profil validé
+conserve le mode demandé. Quand Automatique démarre depuis le profil
+WireGuard, la tuile et la reprise conservent ce point de départ même
+après un succès par AmneziaWG ou Furtif. Elles suivent le même ordre
+de tentatives en tenant compte des blocages encore mémorisés.
+Si seul AmneziaWG est prêt au premier démarrage, le profil chiffré
+conserve le choix Automatique. Dès qu’un profil WireGuard est prêt sur
+le même nœud, la tuile et la reprise le réintègrent à la séquence.
+Pour un profil Furtif sans accès utilisable, la tuile invite à ouvrir
+l’app et la reprise système signale `stealth_entries_unavailable`.
+La préparation en arrière-plan ne remplace jamais ce dernier succès.
+
+**Connexion sans API.** Depuis l’app, `connectPreparedProfile` peut
+démarrer un profil préparé avec une session locale utilisable et une
+identité correspondante. Les étapes directes d’Automatique restent
+possibles sans entrées furtives. Si seul le profil AmneziaWG est prêt,
+Automatique peut utiliser ce profil. Le choix Furtif exige toujours des accès
+valides pour l’appareil, l’emplacement et l’endpoint du profil WireGuard.
+Un cache incohérent ou absent ne permet jamais d’emprunter la configuration
+d’un autre appareil ou d’un autre nœud. OpenVPN conserve son parcours de
+certificat et de renouvellement séparé.
+
+Au démarrage à froid, si une erreur réseau empêche la lecture de
+`GET /v1/me`, l’écran de restauration peut proposer de se connecter
+à l’emplacement enregistré. L’accès local doit être encore valide, lié
+au compte de l’appareil, sans migration en attente. `readPreparedTarget`
+renvoie uniquement les identifiants de compte, d’appareil et d’emplacement
+et le nom de l’emplacement. Le pont vérifie de nouveau la cible au démarrage
+du tunnel. L’app relance la lecture de `/me` après la poignée de main.
+Un refus explicite du service exclut ce parcours.
 
 ## Sessions renouvelables
 
@@ -1473,15 +1491,15 @@ et cette lecture efface aussi ces anciennes clés pour tous les comptes. Une fin
 de session les efface également, tout comme un démarrage sans compte connecté.
 
 Pour chaque compte, Android génère et chiffre localement deux clés privées
-X25519 distinctes, une pour WireGuard et une pour AmneziaWG, à la première
-utilisation de chaque protocole. Seules les clés publiques sont envoyées à
+X25519 distinctes, une pour WireGuard et une pour AmneziaWG, lors de la
+préparation de chaque profil. Seules les clés publiques sont envoyées à
 l’API. La clé P-256 OpenVPN est non exportable. Le fournisseur XKey amont
 délègue les signatures à Keystore. Activation, CSR, certificat, profil et clé
 `tls-crypt-v2` ne doivent pas entrer dans des journaux, captures ou rapports.
 Le raccourci de reprise référence l'identité chiffrée sans dupliquer ces secrets.
-Les accès du mode furtif, secrets porteurs compris, ont leur créneau chiffré
-dans la portée du compte et partent avec la session (voir « Mode furtif et
-protocole Automatique »).
+Les profils préparés et les accès furtifs, secrets porteurs compris, ont
+leurs propres créneaux chiffrés dans la portée du compte et partent avec
+la session (voir [Mode furtif et protocole Automatique](#mode-furtif-et-protocole-automatique)).
 
 La déconnexion du compte retire le jeton et conserve l'identité chiffrée du
 compte pour retrouver le même appareil ; une révocation réussie efface les
@@ -1504,7 +1522,7 @@ La référence affichée suit la forme `<étape> · <code stable>`, par exemple
 | Étape | Origine |
 | --- | --- |
 | `WG-START`, `WG-SERVICE`, `WG-CONFIG`, `WG-IDENTITY`, `WG-HANDSHAKE`, `WG-STOP` | Démarrage, service, configuration, identité, handshake ou arrêt WireGuard |
-| `WG-STEALTH`, `WG-CACHE` | Mode furtif (codes `stealth_*`) ou départ sans API depuis le dernier profil validé (`cached_profile_unavailable`) ; voir « Mode furtif et protocole Automatique » |
+| `WG-STEALTH`, `WG-CACHE` | Mode furtif (codes `stealth_*`) ou profil local indisponible (`cached_profile_unavailable`). Voir [Mode furtif et protocole Automatique](#mode-furtif-et-protocole-automatique). |
 | `OVPN-SERVICE`, `OVPN-PROFILE`, `OVPN-TLS`, `OVPN-TUN`, `OVPN-CORE`, `OVPN-STOP` | Service, profil, TLS, interface TUN, Core ou arrêt OpenVPN |
 | `VPN-AUTH`, `VPN-STORAGE`, `VPN-BRIDGE`, `VPN-STATE`, `VPN-STOP` | Autorisation, stockage, canal natif, état ou arrêt partagé |
 | `API-HTTP-<statut>`, `API-NETWORK` | Réponse HTTP ou absence de réponse exploitable |

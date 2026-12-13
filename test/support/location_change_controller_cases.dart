@@ -5,6 +5,7 @@ Future<_SignedInHarness> _switchHarness({VpnProtocol? active}) async {
   h.api.locationsResult = const [_frankfurt, _frankfurt02];
   await h.controller.refreshLocations();
   if (active != null) {
+    await h.controller.selectProtocol(active);
     h.tunnel.state = VpnRuntimeState(
       phase: VpnRuntimePhase.connected,
       protocol: active,
@@ -123,14 +124,20 @@ void locationChangeControllerTests() {
 
         expect(h.controller.protocolPreference, preference);
         expect(preferences.selectedProtocol, saved);
-        expect(h.tunnel.wireGuardConnections, hasLength(1));
+        if (preference == ProtocolPreference.stealth) {
+          // No stealth engine in this harness.
+          expect(h.tunnel.wireGuardConnections, isEmpty);
+          expect(h.controller.tunnelState.messageCode,
+              'stealth_entries_unavailable');
+        } else {
+          expect(h.tunnel.wireGuardConnections, hasLength(1));
+        }
         expect(h.tunnel.openVpnConnections, isEmpty);
       });
     }
 
     test(
-      'a tunnel of another engine keeps its engine for the change, never the '
-      'saved choice',
+      'an old OpenVPN tunnel cannot override a manual Stealth choice',
       () async {
         final preferences = _FakePreferences()..selectedProtocol = 'stealth';
         final h = await _signedInHarness(withPreferences: preferences);
@@ -143,15 +150,14 @@ void locationChangeControllerTests() {
           locationId: _frankfurt.id,
         );
         h.controller.tunnelState = h.tunnel.state;
-        h.api.migrationStartResult = _locationMigration(
-          status: LocationMigrationStatus.blocked,
-        );
-
         await h.controller.changeLocationAndConnect(_frankfurt02);
 
         expect(h.controller.protocolPreference, ProtocolPreference.stealth);
         expect(preferences.selectedProtocol, 'stealth');
         expect(h.tunnel.wireGuardConnections, isEmpty);
+        expect(h.tunnel.openVpnConnections, isEmpty);
+        expect(h.controller.tunnelState.messageCode,
+            'stealth_entries_unavailable');
       },
     );
 
@@ -159,13 +165,13 @@ void locationChangeControllerTests() {
         in <(String?, VpnProtocol, ProtocolPreference)>[
           // OpenVPN started by the tile under Automatic.
           (null, VpnProtocol.openVpn, ProtocolPreference.automatic),
-          ('stealth', VpnProtocol.openVpn, ProtocolPreference.stealth),
+          (null, VpnProtocol.amneziaWg, ProtocolPreference.automatic),
           ('wireguard', VpnProtocol.openVpn, ProtocolPreference.wireGuard),
           // WireGuard started by the tile under OpenVPN.
           ('openvpn', VpnProtocol.wireGuard, ProtocolPreference.openVpn),
         ]) {
       test('a change over a ${tunnel.name} tunnel under the ${choice.name} '
-          'choice connects with ${tunnel.name} and keeps the choice', () async {
+          'choice obeys the saved choice', () async {
         final preferences = _FakePreferences()..selectedProtocol = saved;
         final h = await _signedInHarness(withPreferences: preferences);
         addTearDown(h.close);
@@ -184,7 +190,7 @@ void locationChangeControllerTests() {
         expect(h.controller.selectedProtocol, choice.engine);
         expect(preferences.selectedProtocol, saved);
         expect(h.controller.selectedLocation?.id, _frankfurt02.id);
-        if (tunnel == VpnProtocol.openVpn) {
+        if (choice == ProtocolPreference.openVpn) {
           expect(h.tunnel.openVpnConnections, hasLength(1));
           expect(h.tunnel.wireGuardConnections, isEmpty);
         } else {
@@ -194,10 +200,12 @@ void locationChangeControllerTests() {
       });
     }
 
-    test('an OpenVPN change under Automatic never starts the WireGuard '
-        'cache when the API cannot be reached', () async {
+    test('Automatic reconnects an old OpenVPN start using the requested '
+        'node and its prepared WireGuard profile', () async {
       final h = await _stealthHarness(
-        prepare: (api, tunnel) => tunnel.keepEntries('device-current'),
+        prepare: (api, tunnel) => tunnel.keepEntries(
+          'device-current', locationId: _frankfurt02.id,
+        ),
       );
       addTearDown(h.close);
       h.api.locationsResult = const [_frankfurt, _frankfurt02];
@@ -212,11 +220,12 @@ void locationChangeControllerTests() {
 
       await h.controller.changeLocationAndConnect(_frankfurt02);
 
-      expect(h.tunnel.cachedConnections, isEmpty);
+      expect(h.tunnel.cachedConnections, ['device-current/frankfurt-02/auto']);
       expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.tunnel.openVpnConnections, isEmpty);
       expect(h.controller.protocolPreference, ProtocolPreference.automatic);
       expect(h.preferences.selectedProtocol, isNull);
-      expect(h.controller.notice?.arguments['code'], 'api_unreachable');
+      expect(h.controller.notice, isNull);
     });
 
     test('a change under Stealth whose new location has no entries ends in '
@@ -294,48 +303,34 @@ void locationChangeControllerTests() {
 
       expect(h.controller.stealthProposable, isFalse);
       expect(h.api.registerDeviceCalls, hasLength(1));
-      expect(h.tunnel.wireGuardConnections, isEmpty);
-      expect(h.tunnel.transportConnections, isEmpty);
-      expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
-      expect(
-        h.controller.tunnelState.messageCode,
-        'stealth_entries_unavailable',
-      );
-      // Automatic is now shown: the notice says what comes next.
-      expect(h.controller.notice?.titleKey, 'notice.controller.title');
-      expect(
-        h.controller.notice?.arguments['code'],
-        'stealth_preference_unavailable',
-      );
+      _expectStealthUnavailable(h);
     });
 
-    // While a tunnel runs the screen names its transport, whatever the mode
-    // offers: a change or a reconnection asked over a Stealth tunnel is asked
-    // under Stealth shown, even once the mode was withdrawn before the tap.
+    // A withdrawn option remains selected on changes and reconnects.
     for (final (
           String what,
           StealthAvailability answer,
           bool reconnect,
-          String code,
+          bool updateRequired,
         )
-        in <(String, StealthAvailability, bool, String)>[
+        in <(String, StealthAvailability, bool, bool)>[
           (
             'a change',
             const StealthAvailability.unavailable(),
             false,
-            'stealth_preference_unavailable',
+            false,
           ),
           (
             'a reconnection at the same location',
             const StealthAvailability.unavailable(),
             true,
-            'stealth_preference_unavailable',
+            false,
           ),
           (
             'a change with an engine minimum above this build',
             _stealthOffered(minimum: '26.12.0'),
             false,
-            'stealth_update_required',
+            true,
           ),
         ]) {
       test('$what over a Stealth tunnel whose mode was withdrawn before it '
@@ -351,8 +346,7 @@ void locationChangeControllerTests() {
           locationId: _frankfurt.id,
         );
         h.controller.tunnelState = h.tunnel.state;
-        // A return to the foreground reads the mode, no longer offered to
-        // this build: the choice alone would now read Automatic.
+        // The build loses availability, but the manual choice is unchanged.
         h.api.availabilityAnswer = answer;
         await h.controller.onAppResumed();
         await pumpEventQueue();
@@ -360,7 +354,7 @@ void locationChangeControllerTests() {
         expect(h.controller.stealthProposable, isFalse);
         expect(
           h.controller.effectiveProtocolPreference,
-          ProtocolPreference.automatic,
+          ProtocolPreference.stealth,
         );
         expect(h.controller.tunnelState.transport, VpnTransport.stealth);
 
@@ -374,18 +368,7 @@ void locationChangeControllerTests() {
         expect(h.tunnel.disconnectCalls, greaterThan(0));
         expect(h.api.registerDeviceCalls, hasLength(1));
         expect(h.api.entriesRequests, isEmpty);
-        expect(h.tunnel.wireGuardConnections, isEmpty);
-        expect(h.tunnel.transportConnections, isEmpty);
-        expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
-        expect(
-          h.controller.tunnelState.messageCode,
-          'stealth_entries_unavailable',
-        );
-        // Automatic is now shown: the notice says what comes next.
-        expect(h.controller.notice?.titleKey, 'notice.controller.title');
-        expect(h.controller.notice?.arguments['code'], code);
-        expect(h.controller.protocolPreference, ProtocolPreference.stealth);
-        expect(h.preferences.selectedProtocol, 'stealth');
+        _expectStealthUnavailable(h, updateRequired: updateRequired);
       });
     }
   });
@@ -528,7 +511,7 @@ void locationChangeControllerTests() {
         final VpnAppController controller = _controller(
           api: api,
           store: store,
-          preferences: _FakePreferences(),
+          preferences: _FakePreferences()..selectedProtocol = 'openvpn',
           tunnel: tunnel,
           migrationDelay: (_) async {},
         );
@@ -603,7 +586,7 @@ void locationChangeControllerTests() {
       final VpnAppController controller = _controller(
         api: api,
         store: store,
-        preferences: _FakePreferences(),
+        preferences: _FakePreferences()..selectedProtocol = 'openvpn',
         tunnel: tunnel,
         migrationDelay: (_) async {},
       );
@@ -723,7 +706,7 @@ void locationChangeControllerTests() {
       VpnProtocol.openVpn,
     ]) {
       test(
-        'stops then connects once, preserving native protocol ($active)',
+        'stops then connects once, preserving the chosen protocol ($active)',
         () async {
           final h = await _switchHarness(active: active);
           addTearDown(h.close);
@@ -752,7 +735,7 @@ void locationChangeControllerTests() {
     }
 
     test(
-      'does not stop for a target unsupported by the native protocol',
+      'does not stop for a target unsupported by the chosen protocol',
       () async {
         final h = await _switchHarness(active: VpnProtocol.openVpn);
         addTearDown(h.close);
@@ -892,6 +875,7 @@ void locationChangeControllerTests() {
         h.api.locationsResult = const [_frankfurt, _frankfurt02];
         await h.controller.refreshLocations();
         h.api.migrationStartResult = _locationMigration(status: state);
+        await h.controller.selectProtocol(VpnProtocol.openVpn);
         h.controller.tunnelState = const VpnRuntimeState(
           phase: VpnRuntimePhase.connected,
           protocol: VpnProtocol.openVpn,
@@ -932,6 +916,7 @@ void locationChangeControllerTests() {
         h.api.migrationStartResult = _locationMigration(
           status: LocationMigrationStatus.draining,
         );
+        await h.controller.selectProtocol(VpnProtocol.openVpn);
         h.controller.tunnelState = const VpnRuntimeState(
           phase: VpnRuntimePhase.connected,
           protocol: VpnProtocol.openVpn,
@@ -1539,7 +1524,7 @@ void locationChangeControllerTests() {
       final controller = VpnAppController(
         api: api,
         sessionStore: store..tunnel = tunnel,
-        preferences: _FakePreferences(),
+        preferences: _FakePreferences()..selectedProtocol = 'openvpn',
         tunnel: tunnel,
         migrationDelay: (_) => Future<void>.value(),
         migrationMaxPollAttempts: 1,

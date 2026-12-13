@@ -27,15 +27,14 @@ enum VpnProtocol {
 }
 
 /// The user's protocol choice, the only one saved (`storageWriteProtocol`).
-/// It names a way to connect, not an engine: Automatic and Stealth both run
-/// WireGuard, Stealth through the native Xray envelope. [engine] is the
-/// tunnel engine the choice starts.
+/// [engine] is the initial engine. Automatic can continue on AmneziaWG,
+/// then on WireGuard through the native stealth envelope.
 enum ProtocolPreference {
   automatic('automatic'),
   wireGuard('wireguard'),
+  amneziaWg('amneziawg'),
   openVpn('openvpn'),
-  stealth('stealth'),
-  amneziaWg('amneziawg');
+  stealth('stealth');
 
   const ProtocolPreference(this.storageValue);
 

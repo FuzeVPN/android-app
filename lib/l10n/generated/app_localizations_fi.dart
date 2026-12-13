@@ -295,10 +295,11 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Käyttää WireGuardia ja kokeilee Stealthia, jos WireGuard on estetty.';
+      'Kokeilee saatavuuden mukaan ensin WireGuardia, sitten AmneziaWG:tä ja lopuksi Stealthia.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Käyttää WireGuardia.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Kokeilee ensin WireGuardia ja sitten AmneziaWG:tä, jos se on saatavilla.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -306,7 +307,10 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Koeteltu ja laajasti yhteensopiva, hitaampi kuin WireGuard.';
+      'Vain manuaalinen valinta. Laajasti yhteensopiva, mutta hitaampi kuin WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -864,7 +868,7 @@ class AppLocalizationsFi extends AppLocalizations {
       'device_clock_ahead':
           'Tämän laitteen kello näyttää olevan edellä. Ota automaattinen päivämäärä ja kellonaika käyttöön, jotta pysyt kirjautuneena.',
       'stealth_preference_unavailable':
-          'Stealthia ei voi käyttää nyt. FuzeVPN muodostaa yhteyden Automaattisella.',
+          'Stealth ei ole juuri nyt käytettävissä. Yritä uudelleen tai valitse toinen protokolla.',
       'stealth_update_required':
           'Stealth vaatii uudemman FuzeVPN-version. Päivitä sovellus Google Playsta.',
       'other':
@@ -1369,7 +1373,7 @@ class AppLocalizationsFi extends AppLocalizations {
           'Android Keystore ei voinut luoda tai allekirjoittaa OpenVPN P-256 -varmennepyyntöä.',
       'openvpn_renewal_rate_limited': 'Odota hetki ennen uutta yritystä.',
       'stealth_entries_unavailable':
-          'Tällä laitteella ei ole voimassa olevia Stealth-tietoja. Muodosta yhteys kerran, kun FuzeVPN on tavoitettavissa, tai valitse Automaattinen.',
+          'Stealth edellyttää aktiivista WireGuard-profiilia. Yritä uudelleen, kun FuzeVPN on tavoitettavissa, tai valitse toinen protokolla.',
       'stealth_engine_unavailable':
           'Stealthia ei voi käynnistää tällä laitteella. Valitse Automaattinen tai WireGuard.',
       'stealth_handshake_timeout':

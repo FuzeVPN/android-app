@@ -8,7 +8,7 @@ import java.util.Collections
 
 /**
  * The direct 3.1 profile understood by this engine. The node's header key is distinct
- * from both X25519 identities. Only the encrypted tile/resume record and the userspace
+ * from both X25519 identities. Only encrypted profiles and the userspace
  * backend need it. Never interpolate a profile or the generated UAPI into a log.
  */
 internal class AmneziaParameters(private val headerProtectionKey: String) {
@@ -29,7 +29,7 @@ internal class AmneziaParameters(private val headerProtectionKey: String) {
         require(request.endpoint.endsWith(PORT) && unicastIpv4(request.endpoint.removeSuffix(PORT)))
         require(request.network.expectedIpv4.let { TunnelNetworkSpec.numericAddress(it).isSiteLocalAddress })
         require(request.dns.all(::unicastIpv4))
-        keyBytes(request.serverPublicKey).fill(0)
+        requireServerPublicKey(request.serverPublicKey)
     }
 
     /**
@@ -148,6 +148,9 @@ internal class AmneziaParameters(private val headerProtectionKey: String) {
             }
             return parseRequest(values)
         }
+
+        /** The peer key has the same encoding for both WireGuard and AmneziaWG. */
+        fun requireServerPublicKey(value: String) = keyBytes(value).fill(0)
 
         private fun keyBytes(value: String): ByteArray {
             require(value.length == 44)

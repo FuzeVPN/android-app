@@ -40,8 +40,10 @@ internal class SecureKeystoreStore(@Suppress("UNUSED_PARAMETER") context: Contex
         HarnessControl.corruptSlots -= SecureStorageSlot(scope, key)
     }
     fun clearAmneziaIdentity(accountId: String) {
-        val slot = SecureStorageKeyPolicy.amneziaPrivateKey(accountId)
-        delete(slot.scope, slot.key)
+        updateSlotsAtomically(emptyMap(), setOf(
+            SecureStorageKeyPolicy.amneziaPrivateKey(accountId),
+            SecureStorageKeyPolicy.preparedProfile(accountId, amnezia = true),
+        ))
     }
     fun deleteByKeyPrefix(scope: String, keyPrefix: String) {
         synchronized(VALUES) { VALUES.keys.removeAll { (s, k) -> s == scope && k.startsWith(keyPrefix) } }

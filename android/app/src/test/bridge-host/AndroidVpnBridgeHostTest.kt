@@ -178,7 +178,7 @@ class AndroidVpnBridgeHostTest {
      * refreshes a listening tile. Then the tile services, destroyed, and the snapshot one was still reading on the
      * IO dispatcher, which onDestroy cannot interrupt: that read obtains the process's bridge, and read after
      * retained(null) it built one on the tile's own context, which holds no service double. The next test then
-     * began with « service double missing: android.net.ConnectivityManager » on the main thread (the pause of a
+     * began with Â« service double missing: android.net.ConnectivityManager Â» on the main thread (the pause of a
      * restore that onAndroid9TheTileOfARestoresPauseSaysItInItsLabel leaves, review of the E1-E3 repair).
      */
     @After fun tearDown() {
@@ -626,7 +626,7 @@ class AndroidVpnBridgeHostTest {
 
     private fun amneziaKey() = SecureKeystoreStore.raw(SecureStorageKeyPolicy.amneziaPrivateKey(ACCOUNT))
     private fun registerAmnezia() {
-        assertEquals("fake-amnezia-public-key",
+        assertEquals(WireGuardController.AMNEZIA_PUBLIC_KEY,
             call("getOrCreateAmneziaPublicKey", mapOf("account_id" to ACCOUNT)).await().value)
         assertNotNull(amneziaKey())
     }
@@ -843,6 +843,452 @@ class AndroidVpnBridgeHostTest {
             call("getOrCreateAmneziaPublicKey", mapOf("account_id" to ACCOUNT)).await().error)
         assertNull(SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile()))
         assertNull(registry().snapshot())
+    }
+
+    private val preparedTarget = mapOf("account_id" to ACCOUNT, "device_id" to DEVICE, "location_id" to "location-1")
+
+    private fun cacheDirect(key: String = registeredWireGuardKey(), device: String = DEVICE) =
+        call("cacheWireGuardProfile", wireGuardArguments() + mapOf(
+            "public_key" to key, "device_id" to device,
+            "server_public_key" to "hSDwCYkwp1R0i33ctD73Wg2/Og0mOBr066SpjqqbTmo=",
+        )).await()
+
+    private fun cacheAmnezia(endpoint: String = "203.0.113.10:51821") = call("cacheAmneziaProfile",
+        amneziaArguments() + mapOf("public_key" to WireGuardController.AMNEZIA_PUBLIC_KEY, "endpoint" to endpoint)).await()
+
+    private fun hasPrepared(amnezia: Boolean, location: String = "location-1"): Boolean {
+        val result = call("hasCachedProfile", preparedTarget + mapOf("amnezia" to amnezia, "location_id" to location)).await()
+        assertNull(result.error)
+        return result.value as Boolean
+    }
+
+    private fun prepared(preference: String = "automatic", location: String = "location-1") =
+        call("connectPreparedProfile", preparedTarget + mapOf("preference" to preference, "location_id" to location))
+
+    private fun readTarget(preference: String = "automatic", location: String? = null): Any? {
+        val result = call("readPreparedTarget", buildMap {
+            put("preference", preference)
+            if (location != null) put("location_id", location)
+        }).await()
+        assertNull(result.error)
+        return result.value
+    }
+
+    private fun prepareProfiles(stealth: Boolean = true) {
+        signIn()
+        assertNull(cacheDirect().error)
+        registerAmnezia()
+        assertNull(cacheAmnezia().error)
+        if (stealth) assertNull(stealthImport(nodeAndRelayPayload()).await().error)
+    }
+
+    private fun assertAttempts(vararg expected: String) {
+        assertEquals(0, HarnessControl.openVpnConnects)
+        assertEquals(expected.toList(), HarnessControl.wireGuardRequests.map {
+            assertEquals(ACCOUNT, it.accountId)
+            assertEquals(DEVICE, it.deviceId)
+            assertEquals("location-1", it.locationId)
+            assertEquals("Paris", it.locationName)
+            assertEquals(if (it.amnezia == null) "203.0.113.10:51820" else "203.0.113.10:51821", it.endpoint)
+            when {
+                it.amnezia != null -> "amneziawg"
+                it.transport == WireGuardTransport.STEALTH -> "stealth"
+                else -> "wireguard"
+            }
+        })
+    }
+
+    @Test fun preparingBothProfilesNeitherStartsAnEngineNorOverwritesTheProvenTileOrResume() {
+        signIn()
+        storeTileProfile()
+        armResume()
+        val resume = SecureKeystoreStore.raw(SecureStorageKeyPolicy.systemVpnResume())
+        prepareProfiles()
+        assertTrue(hasPrepared(amnezia = false))
+        assertTrue(hasPrepared(amnezia = true))
+        assertFalse(hasPrepared(amnezia = false, location = "location-2"))
+        assertFalse(hasPrepared(amnezia = true, location = "location-2"))
+        assertEquals(profile.encode(), SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile()))
+        assertEquals(resume, SecureKeystoreStore.raw(SecureStorageKeyPolicy.systemVpnResume()))
+        assertEquals(0, VpnService.prepareCalls.get())
+        assertAttempts()
+    }
+
+    @Test fun aColdStartReadsOnlyPreparedTargetMetadataAndKeepsTheSelectedLocation() {
+        prepareProfiles()
+        val slots = listOf(SecureStorageKeyPolicy.preparedProfile(ACCOUNT, false),
+            SecureStorageKeyPolicy.preparedProfile(ACCOUNT, true), SecureStorageKeyPolicy.stealthEntries(ACCOUNT))
+        val before = slots.map { SecureKeystoreStore.raw(it) }
+        processDeath()
+        val expected = preparedTarget + ("location_name" to "Paris")
+        for (preference in listOf("automatic", "wireguard", "amneziawg", "stealth")) {
+            assertEquals(expected, readTarget(preference))
+            assertEquals(expected, readTarget(preference, "location-1"))
+            assertNull(readTarget(preference, "location-2"))
+        }
+        assertEquals("invalid_arguments", call("readPreparedTarget", mapOf("preference" to "openvpn")).await().error)
+        assertEquals(before, slots.map { SecureKeystoreStore.raw(it) })
+        assertNull(SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile()))
+        assertNull(registry().snapshot())
+        assertEquals(0, VpnService.prepareCalls.get())
+        assertAttempts()
+    }
+
+    @Test fun aColdStartOnlyOffersStealthWithItsMatchingWireGuardProfileAndUsableEntries() {
+        signIn()
+        assertNull(readTarget())
+        assertNull(cacheDirect().error)
+        val expected = preparedTarget + ("location_name" to "Paris")
+        assertEquals(expected, readTarget())
+        assertEquals(expected, readTarget("wireguard"))
+        assertNull(readTarget("amneziawg"))
+        assertNull(readTarget("stealth"))
+        assertNull(stealthImport(destination = "203.0.113.11:51820").await().error)
+        assertNull(readTarget("stealth"))
+        assertNull(stealthImport(expiredStealthPayload()).await().error)
+        assertNull(readTarget("stealth"))
+        assertNull(stealthImport().await().error)
+        assertEquals(expected, readTarget("stealth"))
+        SecureKeystoreStore.remove(SecureStorageKeyPolicy.preparedProfile(ACCOUNT, false))
+        registerAmnezia()
+        assertNull(cacheAmnezia().error)
+        assertNull(readTarget("stealth"))
+        assertNull(readTarget("wireguard"))
+        assertEquals(expected, readTarget("amneziawg"))
+        assertEquals(expected, readTarget())
+        assertAttempts()
+    }
+
+    @Test fun aPendingMigrationHidesThePreparedTargetOnlyForItsOwnDevice() {
+        prepareProfiles()
+        val pending = SecureStorageKeyPolicy.locationMigration(ACCOUNT, DEVICE)
+        SecureKeystoreStore.put(SecureStorageKeyPolicy.locationMigration(ACCOUNT, "device-2"), "pending")
+        val expected = preparedTarget + ("location_name" to "Paris")
+        assertEquals(expected, readTarget())
+        SecureKeystoreStore.put(pending, "pending")
+        for (preference in listOf("automatic", "wireguard", "amneziawg", "stealth")) {
+            assertNull(readTarget(preference))
+            assertNull(readTarget(preference, "location-1"))
+        }
+        assertEquals("pending", SecureKeystoreStore.raw(pending))
+        SecureKeystoreStore.remove(pending)
+        assertEquals(expected, readTarget())
+        assertAttempts()
+    }
+
+    @Test fun aColdStartRequiresTheCurrentAccountDeviceAndAValidSessionBeforeReturningATarget() {
+        prepareProfiles()
+        val active = SecureStorageKeyPolicy.activeUser()
+        val device = SecureStorageKeyPolicy.currentDevice(ACCOUNT)
+        SecureKeystoreStore.remove(active)
+        assertNull(readTarget())
+        SecureKeystoreStore.put(active, "account-2")
+        SecureKeystoreStore.put(SecureStorageKeyPolicy.accountSession("account-2"), SESSION)
+        SecureKeystoreStore.put(SecureStorageKeyPolicy.currentDevice("account-2"), DEVICE)
+        assertNull(readTarget())
+        SecureKeystoreStore.put(active, ACCOUNT)
+        SecureKeystoreStore.remove(device)
+        assertNull(readTarget())
+        SecureKeystoreStore.put(device, "device-2")
+        assertNull(readTarget())
+        SecureKeystoreStore.put(device, DEVICE)
+        SecureKeystoreStore.put(SecureStorageKeyPolicy.accountSession(ACCOUNT), access(Duration.ofDays(-1)))
+        val expired = call("readPreparedTarget", mapOf("preference" to "automatic")).await()
+        assertEquals("system_vpn_resume_session_invalid", expired.error)
+        assertNull(expired.value)
+        signIn()
+        assertEquals(preparedTarget + ("location_name" to "Paris"), readTarget())
+        assertEquals(0, VpnService.prepareCalls.get())
+        assertAttempts()
+    }
+
+    @Test fun preparedChannelsRejectAnotherDeviceLocationAndOpenVpnBeforePermission() {
+        prepareProfiles()
+        assertEquals("session_operation_cancelled", cacheDirect(device = "device-2").error)
+        assertEquals("session_operation_cancelled", call("connectPreparedProfile", preparedTarget +
+            mapOf("device_id" to "device-2", "preference" to "automatic")).await().error)
+        assertEquals("cached_profile_unavailable", prepared(location = "location-2").await().error)
+        assertEquals("invalid_arguments", prepared("openvpn").await().error)
+        assertEquals("invalid_arguments", call("connectPreparedProfile", preparedTarget).await().error)
+        assertEquals("invalid_arguments", call("cacheWireGuardProfile", wireGuardArguments()).await().error)
+        assertEquals("invalid_arguments", call("cacheAmneziaProfile", amneziaArguments()).await().error)
+        assertEquals(0, VpnService.prepareCalls.get())
+        assertAttempts()
+    }
+
+    @Test fun replacingTheWireGuardKeyRejectsOldResponsesAndKeepsOnlyTheAmneziaProfile() {
+        prepareProfiles()
+        val rejected = registeredWireGuardKey()
+        assertNull(renewWireGuardKey(rejected).await().error)
+        assertFalse(hasPrepared(amnezia = false))
+        assertTrue(hasPrepared(amnezia = true))
+        assertNull(storedStealth())
+        assertEquals("session_operation_cancelled", cacheDirect(rejected).error)
+        assertFalse(hasPrepared(amnezia = false))
+        assertNull(cacheDirect().error)
+        assertNull(stealthImport().await().error)
+        assertNull(clearAmnezia())
+        assertTrue(hasPrepared(amnezia = false))
+        assertFalse(hasPrepared(amnezia = true))
+        assertNotNull(storedStealth())
+        assertAttempts()
+    }
+
+    @Test fun preparedCredentialsLeaveWithTheDeviceAndTheSession() {
+        fun assertRemoved() {
+            for (amnezia in listOf(false, true)) {
+                assertNull(SecureKeystoreStore.raw(SecureStorageKeyPolicy.preparedProfile(ACCOUNT, amnezia)))
+            }
+            assertNull(storedStealth())
+        }
+        prepareProfiles()
+        assertNull(call("storageWriteCurrentDevice", preparedTarget + ("device_id" to "device-2")).await().error)
+        assertRemoved()
+        prepareProfiles()
+        val clearing = call("storageClearSession", mapOf("reason" to "voluntary")).await()
+        assertEquals(true, (clearing.value as Map<*, *>)["session_cleared"])
+        assertRemoved()
+        assertAttempts()
+    }
+
+    @Test fun discardingAPreparedProfileIsScopedAndWithdrawsStealthOnlyWithItsWireGuardProfile() {
+        prepareProfiles()
+        fun discard(amnezia: Boolean, location: String = "location-1") = call("discardPreparedProfile",
+            preparedTarget + mapOf("amnezia" to amnezia, "location_id" to location)).await().error
+        assertNull(discard(false, "location-2"))
+        assertTrue(hasPrepared(amnezia = false))
+        assertNotNull(storedStealth())
+        assertNull(discard(true))
+        assertFalse(hasPrepared(amnezia = true))
+        assertTrue(hasPrepared(amnezia = false))
+        assertNotNull(storedStealth())
+        assertNull(cacheAmnezia().error)
+        assertNull(discard(false))
+        assertFalse(hasPrepared(amnezia = false))
+        assertNull(storedStealth())
+        assertTrue(hasPrepared(amnezia = true))
+        assertAttempts()
+        // The only remaining profile is AWG. Its win must not permanently force manual AWG.
+        assertNull(prepared().await().error)
+        assertTrue(registry().snapshot()!!.profile.automaticAmnezia)
+        assertNull(call("disconnect").await().error)
+        assertNull(cacheDirect().error)
+        await(clickTile(), "automatic tile after WG preparation")
+        assertNull(tileCallbacks.single())
+        assertAttempts("amneziawg", "wireguard")
+        assertEquals(WireGuardTransport.AUTO, registry().snapshot()!!.profile.wireGuardRequest!!.transport)
+    }
+
+    @Test fun preparedAutomaticStopsAtTheFirstWireGuardHandshake() {
+        prepareProfiles()
+        assertNull(prepared().await().error)
+        assertAttempts("wireguard")
+        assertEquals(WireGuardTransport.DIRECT, HarnessControl.wireGuardRequests.single().transport)
+        assertNull(HarnessControl.wireGuardStealthPlans.single())
+        assertEquals("wireguard", stateRead()["protocol"])
+        assertNull(stateRead()["transport"])
+        assertEquals(WireGuardTransport.AUTO, registry().snapshot()!!.profile.wireGuardRequest!!.transport)
+    }
+
+    @Test fun automaticAmneziaWinKeepsTheAutomaticPreferenceForTheTileAndRetriesDirectAfterOneDay() {
+        prepareProfiles()
+        HarnessControl.wireGuardConnect = { HarnessControl.wireGuardRequests.last().amnezia != null }
+        assertNull(prepared().await().error)
+        assertAttempts("wireguard", "amneziawg")
+        assertEquals("amneziawg", stateRead()["protocol"])
+        assertNull(stateRead()["transport"])
+        assertTrue(bridge.quickTileState().amnezia)
+        val saved = registry().snapshot()!!
+        assertEquals(WireGuardTransport.AUTO, saved.profile.wireGuardRequest!!.transport)
+        assertEquals(WireGuardController.IDENTITY, saved.identityFingerprint)
+        assertEquals(saved.profile, QuickTileProfile.decode(SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile())!!))
+        assertFalse(settledEvents().any { it.startsWith("error/") || it == WIREGUARD_CONNECTED })
+        assertNull(call("disconnect").await().error)
+        await(clickTile(), "automatic tile callback")
+        assertNull(tileCallbacks.single())
+        assertAttempts("wireguard", "amneziawg", "amneziawg")
+        assertNull(call("disconnect").await().error)
+        android.os.SystemClock.advancedMillis += TimeUnit.DAYS.toMillis(1) + 1
+        HarnessControl.wireGuardConnect = { true }
+        assertNull(prepared().await().error)
+        assertAttempts("wireguard", "amneziawg", "amneziawg", "wireguard")
+    }
+
+    @Test fun automaticRemembersTheBlockedStagesButNeverStartsStealthAtTheRelay() {
+        prepareProfiles()
+        HarnessControl.wireGuardStealthWinner = 3
+        HarnessControl.wireGuardConnect = { HarnessControl.wireGuardRequests.last().transport == WireGuardTransport.STEALTH }
+        assertNull(prepared().await().error)
+        assertAttempts("wireguard", "amneziawg", "stealth")
+        assertEquals("stealth", stateRead()["transport"])
+        assertEquals("relay", WireGuardController.current!!.stealthCandidate()!!.entryId)
+        assertNull(call("disconnect").await().error)
+        HarnessControl.wireGuardStealthWinner = 0
+        assertNull(prepared().await().error)
+        assertAttempts("wireguard", "amneziawg", "stealth", "stealth")
+        val expected = listOf("node/raw/ipv4", "node/xhttp/ipv4", "relay/raw/ipv4", "relay/xhttp/ipv4")
+        assertEquals(listOf(expected, expected), HarnessControl.wireGuardStealthPlans.filterNotNull().map(::candidateNames))
+        assertEquals(listOf(0, 0, 0, 0), HarnessControl.wireGuardStealthStarts.toList())
+        assertEquals("node", WireGuardController.current!!.stealthCandidate()!!.entryId)
+    }
+
+    @Test fun automaticRetriesDirectAfterWiFiIsReplacedByCellular() {
+        prepareProfiles()
+        HarnessControl.wireGuardConnect = { HarnessControl.wireGuardConnects != 1 }
+        assertNull(prepared().await().error)
+        assertAttempts("wireguard", "amneziawg")
+        assertNull(call("disconnect").await().error)
+        listNetworks(ConnectivityManager.cellular)
+        val callbacks = (context.services[ConnectivityManager::class.java] as ConnectivityManager).callbacks.toList()
+        callbacks.forEach { it.onLost(ConnectivityManager.physical) }
+        callbacks.forEach { it.onCapabilitiesChanged(ConnectivityManager.cellular, NetworkCapabilities()) }
+        assertNull(prepared().await().error)
+        assertAttempts("wireguard", "amneziawg", "wireguard")
+    }
+
+    @Test fun automaticCanUseAmneziaEvenWithoutAUsableStealthPlan() {
+        prepareProfiles(stealth = false)
+        assertEquals("stealth_entries_unavailable", prepared("stealth").await().error)
+        assertAttempts()
+        HarnessControl.wireGuardConnect = { HarnessControl.wireGuardRequests.last().amnezia != null }
+        assertNull(prepared().await().error)
+        assertAttempts("wireguard", "amneziawg")
+        assertEquals("amneziawg", stateRead()["protocol"])
+        assertNull(call("disconnect").await().error)
+        val previous = settledEvents().size
+        HarnessControl.wireGuardConnect = { false }
+        assertEquals("wireguard_handshake_timeout", prepared().await().error)
+        assertAttempts("wireguard", "amneziawg", "amneziawg")
+        assertEquals(listOf("error/amneziawg/wireguard_handshake_timeout"),
+            settledEvents().drop(previous).filter { it.startsWith("error/") })
+    }
+
+    @Test fun manualPreparedProfilesNeverTryAnotherProtocolAfterFailure() {
+        prepareProfiles()
+        HarnessControl.wireGuardConnect = { false }
+        assertEquals("wireguard_handshake_timeout", prepared("wireguard").await().error)
+        assertEquals("wireguard_handshake_timeout", prepared("amneziawg").await().error)
+        assertEquals("stealth_handshake_timeout", prepared("stealth").await().error)
+        assertAttempts("wireguard", "amneziawg", "stealth")
+        assertEquals(listOf(WireGuardTransport.DIRECT, WireGuardTransport.DIRECT, WireGuardTransport.STEALTH),
+            HarnessControl.wireGuardRequests.map { it.transport })
+        assertNull(registry().snapshot())
+        HarnessControl.wireGuardConnect = { true }
+        assertNull(prepared().await().error)
+        assertAttempts("wireguard", "amneziawg", "stealth", "wireguard")
+    }
+
+    @Test fun preparedStealthNeedsTheMatchingWireGuardProfileEvenWithAmneziaAndEntries() {
+        signIn()
+        registerAmnezia()
+        assertNull(cacheAmnezia().error)
+        assertNull(stealthImport().await().error)
+        assertEquals("cached_profile_unavailable", prepared("stealth").await().error)
+        assertEquals("cached_profile_unavailable", prepared("wireguard").await().error)
+        assertEquals(0, VpnService.prepareCalls.get())
+        assertNull(prepared("amneziawg").await().error)
+        assertAttempts("amneziawg")
+    }
+
+    @Test fun automaticNeverUsesAnAmneziaEndpointOnAnotherNode() {
+        signIn()
+        assertNull(cacheDirect().error)
+        registerAmnezia()
+        assertNull(cacheAmnezia("203.0.113.99:51821").error)
+        HarnessControl.wireGuardConnect = { false }
+        assertEquals("wireguard_handshake_timeout", prepared().await().error)
+        assertAttempts("wireguard")
+    }
+
+    @Test fun exhaustedAutomaticReportsTheFinalTimeoutAndNeverStartsOpenVpn() {
+        prepareProfiles()
+        HarnessControl.wireGuardConnect = { false }
+        assertEquals("stealth_handshake_timeout", prepared().await().error)
+        assertAttempts("wireguard", "amneziawg", "stealth")
+        assertEquals(listOf("error/wireguard/stealth_handshake_timeout"), settledEvents().filter { it.startsWith("error/") })
+        assertFalse(HarnessControl.wireGuardUp)
+        assertNull(registry().snapshot())
+        assertNull(SecureKeystoreStore.raw(SecureStorageKeyPolicy.quickTileProfile()))
+    }
+
+    @Test fun cancellingTheInitialAttemptNeverStartsAnAutomaticFallback() {
+        prepareProfiles()
+        HarnessControl.wireGuardConnect = { isCurrent ->
+            val deadline = System.nanoTime() + TimeUnit.SECONDS.toNanos(10)
+            while (isCurrent() && System.nanoTime() < deadline) Thread.sleep(5)
+            false
+        }
+        val starting = prepared()
+        eventually("waiting for direct handshake") { HarnessControl.wireGuardConnects == 1 }
+        assertNull(call("disconnect").await().error)
+        assertEquals("session_operation_cancelled", starting.await().error)
+        assertAttempts("wireguard")
+        assertFalse(settledEvents().any { it.endsWith("_handshake_timeout") })
+        assertEquals(VpnStatus.IDLE, bridge.quickTileState().status)
+    }
+
+    @Test fun anUnconfirmedStopPreventsAnAutomaticFallback() {
+        prepareProfiles()
+        HarnessControl.wireGuardConnect = { false }
+        HarnessControl.wireGuardStopResult = false
+        try {
+            assertEquals("wireguard_stop_timeout", prepared().await().error)
+            assertAttempts("wireguard")
+        } finally {
+            HarnessControl.wireGuardStopResult = true
+            assertNull(call("disconnect").await().error)
+        }
+    }
+
+    @Test fun anAutomaticHandshakeFollowedByUnansweredTrafficFallsBackToAmnezia() =
+        assertAutomaticFreezeFallsBackToAmnezia()
+
+    @Test fun automaticDetectsAFrozenTunnelWhenOnlyTheNetworkCallbackIsDenied() {
+        context.services[ConnectivityManager::class.java] = object : ConnectivityManager() {
+            override fun registerNetworkCallback(request: android.net.NetworkRequest, callback: NetworkCallback) {
+                throw SecurityException("callback denied")
+            }
+        }
+        processDeath()
+        assertAutomaticFreezeFallsBackToAmnezia()
+    }
+
+    @Test fun automaticDetectsAFrozenTunnelWhenNetworkCapabilitiesAreAlsoUnknown() {
+        poisonedProcessDeath()
+        assertAutomaticFreezeFallsBackToAmnezia()
+    }
+
+    private fun assertAutomaticFreezeFallsBackToAmnezia() {
+        prepareProfiles()
+        HarnessControl.wireGuardBaseline = TunnelStatistics(receivedBytes = 50, sentBytes = 50)
+        HarnessControl.wireGuardStatistics = { TunnelStatistics(receivedBytes = 50, sentBytes = 100) }
+        assertNull(prepared().await().error)
+        eventually("first automatic probe") { HarnessControl.tunnelProbes > 0 }
+        assertAttempts("wireguard")
+        android.os.SystemClock.advancedMillis += 16_000L
+        eventually("direct traffic remained unanswered") { sink.events.contains("connected/amneziawg/null") }
+        assertAttempts("wireguard", "amneziawg")
+        assertFalse(settledEvents().any { it.endsWith("/wireguard_waiting_network") })
+        assertNull(call("disconnect").await().error)
+    }
+
+    @Test fun anInitiallyFrozenManualStealthConnectionContinuesAtTheNextCandidate() {
+        prepareProfiles()
+        HarnessControl.wireGuardBaseline = TunnelStatistics(receivedBytes = 50, sentBytes = 50)
+        HarnessControl.wireGuardStatistics = { TunnelStatistics(receivedBytes = 50, sentBytes = 100) }
+        assertNull(prepared("stealth").await().error)
+        eventually("first stealth probe") { HarnessControl.tunnelProbes > 0 }
+        assertAttempts("stealth")
+        android.os.SystemClock.advancedMillis += 16_000L
+        eventually("next stealth candidate") {
+            HarnessControl.wireGuardConnects == 2 && published() == WIREGUARD_CONNECTED
+        }
+        assertAttempts("stealth", "stealth")
+        assertEquals(listOf(0, 1), HarnessControl.wireGuardStealthStarts.toList())
+        val plan = HarnessControl.wireGuardStealthPlans.last()!!
+        assertEquals("node/xhttp/ipv4", candidateNames(plan)[1])
+        assertEquals(plan.candidates[1], WireGuardController.current!!.stealthCandidate())
+        assertNull(call("disconnect").await().error)
     }
 
     // A09-services-01: an active tile is refreshed only when asked; clearing
@@ -2707,7 +3153,7 @@ class AndroidVpnBridgeHostTest {
         assertEquals("invalid_arguments", call("storageWriteReviewPrompt", mapOf("value" to 1)).await().error)
     }
 
-    // The flow needs the activity on screen; Play's answer is only « launched or not ».
+    // The flow needs the activity on screen; Play's answer is only Â« launched or not Â».
     @Test fun reviewFlowIsLaunchedOnlyFromTheActivityOnScreen() {
         assertEquals(true, call("requestInAppReview").await().value)
         assertEquals(1, HarnessControl.reviewLaunches)
@@ -3327,7 +3773,7 @@ class AndroidVpnBridgeHostTest {
     // Campaign 26/11 (N4, D1 and D2, Android 14): OpenVPN connected, permanent VPN on, all networks
     // off, then a crash. Android restarted the process; the restart waited 30 s for a network, gave
     // up and disarmed, and when the network came back nothing restored the tunnel: traffic left
-    // outside the VPN, while the dead process's « Reconnexion… · trafic bloqué » stayed shown. The
+    // outside the VPN, while the dead process's Â« Reconnexionâ€¦ Â· trafic bloquÃ© Â» stayed shown. The
     // restart now waits for as long as it takes, its host in the foreground, the record READY and
     // the restart armed; its notification says the traffic is not protected; the network back, it
     // restores the tunnel.
@@ -3357,7 +3803,7 @@ class AndroidVpnBridgeHostTest {
         assertEquals(0, HarnessControl.hostStops)
         assertEquals(SystemVpnResumeStatus.READY, registry().snapshot()!!.status)
         assertFalse(settledEvents().toString(), settledEvents().any { it.startsWith("error/") })
-        assertFalse("« trafic bloqué » without a retained TUN", HarnessControl.notifications.any { it.contains("reconnecting=true") })
+        assertFalse("Â« trafic bloquÃ© Â» without a retained TUN", HarnessControl.notifications.any { it.contains("reconnecting=true") })
     }
 
     // Killed again while it waits (memory, a crash): the record is still READY and the restart
@@ -3548,7 +3994,7 @@ class AndroidVpnBridgeHostTest {
 
     // Review of D1 and D2 (27/11): Android's own start (the permanent VPN chosen again in the
     // settings) supersedes the waiting restart. The superseded restart's cleanup showed IDLE
-    // (« Déconnecté », an IDLE notification) before Android's start showed its own restore. That
+    // (Â« DÃ©connectÃ© Â», an IDLE notification) before Android's start showed its own restore. That
     // start is held here before anything of its own, so the superseded restart ends first.
     @Test fun androidStartDuringTheWaitShowsNoIdleAndKeepsTheHost() {
         armed { assertNull(call("connectWireGuard", wireGuardArguments()).await().error); WIREGUARD_CONNECTED }
@@ -3635,11 +4081,11 @@ class AndroidVpnBridgeHostTest {
         assertFalse(settledEvents().toString(), settledEvents().any { it.startsWith("error/") })
     }
 
-    // Review of D2 (27/11): with « Bloquer les connexions sans VPN », the wait said « non protégé »
+    // Review of D2 (27/11): with Â« Bloquer les connexions sans VPN Â», the wait said Â« non protÃ©gÃ© Â»
     // while Android blocked the traffic. A host that established no VPN cannot ask Android (it
     // answers false, knowing nothing); Android 8 to 11 let the app read the setting for the app they
-    // name. Second pass (27/11): the published state, which the app shows, said « non protégé » and
-    // « VPN permanent inactif » meanwhile; it now says what the settings say, as the notification.
+    // name. Second pass (27/11): the published state, which the app shows, said Â« non protÃ©gÃ© Â» and
+    // Â« VPN permanent inactif Â» meanwhile; it now says what the settings say, as the notification.
     @Test fun underALockdownAndroid11ShowsTheWaitNeverSaysUnprotected() {
         android.os.Build.VERSION.SDK_INT = 30
         armed { assertNull(call("connectWireGuard", wireGuardArguments()).await().error); WIREGUARD_CONNECTED }
@@ -3665,7 +4111,7 @@ class AndroidVpnBridgeHostTest {
     // Review of D1 and D2, second pass (27/11): Android 12+ refuse always_on_vpn_app but let every
     // app read always_on_vpn_lockdown (@Readable), which Android stores as "1" exactly when the
     // permanent VPN blocks traffic without it. The bridge read the refused key first: under
-    // lockdown, the Android 14 wait said « non protégé » for as long as it lasted, while Android
+    // lockdown, the Android 14 wait said Â« non protÃ©gÃ© Â» for as long as it lasted, while Android
     // blocked the traffic. It no longer does, and the published state says the same.
     @Test fun underALockdownAndroid14TheWaitNeverSaysUnprotected() {
         waitOnAndroid14(lockdown = "1")
@@ -3682,8 +4128,8 @@ class AndroidVpnBridgeHostTest {
     }
 
     // The same wait without the lockdown: nothing holds the traffic back, both still say so. Android
-    // answers the waiting host false (no established VPN): never published as « VPN permanent
-    // inactif », which it does not know (second pass, 27/11).
+    // answers the waiting host false (no established VPN): never published as Â« VPN permanent
+    // inactif Â», which it does not know (second pass, 27/11).
     @Test fun withoutLockdownAndroid14TheWaitSaysUnprotectedAndNoFalsePermanentVpn() {
         waitOnAndroid14(lockdown = "0")
         assertEquals("startProtocol(WIREGUARD,CONNECTING,reconnecting=false,action=true)", HarnessControl.notifications.last())
@@ -3866,7 +4312,7 @@ class AndroidVpnBridgeHostTest {
     // Third review of D1 and D2 (27/11): the IDLE ending a wait skipped at the network's return (here
     // the stored session expired during a long wait, FuzeVPN still the permanent VPN with lockdown) was
     // published while the waiting host still ran. Android answers such a host that the permanent VPN is
-    // off, knowing nothing: the app then showed « Protection système inactive » until it was on screen
+    // off, knowing nothing: the app then showed Â« Protection systÃ¨me inactive Â» until it was on screen
     // again. The host now stops first, and the IDLE says what is known without it.
     @Test fun theIdleEndingASkippedWaitNeverSaysThePermanentVpnOffOnAndroid14() =
         skippedWaitUnderLockdown(sdk = 34, during = null to true)
@@ -3874,7 +4320,7 @@ class AndroidVpnBridgeHostTest {
     @Test fun theIdleEndingASkippedWaitNeverSaysThePermanentVpnOffOnAndroid11() =
         skippedWaitUnderLockdown(sdk = 30, during = true to true)
 
-    // Same review: « Annuler » during that wait published IDLE while the waiting host still ran, then
+    // Same review: Â« Annuler Â» during that wait published IDLE while the waiting host still ran, then
     // stopped it, and Android's false stayed published. The stop is held here to end before the
     // restart's cleanup: the IDLE is published again once the host is gone.
     @Test fun aUserStopDuringTheWaitLeavesNoPermanentVpnOffPublished() {
@@ -3904,7 +4350,7 @@ class AndroidVpnBridgeHostTest {
 
     // Same review: Android's own start (FuzeVPN chosen again as the permanent VPN) superseded a skipped
     // restart while its cleanup read the record again. That cleanup had decided to show IDLE before the
-    // read, and showed it after: « Déconnecté » in the app, the tile and the notification while
+    // read, and showed it after: Â« DÃ©connectÃ© Â» in the app, the tile and the notification while
     // Android's restore ran. The decision and the IDLE are now one step with Android's start.
     @Test fun androidStartDuringTheCleanupsRecordReadShowsNoIdle() {
         waitingWireGuardRestart()
@@ -4052,7 +4498,7 @@ class AndroidVpnBridgeHostTest {
         assertEquals(1, HarnessControl.hostStops)
         val delivered = sink.protections.drop(mark)
         assertTrue("the end of the wait delivered: $delivered", delivered.any { it.startsWith("idle:") })
-        assertFalse("« VPN permanent inactif » delivered: $delivered", delivered.any { it.contains(":false/") })
+        assertFalse("Â« VPN permanent inactif Â» delivered: $delivered", delivered.any { it.contains(":false/") })
         assertEquals("unknown, the lockdown read", null to true, publishedFlags())
         assertEquals(null to true, readFlags())
         assertEquals("only the connection before the death", 1, HarnessControl.wireGuardConnects)
@@ -4061,7 +4507,7 @@ class AndroidVpnBridgeHostTest {
 
     // Fourth review of D1 and D2 (27/11): the cleanup of a skipped wait stops the waiting host before
     // the IDLE that ends the wait. In between, the wait was still shown and Android, its host gone,
-    // answered nothing: « Annuler » (Flutter's disconnectByUser for a restore waiting) opened Android's
+    // answered nothing: Â« Annuler Â» (Flutter's disconnectByUser for a restore waiting) opened Android's
     // VPN settings, where nothing stops a restore. What a system start shows without a tunnel is now
     // ended in the app up to the state that replaces it, and nothing is restored afterwards.
     @Test fun aUserStopOnceTheWaitingHostIsGoneEndsTheWaitInTheApp() {
@@ -4125,7 +4571,7 @@ class AndroidVpnBridgeHostTest {
 
     // Same review: a click on the tile during the wait (one rendered before it, SystemUI drops a click
     // on the unavailable tile of the wait) did nothing, and the restore went on. It ends the wait in the
-    // app, as « Annuler » does.
+    // app, as Â« Annuler Â» does.
     @Test fun aTileClickDuringTheWaitEndsItInTheApp() {
         skippedWaitAtTheNetworksReturn()
         HarnessMain.run { VpnQuickTileService().onClick() }
@@ -4168,7 +4614,7 @@ class AndroidVpnBridgeHostTest {
     }
 
     // Same review: the relecture made while the waiting host stops (the restart over, its wait still
-    // shown) answered Android's false for that host: « VPN permanent inactif » for a moment.
+    // shown) answered Android's false for that host: Â« VPN permanent inactif Â» for a moment.
     @Test fun theWaitShownDuringItsHostStopNeverReadsThePermanentVpnOff() {
         val restart = skippedWaitAtTheNetworksReturn()
         var shownAtRead: String? = null
@@ -4218,8 +4664,8 @@ class AndroidVpnBridgeHostTest {
     // fails for good keeps its host for Android's permanent VPN. Its ERROR was published while the
     // restore still ran, with what the settings say; every relecture afterwards (getState,
     // getSystemVpnProtection: a cold start, a return to the foreground) took Android's false for that
-    // host with no established VPN: « Protection système inactive » while FuzeVPN stayed the permanent
-    // VPN with lockdown, and the notification did not say « non protégé ». Here the wait ends with the
+    // host with no established VPN: Â« Protection systÃ¨me inactive Â» while FuzeVPN stayed the permanent
+    // VPN with lockdown, and the notification did not say Â« non protÃ©gÃ© Â». Here the wait ends with the
     // network, the restore reserves on the waiting host, then the WireGuard identity is invalid.
     @Test fun aRestoreThatFailsForGoodAfterTheWaitNeverReadsThePermanentVpnOffOnAndroid14() =
         restoreFailedForGoodAfterTheWait(sdk = 34, permanent = null to true)
@@ -4263,7 +4709,7 @@ class AndroidVpnBridgeHostTest {
     // disconnect (a change of identity, a revoked device) ends the wait first and shows IDLE while the
     // waiting host still runs, which Android answers false: that IDLE says what the settings say instead
     // (publishedSystemFlags). The restart's cleanup then stops that host and publishes that IDLE again
-    // when what is known without it differs (« else if (release != null) republishIdleAfterHostStop() »):
+    // when what is known without it differs (Â« else if (release != null) republishIdleAfterHostStop() Â»):
     // on Android 11, the settings answered with the host, nothing does without it.
     @Test fun anInternalDisconnectDuringTheWaitIsPublishedAgainOnceItsHostIsGoneOnAndroid14() =
         internalDisconnectDuringTheWait(sdk = 34, withHost = "idle:null/true")
@@ -4333,8 +4779,8 @@ class AndroidVpnBridgeHostTest {
     // answers false to a host with no established VPN, whatever the settings. The fourth review kept that
     // false out of what a system start shows, not out of what replaces it while that host still runs:
     // after the ERROR of a restore that kept Android's host, a plain disconnect (a change of location,
-    // « Renouveler » refused again, « Annuler » of « Se connecter ») showed IDLE with that host kept, and
-    // every read said « Protection système inactive » while FuzeVPN stayed the permanent VPN with lockdown
+    // Â« Renouveler Â» refused again, Â« Annuler Â» of Â« Se connecter Â») showed IDLE with that host kept, and
+    // every read said Â« Protection systÃ¨me inactive Â» while FuzeVPN stayed the permanent VPN with lockdown
     // (Android 11 even let the app read that it did). Without a tunnel of this app, a running host's
     // false is never published: the settings answer, or nothing (unknown).
     @Test fun aPlainDisconnectAfterTheErrorThatKeptItsHostNeverReadsThePermanentVpnOffOnAndroid14() =
@@ -4349,7 +4795,7 @@ class AndroidVpnBridgeHostTest {
             "idle/null/null"
         }
 
-    // Same review: « Se connecter » then « Annuler » after a restore failed for good past the wait
+    // Same review: Â« Se connecter Â» then Â« Annuler Â» after a restore failed for good past the wait
     // (Flutter prepares the request, then cancels with a plain disconnect).
     @Test fun aCancelledConnectionAfterARestoreThatFailedForGoodNeverReadsThePermanentVpnOff() =
         restoreFailedForGoodAfterTheWait(sdk = 34, permanent = null to true) {
@@ -4358,8 +4804,8 @@ class AndroidVpnBridgeHostTest {
             "idle/null/null"
         }
 
-    // Same review: from that ERROR, « Se connecter » fails for good on the host Android started; its
-    // PREPARING, CONNECTING and ERROR said « VPN permanent inactif ».
+    // Same review: from that ERROR, Â« Se connecter Â» fails for good on the host Android started; its
+    // PREPARING, CONNECTING and ERROR said Â« VPN permanent inactif Â».
     @Test fun anExplicitConnectionFailingOnTheHostARestoreKeptNeverReadsThePermanentVpnOffOnAndroid14() =
         androidsStartFailsOnItsHost(sdk = 34, permanent = null to true, record = false, command = this::explicitConnectionRefused)
 
@@ -4374,8 +4820,8 @@ class AndroidVpnBridgeHostTest {
     @Test fun anExplicitConnectionWhoseEngineStartedTheHostNeverReadsThePermanentVpnOffOnAndroid11() =
         explicitConnectionStartingTheHostFails(sdk = 30, permanent = true to true)
 
-    // Fifth review (27/11), a branch of the fourth that no behaviour pinned (« status != CONNECTED && restoreView
-    // == SHOWN && systemStartInFlight »): once a restore no longer runs, a command's state replaces the
+    // Fifth review (27/11), a branch of the fourth that no behaviour pinned (Â« status != CONNECTED && restoreView
+    // == SHOWN && systemStartInFlight Â»): once a restore no longer runs, a command's state replaces the
     // ERROR that kept its host. A user stop then follows Android's answer, as for any explicit
     // connection's error: here none at all, Android's host gone meanwhile, so Android's VPN settings.
     @Test fun anExplicitConnectionsErrorAfterARestoresErrorFollowsAndroidsAnswer() {
@@ -4419,7 +4865,7 @@ class AndroidVpnBridgeHostTest {
         assertEquals("only the connection before the death", 1, HarnessControl.wireGuardConnects)
     }
 
-    // Fifth review (27/11), a branch of the fourth that no behaviour pinned (« activeProtocol == null »): a
+    // Fifth review (27/11), a branch of the fourth that no behaviour pinned (Â« activeProtocol == null Â»): a
     // restore that fails for good while the stop of its engine fails too keeps that engine, which may
     // still hold a TUN. A user stop follows Android's answer, as for a connected tunnel: here the
     // permanent VPN on, so Android's VPN settings, never a stop in the app.
@@ -4476,10 +4922,10 @@ class AndroidVpnBridgeHostTest {
     // its VPN (Core establishes OpenVPN's TUN only once connected, up to 30 s per try; GoBackend its
     // interface before the handshake). The flags took the running host's answers as soon as the engine
     // was marked active: every relecture during that handshake (getState, getSystemVpnProtection: a cold
-    // start, a return to the foreground) said « Protection système inactive » (false, false), the
+    // start, a return to the foreground) said Â« Protection systÃ¨me inactive Â» (false, false), the
     // diagnostic always_on:false, while FuzeVPN stayed the permanent VPN with lockdown and the
     // notification said otherwise. Android's false counts only once the VPN is established (its
-    // CONNECTED): before, the settings answer (Android 11) or « inconnu » (Android 14), the lockdown
+    // CONNECTED): before, the settings answer (Android 11) or Â« inconnu Â» (Android 14), the lockdown
     // as the setting tells it; once connected, Android's answers.
     @Test fun anOpenVpnRestoreAttemptBeforeCoreConnectsNeverReadsThePermanentVpnOffOnAndroid14() =
         openVpnRestoreAttemptReads(sdk = 34, during = null to true)
@@ -4592,7 +5038,7 @@ class AndroidVpnBridgeHostTest {
         assertEquals("getSystemVpnProtection", during, readFlags())
         assertEquals("getState (the last state published, the mutex held)", during, getStateFlags())
         val delivered = sink.protections.drop(since)
-        assertFalse("« VPN permanent inactif » delivered: $delivered", delivered.any { it.contains(":false/") || it.endsWith("/false") })
+        assertFalse("Â« VPN permanent inactif Â» delivered: $delivered", delivered.any { it.contains(":false/") || it.endsWith("/false") })
     }
 
     /** Once connected, Android's answers for the established VPN. */
@@ -4609,10 +5055,10 @@ class AndroidVpnBridgeHostTest {
     }
 
     // Sixth review of D1 and D2 (27/11), constat 2: the view of the ERROR of a restore that kept its host
-    // (« restore = activeProtocol == null ») was pinned by no behaviour. That host destroyed afterwards
+    // (Â« restore = activeProtocol == null Â») was pinned by no behaviour. That host destroyed afterwards
     // (stopped by Android, say), no tunnel, no restore: the same ERROR stays shown (since the
     // campaign of 28/11, E2, published again without that host), its reads tell the settings (Android 11)
-    // or « inconnu » (Android 14), and the user's
+    // or Â« inconnu Â» (Android 14), and the user's
     // stop of it (Flutter sends disconnectByUser for an error that left no tunnel) ends it in the app,
     // never in Android's VPN settings where nothing is left to stop.
     @Test fun aUserStopOfTheErrorThatKeptItsHostOnceThatHostIsGoneEndsItInTheAppOnAndroid14() =
@@ -4650,7 +5096,7 @@ class AndroidVpnBridgeHostTest {
         assertEquals(0, HarnessControl.wireGuardConnects)
     }
 
-    // Same review, constat 4: the term « shown » of restoreWithoutTunnel was pinned by no behaviour. Once the
+    // Same review, constat 4: the term Â« shown Â» of restoreWithoutTunnel was pinned by no behaviour. Once the
     // waiting host is stopped and before the cleanup's IDLE (the wait still shown, no restore running, no
     // host), the reads tell the settings: on Android 14 the lockdown as always_on_vpn_lockdown says it
     // (here off), never nothing; on Android 11 the permanent VPN and its lockdown.
@@ -4694,9 +5140,9 @@ class AndroidVpnBridgeHostTest {
     // Same review, constat 3: below Android 10 the app cannot stop a host (SharedVpnHost.stopIfNotPermanent
     // stops nothing there, as the double now models). Android's own start at boot fails at once on its
     // host (no READY record): the ERROR of a restore that no longer runs reads what the settings say
-    // (Android 9 lets the app read them), and its « Se déconnecter » opens Android's VPN settings, as
-    // before that ERROR was tracked: a stop in the app said « Déconnecté » while the permanent VPN's host
-    // stayed in the foreground with « Action requise dans les réglages Android ».
+    // (Android 9 lets the app read them), and its Â« Se dÃ©connecter Â» opens Android's VPN settings, as
+    // before that ERROR was tracked: a stop in the app said Â« DÃ©connectÃ© Â» while the permanent VPN's host
+    // stayed in the foreground with Â« Action requise dans les rÃ©glages Android Â».
     @Test fun onAndroid9TheStopOfTheErrorOfAFinishedRestoreOpensAndroidsVpnSettings() {
         signIn()
         storeTileProfile()
@@ -4721,7 +5167,7 @@ class AndroidVpnBridgeHostTest {
     }
 
     // Same review, constat 3: while a restore still runs, a stop in the app stays the rule below Android 10
-    // too (it ends the restore). Android's own start waits for a network on its host: « Annuler » ends that
+    // too (it ends the restore). Android's own start waits for a network on its host: Â« Annuler Â» ends that
     // wait in the app and nothing is restored afterwards, but the permanent VPN's host stays, with the
     // notification that asks for Android's settings.
     @Test fun onAndroid9AUserStopDuringAndroidsWaitEndsItInTheAppAndLeavesItsHost() {
@@ -4768,7 +5214,7 @@ class AndroidVpnBridgeHostTest {
     // Seventh review of D1 and D2 (27/11): the established VPN of the sixth review (vpnEstablished) was pinned
     // by behaviour on the handshake's side only; never set, never ended, or ended by every recovery, it
     // passed the whole suite. Set by the tunnel's CONNECTED: without a permanent VPN on Android 14, a connected
-    // tunnel reads Android's own answers, (false, false), never « inconnu » (Flutter stops a connected
+    // tunnel reads Android's own answers, (false, false), never Â« inconnu Â» (Flutter stops a connected
     // tunnel in the app only when the permanent VPN reads off).
     @Test fun aConnectedWireGuardTunnelWithoutAPermanentVpnReadsAndroidsAnswersOnAndroid14() {
         signIn()
@@ -4786,8 +5232,8 @@ class AndroidVpnBridgeHostTest {
     // Same review. Ended when a stop begins: FuzeVPN the permanent VPN with lockdown, an internal stop (a
     // change of location, a sign-out) its engine never confirms. Its interface going with the stop, Android
     // answers the host false again: the reads during the stop and the durable ERROR that follows tell the
-    // settings (Android 11) or « inconnu » and the lockdown read (Android 14), never « Protection système
-    // inactive ».
+    // settings (Android 11) or Â« inconnu Â» and the lockdown read (Android 14), never Â« Protection systÃ¨me
+    // inactive Â».
     @Test fun anUnconfirmedStopOfThePermanentVpnNeverReadsItOffOnAndroid14() =
         unconfirmedStopOfThePermanentVpn(sdk = 34, expected = null to true)
 
@@ -4817,7 +5263,7 @@ class AndroidVpnBridgeHostTest {
         assertEquals(expected, readFlags())
         assertEquals(expected, getStateFlags())
         val delivered = sink.protections.drop(since)
-        assertFalse("« VPN permanent inactif » delivered: $delivered", delivered.any { it.contains(":false/") })
+        assertFalse("Â« VPN permanent inactif Â» delivered: $delivered", delivered.any { it.contains(":false/") })
         // Known limit, kept as before the sixth review: its interface gone, Android answers the host false
         // even for the permanent VPN, and the user's stop of that ERROR (Flutter sends it to native code)
         // is tried again in the app, where an engine is left to stop, not in Android's VPN settings.
@@ -4831,8 +5277,8 @@ class AndroidVpnBridgeHostTest {
 
     // Same review, the stop Flutter now sends to native code for an error that may still hold a tunnel: no
     // permanent VPN, Android 14, a user stop its engine does not confirm. The ERROR that keeps the engine
-    // reads « inconnu » (no longer Android's false: the interface may be gone), which sent Flutter's next
-    // « Se déconnecter » to Android's VPN settings. Native code decides it from Android's own answer for
+    // reads Â« inconnu Â» (no longer Android's false: the interface may be gone), which sent Flutter's next
+    // Â« Se dÃ©connecter Â» to Android's VPN settings. Native code decides it from Android's own answer for
     // the host, off: the stop is tried again in the app, and no settings open.
     @Test fun aUserStopAfterAnUnconfirmedWireGuardStopIsTriedAgainInTheAppOnAndroid14() =
         userStopAfterAnUnconfirmedStop(VpnProtocol.WIREGUARD)
@@ -4868,7 +5314,7 @@ class AndroidVpnBridgeHostTest {
     }
 
     // Same review. Kept by a recovery that keeps its interface: an OpenVPN recovery waiting for a network on
-    // its retained TUN, no permanent VPN, Android 14. Android's answers still stand, (false, false): « Annuler »
+    // its retained TUN, no permanent VPN, Android 14. Android's answers still stand, (false, false): Â« Annuler Â»
     // (Flutter sends it to native code) stops in the app, as Flutter's own reading did before.
     @Test fun anOpenVpnRecoveryThatKeepsItsInterfaceKeepsAndroidsAnswersOnAndroid14() {
         deviceWithoutAPermanentVpn()
@@ -4884,8 +5330,8 @@ class AndroidVpnBridgeHostTest {
 
     // Same review. Ended by a recovery that holds no copy of its interface (the duplicate failed at
     // establish(): the double answers so on demand): Core stopped, no VPN stays established, and Android's
-    // false tells nothing. The reads say « inconnu », and « Annuler » still stops in the app (Android's own
-    // answer for the host, off), where Flutter's reading of that « inconnu » opened the settings.
+    // false tells nothing. The reads say Â« inconnu Â», and Â« Annuler Â» still stops in the app (Android's own
+    // answer for the host, off), where Flutter's reading of that Â« inconnu Â» opened the settings.
     @Test fun anOpenVpnRecoveryWithoutACopyOfItsInterfaceReadsThePermanentVpnUnknownOnAndroid14() {
         deviceWithoutAPermanentVpn()
         connectOpenVpn()
@@ -4900,7 +5346,7 @@ class AndroidVpnBridgeHostTest {
     // Same review. Ended when the host is lost, from its capture on Android's callback thread: the permanent
     // VPN's host revoked while its OpenVPN recovery waits on the retained TUN (Android 14). Android answers
     // the revoked host false; neither the reads before that loss is handled nor any state it publishes say
-    // « VPN permanent inactif ».
+    // Â« VPN permanent inactif Â».
     @Test fun aHostRevokedDuringAnOpenVpnRecoveryOfThePermanentVpnNeverReadsItOffOnAndroid14() {
         connectOpenVpnAsThePermanentVpn(34)
         openVpnRecoveryWaitingForANetwork()
@@ -4917,7 +5363,7 @@ class AndroidVpnBridgeHostTest {
         HarnessMain.drain()
         val delivered = sink.protections.drop(since)
         assertTrue(delivered.toString(), delivered.isNotEmpty())
-        assertFalse("« VPN permanent inactif » delivered: $delivered", delivered.any { it.contains(":false/") })
+        assertFalse("Â« VPN permanent inactif Â» delivered: $delivered", delivered.any { it.contains(":false/") })
         assertEquals(null to true, publishedFlags())
         assertEquals(null to true, readFlags())
         assertEquals(null to true, getStateFlags())
@@ -4940,14 +5386,14 @@ class AndroidVpnBridgeHostTest {
         HarnessMain.drain()
         val delivered = sink.protections.drop(since)
         assertTrue(delivered.toString(), delivered.isNotEmpty())
-        assertFalse("« VPN permanent inactif » delivered: $delivered", delivered.any { it.contains(":false/") })
+        assertFalse("Â« VPN permanent inactif Â» delivered: $delivered", delivered.any { it.contains(":false/") })
         assertEquals(true to true, readFlags())
     }
 
     // Same review. An OpenVPN recovery of the permanent VPN whose stop of the interrupted engine is never
     // confirmed (Android 14): Core may already have closed its interface, Android then answers false. The
-    // recovery ends on the ERROR of that stop, which reads « inconnu » and the lockdown read, never
-    // « Protection système inactive ».
+    // recovery ends on the ERROR of that stop, which reads Â« inconnu Â» and the lockdown read, never
+    // Â« Protection systÃ¨me inactive Â».
     @Test fun anOpenVpnRecoveryEndingOnAnUnconfirmedStopNeverReadsThePermanentVpnOffOnAndroid14() {
         connectOpenVpnAsThePermanentVpn(34)
         val since = sink.protections.size
@@ -4966,13 +5412,13 @@ class AndroidVpnBridgeHostTest {
         assertEquals(null to true, readFlags())
         assertEquals(null to true, getStateFlags())
         val delivered = sink.protections.drop(since)
-        assertFalse("« VPN permanent inactif » delivered: $delivered", delivered.any { it.contains(":false/") })
+        assertFalse("Â« VPN permanent inactif Â» delivered: $delivered", delivered.any { it.contains(":false/") })
     }
 
     // Same review. Ended when a recovery that kept its interface ends for good (its restart refused: the
     // certificate is gone) and the stop that ends it is not confirmed, the interface going with it (Android
     // 14, the permanent VPN): the stop of the interrupted engine had been confirmed, so only the recovery's
-    // own end is left to say that Android's false tells nothing. Its ERROR reads « inconnu » and the
+    // own end is left to say that Android's false tells nothing. Its ERROR reads Â« inconnu Â» and the
     // lockdown read. Second review of the seventh (28/11), constat D: so do the reads made during that
     // final stop, held while the interface goes, which depend on the end being marked before it.
     @Test fun anOpenVpnRecoveryEndingForGoodOverAnUnconfirmedStopNeverReadsThePermanentVpnOffOnAndroid14() {
@@ -5007,13 +5453,13 @@ class AndroidVpnBridgeHostTest {
         assertEquals(null to true, readFlags())
         assertEquals(null to true, getStateFlags())
         val delivered = sink.protections.drop(since)
-        assertFalse("« VPN permanent inactif » delivered: $delivered", delivered.any { it.contains(":false/") })
+        assertFalse("Â« VPN permanent inactif Â» delivered: $delivered", delivered.any { it.contains(":false/") })
     }
 
-    // Same review. Ended when a recovery finds itself replaced once its restart has reconnected: « Annuler »
+    // Same review. Ended when a recovery finds itself replaced once its restart has reconnected: Â« Annuler Â»
     // received while Core restarts (no permanent VPN, Android 14). The recovery stops the engine it just
     // restarted and leaves the rest to that command; this stop held, the interface going with it, the reads
-    // say « inconnu », no longer the answers Android gave for the interface the recovery kept.
+    // say Â« inconnu Â», no longer the answers Android gave for the interface the recovery kept.
     @Test fun anOpenVpnRecoveryReplacedDuringItsRestartNoLongerHoldsItsVpnEstablished() {
         deviceWithoutAPermanentVpn()
         connectOpenVpn()
@@ -5025,7 +5471,7 @@ class AndroidVpnBridgeHostTest {
         val stop = try {
             assertEquals(1, HarnessControl.openVpnReconnects)
             assertEquals("its interface kept: Android's answers", false to false, readFlags())
-            // Flutter's « Annuler » of a tunnel recovery: the command cancels the recovery, then waits for its turn.
+            // Flutter's Â« Annuler Â» of a tunnel recovery: the command cancels the recovery, then waits for its turn.
             call("disconnectByUser").also {
                 HarnessControl.openVpnStopResult = false
                 HarnessControl.openVpnStopGate = engine
@@ -5052,8 +5498,8 @@ class AndroidVpnBridgeHostTest {
     // Same review. Ended when the cleanup of a revoked OpenVPN identity stops its tunnel (the server revoked
     // the certificate of the permanent VPN's connected tunnel, Android 14): that stop not confirmed, its
     // interface going with it, Android answers the host false. What the cleanup publishes from its stop on
-    // (still in progress, then its ERROR) and every read say « inconnu » and the lockdown read, never
-    // « Protection système inactive ».
+    // (still in progress, then its ERROR) and every read say Â« inconnu Â» and the lockdown read, never
+    // Â« Protection systÃ¨me inactive Â».
     @Test fun theCleanupOfARevokedOpenVpnIdentityNeverReadsThePermanentVpnOffOnAndroid14() {
         connectOpenVpnAsThePermanentVpn(34)
         val since = sink.protections.size
@@ -5082,12 +5528,12 @@ class AndroidVpnBridgeHostTest {
         assertEquals(null to true, getStateFlags())
         val delivered = sink.protections.drop(since)
         assertTrue("its stop published while in progress: $delivered", delivered.contains("disconnecting:null/true"))
-        assertFalse("« VPN permanent inactif » delivered: $delivered", delivered.any { it.contains(":false/") })
+        assertFalse("Â« VPN permanent inactif Â» delivered: $delivered", delivered.any { it.contains(":false/") })
     }
 
     // Same review. Ended when the tunnel ends on its own (wireguard-go down behind the bridge): the stop that
     // must confirm it is not confirmed, Android answers the host false. The ERROR that keeps the engine reads
-    // « inconnu » and the lockdown read (Android 14), never « Protection système inactive ».
+    // Â« inconnu Â» and the lockdown read (Android 14), never Â« Protection systÃ¨me inactive Â».
     @Test fun aTunnelOfThePermanentVpnThatEndedOnItsOwnNeverReadsItOffOnAndroid14() {
         connectWireGuardAsThePermanentVpn(34)
         val since = sink.protections.size
@@ -5101,18 +5547,18 @@ class AndroidVpnBridgeHostTest {
         assertEquals(null to true, readFlags())
         assertEquals(null to true, getStateFlags())
         val delivered = sink.protections.drop(since)
-        assertFalse("« VPN permanent inactif » delivered: $delivered", delivered.any { it.contains(":false/") })
+        assertFalse("Â« VPN permanent inactif Â» delivered: $delivered", delivered.any { it.contains(":false/") })
     }
 
     // Same review. Ended when a step that follows the tunnel's CONNECTED fails: the state is published, its
     // VPN held established, then Android refuses the notification of that CONNECTED (a foreground service
     // start from the background). The connection is stopped; that stop not confirmed, its interface going
-    // with it, Android answers the host false again. The ERROR that keeps the engine reads « inconnu » and
-    // the lockdown read (Android 14), never « Protection système inactive » for the permanent VPN: an
+    // with it, Android answers the host false again. The ERROR that keeps the engine reads Â« inconnu Â» and
+    // the lockdown read (Android 14), never Â« Protection systÃ¨me inactive Â» for the permanent VPN: an
     // explicit WireGuard connection, an explicit OpenVPN one, and the OpenVPN connection of a tile click.
     // Second review of the seventh (28/11), constat D: the reads are also made during that stop, held while
     // the interface goes. They depend on the end being marked before the engine is stopped: marked once the
-    // stop has answered, they read Android's false (« Protection système inactive ») all along the stop.
+    // stop has answered, they read Android's false (Â« Protection systÃ¨me inactive Â») all along the stop.
     @Test fun aWireGuardConnectionFailingAfterItsConnectedNeverReadsThePermanentVpnOffOnAndroid14() {
         signIn()
         permanentVpnDeviceWhoseConnectedNotificationIsRefused()
@@ -5178,7 +5624,7 @@ class AndroidVpnBridgeHostTest {
     /**
      * The engine stop [engine] holds, nothing published since [shown]: its interface going, Android answers
      * the host false again, and getSystemVpnProtection and getState (the last state published, once the
-     * tunnel mutex stays held a second) read « inconnu » and the lockdown read (Android 14). Opens [engine].
+     * tunnel mutex stays held a second) read Â« inconnu Â» and the lockdown read (Android 14). Opens [engine].
      */
     private fun assertReadsDuringTheHeldStop(engine: Gate, shown: String) {
         try {
@@ -5194,7 +5640,7 @@ class AndroidVpnBridgeHostTest {
 
     /**
      * The connection was published CONNECTED with Android's answers, (true, true), then failed and kept its
-     * engine over an unconfirmed stop: nothing published or read since says « VPN permanent inactif ».
+     * engine over an unconfirmed stop: nothing published or read since says Â« VPN permanent inactif Â».
      */
     private fun assertFailedAfterItsConnected(protocol: VpnProtocol, since: Int) {
         val code = "${protocol.wireValue}_stop_timeout"
@@ -5204,7 +5650,7 @@ class AndroidVpnBridgeHostTest {
         assertEquals("the engine an unconfirmed stop kept", protocol, bridgeField("activeProtocol"))
         val delivered = sink.protections.drop(since)
         assertTrue("its CONNECTED was published first: $delivered", delivered.contains("connected:true/true"))
-        assertFalse("« VPN permanent inactif » delivered: $delivered", delivered.any { it.contains(":false/") })
+        assertFalse("Â« VPN permanent inactif Â» delivered: $delivered", delivered.any { it.contains(":false/") })
         assertEquals("error:null/true", delivered.last())
         assertEquals(null to true, publishedFlags())
         assertEquals(null to true, readFlags())
@@ -5215,7 +5661,7 @@ class AndroidVpnBridgeHostTest {
     // outside the tunnel mutex, then publishes it again. It read CONNECTED just as a stop began (the stop's
     // DISCONNECTING publication held on Android's answer, the VPN no longer held established), and its
     // republication marked that VPN established again before being discarded: the stop then timing out,
-    // its ERROR read Android's false for an interface gone, « Protection système inactive » for the
+    // its ERROR read Android's false for an interface gone, Â« Protection systÃ¨me inactive Â» for the
     // permanent VPN with lockdown. Only the tunnel's own CONNECTED marks its VPN established.
     @Test fun aRefusedNotificationPermissionReadAsAStopBeginsNeverMarksItsVpnEstablishedAgain() {
         connectWireGuardAsThePermanentVpn(34)
@@ -5246,11 +5692,11 @@ class AndroidVpnBridgeHostTest {
         assertEquals(null to true, readFlags())
         assertEquals(null to true, getStateFlags())
         val delivered = sink.protections.drop(since)
-        assertFalse("« VPN permanent inactif » delivered: $delivered", delivered.any { it.contains(":false/") })
+        assertFalse("Â« VPN permanent inactif Â» delivered: $delivered", delivered.any { it.contains(":false/") })
     }
 
     // Seventh review, the exception of Android 8 and 9 (userStopEndsSystemRestore): its boundary, its
-    // restriction to the ERROR and the rule « while the restore runs » were pinned by no behaviour. Android
+    // restriction to the ERROR and the rule Â« while the restore runs Â» were pinned by no behaviour. Android
     // 10 is the first version where the app stops a host: the ERROR that kept its host, that host gone, is
     // stopped in the app there as on Android 11 and 14.
     @Test fun aUserStopOfTheErrorThatKeptItsHostOnceThatHostIsGoneEndsItInTheAppOnAndroid10() =
@@ -5327,7 +5773,7 @@ class AndroidVpnBridgeHostTest {
     // pinned by the wiring test alone. Between the two the tunnel mutex is free: an operation already queued behind
     // that stop takes it first (a key request here; Flutter's getState, which waits for it up to a second, or a
     // session renewal would too), and what is read meanwhile depends on that end alone. Read while that operation
-    // holds the mutex, the recovery's end still waiting: « inconnu » and the lockdown read (Android 14), the
+    // holds the mutex, the recovery's end still waiting: Â« inconnu Â» and the lockdown read (Android 14), the
     // settings (Android 11), never Android's false for the permanent VPN with lockdown.
     @Test fun aReadWhileAQueuedOperationHoldsTheTunnelBetweenARecoverysUnconfirmedStopAndItsEndOnAndroid14() =
         readBetweenARecoverysUnconfirmedStopAndItsEnd(sdk = 34, expected = null to true)
@@ -5367,13 +5813,13 @@ class AndroidVpnBridgeHostTest {
         assertEquals("error/openvpn/openvpn_stop_timeout", published())
         assertEquals(expected, publishedFlags())
         val delivered = sink.protections.drop(since)
-        assertFalse("« VPN permanent inactif » delivered: $delivered", delivered.any { it.contains(":false/") })
+        assertFalse("Â« VPN permanent inactif Â» delivered: $delivered", delivered.any { it.contains(":false/") })
     }
 
     // Same review, constat B: a read (getSystemVpnProtection: Flutter's on a return to the foreground, or before a
     // user stop) found the VPN established, then asked Android. A stop that began meanwhile, its interface gone by
-    // the time Android answered, left that read Android's false with the VPN read as established: « Protection
-    // système inactive » for the permanent VPN with lockdown, which Flutter applies over the stop's own states.
+    // the time Android answered, left that read Android's false with the VPN read as established: Â« Protection
+    // systÃ¨me inactive Â» for the permanent VPN with lockdown, which Flutter applies over the stop's own states.
     // Android's false now counts only if the same tunnel's VPN was established before Android was asked and still
     // is once it answered: the read held on Android's answer across a whole stop (WireGuard and OpenVPN, confirmed
     // or not, Android 14; OpenVPN on Android 11) answers what the settings tell, as a fresh read does.
@@ -5427,12 +5873,12 @@ class AndroidVpnBridgeHostTest {
         assertEquals("a fresh read", expected, readFlags())
         assertEquals(expected, publishedFlags())
         val delivered = sink.protections.drop(since)
-        assertFalse("« VPN permanent inactif » delivered: $delivered", delivered.any { it.contains(":false/") })
+        assertFalse("Â« VPN permanent inactif Â» delivered: $delivered", delivered.any { it.contains(":false/") })
     }
 
     // Same review: a read held on Android's answer while nothing ends the VPN (a republication of the connected
     // state and a getState meanwhile) still reads Android's own answers, (false, false) without a permanent VPN on
-    // Android 14, never « inconnu », from which Flutter would send the stop of that tunnel to the settings.
+    // Android 14, never Â« inconnu Â», from which Flutter would send the stop of that tunnel to the settings.
     @Test fun aReadHeldOnAndroidsAnswerWithoutAStopStillReadsAndroidsAnswersOnAndroid14() {
         deviceWithoutAPermanentVpn()
         connectOpenVpn()
@@ -5454,7 +5900,7 @@ class AndroidVpnBridgeHostTest {
         assertEquals(false to false, readFlags())
     }
 
-    // Same review, constat C: « Annuler » during an OpenVPN recovery that holds no copy of its interface (its duplicate
+    // Same review, constat C: Â« Annuler Â» during an OpenVPN recovery that holds no copy of its interface (its duplicate
     // failed at establish(), EMFILE for instance). Core stopped, no VPN stays established: Android answers the host
     // false knowing nothing, for the permanent VPN as for any other. Native code decided that stop (Flutter sends it
     // there since the sixth review) on that false, and stopped in the app FuzeVPN's permanent VPN and its host, no
@@ -5522,7 +5968,7 @@ class AndroidVpnBridgeHostTest {
 
     // Same review: what the settings tell now decides, before the answer Android gave while the VPN was established.
     // FuzeVPN chosen in Android's settings as the permanent VPN during the recovery (Android starts it on the running
-    // host, refused while a tunnel is active): with lockdown on Android 14, without on Android 11, « Annuler » opens
+    // host, refused while a tunnel is active): with lockdown on Android 14, without on Android 11, Â« Annuler Â» opens
     // the settings, where the answer of the CONNECTED (no permanent VPN then) would have stopped it in the app.
     @Test fun annulerOfAnOpenVpnRecoveryWithoutItsInterfaceOnceTheLockdownIsSetOpensTheSettingsOnAndroid14() {
         connectOpenVpnOnAndroid(34, answered = false to false) { alwaysOnVpnApp = null; alwaysOnVpnLockdown = "0" }
@@ -5541,7 +5987,7 @@ class AndroidVpnBridgeHostTest {
     }
 
     // Same review: below Android 10 nothing changes. Android's answer is never read there and the app stops no host:
-    // « Annuler » of that recovery opens Android's VPN settings, as for every tunnel of this app (Android 9).
+    // Â« Annuler Â» of that recovery opens Android's VPN settings, as for every tunnel of this app (Android 9).
     @Test fun onAndroid9AnnulerOfAnOpenVpnRecoveryWithoutItsInterfaceOpensTheSettings() {
         connectOpenVpnOnAndroid(28, answered = null to null) { alwaysOnVpnApp = null; alwaysOnVpnLockdown = "0" }
         openVpnRecoveryWithoutItsInterface(expected = null to null)
@@ -5551,7 +5997,7 @@ class AndroidVpnBridgeHostTest {
     // Same review: only a recovery's stop reads the permanent VPN the app knows. The cancellation of a connection
     // Android has not established yet (an explicit OpenVPN connection held before Core's CONNECTED, no permanent VPN,
     // Android 14: Android never answered for an established VPN of this app) still follows Android's answer for the
-    // host, off: « Annuler » stops it in the app, never in Android's VPN settings.
+    // host, off: Â« Annuler Â» stops it in the app, never in Android's VPN settings.
     @Test fun annulerOfAnOpenVpnHandshakeWithoutAPermanentVpnStillStopsInTheAppOnAndroid14() {
         signIn()
         deviceWithoutAPermanentVpn()
@@ -5579,7 +6025,7 @@ class AndroidVpnBridgeHostTest {
     // Same review: the bridge's sample of the permanent VPN (every two seconds while connected) counts only an answer
     // given for the established VPN (Android 12+ reads it for that stop without lockdown). Held on Android's answer
     // while an OpenVPN recovery without a copy of its interface begins (FuzeVPN the permanent VPN without lockdown,
-    // Android 14), it keeps the answer of the CONNECTED: « Annuler » still opens Android's VPN settings, never stops
+    // Android 14), it keeps the answer of the CONNECTED: Â« Annuler Â» still opens Android's VPN settings, never stops
     // that permanent VPN in the app on the false Android gave once the interface was gone.
     @Test fun aPermanentVpnSampleStraddlingARecoveryWithoutItsInterfaceKeepsAndroidsLastAnswerOnAndroid14() {
         connectOpenVpnOnAndroid(34, answered = true to false) { alwaysOnVpnApp = null; alwaysOnVpnLockdown = "0" }
@@ -5597,10 +6043,10 @@ class AndroidVpnBridgeHostTest {
     // Third review of the seventh (28/11): an OpenVPN recovery without a copy of its interface (its duplicate failed at
     // establish(), EMFILE for instance) stops Core, which holds the only descriptor and closes it during that stop: the
     // interface goes, and Android answers its host false. The end of that VPN was marked only once that stop had
-    // returned: the reads made meanwhile took Android's false for the permanent VPN with lockdown (« Protection système
-    // inactive »), and « Annuler » stopped FuzeVPN's permanent VPN and its host in the app, no settings opened. It is
-    // marked before that stop now: read while the stop is held, « inconnu » and the lockdown read (Android 14), the
-    // settings (Android 11), and « Annuler » opens Android's VPN settings, the recovery going on with its host.
+    // returned: the reads made meanwhile took Android's false for the permanent VPN with lockdown (Â« Protection systÃ¨me
+    // inactive Â»), and Â« Annuler Â» stopped FuzeVPN's permanent VPN and its host in the app, no settings opened. It is
+    // marked before that stop now: read while the stop is held, Â« inconnu Â» and the lockdown read (Android 14), the
+    // settings (Android 11), and Â« Annuler Â» opens Android's VPN settings, the recovery going on with its host.
     @Test fun readsAndAnnulerWhileARecoveryStopsCoreWithoutACopyOfItsInterfaceNeverTakeAndroidsFalseOnAndroid14() =
         readsAndAnnulerWhileARecoveryStopsCoreWithoutACopy(sdk = 34, expected = null to true) {
             alwaysOnVpnApp = null; alwaysOnVpnLockdown = "1"
@@ -5628,7 +6074,7 @@ class AndroidVpnBridgeHostTest {
             assertEquals("getSystemVpnProtection during that stop", expected, readFlags())
             assertEquals("getState during that stop", expected, getStateFlags())
             val stop = call("disconnectByUser")
-            eventually("« Annuler » during that stop opens Android's VPN settings") {
+            eventually("Â« Annuler Â» during that stop opens Android's VPN settings") {
                 context.startedActivities.any { it.action == "android.settings.VPN_SETTINGS" }
             }
             stop
@@ -5646,7 +6092,7 @@ class AndroidVpnBridgeHostTest {
         assertEquals("only the recovery stopped the engine", 1, HarnessControl.openVpnStops)
         assertEquals(expected, readFlags())
         val delivered = sink.protections.drop(since)
-        assertFalse("« VPN permanent inactif » delivered: $delivered", delivered.any { it.contains(":false/") })
+        assertFalse("Â« VPN permanent inactif Â» delivered: $delivered", delivered.any { it.contains(":false/") })
         SharedVpnHost.flags = true to true // Core establishes a new TUN just before its CONNECTED
         com.fuzevpn.android.openvpn.OpenVpnController.network = true
         eventually("the recovery reconnected", seconds = 15) { published() == OPENVPN_CONNECTED }
@@ -5658,7 +6104,7 @@ class AndroidVpnBridgeHostTest {
     // and Android answers its host false. The restart threw without reading the copy again, and the VPN stayed
     // established up to the recovery's end, which waits for the tunnel mutex: an operation already queued behind the
     // restart (a key request here; Flutter's getState or a session renewal would too) takes it first. The reads say
-    // Android's answers while the restart keeps the copy, then, while that operation holds the mutex, « inconnu » and
+    // Android's answers while the restart keeps the copy, then, while that operation holds the mutex, Â« inconnu Â» and
     // the lockdown read (Android 14) or the settings (Android 11), never Android's false for the permanent VPN.
     @Test fun aReadWhileAQueuedOperationHoldsTheTunnelAfterARecoverysFailedRestartReleasedItsCopyOnAndroid14() =
         readAfterARecoverysFailedRestartReleasedItsCopy(sdk = 34, expected = null to true)
@@ -5703,13 +6149,13 @@ class AndroidVpnBridgeHostTest {
         assertEquals("error/openvpn/openvpn_stop_timeout", published())
         assertEquals(expected, publishedFlags())
         val delivered = sink.protections.drop(since)
-        assertFalse("« VPN permanent inactif » delivered: $delivered", delivered.any { it.contains(":false/") })
+        assertFalse("Â« VPN permanent inactif Â» delivered: $delivered", delivered.any { it.contains(":false/") })
     }
 
     // Same review, the transient variant: Core's own CONNECTION_TIMEOUT first (openvpn_connection_timeout, the session
     // failure the bridge throws), then the unconfirmed stop of that failed start releasing the copy. The recovery pauses
-    // before trying again, with no interface: its reads said Android's false, and « Annuler » stopped FuzeVPN's
-    // permanent VPN and its host in the app. Now they say « inconnu » and the lockdown read, « Annuler » opens Android's
+    // before trying again, with no interface: its reads said Android's false, and Â« Annuler Â» stopped FuzeVPN's
+    // permanent VPN and its host in the app. Now they say Â« inconnu Â» and the lockdown read, Â« Annuler Â» opens Android's
     // VPN settings, the recovery goes on with its host and reconnects (Android 14).
     @Test fun annulerDuringThePauseOfARecoveryWhoseRestartReleasedItsCopyOpensTheSettingsOnAndroid14() {
         connectOpenVpnAsThePermanentVpn(34)
@@ -5744,13 +6190,13 @@ class AndroidVpnBridgeHostTest {
         eventually("the recovery reconnected", seconds = 15) { published() == OPENVPN_CONNECTED }
         assertEquals(true to true, readFlags())
         val delivered = sink.protections.drop(since)
-        assertFalse("« VPN permanent inactif » delivered: $delivered", delivered.any { it.contains(":false/") })
+        assertFalse("Â« VPN permanent inactif Â» delivered: $delivered", delivered.any { it.contains(":false/") })
     }
 
     // Same review: only a failed restart that left no copy ends the VPN. One that keeps its copy (Core's confirmed stop
     // of a start that found no answer, the common case) keeps the VPN established on it during the pause: without a
-    // permanent VPN, the reads still say Android's answers, (false, false), never « inconnu » (« Protection système à
-    // vérifier » instead of « inactive »), and « Annuler » stops that recovery in the app, no settings opened, nothing
+    // permanent VPN, the reads still say Android's answers, (false, false), never Â« inconnu Â» (Â« Protection systÃ¨me Ã 
+    // vÃ©rifier Â» instead of Â« inactive Â»), and Â« Annuler Â» stops that recovery in the app, no settings opened, nothing
     // reconnected afterwards (Android 14).
     @Test fun aRecoverysFailedRestartThatKeepsItsCopyStillReadsAndroidsAnswersDuringItsPauseOnAndroid14() {
         deviceWithoutAPermanentVpn()
@@ -5780,12 +6226,12 @@ class AndroidVpnBridgeHostTest {
         assertEquals("nothing reconnected afterwards", 1, HarnessControl.openVpnReconnects)
     }
 
-    // Same review: hostAnswers reads « established » before asking Android, a half no behaviour pinned (a mutant that
+    // Same review: hostAnswers reads Â« established Â» before asking Android, a half no behaviour pinned (a mutant that
     // keeps only the read after the answer passed the whole suite). A read (getSystemVpnProtection: Flutter's on a
     // return to the foreground) asked during an OpenVPN connection's handshake (FuzeVPN the permanent VPN with
     // lockdown, Android 14) gets the answer Android gave before the VPN was established, false, returned once the
-    // tunnel's CONNECTED has marked that VPN established: it reads what the settings tell, « inconnu » and the
-    // lockdown, never « Protection système inactive ».
+    // tunnel's CONNECTED has marked that VPN established: it reads what the settings tell, Â« inconnu Â» and the
+    // lockdown, never Â« Protection systÃ¨me inactive Â».
     @Test fun aReadAskedDuringAnOpenVpnHandshakeAndAnsweredOnceConnectedNeverReadsThePermanentVpnOffOnAndroid14() {
         signIn()
         deviceLikeLockdown(34)
@@ -5820,7 +6266,7 @@ class AndroidVpnBridgeHostTest {
     // Same review: Android 10 and 11 take an unreadable permanent VPN app for this one's (recoveryPermanentVpn:
     // alwaysOnSetting() != false), a branch only the wiring test pinned. FuzeVPN the permanent VPN on Android 11, the
     // settings unreadable once connected (no AOSP release refuses that read to an ordinary app; a manufacturer's build
-    // might): the reads of a recovery without its interface say « inconnu », and « Annuler » opens Android's VPN
+    // might): the reads of a recovery without its interface say Â« inconnu Â», and Â« Annuler Â» opens Android's VPN
     // settings, never stops that permanent VPN and its host in the app.
     @Test fun annulerOfAnOpenVpnRecoveryWithoutItsInterfaceWithUnreadableSettingsOpensTheSettingsOnAndroid11() {
         connectOpenVpnOnAndroid(30, answered = true to true) { alwaysOnVpnApp = context.packageName; alwaysOnVpnLockdown = "1" }
@@ -5855,7 +6301,7 @@ class AndroidVpnBridgeHostTest {
 
     /**
      * The connected OpenVPN tunnel's recovery holds no copy of its interface: Core stopped, no VPN established,
-     * Android answers its host false. Its reads tell [expected], what the settings tell (« inconnu » on Android
+     * Android answers its host false. Its reads tell [expected], what the settings tell (Â« inconnu Â» on Android
      * 12+), never Android's false for the permanent VPN.
      */
     private fun openVpnRecoveryWithoutItsInterface(expected: Pair<Any?, Any?>) {
@@ -5867,7 +6313,7 @@ class AndroidVpnBridgeHostTest {
     }
 
     /**
-     * « Annuler » of that recovery, or a click on the tile ([tile]): sent to Android's VPN settings, nothing
+     * Â« Annuler Â» of that recovery, or a click on the tile ([tile]): sent to Android's VPN settings, nothing
      * stopped, the recovery going on with its host; the network back, it reconnects, Android answering [answered].
      */
     private fun assertRecoveryStopSentToTheSettings(tile: Boolean, answered: Pair<Boolean?, Boolean?>) {
@@ -5892,7 +6338,7 @@ class AndroidVpnBridgeHostTest {
     }
 
     /**
-     * A click on the tile during that recovery, without a permanent VPN: stopped in the app as « Annuler » stops it,
+     * A click on the tile during that recovery, without a permanent VPN: stopped in the app as Â« Annuler Â» stops it,
      * the TUN released and the host of a VPN that is not the permanent one stopped, no settings opened.
      */
     private fun assertTileClickStopsTheRecoveryInTheApp() {
@@ -5990,7 +6436,7 @@ class AndroidVpnBridgeHostTest {
             (call("getState").await().value as Map<*, *>)["openvpn_interface_held"])
     }
 
-    /** « Annuler » of that recovery, as Flutter sends it: stopped in the app, the TUN released, no settings. */
+    /** Â« Annuler Â» of that recovery, as Flutter sends it: stopped in the app, the TUN released, no settings. */
     private fun assertRecoveryStoppedInTheApp() {
         assertNull(call("disconnectByUser").await().error)
         HarnessMain.drain()
@@ -6083,7 +6529,7 @@ class AndroidVpnBridgeHostTest {
         assertEquals(error, published())
         assertTrue("its host kept for Android's permanent VPN", HarnessControl.hostRunning)
         val delivered = sink.protections.drop(since)
-        assertFalse("« VPN permanent inactif » delivered: $delivered", delivered.any { it.contains(":false/") })
+        assertFalse("Â« VPN permanent inactif Â» delivered: $delivered", delivered.any { it.contains(":false/") })
         assertEquals(permanent, publishedFlags())
         assertEquals(permanent, readFlags())
         assertEquals(permanent, (call("getState").await().value as Map<*, *>)["system_protection"].let {
@@ -6125,7 +6571,7 @@ class AndroidVpnBridgeHostTest {
         assertKeptHostErrorReadsTheSettingsUntilStopped(sdk, permanent, shown, since)
     }
 
-    /** The command of a failed explicit connection (« Se connecter »), its engine refusing the identity. */
+    /** The command of a failed explicit connection (Â« Se connecter Â»), its engine refusing the identity. */
     private fun explicitConnectionRefused(): String {
         HarnessControl.wireGuardConnect = { throw VpnNativeException("wireguard_identity_invalid") }
         assertEquals("wireguard_identity_invalid", call("connectWireGuard", wireGuardArguments()).await().error)
@@ -7574,11 +8020,11 @@ class AndroidVpnBridgeHostTest {
     }
 
     // VM campaign of 28/11 (D1 and D2 fixes), E1: while the restart after a death waited for a network (N4, Android
-    // 14, 11 and 17, with and without lockdown), its notification said « Connexion OpenVPN en cours » (lockdown) or
-    // « OpenVPN non connecté · trafic non protégé », never « En attente de réseau · OpenVPN », and the tile
-    // « Reconnexion… · OpenVPN », greyed. Both now say the wait: with lockdown, the notification's text, never
-    // « non protégé »; without, the wait as its title and « trafic non protégé » still as its text. The network
-    // back, the notification says the restore, then « connecté ». Renders: string ids of fakes/BuildConfig.kt.
+    // 14, 11 and 17, with and without lockdown), its notification said Â« Connexion OpenVPN en cours Â» (lockdown) or
+    // Â« OpenVPN non connectÃ© Â· trafic non protÃ©gÃ© Â», never Â« En attente de rÃ©seau Â· OpenVPN Â», and the tile
+    // Â« Reconnexionâ€¦ Â· OpenVPN Â», greyed. Both now say the wait: with lockdown, the notification's text, never
+    // Â« non protÃ©gÃ© Â»; without, the wait as its title and Â« trafic non protÃ©gÃ© Â» still as its text. The network
+    // back, the notification says the restore, then Â« connectÃ© Â». Renders: string ids of fakes/BuildConfig.kt.
     @Test fun aProcessRestartWaitingForANetworkSaysSoUnderLockdownOnAndroid14() =
         processRestartWaitShown(sdk = 34, lockdown = true)
 
@@ -7623,13 +8069,13 @@ class AndroidVpnBridgeHostTest {
         com.fuzevpn.android.openvpn.OpenVpnController.network = true
         eventually("restored once the network is back", seconds = 10) { sink.events.contains(OPENVPN_CONNECTED) }
         settleSystemJob()
-        eventually("« connecté » shown") { HarnessControl.shownNotifications.lastOrNull() == NOTIFICATION_CONNECTED_OPENVPN }
+        eventually("Â« connectÃ© Â» shown") { HarnessControl.shownNotifications.lastOrNull() == NOTIFICATION_CONNECTED_OPENVPN }
         val after = HarnessControl.shownNotifications.drop(since)
         val restore = if (lockdown) NOTIFICATION_CONNECTING_OPENVPN else NOTIFICATION_UNPROTECTED_OPENVPN
         assertTrue("the restore said: $after", after.indexOf(restore) in 0 until after.lastIndexOf(NOTIFICATION_CONNECTED_OPENVPN))
         assertFalse("the wait said after its end: $after", after.any { it.contains("string#19") })
         if (lockdown) {
-            assertFalse("« non protégé » under a lockdown: ${HarnessControl.shownNotifications}",
+            assertFalse("Â« non protÃ©gÃ© Â» under a lockdown: ${HarnessControl.shownNotifications}",
                 HarnessControl.shownNotifications.any { it.contains("string#18") })
         }
         eventually("the tile connected") { TileService.updates.lastOrNull() == "2:string#4[OpenVPN, Paris]" }
@@ -7638,7 +8084,7 @@ class AndroidVpnBridgeHostTest {
 
     // Same finding, the same defect in Android's own start of the permanent VPN without a network (a boot without
     // one; on Android 8 and 9, where no restart after a death is armed, the wait of case 6 b): its restore said
-    // « Connexion WireGuard en cours » or « non protégé » while it waited. It now says the wait while there is no
+    // Â« Connexion WireGuard en cours Â» or Â« non protÃ©gÃ© Â» while it waited. It now says the wait while there is no
     // network (resume_state waiting_network), and its restore once the network is back, before its attempt.
     @Test fun androidsStartWaitingForANetworkSaysSoAndThatTheTrafficIsUnprotectedOnAndroid14() =
         androidsStartWaitShown(sdk = 34, lockdown = false)
@@ -7683,7 +8129,7 @@ class AndroidVpnBridgeHostTest {
     }
 
     // Same finding: a pause between two attempts, with a network (the server silent), is no wait for a network: the
-    // restore says its restore there (resume_state restoring, « Reconnexion… »), never « En attente de réseau ». A
+    // restore says its restore there (resume_state restoring, Â« Reconnexionâ€¦ Â»), never Â« En attente de rÃ©seau Â». A
     // network gone during that pause is a wait again, said as it begins; back, the restore says so and connects.
     @Test fun aRestorePausingWithANetworkSaysItsRestoreThenItsWaitOnceTheNetworkIsGone() {
         signIn()
@@ -7770,7 +8216,7 @@ class AndroidVpnBridgeHostTest {
         val start = androidsStartWaitingBeforeItsReservation()
         assertEquals("waiting_network", shownResume().first)
         assertEquals("startProtocol(WIREGUARD,CONNECTING,reconnecting=false,action=true)", HarnessControl.notifications.last())
-        assertEquals("« En attente de réseau », the traffic not protected",
+        assertEquals("Â« En attente de rÃ©seau Â», the traffic not protected",
             "string#19[WireGuard] / string#18[WireGuard]", HarnessControl.shownNotifications.last())
         eventually("armed for a death while it waits") { HarnessControl.sentinel.lastOrNull() == true }
         Thread.sleep(500)
@@ -8228,8 +8674,8 @@ class AndroidVpnBridgeHostTest {
 
     // VM campaign of 28/11, E2 (Android 14, 17, 11, 9 and 8): Android's start of the permanent VPN without a READY
     // record (a connection, an explicit stop, the permanent VPN with lockdown, a reboot) fails at once and keeps
-    // Android's host for its permanent VPN, without a tunnel (« Connexion VPN interrompue »). The app showed
-    // « Connexion indisponible » with « Se connecter » alone: nothing it read said a host was kept. That ERROR now
+    // Android's host for its permanent VPN, without a tunnel (Â« Connexion VPN interrompue Â»). The app showed
+    // Â« Connexion indisponible Â» with Â« Se connecter Â» alone: nothing it read said a host was kept. That ERROR now
     // says so (host_without_tunnel), in its event and in getState, and the stop Flutter then offers
     // (disconnectByUser) ends it in the app on Android 10+, in Android's VPN settings on Android 8 and 9.
     @Test fun androidsStartWithoutAReadyRecordSaysItKeepsItsHostOnAndroid14() = keptHostSaid(sdk = 34)
@@ -8273,7 +8719,7 @@ class AndroidVpnBridgeHostTest {
     }
 
     // Same finding, its control: an error that keeps no host of this app (an explicit connection refused before its
-    // engine started one) says nothing of a host, and Flutter keeps « Se connecter » alone.
+    // engine started one) says nothing of a host, and Flutter keeps Â« Se connecter Â» alone.
     @Test fun anErrorWithoutAHostOfThisAppSaysNoKeptHost() {
         signIn()
         deviceLikeLockdown(34)
@@ -8356,9 +8802,9 @@ class AndroidVpnBridgeHostTest {
         assertEquals(true, stateRead()["host_without_tunnel"])
     }
 
-    // VM campaign of 28/11, E3 (Android 14): during « Reconnexion… » of OpenVPN the tile was STATE_UNAVAILABLE,
+    // VM campaign of 28/11, E3 (Android 14): during Â« Reconnexionâ€¦ Â» of OpenVPN the tile was STATE_UNAVAILABLE,
     // greyed: SystemUI sent no click, so with FuzeVPN the permanent VPN it could not open Android's VPN settings. It
-    // is active now, as during a WireGuard recovery, and its click decides as « Annuler » does in the app: the
+    // is active now, as during a WireGuard recovery, and its click decides as Â« Annuler Â» does in the app: the
     // permanent VPN on (or unknown), Android's VPN settings, the recovery going on; off, the recovery stopped in the
     // app (the tile used to leave it alone: an active tile that does nothing would mislead).
     @Test fun theTileOfAnOpenVpnRecoveryOfThePermanentVpnOpensTheSettingsOnAndroid14() =
@@ -8412,7 +8858,7 @@ class AndroidVpnBridgeHostTest {
     }
 
     // Same finding: what a system start shows without a tunnel (here a restart's wait for a network) was greyed too,
-    // and its click, which ends that start in the app as « Annuler » does (userStopEndsSystemRestore), never came.
+    // and its click, which ends that start in the app as Â« Annuler Â» does (userStopEndsSystemRestore), never came.
     @Test fun theTileOfASystemStartsWaitIsClickableAndEndsItInTheApp() {
         skippedWaitAtTheNetworksReturn()
         val service = listeningTile("2:string#5[WireGuard]")
@@ -8443,10 +8889,10 @@ class AndroidVpnBridgeHostTest {
     }
 
     // Review of E1-E3 (28/11), the tile below Android 10: a tile has no subtitle there, and the tile of what a system
-    // start shows without a tunnel (its wait, its pause), active since E3, rendered « FuzeVPN » alone, exactly as a
+    // start shows without a tunnel (its wait, its pause), active since E3, rendered Â« FuzeVPN Â» alone, exactly as a
     // connected tunnel's, while no tunnel held the traffic (Android 9, the permanent VPN without lockdown). Its label
-    // now says what it does, the connected tunnel's staying « FuzeVPN ». From Android 10 on, its subtitle says it and
-    // its label does not change. Renders: « state:subtitle label » (string ids of fakes/BuildConfig.kt).
+    // now says what it does, the connected tunnel's staying Â« FuzeVPN Â». From Android 10 on, its subtitle says it and
+    // its label does not change. Renders: Â« state:subtitle label Â» (string ids of fakes/BuildConfig.kt).
     @Test fun onAndroid9TheTileOfASystemStartsWaitSaysItInItsLabelUnlikeAConnectedTunnels() = systemWaitTileLabel(sdk = 28)
 
     @Test fun onAndroid14TheTileOfASystemStartsWaitSaysItInItsSubtitleItsLabelUnchanged() = systemWaitTileLabel(sdk = 34)
@@ -8480,7 +8926,7 @@ class AndroidVpnBridgeHostTest {
     }
 
     // Same review: the pause of a restore between two attempts, with a network (the server silent), lets the traffic
-    // out without lockdown: on Android 9 its tile says « Reconnexion… » in its label, never « FuzeVPN » alone.
+    // out without lockdown: on Android 9 its tile says Â« Reconnexionâ€¦ Â» in its label, never Â« FuzeVPN Â» alone.
     @Test fun onAndroid9TheTileOfARestoresPauseSaysItInItsLabel() {
         android.os.Build.VERSION.SDK_INT = 28
         SharedVpnHost.flags = null to null
@@ -8502,8 +8948,8 @@ class AndroidVpnBridgeHostTest {
         assertEquals("2:null string#6[WireGuard]", renderedTile())
     }
 
-    // Same review: an OpenVPN recovery's tile on Android 9, active since E3, says « Reconnexion… · OpenVPN » in its
-    // label; the connected tunnel's says « FuzeVPN ».
+    // Same review: an OpenVPN recovery's tile on Android 9, active since E3, says Â« Reconnexionâ€¦ Â· OpenVPN Â» in its
+    // label; the connected tunnel's says Â« FuzeVPN Â».
     @Test fun onAndroid9TheTileOfAnOpenVpnRecoverySaysItInItsLabel() {
         connectOpenVpnOnAndroid(28, answered = null to null) { alwaysOnVpnApp = null; alwaysOnVpnLockdown = "0" }
         listeningTile("2:null")
@@ -8515,7 +8961,7 @@ class AndroidVpnBridgeHostTest {
     // Review of E1-E3 (28/11): the tile of an OpenVPN recovery, active since E3, is clicked to stop it (no permanent
     // VPN, Android 14), and the recovery ends for good while that click reads the permanent VPN on the main thread
     // (held on that read here). The bridge decided its action again from the tunnel left, none, and connected from
-    // the tile's profile: a stop click ended « Connecté ». A stop stays a stop: nothing connects, the error stays.
+    // the tile's profile: a stop click ended Â« ConnectÃ© Â». A stop stays a stop: nothing connects, the error stays.
     @Test fun aStopClickOnAnOpenVpnRecoveryThatEndsForGoodMeanwhileConnectsNothing() {
         connectOpenVpnOnAndroid(34, answered = false to false) { alwaysOnVpnApp = null; alwaysOnVpnLockdown = "0" }
         val service = listeningTile("2:string#4[OpenVPN, Paris]")
@@ -8567,7 +9013,7 @@ class AndroidVpnBridgeHostTest {
 
     // Review of E1-E3 (28/11), E2 below Android 10: the app stops no host there and a user stop opens Android's VPN
     // settings, which end an established VPN only. The ERROR of an explicit connection whose engine started the common
-    // host (no handshake) said that host, and « Se déconnecter » opened settings that could stop nothing, for that
+    // host (no handshake) said that host, and Â« Se dÃ©connecter Â» opened settings that could stop nothing, for that
     // error and, the host staying up to the process's end there, for every later one, also a refusal before any
     // engine. Below Android 10 only the ERROR of a system start's own restore says its host (keptHostSaid).
     @Test fun onAndroid9AnExplicitConnectionsErrorSaysNoHostItsSettingsCouldNotStop() = explicitErrorBelowQ(sdk = 28)
@@ -8595,7 +9041,7 @@ class AndroidVpnBridgeHostTest {
     }
 
     // Review of E1-E3 (28/11): signed out, then a reboot, Android's start of the permanent VPN keeps its host with
-    // the same ERROR (the app shows its welcome page, which now offers « Se déconnecter » too). Native code ends it
+    // the same ERROR (the app shows its welcome page, which now offers Â« Se dÃ©connecter Â» too). Native code ends it
     // in the app without an account session: the host stopped, IDLE, no settings (Android 14).
     @Test fun aSignedOutDevicesKeptHostIsStoppedInTheAppAfterAReboot() {
         signIn()
@@ -8802,7 +9248,7 @@ class AndroidVpnBridgeHostTest {
         return service
     }
 
-    /** The tile's latest render: « state:subtitle label ». */
+    /** The tile's latest render: Â« state:subtitle label Â». */
     private fun renderedTile(): String = "${TileService.updates.lastOrNull()} ${TileService.labels.lastOrNull()}"
 
     /** Waits until no render and no listening request happened for 200 ms. */
@@ -8847,7 +9293,7 @@ class AndroidVpnBridgeHostTest {
         HarnessMain.drain()
     }
 
-    // ----- Stealth mode (furtif contract §2.1 to §2.3) -----
+    // ----- Stealth mode (furtif contract Â§2.1 to Â§2.3) -----
 
     // The engine is a build constant: the answer loads nothing, and without the patched AAR it offers none.
     @Test fun stealthEngineAnswersTheEngineOfTheBuild() {
@@ -9001,7 +9447,7 @@ class AndroidVpnBridgeHostTest {
         assertEquals("unknown", call("networkReachability").await().value)
     }
 
-    // ----- Stealth tunnel (furtif contract §2.3 to §2.5) -----
+    // ----- Stealth tunnel (furtif contract Â§2.3 to Â§2.5) -----
 
     // A stealth connection goes through the cached entries; the tile and the resume record keep the
     // transport asked for, the entries keep nothing of the candidate that won, and the state says the
@@ -9031,8 +9477,8 @@ class AndroidVpnBridgeHostTest {
         assertNull((call("getState").await().value as Map<*, *>)["transport"])
     }
 
-    // The notification and the tile name the tunnel's transport as the application does: « Stealth »
-    // through the engine, « WireGuard » again for the next direct tunnel.
+    // The notification and the tile name the tunnel's transport as the application does: Â« Stealth Â»
+    // through the engine, Â« WireGuard Â» again for the next direct tunnel.
     @Test fun aStealthTunnelIsNamedStealthByTheNotificationAndTheTile() {
         signIn()
         assertNull(stealthImport().await().error)
@@ -9061,7 +9507,7 @@ class AndroidVpnBridgeHostTest {
         assertNull(call("disconnect").await().error)
     }
 
-    // stealth-api.md, « Ordre d'essai »: the node's entry, then the relay's; in each, raw then XHTTP;
+    // stealth-api.md, Â« Ordre d'essai Â»: the node's entry, then the relay's; in each, raw then XHTTP;
     // for each transport, IPv4 then IPv6. The same at the next connection after the relay won: it is
     // the last resort, never the first try.
     @Test fun theConnectionAfterARelayWinStartsWithTheNodeAgain() {
@@ -9158,7 +9604,12 @@ class AndroidVpnBridgeHostTest {
         assertNotNull(HarnessControl.wireGuardStealthPlans.last())
         assertEquals("error/wireguard/stealth_handshake_timeout", settledEvents().last())
         HarnessControl.wireGuardAutoDirectWins = true
+        // The direct window is skipped on this network until the daily retry.
+        assertEquals("stealth_handshake_timeout", call("connectWireGuard", auto).await().error)
+        assertEquals(WireGuardTransport.STEALTH, HarnessControl.wireGuardRequests.last().transport)
+        android.os.SystemClock.advancedMillis += TimeUnit.DAYS.toMillis(1) + 1
         assertEquals("wireguard_handshake_timeout", call("connectWireGuard", auto).await().error)
+        assertEquals(WireGuardTransport.AUTO, HarnessControl.wireGuardRequests.last().transport)
         HarnessControl.wireGuardAutoDirectWins = false
         ConnectivityManager.capabilities[ConnectivityManager.physical] = NetworkCapabilities.unvalidated
         assertEquals("stealth_handshake_timeout", call("connectWireGuard", auto).await().error)
@@ -9170,8 +9621,8 @@ class AndroidVpnBridgeHostTest {
         // A direct connection keeps its own code, network or not.
         assertEquals("wireguard_handshake_timeout", call("connectWireGuard", wireGuardArguments()).await().error)
         // Every failed start was stopped: nothing of it is left.
-        assertEquals(6, HarnessControl.wireGuardConnects)
-        assertEquals(6, HarnessControl.wireGuardStops)
+        assertEquals(7, HarnessControl.wireGuardConnects)
+        assertEquals(7, HarnessControl.wireGuardStops)
         // A win of the node itself (the engine named no candidate) is direct; a win through the
         // engine is published as such. Neither changes the stored entries.
         val imported = storedStealth()
@@ -9458,7 +9909,7 @@ class AndroidVpnBridgeHostTest {
     // network. Once a whole window passed without proof (the NEXT) and nothing stored is usable, the bridge
     // took the tunnel down itself (stealth_entries_unavailable): without Android's lockdown the traffic then
     // left outside the VPN, and nobody asked for that. The tunnel now stays, with its interface and the
-    // outbound in place, and its recovery says that it is stalled: « Reconnexion… » with « trafic bloqué »,
+    // outbound in place, and its recovery says that it is stalled: Â« Reconnexionâ€¦ Â» with Â« trafic bloquÃ© Â»,
     // a title that sends to the app, an active tile, the resume record still READY. The engine is never
     // called, and nothing is taken down until the user stops it.
     @Test fun aStealthRecoveryWithoutUsableEntriesKeepsItsTunnelAndSaysSo() {
@@ -9497,7 +9948,7 @@ class AndroidVpnBridgeHostTest {
         }
         stillUp()
         assertNotNull("the expired record stays for Flutter to renew", storedStealth())
-        // Never an error, never « non protégé », no stop asked of the notifier.
+        // Never an error, never Â« non protÃ©gÃ© Â», no stop asked of the notifier.
         assertFalse(settledEvents().toString(), settledEvents().any { it.startsWith("error/") })
         assertFalse(HarnessControl.shownNotifications.toString(), HarnessControl.shownNotifications.any { it.contains("string#18") })
         assertFalse(HarnessControl.notifications.toString(), HarnessControl.notifications.any { it == "stop" || it.contains("ERROR") })
@@ -9632,7 +10083,7 @@ class AndroidVpnBridgeHostTest {
 
     // Automatique whose stored entries are no longer usable during a recovery: the same tunnel goes back to
     // its node, as an automatic connection without entries is direct, and the recovery follows it as a direct
-    // tunnel: published again without « Stealth », never stopped, the engine never called again.
+    // tunnel: published again without Â« Stealth Â», never stopped, the engine never called again.
     @Test fun anAutomaticRecoveryWithoutUsableEntriesGoesBackToTheNode() {
         signIn()
         assertNull(stealthImport().await().error)
@@ -9689,7 +10140,7 @@ class AndroidVpnBridgeHostTest {
     }
 
     // Automatique: a return to the node whose call expired for the bridge while the engine worker completed it.
-    // The next refresh sees the tunnel without any stealth candidate: published without « Stealth », the
+    // The next refresh sees the tunnel without any stealth candidate: published without Â« Stealth Â», the
     // outbound recovery stopped, nothing more asked of the engine; the tunnel then recovers as a direct one.
     @Test fun anAutomaticReturnToTheNodeThatExpiredYetCompletedIsPublishedWithoutStealth() {
         signIn()
@@ -9710,7 +10161,7 @@ class AndroidVpnBridgeHostTest {
         Thread.sleep(1_500)
         assertEquals(listOf(node), HarnessControl.stealthReturnsToNode.toList())
         assertTrue(HarnessControl.stealthRestarts.isEmpty())
-        // The direct tunnel proven again: connected, still without « Stealth ».
+        // The direct tunnel proven again: connected, still without Â« Stealth Â».
         val received = java.util.concurrent.atomic.AtomicLong()
         HarnessControl.wireGuardStatistics = { TunnelStatistics(receivedBytes = received.incrementAndGet()) }
         eventually("proven again", seconds = 5) { published() == WIREGUARD_CONNECTED }
@@ -9746,7 +10197,7 @@ class AndroidVpnBridgeHostTest {
         "policy":{"max_parallel_connections":3,"order":"as_listed"},
         "refresh_after":"2099-01-01T00:00:00Z","valid_until":"2099-01-10T00:00:00Z"}"""
 
-    /** The group of contract §« Ordre d'essai »: the node's entry, then the relay's, each with both transports. */
+    /** The group of contract Â§Â« Ordre d'essai Â»: the node's entry, then the relay's, each with both transports. */
     private fun nodeAndRelayPayload(): String {
         fun transports() = """[{"type":"vless-reality-raw","uuid":"$STEALTH_UUID","server_name":"www.exemple-voisin.test",
             "public_key":"$STEALTH_KEY","short_id":"0123456789abcdef","fingerprint":"chrome"},
@@ -9932,7 +10383,7 @@ class AndroidVpnBridgeHostTest {
         const val WIREGUARD_CONNECTED = "connected/wireguard/null"
         const val STEALTH_STALLED = "connecting/wireguard/stealth_recovery_stalled"
         const val RECONNECTING = "connecting/openvpn/openvpn_reconnecting"
-        /** The notification an OpenVPN recovery shows on its retained TUN (« Reconnexion… · trafic bloqué »). */
+        /** The notification an OpenVPN recovery shows on its retained TUN (Â« Reconnexionâ€¦ Â· trafic bloquÃ© Â»). */
         const val DEAD_PROCESS_RECONNECTING = "startProtocol(OPENVPN,CONNECTING,reconnecting=true,action=false)"
         // Tile renders are "state:subtitle" (string ids of fakes/BuildConfig.kt).
         const val TILE_BUSY = "0:string#3"
@@ -9941,10 +10392,10 @@ class AndroidVpnBridgeHostTest {
         const val TILE_SETUP = "1:string#9"
         const val TILE_INTERRUPTED = "1:string#10[WireGuard]"
         const val TILE_READY = "1:string#11[WireGuard, Paris]"
-        /** « En attente de réseau · OpenVPN » and « Reconnexion… · OpenVPN », clickable (campaign 28/11, E1 and E3). */
+        /** Â« En attente de rÃ©seau Â· OpenVPN Â» and Â« Reconnexionâ€¦ Â· OpenVPN Â», clickable (campaign 28/11, E1 and E3). */
         const val TILE_WAITING_OPENVPN = "2:string#5[OpenVPN]"
         const val TILE_RECONNECTING_OPENVPN = "2:string#6[OpenVPN]"
-        // What the notification shows, « title / text » (HarnessControl.shownNotifications).
+        // What the notification shows, Â« title / text Â» (HarnessControl.shownNotifications).
         const val NOTIFICATION_WAITING_OPENVPN = "string#1 / string#19[OpenVPN]"
         const val NOTIFICATION_WAITING_UNPROTECTED_OPENVPN = "string#19[OpenVPN] / string#18[OpenVPN]"
         const val NOTIFICATION_CONNECTING_OPENVPN = "string#1 / string#13[OpenVPN]"

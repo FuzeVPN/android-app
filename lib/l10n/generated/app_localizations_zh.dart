@@ -280,16 +280,20 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      '使用 WireGuard，WireGuard 被封锁时尝试 Stealth。';
+      '按 WireGuard、AmneziaWG、Stealth 的顺序尝试可用的协议。';
 
   @override
-  String get connection_protocolAutomaticDirectHint => '使用 WireGuard。';
+  String get connection_protocolAutomaticDirectHint =>
+      '先尝试 WireGuard，再尝试 AmneziaWG（如果可用）。';
 
   @override
   String get connection_protocolWireGuardHint => '快速安全：日常使用的最佳选择。';
 
   @override
-  String get connection_protocolOpenVpnHint => '久经考验、兼容性广，但比 WireGuard 慢。';
+  String get connection_protocolOpenVpnHint => '只能手动选择。兼容性好，但速度比 WireGuard 慢。';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -791,7 +795,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'location_migration_device_changed': '服务器返回的设备与正在更改的设备不再匹配。请刷新设备后重试。',
       'tunnel_stop_failed': '建立新连接前，必须完全停止之前的隧道。',
       'device_clock_ahead': '此设备的时钟似乎偏快。请开启自动设置日期和时间，以保持登录状态。',
-      'stealth_preference_unavailable': '目前无法使用 Stealth。FuzeVPN 将以“自动”方式连接。',
+      'stealth_preference_unavailable': 'Stealth 目前不可用。请重试或选择其他协议。',
       'stealth_update_required': 'Stealth 需要更新版本的 FuzeVPN。请从 Google Play 更新应用。',
       'other': '无法完成操作。请重试，或将诊断代码发送给支持人员。',
     });
@@ -1163,7 +1167,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'csr_generation_failed': 'Android 密钥库无法创建或签署 OpenVPN P-256 CSR。',
       'openvpn_renewal_rate_limited': '请稍等后重试。',
       'stealth_entries_unavailable':
-          '此设备没有有效的 Stealth 信息。请在可以访问 FuzeVPN 时连接一次，或选择“自动”。',
+          'Stealth 需要已启用的 WireGuard 配置文件。请在能连接到 FuzeVPN 时重试，或选择其他协议。',
       'stealth_engine_unavailable': 'Stealth 无法在此设备上启动。请选择“自动”或 WireGuard。',
       'stealth_handshake_timeout': '隧道通过 Stealth 无响应。请稍后重试或选择其他位置。',
       'cached_profile_unavailable': '无法访问 FuzeVPN，且没有与此位置匹配的已保存连接。请稍后重试。',
@@ -2449,16 +2453,20 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get connection_protocolAutomaticHint =>
-      '使用 WireGuard，WireGuard 被封锁时尝试 Stealth。';
+      '按 WireGuard、AmneziaWG、Stealth 的顺序尝试可用的协议。';
 
   @override
-  String get connection_protocolAutomaticDirectHint => '使用 WireGuard。';
+  String get connection_protocolAutomaticDirectHint =>
+      '先尝试 WireGuard，再尝试 AmneziaWG（如果可用）。';
 
   @override
   String get connection_protocolWireGuardHint => '快速安全：日常使用的最佳选择。';
 
   @override
-  String get connection_protocolOpenVpnHint => '久经考验、兼容性广，但比 WireGuard 慢。';
+  String get connection_protocolOpenVpnHint => '只能手动选择。兼容性好，但速度比 WireGuard 慢。';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -2960,7 +2968,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       'location_migration_device_changed': '服务器返回的设备与正在更改的设备不再匹配。请刷新设备后重试。',
       'tunnel_stop_failed': '建立新连接前，必须完全停止之前的隧道。',
       'device_clock_ahead': '此设备的时钟似乎偏快。请开启自动设置日期和时间，以保持登录状态。',
-      'stealth_preference_unavailable': '目前无法使用 Stealth。FuzeVPN 将以“自动”方式连接。',
+      'stealth_preference_unavailable': 'Stealth 目前不可用。请重试或选择其他协议。',
       'stealth_update_required': 'Stealth 需要更新版本的 FuzeVPN。请从 Google Play 更新应用。',
       'other': '无法完成操作。请重试，或将诊断代码发送给支持人员。',
     });
@@ -3332,7 +3340,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       'csr_generation_failed': 'Android 密钥库无法创建或签署 OpenVPN P-256 CSR。',
       'openvpn_renewal_rate_limited': '请稍等后重试。',
       'stealth_entries_unavailable':
-          '此设备没有有效的 Stealth 信息。请在可以访问 FuzeVPN 时连接一次，或选择“自动”。',
+          'Stealth 需要已启用的 WireGuard 配置文件。请在能连接到 FuzeVPN 时重试，或选择其他协议。',
       'stealth_engine_unavailable': 'Stealth 无法在此设备上启动。请选择“自动”或 WireGuard。',
       'stealth_handshake_timeout': '隧道通过 Stealth 无响应。请稍后重试或选择其他位置。',
       'cached_profile_unavailable': '无法访问 FuzeVPN，且没有与此位置匹配的已保存连接。请稍后重试。',
@@ -4618,16 +4626,20 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get connection_protocolAutomaticHint =>
-      '使用 WireGuard，WireGuard 遭封鎖時嘗試 Stealth。';
+      '依 WireGuard、AmneziaWG、Stealth 的順序嘗試可用的通訊協定。';
 
   @override
-  String get connection_protocolAutomaticDirectHint => '使用 WireGuard。';
+  String get connection_protocolAutomaticDirectHint =>
+      '先嘗試 WireGuard，再嘗試 AmneziaWG（如可用）。';
 
   @override
   String get connection_protocolWireGuardHint => '快速安全：日常使用的最佳選擇。';
 
   @override
-  String get connection_protocolOpenVpnHint => '久經考驗、相容性廣，但比 WireGuard 慢。';
+  String get connection_protocolOpenVpnHint => '只能手動選擇。相容性高，但速度比 WireGuard 慢。';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -5131,7 +5143,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       'location_migration_device_changed': '伺服器傳回的裝置已不再符合正在變更的裝置。請重新整理裝置後再試一次。',
       'tunnel_stop_failed': '必須先完全停止先前的通道，才能建立新連線。',
       'device_clock_ahead': '這部裝置的時鐘似乎偏快。請開啟自動設定日期和時間，以維持登入狀態。',
-      'stealth_preference_unavailable': '目前無法使用 Stealth。FuzeVPN 將以「自動」模式連線。',
+      'stealth_preference_unavailable': '目前無法使用 Stealth。請再試一次或選擇其他通訊協定。',
       'stealth_update_required':
           'Stealth 需要較新版本的 FuzeVPN。請從 Google Play 更新應用程式。',
       'other': '無法完成操作。請再試一次，或將診斷代碼傳送給支援人員。',
@@ -5508,7 +5520,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       'csr_generation_failed': 'Android Keystore 無法建立或簽署 OpenVPN P-256 CSR。',
       'openvpn_renewal_rate_limited': '請稍候再重試。',
       'stealth_entries_unavailable':
-          '此裝置沒有有效的 Stealth 資訊。請在可連上 FuzeVPN 時連線一次，或選擇「自動」。',
+          'Stealth 需要已啟用的 WireGuard 設定檔。請在能連上 FuzeVPN 時再試一次，或選擇其他通訊協定。',
       'stealth_engine_unavailable': 'Stealth 無法在此裝置上啟動。請選擇「自動」或 WireGuard。',
       'stealth_handshake_timeout': '通道透過 Stealth 沒有回應。請稍後再試或選擇其他位置。',
       'cached_profile_unavailable': '無法連上 FuzeVPN，且沒有符合此位置的已儲存連線。請稍後再試。',

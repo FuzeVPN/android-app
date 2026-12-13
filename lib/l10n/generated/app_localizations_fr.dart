@@ -294,10 +294,11 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Utilise WireGuard et essaie Stealth si WireGuard est bloqué.';
+      'Essaie WireGuard, puis AmneziaWG et enfin Furtif, selon leur disponibilité.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Utilise WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Essaie WireGuard, puis AmneziaWG si disponible.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -305,7 +306,10 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Éprouvé et très compatible, plus lent que WireGuard.';
+      'Sélection manuelle uniquement. Très compatible, plus lent que WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Furtif';
 
   @override
   String get connection_protocolStealthHint =>
@@ -809,8 +813,8 @@ class AppLocalizationsFr extends AppLocalizations {
           'Appareil modifié pendant le changement',
       'tunnel_stop_failed': 'Changement impossible',
       'device_clock_ahead': 'Heure de l’appareil en avance',
-      'stealth_preference_unavailable': 'Stealth indisponible',
-      'stealth_update_required': 'Mise à jour nécessaire pour Stealth',
+      'stealth_preference_unavailable': 'Furtif indisponible',
+      'stealth_update_required': 'Mise à jour nécessaire pour Furtif',
       'other': 'Opération impossible',
     });
     return '$_temp0';
@@ -866,9 +870,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'device_clock_ahead':
           'L’heure de cet appareil semble en avance. Activez la date et l’heure automatiques pour rester connecté.',
       'stealth_preference_unavailable':
-          'Stealth ne peut pas être utilisé pour le moment. FuzeVPN se connecte en Automatique.',
+          'Le mode Furtif est indisponible pour le moment. Réessayez ou choisissez un autre protocole.',
       'stealth_update_required':
-          'Stealth a besoin d’une version plus récente de FuzeVPN. Mettez l’app à jour depuis Google Play.',
+          'Le mode Furtif nécessite une version plus récente de FuzeVPN. Mettez l’app à jour depuis Google Play.',
       'other':
           'L’opération n’a pas pu être terminée. Réessayez ou transmettez le code diagnostic au support.',
     });
@@ -1007,7 +1011,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get notice_apiUnreachable_stealth =>
-      'FuzeVPN ne répond pas depuis ce réseau. Choisissez le protocole Automatique ou Stealth pour vous connecter quand même.';
+      'FuzeVPN ne répond pas depuis ce réseau. Essayez le mode Automatique ou Furtif.';
 
   @override
   String get notice_retryLater => 'Réessayez dans quelques instants.';
@@ -1156,9 +1160,9 @@ class AppLocalizationsFr extends AppLocalizations {
       'openvpn_recovery_failed': 'Reprise OpenVPN échouée',
       'openvpn_renewal_required': 'Renouvellement du certificat OpenVPN requis',
       'openvpn_renewal_rate_limited': 'Trop de tentatives',
-      'stealth_entries_unavailable': 'Stealth n’est pas prêt',
-      'stealth_engine_unavailable': 'Stealth indisponible',
-      'stealth_handshake_timeout': 'Stealth n’a pas répondu',
+      'stealth_entries_unavailable': 'Furtif n’est pas prêt',
+      'stealth_engine_unavailable': 'Furtif indisponible',
+      'stealth_handshake_timeout': 'Furtif n’a pas répondu',
       'cached_profile_unavailable': 'Aucune connexion enregistrée',
       'other': 'Erreur VPN native non classée',
     });
@@ -1372,11 +1376,11 @@ class AppLocalizationsFr extends AppLocalizations {
           'Android Keystore n’a pas pu créer ou signer le CSR P-256 OpenVPN.',
       'openvpn_renewal_rate_limited': 'Veuillez patienter avant de réessayer.',
       'stealth_entries_unavailable':
-          'Cet appareil n’a pas d’accès Stealth valable. Connectez-vous une fois quand FuzeVPN est joignable, ou choisissez Automatique.',
+          'Le mode Furtif nécessite un profil WireGuard actif. Réessayez quand FuzeVPN sera joignable ou choisissez un autre protocole.',
       'stealth_engine_unavailable':
-          'Stealth ne peut pas démarrer sur cet appareil. Choisissez Automatique ou WireGuard.',
+          'Le mode Furtif ne peut pas démarrer sur cet appareil. Choisissez un autre protocole.',
       'stealth_handshake_timeout':
-          'Le tunnel n’a pas répondu en passant par Stealth. Réessayez plus tard ou choisissez un autre emplacement.',
+          'Le serveur n’a pas répondu en mode Furtif. Réessayez plus tard ou choisissez un autre protocole.',
       'cached_profile_unavailable':
           'FuzeVPN est injoignable et aucune connexion enregistrée ne correspond à cet emplacement. Réessayez plus tard.',
       'other':

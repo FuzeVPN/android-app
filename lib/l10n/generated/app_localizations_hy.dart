@@ -294,11 +294,11 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Օգտագործում է WireGuard-ը և փորձում Stealth-ը, եթե WireGuard-ն արգելափակված է։';
+      'Ըստ հասանելիության՝ նախ փորձում է WireGuard-ը, ապա AmneziaWG-ն, հետո՝ Stealth-ը։';
 
   @override
   String get connection_protocolAutomaticDirectHint =>
-      'Օգտագործում է WireGuard-ը։';
+      'Նախ փորձում է WireGuard-ը, ապա՝ AmneziaWG-ն, եթե այն հասանելի է։';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -306,7 +306,10 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Փորձված և լայնորեն համատեղելի, WireGuard-ից դանդաղ։';
+      'Ընտրվում է միայն ձեռքով։ Համատեղելի է բազմաթիվ ցանցերի հետ, բայց ավելի դանդաղ է, քան WireGuard-ը։';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -861,7 +864,7 @@ class AppLocalizationsHy extends AppLocalizations {
       'device_clock_ahead':
           'Այս սարքի ժամացույցը, կարծես, առաջ է ընկել։ Միացրեք ավտոմատ ամսաթիվն ու ժամը, որպեսզի մնաք մուտք գործած։',
       'stealth_preference_unavailable':
-          'Stealth-ը հիմա հնարավոր չէ օգտագործել։ FuzeVPN-ը միանում է Ավտոմատ ռեժիմով։',
+          'Stealth-ն այժմ հասանելի չէ։ Նորից փորձեք կամ ընտրեք այլ պրոտոկոլ։',
       'stealth_update_required':
           'Stealth-ին պետք է FuzeVPN-ի ավելի նոր տարբերակ։ Թարմացրեք հավելվածը Google Play-ից։',
       'other':
@@ -1363,7 +1366,7 @@ class AppLocalizationsHy extends AppLocalizations {
       'openvpn_renewal_rate_limited':
           'Խնդրում ենք սպասել, նախքան նորից փորձելը։',
       'stealth_entries_unavailable':
-          'Այս սարքը չունի վավեր Stealth տվյալներ։ Մեկ անգամ միացեք, երբ FuzeVPN-ը հասանելի է, կամ ընտրեք Ավտոմատ։',
+          'Stealth-ի համար անհրաժեշտ է WireGuard-ի ակտիվ պրոֆիլ։ Նորից փորձեք, երբ FuzeVPN-ը հասանելի լինի, կամ ընտրեք այլ պրոտոկոլ։',
       'stealth_engine_unavailable':
           'Stealth-ը չի կարող գործարկվել այս սարքում։ Ընտրեք Ավտոմատ կամ WireGuard։',
       'stealth_handshake_timeout':

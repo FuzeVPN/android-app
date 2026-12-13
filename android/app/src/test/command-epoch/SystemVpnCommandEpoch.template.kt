@@ -79,6 +79,7 @@ internal data class WireGuardRequest(val accountId: String = "synthetic-account"
     val amnezia: AmneziaParameters? = null)
 internal data class QuickTileProfile(val protocol: VpnProtocol, val wireGuardRequest: WireGuardRequest? = WireGuardRequest()) {
     val amnezia: Boolean get() = wireGuardRequest?.amnezia != null
+    val automaticAmnezia: Boolean get() = false
 }
 internal data class ResumeFixture(val profile: QuickTileProfile,
     val isResumable: Boolean = true, val errorCode: String? = null, val recoveryConsumed: Boolean = false)
@@ -279,7 +280,7 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
     private fun messageCode(error: Throwable, fallback: String): String = (error as? VpnNativeException)?.code ?: fallback
     private suspend fun connectWireGuard(request: WireGuardRequest, ticket: Long,
         requestEpoch: Long = tunnelRequestEpoch.get(), restoring: Boolean = false,
-        localOnly: Boolean = false, expectedSystemStartEpoch: Long? = null,
+        localOnly: Boolean = false, automaticAmnezia: Boolean = false, expectedSystemStartEpoch: Long? = null,
         systemAuthority: Long? = null): Boolean = withTunnelOperation {
         val timing: Any? = null
 /* PRODUCTION_WG_ADMISSION */

@@ -294,10 +294,11 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'იყენებს WireGuard-ს და ცდის Stealth-ს, თუ WireGuard დაბლოკილია.';
+      'ხელმისაწვდომობის მიხედვით ჯერ ცდის WireGuard-ს, შემდეგ AmneziaWG-ს, ბოლოს კი Stealth-ს.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'იყენებს WireGuard-ს.';
+  String get connection_protocolAutomaticDirectHint =>
+      'ჯერ ცდის WireGuard-ს, შემდეგ კი AmneziaWG-ს, თუ ის ხელმისაწვდომია.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -305,7 +306,10 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'გამოცდილი და ფართოდ თავსებადი, WireGuard-ზე ნელი.';
+      'არჩევა მხოლოდ ხელით შეგიძლიათ. ბევრ ქსელთანაა თავსებადი, თუმცა WireGuard-ზე ნელია.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -859,7 +863,7 @@ class AppLocalizationsKa extends AppLocalizations {
       'device_clock_ahead':
           'ამ მოწყობილობის საათი, როგორც ჩანს, წინ უსწრებს. ანგარიშში შესული რომ დარჩეთ, ჩართეთ ავტომატური თარიღი და დრო.',
       'stealth_preference_unavailable':
-          'Stealth ახლა ვერ გამოიყენება. FuzeVPN უკავშირდება „ავტომატური“ რეჟიმით.',
+          'Stealth ამჟამად მიუწვდომელია. სცადეთ ხელახლა ან აირჩიეთ სხვა პროტოკოლი.',
       'stealth_update_required':
           'Stealth-ს FuzeVPN-ის უფრო ახალი ვერსია სჭირდება. განაახლეთ აპი Google Play-დან.',
       'other':
@@ -1369,7 +1373,7 @@ class AppLocalizationsKa extends AppLocalizations {
       'openvpn_renewal_rate_limited':
           'გთხოვთ, ცოტა ხანს დაელოდეთ და ხელახლა სცადეთ.',
       'stealth_entries_unavailable':
-          'ამ მოწყობილობას Stealth-ის მოქმედი მონაცემები არ აქვს. ერთხელ დაუკავშირდით, როცა FuzeVPN ხელმისაწვდომია, ან აირჩიეთ „ავტომატური“.',
+          'Stealth-ს სჭირდება WireGuard-ის აქტიური პროფილი. სცადეთ ხელახლა, როცა FuzeVPN ხელმისაწვდომი იქნება, ან აირჩიეთ სხვა პროტოკოლი.',
       'stealth_engine_unavailable':
           'Stealth ამ მოწყობილობაზე ვერ ეშვება. აირჩიეთ „ავტომატური“ ან WireGuard.',
       'stealth_handshake_timeout':

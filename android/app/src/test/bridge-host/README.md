@@ -17,6 +17,20 @@ du vrai `WireGuardTransport.kt` ; le double de `WireGuardController` note chaque
 requête et son plan, et simule le candidat qui obtient la poignée de main
 (`HarnessControl.wireGuardStealthWinner`, `wireGuardAutoDirectWins`).
 
+La suite utilise aussi `PreparedProfiles.kt` pour enregistrer les profils
+WireGuard et AmneziaWG du même appareil. Elle vérifie les refus liés au
+compte, à la clé ou à l'emplacement, puis les effets du retrait d'un profil.
+Le double consigne les tentatives et l'indice de départ du mode Furtif.
+Les tests vérifient l'ordre en mode Automatique, l'arrêt au premier succès,
+la reprise par la tuile, le changement de réseau, le délai de 24 heures
+et l'absence de bascule entre protocoles en mode manuel. Des compteurs de
+trafic simulés et l'horloge du banc reproduisent un gel après la poignée
+de main, y compris quand Android refuse le suivi des réseaux physiques.
+Au démarrage hors ligne, `readPreparedTarget` ne rend que les identifiants
+du compte, de l'appareil et de l'emplacement, ainsi que le nom de ce dernier.
+La suite vérifie la session, les migrations en cours et la présence d'entrées
+utilisables pour le mode Furtif.
+
 Elle ne démarre aucun TUN, ne lit aucun Keystore et n'ouvre aucun réseau. Elle
 établit l'ordre des commandes, des publications et des appels Android, pas le
 rendu ni le comportement d'un appareil.
@@ -130,7 +144,7 @@ sur Android 12 et plus, `always_on_vpn_lockdown` se lit, `always_on_vpn_app`
 lève `SecurityException` ; en dessous, `readable` choisit entre les deux lisibles
 et aucune.
 
-Exécution des 439 tests JUnit avec les dépendances déjà en cache
+Exécution des 463 tests JUnit avec les dépendances déjà en cache
 
 ```powershell
 & android/app/src/test/bridge-host/run.ps1 -OutputDirectory C:/temp/bridge-host -JavaHome <jdk-17> -ModuleCache <gradle>/caches/modules-2/files-2.1

@@ -293,10 +293,11 @@ class AppLocalizationsSl extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Uporablja WireGuard in poskusi Stealth, če je WireGuard blokiran.';
+      'Glede na razpoložljivost najprej preizkusi WireGuard, nato AmneziaWG in nazadnje Stealth.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Uporablja WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Najprej preizkusi WireGuard in nato AmneziaWG, če je na voljo.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -304,7 +305,10 @@ class AppLocalizationsSl extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Preizkušen in široko združljiv, počasnejši od WireGuarda.';
+      'Samo ročna izbira. Široko združljiv, a počasnejši od protokola WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -861,7 +865,7 @@ class AppLocalizationsSl extends AppLocalizations {
       'device_clock_ahead':
           'Zdi se, da ura te naprave prehiteva. Vklopite samodejni datum in čas, da ostanete prijavljeni.',
       'stealth_preference_unavailable':
-          'Stealtha trenutno ni mogoče uporabiti. FuzeVPN se poveže z načinom Samodejno.',
+          'Stealth trenutno ni na voljo. Poskusite znova ali izberite drug protokol.',
       'stealth_update_required':
           'Stealth potrebuje novejšo različico FuzeVPN. Posodobite aplikacijo v Google Play.',
       'other':
@@ -1372,7 +1376,7 @@ class AppLocalizationsSl extends AppLocalizations {
           'Android Keystore ni mogel ustvariti ali podpisati zahteve CSR P-256 za OpenVPN.',
       'openvpn_renewal_rate_limited': 'Počakajte, preden poskusite znova.',
       'stealth_entries_unavailable':
-          'Ta naprava nima veljavnih podatkov za Stealth. Enkrat se povežite, ko je FuzeVPN dosegljiv, ali izberite Samodejno.',
+          'Za Stealth je potreben aktiven profil WireGuard. Poskusite znova, ko bo storitev FuzeVPN dosegljiva, ali izberite drug protokol.',
       'stealth_engine_unavailable':
           'Stealtha ni mogoče zagnati v tej napravi. Izberite Samodejno ali WireGuard.',
       'stealth_handshake_timeout':

@@ -485,7 +485,14 @@ String _diagnosticErrorStage(String code, String domain) {
 }
 
 String _diagnosticTimingStage(String stage) {
-  if (stage.startsWith('storage.')) return 'storage';
+  if (stage.startsWith('storage.') ||
+      stage == 'rpc.cacheWireGuardProfile' ||
+      stage == 'rpc.cacheAmneziaProfile' ||
+      stage == 'rpc.discardPreparedProfile' ||
+      stage == 'rpc.readPreparedTarget' ||
+      stage == 'rpc.hasCachedProfile') {
+    return 'storage';
+  }
   if (stage == 'http.open') return 'api_request';
   if (stage.startsWith('http.')) return 'api_response';
   if (stage.contains('disconnect') || stage.contains('stop')) {

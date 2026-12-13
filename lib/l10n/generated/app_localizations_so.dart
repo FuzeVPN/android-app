@@ -296,11 +296,11 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Wuxuu isticmaalaa WireGuard wuxuuna isku dayaa Stealth haddii WireGuard la xannibo.';
+      'Wuxuu marka hore isku dayaa WireGuard, ka dib AmneziaWG, ugu dambaynna Stealth, hadba kuwa la heli karo.';
 
   @override
   String get connection_protocolAutomaticDirectHint =>
-      'Wuxuu isticmaalaa WireGuard.';
+      'Wuxuu marka hore isku dayaa WireGuard, ka dibna AmneziaWG haddii la heli karo.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -308,7 +308,10 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'La tijaabiyay oo si ballaaran ula jaanqaada, ka gaabis badan WireGuard.';
+      'Gacanta oo keliya ayaa lagu dooran karaa. Wuxuu la jaanqaadaa shabakado badan, balse wuu ka gaabiyaa WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -872,7 +875,7 @@ class AppLocalizationsSo extends AppLocalizations {
       'device_clock_ahead':
           'Saacadda aaladdan waxay u muuqataa inay hore u socoto. Shid taariikhda iyo waqtiga toos ah si aanad akoonkaaga ka bixin.',
       'stealth_preference_unavailable':
-          'Stealth hadda lama isticmaali karo. FuzeVPN wuxuu ku xidhmayaa Toos ah.',
+          'Stealth hadda lama heli karo. Isku day mar kale ama dooro protokol kale.',
       'stealth_update_required':
           'Stealth wuxuu u baahan yahay nooc cusub oo FuzeVPN ah. Ka cusboonaysii abka Google Play.',
       'other':
@@ -1399,7 +1402,7 @@ class AppLocalizationsSo extends AppLocalizations {
       'openvpn_renewal_rate_limited':
           'Fadlan sug ka hor intaadan mar kale isku dayin.',
       'stealth_entries_unavailable':
-          'Qalabkani ma laha xog Stealth oo sax ah. Hal mar ku xidh marka FuzeVPN la heli karo, ama dooro Toos ah.',
+          'Stealth wuxuu u baahan yahay profiil WireGuard oo shaqaynaya. Isku day mar kale marka la gaadhi karo FuzeVPN ama dooro protokol kale.',
       'stealth_engine_unavailable':
           'Stealth kuma bilaabmi karo qalabkan. Dooro Toos ah ama WireGuard.',
       'stealth_handshake_timeout':

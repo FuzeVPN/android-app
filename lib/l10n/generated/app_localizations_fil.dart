@@ -297,11 +297,11 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Gumagamit ng WireGuard at sinusubukan ang Stealth kapag naka-block ang WireGuard.';
+      'Susubukan ang WireGuard, kasunod ang AmneziaWG at saka ang Stealth, depende sa kung alin ang available.';
 
   @override
   String get connection_protocolAutomaticDirectHint =>
-      'Gumagamit ng WireGuard.';
+      'Susubukan ang WireGuard, saka ang AmneziaWG kung available.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -309,7 +309,10 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Subok na at malawak na compatible, mas mabagal kaysa WireGuard.';
+      'Manu-mano lang itong mapipili. Malawak ang compatibility pero mas mabagal kaysa sa WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -880,7 +883,7 @@ class AppLocalizationsFil extends AppLocalizations {
       'device_clock_ahead':
           'Mukhang nauuna ang orasan ng device na ito. I-on ang awtomatikong petsa at oras para manatiling naka-sign in.',
       'stealth_preference_unavailable':
-          'Hindi magagamit ang Stealth sa ngayon. Kumokonekta ang FuzeVPN gamit ang Awtomatiko.',
+          'Hindi magagamit ang Stealth sa ngayon. Subukan ulit o pumili ng ibang protocol.',
       'stealth_update_required':
           'Kailangan ng Stealth ang mas bagong bersyon ng FuzeVPN. I-update ang app mula sa Google Play.',
       'other':
@@ -1413,7 +1416,7 @@ class AppLocalizationsFil extends AppLocalizations {
           'Hindi makagawa o maka-sign ang Android Keystore ng OpenVPN P-256 CSR.',
       'openvpn_renewal_rate_limited': 'Maghintay bago subukang muli.',
       'stealth_entries_unavailable':
-          'Walang wastong detalye ng Stealth ang device na ito. Kumonekta nang isang beses habang naaabot ang FuzeVPN, o piliin ang Awtomatiko.',
+          'Kailangan ng Stealth ng aktibong WireGuard profile. Subukan ulit kapag makakonekta na sa FuzeVPN o pumili ng ibang protocol.',
       'stealth_engine_unavailable':
           'Hindi makapagsimula ang Stealth sa device na ito. Piliin ang Awtomatiko o WireGuard.',
       'stealth_handshake_timeout':

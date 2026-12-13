@@ -295,10 +295,11 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Използва WireGuard и опитва Stealth, ако WireGuard е блокиран.';
+      'Опитва първо с WireGuard, после с AmneziaWG и накрая със Stealth според наличността им.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Използва WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Опитва първо с WireGuard, а след това с AmneziaWG, ако е наличен.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -306,7 +307,10 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Изпитан и широко съвместим, по-бавен от WireGuard.';
+      'Само ръчен избор. Широко съвместим, но по-бавен от WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -869,7 +873,7 @@ class AppLocalizationsBg extends AppLocalizations {
       'device_clock_ahead':
           'Изглежда, че часовникът на това устройство избързва. Включете автоматичните дата и час, за да останете в акаунта си.',
       'stealth_preference_unavailable':
-          'Stealth не може да се използва в момента. FuzeVPN се свързва в режим Автоматично.',
+          'В момента Stealth не е наличен. Опитайте отново или изберете друг протокол.',
       'stealth_update_required':
           'Stealth изисква по-нова версия на FuzeVPN. Актуализирайте приложението от Google Play.',
       'other':
@@ -1387,7 +1391,7 @@ class AppLocalizationsBg extends AppLocalizations {
       'openvpn_renewal_rate_limited':
           'Моля, изчакайте, преди да опитате отново.',
       'stealth_entries_unavailable':
-          'Това устройство няма валидни данни за Stealth. Свържете се веднъж, докато FuzeVPN е достъпен, или изберете Автоматично.',
+          'За Stealth е необходим активен профил за WireGuard. Опитайте отново, когато FuzeVPN е достъпен, или изберете друг протокол.',
       'stealth_engine_unavailable':
           'Stealth не може да стартира на това устройство. Изберете Автоматично или WireGuard.',
       'stealth_handshake_timeout':

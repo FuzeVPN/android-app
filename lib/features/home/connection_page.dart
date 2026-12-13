@@ -132,7 +132,7 @@ class ConnectionPage extends StatelessWidget {
         ProtocolOptions(
           controller: controller,
           showAlternatives:
-              _amneziaSelectionUnavailable(controller) ||
+              _manualSelectionUnavailable(controller) ||
               (controller.selectedProtocol == VpnProtocol.amneziaWg &&
                   controller.tunnelState.phase == VpnRuntimePhase.error),
         ),

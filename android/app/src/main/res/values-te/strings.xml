@@ -20,4 +20,5 @@
     <string name="vpn_tile_reconnecting">మళ్లీ కనెక్ట్ అవుతోంది… · %1$s</string>
     <string name="vpn_notification_waiting_network">నెట్‌వర్క్ కోసం వేచి ఉంది · %1$s</string>
     <string name="vpn_tile_waiting_network">నెట్‌వర్క్ కోసం వేచి ఉంది · %1$s</string>
+    <string name="vpn_protocol_stealth">Stealth</string>
 </resources>

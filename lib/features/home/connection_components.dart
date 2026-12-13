@@ -896,13 +896,17 @@ class ProtocolOptions extends StatelessWidget {
   final VpnAppController controller;
   final bool showAlternatives;
 
+  bool get _showAmnezia =>
+      controller.amneziaProposable ||
+      (controller.isTunnelActive &&
+          controller.tunnelState.protocol == VpnProtocol.amneziaWg);
+
   @override
   Widget build(BuildContext context) {
     final Location? selected = controller.selectedLocation;
     final ProtocolPreference displayed = _displayedProtocolPreference(
       controller,
     );
-    final bool stealth = controller.stealthProposable;
     return Card(
       clipBehavior: Clip.antiAlias,
       child: ExpansionTile(
@@ -945,9 +949,9 @@ class ProtocolOptions extends StatelessWidget {
                 for (final ProtocolPreference preference
                     in ProtocolPreference.values)
                   if (switch (preference) {
-                    ProtocolPreference.stealth => stealth,
+                    ProtocolPreference.stealth => controller.stealthProposable,
                     ProtocolPreference.amneziaWg =>
-                      controller.amneziaProposable || displayed == preference,
+                      _showAmnezia || displayed == preference,
                     _ => true,
                   })
                     _protocolOption(context, preference, selected, displayed),
@@ -986,8 +990,7 @@ class ProtocolOptions extends StatelessWidget {
     ProtocolPreference displayed,
   ) {
     final bool available = preference == ProtocolPreference.amneziaWg
-        ? controller.amneziaProposable ||
-              (controller.isTunnelActive && displayed == preference)
+        ? _showAmnezia
         : location != null &&
               _locationServesPreference(controller, location, preference);
     final String label = _protocolPreferenceLabel(context, preference);
@@ -1013,8 +1016,6 @@ class ProtocolOptions extends StatelessWidget {
       onSelected: !controller.canSelectProtocol || !available
           ? null
           : () {
-              // Automatic can be shown temporarily for a saved Stealth
-              // preference. An explicit tap makes it the saved choice.
               if (controller.protocolPreference != preference) {
                 controller.selectProtocolPreference(preference);
               }
@@ -1374,7 +1375,7 @@ class PrimaryVpnAction extends StatelessWidget {
           onPressed:
               busy ||
                   controller.isIdentityBusy ||
-                  _amneziaSelectionUnavailable(controller)
+                  _manualSelectionUnavailable(controller)
               ? null
               : controller.selectedProtocol == VpnProtocol.amneziaWg &&
                     controller.amneziaRenewalRequired

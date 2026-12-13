@@ -25,7 +25,11 @@ open class Context {
     }
 
     open fun getString(id: Int, vararg formatArgs: Any?): String =
-        if (formatArgs.isEmpty()) "string#$id" else "string#$id${formatArgs.toList()}"
+        when {
+            id == com.fuzevpn.android.R.string.vpn_protocol_stealth -> "Stealth"
+            formatArgs.isEmpty() -> "string#$id"
+            else -> "string#$id${formatArgs.toList()}"
+        }
 
     companion object { const val MODE_PRIVATE = 0 }
 }

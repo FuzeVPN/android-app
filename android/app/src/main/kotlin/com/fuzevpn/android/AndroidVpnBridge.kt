@@ -162,6 +162,7 @@ internal class AndroidVpnBridge private constructor(
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) setIncludeOtherUidNetworks(true)
         }.build()
     private val wireGuardRecovery = WireGuardRecoveryPolicy()
+    private val automaticRoutes = AutomaticRouteMemory<Network>(android.os.SystemClock::elapsedRealtime)
     private var wireGuardRecoveryJob: Job? = null
     private var wireGuardRecoveryInstance = -1L
     // The WireGuard tunnel goes through the stealth engine (published as transport "stealth"). Its
@@ -240,6 +241,7 @@ internal class AndroidVpnBridge private constructor(
             tunnelEndedUnexpectedly(VpnProtocol.WIREGUARD, ticket = ticket)
         } },
     )
+    private val preparedProfiles = PreparedProfiles(store, wireGuard)
     // This callback also reaches the bridge.  Avoid recursive inference from
     // the lazy delegate when compiling with Kotlin 2.3.
     private val openVpn: OpenVpnController by lazy {
@@ -521,6 +523,96 @@ internal class AndroidVpnBridge private constructor(
         return physicalNetworks.snapshot()
     }
 
+    // Only observed for the first seconds of an established tunnel, never a permanent idle timer.
+    // The usual recovery policy owns a later interruption or a physical handover.
+    private class InitialConnection(val round: WireGuardRound, val watch: InitialTunnelWatch)
+    private var initialConnection: InitialConnection? = null
+
+    /** With no callback, keep the short peer observation independent of the OpenVPN network poll. */
+    private fun watchInitialConnectionWithoutCallback(observation: InitialConnection) {
+        wireGuardRecoveryJob = observerScope.launch {
+            while (true) {
+                delay(1_000L)
+                val pending = withTunnelOperation {
+                    if (initialConnection !== observation || activeProtocol != VpnProtocol.WIREGUARD) false
+                    else {
+                        checkInitialConnectionLocked(runCatching { wireGuard.statistics() }.getOrNull())
+                        initialConnection === observation
+                    }
+                }
+                if (!pending) break
+            }
+        }
+    }
+
+    private fun checkInitialConnectionLocked(statistics: TunnelStatistics?) {
+        val observation = initialConnection ?: return
+        val round = observation.round
+        val physical = reconcilePhysicalNetworksLocked()
+        if ((!physical.available && (physicalCallbackRegistered || !physicalNetworkPresent())) ||
+            physical.generation != round.physical.generation || !sessionLifecycle.isCurrent(round.ticket) || tunnelRequestEpoch.get() != round.epoch ||
+            currentState.status != VpnStatus.CONNECTED) {
+            initialConnection = null
+            return
+        }
+        when (observation.watch.sample(statistics)) {
+            InitialTunnelWatch.Action.WAIT -> return
+            InitialTunnelWatch.Action.HEALTHY -> initialConnection = null
+            InitialTunnelWatch.Action.PROBE -> runCatching { wireGuard.probeTunnel() }
+            InitialTunnelWatch.Action.FROZEN -> {
+                initialConnection = null
+                automaticRoutes.blocked(round.request, round.stage, round.physical, physical)
+                continueFrozenConnectionLocked(round)
+            }
+        }
+    }
+
+    /** Continue the same command after a proven handshake followed by unanswered traffic. */
+    private fun continueFrozenConnectionLocked(previous: WireGuardRound) {
+        val request = previous.request
+        val errorCode = if (previous.stage == AutomaticStage.STEALTH) "stealth_handshake_timeout"
+            else "wireguard_handshake_timeout"
+        val instance = tunnelInstanceEpoch.get()
+        try {
+            val session = localSession(request.accountId, request.deviceId)
+            if (previous.prepared && !isPreparedProfileCurrent(request)) throw VpnNativeException("cached_profile_unavailable")
+            val next = wireGuardRound(request, previous.ticket, previous.epoch, true, previous.prepared,
+                stealthPlanFor(request), previous)
+            if (next != null && previous.physical.generation != next.physical.generation) return
+            sessionLifecycle.check(previous.ticket)
+            checkRequest(previous.epoch)
+            if (next == null) throw VpnNativeException(errorCode)
+            ensureVpnAuthorized(publishFailure = false)
+            invalidateResumeRecord()
+            stopWireGuardRecoveryLocked()
+            vpnNoLongerEstablished()
+            if (!wireGuard.disconnect()) throw VpnNativeException("wireguard_stop_timeout")
+            activeProtocol = null
+            clearActiveMetadata()
+            startWireGuardLocked(next, session, restoring = false, timing = null)
+        } catch (failure: Exception) {
+            // A newer command or session owns its own publication. A failed next round may have
+            // already published its timeout and performed all cleanup.
+            if (!sessionLifecycle.isCurrent(previous.ticket) || tunnelRequestEpoch.get() != previous.epoch ||
+                currentState.status == VpnStatus.ERROR) return
+            val code = messageCode(failure, errorCode)
+            val amnezia = wireGuardAmnezia
+            if (instance == tunnelInstanceEpoch.get() && activeProtocol == VpnProtocol.WIREGUARD) {
+                blockResume(code)
+                stopWireGuardRecoveryLocked()
+                vpnNoLongerEstablished()
+                if (code == "wireguard_stop_timeout" || !wireGuard.disconnect()) {
+                    emitState(VpnStatus.ERROR, VpnProtocol.WIREGUARD, "wireguard_stop_timeout")
+                    return
+                }
+                clearWireGuardActiveLocked()
+            }
+            emitState(VpnStatus.ERROR, VpnProtocol.WIREGUARD, code, amnezia = amnezia)
+            WireGuardForegroundNotifier.startProtocol(appContext, VpnProtocol.WIREGUARD, VpnStatus.ERROR,
+                requiresAction = trafficUnprotected(), amnezia = amnezia)
+        }
+    }
+
     private fun startWireGuardRecoveryObserverLocked() {
         if (!wireGuardRecoveryIsCurrent() ||
             wireGuardRecoveryJob?.isActive == true) return
@@ -531,8 +623,9 @@ internal class AndroidVpnBridge private constructor(
                 val pending = withTunnelOperation {
                     if (wireGuardRecoveryInstance != instance || !wireGuardRecoveryIsCurrent()) false
                     else {
-                        refreshWireGuardRecoveryLocked(sample = currentState.isWireGuardRecovery)
-                        wireGuardRecoveryIsCurrent()
+                        val stats = refreshWireGuardRecoveryLocked(sample = currentState.isWireGuardRecovery || initialConnection != null)
+                        checkInitialConnectionLocked(stats)
+                        wireGuardRecoveryInstance == instance && wireGuardRecoveryIsCurrent()
                     }
                 }
                 if (!pending) break
@@ -541,6 +634,7 @@ internal class AndroidVpnBridge private constructor(
     }
 
     private fun stopWireGuardRecoveryLocked() {
+        initialConnection = null
         wireGuardRecoveryJob?.cancel()
         wireGuardRecoveryJob = null
         wireGuardRecovery.stop()
@@ -906,8 +1000,21 @@ internal class AndroidVpnBridge private constructor(
         VpnProtocol.OPENVPN -> openVpn.existingIdentityFingerprint(profile.accountId, profile.deviceId)
     }
 
+    // An automatic tile always retains the WG request and starts a fresh plan. When AWG won,
+    // verify its actual proof separately before binding the restart record to the WG identity.
+    private fun provenWireGuardIdentity(profile: QuickTileProfile): String {
+        if (profile.wireGuardRequest?.transport == WireGuardTransport.AUTO && wireGuardAmnezia) {
+            val current = wireGuard.currentConnectionIdentityFingerprint(profile.accountId, amnezia = true)
+            if (wireGuard.existingIdentityFingerprint(profile.accountId, amnezia = true) != current) {
+                throw VpnNativeException("system_vpn_resume_identity_changed")
+            }
+            return localIdentity(profile)
+        }
+        return wireGuard.currentConnectionIdentityFingerprint(profile.accountId, amnezia = profile.amnezia)
+    }
+
     private fun recordProvenConnection(profile: QuickTileProfile, restoring: Boolean, sessionPayload: String? = null,
-        renewedRecoveryConsumed: Boolean? = null) {
+        renewedRecoveryConsumed: Boolean? = null, replacePrimary: Boolean = false) {
         // Explicit starts retain their validated session only while holding the
         // operation mutex. Publication still checks the live session ticket,
         // request epoch and expiry. System restoration keeps its strict reads.
@@ -915,18 +1022,30 @@ internal class AndroidVpnBridge private constructor(
         if (usableSession(profile.accountId, session) == null) throw VpnNativeException("system_vpn_resume_session_invalid")
         // An automatic renewal replaced the identity the record names: only this proven
         // connection can name the new one, and the failure-recovery budget stays as it was.
-        val completes = restoring && renewedRecoveryConsumed == null
-        val identity = if (completes) localIdentity(profile) else when (profile.protocol) {
-            VpnProtocol.WIREGUARD -> wireGuard.currentConnectionIdentityFingerprint(profile.accountId, amnezia = profile.amnezia)
+        val completes = restoring && renewedRecoveryConsumed == null && !replacePrimary
+        val identity = if (completes && !(wireGuardAmnezia && profile.wireGuardRequest?.transport == WireGuardTransport.AUTO)) {
+            localIdentity(profile)
+        } else when (profile.protocol) {
+            VpnProtocol.WIREGUARD -> provenWireGuardIdentity(profile)
             VpnProtocol.OPENVPN -> openVpn.currentConnectionIdentityFingerprint(profile.accountId, profile.deviceId)
         }
         try {
             if (completes) {
                 if (resumeRegistry.complete(session, identity) == null) throw VpnNativeException("system_vpn_resume_identity_changed")
             } else {
+                // A restart with a newly prepared primary still needs its original reservation.
+                val consumed = if (replacePrimary) {
+                    val saved = resumeRegistry.snapshot()?.takeIf {
+                        it.status == SystemVpnResumeStatus.RESERVED && it.profile.automaticAmnezia &&
+                            it.profile.deviceId == profile.deviceId && it.profile.accountId == profile.accountId &&
+                            it.profile.locationId == profile.locationId && localIdentity(it.profile) == it.identityFingerprint &&
+                            usableSession(profile.accountId, session)?.fingerprint == it.sessionFingerprint
+                    } ?: throw VpnNativeException("system_vpn_resume_identity_changed")
+                    saved.recoveryConsumed
+                } else renewedRecoveryConsumed ?: false
                 // Write the tile first: a failed durable resume write never arms a restart.
                 quickTileProfiles.write(profile)
-                resumeRegistry.arm(profile, session, identity, renewedRecoveryConsumed ?: false)
+                resumeRegistry.arm(profile, session, identity, consumed)
             }
             resumeState = ResumeState.READY
             resumeError = null
@@ -1919,8 +2038,9 @@ internal class AndroidVpnBridge private constructor(
         val endCause = if (call.method == "storageClearSession") SessionEndCause.of(call.arguments) else null
         // Cancel waits at command receipt, before a command waits for the native
         // transition mutex. A background retry must not outlive user intent.
-        val holdsRestart = call.method in setOf("prepareTunnelRequest", "connectWireGuard", "connectCachedWireGuard", "connectAmneziaWg",
-            "connectOpenVpn", "disconnect", "clearOpenVpnIdentity", "storageClearSession") && (call.method != "storageClearSession" || endCause != null)
+        val holdsRestart = call.method in setOf("prepareTunnelRequest", "connectWireGuard", "connectCachedWireGuard",
+            "connectPreparedProfile", "connectAmneziaWg", "connectOpenVpn", "disconnect", "clearOpenVpnIdentity",
+            "storageClearSession") && (call.method != "storageClearSession" || endCause != null)
         // At receipt, before anything is queued: the restart after a process death is disarmed
         // until this command has answered, so no write in flight can re-arm it.
         val reply = if (holdsRestart) ReleasingResult(result, holdProcessRestart()) else result
@@ -1984,6 +2104,25 @@ internal class AndroidVpnBridge private constructor(
                     throw VpnNativeException("invalid_arguments")
                 }
                 connectWireGuard(request, sessionTicket, requestEpoch = requestEpoch, timing = timing)
+            }
+            "cacheWireGuardProfile", "cacheAmneziaProfile" -> launchVoidResult(result) {
+                cachePreparedProfile(call.requireMap(), call.method == "cacheAmneziaProfile", sessionTicket)
+            }
+            "readPreparedTarget" -> launchResult(result) {
+                readPreparedTarget(call.requireMap(), sessionTicket)
+            }
+            "hasCachedProfile" -> launchResult(result) {
+                hasCachedProfile(call.requireMap(), sessionTicket)
+            }
+            "discardPreparedProfile" -> launchVoidResult(result) {
+                discardPreparedProfile(call.requireMap(), sessionTicket)
+            }
+            "connectPreparedProfile" -> launchTunnelResult(reply, sessionTicket, requestEpoch, VpnProtocol.WIREGUARD, timing,
+                amnezia = (call.arguments as? Map<*, *>)?.get("preference") == "amneziawg") {
+                val request = preparedProfileRequest(call.requireMap(), sessionTicket, requestEpoch)
+                connectWireGuard(request, sessionTicket, requestEpoch = requestEpoch, localOnly = true,
+                    prepared = true, timing = timing, automaticAmnezia = request.amnezia != null &&
+                        call.requireMap()["preference"] == "automatic")
             }
             // The API out of reach: the last validated profile of this account, device and location,
             // with the transport Flutter asks for (stealth or automatic).
@@ -2236,10 +2375,9 @@ internal class AndroidVpnBridge private constructor(
                             cancelSystemStart(); cancelRecovery(); invalidateSystemResume()
                         }
                     }) {
-                        // The stealth entries name the device they were given to: they leave with it,
-                        // in the same write.
+                        // The two profiles and the stealth entries leave with their device in the same write.
                         if (replaced) {
-                            val deleted = mutableSetOf(SecureStorageKeyPolicy.stealthEntries(accountId))
+                            val deleted = preparedDeviceSlots(accountId).toMutableSet()
                             // The key may already have been registered for the first device.
                             if (replacingDevice) {
                                 quickTileProfiles.clearIf(accountId, amnezia = true)
@@ -2259,8 +2397,8 @@ internal class AndroidVpnBridge private constructor(
                         cancelSystemStart(); cancelRecovery(); invalidateSystemResume()
                     }) {
                         quickTileProfiles.clearIf(accountId, amnezia = true)
-                        store.updateSlotsAtomically(emptyMap(), setOf(SecureStorageKeyPolicy.currentDevice(accountId),
-                            SecureStorageKeyPolicy.stealthEntries(accountId), SecureStorageKeyPolicy.amneziaPrivateKey(accountId)))
+                        store.updateSlotsAtomically(emptyMap(), preparedDeviceSlots(accountId) +
+                            SecureStorageKeyPolicy.currentDevice(accountId) + SecureStorageKeyPolicy.amneziaPrivateKey(accountId))
                     }
                 }
             }
@@ -2655,10 +2793,126 @@ internal class AndroidVpnBridge private constructor(
         readStrict(SecureStorageKeyPolicy.preference(SecureAppPreference.VPN_DISCLOSURE_VERSION))
     }
 
+    /** One command, one account/device/node. Only the live round knows which candidate came last. */
+    private class WireGuardRound(
+        val request: WireGuardRequest, val ticket: Long, val epoch: Long, val existingOnly: Boolean,
+        val prepared: Boolean, var stealth: StealthPlan?, val alternate: WireGuardRequest?,
+        var physical: PhysicalNetworkSnapshot, val stages: List<AutomaticStage>, val startIndex: Int = 0,
+    ) {
+        var automaticAmnezia = false
+        var restoredWithNewPrimary = false
+        var stage = stages.first()
+        var connecting: VpnState? = null
+    }
+
+    private fun sameNodeAmnezia(request: WireGuardRequest): WireGuardRequest? {
+        if (request.transport != WireGuardTransport.AUTO) return null
+        // Both contracts identify the node by its literal IPv4, on distinct UDP ports.
+        val profile = try {
+            preparedProfiles.get(request.accountId, request.deviceId, request.locationId, amnezia = true)
+        } catch (_: SecureStorageException) {
+            // An unreadable optional profile does not invalidate a usable primary profile.
+            null
+        }
+        return profile?.takeIf { it.amnezia != null && it.endpoint.substringBefore(':') == request.endpoint.substringBefore(':') }
+    }
+
+    private fun wireGuardRound(
+        request: WireGuardRequest, ticket: Long, epoch: Long, existingOnly: Boolean, prepared: Boolean,
+        stealth: StealthPlan?, previous: WireGuardRound? = null,
+    ): WireGuardRound? {
+        val physical = reconcilePhysicalNetworksLocked()
+        val alternate = sameNodeAmnezia(request)
+        automaticRoutes.observeDefault(try {
+            connectivity.activeNetwork?.takeIf { physicalNetworkUsable(connectivity.getNetworkCapabilities(it)) }
+        } catch (_: Exception) { null })
+        var stages = automaticRoutes.plan(request, physical, hasAmnezia = alternate != null,
+            hasStealth = stealth?.candidates?.isNotEmpty() == true)
+        var startIndex = 0
+        if (previous != null) {
+            if (previous.stage == AutomaticStage.STEALTH) {
+                val candidates = stealth?.candidates ?: return null
+                if (previous.stealth?.candidates == candidates) {
+                    // Only a continuation of this same trial may skip the node. New entries restart at zero.
+                    val current = candidates.indexOf(wireGuard.stealthCandidate() ?: return null)
+                    if (current < 0 || current == candidates.lastIndex) return null
+                    startIndex = current + 1
+                }
+                stages = listOf(AutomaticStage.STEALTH)
+            } else {
+                if (request.transport != WireGuardTransport.AUTO) return null
+                stages = stages.filter { it.ordinal > previous.stage.ordinal }
+            }
+        }
+        if (stages.isEmpty()) return null
+        return WireGuardRound(request, ticket, epoch, existingOnly, prepared, stealth, alternate, physical, stages, startIndex)
+    }
+
+    /**
+     * The backend owns the entire furtive sequence, switching only the outbound between attempts.
+     * With no intermediate AWG profile it can also retain the same interface from direct to stealth.
+     * A change of profile requires a confirmed DOWN, even after an unsuccessful handshake.
+     */
+    private fun tryWireGuardStages(round: WireGuardRound, excludedApps: List<String>,
+        timing: NativeConnectionTiming.TraceContext?): Boolean {
+        val request = round.request
+        var stages = round.stages
+        var retriedNetwork = false
+        fun current() = sessionLifecycle.isCurrent(round.ticket) && tunnelRequestEpoch.get() == round.epoch
+        while (stages.isNotEmpty()) {
+            val stage = stages.first()
+            val combined = stage == AutomaticStage.WIREGUARD && stages.getOrNull(1) == AutomaticStage.STEALTH
+            val attempt = when (stage) {
+                AutomaticStage.WIREGUARD -> if (combined || round.alternate == null) request
+                    else request.copy(transport = WireGuardTransport.DIRECT)
+                AutomaticStage.AMNEZIAWG -> round.alternate ?: request
+                AutomaticStage.STEALTH -> request.copy(transport = WireGuardTransport.STEALTH)
+            }
+            round.stage = stage
+            checkRequest(round.epoch)
+            sessionLifecycle.check(round.ticket)
+            wireGuardAmnezia = attempt.amnezia != null
+            wireGuardIpFamilies = attempt.network.ipFamilies
+            NativeConnectionTiming.span(timing, "notification") {
+                WireGuardForegroundNotifier.start(appContext, VpnStatus.CONNECTING, amnezia = wireGuardAmnezia)
+            }
+            emitState(VpnStatus.CONNECTING, VpnProtocol.WIREGUARD, null)
+            round.connecting = synchronized(stateLock) { currentState }
+            val connected = wireGuard.connect(attempt, excludedApps,
+                requireExistingIdentity = round.existingOnly || wireGuardAmnezia, timing = timing,
+                isCurrent = ::current, stealth = if (combined || stage == AutomaticStage.STEALTH) round.stealth else null,
+                stealthStartIndex = if (retriedNetwork) 0 else round.startIndex)
+            if (!current()) return false
+            val after = reconcilePhysicalNetworksLocked()
+            if (connected) {
+                if (combined && wireGuard.stealthCandidate() != null) {
+                    automaticRoutes.blocked(request, stage, round.physical, after)
+                    round.stage = AutomaticStage.STEALTH
+                }
+                automaticRoutes.succeeded(request, round.stage, round.physical, after)
+                round.physical = after
+                return true
+            }
+            automaticRoutes.blocked(request, stage, round.physical, after)
+            stages = if (!retriedNetwork && request.transport == WireGuardTransport.AUTO &&
+                after.available && after.generation != round.physical.generation) {
+                // A failed attempt spanning a handover says nothing about either path.
+                retriedNetwork = true
+                round.physical = after
+                round.stealth = stealthPlanFor(request)
+                automaticRoutes.plan(request, after, hasAmnezia = round.alternate != null, hasStealth = round.stealth != null)
+            } else if (combined) emptyList() else stages.drop(1)
+            if (stages.isEmpty() || !physicalNetworkPresent()) return false
+            if (!wireGuard.disconnect(timing)) throw VpnNativeException("wireguard_stop_timeout")
+        }
+        return false
+    }
+
     private suspend fun connectWireGuard(request: WireGuardRequest, ticket: Long,
         requestEpoch: Long = tunnelRequestEpoch.get(), restoring: Boolean = false,
         localOnly: Boolean = false, timing: NativeConnectionTiming.TraceContext? = null,
-        expectedSystemStartEpoch: Long? = null, systemAuthority: Long? = null): Boolean = withTunnelOperation(timing) {
+        expectedSystemStartEpoch: Long? = null, systemAuthority: Long? = null,
+        prepared: Boolean = false, automaticAmnezia: Boolean = false): Boolean = withTunnelOperation(timing) {
         val connectionSession = NativeConnectionTiming.span(timing, "session_validation") {
             checkRequest(requestEpoch)
             if (expectedSystemStartEpoch != null && !systemStartAllows(expectedSystemStartEpoch)) {
@@ -2677,12 +2931,15 @@ internal class AndroidVpnBridge private constructor(
         // (the tile opens the app, a restore says an action is required).
         val stealthPlan = stealthPlanFor(request)
         activeSessionEpoch = ticket
+        if (prepared && !isPreparedProfileCurrent(request)) throw VpnNativeException("cached_profile_unavailable")
+        var automaticWithOnlyAmnezia = automaticAmnezia
         if (restoring) {
             val saved = resumeRegistry.snapshot() ?: throw VpnNativeException("system_vpn_resume_unavailable")
             val session = localSession(saved.profile)
             if (saved.status != SystemVpnResumeStatus.RESERVED || saved.profile.wireGuardRequest != request ||
                 usableSession(saved.profile.accountId, session)?.fingerprint != saved.sessionFingerprint ||
                 localIdentity(saved.profile) != saved.identityFingerprint) throw VpnNativeException("system_vpn_resume_identity_changed")
+            automaticWithOnlyAmnezia = saved.profile.automaticAmnezia
             // The reservation may predate a network wait or a pause between attempts.
             checkPermanentVpnStillOurs()
         } else if (request.amnezia != null) {
@@ -2690,6 +2947,18 @@ internal class AndroidVpnBridge private constructor(
             // Never replace a missing identity when starting a tunnel.
             wireGuard.existingIdentityFingerprint(request.accountId, amnezia = true)
         }
+        // A previous automatic start could only use AWG. If WG is now ready on this same
+        // device and node, make it the primary again. A manual AWG profile stays manual.
+        val primary = if (automaticWithOnlyAmnezia) {
+            preparedProfiles.get(request.accountId, request.deviceId, request.locationId, amnezia = false)
+                ?.takeIf { it.endpoint.substringBefore(':') == request.endpoint.substringBefore(':') }
+                ?.copy(transport = WireGuardTransport.AUTO)
+        } else null
+        val round = wireGuardRound(primary ?: request, ticket, requestEpoch, restoring || localOnly, prepared,
+            if (primary == null) stealthPlan else stealthPlanFor(primary))
+            ?: throw VpnNativeException("cached_profile_unavailable")
+        round.automaticAmnezia = automaticWithOnlyAmnezia && primary == null
+        round.restoredWithNewPrimary = restoring && primary != null
         ensureNoCrossAccountTunnel(request.accountId)
         // The tile checks permission once, here under the mutex after the local checks. A refusal
         // opens the app without a global error and without admitting an explicit connection.
@@ -2703,6 +2972,14 @@ internal class AndroidVpnBridge private constructor(
         // in that case; retry its stop now instead of leaving the process
         // permanently locked until the application is restarted.
         if (activeProtocol != null) NativeConnectionTiming.spanSuspend(timing, "stop_worker") { disconnectLocked(userInitiated = false, timing = timing) }
+        startWireGuardLocked(round, connectionSession, restoring, timing)
+    }
+
+    private fun startWireGuardLocked(round: WireGuardRound, connectionSession: String, restoring: Boolean,
+        timing: NativeConnectionTiming.TraceContext?): Boolean {
+        val request = round.request
+        val ticket = round.ticket
+        val requestEpoch = round.epoch
         setActiveMetadata(
             accountId = request.accountId,
             deviceId = request.deviceId,
@@ -2713,39 +2990,31 @@ internal class AndroidVpnBridge private constructor(
         val excludedApps = beginTunnelExclusions()
         if (restoring) systemRestoreInstance = tunnelInstanceEpoch.get()
         emitState(VpnStatus.PREPARING, VpnProtocol.WIREGUARD, null)
-        wireGuardIpFamilies = request.network.ipFamilies
-        NativeConnectionTiming.span(timing, "notification") {
-            WireGuardForegroundNotifier.start(appContext, VpnStatus.CONNECTING, amnezia = request.amnezia != null)
-        }
-        emitState(VpnStatus.CONNECTING, VpnProtocol.WIREGUARD, null)
-        val ownConnecting = synchronized(stateLock) { currentState }
-        // Mark the transition active before calling the backend. A timed-out
-        // backend call can still own a TUN later, and must block any second
-        // protocol until disconnect has positively completed.
+        val preparing = synchronized(stateLock) { currentState }
+        // A timed-out backend call can still own a TUN. Retain the active marker until DOWN is certain.
         activeProtocol = VpnProtocol.WIREGUARD
         val connected = try {
-            wireGuard.connect(request, excludedApps,
-                requireExistingIdentity = restoring || localOnly || request.amnezia != null, timing = timing,
-                isCurrent = { sessionLifecycle.isCurrent(ticket) && tunnelRequestEpoch.get() == requestEpoch },
-                stealth = stealthPlan)
+            tryWireGuardStages(round, excludedApps, timing)
         } catch (error: VpnNativeException) {
             val stopped = wireGuard.disconnect(timing)
             if (stopped) clearWireGuardActiveLocked()
             else emitState(VpnStatus.ERROR, VpnProtocol.WIREGUARD, "wireguard_stop_timeout")
-            if (stopped && endCancelledConnection(ticket, requestEpoch, ownConnecting)) throw VpnNativeException("session_operation_cancelled")
+            if (stopped && endCancelledConnection(ticket, requestEpoch, round.connecting ?: preparing)) throw VpnNativeException("session_operation_cancelled")
             throw if (stopped) error else VpnNativeException("wireguard_stop_timeout", error)
         } catch (error: Exception) {
             val stopped = wireGuard.disconnect(timing)
             if (stopped) clearWireGuardActiveLocked()
             else emitState(VpnStatus.ERROR, VpnProtocol.WIREGUARD, "wireguard_stop_timeout")
-            if (stopped && endCancelledConnection(ticket, requestEpoch, ownConnecting)) throw VpnNativeException("session_operation_cancelled")
+            if (stopped && endCancelledConnection(ticket, requestEpoch, round.connecting ?: preparing)) throw VpnNativeException("session_operation_cancelled")
             throw if (stopped) VpnNativeException("wireguard_start_failed", error)
             else VpnNativeException("wireguard_stop_timeout", error)
         }
+        val stealthPlan = round.stealth
         if (!connected) {
             val stealthTried = wireGuard.stealthAttempted()
             val stopped = wireGuard.disconnect(timing)
             if (stopped) {
+                val amnezia = wireGuardAmnezia
                 clearWireGuardActiveLocked()
                 // The handshake wait also returns early for a newer command or
                 // session end: that is a cancellation, not a timeout (A08-03).
@@ -2763,7 +3032,7 @@ internal class AndroidVpnBridge private constructor(
                     else -> "wireguard_handshake_timeout"
                 }
                 // A restore shows itself again and tries once more (startSystemRestore).
-                if (!restoring) emitState(VpnStatus.ERROR, VpnProtocol.WIREGUARD, code, amnezia = request.amnezia != null)
+                if (!restoring) emitState(VpnStatus.ERROR, VpnProtocol.WIREGUARD, code, amnezia = amnezia)
                 throw VpnNativeException(code)
             }
             emitState(VpnStatus.ERROR, VpnProtocol.WIREGUARD, "wireguard_stop_timeout")
@@ -2774,8 +3043,9 @@ internal class AndroidVpnBridge private constructor(
                 checkRequest(requestEpoch)
                 // The profile keeps the transport asked for, never the one that won.
                 recordProvenConnection(QuickTileProfile(VpnProtocol.WIREGUARD, request.accountId,
-                    request.deviceId, request.locationId, request.locationName, wireGuardRequest = request), restoring,
-                    if (restoring) null else connectionSession)
+                    request.deviceId, request.locationId, request.locationName, wireGuardRequest = request,
+                    automaticAmnezia = round.automaticAmnezia), restoring,
+                    if (restoring) null else connectionSession, replacePrimary = round.restoredWithNewPrimary)
                 val candidate = wireGuard.stealthCandidate()
                 wireGuardStealth = candidate != null
                 stealthCandidateCount = stealthPlan?.candidates?.size ?: 0
@@ -2796,18 +3066,26 @@ internal class AndroidVpnBridge private constructor(
                     refreshWireGuardRecoveryLocked(sample = false)
                     startWireGuardRecoveryObserverLocked()
                 }
+                // A failed callback registration can hide the inventory. Unknown presence then
+                // permits a probe, never a remembered blockage for an unidentified network.
+                if (round.physical.available || (!physicalCallbackRegistered && physicalNetworkPresent())) {
+                    val observation = InitialConnection(round, InitialTunnelWatch(wireGuard.recoveryBaseline()))
+                    initialConnection = observation
+                    if (!physicalCallbackRegistered) watchInitialConnectionWithoutCallback(observation)
+                }
             } }
         } catch (error: Exception) {
             vpnNoLongerEstablished()
             val stopped = wireGuard.disconnect(timing)
             if (stopped) clearWireGuardActiveLocked()
-            if (stopped && endCancelledConnection(ticket, requestEpoch, ownConnecting)) throw VpnNativeException("session_operation_cancelled")
+            if (stopped && endCancelledConnection(ticket, requestEpoch, round.connecting ?: preparing)) throw VpnNativeException("session_operation_cancelled")
             throw if (stopped) error else VpnNativeException("wireguard_stop_timeout", error)
         }
+        if (initialConnection != null) runCatching { wireGuard.probeTunnel() }
         systemRestoreHoldOpen = false
         // A restore connected after a failed attempt: older tile clicks that failure released stay refused.
         if (restoring) releasedSystemStartEpoch.compareAndSet(systemStartPublicationEpoch.get(), NO_RELEASED_SYSTEM_START)
-        true
+        return true
     }
 
     /**
@@ -3078,8 +3356,6 @@ internal class AndroidVpnBridge private constructor(
         sessionLifecycle.check(ticket)
         wireGuard.clearAccountIdentity(accountId)
         store.clearAmneziaIdentity(accountId)
-        // The stealth entries were given to the device that key identified.
-        deleteSlot(SecureStorageKeyPolicy.stealthEntries(accountId))
         sessionLifecycle.check(ticket)
         try {
             openVpn.clearAccountIdentity(accountId)
@@ -3221,7 +3497,7 @@ internal class AndroidVpnBridge private constructor(
                                 ?: throw VpnNativeException("quick_tile_profile_unavailable"),
                             ticket,
                             requestEpoch = requestEpoch,
-                            localOnly = true,
+                            localOnly = true, automaticAmnezia = profile.automaticAmnezia,
                             expectedSystemStartEpoch = publicationEpoch,
                         )
                         VpnProtocol.OPENVPN -> reconnectOpenVpn(profile, ticket, requestEpoch = requestEpoch,
@@ -3238,8 +3514,13 @@ internal class AndroidVpnBridge private constructor(
                         // app; it is not a global VPN error (A11-03).
                         if (!quickTileFailureOpensApplication(code) || publicationSequence.get() != publications) {
                             val protocol = activeProtocol ?: selectedProfile?.protocol
-                            val amnezia = if (activeProtocol == null) selectedProfile?.amnezia == true else wireGuardAmnezia
-                            emitState(VpnStatus.ERROR, protocol, code, amnezia = amnezia)
+                            val terminal = synchronized(stateLock) { currentState }.takeIf {
+                                publicationSequence.get() != publications && protocol == VpnProtocol.WIREGUARD &&
+                                    it.protocol == protocol && it.status == VpnStatus.ERROR && it.messageCode == code
+                            }
+                            val amnezia = terminal?.amnezia ?:
+                                if (activeProtocol == null) selectedProfile?.amnezia == true else wireGuardAmnezia
+                            if (terminal == null) emitState(VpnStatus.ERROR, protocol, code, amnezia = amnezia)
                             WireGuardForegroundNotifier.startProtocol(appContext, protocol, VpnStatus.ERROR,
                                 requiresAction = trafficUnprotectedAfter(code), amnezia = amnezia)
                         }
@@ -3532,7 +3813,10 @@ internal class AndroidVpnBridge private constructor(
             invalidateSystemResume()
             // The registered device survives sign-out and account switches. Each account keeps
             // its own encrypted key until the profile or device is removed.
-            if (previous != null && previous != accountId) quickTileProfiles.clearIf(previous, amnezia = true)
+            if (previous != null && previous != accountId) {
+                quickTileProfiles.clearIf(previous, amnezia = true)
+                store.updateSlotsAtomically(emptyMap(), preparedDeviceSlots(previous))
+            }
         }
     }
 
@@ -3607,14 +3891,15 @@ internal class AndroidVpnBridge private constructor(
         renewedAccessWrite(accountId, payload)?.let { if (it != AccessWrite.NEW) return }
         val profile = provenConnectionProfile?.takeIf {
             it.accountId == accountId && currentState.status == VpnStatus.CONNECTED &&
-                activeProtocol == it.protocol && wireGuardAmnezia == it.amnezia && activeAccountId == it.accountId &&
+                activeProtocol == it.protocol && activeAccountId == it.accountId &&
+                (wireGuardAmnezia == it.amnezia || it.wireGuardRequest?.transport == WireGuardTransport.AUTO) &&
                 activeDeviceId == it.deviceId && activeLocationId == it.locationId &&
                 readStrict(SecureStorageKeyPolicy.currentDevice(accountId)) == it.deviceId
         }
         val identity = profile?.let {
             runCatching {
                 val proven = when (it.protocol) {
-                    VpnProtocol.WIREGUARD -> wireGuard.currentConnectionIdentityFingerprint(accountId, amnezia = it.amnezia)
+                    VpnProtocol.WIREGUARD -> provenWireGuardIdentity(it)
                     VpnProtocol.OPENVPN -> {
                         if (!openVpn.isConnected()) throw VpnNativeException("openvpn_connection_proof_missing")
                         openVpn.currentConnectionIdentityFingerprint(accountId, it.deviceId)
@@ -3668,6 +3953,7 @@ internal class AndroidVpnBridge private constructor(
             try {
                 var revoked = false
                 val ended = withTunnelOperation {
+                    automaticRoutes.clear()
                     // If erasing tokens later fails, a separately committed tombstone
                     // still prevents the previous valid session from being resumed.
                     runCatching { invalidateSystemResume() }
@@ -3810,7 +4096,7 @@ internal class AndroidVpnBridge private constructor(
     /**
      * The stealth entries [request]'s transport may use: the account's, usable now for its device,
      * location and endpoint, with a build that has the engine. Without them a stealth request is
-     * refused, and an automatic one connects directly, exactly as a direct one.
+     * refused, and an automatic one can still use the two direct profiles.
      */
     private fun stealthPlanFor(request: WireGuardRequest): StealthPlan? {
         if (request.transport == WireGuardTransport.DIRECT) return null
@@ -4641,6 +4927,7 @@ internal class AndroidVpnBridge private constructor(
         val queued = NativeConnectionTiming.begin(timing, "rpc_execution_queue")
         launchVoidResult(result) {
             queued?.end()
+            val before = synchronized(stateLock) { currentState }
             try {
                 NativeConnectionTiming.spanSuspend(timing, "rpc_execution") { block() }
             }
@@ -4649,8 +4936,14 @@ internal class AndroidVpnBridge private constructor(
                     // An explicit connection, not a system restore: an unclassified failure is
                     // published with the code its own result carries.
                     val failure = messageCode(error, "native_operation_failed")
-                    val showAmnezia = if (activeProtocol == null) amnezia else wireGuardAmnezia
-                    emitState(VpnStatus.ERROR, activeProtocol ?: protocol, failure, amnezia = showAmnezia)
+                    // The last failed attempt already identified the actual engine (possibly AWG
+                    // for an automatic request). Do not publish a second, conflicting terminal event.
+                    val terminal = synchronized(stateLock) { currentState }.takeIf {
+                        protocol == VpnProtocol.WIREGUARD && it !== before && it.protocol == protocol &&
+                            it.status == VpnStatus.ERROR && it.messageCode == failure
+                    }
+                    val showAmnezia = terminal?.amnezia ?: if (activeProtocol == null) amnezia else wireGuardAmnezia
+                    if (terminal == null) emitState(VpnStatus.ERROR, activeProtocol ?: protocol, failure, amnezia = showAmnezia)
                     WireGuardForegroundNotifier.startProtocol(appContext, activeProtocol ?: protocol,
                         VpnStatus.ERROR, requiresAction = trafficUnprotectedAfter(failure), amnezia = showAmnezia)
                 }
@@ -4741,6 +5034,126 @@ internal class AndroidVpnBridge private constructor(
     private fun Map<String, Any?>.transportArgument(): WireGuardTransport =
         if (this[TRANSPORT] == null) WireGuardTransport.DIRECT
         else WireGuardTransport.fromWireValue(this[TRANSPORT] as? String) ?: throw VpnNativeException("invalid_arguments")
+
+    private fun preparedDeviceSlots(accountId: String) = setOf(
+        SecureStorageKeyPolicy.preparedProfile(accountId, amnezia = false),
+        SecureStorageKeyPolicy.preparedProfile(accountId, amnezia = true),
+        SecureStorageKeyPolicy.stealthEntries(accountId),
+    )
+
+    /** Preparing a profile never changes the tile, the resume record or a live tunnel. */
+    private suspend fun cachePreparedProfile(args: Map<String, Any?>, amnezia: Boolean, ticket: Long) = try {
+        val publicKey = args.requiredString("public_key")
+        val request = if (amnezia) AmneziaParameters.parseRequest(args - "public_key")
+        else args.toWireGuardRequest().also { require(it.transport == WireGuardTransport.DIRECT) }
+        withTunnelOperation {
+            requireAccountSession(ticket, request.accountId)
+            sessionLifecycle.current(ticket) {
+                if (readStrict(SecureStorageKeyPolicy.currentDevice(request.accountId)) != request.deviceId) {
+                    throw VpnNativeException("session_operation_cancelled")
+                }
+                preparedProfiles.save(request, publicKey)
+            }
+        }
+    } catch (_: IllegalArgumentException) {
+        throw VpnNativeException("invalid_arguments")
+    } catch (_: java.net.UnknownHostException) {
+        throw VpnNativeException("invalid_arguments")
+    }
+
+    private suspend fun hasCachedProfile(args: Map<String, Any?>, ticket: Long): Boolean {
+        val accountId = args.requiredString(ACCOUNT_ID)
+        val deviceId = args.requiredString(DEVICE_ID)
+        val locationId = args.requiredString(LOCATION_ID)
+        val amnezia = args["amnezia"] as? Boolean ?: throw VpnNativeException("invalid_arguments")
+        return withTunnelOperation {
+            requireAccountSession(ticket, accountId)
+            val found = readStrict(SecureStorageKeyPolicy.currentDevice(accountId)) == deviceId &&
+                preparedProfiles.get(accountId, deviceId, locationId, amnezia) != null
+            sessionLifecycle.check(ticket)
+            found
+        }
+    }
+
+    /** A definitive refusal concerns one device and location. The registered keys remain available for enrolment. */
+    private suspend fun discardPreparedProfile(args: Map<String, Any?>, ticket: Long) {
+        val accountId = args.requiredString(ACCOUNT_ID)
+        val deviceId = args.requiredString(DEVICE_ID)
+        val locationId = args.requiredString(LOCATION_ID)
+        val amnezia = args["amnezia"] as? Boolean ?: throw VpnNativeException("invalid_arguments")
+        withTunnelOperation {
+            requireAccountSession(ticket, accountId)
+            if (readStrict(SecureStorageKeyPolicy.currentDevice(accountId)) != deviceId) {
+                throw VpnNativeException("session_operation_cancelled")
+            }
+            val deleted = mutableSetOf<SecureStorageSlot>()
+            if (preparedProfiles.get(accountId, deviceId, locationId, amnezia) != null) {
+                deleted += SecureStorageKeyPolicy.preparedProfile(accountId, amnezia)
+            }
+            val stealth = if (amnezia) null else storedStealthEntries(accountId)
+            if (stealth != null && stealth.deviceId == deviceId && stealth.locationId == locationId) {
+                deleted += SecureStorageKeyPolicy.stealthEntries(accountId)
+            }
+            if (deleted.isEmpty()) return@withTunnelOperation
+            sessionLifecycle.current(ticket) { store.updateSlotsAtomically(emptyMap(), deleted) }
+        }
+    }
+
+    /**
+     * A cold start may be unable to contact /me. Read only the current device's target and
+     * only for the existing session. No profile, token or server address leaves encrypted storage.
+     * A migration in progress makes the destination ambiguous until the API confirms it.
+     */
+    private suspend fun readPreparedTarget(args: Map<String, Any?>, ticket: Long): Map<String, String>? =
+        withTunnelOperation {
+            sessionLifecycle.check(ticket)
+            val accountId = readStrict(SecureStorageKeyPolicy.activeUser()) ?: return@withTunnelOperation null
+            val deviceId = readStrict(SecureStorageKeyPolicy.currentDevice(accountId)) ?: return@withTunnelOperation null
+            localSession(accountId, deviceId)
+            if (readStrict(SecureStorageKeyPolicy.locationMigration(accountId, deviceId)) != null) {
+                return@withTunnelOperation null
+            }
+            val locationId = if (args.containsKey(LOCATION_ID)) args.requiredString(LOCATION_ID) else null
+            val target = preparedRequest(accountId, deviceId, locationId, args.requiredString("preference"))
+                ?: return@withTunnelOperation null
+            if (target.transport == WireGuardTransport.STEALTH &&
+                runCatching { stealthPlanFor(target) }.getOrNull() == null) return@withTunnelOperation null
+            sessionLifecycle.check(ticket)
+            mapOf(ACCOUNT_ID to accountId, DEVICE_ID to deviceId, LOCATION_ID to target.locationId,
+                LOCATION_NAME to target.locationName)
+        }
+
+    private fun preparedRequest(accountId: String, deviceId: String, locationId: String?,
+        preference: String): WireGuardRequest? {
+        fun profile(amnezia: Boolean) = preparedProfiles.get(accountId, deviceId, locationId, amnezia)
+        return when (preference) {
+            "automatic" -> profile(false)?.copy(transport = WireGuardTransport.AUTO) ?: profile(true)
+            "wireguard" -> profile(false)
+            "amneziawg" -> profile(true)
+            "stealth" -> profile(false)?.copy(transport = WireGuardTransport.STEALTH)
+            else -> throw VpnNativeException("invalid_arguments")
+        }
+    }
+
+    /** Start always rechecks the exact location, even when discovered through readPreparedTarget. */
+    private suspend fun preparedProfileRequest(args: Map<String, Any?>, ticket: Long, epoch: Long): WireGuardRequest {
+        val accountId = args.requiredString(ACCOUNT_ID)
+        val deviceId = args.requiredString(DEVICE_ID)
+        val locationId = args.requiredString(LOCATION_ID)
+        val preference = args.requiredString("preference")
+        return withTunnelOperation {
+            checkRequest(epoch)
+            sessionLifecycle.check(ticket)
+            localSession(accountId, deviceId, identityMismatch = "session_operation_cancelled")
+            preparedRequest(accountId, deviceId, locationId, preference)
+                ?: throw VpnNativeException("cached_profile_unavailable")
+        }
+    }
+
+    /** Recheck under the connection mutex in case a profile was replaced or revoked after lookup. */
+    private fun isPreparedProfileCurrent(request: WireGuardRequest): Boolean =
+        preparedProfiles.get(request.accountId, request.deviceId, request.locationId, request.amnezia != null) ==
+            request.copy(transport = WireGuardTransport.DIRECT)
 
     /**
      * connectCachedWireGuard: the last validated WireGuard profile (the tile's), if it names exactly

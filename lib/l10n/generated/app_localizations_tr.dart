@@ -294,10 +294,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'WireGuard kullanır, WireGuard engellenirse Stealth’i dener.';
+      'Kullanılabilirliğe göre sırasıyla WireGuard’ı, AmneziaWG’yi ve Stealth’i dener.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'WireGuard kullanır.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Önce WireGuard’ı, ardından kullanılabiliyorsa AmneziaWG’yi dener.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -305,7 +306,10 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Kanıtlanmış ve geniş ölçüde uyumlu, WireGuard’dan daha yavaş.';
+      'Yalnızca elle seçilebilir. Birçok ağla uyumludur ancak WireGuard’dan daha yavaştır.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -863,7 +867,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'device_clock_ahead':
           'Bu cihazın saati ileride görünüyor. Oturumunuzun açık kalması için otomatik tarih ve saati açın.',
       'stealth_preference_unavailable':
-          'Stealth şu anda kullanılamıyor. FuzeVPN Otomatik modda bağlanıyor.',
+          'Stealth şu anda kullanılamıyor. Tekrar deneyin veya başka bir protokol seçin.',
       'stealth_update_required':
           'Stealth, FuzeVPN’in daha yeni bir sürümünü gerektiriyor. Uygulamayı Google Play’den güncelleyin.',
       'other':
@@ -1364,7 +1368,7 @@ class AppLocalizationsTr extends AppLocalizations {
           'Android Keystore OpenVPN P-256 CSR\'ını oluşturamadı veya imzalayamadı.',
       'openvpn_renewal_rate_limited': 'Tekrar denemeden önce lütfen bekleyin.',
       'stealth_entries_unavailable':
-          'Bu cihazda geçerli Stealth bilgisi yok. FuzeVPN erişilebilirken bir kez bağlanın veya Otomatik seçeneğini seçin.',
+          'Stealth için etkin bir WireGuard profili gerekir. FuzeVPN’e erişilebildiğinde tekrar deneyin veya başka bir protokol seçin.',
       'stealth_engine_unavailable':
           'Stealth bu cihazda başlatılamıyor. Otomatik veya WireGuard seçeneğini seçin.',
       'stealth_handshake_timeout':

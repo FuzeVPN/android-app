@@ -295,11 +295,11 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Yana amfani da WireGuard kuma yana gwada Stealth idan an toshe WireGuard.';
+      'Yana gwada WireGuard, sai AmneziaWG, sannan Stealth, gwargwadon abin da ake da shi.';
 
   @override
   String get connection_protocolAutomaticDirectHint =>
-      'Yana amfani da WireGuard.';
+      'Yana fara gwada WireGuard, sannan ya gwada AmneziaWG idan akwai.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -307,7 +307,10 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'An gwada shi kuma yana dacewa sosai, amma ya fi WireGuard jinkiri.';
+      'Sai kun zaɓe shi da kanku. Yana aiki da hanyoyin sadarwa da yawa, amma ya fi WireGuard jinkiri.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -859,7 +862,7 @@ class AppLocalizationsHa extends AppLocalizations {
       'device_clock_ahead':
           'Agogon wannan na’ura ya yi gaba. Ku kunna kwanan wata da lokaci na atomatik don ku ci gaba da shiga.',
       'stealth_preference_unavailable':
-          'Ba za a iya amfani da Stealth yanzu ba. FuzeVPN tana haɗawa da Atomatik.',
+          'Ba a iya amfani da Stealth yanzu. Ku sake gwadawa ko ku zaɓi wata ƙa’ida.',
       'stealth_update_required':
           'Stealth na buƙatar sabon sigar FuzeVPN. Ku sabunta manhajar daga Google Play.',
       'other':
@@ -1369,7 +1372,7 @@ class AppLocalizationsHa extends AppLocalizations {
       'openvpn_renewal_rate_limited':
           'Don Allah ku jira kafin ku sake gwadawa.',
       'stealth_entries_unavailable':
-          'Wannan na’ura ba ta da ingantattun bayanan Stealth. Ku haɗa sau ɗaya lokacin da ake iya isa FuzeVPN, ko ku zaɓi Atomatik.',
+          'Stealth yana buƙatar bayanin martabar WireGuard da ke aiki. Ku sake gwadawa idan ana iya isa ga FuzeVPN ko ku zaɓi wata ƙa’ida.',
       'stealth_engine_unavailable':
           'Stealth ba zai iya farawa a wannan na’urar ba. Ku zaɓi Atomatik ko WireGuard.',
       'stealth_handshake_timeout':

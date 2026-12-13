@@ -293,10 +293,11 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'WireGuard භාවිත කරන අතර WireGuard අවහිර නම් Stealth උත්සාහ කරයි.';
+      'ඇති විකල්ප අනුව මුලින් WireGuard හරහාත්, පසුව AmneziaWG හරහාත්, අවසානයේ Stealth හරහාත් සම්බන්ධ වීමට උත්සාහ කරයි.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'WireGuard භාවිත කරයි.';
+  String get connection_protocolAutomaticDirectHint =>
+      'මුලින් WireGuard හරහාත්, පසුව තිබේ නම් AmneziaWG හරහාත් සම්බන්ධ වීමට උත්සාහ කරයි.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -304,7 +305,10 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'පරීක්ෂා කළ සහ පුළුල් ලෙස ගැළපෙන, WireGuard ට වඩා මන්දගාමී.';
+      'අතින් පමණක් තෝරාගත හැක. බොහෝ පද්ධති සමඟ ක්‍රියා කරයි. වේගය WireGuard ට වඩා අඩුය.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -864,7 +868,7 @@ class AppLocalizationsSi extends AppLocalizations {
       'device_clock_ahead':
           'මෙම උපාංගයේ ඔරලෝසුව ඉදිරියට ගොස් ඇති සේ පෙනේ. ගිණුමට පිවිසී සිටීමට ස්වයංක්‍රීය දිනය සහ වේලාව ක්‍රියාත්මක කරන්න.',
       'stealth_preference_unavailable':
-          'Stealth දැන් භාවිත කළ නොහැක. FuzeVPN ස්වයංක්‍රීය ප්‍රකාරයෙන් සම්බන්ධ වේ.',
+          'මේ මොහොතේ Stealth භාවිත කළ නොහැක. නැවත උත්සාහ කරන්න හෝ වෙනත් ප්‍රොටෝකෝලයක් තෝරන්න.',
       'stealth_update_required':
           'Stealth සඳහා FuzeVPN හි නව අනුවාදයක් අවශ්‍යයි. Google Play වෙතින් යෙදුම යාවත්කාලීන කරන්න.',
       'other':
@@ -1362,7 +1366,7 @@ class AppLocalizationsSi extends AppLocalizations {
       'openvpn_renewal_rate_limited':
           'නැවත උත්සාහ කිරීමට පෙර කරුණාකර රැඳී සිටින්න.',
       'stealth_entries_unavailable':
-          'මෙම උපාංගයේ වලංගු Stealth විස්තර නැත. FuzeVPN ලබා ගත හැකි විට එක් වරක් සම්බන්ධ වන්න, නැතහොත් ස්වයංක්‍රීය තෝරන්න.',
+          'Stealth සඳහා සක්‍රිය WireGuard පැතිකඩක් අවශ්‍යයි. FuzeVPN වෙත සම්බන්ධ විය හැකි විට නැවත උත්සාහ කරන්න හෝ වෙනත් ප්‍රොටෝකෝලයක් තෝරන්න.',
       'stealth_engine_unavailable':
           'මෙම උපාංගයේ Stealth ආරම්භ කළ නොහැක. ස්වයංක්‍රීය හෝ WireGuard තෝරන්න.',
       'stealth_handshake_timeout':

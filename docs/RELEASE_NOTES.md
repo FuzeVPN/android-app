@@ -2,32 +2,46 @@
 
 ## Français
 
-- Dans Connexion > Options avancées > Protocole, vous pouvez choisir
-  AmneziaWG 3.1 sur les emplacements compatibles, en IPv4 ou en double
-  pile IPv4 et IPv6. Si le réseau bloque UDP 51821, choisissez un autre
-  protocole. Le mode Automatique ne sélectionne jamais AmneziaWG.
-- AmneziaWG utilise une clé distincte de WireGuard sur le même appareil,
-  y compris en mode invité. Ajouter ce profil ne prend aucune place
-  supplémentaire dans votre quota.
+- **Automatique**, le choix par défaut, essaie WireGuard direct, AmneziaWG
+  3.1 puis Furtif au même emplacement. Si une étape directe échoue, l’app
+  peut la sauter sur le même réseau pendant 24 h au maximum. Un changement
+  de réseau rétablit l’ordre initial.
+- Dans Connexion > Options avancées > Protocole, choisissez WireGuard,
+  AmneziaWG, OpenVPN ou Furtif pour utiliser uniquement ce mode. OpenVPN
+  reste manuel. Furtif essaie toujours le nœud avant le relais, avec
+  REALITY puis XHTTP pour chaque entrée disponible.
+- L’app prépare et chiffre les profils WireGuard et AmneziaWG disponibles
+  et les accès furtifs dès que le service est joignable. Les deux profils
+  utilisent des clés distinctes sur le même appareil, y compris pour un
+  invité. Ils occupent une seule place dans le quota.
 - Changer de protocole conserve le profil et son emplacement. Pour choisir
   un autre emplacement, déconnectez le VPN, sélectionnez **Retirer AmneziaWG**
   et confirmez. Les autres profils sont conservés. Si c’était le dernier
   profil, l’appareil est retiré du compte et sa place est libérée.
 
-La vérification de l’IP de sortie sur un nœud réel reste à effectuer.
+Les délais de connexion et de détection d’un gel restent à calibrer sur
+appareil. L’IP de sortie reste à vérifier sur un nœud réel.
 
 ## English
 
-- In Connection > Advanced options > Protocol, choose AmneziaWG 3.1 at
-  supported locations with IPv4 or dual-stack IPv4 and IPv6. If the network
-  blocks UDP port 51821, choose another protocol. Automatic never selects AmneziaWG.
-- AmneziaWG uses a separate key from WireGuard on the same device, including
-  for guests. Adding the profile uses no additional device slot.
+- **Automatic**, the default, tries direct WireGuard, AmneziaWG 3.1 and
+  then Stealth at the same location. The app can skip blocked direct
+  protocols on the same network for up to 24 hours. A network change
+  restores the original order.
+- In Connection > Advanced options > Protocol, select WireGuard, AmneziaWG,
+  OpenVPN or Stealth to use only that mode. OpenVPN remains manual. Stealth
+  always tries the node before the relay, using REALITY then XHTTP for
+  each available entry.
+- As soon as the service is reachable, the app prepares and encrypts the
+  available WireGuard and AmneziaWG profiles and Stealth entries. Both
+  profiles use separate keys and share a single device slot, including
+  for guests.
 - Switching protocols keeps the profile and its location. To change
   locations, disconnect the VPN, select **Remove AmneziaWG** and confirm.
   Other profiles stay in place. If it was the last
   profile, the device is removed from the account and its slot is freed.
 
+Connection and stall detection timeouts still need testing on devices.
 Exit IP verification on a live node is pending.
 
 ---

@@ -34,7 +34,6 @@ extension _LocationCapacityRecovery on VpnAppController {
     final operation = _sessionOperation;
     final generation = ++_locationsRefreshGeneration;
     final capacityGeneration = ++_capacityRejectionGeneration;
-    final selectionGeneration = _locationSelectionGeneration;
     _capacityRejectedLocations[locationId] = capacityGeneration;
     _setCatalogue(
       List<Location>.unmodifiable(
@@ -72,15 +71,8 @@ extension _LocationCapacityRecovery on VpnAppController {
       }
     }
     check();
-    // A newer manual refresh can own the catalogue while this request waits.
-    // Reconcile against its published list, never this request's old response;
-    // it may have legitimately admitted the location again in the meantime.
-    if (selectionGeneration == _locationSelectionGeneration &&
-        selectedLocation?.id == locationId &&
-        !locations.any((item) => item.id == locationId) &&
-        !isLocationMigrationLocked) {
-      selectedLocation = locations.firstOrNull;
-    }
+    // Keep the requested location. The catalogue lists alternatives,
+    // but only the user can choose another node after a refusal.
     notifyListeners();
   }
 }

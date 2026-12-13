@@ -295,10 +295,11 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Usa WireGuard e prova Stealth se WireGuard è bloccato.';
+      'Prova WireGuard, poi AmneziaWG e infine Stealth, in base alla disponibilità.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Usa WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Prova WireGuard, poi AmneziaWG se disponibile.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -306,7 +307,10 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Collaudato e molto compatibile, più lento di WireGuard.';
+      'Solo selezione manuale. Ampia compatibilità, più lento di WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -870,7 +874,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'device_clock_ahead':
           'L’orologio di questo dispositivo sembra essere avanti. Attiva data e ora automatiche per mantenere l’accesso.',
       'stealth_preference_unavailable':
-          'Stealth non può essere usato per ora. FuzeVPN si connette in Automatico.',
+          'Stealth non è disponibile al momento. Riprova o scegli un altro protocollo.',
       'stealth_update_required':
           'Stealth richiede una versione più recente di FuzeVPN. Aggiorna l’app da Google Play.',
       'other':
@@ -1382,7 +1386,7 @@ class AppLocalizationsIt extends AppLocalizations {
           'Android Keystore non ha potuto creare o firmare il CSR OpenVPN P-256.',
       'openvpn_renewal_rate_limited': 'Attendi prima di riprovare.',
       'stealth_entries_unavailable':
-          'Questo dispositivo non ha dati Stealth validi. Connettiti una volta quando FuzeVPN è raggiungibile, oppure scegli Automatico.',
+          'Stealth richiede un profilo WireGuard attivo. Riprova quando FuzeVPN sarà raggiungibile o scegli un altro protocollo.',
       'stealth_engine_unavailable':
           'Stealth non può avviarsi su questo dispositivo. Scegli Automatico o WireGuard.',
       'stealth_handshake_timeout':

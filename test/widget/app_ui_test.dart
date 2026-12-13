@@ -135,14 +135,13 @@ void main() {
             h.controller.notice?.arguments['code'],
             'stealth_entries_unavailable',
           );
-          final Finder reason = find.text('Stealth n’est pas prêt');
+          final Finder reason = find.text('Furtif n’est pas prêt');
           await _scrollTo(tester, reason);
           expect(reason, findsOneWidget);
           expect(
             find.text(
-              'Cet appareil n’a pas d’accès Stealth valable. Connectez-vous '
-              'une fois quand FuzeVPN est joignable, ou choisissez '
-              'Automatique.',
+              'Le mode Furtif nécessite un profil WireGuard actif. Réessayez '
+              'quand FuzeVPN sera joignable ou choisissez un autre protocole.',
             ),
             findsOneWidget,
           );

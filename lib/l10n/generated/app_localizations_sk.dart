@@ -294,10 +294,11 @@ class AppLocalizationsSk extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Používa WireGuard a skúsi Stealth, ak je WireGuard blokovaný.';
+      'Podľa dostupnosti skúsi najprv WireGuard, potom AmneziaWG a nakoniec Stealth.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Používa WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Najprv skúsi WireGuard a potom AmneziaWG, ak je k dispozícii.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -305,7 +306,10 @@ class AppLocalizationsSk extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Osvedčený a široko kompatibilný, pomalší než WireGuard.';
+      'Dá sa vybrať iba ručne. Je široko kompatibilný, ale pomalší než WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -861,7 +865,7 @@ class AppLocalizationsSk extends AppLocalizations {
       'device_clock_ahead':
           'Hodiny tohto zariadenia idú napred. Zapnite automatický dátum a čas, aby ste zostali prihlásení.',
       'stealth_preference_unavailable':
-          'Stealth teraz nemožno použiť. FuzeVPN sa pripojí v režime Automaticky.',
+          'Stealth momentálne nie je k dispozícii. Skúste to znova alebo vyberte iný protokol.',
       'stealth_update_required':
           'Stealth vyžaduje novšiu verziu FuzeVPN. Aktualizujte aplikáciu z Google Play.',
       'other':
@@ -1364,7 +1368,7 @@ class AppLocalizationsSk extends AppLocalizations {
           'Android Keystore nemohol vytvoriť ani podpísať žiadosť CSR P-256 pre OpenVPN.',
       'openvpn_renewal_rate_limited': 'Počkajte, prosím, a skúste to znova.',
       'stealth_entries_unavailable':
-          'Toto zariadenie nemá platné údaje pre Stealth. Raz sa pripojte, keď je FuzeVPN dostupný, alebo zvoľte Automaticky.',
+          'Stealth vyžaduje aktívny profil WireGuard. Skúste to znova, keď bude služba FuzeVPN dostupná, alebo vyberte iný protokol.',
       'stealth_engine_unavailable':
           'Stealth sa na tomto zariadení nedá spustiť. Zvoľte Automaticky alebo WireGuard.',
       'stealth_handshake_timeout':

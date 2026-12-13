@@ -474,6 +474,7 @@ abstract final class AppCopy {
         localizations.connection_protocolWireGuardHint,
       'connection.protocolOpenVpnHint' =>
         localizations.connection_protocolOpenVpnHint,
+      'connection.protocolStealth' => localizations.connection_protocolStealth,
       'connection.protocolStealthHint' =>
         localizations.connection_protocolStealthHint,
       'connection.protocolAmneziaWgHint' =>

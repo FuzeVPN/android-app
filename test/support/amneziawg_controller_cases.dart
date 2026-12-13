@@ -31,7 +31,9 @@ AmneziaProfile _amneziaProfile({
   },
 }, retryAfterSeconds: retryAfterSeconds);
 
-class _AmneziaApi extends _FakeApi implements AmneziaApiRepository {
+class _AmneziaApi extends _FakeApi with _AmneziaApiSupport {}
+
+mixin _AmneziaApiSupport on _FakeApi implements AmneziaApiRepository {
   final profiles = <VpnProtocol>{};
   final createdAmnezia = <(String, String, String, bool)>[];
   final attachedAmnezia = <(String, String, String, bool)>[];
@@ -135,7 +137,9 @@ class _AmneziaApi extends _FakeApi implements AmneziaApiRepository {
   }
 }
 
-class _AmneziaTunnel extends _FakeTunnel implements AmneziaNativeGateway {
+class _AmneziaTunnel extends _FakeTunnel with _AmneziaTunnelSupport {}
+
+mixin _AmneziaTunnelSupport on _FakeTunnel implements AmneziaNativeGateway {
   final amneziaKeyAccounts = <String>[];
   final renewedWireGuard = <(String, String, String)>[];
 
@@ -192,17 +196,10 @@ typedef _AmneziaHarness = ({
   _FakePreferences preferences,
 });
 
-Future<_AmneziaHarness> _amneziaHarness({
-  Set<VpnProtocol> profiles = const {},
-  ProtocolPreference preference = ProtocolPreference.amneziaWg,
-  bool dualStack = false,
-  bool compatible = true,
-  bool guest = false,
-  Future<void> Function(Duration)? delay,
-}) async {
+Location _amneziaLocation({bool dualStack = false, bool compatible = true}) {
   // Advertise opposite IP families to detect accidental use of the legacy
   // location capability when asking for an AmneziaWG profile.
-  final location = Location.fromJson({
+  return Location.fromJson({
     'id': _frankfurt.id,
     'city': _frankfurt.city,
     'country_code': _frankfurt.countryCode,
@@ -216,6 +213,20 @@ Future<_AmneziaHarness> _amneziaHarness({
       },
     },
   });
+}
+
+Future<_AmneziaHarness> _amneziaHarness({
+  Set<VpnProtocol> profiles = const {},
+  ProtocolPreference preference = ProtocolPreference.amneziaWg,
+  bool dualStack = false,
+  bool compatible = true,
+  bool guest = false,
+  Future<void> Function(Duration)? delay,
+}) async {
+  final location = _amneziaLocation(
+    dualStack: dualStack,
+    compatible: compatible,
+  );
   final api = _AmneziaApi()
     ..profilesByToken['session-a'] = guest
         ? const UserProfile(userId: 'user-a', identityKind: 'guest')
@@ -256,14 +267,19 @@ void amneziaControllerTests() {
   const binding = ('session-a', 'device-current');
 
   group('AmneziaWG controller', () {
-    test('a compatible catalogue leaves Automatic on WireGuard', () async {
-      final h = await _amneziaHarness(preference: ProtocolPreference.automatic);
-      expect(h.controller.amneziaProposable, isTrue);
-      await h.controller.connect();
-      expect(h.tunnel.wireGuardConnections, hasLength(1));
-      expect(h.tunnel.amneziaKeyAccounts, isEmpty);
-      expect(h.api.createdAmnezia, isEmpty);
-    });
+    test(
+      'Automatic can start on a gateway without profile preparation',
+      () async {
+        final h = await _amneziaHarness(
+          preference: ProtocolPreference.automatic,
+        );
+        expect(h.controller.amneziaProposable, isTrue);
+        await h.controller.connect();
+        expect(h.tunnel.wireGuardConnections, hasLength(1));
+        expect(h.tunnel.amneziaKeyAccounts, isEmpty);
+        expect(h.api.createdAmnezia, isEmpty);
+      },
+    );
 
     test('a saved choice on an incompatible node never falls back', () async {
       final h = await _amneziaHarness(compatible: false);
@@ -760,6 +776,14 @@ void amneziaControllerTests() {
       expect(h.api.revokeOpenVpnProfileIds, isEmpty);
       expect(h.api.revokedAmnezia, isEmpty);
       expect(h.api.revokeDeviceIds, isEmpty);
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.controller.selectedLocation?.id, _frankfurt02.id);
+      expect(h.preferences.selectedLocation, _frankfurt02.id);
+      expect(h.controller.amneziaLocationLocked, isTrue);
+      await h.controller.selectLocation(_frankfurt);
+      expect(h.controller.selectedLocation?.id, _frankfurt.id);
+      expect(h.preferences.selectedLocation, _frankfurt.id);
+      expect(h.api.startMigrationCalls, isEmpty);
       expect(h.tunnel.wireGuardConnections, isEmpty);
     });
 

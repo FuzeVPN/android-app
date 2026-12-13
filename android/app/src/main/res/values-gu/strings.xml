@@ -20,4 +20,5 @@
     <string name="vpn_tile_reconnecting">ફરીથી કનેક્ટ થઈ રહ્યું છે… · %1$s</string>
     <string name="vpn_notification_waiting_network">નેટવર્કની રાહ જોવાઈ રહી છે · %1$s</string>
     <string name="vpn_tile_waiting_network">નેટવર્કની રાહ જોવાઈ રહી છે · %1$s</string>
+    <string name="vpn_protocol_stealth">Stealth</string>
 </resources>

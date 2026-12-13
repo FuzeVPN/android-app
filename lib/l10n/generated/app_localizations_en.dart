@@ -293,10 +293,11 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Uses WireGuard and tries Stealth if WireGuard is blocked.';
+      'Tries WireGuard, then AmneziaWG, then Stealth, depending on availability.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Uses WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Tries WireGuard, then AmneziaWG if available.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -304,7 +305,10 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Proven and widely compatible, slower than WireGuard.';
+      'Manual selection only. Widely compatible, slower than WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -857,7 +861,7 @@ class AppLocalizationsEn extends AppLocalizations {
       'device_clock_ahead':
           'This device’s clock seems to be ahead. Turn on automatic date and time to stay signed in.',
       'stealth_preference_unavailable':
-          'Stealth cannot be used for now. FuzeVPN connects with Automatic.',
+          'Stealth is currently unavailable. Try again or choose another protocol.',
       'stealth_update_required':
           'Stealth needs a newer version of FuzeVPN. Update the app from Google Play.',
       'other':
@@ -1349,7 +1353,7 @@ class AppLocalizationsEn extends AppLocalizations {
           'Android Keystore could not create or sign the OpenVPN P-256 CSR.',
       'openvpn_renewal_rate_limited': 'Please wait before trying again.',
       'stealth_entries_unavailable':
-          'This device has no valid Stealth details. Connect once while FuzeVPN is reachable, or choose Automatic.',
+          'Stealth needs an active WireGuard profile. Try again when FuzeVPN is reachable, or choose another protocol.',
       'stealth_engine_unavailable':
           'Stealth cannot start on this device. Choose Automatic or WireGuard.',
       'stealth_handshake_timeout':

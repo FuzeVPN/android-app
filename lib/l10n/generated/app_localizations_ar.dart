@@ -289,10 +289,11 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'يستخدم WireGuard ويجرّب Stealth إذا كان WireGuard محظورًا.';
+      'يجرّب WireGuard ثم AmneziaWG ثم Stealth حسب التوفر.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'يستخدم WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'يجرّب WireGuard ثم AmneziaWG إن كان متاحًا.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -300,7 +301,10 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'موثوق ومتوافق على نطاق واسع، لكنه أبطأ من WireGuard.';
+      'يُختار يدويًا فقط. متوافق على نطاق واسع، لكنه أبطأ من WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -842,7 +846,7 @@ class AppLocalizationsAr extends AppLocalizations {
       'device_clock_ahead':
           'يبدو أن ساعة هذا الجهاز متقدّمة. فعّل ضبط التاريخ والوقت تلقائيًا للبقاء مسجّلًا الدخول.',
       'stealth_preference_unavailable':
-          'لا يمكن استخدام Stealth حاليًا. يتصل FuzeVPN في وضع تلقائي.',
+          'Stealth غير متاح حاليًا. حاول مرة أخرى أو اختر بروتوكولًا آخر.',
       'stealth_update_required':
           'يحتاج Stealth إلى إصدار أحدث من FuzeVPN. حدّث التطبيق من Google Play.',
       'other':
@@ -1322,7 +1326,7 @@ class AppLocalizationsAr extends AppLocalizations {
           'تعذر على Android Keystore إنشاء CSR لـ OpenVPN أو توقيعه.',
       'openvpn_renewal_rate_limited': 'يرجى الانتظار قبل المحاولة مجددًا.',
       'stealth_entries_unavailable':
-          'لا توجد على هذا الجهاز بيانات Stealth صالحة. اتصل مرة واحدة عندما يكون FuzeVPN متاحًا، أو اختر تلقائي.',
+          'يتطلب Stealth ملف تعريف WireGuard نشطًا. حاول مرة أخرى عند إمكانية الوصول إلى FuzeVPN أو اختر بروتوكولًا آخر.',
       'stealth_engine_unavailable':
           'تعذّر تشغيل Stealth على هذا الجهاز. اختر تلقائي أو WireGuard.',
       'stealth_handshake_timeout':

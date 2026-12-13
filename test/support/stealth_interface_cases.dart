@@ -76,6 +76,10 @@ List<String> _protocolOptionsShown(WidgetTester tester) => tester
     .toList();
 
 void stealthInterfaceTests() {
+  const direct = 'Essaie WireGuard, puis AmneziaWG si disponible.';
+  const withStealth =
+      'Essaie WireGuard, puis AmneziaWG et enfin Furtif, '
+      'selon leur disponibilité.';
   group('stealth: protocol options', () {
     testWidgets('without the mode: Automatic, WireGuard and OpenVPN, each '
         'with its description', (tester) async {
@@ -91,24 +95,26 @@ void stealthInterfaceTests() {
       ]);
       // The option, and the subtitle of the connection details.
       expect(find.text('Automatique'), findsNWidgets(2));
-      expect(find.text('Utilise WireGuard.'), findsOneWidget);
+      expect(find.text(direct), findsOneWidget);
       expect(
         find.text('Rapide et sûr : le meilleur choix au quotidien.'),
         findsOneWidget,
       );
       expect(
-        find.text('Éprouvé et très compatible, plus lent que WireGuard.'),
+        find.text(
+          'Sélection manuelle uniquement. Très compatible, plus lent que '
+          'WireGuard.',
+        ),
         findsOneWidget,
       );
-      expect(find.text('Stealth'), findsNothing);
-      expect(find.textContaining('Stealth'), findsNothing);
+      expect(find.textContaining('Furtif'), findsNothing);
       expect(_protocolTile(tester, 'automatic').selected, isTrue);
       expect(_protocolTile(tester, 'wireguard').selected, isFalse);
       expect(find.text('Protocole · Automatique'), findsNWidgets(2));
       expect(
         tester.getSemantics(_protocolOption('automatic')),
         isSemantics(
-          label: 'Automatique\nUtilise WireGuard.',
+          label: 'Automatique\n$direct',
           isButton: true,
           hasSelectedState: true,
           isSelected: true,
@@ -158,14 +164,9 @@ void stealthInterfaceTests() {
         'openvpn',
         'stealth',
       ]);
-      expect(
-        find.text(
-          'Utilise WireGuard et essaie Stealth si WireGuard est bloqué.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.text('Utilise WireGuard.'), findsNothing);
-      expect(find.text('Stealth'), findsOneWidget);
+      expect(find.text(withStealth), findsOneWidget);
+      expect(find.text(direct), findsNothing);
+      expect(find.text('Furtif'), findsOneWidget);
       expect(
         find.text(
           'Pour les réseaux et les pays qui bloquent les VPN : fait passer la '
@@ -182,11 +183,11 @@ void stealthInterfaceTests() {
       await tester.runAsync(pumpEventQueue);
       expect(h.preferences.selectedProtocol, 'stealth');
       expect(_protocolTile(tester, 'stealth').selected, isTrue);
-      expect(find.text('Protocole · Stealth'), findsNWidgets(2));
+      expect(find.text('Protocole · Furtif'), findsNWidgets(2));
     });
 
-    testWidgets('Stealth saved but not offered is hidden, and Automatic is '
-        'shown selected', (tester) async {
+    testWidgets('saved Stealth stays explicit when the service hides the '
+        'option and no other protocol is selected', (tester) async {
       final h = await tester.runAsync(
         () => _stealthHarness(
           preference: 'stealth',
@@ -203,9 +204,13 @@ void stealthInterfaceTests() {
         'wireguard',
         'openvpn',
       ]);
-      expect(_protocolTile(tester, 'automatic').selected, isTrue);
-      expect(find.text('Utilise WireGuard.'), findsOneWidget);
-      expect(find.text('Protocole · Automatique'), findsNWidgets(2));
+      for (final option in _protocolOptionsShown(tester)) {
+        expect(_protocolTile(tester, option).selected, isFalse);
+      }
+      expect(find.text(direct), findsOneWidget);
+      expect(find.text('Protocole · Furtif indisponible'), findsNWidgets(2));
+      final connect = find.widgetWithText(FilledButton, 'Se connecter');
+      expect(tester.widget<FilledButton>(connect).onPressed, isNull);
       // The saved choice stays as it is.
       expect(controller.protocolPreference, ProtocolPreference.stealth);
       expect(h.preferences.selectedProtocol, 'stealth');
@@ -223,7 +228,7 @@ void stealthInterfaceTests() {
       addTearDown(() => tester.runAsync(h!.close));
       final controller = h!.controller;
       await _showProtocolOptions(tester, controller);
-      expect(_protocolTile(tester, 'automatic').selected, isTrue);
+      expect(_protocolTile(tester, 'automatic').selected, isFalse);
       expect(_protocolTile(tester, 'automatic').onSelected, isNotNull);
       expect(controller.protocolPreference, ProtocolPreference.stealth);
       await tester.tap(_protocolOption('automatic'));
@@ -257,7 +262,7 @@ void stealthInterfaceTests() {
       expect(controller.selectedLocation?.id, _frankfurt02.id);
       await _showProtocolOptions(tester, controller);
 
-      expect(find.text('Stealth indisponible'), findsOneWidget);
+      expect(find.text('Furtif indisponible'), findsOneWidget);
       expect(_protocolTile(tester, 'stealth').onSelected, isNull);
       expect(_protocolTile(tester, 'automatic').onSelected, isNotNull);
       expect(controller.isStealthLocation(_frankfurt), isTrue);
@@ -371,8 +376,8 @@ void stealthInterfaceTests() {
         transport: VpnTransport.stealth,
       );
       await _showProtocolOptions(tester, h.controller);
-      expect(find.text('Protocole · Stealth'), findsNWidgets(2));
-      expect(find.text('Stealth'), findsOneWidget);
+      expect(find.text('Protocole · Furtif'), findsNWidgets(2));
+      expect(find.text('Furtif'), findsOneWidget);
       // Automatic stays the choice: the tunnel only went through Stealth.
       expect(_protocolTile(tester, 'automatic').selected, isTrue);
 
@@ -403,7 +408,7 @@ void stealthInterfaceTests() {
       expect(_protocolOptionsShown(tester), isNot(contains('stealth')));
       expect(find.byKey(const ValueKey('stealth-update')), findsOneWidget);
       expect(find.text('Mettre à jour'), findsOneWidget);
-      expect(find.text('Mise à jour nécessaire pour Stealth'), findsOneWidget);
+      expect(find.text('Mise à jour nécessaire pour Furtif'), findsOneWidget);
       expect(find.textContaining('Google Play'), findsNothing);
     });
 
@@ -458,7 +463,7 @@ void stealthInterfaceTests() {
       );
       await tester.pumpWidget(const SizedBox.shrink());
       await show();
-      expect(find.text('Mise à jour nécessaire pour Stealth'), findsOneWidget);
+      expect(find.text('Mise à jour nécessaire pour Furtif'), findsOneWidget);
       expect(
         find.byKey(const ValueKey('connection-error-update-app')),
         findsOneWidget,
@@ -529,15 +534,15 @@ void stealthInterfaceTests() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Stealth n’est pas prêt'), findsOneWidget);
+      expect(find.text('Furtif n’est pas prêt'), findsOneWidget);
       expect(
         find.text(
-          'Cet appareil n’a pas d’accès Stealth valable. Connectez-vous une '
-          'fois quand FuzeVPN est joignable, ou choisissez Automatique.',
+          'Le mode Furtif nécessite un profil WireGuard actif. Réessayez '
+          'quand FuzeVPN sera joignable ou choisissez un autre protocole.',
         ),
         findsOneWidget,
       );
-      expect(find.text('Protocole · Stealth'), findsWidgets);
+      expect(find.text('Protocole · Furtif'), findsWidgets);
       expect(find.text('Protocole · Automatique'), findsNothing);
       // Trying again is the main button; the update is not the remedy.
       final Finder connect = find.widgetWithText(FilledButton, 'Se connecter');
@@ -550,28 +555,29 @@ void stealthInterfaceTests() {
       expect(controller.canSelectProtocol, isTrue);
     });
 
-    testWidgets('Stealth refused because the service withdrew it: the error, '
-        'Automatic shown, and the notice says the next connection is '
-        'Automatic', (tester) async {
+    testWidgets('withdrawn Stealth shows the error and alternatives without '
+        'switching to Automatic', (tester) async {
       final controller = await refusedStealthConnection(
         tester,
         const ApiException(statusCode: 409, errorCode: 'stealth_unavailable'),
       );
       expect(controller.tunnelState.phase, VpnRuntimePhase.error);
       expect(find.text('Connexion indisponible'), findsOneWidget);
-      expect(find.text('Stealth indisponible'), findsOneWidget);
+      expect(find.text('Furtif indisponible'), findsWidgets);
       expect(
         find.text(
-          'Stealth ne peut pas être utilisé pour le moment. FuzeVPN se '
-          'connecte en Automatique.',
+          'Le mode Furtif est indisponible pour le moment. Réessayez ou '
+          'choisissez un autre protocole.',
         ),
         findsOneWidget,
       );
-      expect(find.text('Stealth n’est pas prêt'), findsNothing);
-      expect(find.text('Protocole · Automatique'), findsWidgets);
-      expect(find.text('Protocole · Stealth'), findsNothing);
+      expect(find.text('Furtif n’est pas prêt'), findsNothing);
+      expect(find.text('Protocole · Automatique'), findsNothing);
+      expect(find.text('Protocole · Furtif indisponible'), findsWidgets);
       final Finder connect = find.widgetWithText(FilledButton, 'Se connecter');
-      expect(tester.widget<FilledButton>(connect).onPressed, isNotNull);
+      expect(tester.widget<FilledButton>(connect).onPressed, isNull);
+      expect(_protocolTile(tester, 'automatic').selected, isFalse);
+      expect(_protocolTile(tester, 'automatic').onSelected, isNotNull);
       expect(
         find.byKey(const ValueKey('connection-error-update-app')),
         findsNothing,

@@ -56,7 +56,7 @@ class WireGuardHandshakeTest {
         WireGuardController::class.java.getDeclaredMethod(
             "waitForHandshake", managedTunnelClass, Key::class.java,
             kotlin.jvm.functions.Function0::class.java, Long::class.javaPrimitiveType,
-        ).apply { isAccessible = true }.invoke(controller, tunnel, peerKey, isCurrent, 30_000L) as TunnelStatistics?
+        ).apply { isAccessible = true }.invoke(controller, tunnel, peerKey, isCurrent, WireGuardController.Timeouts().handshakeMillis) as TunnelStatistics?
 
     private fun waitForHandshake(controller: WireGuardController, isCurrent: () -> Boolean): Boolean =
         activation(controller, isCurrent) != null
@@ -110,8 +110,10 @@ class WireGuardHandshakeTest {
         assertEquals(TunnelStatistics(100, 200, 5_000), activation)
         // The proof connect() publishes after that handshake, here without an active tunnel.
         val proof = Class.forName("com.fuzevpn.android.WireGuardController\$ProvenConnection")
-            .getDeclaredConstructor(Key::class.java, TunnelStatistics::class.java, Pair::class.java, Boolean::class.javaPrimitiveType)
-            .apply { isAccessible = true }.newInstance(peerKey, activation, null, false)
+            .getDeclaredConstructor(Key::class.java, TunnelStatistics::class.java, Pair::class.java,
+                Boolean::class.javaPrimitiveType, TunnelNetworkSpec::class.java)
+            .apply { isAccessible = true }.newInstance(peerKey, activation, null, false,
+                TunnelNetworkSpec.ipv4("10.10.0.6/32", listOf("0.0.0.0/0")))
         WireGuardController::class.java.getDeclaredField("provenConnection").apply { isAccessible = true }
             .set(controller, proof)
         assertNull(controller.recoveryBaseline())

@@ -14,6 +14,25 @@ void amneziaInterfaceTests() {
       await tester.pumpAndSettle();
     }
 
+    testWidgets('a prepared device offers all five choices in order with '
+        'Automatic selected by default', (tester) async {
+      final h = await tester.runAsync(_preparedHarness);
+      await _showProtocolOptions(tester, h!.controller);
+      final options = tester.widgetList<ProtocolOptionTile>(
+        find.byType(ProtocolOptionTile),
+      );
+      expect(options.map((tile) => tile.label), [
+        'Automatique',
+        'WireGuard',
+        'AmneziaWG',
+        'OpenVPN',
+        'Furtif',
+      ]);
+      expect(options.singleWhere((tile) => tile.selected).label, 'Automatique');
+      expect(options.map((tile) => tile.onSelected), everyElement(isNotNull));
+      expect(h.tunnel.starts, isEmpty);
+    });
+
     testWidgets('a 3.1 node offers a manual option and keeps Automatic', (
       tester,
     ) async {
@@ -22,8 +41,8 @@ void amneziaInterfaceTests() {
       expect(_protocolOptionsShown(tester), [
         'automatic',
         'wireguard',
-        'openvpn',
         'amneziawg',
+        'openvpn',
       ]);
       expect(_protocolTile(tester, 'automatic').selected, isTrue);
       expect(
@@ -97,7 +116,7 @@ void amneziaInterfaceTests() {
       expect(h.tunnel.openVpnConnections, isEmpty);
     });
 
-    testWidgets('the fifth option never displaces Stealth or Automatic', (
+    testWidgets('the five options keep their order with a saved protocol', (
       tester,
     ) async {
       final h = await tester.runAsync(
@@ -108,9 +127,9 @@ void amneziaInterfaceTests() {
       expect(_protocolOptionsShown(tester), [
         'automatic',
         'wireguard',
+        'amneziawg',
         'openvpn',
         'stealth',
-        'amneziawg',
       ]);
       expect(_protocolTile(tester, 'amneziawg').selected, isTrue);
       expect(_protocolTile(tester, 'amneziawg').onSelected, isNull);
@@ -145,8 +164,8 @@ void amneziaInterfaceTests() {
       expect(tester.widget<InkWell>(target).onTap, isNull);
     });
 
-    testWidgets('a running tunnel keeps its real protocol and handshake '
-        'when the saved choice and catalogue differ', (tester) async {
+    testWidgets('Automatic stays selected while the active AmneziaWG '
+        'tunnel and its handshake are shown', (tester) async {
       final h = await _amneziaHarness(
         preference: ProtocolPreference.automatic,
         compatible: false,
@@ -159,8 +178,10 @@ void amneziaInterfaceTests() {
       );
       await _showProtocolOptions(tester, h.controller);
       expect(find.text('Protocole · AmneziaWG'), findsNWidgets(2));
-      expect(_protocolTile(tester, 'amneziawg').selected, isTrue);
+      expect(_protocolTile(tester, 'automatic').selected, isTrue);
+      expect(_protocolTile(tester, 'amneziawg').selected, isFalse);
       expect(_protocolTile(tester, 'amneziawg').onSelected, isNull);
+      expect(h.preferences.selectedProtocol, 'automatic');
       expect(tester.widget<TextButton>(remove).onPressed, isNull);
       await tap(tester, find.byKey(const PageStorageKey('connection-details')));
       expect(find.text('Dernier échange sécurisé'), findsOneWidget);

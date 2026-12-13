@@ -293,10 +293,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Dùng WireGuard và thử Stealth nếu WireGuard bị chặn.';
+      'Thử lần lượt WireGuard, AmneziaWG rồi Stealth, tùy theo giao thức nào khả dụng.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Dùng WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Thử WireGuard trước, sau đó thử AmneziaWG nếu khả dụng.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -304,7 +305,10 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Đã được kiểm chứng và tương thích rộng, chậm hơn WireGuard.';
+      'Chỉ có thể chọn thủ công. Tương thích rộng rãi nhưng chậm hơn WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -857,7 +861,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'device_clock_ahead':
           'Đồng hồ của thiết bị này có vẻ đang chạy nhanh. Hãy bật ngày và giờ tự động để duy trì trạng thái đăng nhập.',
       'stealth_preference_unavailable':
-          'Hiện không thể dùng Stealth. FuzeVPN kết nối ở chế độ Tự động.',
+          'Stealth hiện không khả dụng. Hãy thử lại hoặc chọn giao thức khác.',
       'stealth_update_required':
           'Stealth cần phiên bản FuzeVPN mới hơn. Hãy cập nhật ứng dụng từ Google Play.',
       'other':
@@ -1348,7 +1352,7 @@ class AppLocalizationsVi extends AppLocalizations {
           'Android Keystore không thể tạo hoặc ký CSR OpenVPN P-256.',
       'openvpn_renewal_rate_limited': 'Vui lòng đợi trước khi thử lại.',
       'stealth_entries_unavailable':
-          'Thiết bị này không có thông tin Stealth hợp lệ. Hãy kết nối một lần khi FuzeVPN truy cập được, hoặc chọn Tự động.',
+          'Stealth cần một hồ sơ WireGuard đang hoạt động. Hãy thử lại khi có thể kết nối với FuzeVPN hoặc chọn giao thức khác.',
       'stealth_engine_unavailable':
           'Stealth không thể khởi động trên thiết bị này. Hãy chọn Tự động hoặc WireGuard.',
       'stealth_handshake_timeout':

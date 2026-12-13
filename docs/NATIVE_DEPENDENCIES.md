@@ -100,10 +100,12 @@ Le 12 décembre 2026, un essai d’interopérabilité entre le client et
 et des TUN simulés. Le test vérifie l’échange authentifié, les paquets et
 les compteurs sur les deux moteurs Go.
 
-La qualification sur Android doit encore comparer l’adresse de sortie à celle
-attestée pour le nœud, en IPv4 et en IPv6 séparément, vérifier DNS AAAA,
-la reprise et la révocation. La sonde HTTPS de l’application ne fournit
-aucune attestation d’adresse.
+Le pont Android valide la connexion à la poignée de main du pair attendu.
+La sonde HTTPS en arrière-plan aide à détecter une interruption du trafic
+juste après cet échange. La qualification sur appareil doit encore comparer
+l’adresse de sortie à celle attestée pour le nœud en IPv4 et en IPv6,
+vérifier le DNS AAAA, la reprise et la révocation, puis calibrer les
+[délais de connexion](ARCHITECTURE.md#mode-furtif-et-protocole-automatique).
 
 ### Moteur furtif (Xray-core)
 
@@ -142,8 +144,8 @@ emballe en VLESS + REALITY (TCP brut ou XHTTP) jusqu’à l’endpoint réel du 
   sortante. `wireguard_port` est le `ListenPort` de WireGuard, que l’app tire
   dans la plage dynamique (49152-65535, seize tirages au plus) dès qu’un essai
   furtif est possible. Sans port libre (une autre app peut tenir toute la
-  plage), Stealth échoue avant le tunnel (`stealth_engine_unavailable`) et
-  Automatique se connecte en direct, sans port fixe (audit du 9/12/2026, B13).
+  plage), Furtif échoue avec `stealth_engine_unavailable`. Les étapes directes
+  du mode Automatique restent indépendantes de la disponibilité de ce port.
 - Le contrôleur de numérotation, enregistré une fois, refuse tout socket sans
   instance active ou vers une autre adresse que `address:port` du candidat
   courant, puis exige `protectSocket(fd) == true`. L’arrêt annule le contexte

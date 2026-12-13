@@ -4,8 +4,8 @@ import android.content.Context
 
 /**
  * The words of the VPN notification: its title and its text, each a string resource that takes the
- * protocol label (« WireGuard », « AmneziaWG », « Stealth » for a WireGuard tunnel through the stealth engine, as the
- * application says it, « OpenVPN », or « VPN » without a protocol) when it has one.
+ * protocol label (« WireGuard », « AmneziaWG », the localized stealth mode name, « OpenVPN »,
+ * or « VPN » without a protocol) when it has one.
  * VpnForegroundService.notificationFor shows them. Decided apart from Android's Notification so that
  * the bridge-host suite renders what each call of the bridge leaves shown (fakes/HostSingletons.kt).
  */
@@ -20,6 +20,8 @@ internal data class VpnNotificationText(val title: Int, val text: Int, val proto
         else context.getString(id, protocolLabel)
 
     companion object {
+        const val DEFAULT_STEALTH_LABEL = "Stealth"
+
         /**
          * [actionRequired]: the bridge decided that the traffic leaves outside the VPN (no tunnel, no
          * unconfirmed stop, no lockdown: AndroidVpnBridge.trafficUnprotected) of an ERROR or a CONNECTING;
@@ -35,8 +37,8 @@ internal data class VpnNotificationText(val title: Int, val text: Int, val proto
         fun of(protocol: VpnProtocol?, status: VpnStatus, reconnecting: Boolean = false,
                actionRequired: Boolean = false, waitingForNetwork: Boolean = false,
                stealth: Boolean = false, stealthStalled: Boolean = false, openApp: Boolean = false,
-               amnezia: Boolean = false): VpnNotificationText {
-            val label = protocol?.let { protocolLabel(it, stealth, amnezia) } ?: "VPN"
+               amnezia: Boolean = false, stealthLabel: String = DEFAULT_STEALTH_LABEL): VpnNotificationText {
+            val label = protocol?.let { protocolLabel(it, stealth, amnezia, stealthLabel) } ?: "VPN"
             val title = if (openApp && status == VpnStatus.ERROR) R.string.vpn_tile_setup_required
                 else R.string.vpn_notification_title
             return when {
@@ -72,11 +74,16 @@ internal data class VpnNotificationText(val title: Int, val text: Int, val proto
             }
         }
 
-        /** The protocol's name, as the notification and the tile show it; invariable. */
-        fun protocolLabel(protocol: VpnProtocol, stealth: Boolean = false, amnezia: Boolean = false): String = when (protocol) {
+        /** The notification and tile use the same localized label for stealth mode as the app. */
+        fun protocolLabel(
+            protocol: VpnProtocol,
+            stealth: Boolean,
+            amnezia: Boolean,
+            stealthLabel: String,
+        ): String = when (protocol) {
             VpnProtocol.WIREGUARD -> when {
                 amnezia -> "AmneziaWG"
-                stealth -> "Stealth"
+                stealth -> stealthLabel
                 else -> "WireGuard"
             }
             VpnProtocol.OPENVPN -> "OpenVPN"

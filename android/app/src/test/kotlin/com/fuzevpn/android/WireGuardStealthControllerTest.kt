@@ -100,8 +100,7 @@ class WireGuardStealthControllerTest {
         val started = System.nanoTime()
         assertFalse(controller.connect(request(WireGuardTransport.STEALTH), stealth = plan()))
         val elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - started)
-        val (count, bound) = WireGuardController.stealthBounds(FAST, 3, directFirst = false)
-        assertEquals(3, count)
+        val bound = WireGuardController.stealthBoundMillis(FAST, 3, directFirst = false)
         assertTrue("$elapsed ms", elapsed in (3 * FAST.stealthWindowMillis - 150)..bound)
         assertEquals(listOf(A_RAW, A_XHTTP, B_RAW), engine.servers)
         assertEquals(1, backend.ups.get())
@@ -349,62 +348,92 @@ class WireGuardStealthControllerTest {
         assertNull(engine.alive)
     }
 
-    @Test fun connectionBoundsFollowTheCandidatesAndNeverExceedTwoMinutes() {
+    @Test fun oneFullEightSecondWindowPerCandidateIncludingTheLastRelayTransport() {
         val production = WireGuardController.Timeouts()
-        assertEquals(12_000L, production.stealthWindowMillis)
-        assertEquals(120_000L, production.stealthConnectLimitMillis)
-        // Start, then one window of 12 s per candidate; Automatique has its direct window first.
-        assertEquals(1 to 27_000L, WireGuardController.stealthBounds(production, 1, directFirst = false))
-        assertEquals(1 to 39_000L, WireGuardController.stealthBounds(production, 1, directFirst = true))
-        assertEquals(6 to 87_000L, WireGuardController.stealthBounds(production, 6, directFirst = false))
-        // Three entries, both transports, both families: 8 of 12 fit (each entry's first among them).
-        assertEquals(8 to 111_000L, WireGuardController.stealthBounds(production, 12, directFirst = false))
-        assertEquals(7 to 111_000L, WireGuardController.stealthBounds(production, 12, directFirst = true))
-        for (candidates in 1..12) for (auto in listOf(false, true)) {
-            assertTrue(WireGuardController.stealthBounds(production, candidates, auto).second <= 120_000L)
+        assertEquals(8_000L, production.handshakeMillis)
+        assertEquals(8_000L, production.stealthWindowMillis)
+        assertEquals(23_000L, production.connectMillis)
+        for (candidates in 1..12) {
+            val bound = 15_000L + candidates * 8_000L
+            assertEquals(bound, WireGuardController.stealthBoundMillis(production, candidates, directFirst = false))
+            assertEquals(bound + 8_000L, WireGuardController.stealthBoundMillis(production, candidates, directFirst = true))
         }
-
-        // The same cap with short windows: four of six candidates fit. ent_b's first one is among
-        // them: the IPv6 candidates leave first, from the end of the list; the order stays.
-        val capped = FAST.copy(stealthConnectLimitMillis = FAST.stealthStartMillis + 4 * FAST.stealthWindowMillis)
-        val controller = controller(capped)
-        backend.handshakes = { false }
-        assertFalse(controller.connect(request(WireGuardTransport.STEALTH), stealth = plan(ipv6 = true,
-            body = body(entries = listOf(entry("ent_a", ipv6 = "2001:db8::24", transports = listOf(RAW, XHTTP)),
-                entry("ent_b", address = "203.0.113.25", ipv6 = "2001:db8::25", transports = listOf(RAW)))))))
-        assertEquals(listOf(A_RAW, "2001:db8::24/vless-reality-raw", A_XHTTP, B_RAW), engine.servers)
-        assertNull(engine.alive)
     }
 
-    // stealth-api.md, « Ordre d'essai »: a connection goes through `entries` in order. With three entries
-    // over both transports and both families (12 candidates), each entry's first candidate is tried within
-    // the two minutes: the IPv6 ones leave first, then the XHTTP ones, from the end; the order stays.
-    @Test fun everyEntryGetsItsFirstCandidateWithinTheConnectionsBound() {
-        val production = WireGuardController.Timeouts()
-        val three = StealthEntries.fromApi(body(entries = listOf(
-            entry("ent_a", ipv6 = "2001:db8::24", transports = listOf(RAW, XHTTP)),
+    // The API lists the entries in priority order, but the client always tries REALITY before XHTTP.
+    @Test fun aFullRoundKeepsAllTwelveCandidatesInOrderEvenWhenTheDirectTryFailed() {
+        val controller = controller(FAST.copy(stealthWindowMillis = 100, stealthStartMillis = 3_000))
+        val full = plan(ipv6 = true, body = body(entries = listOf(
+            entry("ent_c", ipv6 = "2001:db8::24", transports = listOf(XHTTP, RAW)),
             entry("ent_b", address = "203.0.113.25", ipv6 = "2001:db8::25", transports = listOf(RAW, XHTTP)),
-            entry("ent_c", address = "203.0.113.26", ipv6 = "2001:db8::26", transports = listOf(RAW, XHTTP)))),
-            DEVICE, LOCATION, DESTINATION, Instant.now()).candidates(ipv6Route = true)
-        assertEquals(12, three.size)
-        fun tried(directFirst: Boolean) = WireGuardController.stealthConnectCandidates(three,
-            WireGuardController.stealthBounds(production, three.size, directFirst).first).map(::shortName)
-        assertEquals(listOf("a/raw/4", "a/raw/6", "a/xhttp/4", "a/xhttp/6", "b/raw/4", "b/xhttp/4", "c/raw/4", "c/xhttp/4"),
-            tried(directFirst = false))
-        assertEquals(listOf("a/raw/4", "a/raw/6", "a/xhttp/4", "b/raw/4", "b/xhttp/4", "c/raw/4", "c/xhttp/4"),
-            tried(directFirst = true))
-        // Fewer windows still: the XHTTP ones leave after the IPv6 ones, from the end; then whole entries.
-        assertEquals(listOf("a/raw/4", "a/xhttp/4", "b/raw/4", "c/raw/4"),
-            WireGuardController.stealthConnectCandidates(three, 4).map(::shortName))
-        assertEquals(listOf("a/raw/4", "b/raw/4", "c/raw/4"), WireGuardController.stealthConnectCandidates(three, 3).map(::shortName))
-        assertEquals(listOf("a/raw/4", "b/raw/4"), WireGuardController.stealthConnectCandidates(three, 2).map(::shortName))
-        // What fits is untouched.
-        assertEquals(three, WireGuardController.stealthConnectCandidates(three, 12))
-        for (most in 1..12) {
-            val kept = WireGuardController.stealthConnectCandidates(three, most)
-            assertEquals(most, kept.size)
-            assertEquals("order of $most", three.filter { it in kept }, kept)
+            entry("ent_a", address = "203.0.113.26", ipv6 = "2001:db8::26", transports = listOf(XHTTP, RAW)))))
+        val expected = listOf("24", "25", "26").flatMap { host ->
+            listOf("raw", "xhttp").flatMap { transport ->
+                listOf("203.0.113.$host/vless-reality-$transport", "2001:db8::$host/vless-reality-$transport")
+            }
         }
+        backend.handshakes = { false }
+        for (transport in listOf(WireGuardTransport.STEALTH, WireGuardTransport.AUTO)) {
+            engine.servers.clear()
+            assertFalse(controller.connect(request(transport), stealth = full))
+            assertEquals(expected, engine.servers)
+            assertFalse(backend.up)
+            assertNull(engine.alive)
+        }
+    }
+
+    @Test fun aFrozenHandshakeContinuesAtTheNextCandidateOnlyWithinThatRound() {
+        val controller = controller()
+        val admitted = plan()
+        val request = request(WireGuardTransport.STEALTH)
+        winsThrough(A_RAW)
+        assertTrue(controller.connect(request, stealth = admitted))
+        assertTrue(controller.disconnect())
+
+        // Resume with a fresh handshake on XHTTP, keeping the complete list for later recovery.
+        winsThrough(A_XHTTP)
+        assertTrue(controller.connect(request, stealth = admitted, stealthStartIndex = 1))
+        assertEquals(listOf(A_RAW, A_XHTTP), engine.servers)
+        assertEquals(admitted.candidates[1], controller.stealthCandidate())
+        assertEquals(B_RAW, controller.restartStealthOutbound(next = true, admitted.candidates, 25, VALID_UNTIL)?.let(::name))
+        assertEquals(A_RAW, controller.restartStealthOutbound(next = false, admitted.candidates, 25, VALID_UNTIL)?.let(::name))
+        assertTrue(controller.disconnect())
+
+        // A subsequent new connection starts at the node even if the relay just worked.
+        winsThrough(B_RAW)
+        assertTrue(controller.connect(request, stealth = admitted, stealthStartIndex = 2))
+        assertEquals(B_RAW, controller.stealthCandidate()?.let(::name))
+        assertTrue(controller.disconnect())
+        winsThrough(A_RAW)
+        assertTrue(controller.connect(request, stealth = admitted))
+        assertEquals(listOf(A_RAW, A_XHTTP, B_RAW, A_RAW, B_RAW, A_RAW), engine.servers)
+        assertEquals(4, backend.ups.get())
+        assertTrue(controller.disconnect())
+    }
+
+    @Test fun aFailedContinuationExhaustsOnlyTheRemainingCandidates() {
+        val controller = controller()
+        backend.handshakes = { false }
+        assertFalse(controller.connect(request(WireGuardTransport.STEALTH), stealth = plan(), stealthStartIndex = 1))
+        assertEquals(listOf(A_XHTTP, B_RAW), engine.servers)
+        assertEquals(LOCAL_ENTRY, backend.configurations.single().peers.single().endpoint.get().toString())
+        assertFalse(backend.up)
+        assertNull(engine.alive)
+        assertNull(controller.stealthCandidate())
+    }
+
+    @Test fun aContinuationCannotSkipTheDirectTryOrWrapToTheNode() {
+        val controller = controller()
+        val admitted = plan()
+        fun attempt(transport: WireGuardTransport, index: Int) = code {
+            controller.connect(request(transport), stealth = admitted, stealthStartIndex = index)
+        }
+        assertEquals("invalid_arguments", attempt(WireGuardTransport.DIRECT, 1))
+        assertEquals("invalid_arguments", attempt(WireGuardTransport.AUTO, 1))
+        assertEquals("invalid_arguments", attempt(WireGuardTransport.STEALTH, -1))
+        assertEquals("invalid_arguments", attempt(WireGuardTransport.STEALTH, admitted.candidates.size))
+        assertEquals(0, backend.ups.get())
+        assertEquals(0, engine.starts.get())
     }
 
     // The first candidate's reply lands after its window's last poll, before the switch: it proves
@@ -740,15 +769,13 @@ class WireGuardStealthControllerTest {
         assertNull(engine.alive)
     }
 
-    // That direct wait ends within the bound its call has for the attempt, which a single candidate makes
-    // shorter than a direct connection's (39 s against 45 s in production), counted from the worker's start
-    // of the call, after a slow start too: the call never expires.
+    // Even when the test handshake timeout exceeds the call budget, a slow start leaves time to stop.
     @Test fun automaticsDirectFallbackEndsWithinTheBoundOfItsCall() {
         val timeouts = FAST.copy(handshakeMillis = 5_000, stealthStartMillis = 3_000)
         val controller = controller(timeouts, ports = TAKEN)
         val single = plan(body = body(entries = listOf(entry("ent_a", transports = listOf(RAW)))))
         assertEquals(1, single.candidates.size)
-        assertTrue(WireGuardController.stealthBounds(timeouts, 1, directFirst = true).second < timeouts.handshakeMillis)
+        assertTrue(WireGuardController.stealthBoundMillis(timeouts, 1, directFirst = true) < timeouts.handshakeMillis)
         backend.handshakes = { false }
         // A slow start: the direct wait is counted from the worker's start of the call, not after the start.
         backend.upDelayMillis = 1_500
@@ -773,10 +800,6 @@ class WireGuardStealthControllerTest {
     }
 
     private fun name(candidate: StealthCandidate) = "${candidate.address}/${candidate.transport.wireValue}"
-
-    /** "entry/raw|xhttp/4|6", the entry's id without its "ent_" prefix. */
-    private fun shortName(candidate: StealthCandidate) = "${candidate.entryId.removePrefix("ent_")}/" +
-        "${candidate.transport.wireValue.removePrefix("vless-reality-")}/${if (candidate.family.wireValue == "ipv4") 4 else 6}"
 
     private fun server(name: String): Map<*, *> = plain(when (name) {
         A_RAW, A_XHTTP, B_RAW -> plan().candidates.first { name(it) == name }.serverConfig()
@@ -937,7 +960,7 @@ class WireGuardStealthControllerTest {
         /** Short bounds, the production paths: 0.3 s windows, 0.9 s for the start. */
         val FAST = WireGuardController.Timeouts(connectMillis = 3_000, stopMillis = 2_000, statisticsMillis = 1_000,
             identityMillis = 2_000, handshakeMillis = 600, stealthWindowMillis = 300, stealthStartMillis = 900,
-            stealthConnectLimitMillis = 6_000, stealthSwitchMillis = 1_000)
+            stealthSwitchMillis = 1_000)
 
         fun entry(id: String, address: String = "203.0.113.24", ipv6: String? = null, transports: List<Map<String, Any?>>) =
             buildMap<String, Any?> {

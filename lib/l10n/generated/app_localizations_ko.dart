@@ -284,10 +284,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'WireGuard를 사용하고 WireGuard가 차단되면 Stealth를 시도합니다.';
+      '사용 가능한 프로토콜을 WireGuard, AmneziaWG, Stealth 순으로 시도합니다.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'WireGuard를 사용합니다.';
+  String get connection_protocolAutomaticDirectHint =>
+      '먼저 WireGuard를 시도하고, AmneziaWG를 사용할 수 있으면 이어서 시도합니다.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -295,7 +296,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      '검증되었고 호환성이 넓지만 WireGuard보다 느립니다.';
+      '수동으로만 선택할 수 있습니다. 호환성이 높지만 WireGuard보다 느립니다.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -826,7 +830,7 @@ class AppLocalizationsKo extends AppLocalizations {
       'device_clock_ahead':
           '이 기기의 시계가 실제보다 빠른 것 같습니다. 로그인 상태를 유지하려면 자동 날짜 및 시간을 켜세요.',
       'stealth_preference_unavailable':
-          '지금은 Stealth를 사용할 수 없습니다. FuzeVPN이 자동으로 연결합니다.',
+          '현재 Stealth를 사용할 수 없습니다. 다시 시도하거나 다른 프로토콜을 선택하세요.',
       'stealth_update_required':
           'Stealth를 사용하려면 최신 버전의 FuzeVPN이 필요합니다. Google Play에서 앱을 업데이트하세요.',
       'other': '작업을 완료하지 못했습니다. 다시 시도하거나 진단 코드를 지원팀에 보내세요.',
@@ -1253,7 +1257,7 @@ class AppLocalizationsKo extends AppLocalizations {
           'Android Keystore에서 OpenVPN P-256 CSR을 만들거나 서명하지 못했습니다.',
       'openvpn_renewal_rate_limited': '잠시 기다린 후 다시 시도하세요.',
       'stealth_entries_unavailable':
-          '이 기기에 유효한 Stealth 정보가 없습니다. FuzeVPN에 연결할 수 있을 때 한 번 연결하거나 자동을 선택하세요.',
+          'Stealth를 사용하려면 활성화된 WireGuard 프로필이 필요합니다. FuzeVPN에 연결할 수 있을 때 다시 시도하거나 다른 프로토콜을 선택하세요.',
       'stealth_engine_unavailable':
           '이 기기에서 Stealth를 시작할 수 없습니다. 자동 또는 WireGuard를 선택하세요.',
       'stealth_handshake_timeout':

@@ -294,11 +294,11 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'WireGuard استعمال کرتا ہے اور اگر WireGuard بلاک ہو تو Stealth آزماتا ہے۔';
+      'دستیابی کے مطابق پہلے WireGuard، پھر AmneziaWG اور آخر میں Stealth کے ذریعے جڑنے کی کوشش کرتا ہے۔';
 
   @override
   String get connection_protocolAutomaticDirectHint =>
-      'WireGuard استعمال کرتا ہے۔';
+      'پہلے WireGuard اور پھر دستیاب ہونے پر AmneziaWG کے ذریعے جڑنے کی کوشش کرتا ہے۔';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -306,7 +306,10 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'آزمودہ اور وسیع پیمانے پر ہم آہنگ، WireGuard سے سست۔';
+      'اسے صرف دستی طور پر منتخب کیا جا سکتا ہے۔ کئی سسٹمز پر کام کرتا ہے، مگر WireGuard سے سست ہے۔';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -863,7 +866,7 @@ class AppLocalizationsUr extends AppLocalizations {
       'device_clock_ahead':
           'لگتا ہے اس آلے کی گھڑی آگے چل رہی ہے۔ سائن اِن رہنے کے لیے خودکار تاریخ اور وقت آن کریں۔',
       'stealth_preference_unavailable':
-          'Stealth ابھی استعمال نہیں ہو سکتا۔ FuzeVPN خودکار موڈ میں کنیکٹ ہوتا ہے۔',
+          'Stealth فی الحال دستیاب نہیں ہے۔ دوبارہ کوشش کریں یا کوئی دوسرا پروٹوکول منتخب کریں۔',
       'stealth_update_required':
           'Stealth کو FuzeVPN کا نیا ورژن درکار ہے۔ ایپ کو Google Play سے اپ ڈیٹ کریں۔',
       'other':
@@ -1361,7 +1364,7 @@ class AppLocalizationsUr extends AppLocalizations {
           'Android Keystore OpenVPN P-256 CSR بنا یا اس پر دستخط نہیں کر سکا۔',
       'openvpn_renewal_rate_limited': 'دوبارہ کوشش کرنے سے پہلے انتظار کریں۔',
       'stealth_entries_unavailable':
-          'اس ڈیوائس پر Stealth کی درست معلومات نہیں ہیں۔ جب FuzeVPN دستیاب ہو تو ایک بار کنیکٹ کریں، یا خودکار منتخب کریں۔',
+          'Stealth کے لیے ایک فعال WireGuard پروفائل درکار ہے۔ جب FuzeVPN سے رابطہ ممکن ہو تو دوبارہ کوشش کریں یا کوئی دوسرا پروٹوکول منتخب کریں۔',
       'stealth_engine_unavailable':
           'Stealth اس ڈیوائس پر شروع نہیں ہو سکتا۔ خودکار یا WireGuard منتخب کریں۔',
       'stealth_handshake_timeout':

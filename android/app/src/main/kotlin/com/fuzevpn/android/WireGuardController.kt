@@ -11,7 +11,6 @@ import com.wireguard.config.Config
 import com.wireguard.crypto.Key
 import com.wireguard.crypto.KeyPair
 import com.fuzevpn.android.stealth.JniStealthEngine
-import com.fuzevpn.android.stealth.StealthAddressFamily
 import com.fuzevpn.android.stealth.StealthCandidate
 import com.fuzevpn.android.stealth.StealthEngine
 import java.io.ByteArrayInputStream
@@ -22,12 +21,11 @@ import java.net.InetSocketAddress
 import java.net.Proxy
 import java.net.URL
 import java.nio.charset.StandardCharsets
-import java.security.MessageDigest
 import java.time.Instant
 import java.util.concurrent.CancellationException
 import java.util.concurrent.Executors
 import java.util.concurrent.ExecutionException
-import java.util.concurrent.FutureTask
+import java.util.concurrent.Future
 import java.util.concurrent.RejectedExecutionException
 import java.util.concurrent.ThreadLocalRandom
 import java.util.concurrent.TimeUnit
@@ -84,7 +82,7 @@ internal class WireGuardController(
     peerEndpointsFactory: ((Backend) -> PeerEndpoints)? = null,
     private val listenPorts: ListenPorts = ListenPorts(),
     private val now: () -> Instant = Instant::now,
-    private val amneziaProbe: ((TunnelNetworkSpec, Long) -> Boolean)? = null,
+    private val tunnelProbe: ((TunnelNetworkSpec, Long) -> Unit)? = null,
 ) {
     /** Upper bound of each call on the engine worker; tests may shorten them. */
     internal data class Timeouts(
@@ -101,8 +99,6 @@ internal class WireGuardController(
         val stealthWindowMillis: Long = STEALTH_WINDOW_MS,
         /** What such a connection allows beside its windows: the start, the engine's included, and the final stop. */
         val stealthStartMillis: Long = STEALTH_START_MS,
-        /** The most such a connection may last, all its windows included. */
-        val stealthConnectLimitMillis: Long = STEALTH_CONNECT_LIMIT_MS,
         /** A change of outbound of the connected tunnel's engine (its recovery). */
         val stealthSwitchMillis: Long = STEALTH_SWITCH_TIMEOUT_MS,
     )
@@ -123,6 +119,12 @@ internal class WireGuardController(
         Thread(runnable, "fuzevpn-wireguard").apply { isDaemon = true }.also { worker = it }
     }
     @Volatile private var worker: Thread? = null
+
+    // DNS and socket I/O may ignore interrupts. They never run on the tunnel worker.
+    private val probeExecutor = Executors.newSingleThreadExecutor { runnable ->
+        Thread(runnable, "fuzevpn-tunnel-check").apply { isDaemon = true }
+    }
+    private var probeTask: Future<*>? = null
     @Volatile
     private var activeTunnel: ManagedTunnel? = null
 
@@ -209,7 +211,7 @@ internal class WireGuardController(
         } catch (error: Exception) {
             throw VpnNativeException("wireguard_identity_invalid", error)
         }
-        fingerprint(publicKey)
+        wireGuardIdentityFingerprint(publicKey)
     }
 
     /** Evidence from the key actually loaded into this proven tunnel; never waits for the engine. */
@@ -230,6 +232,8 @@ internal class WireGuardController(
      * them, and DIRECT, connect exactly as a direct connection. Through the stealth engine, the
      * tunnel is never torn down between two tries: only its peer's endpoint and the engine's
      * outbound change (furtif contract §2.4).
+     * [stealthStartIndex] is nonzero only when continuing the same round after a post-handshake
+     * stall. A new connection always starts at the first entry.
      */
     fun connect(
         request: WireGuardRequest,
@@ -238,6 +242,7 @@ internal class WireGuardController(
         requireExistingIdentity: Boolean = false,
         timing: NativeConnectionTiming.TraceContext? = null,
         stealth: StealthPlan? = null,
+        stealthStartIndex: Int = 0,
     ): Boolean {
         if (request.amnezia != null && (stealth != null || request.transport != WireGuardTransport.DIRECT)) {
             throw VpnNativeException("wireguard_configuration_invalid")
@@ -246,7 +251,13 @@ internal class WireGuardController(
         if (request.transport == WireGuardTransport.STEALTH && plan == null) {
             throw VpnNativeException(STEALTH_ENTRIES_UNAVAILABLE)
         }
-        val attempt = plan?.let { StealthAttempt(it, request.transport == WireGuardTransport.AUTO, timeouts) }
+        if (stealthStartIndex != 0 && (request.transport != WireGuardTransport.STEALTH ||
+                plan == null || stealthStartIndex !in plan.candidates.indices)) {
+            throw VpnNativeException("invalid_arguments")
+        }
+        val attempt = plan?.let {
+            StealthAttempt(it, request.transport == WireGuardTransport.AUTO, stealthStartIndex, timeouts)
+        }
         return runBackend(attempt?.boundMillis ?: timeouts.connectMillis, ownsTunnel = true) {
             connectOnWorker(request, excludedApplications, isCurrent, requireExistingIdentity, timing, attempt)
         }
@@ -287,7 +298,7 @@ internal class WireGuardController(
         val directConfiguration = NativeConnectionTiming.span(timing, "wireguard_identity_config") {
             buildConfiguration(request, privateKey, excludedApplications, listenPort = listenPort)
         }
-        val identityFingerprint = fingerprint(KeyPair(Key.fromBase64(privateKey)).publicKey.toBase64())
+        val identityFingerprint = wireGuardIdentityFingerprint(KeyPair(Key.fromBase64(privateKey)).publicKey.toBase64())
         val tunnel = ManagedTunnel(TUNNEL_NAME, onDown = ::tunnelDown) {
             if (!stopping && isCurrent()) onUnexpectedTunnelDown()
         }
@@ -338,11 +349,9 @@ internal class WireGuardController(
         }
         val activation = try {
             NativeConnectionTiming.span(timing, "wireguard_handshake_wait") {
-                if (request.amnezia != null) {
-                    waitForAmnezia(tunnel, peerKey, request.network, isCurrent)
-                } else if (attempt == null || listenPort == null) {
-                    // Direct. Automatique without a free port waits as such, within the bound its call has
-                    // for the attempt: with a single candidate, shorter than a direct connection's.
+                if (attempt == null || listenPort == null) {
+                    // Both direct protocols need a handshake from the configured peer. If AUTO
+                    // could not reserve a port, keep the direct wait within the worker's bound.
                     val left = attempt?.let {
                         it.handshakeBudgetMillis - TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - entered)
                     }
@@ -356,12 +365,12 @@ internal class WireGuardController(
             safeStop(tunnel)
             throw error
         }
-        return if (activation == null) {
+        return if (activation == null || !isCurrent()) {
             safeStop(tunnel)
             false
         } else {
             provenConnection = ProvenConnection(peerKey, activation, request.accountId to identityFingerprint,
-                amnezia = request.amnezia != null)
+                amnezia = request.amnezia != null, network = request.network)
             operationUncertain = false
             true
         }
@@ -483,7 +492,7 @@ internal class WireGuardController(
         stopStealth()
         stealthEngine.stopAll()
         val candidates = attempt.candidates
-        var index = 0
+        var index = attempt.startIndex
         var instanceRetried = false
         while (true) {
             val config = StealthEngine.startConfig(listenPort, destination, candidates[index])
@@ -702,7 +711,7 @@ internal class WireGuardController(
     /** Read-only preflight for a server refusal, under the bridge's tunnel mutex. */
     fun requireIdleWireGuardIdentity(accountId: String, publicKey: String) {
         requireIdleIdentity()
-        if (existingIdentityFingerprint(accountId) != fingerprint(publicKey)) {
+        if (existingIdentityFingerprint(accountId) != wireGuardIdentityFingerprint(publicKey)) {
             throw VpnNativeException("session_operation_cancelled")
         }
     }
@@ -710,11 +719,16 @@ internal class WireGuardController(
     fun clearAccountIdentity(accountId: String) {
         requireIdleIdentity()
         val scope = SecureKeystoreStore.accountScope(accountId)
-        secureStore.delete(scope, PRIVATE_KEY_SLOT)
+        secureStore.deleteAtomically(scope, setOf(
+            PRIVATE_KEY_SLOT,
+            SecureStorageKeyPolicy.preparedProfile(accountId, amnezia = false).key,
+            SecureStorageKeyPolicy.stealthEntries(accountId).key,
+        ))
     }
 
     /** The engine stops on the worker, after the call it runs (interrupted) and before the worker ends. */
     fun close() {
+        probeExecutor.shutdownNow()
         postToWorker { stopStealth() }
         backendExecutor.shutdown()
         worker?.interrupt()
@@ -746,10 +760,6 @@ internal class WireGuardController(
         secureStore.write(slot.scope, slot.key, privateKey)
         return privateKey
     }
-
-    private fun fingerprint(value: String): String = MessageDigest.getInstance("SHA-256")
-        .digest(value.toByteArray(StandardCharsets.UTF_8))
-        .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
 
     /**
      * [endpoint]: the node's own, or the stealth engine's local entry; [listenPort]: fixed when the
@@ -842,54 +852,32 @@ internal class WireGuardController(
     }
 
     /**
-     * A fresh handshake identifies the peer. The subsequent HTTPS round trip must
-     * increase both of that peer's counters, within the same handshake budget.
+     * Generate traffic through the proven path, once per call and never concurrently. The bridge
+     * observes peer counters to detect an initial stall. An HTTP result is not connection proof.
      */
-    private fun waitForAmnezia(
-        tunnel: ManagedTunnel,
-        peerKey: Key,
-        network: TunnelNetworkSpec,
-        isCurrent: () -> Boolean,
-    ): TunnelStatistics? {
-        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(timeouts.handshakeMillis)
-        fun remaining() = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
-        val before = waitForHandshake(tunnel, peerKey, isCurrent, timeouts.handshakeMillis) ?: return null
-        if (!isCurrent() || remaining() <= 0L) return null
-
-        // DNS and socket I/O may ignore interrupts. Never block the engine worker past
-        // cancellation or the deadline, and never publish a late response as proof.
-        val probe = FutureTask { (amneziaProbe ?: ::checkAmneziaNetwork)(network, deadline) }
-        Thread(probe, "fuzevpn-amnezia-check").apply { isDaemon = true }.start()
+    @Synchronized
+    fun probeTunnel() {
+        val proof = provenConnection ?: return
+        if (proof.identity == null || activeTunnel == null || isOperationUncertain() || probeTask?.isDone == false) return
+        val deadline = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(PROBE_TIMEOUT_MS)
         try {
-            while (true) {
-                val left = remaining()
-                if (left <= 0L || !isCurrent()) return null
+            probeTask = probeExecutor.submit {
+                if (proof !== provenConnection || isOperationUncertain() || System.nanoTime() >= deadline) return@submit
+                // Optional health traffic cannot fail an established tunnel or expose endpoint details.
                 try {
-                    if (!probe.get(minOf(left, HANDSHAKE_POLL_MS), TimeUnit.MILLISECONDS)) return null
-                    break
-                } catch (_: TimeoutException) {
-                    continue
-                } catch (_: InterruptedException) {
-                    Thread.currentThread().interrupt()
-                    return null
-                } catch (_: ExecutionException) {
-                    return null
+                    (tunnelProbe ?: ::checkTunnelNetwork)(proof.network, deadline)
+                } catch (_: Exception) {
+                    // The peer counters are authoritative even if the API is unreachable.
                 }
             }
-        } finally {
-            probe.cancel(true)
-        }
-        return poll(isCurrent, remaining()) {
-            latestHandshake(tunnel, peerKey)?.takeIf {
-                it.receivedBytes > before.receivedBytes && it.sentBytes > before.sentBytes &&
-                    backend.getState(tunnel) == Tunnel.State.UP && isCurrent() && remaining() > 0L
-            }
+        } catch (_: RejectedExecutionException) {
+            // The controller is closing.
         }
     }
 
     /** Bind DNS and HTTPS to the current VPN carrying this profile's addresses. */
-    private fun checkAmneziaNetwork(spec: TunnelNetworkSpec, deadline: Long): Boolean {
-        val connectivity = appContext.getSystemService(ConnectivityManager::class.java) ?: return false
+    private fun checkTunnelNetwork(spec: TunnelNetworkSpec, deadline: Long) {
+        val connectivity = appContext.getSystemService(ConnectivityManager::class.java) ?: return
         val expected = spec.addresses.map { TunnelNetworkSpec.numericAddress(it.substringBefore('/')) }
         fun currentVpn() = connectivity.activeNetwork?.takeIf { active ->
             connectivity.getNetworkCapabilities(active)?.hasTransport(NetworkCapabilities.TRANSPORT_VPN) == true &&
@@ -904,11 +892,11 @@ internal class WireGuardController(
             }
             val origin = OpenVpnRenewalContract.baseUrl(BuildConfig.DEBUG, BuildConfig.DEBUG_API_BASE_URL)
             val url = URL(URL(origin), "/healthz")
-            val connection = vpn.openConnection(url, Proxy.NO_PROXY) as? HttpsURLConnection ?: return false
+            val connection = vpn.openConnection(url, Proxy.NO_PROXY) as? HttpsURLConnection ?: return
             try {
                 val left = TimeUnit.NANOSECONDS.toMillis(deadline - System.nanoTime())
-                if (left <= 0L || Thread.currentThread().isInterrupted) return false
-                val timeout = minOf(left, 5_000L).toInt()
+                if (left <= 0L || Thread.currentThread().isInterrupted || vpn != currentVpn()) return
+                val timeout = maxOf(1L, left / 2).toInt()
                 connection.requestMethod = "GET"
                 connection.allowUserInteraction = false
                 connection.instanceFollowRedirects = false
@@ -917,12 +905,12 @@ internal class WireGuardController(
                 connection.readTimeout = timeout
                 connection.setRequestProperty("Cache-Control", "no-store")
                 connection.setRequestProperty("Connection", "close")
-                return connection.responseCode == HttpsURLConnection.HTTP_OK && vpn == currentVpn()
+                connection.responseCode
+                return
             } finally {
                 connection.disconnect()
             }
         }
-        return false
     }
 
     /** The statistics that show the peer's first handshake, or null when none was seen. */
@@ -990,8 +978,13 @@ internal class WireGuardController(
     }
 
     /** A stop begins: the tunnel proves no identity from here on, even if DOWN is never confirmed. */
+    @Synchronized
     private fun withdrawIdentityProof() {
-        provenConnection = provenConnection?.let { ProvenConnection(it.peerKey, it.activationStatistics, null, it.amnezia) }
+        probeTask?.cancel(true)
+        probeTask = null
+        provenConnection = provenConnection?.let {
+            ProvenConnection(it.peerKey, it.activationStatistics, null, it.amnezia, it.network)
+        }
     }
 
     /** Positive DOWN confirmation; atomic with [markStopUnconfirmed]. */
@@ -1083,6 +1076,7 @@ internal class WireGuardController(
         /** Account and key fingerprint; withdrawn as soon as a stop begins. */
         val identity: Pair<String, String>?,
         val amnezia: Boolean,
+        val network: TunnelNetworkSpec,
     )
 
     private class ManagedTunnel(
@@ -1103,28 +1097,17 @@ internal class WireGuardController(
         }
     }
 
-    /**
-     * The bounds of one connection that may use the stealth engine (furtif contract §2.4): its
-     * start, Automatique's direct window, then one window per candidate, at most
-     * [Timeouts.stealthConnectLimitMillis] in all. When the plan offers more candidates than that
-     * allows, [candidates] keeps each entry's first one ([stealthConnectCandidates]); those left
-     * out are tried by the connected tunnel's recovery only, every connection starting over from
-     * the first candidate.
-     */
-    private class StealthAttempt(val plan: StealthPlan, val directFirst: Boolean, timeouts: Timeouts) {
-        /** What this connection tries, in the contract's order. */
-        val candidates: List<StealthCandidate>
-        val boundMillis: Long
-        /** The windows end by then (from the worker's start of the call): the final stop keeps its share. */
-        val handshakeBudgetMillis: Long
-
-        init {
-            val offered = plan.candidates
-            val (count, bound) = stealthBounds(timeouts, offered.size, directFirst)
-            candidates = stealthConnectCandidates(offered, count)
-            boundMillis = bound
-            handshakeBudgetMillis = boundMillis - timeouts.stealthStartMillis / 3
-        }
+    /** Budget every remaining candidate, preserving the full ordered list for recovery. */
+    private class StealthAttempt(
+        val plan: StealthPlan,
+        val directFirst: Boolean,
+        val startIndex: Int,
+        timeouts: Timeouts,
+    ) {
+        val candidates = plan.candidates
+        val boundMillis = stealthBoundMillis(timeouts, candidates.size - startIndex, directFirst)
+        // The windows end by then, measured from the worker's start. Reserve time for a final stop.
+        val handshakeBudgetMillis = boundMillis - timeouts.stealthStartMillis / 3
     }
 
     /**
@@ -1170,58 +1153,23 @@ internal class WireGuardController(
         private const val DIRECT_KEEPALIVE_SECONDS = 25
         private const val STOP_TIMEOUT_MS = 10_000L
         private const val STATISTICS_TIMEOUT_MS = 2_000L
-        private const val CONNECT_TIMEOUT_MS = 45_000L
-        private const val HANDSHAKE_TIMEOUT_MS = 30_000L
+        private const val HANDSHAKE_TIMEOUT_MS = 8_000L
         private const val HANDSHAKE_POLL_MS = 100L
+        private const val PROBE_TIMEOUT_MS = 5_000L
         private const val IDENTITY_TIMEOUT_MS = 10_000L
-        private const val STEALTH_WINDOW_MS = 12_000L
-        // As a direct connection's: its bound less its handshake wait.
-        private const val STEALTH_START_MS = CONNECT_TIMEOUT_MS - HANDSHAKE_TIMEOUT_MS
-        private const val STEALTH_CONNECT_LIMIT_MS = 120_000L
+        private const val STEALTH_WINDOW_MS = HANDSHAKE_TIMEOUT_MS
+        private const val STEALTH_START_MS = 15_000L
+        private const val CONNECT_TIMEOUT_MS = STEALTH_START_MS + HANDSHAKE_TIMEOUT_MS
         private const val STEALTH_SWITCH_TIMEOUT_MS = 5_000L
         const val STEALTH_ENTRIES_UNAVAILABLE = "stealth_entries_unavailable"
         private val LOCAL_ENTRY = Regex("127\\.0\\.0\\.1:[1-9][0-9]{0,4}")
 
-        /**
-         * How many of [candidates] one connection tries, and its bound: the start, Automatique's
-         * direct window ([directFirst]), then one window per candidate tried, at most the limit.
-         */
-        internal fun stealthBounds(timeouts: Timeouts, candidates: Int, directFirst: Boolean): Pair<Int, Long> {
+        // The API admits up to three entries with two transports and two address families.
+        // All 12 windows fit in 119 s including the optional direct window and start/stop.
+        internal fun stealthBoundMillis(timeouts: Timeouts, candidates: Int, directFirst: Boolean): Long {
             require(candidates >= 1) { "no_stealth_candidate" }
-            val window = timeouts.stealthWindowMillis
-            val direct = if (directFirst) window else 0L
-            val most = ((timeouts.stealthConnectLimitMillis - timeouts.stealthStartMillis - direct) / window)
-                .coerceAtLeast(1L)
-            val count = minOf(candidates.toLong(), most).toInt()
-            return count to minOf(timeouts.stealthStartMillis + direct + count * window, timeouts.stealthConnectLimitMillis)
-        }
-
-        /**
-         * The [most] of [candidates] (in the contract's order) one connection tries, each entry's
-         * first candidate (its raw transport over IPv4) always among them. Over that number, the
-         * others leave from the end of the list: the IPv6 ones first, then the other transports
-         * (XHTTP over IPv4); only with more entries than windows does an entry go, the last ones
-         * first. The order of those kept is unchanged.
-         */
-        internal fun stealthConnectCandidates(candidates: List<StealthCandidate>, most: Int): List<StealthCandidate> {
-            // stealthBounds gives at least one window; a smaller value still keeps one candidate.
-            val limit = most.coerceAtLeast(1)
-            if (candidates.size <= limit) return candidates
-            val firsts = candidates.withIndex().distinctBy { it.value.entryId }.map { it.index }.toSet()
-            val kept = BooleanArray(candidates.size) { true }
-            var excess = candidates.size - limit
-            fun drop(which: (StealthCandidate) -> Boolean) {
-                for (index in candidates.indices.reversed()) {
-                    if (excess == 0) return
-                    if (kept[index] && index !in firsts && which(candidates[index])) {
-                        kept[index] = false
-                        excess--
-                    }
-                }
-            }
-            drop { it.family == StealthAddressFamily.IPV6 }
-            drop { true }
-            return candidates.filterIndexed { index, _ -> kept[index] }.take(limit)
+            val windows = candidates + if (directFirst) 1 else 0
+            return timeouts.stealthStartMillis + windows * timeouts.stealthWindowMillis
         }
     }
 }

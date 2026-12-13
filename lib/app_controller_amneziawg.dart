@@ -174,12 +174,14 @@ extension VpnAmneziaWg on VpnAppController {
     ]);
   }
 
-  Future<DeviceConfiguration> _wireGuardConfiguration(
+  Future<({DeviceConfiguration configuration, String publicKey})>
+  _wireGuardConfiguration(
     IpActivationAttempt attempt,
     VpnDevice? amneziaDevice,
     String publicKey,
-    Location location,
-  ) async {
+    Location location, {
+    bool renewRevokedKey = true,
+  }) async {
     Future<DeviceConfiguration> request(String key) => attempt.request(
       (ipv6) => _authorized((access) {
         attempt.check();
@@ -208,7 +210,8 @@ extension VpnAmneziaWg on VpnAppController {
       configuration = await request(publicKey);
     } on ApiFailure catch (error) {
       attempt.check();
-      if (amneziaDevice == null ||
+      if (!renewRevokedKey ||
+          amneziaDevice == null ||
           error.statusCode != 409 ||
           error.code != 'device_identity_revoked' ||
           _tunnel is! AmneziaNativeGateway) {
@@ -228,7 +231,8 @@ extension VpnAmneziaWg on VpnAppController {
       }
       // A second refusal propagates without replacing the device or its
       // AmneziaWG identity, even when the account is at quota.
-      configuration = await request(replacement);
+      publicKey = replacement;
+      configuration = await request(publicKey);
     }
     attempt.check();
     if (amneziaDevice != null) {
@@ -246,14 +250,17 @@ extension VpnAmneziaWg on VpnAppController {
         ]);
       }
     }
-    return configuration;
+    return (configuration: configuration, publicKey: publicKey);
   }
 
-  Future<void> _connectAmnezia(
+  /// The same enrolment, validation and 202 polling for a manual connection
+  /// and for a background attachment. Only the former may create a device.
+  Future<void> _activateAmnezia(
     UserProfile account,
     IpActivationAttempt attempt,
     _MigrationContext? migration, {
     required bool missingDevice,
+    SessionOperation? preparation,
   }) async {
     final operation = _sessionOperation;
     final gateway = _tunnel as AmneziaNativeGateway;
@@ -265,11 +272,15 @@ extension VpnAmneziaWg on VpnAppController {
     final bound = missingDevice && currentDevice == null
         ? null
         : currentDeviceId;
+    if (preparation != null && bound == null) {
+      throw const SessionOperationCancelled();
+    }
     final location = _amneziaLocation;
     if (location == null || !location.supports(VpnProtocol.amneziaWg)) {
       throw const _ControllerFailure('protocol_unavailable_at_location');
     }
     void check() {
+      preparation?.check();
       operation.check();
       attempt.check();
       migration?.check();
@@ -338,19 +349,21 @@ extension VpnAmneziaWg on VpnAppController {
         if (item.protocol != VpnProtocol.amneziaWg) item,
       const VpnProfile(protocol: VpnProtocol.amneziaWg, status: 'active'),
     ]);
-    await _sessionWrite(
-      operation,
-      () => _sessionStore.writeCurrentDeviceId(
-        userId: account.userId,
-        deviceId: id,
-      ),
-      migrationContext: migration,
-      networkAttempt: attempt,
-    );
-    check();
+    if (preparation == null) {
+      await _sessionWrite(
+        operation,
+        () => _sessionStore.writeCurrentDeviceId(
+          userId: account.userId,
+          deviceId: id,
+        ),
+        migrationContext: migration,
+        networkAttempt: attempt,
+      );
+      check();
+    }
     if (!result.isReady) {
-      final wait = SessionOperation();
-      _amneziaActivation = wait;
+      final wait = preparation ?? SessionOperation();
+      if (preparation == null) _amneziaActivation = wait;
       notifyListeners();
       for (var poll = 0; !result.isReady; poll++) {
         check();
@@ -370,6 +383,22 @@ extension VpnAmneziaWg on VpnAppController {
         validate();
       }
     }
+    final prepared = _preparedGateway;
+    if (prepared != null) {
+      await _sessionWrite(
+        operation,
+        () => prepared.cacheAmneziaProfile(
+          accountId: account.userId,
+          profile: result,
+          location: location,
+          publicKey: key,
+        ),
+        migrationContext: migration,
+        networkAttempt: attempt,
+      );
+      check();
+    }
+    if (preparation != null) return;
     mayNeedEmailVerification = false;
     await _sessionWrite(
       operation,

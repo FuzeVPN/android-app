@@ -27,7 +27,7 @@ internal data class QuickTileSnapshot(
 )
 
 /**
- * The protocol the tile names: the state's, else the profile's; « Stealth » while the state's
+ * The protocol the tile names: the state's, else the profile's; the localized stealth mode name while the state's
  * WireGuard tunnel goes through the stealth engine, as the notification and the application say.
  * The state's AmneziaWG flag takes precedence over any older saved profile.
  * Null without a protocol.
@@ -36,12 +36,14 @@ internal fun quickTileProtocolLabel(
     state: VpnState,
     profileProtocol: VpnProtocol?,
     profileAmnezia: Boolean = false,
+    stealthLabel: String = VpnNotificationText.DEFAULT_STEALTH_LABEL,
 ): String? {
     val protocol = state.protocol ?: profileProtocol ?: return null
     return VpnNotificationText.protocolLabel(
         protocol,
         stealth = state.stealth && state.protocol == VpnProtocol.WIREGUARD,
         amnezia = if (state.protocol == null) profileAmnezia else state.amnezia,
+        stealthLabel = stealthLabel,
     )
 }
 
@@ -203,8 +205,10 @@ class VpnQuickTileService : TileService() {
         val profile = snapshot.profile
         val localized = VpnForegroundService.localizedContext(this)
         val location = state.locationName ?: profile?.locationName
-        val protocolLabel = quickTileProtocolLabel(state, profile?.protocol, profile?.amnezia == true)
-            ?: localized.getString(R.string.vpn_notification_title)
+        val protocolLabel = quickTileProtocolLabel(
+            state, profile?.protocol, profile?.amnezia == true,
+            stealthLabel = localized.getString(R.string.vpn_protocol_stealth),
+        ) ?: localized.getString(R.string.vpn_notification_title)
         val detail = when (state.status) {
             VpnStatus.CONNECTED -> localized.getString(
                 R.string.vpn_tile_connected,

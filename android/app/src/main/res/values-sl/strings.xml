@@ -20,4 +20,5 @@
     <string name="vpn_tile_reconnecting">Ponovno povezovanje… · %1$s</string>
     <string name="vpn_notification_waiting_network">Čakanje na omrežje · %1$s</string>
     <string name="vpn_tile_waiting_network">Čakanje na omrežje · %1$s</string>
+    <string name="vpn_protocol_stealth">Stealth</string>
 </resources>

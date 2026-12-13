@@ -13,21 +13,31 @@ are not included here.
 
 ## Version 1.3.0 in development (build 80300)
 
-Under **Connection > Advanced options > Protocol**, select **AmneziaWG** at
-a location that supports version 3.1. The connection uses UDP port 51821.
-If the network blocks that port, you can choose another protocol.
-**Automatic** tries WireGuard, then Stealth if needed and available. It
-never selects AmneziaWG.
+Under **Connection > Advanced options > Protocol**, the default is
+**Automatic**. The app tries direct WireGuard, then AmneziaWG 3.1 where
+available, then Stealth. It stops at the first successful connection to
+the selected server. On the same network, it skips blocked direct protocols
+for up to 24 hours. Changing networks resets the order to WireGuard first.
 
-AmneziaWG uses a separate key on the same device without taking an extra
-device slot. An active AmneziaWG profile keeps the device at its current
-location even if you switch protocols. To change locations, disconnect the
+You can also select **WireGuard**, **AmneziaWG**, **OpenVPN** or **Stealth**.
+A manual choice restricts all attempts to that mode. OpenVPN is manual
+only. Stealth uses WireGuard and always tries the node’s own entry before
+a relay.
+
+As soon as the service is reachable, the app prepares the WireGuard and
+AmneziaWG profiles and available Stealth entries. It keeps an encrypted
+copy on the device. Both profiles use separate keys and share a single
+device slot. If the service is unreachable at startup, a valid saved
+session can connect to the prepared server from the account recovery screen.
+
+An active AmneziaWG profile keeps the device at its current location even
+if you switch protocols. To change locations, disconnect the
 VPN, select **Remove AmneziaWG** and confirm. Other profiles stay in place.
 Removing the last profile removes the device from the account and frees
 its slot.
 
 See the [release notes](docs/RELEASE_NOTES.md) for previous changes and the
-[architecture guide](docs/ARCHITECTURE.md#amneziawg-direct) for connection
+[architecture guide](docs/ARCHITECTURE.md#mode-furtif-et-protocole-automatique) for connection
 checks and pending tests on live nodes.
 
 ## Download

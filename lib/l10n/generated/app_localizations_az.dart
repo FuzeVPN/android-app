@@ -293,11 +293,11 @@ class AppLocalizationsAz extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'WireGuard istifadə edir, WireGuard bloklanarsa Stealth-i sınayır.';
+      'Mövcudluğa görə əvvəlcə WireGuard-ı, sonra AmneziaWG-ni, sonda Stealth-i sınayır.';
 
   @override
   String get connection_protocolAutomaticDirectHint =>
-      'WireGuard istifadə edir.';
+      'Əvvəlcə WireGuard-ı, sonra mövcuddursa, AmneziaWG-ni sınayır.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -305,7 +305,10 @@ class AppLocalizationsAz extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Sınanmış və geniş uyğunluqlu, WireGuard-dan yavaş.';
+      'Yalnız əl ilə seçilir. Bir çox şəbəkəyə uyğundur, amma WireGuard-dan yavaşdır.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -858,7 +861,7 @@ class AppLocalizationsAz extends AppLocalizations {
       'device_clock_ahead':
           'Bu cihazın saatı irəli getmiş kimi görünür. Hesabda qalmaq üçün avtomatik tarix və vaxtı aktivləşdirin.',
       'stealth_preference_unavailable':
-          'Stealth hazırda istifadə edilə bilməz. FuzeVPN Avtomatik rejimdə qoşulur.',
+          'Stealth hazırda əlçatan deyil. Yenidən cəhd edin və ya başqa protokol seçin.',
       'stealth_update_required':
           'Stealth üçün FuzeVPN-in daha yeni versiyası lazımdır. Tətbiqi Google Play-dən yeniləyin.',
       'other':
@@ -1372,7 +1375,7 @@ class AppLocalizationsAz extends AppLocalizations {
       'openvpn_renewal_rate_limited':
           'Yenidən cəhd etməzdən əvvəl bir az gözləyin.',
       'stealth_entries_unavailable':
-          'Bu cihazda etibarlı Stealth məlumatı yoxdur. FuzeVPN əlçatan olanda bir dəfə qoşulun və ya Avtomatik seçin.',
+          'Stealth üçün aktiv WireGuard profili lazımdır. FuzeVPN əlçatan olduqda yenidən cəhd edin və ya başqa protokol seçin.',
       'stealth_engine_unavailable':
           'Stealth bu cihazda işə düşə bilmir. Avtomatik və ya WireGuard seçin.',
       'stealth_handshake_timeout':

@@ -291,10 +291,11 @@ class AppLocalizationsLo extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'ໃຊ້ WireGuard ແລະ ລອງໃຊ້ Stealth ຖ້າ WireGuard ຖືກບລັອກ.';
+      'ລອງໃຊ້ WireGuard, AmneziaWG ແລະ Stealth ຕາມລຳດັບ ໂດຍຂ້າມໂປຣໂຕຄໍທີ່ໃຊ້ບໍ່ໄດ້.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'ໃຊ້ WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'ລອງໃຊ້ WireGuard ກ່ອນ ແລ້ວລອງ AmneziaWG ຖ້າພ້ອມໃຊ້.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -302,7 +303,10 @@ class AppLocalizationsLo extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'ຜ່ານການພິສູດແລ້ວ ແລະ ເຂົ້າກັນໄດ້ຢ່າງກວ້າງຂວາງ, ຊ້າກວ່າ WireGuard.';
+      'ຕ້ອງເລືອກເອງເທົ່ານັ້ນ. ເຂົ້າກັນໄດ້ຢ່າງກວ້າງຂວາງ ແຕ່ຊ້າກວ່າ WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -856,7 +860,7 @@ class AppLocalizationsLo extends AppLocalizations {
       'device_clock_ahead':
           'ໂມງຂອງອຸປະກອນນີ້ເບິ່ງຄືວ່າໄວເກີນໄປ. ກະລຸນາເປີດວັນທີ ແລະ ເວລາອັດຕະໂນມັດ ເພື່ອບໍ່ໃຫ້ຖືກອອກຈາກລະບົບ.',
       'stealth_preference_unavailable':
-          'ໃຊ້ Stealth ບໍ່ໄດ້ໃນຕອນນີ້. FuzeVPN ເຊື່ອມຕໍ່ແບບອັດຕະໂນມັດ.',
+          'ຕອນນີ້ໃຊ້ Stealth ບໍ່ໄດ້. ລອງໃໝ່ ຫຼື ເລືອກໂປຣໂຕຄໍອື່ນ.',
       'stealth_update_required':
           'Stealth ຕ້ອງໃຊ້ FuzeVPN ເວີຊັນໃໝ່ກວ່າ. ອັບເດດແອັບຈາກ Google Play.',
       'other':
@@ -1337,7 +1341,7 @@ class AppLocalizationsLo extends AppLocalizations {
           'Android Keystore ບໍ່ສາມາດສ້າງ ຫຼື ເຊັນ CSR P-256 ຂອງ OpenVPN ໄດ້.',
       'openvpn_renewal_rate_limited': 'ກະລຸນາລໍຖ້າກ່ອນລອງໃໝ່.',
       'stealth_entries_unavailable':
-          'ອຸປະກອນນີ້ບໍ່ມີຂໍ້ມູນ Stealth ທີ່ໃຊ້ໄດ້. ເຊື່ອມຕໍ່ໜຶ່ງເທື່ອໃນຂະນະທີ່ເຂົ້າເຖິງ FuzeVPN ໄດ້ ຫຼື ເລືອກອັດຕະໂນມັດ.',
+          'Stealth ຕ້ອງໃຊ້ໂປຣໄຟລ໌ WireGuard ທີ່ເປີດໃຊ້ງານຢູ່. ລອງໃໝ່ເມື່ອເຊື່ອມຕໍ່ກັບ FuzeVPN ໄດ້ ຫຼື ເລືອກໂປຣໂຕຄໍອື່ນ.',
       'stealth_engine_unavailable':
           'Stealth ບໍ່ສາມາດເລີ່ມໃນອຸປະກອນນີ້ໄດ້. ເລືອກອັດຕະໂນມັດ ຫຼື WireGuard.',
       'stealth_handshake_timeout':

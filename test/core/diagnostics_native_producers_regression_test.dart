@@ -209,7 +209,7 @@ const _swallowedNativeMessages = <String, String>{
   'json_name': 'IllegalArgumentException, text never read',
   'json_syntax': 'IllegalArgumentException, caught as stealth_entries_invalid',
   'json_value': 'IllegalArgumentException, text never read',
-  // WireGuardController.stealthBounds: callers pass at least one candidate,
+  // WireGuardController.stealthBoundMillis: callers pass at least one candidate,
   // after stealth_entries_unavailable when there is none.
   'no_stealth_candidate': 'require message, caller reports its typed code',
 };
@@ -305,6 +305,7 @@ const _nativeWireFields = <String>{
   // new key, then reports its own code (openvpn_renewal_required).
   'openvpn_renewal_expired',
   // AmneziaWG profile fields read by the native validator and quick tile.
+  'automatic_amnezia',
   'persistent_keepalive_seconds',
   'protocol_version',
   'schema_version',

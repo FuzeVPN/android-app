@@ -8,13 +8,13 @@ le code et les dépendances natives nécessaires à la compilation. Le
 [guide des APK](APK.fr.md) décrit les fichiers distribués sur GitHub.
 
 Les commandes de ce guide partent de la racine du dépôt, sauf
-indication contraire. Le 12 décembre 2026, la version de travail 1.3.0 a passé
-4 544 tests Flutter, 733 tests JVM, 326 tests Python et 439 tests du pont
+indication contraire. Le 13 décembre 2026, la version de travail 1.3.0 a passé
+4 611 tests Flutter, 769 tests JVM, 326 tests Python et 463 tests du pont
 `bridge-host`. Android Lint ne signale aucune erreur ni aucun avertissement.
 L’APK universel et l’AAB de contrôle, tous deux non signés, contiennent
 les mêmes bibliothèques `libwg-go.so` pour ARMv7, ARM64 et x86_64.
 La [qualification AmneziaWG sur appareil](NATIVE_DEPENDENCIES.md#amneziawg-direct)
-reste à effectuer. Le [registre daté](VALIDATION.md) décrit les contrôles
+et les [essais du mode Automatique](#essais-sur-téléphone) restent à effectuer. Le [registre daté](VALIDATION.md) décrit les contrôles
 historiques 74016 et les résultats antérieurs d’instrumentation, de signature et de VM.
 
 Le [bilan des corrections de l'audit complet du 28 octobre 2026](AUDIT_CORRECTIONS_20261029.md)
@@ -531,6 +531,11 @@ d'instrumentation existant : ne l'utiliser que s'il correspond aux sources à
 valider. Les délais sont réglables avec `-ConnectionTimeoutSeconds` et
 `-MigrationTimeoutSeconds`.
 
+Ce script cible WireGuard et OpenVPN. Ses déplacements supposent un appareil
+sans profil AmneziaWG actif. Sur les emplacements qui proposent ce profil,
+sa préparation peut verrouiller le déplacement. Vérifier ce prérequis avant
+la campagne (voir [Déplacement et révocation](ARCHITECTURE.md#déplacement-et-révocation)).
+
 Le script active explicitement les deux scénarios par `redmi_lifecycle=true`.
 Une suite Android générique les ignore. Le premier couvre les connexions et
 arrêts répétés, la bascule WireGuard → OpenVPN → WireGuard et le déplacement
@@ -556,7 +561,24 @@ l'application ni ses données. Les résultats vont dans `build/reports/device/`
 avec étapes, états, version, modèle et suffixe du numéro ADB, sans collecte de
 logcat, profils, clés, certificats, CSR ou réponses API.
 
-Compléter cette matrice avec les scénarios suivants :
+Le [mode Automatique](ARCHITECTURE.md#mode-furtif-et-protocole-automatique)
+doit aussi être qualifié sur appareil. Les délais de 8 s pour une poignée
+de main et de 15 s pour un gel initial sont des valeurs de départ à
+calibrer sur Wi-Fi et réseau mobile. Pour chaque essai, relever le mode,
+l’ordre des tentatives, les durées et l’emplacement, sans exporter les
+profils ou les identifiants d’accès.
+
+| Scénario | Contrôle attendu |
+| --- | --- |
+| Préparation avant la première connexion | Vérifier les profils WireGuard et AmneziaWG du même appareil, une seule place de quota et les entrées furtives après activation de WireGuard. Refaire le test avec un compte invité. |
+| API devenue inaccessible | Après préparation, vérifier la connexion depuis l’app sans changer de compte, d’appareil ou de serveur. Vérifier le refus des entrées expirées en mode Furtif. |
+| Choix du protocole | Vérifier l’arrêt au premier succès dans l’ordre WireGuard direct, AmneziaWG, Furtif. Contrôler chaque choix manuel isolément, notamment OpenVPN. |
+| Furtif | Vérifier l’ordre des entrées et, pour chacune, REALITY puis XHTTP si disponible. Après un succès par le relais, se reconnecter et vérifier que le premier essai furtif vise à nouveau le nœud. |
+| Gel initial | Distinguer une poignée de main sans suite, une session saine au repos et une API inaccessible dans un tunnel fonctionnel. Mesurer les délais avant passage à l’essai suivant. |
+| Mémoire des blocages | Reconnecter sur le même réseau, puis changer de réseau et vérifier le retour à WireGuard direct. Refaire le contrôle après 24 h sans changer de réseau. |
+| Emplacement | Pour chaque succès, comparer le nœud et l’IP publique de sortie attendus en IPv4 et en IPv6, y compris via le relais. |
+
+Les contrôles suivants couvrent le reste du cycle de vie du VPN.
 
 | Scénario | Contrôle attendu |
 | --- | --- |
@@ -805,9 +827,11 @@ découvertes par les tests JVM Gradle ; leurs reçus restent séparés et
 obligatoires. Les seuils de `HOST_JUNIT_MINIMUMS` dans
 `tools/validation_support.py` imposent 44 tests JUnit et
 20 scénarios JavaScript pour `turnstile-bridge`, 31 tests pour
-`command-epochs` et 439 pour `bridge-host`. Le 12 décembre 2026, la suite
-du pont a été étendue aux autorisations de la tuile, aux diagnostics,
-aux invités, au démarrage par Android, à la reprise Stealth et aux identités AmneziaWG.
+`command-epochs` et 463 pour `bridge-host`. La suite du pont couvre
+notamment les autorisations de la tuile, les diagnostics, les invités, le
+démarrage par Android, la reprise furtive, les identités AmneziaWG, les
+profils préparés, leur consultation au démarrage hors ligne et le choix
+automatique du protocole.
 Les tests de `tools/tests` comparent chaque seuil JUnit au nombre de
 `@Test` présents dans la suite correspondante. Chaque
 cas ajouté doit relever le plancher dans le même changement. Aucun de ces

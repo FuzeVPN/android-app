@@ -289,10 +289,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'ใช้ WireGuard และลองใช้ Stealth หาก WireGuard ถูกบล็อก';
+      'ลองใช้ WireGuard ตามด้วย AmneziaWG แล้วจึงลอง Stealth โดยเลือกเฉพาะโปรโตคอลที่พร้อมใช้งาน';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'ใช้ WireGuard';
+  String get connection_protocolAutomaticDirectHint =>
+      'ลองใช้ WireGuard ก่อน จากนั้นลองใช้ AmneziaWG หากพร้อมใช้งาน';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -300,7 +301,10 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'ผ่านการพิสูจน์แล้วและใช้งานได้กว้างขวาง แต่ช้ากว่า WireGuard';
+      'ต้องเลือกเองเท่านั้น ใช้งานได้กว้างขวาง แต่ช้ากว่า WireGuard';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -855,7 +859,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'device_clock_ahead':
           'ดูเหมือนว่านาฬิกาของอุปกรณ์นี้จะเดินเร็วกว่าเวลาจริง เปิดวันที่และเวลาอัตโนมัติเพื่อให้ยังคงลงชื่อเข้าใช้อยู่',
       'stealth_preference_unavailable':
-          'ใช้ Stealth ไม่ได้ในขณะนี้ FuzeVPN จะเชื่อมต่อแบบอัตโนมัติ',
+          'ขณะนี้ Stealth ไม่พร้อมใช้งาน โปรดลองอีกครั้งหรือเลือกโปรโตคอลอื่น',
       'stealth_update_required':
           'Stealth ต้องใช้ FuzeVPN เวอร์ชันใหม่กว่า อัปเดตแอปจาก Google Play',
       'other':
@@ -1345,7 +1349,7 @@ class AppLocalizationsTh extends AppLocalizations {
           'Android Keystore สร้างหรือลงนาม CSR ของ OpenVPN P-256 ไม่ได้',
       'openvpn_renewal_rate_limited': 'โปรดรอก่อนลองอีกครั้ง',
       'stealth_entries_unavailable':
-          'อุปกรณ์นี้ไม่มีข้อมูล Stealth ที่ใช้ได้ เชื่อมต่อหนึ่งครั้งขณะที่เข้าถึง FuzeVPN ได้ หรือเลือกอัตโนมัติ',
+          'Stealth ต้องใช้โปรไฟล์ WireGuard ที่เปิดใช้งานอยู่ ลองอีกครั้งเมื่อเชื่อมต่อกับ FuzeVPN ได้ หรือเลือกโปรโตคอลอื่น',
       'stealth_engine_unavailable':
           'Stealth เริ่มทำงานบนอุปกรณ์นี้ไม่ได้ เลือกอัตโนมัติหรือ WireGuard',
       'stealth_handshake_timeout':

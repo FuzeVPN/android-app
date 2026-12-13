@@ -1,7 +1,5 @@
-// Mode furtif et distinction hors ligne / API injoignable : textes des 70
-// langues. Chaque nouveau code a son titre et son message (jamais le cas
-// other), Stealth et WireGuard restent invariables, et les invités ont leurs
-// deux messages.
+// Les erreurs réseau et les notices du mode Furtif utilisent les mêmes
+// libellés que le sélecteur de protocole.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/l10n/app_copy.dart';
@@ -49,7 +47,7 @@ void main() {
     );
     expect(
       _resolve(fr, 'notice.apiUnreachable.stealth'),
-      contains('Automatique ou Stealth'),
+      contains('Automatique ou Furtif'),
     );
     expect(
       _resolve(fr, 'guest.networkOffline'),
@@ -116,11 +114,24 @@ void main() {
         4,
         reason: language.tag,
       );
-      // Stealth and FuzeVPN are never translated.
+      final stealth = _resolve(l, 'connection.protocolStealth');
+      final unavailable =
+          seen['notice.controller.message/stealth_preference_unavailable'];
+      expect(unavailable, contains(stealth), reason: language.tag);
+      expect(
+        unavailable,
+        isNot(contains(_resolve(l, 'connection.protocolAutomatic'))),
+        reason: '${language.tag}: no silent fallback to Automatic',
+      );
+      expect(
+        seen['notice.native.message/stealth_entries_unavailable'],
+        contains('WireGuard'),
+        reason: language.tag,
+      );
       for (final code in _nativeCodes.take(3)) {
         expect(
           seen['notice.native.title/$code'],
-          contains('Stealth'),
+          contains(stealth),
           reason: '${language.tag} $code',
         );
       }
@@ -130,7 +141,7 @@ void main() {
         reason: language.tag,
       );
       final advice = _resolve(l, 'notice.apiUnreachable.stealth');
-      expect(advice, contains('Stealth'), reason: language.tag);
+      expect(advice, contains(stealth), reason: language.tag);
       expect(
         advice,
         isNot(seen['notice.api.message/api_unreachable']),

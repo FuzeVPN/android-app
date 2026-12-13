@@ -296,10 +296,11 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Ikoresha WireGuard kandi igerageza Stealth iyo WireGuard yahagaritswe.';
+      'Igerageza WireGuard, igakurikizaho AmneziaWG, igaheruka Stealth, bitewe n’izihari.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Ikoresha WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Ibanza kugerageza WireGuard, igakurikizaho AmneziaWG niba ihari.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -307,7 +308,10 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Yageragejwe kandi ihuzwa n’ibintu byinshi, ariko itinda kurusha WireGuard.';
+      'Muyihitamo n’intoki gusa. Ikorana n’imiyoboro myinshi, ariko itinda kurusha WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -872,7 +876,7 @@ class AppLocalizationsRw extends AppLocalizations {
       'device_clock_ahead':
           'Isaha y’iki gikoresho isa n’iri imbere. Mufungure itariki n’isaha byikora kugira ngo mukomeze kwinjira.',
       'stealth_preference_unavailable':
-          'Stealth ntishobora gukoreshwa ubu. FuzeVPN irihuza ikoresheje Byikora.',
+          'Stealth ntishobora gukoreshwa ubu. Mwongere mugerageze cyangwa muhitemo indi protokole.',
       'stealth_update_required':
           'Stealth ikeneye verisiyo nshya ya FuzeVPN. Muvugurure porogaramu muri Google Play.',
       'other':
@@ -1386,7 +1390,7 @@ class AppLocalizationsRw extends AppLocalizations {
           'Android Keystore ntiyashoboye gukora cyangwa gusinya CSR ya OpenVPN P-256.',
       'openvpn_renewal_rate_limited': 'Mutegereze mbere yo kongera kugerageza.',
       'stealth_entries_unavailable':
-          'Iki gikoresho nta makuru ya Stealth yemewe gifite. Mwihuze rimwe igihe FuzeVPN igerwaho, cyangwa muhitemo Byikora.',
+          'Stealth ikenera profayili ya WireGuard ikora. Mwongere mugerageze igihe FuzeVPN izaba igerwaho cyangwa muhitemo indi protokole.',
       'stealth_engine_unavailable':
           'Stealth ntishobora gutangira kuri iki gikoresho. Muhitemo Byikora cyangwa WireGuard.',
       'stealth_handshake_timeout':

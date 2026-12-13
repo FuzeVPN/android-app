@@ -172,8 +172,8 @@ abstract interface class NetworkReachabilityProbe {
 }
 
 /// Independent account key and direct tunnel. Only the public key comes back
-/// from Android. A ready profile carries a node secret and crosses the channel
-/// only for the selected connection.
+/// from Android. A ready profile carries a node secret and is sent only to
+/// prepare or connect the selected location.
 abstract interface class AmneziaNativeGateway {
   /// Replace the WireGuard key only if the revoked device and its old
   /// public key still match the native identity.
@@ -196,6 +196,73 @@ abstract interface class AmneziaNativeGateway {
   Future<void> clearAmneziaIdentity({
     required String accountId,
     required String? deviceId,
+  });
+}
+
+/// Minimal metadata for the active session when the account API cannot
+/// be reached at startup. Keys and tunnel settings stay in native storage.
+final class PreparedTarget {
+  const PreparedTarget({
+    required this.accountId,
+    required this.deviceId,
+    required this.locationId,
+    required this.locationName,
+  });
+
+  final String accountId;
+  final String deviceId;
+  final String locationId;
+  final String locationName;
+}
+
+abstract interface class OfflinePreparedGateway {
+  /// Only returns a target matching the selected location, when supplied.
+  Future<PreparedTarget?> readPreparedTarget({
+    required ProtocolPreference preference,
+    String? locationId,
+  });
+}
+
+/// Profiles provisioned for a single logical device, independently of the
+/// last successful connection used by the quick tile and system resume.
+/// Native storage binds each encrypted profile to its own client key. A
+/// lookup or a connection only sends identifiers and never returns secrets.
+abstract interface class PreparedVpnGateway {
+  Future<void> cacheWireGuardProfile({
+    required String accountId,
+    required DeviceConfiguration configuration,
+    required Location location,
+    required String publicKey,
+  });
+
+  Future<void> cacheAmneziaProfile({
+    required String accountId,
+    required AmneziaProfile profile,
+    required Location location,
+    required String publicKey,
+  });
+
+  Future<bool> hasCachedProfile({
+    required String accountId,
+    required String deviceId,
+    required String locationId,
+    required bool amnezia,
+  });
+
+  /// Forget only the rejected profile, leaving the other engine intact.
+  Future<void> discardPreparedProfile({
+    required String accountId,
+    required String deviceId,
+    required String locationId,
+    required bool amnezia,
+  });
+
+  /// OpenVPN uses its own certificate and manual connection path.
+  Future<void> connectPreparedProfile({
+    required String accountId,
+    required String deviceId,
+    required String locationId,
+    required ProtocolPreference preference,
   });
 }
 
@@ -287,6 +354,8 @@ class NativeVpnBridge
         ForeignVpnProbe,
         SplitTunnelGateway,
         AmneziaNativeGateway,
+        PreparedVpnGateway,
+        OfflinePreparedGateway,
         StealthNativeGateway {
   NativeVpnBridge({
     MethodChannel? channel,
@@ -508,16 +577,27 @@ class NativeVpnBridge
     required AmneziaProfile profile,
     required Location location,
   }) async {
+    await _invoke<void>(
+      'connectAmneziaWg',
+      _amneziaArguments(accountId, profile, location),
+    );
+  }
+
+  Map<String, Object> _amneziaArguments(
+    String accountId,
+    AmneziaProfile profile,
+    Location location,
+  ) {
     if (!profile.isReady ||
         profile.locationId != location.id ||
         !location.supports(VpnProtocol.amneziaWg)) {
       throw const NativeVpnException('invalid_api_response');
     }
-    await _invoke<void>('connectAmneziaWg', <String, Object>{
+    return <String, Object>{
       ...profile.toWire(),
       'account_id': accountId,
       'location_name': location.displayName,
-    });
+    };
   }
 
   @override
@@ -631,6 +711,139 @@ class NativeVpnBridge
     'location_id': location.id,
     'location_name': location.displayName,
   };
+
+  @override
+  Future<void> cacheWireGuardProfile({
+    required String accountId,
+    required DeviceConfiguration configuration,
+    required Location location,
+    required String publicKey,
+  }) async {
+    if (!AmneziaProfile.validKey(publicKey)) {
+      throw const NativeVpnException('key_generation_failed');
+    }
+    if (!location.supports(VpnProtocol.wireGuard)) {
+      throw const NativeVpnException('invalid_api_response');
+    }
+    await _invoke<void>('cacheWireGuardProfile', <String, Object?>{
+      ..._wireGuardArguments(accountId, configuration, location),
+      'public_key': publicKey,
+    });
+  }
+
+  @override
+  Future<void> cacheAmneziaProfile({
+    required String accountId,
+    required AmneziaProfile profile,
+    required Location location,
+    required String publicKey,
+  }) async {
+    if (!AmneziaProfile.validKey(publicKey)) {
+      throw const NativeVpnException('key_generation_failed');
+    }
+    await _invoke<void>('cacheAmneziaProfile', <String, Object>{
+      ..._amneziaArguments(accountId, profile, location),
+      'public_key': publicKey,
+    });
+  }
+
+  @override
+  Future<PreparedTarget?> readPreparedTarget({
+    required ProtocolPreference preference,
+    String? locationId,
+  }) async {
+    if (preference == ProtocolPreference.openVpn) return null;
+    if (locationId != null && !isVpnIdentifier(locationId)) {
+      throw const NativeVpnException('invalid_arguments');
+    }
+    final value = await _invoke<Object?>('readPreparedTarget', <String, Object>{
+      'preference': preference.storageValue,
+      if (locationId != null) 'location_id': locationId,
+    });
+    if (value == null) return null;
+    if (value is! Map || value.length != 4) {
+      throw const NativeVpnException('secure_storage_corrupt');
+    }
+    final account = value['account_id'];
+    final device = value['device_id'];
+    final location = value['location_id'];
+    final name = value['location_name'];
+    if (account is! String ||
+        !isVpnIdentifier(account) ||
+        device is! String ||
+        !isVpnIdentifier(device) ||
+        location is! String ||
+        !isVpnIdentifier(location) ||
+        (locationId != null && location != locationId) ||
+        name is! String ||
+        !Location.isNativeDisplayName(name)) {
+      throw const NativeVpnException('secure_storage_corrupt');
+    }
+    return PreparedTarget(
+      accountId: account,
+      deviceId: device,
+      locationId: location,
+      locationName: name,
+    );
+  }
+
+  Map<String, Object> _preparedProfileArguments(
+    String accountId,
+    String deviceId,
+    String locationId,
+    bool amnezia,
+  ) => <String, Object>{
+    'account_id': accountId,
+    'device_id': deviceId,
+    'location_id': locationId,
+    'amnezia': amnezia,
+  };
+
+  @override
+  Future<bool> hasCachedProfile({
+    required String accountId,
+    required String deviceId,
+    required String locationId,
+    required bool amnezia,
+  }) async {
+    final value = await _invoke<Object?>(
+      'hasCachedProfile',
+      _preparedProfileArguments(accountId, deviceId, locationId, amnezia),
+    );
+    if (value is! bool) {
+      throw const NativeVpnException('secure_storage_corrupt');
+    }
+    return value;
+  }
+
+  @override
+  Future<void> discardPreparedProfile({
+    required String accountId,
+    required String deviceId,
+    required String locationId,
+    required bool amnezia,
+  }) => _invoke<void>(
+    'discardPreparedProfile',
+    _preparedProfileArguments(accountId, deviceId, locationId, amnezia),
+  );
+
+  @override
+  Future<void> connectPreparedProfile({
+    required String accountId,
+    required String deviceId,
+    required String locationId,
+    required ProtocolPreference preference,
+  }) async {
+    if (preference == ProtocolPreference.openVpn) {
+      throw const NativeVpnException('invalid_arguments');
+    }
+    await _invoke<void>('connectPreparedProfile', <String, Object>{
+      'account_id': accountId,
+      'device_id': deviceId,
+      'location_id': locationId,
+      'preference': preference.storageValue,
+    });
+  }
 
   @override
   Future<void> connectCachedWireGuard({
@@ -1200,6 +1413,12 @@ class NativeVpnBridge
     'getOpenVpnCertificateStatus' ||
     'deferOpenVpnProfileRequests' ||
     'connectWireGuard' ||
+    'cacheWireGuardProfile' ||
+    'cacheAmneziaProfile' ||
+    'hasCachedProfile' ||
+    'readPreparedTarget' ||
+    'discardPreparedProfile' ||
+    'connectPreparedProfile' ||
     'connectCachedWireGuard' ||
     'connectOpenVpn' ||
     'disconnect' ||

@@ -45,10 +45,12 @@ internal class WireGuardController(
     init { current = this }
     private val wireGuardPublicKeys = mutableMapOf<String, String>()
     private var nextKey = 1
+    @Volatile private var proven: Triple<String, Boolean, String>? = null
 
     /** The backend reports the tunnel down on its own, as after a revocation or a crash of wireguard-go. */
     fun tunnelWentDown() {
         HarnessControl.wireGuardUp = false
+        proven = null
         onUnexpectedTunnelDown()
     }
 
@@ -60,12 +62,9 @@ internal class WireGuardController(
             if (secureStore.read(slot.scope, slot.key, removeCorrupt = false) == null) {
                 secureStore.write(slot.scope, slot.key, "fake-amnezia-private-key")
             }
-            return "fake-amnezia-public-key"
+            return AMNEZIA_PUBLIC_KEY
         }
-        return wireGuardPublicKeys.getOrPut(accountId) {
-            val seed = nextKey++
-            java.util.Base64.getEncoder().encodeToString(ByteArray(32) { (it + seed).toByte() })
-        }
+        return wireGuardPublicKeys.getOrPut(accountId) { publicKey(nextKey++) }
     }
     fun existingIdentityFingerprint(accountId: String, amnezia: Boolean = false): String {
         HarnessControl.identityGate?.let { gate -> HarnessControl.identityGate = null; gate.hold() }
@@ -75,12 +74,14 @@ internal class WireGuardController(
             if (secureStore.read(slot.scope, slot.key, removeCorrupt = false) == null) {
                 throw VpnNativeException("wireguard_identity_unavailable")
             }
-            return AMNEZIA_IDENTITY
         }
-        return IDENTITY
+        return fingerprint(accountId, amnezia)
     }
+    private fun fingerprint(accountId: String, amnezia: Boolean): String =
+        if (amnezia) AMNEZIA_IDENTITY else wireGuardPublicKeys[accountId]?.let(::wireGuardIdentityFingerprint) ?: IDENTITY
     fun currentConnectionIdentityFingerprint(accountId: String, amnezia: Boolean = false): String =
-        if (amnezia) AMNEZIA_IDENTITY else IDENTITY
+        proven?.takeIf { isConnected() && it.first == accountId && it.second == amnezia }?.third
+            ?: throw VpnNativeException("wireguard_identity_unavailable")
     fun connect(
         request: WireGuardRequest,
         excludedApplications: List<String> = emptyList(),
@@ -88,6 +89,7 @@ internal class WireGuardController(
         requireExistingIdentity: Boolean = false,
         timing: NativeConnectionTiming.TraceContext? = null,
         stealth: StealthPlan? = null,
+        stealthStartIndex: Int = 0,
     ): Boolean {
         if (request.amnezia != null) {
             if (request.transport != WireGuardTransport.DIRECT || stealth != null) {
@@ -98,12 +100,17 @@ internal class WireGuardController(
         // As the engine: STEALTH without usable entries is refused before anything starts.
         val plan = stealth?.takeIf { request.transport != WireGuardTransport.DIRECT }
         if (request.transport == WireGuardTransport.STEALTH && plan == null) throw VpnNativeException("stealth_entries_unavailable")
+        require(stealthStartIndex == 0 ||
+            (request.transport == WireGuardTransport.STEALTH && stealthStartIndex in plan!!.candidates.indices))
         if (!isCurrent()) throw VpnNativeException("session_operation_cancelled")
         HarnessControl.wireGuardExclusions += excludedApplications
         HarnessControl.wireGuardRequests += request
         HarnessControl.wireGuardStealthPlans += plan
+        HarnessControl.wireGuardStealthStarts += stealthStartIndex
         HarnessControl.wireGuardConnects++
         HarnessControl.wireGuardUp = true
+        proven = null
+        val identity = fingerprint(request.accountId, request.amnezia != null)
         stealthCandidates = plan?.candidates.orEmpty()
         stealthCandidate = null
         outboundGeneration = 0L
@@ -114,7 +121,8 @@ internal class WireGuardController(
             (request.transport == WireGuardTransport.STEALTH || !HarnessControl.wireGuardAutoDirectWins)
         stealthAttempted = throughEngine
         if (!connected) HarnessControl.wireGuardUp = false
-        else if (throughEngine) stealthCandidate = plan!!.candidates[HarnessControl.wireGuardStealthWinner]
+        else if (throughEngine) stealthCandidate = plan!!.candidates[maxOf(stealthStartIndex, HarnessControl.wireGuardStealthWinner)]
+        if (connected) proven = Triple(request.accountId, request.amnezia != null, identity)
         return connected
     }
     @Volatile private var stealthAttempted = false
@@ -165,11 +173,13 @@ internal class WireGuardController(
         HarnessControl.wireGuardStops++
         if (!HarnessControl.wireGuardStopResult) return false
         HarnessControl.wireGuardUp = false
+        proven = null
         stealthCandidate = null
         return true
     }
     fun isConnected(): Boolean = HarnessControl.wireGuardUp
-    fun recoveryBaseline(): TunnelStatistics? = null
+    fun probeTunnel() { HarnessControl.tunnelProbes++ }
+    fun recoveryBaseline(): TunnelStatistics? = HarnessControl.wireGuardBaseline
     fun statistics(): TunnelStatistics = HarnessControl.wireGuardStatistics().copy(outboundGeneration = outboundGeneration)
     fun requireIdleWireGuardIdentity(accountId: String, publicKey: String) {
         if (isConnected()) throw VpnNativeException("wireguard_identity_in_use")
@@ -177,12 +187,21 @@ internal class WireGuardController(
         val current = wireGuardPublicKeys[accountId] ?: throw VpnNativeException("wireguard_identity_unavailable")
         if (current != publicKey) throw VpnNativeException("session_operation_cancelled")
     }
-    fun clearAccountIdentity(accountId: String) { wireGuardPublicKeys.remove(accountId) }
+    fun clearAccountIdentity(accountId: String) {
+        wireGuardPublicKeys.remove(accountId)
+        secureStore.updateSlotsAtomically(emptyMap(), setOf(
+            SecureStorageKeyPolicy.preparedProfile(accountId, amnezia = false),
+            SecureStorageKeyPolicy.stealthEntries(accountId),
+        ))
+    }
     fun close() {}
 
     companion object {
-        const val IDENTITY = "aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"
-        const val AMNEZIA_IDENTITY = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
+        private fun publicKey(seed: Int) =
+            java.util.Base64.getEncoder().encodeToString(ByteArray(32) { (it + seed).toByte() })
+        val AMNEZIA_PUBLIC_KEY = publicKey(64)
+        val IDENTITY = wireGuardIdentityFingerprint(publicKey(1))
+        val AMNEZIA_IDENTITY = wireGuardIdentityFingerprint(AMNEZIA_PUBLIC_KEY)
         /** The bridge's engine, for tests that end the tunnel behind the bridge's back. */
         @Volatile var current: WireGuardController? = null
     }
