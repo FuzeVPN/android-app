@@ -292,10 +292,11 @@ class AppLocalizationsPs extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'WireGuard کاروي او که WireGuard بند وي، Stealth هڅه کوي.';
+      'د شته‌والي له مخې لومړی WireGuard، بیا AmneziaWG او ورپسې Stealth ازمويي.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'WireGuard کاروي.';
+  String get connection_protocolAutomaticDirectHint =>
+      'لومړی WireGuard ازمويي، بیا که AmneziaWG شته وي، هغه هم ازمويي.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -303,7 +304,10 @@ class AppLocalizationsPs extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'ازمویل شوی او په پراخه کچه سازګار، له WireGuard ورو.';
+      'یوازې په لاسي ډول ټاکل کېږي. له ډېرو سیسټمونو سره کار کوي، خو تر WireGuard ورو دی.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -852,7 +856,7 @@ class AppLocalizationsPs extends AppLocalizations {
       'device_clock_ahead':
           'د دې وسیلې ساعت مخکې ښکاري. ترڅو ننوتي پاتې شئ، د نېټې او وخت اتوماتیک تنظیم فعال کړئ.',
       'stealth_preference_unavailable':
-          'Stealth اوس نشي کارېدای. FuzeVPN په اتوماتیک حالت کې وصلېږي.',
+          'Stealth اوس د لاسرسي وړ نه دی. بیا هڅه وکړئ یا بل پروتوکول وټاکئ.',
       'stealth_update_required':
           'Stealth د FuzeVPN نوې نسخې ته اړتیا لري. اپ له Google Play څخه تازه کړئ.',
       'other': 'عملیه بشپړه نشوه. بیا هڅه وکړئ یا د تشخیص کوډ ملاتړ ته ولېږئ.',
@@ -1326,7 +1330,7 @@ class AppLocalizationsPs extends AppLocalizations {
       'openvpn_renewal_rate_limited':
           'مهرباني وکړئ، له بیا هڅې مخکې یو څه انتظار وکړئ.',
       'stealth_entries_unavailable':
-          'په دې وسیله کې د Stealth باوري معلومات نشته. یو ځل وصل شئ کله چې FuzeVPN د لاسرسي وړ وي، یا اتوماتیک وټاکئ.',
+          'Stealth د WireGuard فعال پروفایل ته اړتیا لري. کله چې له FuzeVPN سره اړیکه ممکنه شي، بیا هڅه وکړئ یا بل پروتوکول وټاکئ.',
       'stealth_engine_unavailable':
           'Stealth په دې وسیله کې نشي پیل کېدای. اتوماتیک یا WireGuard وټاکئ.',
       'stealth_handshake_timeout':

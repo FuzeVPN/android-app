@@ -1,0 +1,92 @@
+package com.fuzevpn.android
+
+import java.security.MessageDigest
+import org.json.JSONObject
+
+/** Hash the text sent at enrolment, as for the identity loaded into the running tunnel. */
+internal fun wireGuardIdentityFingerprint(publicKey: String): String = MessageDigest.getInstance("SHA-256")
+    .digest(publicKey.toByteArray(Charsets.UTF_8))
+    .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+
+/**
+ * Two session-scoped, encrypted profiles for the current device. Reuse the tile codec
+ * without writing a connection proof, a transport preference or a second copy of a
+ * private key. The bridge checks the active session and device before admitting use.
+ */
+internal class PreparedProfiles(
+    private val store: SecureKeystoreStore,
+    private val wireGuard: WireGuardController,
+) {
+    fun save(request: WireGuardRequest, publicKey: String) {
+        require(request.transport == WireGuardTransport.DIRECT)
+        AmneziaParameters.requireServerPublicKey(request.serverPublicKey)
+        val profile = QuickTileProfile(
+            VpnProtocol.WIREGUARD, request.accountId, request.deviceId,
+            request.locationId, request.locationName, wireGuardRequest = request,
+        )
+        val slot = SecureStorageKeyPolicy.preparedProfile(request.accountId, profile.amnezia)
+        val fingerprint = wireGuardIdentityFingerprint(publicKey)
+        val payload = JSONObject()
+            .put("version", 1)
+            .put("identity_fingerprint", fingerprint)
+            .put("profile", profile.encode())
+            .toString()
+        // A delayed API response must never associate a configuration with a replacement key.
+        synchronized(store) {
+            if (wireGuard.existingIdentityFingerprint(request.accountId, profile.amnezia) != fingerprint) {
+                throw VpnNativeException("session_operation_cancelled")
+            }
+            store.write(slot.scope, slot.key, payload)
+        }
+    }
+
+    fun get(
+        accountId: String,
+        deviceId: String,
+        locationId: String?,
+        amnezia: Boolean,
+    ): WireGuardRequest? = synchronized(store) {
+        val slot = SecureStorageKeyPolicy.preparedProfile(accountId, amnezia)
+        val payload = try {
+            store.read(slot.scope, slot.key)
+        } catch (error: SecureStorageException) {
+            // The store removes a corrupt slot. A temporary Keystore failure is retriable.
+            if (error.code == "secure_storage_corrupt") return null
+            throw error
+        } ?: return null
+        val (request, fingerprint) = try {
+            val root = JSONObject(payload)
+            require(root.length() == 3 && root.get("version") == 1)
+            val profile = requireNotNull(QuickTileProfile.decode(root.get("profile") as String))
+            val request = requireNotNull(profile.wireGuardRequest)
+            require(request.accountId == accountId && profile.amnezia == amnezia)
+            require(request.transport == WireGuardTransport.DIRECT)
+            AmneziaParameters.requireServerPublicKey(request.serverPublicKey)
+            request to (root.get("identity_fingerprint") as String)
+        } catch (_: Exception) {
+            store.delete(slot.scope, slot.key)
+            return null
+        }
+        if (request.deviceId != deviceId || (locationId != null && request.locationId != locationId)) return null
+        val current = try {
+            wireGuard.existingIdentityFingerprint(accountId, amnezia)
+        } catch (error: VpnNativeException) {
+            (error.cause as? SecureStorageException)?.let { throw it }
+            if (error.code != "wireguard_identity_unavailable" && error.code != "wireguard_identity_invalid") throw error
+            null
+        }
+        if (current != fingerprint) {
+            store.delete(slot.scope, slot.key)
+            return null
+        }
+        request
+    }
+
+    fun clear(accountId: String, amnezia: Boolean? = null) {
+        val slots = buildSet {
+            if (amnezia != true) add(SecureStorageKeyPolicy.preparedProfile(accountId, amnezia = false))
+            if (amnezia != false) add(SecureStorageKeyPolicy.preparedProfile(accountId, amnezia = true))
+        }
+        store.updateSlotsAtomically(emptyMap(), slots)
+    }
+}

@@ -294,10 +294,11 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Folosește WireGuard și încearcă Stealth dacă WireGuard este blocat.';
+      'Încearcă mai întâi WireGuard, apoi AmneziaWG și la final Stealth, în funcție de disponibilitate.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Folosește WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Încearcă mai întâi WireGuard, apoi AmneziaWG dacă este disponibil.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -305,7 +306,10 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Verificat și larg compatibil, mai lent decât WireGuard.';
+      'Poate fi selectat doar manual. Are compatibilitate largă, dar este mai lent decât WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -870,7 +874,7 @@ class AppLocalizationsRo extends AppLocalizations {
       'device_clock_ahead':
           'Se pare că ceasul acestui dispozitiv este înainte. Activează data și ora automate pentru a-ți păstra sesiunea.',
       'stealth_preference_unavailable':
-          'Stealth nu poate fi folosit acum. FuzeVPN se conectează în modul Automat.',
+          'Stealth nu este disponibil momentan. Încearcă din nou sau alege alt protocol.',
       'stealth_update_required':
           'Stealth are nevoie de o versiune mai nouă a FuzeVPN. Actualizează aplicația din Google Play.',
       'other':
@@ -1388,7 +1392,7 @@ class AppLocalizationsRo extends AppLocalizations {
           'Android Keystore nu a putut crea sau semna CSR-ul OpenVPN P-256.',
       'openvpn_renewal_rate_limited': 'Așteaptă înainte de a încerca din nou.',
       'stealth_entries_unavailable':
-          'Acest dispozitiv nu are date Stealth valabile. Conectează-te o dată cât FuzeVPN este accesibil sau alege Automat.',
+          'Stealth necesită un profil WireGuard activ. Încearcă din nou când FuzeVPN este accesibil sau alege alt protocol.',
       'stealth_engine_unavailable':
           'Stealth nu poate porni pe acest dispozitiv. Alege Automat sau WireGuard.',
       'stealth_handshake_timeout':

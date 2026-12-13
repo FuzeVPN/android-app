@@ -295,10 +295,11 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'WireGuardot használ, és megpróbálja a Stealth-et, ha a WireGuard le van tiltva.';
+      'Először a WireGuard, majd az AmneziaWG, végül a Stealth protokollal próbálkozik, ha elérhetők.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'WireGuardot használ.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Először a WireGuard protokollal próbálkozik, majd az AmneziaWG protokollal, ha elérhető.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -306,7 +307,10 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Bevált és széles körben kompatibilis, lassabb a WireGuardnál.';
+      'Csak kézzel választható. Széles körben kompatibilis, de lassabb, mint a WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -868,7 +872,7 @@ class AppLocalizationsHu extends AppLocalizations {
       'device_clock_ahead':
           'Ennek az eszköznek az órája sietni látszik. Kapcsolja be az automatikus dátum és idő beállítást, hogy bejelentkezve maradhasson.',
       'stealth_preference_unavailable':
-          'A Stealth most nem használható. A FuzeVPN Automatikus módban csatlakozik.',
+          'A Stealth jelenleg nem érhető el. Próbálja újra, vagy válasszon másik protokollt.',
       'stealth_update_required':
           'A Stealthhez a FuzeVPN újabb verziója kell. Frissítse az alkalmazást a Google Playen.',
       'other':
@@ -1378,7 +1382,7 @@ class AppLocalizationsHu extends AppLocalizations {
       'openvpn_renewal_rate_limited':
           'Kérjük, várjon, mielőtt újra megpróbálja.',
       'stealth_entries_unavailable':
-          'Ezen az eszközön nincsenek érvényes Stealth-adatok. Csatlakozzon egyszer, amíg a FuzeVPN elérhető, vagy válassza az Automatikus lehetőséget.',
+          'A Stealth használatához aktív WireGuard-profil szükséges. Próbálja újra, amikor a FuzeVPN elérhető, vagy válasszon másik protokollt.',
       'stealth_engine_unavailable':
           'A Stealth nem indítható el ezen az eszközön. Válassza az Automatikus vagy a WireGuard lehetőséget.',
       'stealth_handshake_timeout':

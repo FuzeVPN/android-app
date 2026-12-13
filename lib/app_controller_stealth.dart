@@ -72,20 +72,9 @@ extension VpnStealth on VpnAppController {
     return (state.availability?.available ?? false) || cached;
   }
 
-  /// The choice the connection follows: Stealth saved while the mode cannot
-  /// be offered is Automatic, without rewriting the saved choice.
-  ProtocolPreference get effectiveProtocolPreference =>
-      protocolPreference == ProtocolPreference.stealth && !stealthProposable
-      ? ProtocolPreference.automatic
-      : protocolPreference;
-
-  /// Stealth is the protocol the screen shows selected for a connection
-  /// with [engine]: the saved choice, while the mode can be offered. Read
-  /// when the user asks for the connection, before anything is awaited.
-  bool _stealthShownFor(VpnProtocol engine) =>
-      engine == VpnProtocol.wireGuard &&
-      protocolPreference == ProtocolPreference.stealth &&
-      stealthProposable;
+  /// An unavailable manual choice stays selected. Only Automatic can
+  /// negotiate a different engine or transport.
+  ProtocolPreference get effectiveProtocolPreference => protocolPreference;
 
   /// The mode needs a newer engine, so a newer app: the API's minimum is
   /// above it, or it refused this device's request with this engine.
@@ -138,6 +127,9 @@ extension VpnStealth on VpnAppController {
   bool _stealthCacheValid(_StealthState state, String? device) {
     final _StealthCache? cache = state.cache;
     return device != null &&
+        (_preparedGateway == null ||
+            !_deviceListKnown ||
+            _activeWireGuard(currentDevice)) &&
         cache != null &&
         cache.deviceId == device &&
         cache.status.usableAt(DateTime.now());
@@ -158,7 +150,19 @@ extension VpnStealth on VpnAppController {
 
   bool _stealthTargetCurrent(_StealthState state, _StealthTarget target) =>
       _stealthDeviceCurrent(state, target) &&
+      (_preparedGateway == null ||
+          (selectedLocation?.id == target.locationId &&
+              (!_deviceListKnown || _activeWireGuard(currentDevice)))) &&
       _stealthRefreshTarget(state) == target;
+
+  // Automatic may load stealth entries directly in the native bridge.
+  // Remove entries that this engine has been explicitly forbidden to use.
+  // A 409 stealth_unavailable or available:false is not such a refusal.
+  Future<void> _discardBlockedEntries(_StealthState state) async {
+    if (_preparedGateway == null || !identical(_stealth, state)) return;
+    state.cache = null;
+    await _stealthGateway!.clearStealthEntries(accountId: state.accountId);
+  }
 
   /// GET /v1/me/stealth. A 404 is an API older than the mode; 409
   /// account_login_required keeps the mode from this session; any other
@@ -176,9 +180,16 @@ extension VpnStealth on VpnAppController {
         ..availabilityAnswered = true
         ..loginRequired = false;
       final StealthEngineVersion? minimum = answer.engineMinVersion;
-      if (minimum != null) state.engineMinimum = minimum;
+      if (minimum != null) {
+        state.engineMinimum = minimum;
+        final engine = _stealthEngineStatus?.version;
+        if (engine != null && !engine.isAtLeast(minimum)) {
+          await _discardBlockedEntries(state);
+        }
+      }
     } on ApiFailure catch (error) {
       if (!identical(_stealth, state)) return;
+      _schedulePreparationRetry(error);
       if (error is ApiException && error.statusCode == 404) {
         state
           ..availability = null
@@ -187,6 +198,7 @@ extension VpnStealth on VpnAppController {
         state
           ..loginRequired = true
           ..availabilityAnswered = true;
+        await _discardBlockedEntries(state);
       }
     }
   }
@@ -291,7 +303,11 @@ extension VpnStealth on VpnAppController {
             engineVersion: engine,
           ),
         );
-        if (!_stealthTargetCurrent(state, target)) return;
+        if (!_stealthTargetCurrent(state, target) ||
+            (_preparedGateway != null &&
+                (state.loginRequired || stealthUpdateRequired))) {
+          return;
+        }
         final StealthCacheStatus status = await gateway.importStealthEntries(
           accountId: target.accountId,
           locationId: target.locationId,
@@ -299,6 +315,11 @@ extension VpnStealth on VpnAppController {
           entries: entries,
         );
         if (!_stealthTargetCurrent(state, target)) return;
+        if (_preparedGateway != null &&
+            (state.loginRequired || stealthUpdateRequired)) {
+          await _discardBlockedEntries(state);
+          return;
+        }
         state.cache = _StealthCache(
           deviceId: target.deviceId,
           locationId: target.locationId,
@@ -340,6 +361,7 @@ extension VpnStealth on VpnAppController {
     ApiFailure error,
   ) async {
     final String device = target.deviceId;
+    _schedulePreparationRetry(error);
     switch (error) {
       case ApiException(statusCode: 404) ||
           ApiFailure(code: 'device_not_wireguard'):
@@ -360,8 +382,10 @@ extension VpnStealth on VpnAppController {
       case ApiFailure(code: 'stealth_engine_outdated'):
         state.outdatedEngines[device] = engine;
         notice ??= _controllerNotice('stealth_update_required');
+        await _discardBlockedEntries(state);
       case ApiFailure(code: 'account_login_required'):
         state.loginRequired = true;
+        await _discardBlockedEntries(state);
       case ApiFailure(code: 'invalid_json' || 'invalid_stealth_request'):
         // A defect of this app: the same request is never sent again.
         state.rejectedRequests.add('$device/$engine');
@@ -381,47 +405,26 @@ extension VpnStealth on VpnAppController {
   /// Stealth waits for both, since it needs the entries they allow.
   static const Duration _stealthConnectionWait = Duration(seconds: 2);
 
-  /// Before a WireGuard connection with [target], fresh from POST
-  /// /v1/devices: the transport asked of native code, or null for the
-  /// direct connection, unchanged. Automatic and Stealth decide with the
-  /// availability already read (at startup, a sign-in, a return to the
-  /// foreground), read here only while unknown (Automatic waits for that
-  /// read at most [_stealthConnectionWait], Stealth until it ends), and
-  /// make sure entries are imported first;
-  /// the connection goes through Stealth (or tries it after WireGuard, for
-  /// Automatic) only with entries that serve this device and location.
-  /// Stealth without them never becomes a direct connection while the
-  /// screen shows Stealth: the mode could be offered when the user asked
-  /// for the connection or when it began, or the connection replaces a
-  /// Stealth tunnel (a location change, « Reconnect »), which the screen
-  /// names whatever the mode offers ([stealthShown]); or the mode can be
-  /// offered now. The attempt then fails with stealth_entries_unavailable.
-  /// Only Stealth saved while the mode was never on offer during the
-  /// attempt (the screen shows Automatic) connects directly, with one
-  /// notice.
-  /// Automatic never waits longer than that bound for background work
-  /// (entries renewed meanwhile): it then decides from what is known,
-  /// without asking anything; Stealth waits for those entries.
+  /// A manual request always needs valid entries for this exact target.
+  /// Automatic can still negotiate direct engines when no entries are ready.
   Future<WireGuardTransport?> _stealthTransport({
     required _StealthTarget target,
-    required bool stealthShown,
     required void Function() check,
   }) async {
     final ProtocolPreference preference = protocolPreference;
-    if ((preference != ProtocolPreference.automatic &&
-            preference != ProtocolPreference.stealth) ||
-        _stealthApi == null ||
-        _stealthGateway == null) {
+    if (preference != ProtocolPreference.automatic &&
+        preference != ProtocolPreference.stealth) {
+      return null;
+    }
+    if (_stealthApi == null || _stealthGateway == null) {
+      if (preference == ProtocolPreference.stealth) _refuseStealth();
       return null;
     }
     final StealthEngineVersion? engine = await _stealthEngineVersion();
     check();
     final _StealthState? state = _stealthStateForSession();
     if (engine == null || state == null) {
-      if (preference == ProtocolPreference.stealth) {
-        if (stealthShown) _refuseStealth();
-        _noticeStealthPreference(state);
-      }
+      if (preference == ProtocolPreference.stealth) _refuseStealth();
       return null;
     }
     return ConnectionTiming.measure('prepare.stealth', () async {
@@ -465,10 +468,7 @@ extension VpnStealth on VpnAppController {
           check();
         }
         if (!stealthProposable || !_stealthCacheServes(state, target)) {
-          if (preference == ProtocolPreference.stealth) {
-            if (stealthShown || stealthProposable) _refuseStealth();
-            _noticeStealthPreference(state);
-          }
+          if (preference == ProtocolPreference.stealth) _refuseStealth();
           return null;
         }
         return preference == ProtocolPreference.stealth
@@ -670,13 +670,17 @@ extension VpnStealth on VpnAppController {
   /// entries (started by native code alone, or before this process), those
   /// entries' own device, location and destination.
   _StealthTarget? _stealthRefreshTarget(_StealthState state) {
-    if (protocolPreference == ProtocolPreference.amneziaWg) return null;
+    if (_preparedGateway == null &&
+        protocolPreference == ProtocolPreference.amneziaWg) {
+      return null;
+    }
     final _StealthTarget? target = state.target;
     final _StealthCache? cache = state.cache;
     if (target != null) {
-      // Direct WireGuard and OpenVPN may refresh an existing cache, but
-      // never acquire entries for a new destination on their own.
-      if ((protocolPreference == ProtocolPreference.wireGuard ||
+      // Prepared entries belong to the device, independently of the
+      // selected protocol. An older gateway can only refresh its last cache.
+      if (_preparedGateway == null &&
+          (protocolPreference == ProtocolPreference.wireGuard ||
               protocolPreference == ProtocolPreference.openVpn) &&
           cache?.matches(target) != true) {
         return null;
@@ -706,13 +710,27 @@ extension VpnStealth on VpnAppController {
   void _refreshStealthAfterConnection() {
     final _StealthState? state = _stealth;
     final _StealthCache? cache = state?.cache;
-    if (state == null ||
-        cache == null ||
-        cache.deviceId != currentDeviceId ||
-        !cache.status.refreshDueAt(DateTime.now())) {
-      return;
+    if (_preparedGateway != null && !isConnecting && !isDisconnecting) {
+      // A manual first activation, a completed migration, or a network
+      // blocked before the tunnel came up can leave a sibling missing.
+      if (!_activeWireGuard(currentDevice) ||
+          (amneziaProposable && !hasAmneziaProfile)) {
+        _prepareProfilesInBackground(afterRegistration: true);
+      }
+      if (state != null &&
+          state.target != null &&
+          !_stealthCacheServes(state, state.target!) &&
+          !state.unavailableDevices.contains(currentDeviceId)) {
+        _refreshStealthInBackground();
+        return;
+      }
     }
-    _refreshStealthInBackground();
+    if (state != null &&
+        cache != null &&
+        cache.deviceId == currentDeviceId &&
+        cache.status.refreshDueAt(DateTime.now())) {
+      _refreshStealthInBackground();
+    }
   }
 
   /// Every stealth candidate failed (stealth_handshake_timeout): the entries
@@ -749,26 +767,6 @@ extension VpnStealth on VpnAppController {
           })
           .then<void>((_) {}, onError: (Object _, StackTrace _) {}),
     );
-  }
-
-  /// Stealth is saved but the mode was not on offer during this attempt
-  /// (the screen shows Automatic), and the connection goes on directly:
-  /// said once per session, as an engine too old when that is the reason.
-  /// The notice slot keeps a notice already shown; this one counts as said
-  /// once shown, or when the same notice already holds the slot.
-  void _noticeStealthPreference(_StealthState? state) {
-    if (state == null || state.preferenceNoticeShown) return;
-    final String code = stealthUpdateRequired
-        ? 'stealth_update_required'
-        : 'stealth_preference_unavailable';
-    final AppNotice? shown = notice;
-    if (shown == null) {
-      notice = _controllerNotice(code);
-    } else if (shown.titleKey != 'notice.controller.title' ||
-        shown.arguments['code'] != code) {
-      return;
-    }
-    state.preferenceNoticeShown = true;
   }
 }
 
@@ -826,8 +824,6 @@ class _StealthState {
 
   /// The same entries handed out again after a failure.
   _StealthCache? sameEntries;
-
-  bool preferenceNoticeShown = false;
 
   /// Work on the mode runs one step after the other, so that two occasions
   /// never send the same request twice.

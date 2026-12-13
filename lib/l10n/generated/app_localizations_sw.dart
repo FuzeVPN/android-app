@@ -294,10 +294,11 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Hutumia WireGuard na hujaribu Stealth ikiwa WireGuard imezuiwa.';
+      'Hujaribu WireGuard, kisha AmneziaWG na hatimaye Stealth, kulingana na upatikanaji wake.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Hutumia WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Hujaribu WireGuard kwanza, kisha AmneziaWG ikiwa inapatikana.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -305,7 +306,10 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Imethibitishwa na inaoana kwa upana, ni polepole kuliko WireGuard.';
+      'Lazima uichague mwenyewe. Inaoana na mitandao mingi, lakini ni polepole kuliko WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -868,7 +872,7 @@ class AppLocalizationsSw extends AppLocalizations {
       'device_clock_ahead':
           'Saa ya kifaa hiki inaonekana iko mbele. Washa tarehe na saa otomatiki ili ubaki umeingia.',
       'stealth_preference_unavailable':
-          'Stealth haiwezi kutumika kwa sasa. FuzeVPN inaunganisha kwa Kiotomatiki.',
+          'Stealth haipatikani kwa sasa. Jaribu tena au chagua itifaki nyingine.',
       'stealth_update_required':
           'Stealth inahitaji toleo jipya zaidi la FuzeVPN. Sasisha programu kutoka Google Play.',
       'other':
@@ -1377,7 +1381,7 @@ class AppLocalizationsSw extends AppLocalizations {
       'openvpn_renewal_rate_limited':
           'Tafadhali subiri kabla ya kujaribu tena.',
       'stealth_entries_unavailable':
-          'Kifaa hiki hakina maelezo halali ya Stealth. Unganisha mara moja FuzeVPN inapofikika, au chagua Kiotomatiki.',
+          'Stealth inahitaji wasifu wa WireGuard unaotumika. Jaribu tena FuzeVPN inapofikika au chagua itifaki nyingine.',
       'stealth_engine_unavailable':
           'Stealth haiwezi kuanza kwenye kifaa hiki. Chagua Kiotomatiki au WireGuard.',
       'stealth_handshake_timeout':

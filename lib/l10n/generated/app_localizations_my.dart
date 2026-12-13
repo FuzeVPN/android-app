@@ -295,10 +295,11 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'WireGuard ကို သုံးပြီး WireGuard ပိတ်ဆို့ခံရပါက Stealth ကို စမ်းသုံးသည်။';
+      'အသုံးပြုနိုင်သည့် ပရိုတိုကောများကို WireGuard၊ AmneziaWG၊ Stealth အစဉ်အတိုင်း စမ်းသုံးသည်။';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'WireGuard ကို သုံးသည်။';
+  String get connection_protocolAutomaticDirectHint =>
+      'WireGuard ကို အရင်စမ်းသုံးပြီး AmneziaWG ကို အသုံးပြုနိုင်ပါက ဆက်စမ်းသည်။';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -306,7 +307,10 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'စမ်းသပ်ပြီးဖြစ်ကာ ကျယ်ကျယ်ပြန့်ပြန့် တွဲသုံးနိုင်သော်လည်း WireGuard ထက် နှေးသည်။';
+      'ကိုယ်တိုင်သာ ရွေးချယ်နိုင်သည်။ ကျယ်ကျယ်ပြန့်ပြန့် တွဲသုံးနိုင်သော်လည်း WireGuard ထက် ပိုနှေးသည်။';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -871,7 +875,7 @@ class AppLocalizationsMy extends AppLocalizations {
       'device_clock_ahead':
           'ဤစက်ပစ္စည်း၏ နာရီသည် ရှေ့ရောက်နေပုံရပါသည်။ အကောင့်ဝင်ထားရန် အလိုအလျောက် ရက်စွဲနှင့် အချိန်ကို ဖွင့်ပါ။',
       'stealth_preference_unavailable':
-          'Stealth ကို ယခု အသုံးပြု၍ မရပါ။ FuzeVPN သည် အလိုအလျောက် မုဒ်ဖြင့် ချိတ်ဆက်သည်။',
+          'လောလောဆယ် Stealth ကို အသုံးမပြုနိုင်ပါ။ ထပ်စမ်းကြည့်ပါ သို့မဟုတ် အခြားပရိုတိုကောတစ်ခုကို ရွေးပါ။',
       'stealth_update_required':
           'Stealth အတွက် FuzeVPN ဗားရှင်းအသစ် လိုအပ်သည်။ Google Play မှ အက်ပ်ကို အပ်ဒိတ်လုပ်ပါ။',
       'other':
@@ -1381,7 +1385,7 @@ class AppLocalizationsMy extends AppLocalizations {
           'Android Keystore သည် OpenVPN P-256 CSR ကို ဖန်တီးခြင်း သို့မဟုတ် လက်မှတ်ရေးထိုးခြင်း မပြုနိုင်ပါ။',
       'openvpn_renewal_rate_limited': 'ထပ်ကြိုးစားမီ ခဏစောင့်ပါ။',
       'stealth_entries_unavailable':
-          'ဤစက်တွင် တရားဝင် Stealth အချက်အလက် မရှိပါ။ FuzeVPN ရောက်ရှိနိုင်စဉ် တစ်ကြိမ် ချိတ်ဆက်ပါ သို့မဟုတ် အလိုအလျောက်ကို ရွေးပါ။',
+          'Stealth အတွက် ဖွင့်ထားသည့် WireGuard ပရိုဖိုင်တစ်ခု လိုအပ်သည်။ FuzeVPN သို့ ချိတ်ဆက်နိုင်သည့်အခါ ထပ်စမ်းကြည့်ပါ သို့မဟုတ် အခြားပရိုတိုကောတစ်ခုကို ရွေးပါ။',
       'stealth_engine_unavailable':
           'ဤစက်ပေါ်တွင် Stealth စတင်၍ မရပါ။ အလိုအလျောက် သို့မဟုတ် WireGuard ကို ရွေးပါ။',
       'stealth_handshake_timeout':

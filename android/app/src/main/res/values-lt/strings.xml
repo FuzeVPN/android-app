@@ -20,4 +20,5 @@
     <string name="vpn_tile_reconnecting">Jungiamasi iš naujo… · %1$s</string>
     <string name="vpn_notification_waiting_network">Laukiama tinklo · %1$s</string>
     <string name="vpn_tile_waiting_network">Laukiama tinklo · %1$s</string>
+    <string name="vpn_protocol_stealth">Stealth</string>
 </resources>

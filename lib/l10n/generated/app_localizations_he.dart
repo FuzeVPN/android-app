@@ -288,10 +288,11 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'משתמש ב-WireGuard ומנסה Stealth אם WireGuard חסום.';
+      'מנסה תחילה את WireGuard, אחר כך את AmneziaWG ולבסוף את Stealth, בהתאם לזמינות.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'משתמש ב-WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'מנסה תחילה את WireGuard ואחר כך את AmneziaWG אם הוא זמין.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -299,7 +300,10 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'מוכח ותואם במגוון רחב, איטי יותר מ-WireGuard.';
+      'לבחירה ידנית בלבד. תואם למגוון רחב של רשתות, אך איטי יותר מ-WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -840,7 +844,7 @@ class AppLocalizationsHe extends AppLocalizations {
       'device_clock_ahead':
           'נראה שהשעון של המכשיר הזה מקדים. הפעל תאריך ושעה אוטומטיים כדי להישאר מחובר.',
       'stealth_preference_unavailable':
-          'לא ניתן להשתמש ב-Stealth כרגע. FuzeVPN מתחבר במצב אוטומטי.',
+          'Stealth אינו זמין כרגע. נסה שוב או בחר פרוטוקול אחר.',
       'stealth_update_required':
           'Stealth דורש גרסה חדשה יותר של FuzeVPN. עדכן את האפליקציה מ-Google Play.',
       'other':
@@ -1303,7 +1307,7 @@ class AppLocalizationsHe extends AppLocalizations {
           'Android Keystore לא הצליח ליצור או לחתום על CSR P-256 של OpenVPN.',
       'openvpn_renewal_rate_limited': 'המתן לפני שתנסה שוב.',
       'stealth_entries_unavailable':
-          'אין במכשיר הזה פרטי Stealth תקפים. התחבר פעם אחת כש-FuzeVPN זמין, או בחר אוטומטי.',
+          'כדי להשתמש ב-Stealth נדרש פרופיל WireGuard פעיל. נסה שוב כשניתן יהיה להתחבר ל-FuzeVPN או בחר פרוטוקול אחר.',
       'stealth_engine_unavailable':
           'לא ניתן להפעיל את Stealth במכשיר הזה. בחר אוטומטי או WireGuard.',
       'stealth_handshake_timeout':

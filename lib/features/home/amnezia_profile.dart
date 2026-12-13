@@ -1,12 +1,5 @@
 part of 'home_shell.dart';
 
-/// Losing the capability must not silently replace an explicit protocol.
-/// A running tunnel still has its own identity until it is stopped.
-bool _amneziaSelectionUnavailable(VpnAppController controller) =>
-    controller.selectedProtocol == VpnProtocol.amneziaWg &&
-    !controller.isTunnelActive &&
-    !controller.amneziaProposable;
-
 class _RemoveAmneziaProfile extends StatelessWidget {
   const _RemoveAmneziaProfile({required this.controller});
 

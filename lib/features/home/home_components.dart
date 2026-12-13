@@ -172,7 +172,6 @@ VpnProtocol _effectiveProtocol(VpnAppController controller) =>
     ? controller.tunnelState.protocol ?? controller.selectedProtocol
     : controller.selectedProtocol;
 
-/// Only Automatic is translated.
 String _protocolPreferenceLabel(
   BuildContext context,
   ProtocolPreference preference,
@@ -181,8 +180,21 @@ String _protocolPreferenceLabel(
   ProtocolPreference.wireGuard => _protocolLabel(VpnProtocol.wireGuard),
   ProtocolPreference.openVpn => _protocolLabel(VpnProtocol.openVpn),
   ProtocolPreference.amneziaWg => _protocolLabel(VpnProtocol.amneziaWg),
-  ProtocolPreference.stealth => 'Stealth',
+  ProtocolPreference.stealth => context.copy('connection.protocolStealth'),
 };
+
+/// Keep an explicit choice visible when its capability disappears. The user
+/// must be able to pick another option before starting a different protocol.
+bool _manualSelectionUnavailable(VpnAppController controller) {
+  if (controller.isTunnelActive) return false;
+  final location = controller.selectedLocation;
+  return switch (controller.protocolPreference) {
+    ProtocolPreference.amneziaWg => !controller.amneziaProposable,
+    ProtocolPreference.stealth =>
+      location == null || !controller.isStealthLocation(location),
+    _ => false,
+  };
+}
 
 /// The protocol shown in the banner and the subtitles: the running tunnel's
 /// (Stealth when it goes through the Stealth envelope) while one is active,
@@ -196,23 +208,26 @@ String _effectiveProtocolLabel(
       context,
       controller.effectiveProtocolPreference,
     );
-    return _amneziaSelectionUnavailable(controller)
+    return _manualSelectionUnavailable(controller)
         ? context.copy('connection.unavailable', arguments: {'protocol': label})
         : label;
   }
   final VpnProtocol protocol = _effectiveProtocol(controller);
   return protocol == VpnProtocol.wireGuard &&
           controller.tunnelState.transport == VpnTransport.stealth
-      ? 'Stealth'
+      ? _protocolPreferenceLabel(context, ProtocolPreference.stealth)
       : _protocolLabel(protocol);
 }
 
-/// The option shown selected: the choice the next connection follows, or the
-/// running tunnel's engine when it is not the engine of that choice (a tunnel
-/// started by the quick tile or the always-on VPN, for example).
+/// Automatic remains selected across every fallback, while the banner names
+/// the actual tunnel. A running OpenVPN tunnel is always a manual choice.
 ProtocolPreference _displayedProtocolPreference(VpnAppController controller) {
   final ProtocolPreference preference = controller.effectiveProtocolPreference;
   final VpnProtocol protocol = _effectiveProtocol(controller);
+  if (preference == ProtocolPreference.automatic &&
+      protocol == VpnProtocol.amneziaWg) {
+    return preference;
+  }
   return protocol == preference.engine
       ? preference
       : ProtocolPreference.ofEngine(protocol);

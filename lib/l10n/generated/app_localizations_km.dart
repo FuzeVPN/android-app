@@ -289,10 +289,11 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'ប្រើ WireGuard ហើយសាកល្បង Stealth ប្រសិនបើ WireGuard ត្រូវបានរារាំង។';
+      'សាកប្រើ WireGuard, AmneziaWG និង Stealth តាមលំដាប់ ដោយរំលងប្រូតូកូលដែលមិនអាចប្រើបាន។';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'ប្រើ WireGuard។';
+  String get connection_protocolAutomaticDirectHint =>
+      'សាកប្រើ WireGuard ជាមុន រួចសាកប្រើ AmneziaWG ប្រសិនបើអាចប្រើបាន។';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -300,7 +301,10 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'បានសាកល្បងរួច និងត្រូវគ្នាបានយ៉ាងទូលំទូលាយ ប៉ុន្តែយឺតជាង WireGuard។';
+      'ត្រូវជ្រើសរើសដោយខ្លួនឯងប៉ុណ្ណោះ។ អាចប្រើជាមួយប្រព័ន្ធជាច្រើន ប៉ុន្តែយឺតជាង WireGuard។';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -857,7 +861,7 @@ class AppLocalizationsKm extends AppLocalizations {
       'device_clock_ahead':
           'នាឡិកាឧបករណ៍នេះហាក់ដូចជាលឿនជាងការពិត។ សូមបើកកាលបរិច្ឆេទ និងពេលវេលាស្វ័យប្រវត្តិ ដើម្បីនៅតែចូលគណនី។',
       'stealth_preference_unavailable':
-          'មិនអាចប្រើ Stealth បានទេឥឡូវនេះ។ FuzeVPN តភ្ជាប់ក្នុងរបៀបស្វ័យប្រវត្តិ។',
+          'បច្ចុប្បន្នមិនអាចប្រើ Stealth បានទេ។ សូមព្យាយាមម្តងទៀត ឬជ្រើសរើសប្រូតូកូលផ្សេង។',
       'stealth_update_required':
           'Stealth ត្រូវការកំណែថ្មីជាងរបស់ FuzeVPN។ សូមអាប់ដេតកម្មវិធីពី Google Play។',
       'other':
@@ -1352,7 +1356,7 @@ class AppLocalizationsKm extends AppLocalizations {
           'Android Keystore មិនអាចបង្កើត ឬចុះហត្ថលេខាលើ CSR P-256 របស់ OpenVPN បានទេ។',
       'openvpn_renewal_rate_limited': 'សូមរង់ចាំមុនពេលព្យាយាមម្តងទៀត។',
       'stealth_entries_unavailable':
-          'ឧបករណ៍នេះគ្មានព័ត៌មាន Stealth ដែលមានសុពលភាពទេ។ សូមតភ្ជាប់ម្តងនៅពេល FuzeVPN អាចចូលដល់បាន ឬជ្រើសរើសស្វ័យប្រវត្តិ។',
+          'Stealth ត្រូវការប្រូហ្វាល់ WireGuard ដែលកំពុងដំណើរការ។ សូមព្យាយាមម្តងទៀតនៅពេលអាចភ្ជាប់ទៅ FuzeVPN បាន ឬជ្រើសរើសប្រូតូកូលផ្សេង។',
       'stealth_engine_unavailable':
           'Stealth មិនអាចចាប់ផ្ដើមនៅលើឧបករណ៍នេះបានទេ។ សូមជ្រើសរើសស្វ័យប្រវត្តិ ឬ WireGuard។',
       'stealth_handshake_timeout':

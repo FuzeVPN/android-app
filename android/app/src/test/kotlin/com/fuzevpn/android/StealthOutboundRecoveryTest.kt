@@ -8,7 +8,7 @@ import org.junit.Test
 /**
  * When a tunnel through the stealth engine replaces its outbound (furtif contract §2.4): on entering
  * RECOVERING or at a new outage, from the first candidate, never twice within the debounce; then,
- * without proof, the next candidate every 20 s, with a growing pause after each whole round.
+ * without proof, the next candidate every 8 s, with a growing pause after each whole round.
  */
 class StealthOutboundRecoveryTest {
     private var now = 0L
@@ -29,18 +29,18 @@ class StealthOutboundRecoveryTest {
         recovery.start(0)
         assertEquals(Action.NONE, at(0, State.CONNECTED))
         assertEquals(Action.RESTART, at(1_000, State.RECOVERING))
-        assertEquals(Action.NONE, at(20_999, State.RECOVERING))
-        assertEquals(Action.NEXT, at(21_000, State.RECOVERING))
-        assertEquals(Action.NEXT, at(41_000, State.RECOVERING))
-        // The third switch completes a round of three: the pause then grows (20 s + 5 s, + 10 s...).
-        assertEquals(Action.NEXT, at(61_000, State.RECOVERING))
-        assertEquals(Action.NONE, at(85_999, State.RECOVERING))
-        assertEquals(Action.NEXT, at(86_000, State.RECOVERING))
+        assertEquals(Action.NONE, at(8_999, State.RECOVERING))
+        assertEquals(Action.NEXT, at(9_000, State.RECOVERING))
+        assertEquals(Action.NEXT, at(17_000, State.RECOVERING))
+        // The third switch completes a round of three: the pause then grows (8 s + 5 s, + 10 s...).
+        assertEquals(Action.NEXT, at(25_000, State.RECOVERING))
+        assertEquals(Action.NONE, at(37_999, State.RECOVERING))
+        assertEquals(Action.NEXT, at(38_000, State.RECOVERING))
         // Proof again: the round starts over, and nothing moves while connected.
         assertEquals(Action.NONE, at(90_000, State.CONNECTED))
         assertEquals(Action.NONE, at(200_000, State.CONNECTED))
         assertEquals(Action.RESTART, at(201_000, State.RECOVERING))
-        assertEquals(Action.NEXT, at(221_000, State.RECOVERING))
+        assertEquals(Action.NEXT, at(209_000, State.RECOVERING))
     }
 
     @Test fun aNewOutageRestartsOnceTheNetworkIsBackAndNeverWithinTheDebounce() {
@@ -77,15 +77,15 @@ class StealthOutboundRecoveryTest {
         recovery.start(0)
         assertEquals(Action.NONE, at(0, State.CONNECTED))
         assertEquals(Action.RESTART, at(1_000, State.RECOVERING))
-        assertEquals(Action.NEXT, at(21_000, State.RECOVERING))
-        assertEquals(Action.NEXT, at(41_000, State.RECOVERING))
+        assertEquals(Action.NEXT, at(9_000, State.RECOVERING))
+        assertEquals(Action.NEXT, at(17_000, State.RECOVERING))
         assertEquals(Action.RESTART, at(50_000, State.RECOVERING, outage = 1))
         // Three switches from the first candidate before the round of three is complete.
-        assertEquals(Action.NEXT, at(70_000, State.RECOVERING, outage = 1))
-        assertEquals(Action.NEXT, at(90_000, State.RECOVERING, outage = 1))
-        assertEquals(Action.NEXT, at(110_000, State.RECOVERING, outage = 1))
-        assertEquals(Action.NONE, at(134_999, State.RECOVERING, outage = 1))
-        assertEquals(Action.NEXT, at(135_000, State.RECOVERING, outage = 1))
+        assertEquals(Action.NEXT, at(58_000, State.RECOVERING, outage = 1))
+        assertEquals(Action.NEXT, at(66_000, State.RECOVERING, outage = 1))
+        assertEquals(Action.NEXT, at(74_000, State.RECOVERING, outage = 1))
+        assertEquals(Action.NONE, at(86_999, State.RECOVERING, outage = 1))
+        assertEquals(Action.NEXT, at(87_000, State.RECOVERING, outage = 1))
     }
 
     // No usable candidate (entries past valid_until): the RESTART entering RECOVERING keeps the outbound
@@ -96,8 +96,8 @@ class StealthOutboundRecoveryTest {
         recovery.start(0)
         assertEquals(Action.NONE, at(0, State.CONNECTED, candidates = 0))
         assertEquals(Action.RESTART, at(1_000, State.RECOVERING, candidates = 0))
-        assertEquals(Action.NONE, at(20_999, State.RECOVERING, candidates = 0))
-        assertEquals(Action.NEXT, at(21_000, State.RECOVERING, candidates = 0))
+        assertEquals(Action.NONE, at(8_999, State.RECOVERING, candidates = 0))
+        assertEquals(Action.NEXT, at(9_000, State.RECOVERING, candidates = 0))
         assertEquals(Action.RESTART, at(30_000, State.RECOVERING, outage = 1, candidates = 0))
         assertEquals(Action.NONE, at(40_000, State.CONNECTED, outage = 1, candidates = 0))
         for (time in 41_000L..600_000L step 1_000L) {

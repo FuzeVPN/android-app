@@ -383,7 +383,7 @@ class SystemVpnProcessRestartWiringTest {
     // the tunnel's CONNECTED until its engine is being stopped, its retained interface or its host is
     // gone, never during a handshake). Below Android 10 the ERROR of a restore that no longer runs
     // follows Android's answer, its VPN settings: the app cannot stop that host there (sixth review).
-    // The bridge-host suite pins each of these by behaviour: the ERROR's view and the « shown » term
+    // The bridge-host suite pins each of these by behaviour: the ERROR's view and the Â« shown Â» term
     // (sixth review); the established VPN from its CONNECTED to its end (a stop that begins, a step
     // failing after CONNECTED, a revoked identity's cleanup, a tunnel that ended on its own, a
     // recovery with or without its interface, replaced or ended, a host loss from its capture),
@@ -438,12 +438,15 @@ class SystemVpnProcessRestartWiringTest {
         assertTrue(publish, publish.contains(
             "if (replacing == null && status == VpnStatus.CONNECTED && protocol != null && activeProtocol == protocol) {"))
         assertEquals(1, bridge.split("establishedTunnel.set(tunnelInstanceEpoch.get())").size - 1)
-        // Its end, and the twelve places where it ends: a step failing after a published CONNECTED (each
+        // Its end, and the fourteen places where it ends: a step failing after a published CONNECTED (each
         // of the three connections), a stop, a revoked identity's cleanup, a tunnel that ended on its
         // own, and a recovery's stop of a Core without a copy of its interface, unconfirmed stop, missing
-        // interface, failed restart without a copy, superseded restart and end.
+        // interface, failed restart without a copy, superseded restart and end, plus both exits for a frozen initial connection.
         assertTrue(bridge, bridge.contains("private fun vpnNoLongerEstablished() = establishedTunnel.set(NO_ESTABLISHED_TUNNEL)"))
-        assertEquals(13, bridge.split("vpnNoLongerEstablished()").size - 1)
+        assertEquals(15, bridge.split("vpnNoLongerEstablished()").size - 1)
+        val frozen = block(bridge, "private fun continueFrozenConnectionLocked(")
+        assertEquals(2, frozen.split("vpnNoLongerEstablished()").size - 1)
+        assertTrue(frozen.indexOf("vpnNoLongerEstablished()") in 0 until frozen.indexOf("wireGuard.disconnect()"))
         assertTrue(block(bridge, "private suspend fun tunnelEndedUnexpectedly(").contains("vpnNoLongerEstablished()"))
         val stop = block(bridge, "private suspend fun disconnectLocked(")
         assertTrue(stop, stop.indexOf("vpnNoLongerEstablished()") in 0 until stop.indexOf("emitState(VpnStatus.DISCONNECTING, protocol, null)"))
@@ -501,8 +504,9 @@ class SystemVpnProcessRestartWiringTest {
     // reaches the bridge, which publishes again an ERROR that said it was kept (host_without_tunnel).
     @Test fun theWaitForANetworkAndAHostKeptWithoutATunnelReachWhatAndroidShows() {
         val words = block(kotlin("VpnForegroundService.kt"), "internal fun notificationFor(")
-        assertTrue(words, words.contains(
-            "val words = VpnNotificationText.of(protocol, status, reconnecting, actionRequired, waitingForNetwork, stealth, stealthStalled, openApp, amnezia)"))
+        assertTrue(words, words.contains("val words = VpnNotificationText.of(") &&
+            words.contains("protocol, status, reconnecting, actionRequired, waitingForNetwork, stealth, stealthStalled, openApp, amnezia,") &&
+            words.contains("stealthLabel = localized.getString(R.string.vpn_protocol_stealth)"))
         assertTrue(words, words.contains(".setContentTitle(words.title(localized))") &&
             words.contains(".setContentText(words.text(localized))"))
         assertFalse(words, words.contains("R.string.vpn_notification_"))
@@ -511,7 +515,7 @@ class SystemVpnProcessRestartWiringTest {
         assertTrue(start, start.contains("content.set(Content(newStatus, selected, isReconnecting, requiresAction, isWaitingForNetwork,") &&
             start.contains("openApp = openApp, amnezia = amnezia))"))
         assertTrue(notifier, notifier.contains("shown.actionRequired, shown.waitingForNetwork, shown.stealth, shown.stealthStalled, shown.openApp, shown.amnezia)"))
-        // « Stealth » reaches the patched AAR's notification and the companion service alike. A stalled
+        // Â« Stealth Â» reaches the patched AAR's notification and the companion service alike. A stalled
         // stealth recovery is said by each update and reaches the patched AAR's notification only: the
         // companion service never carries a stealth tunnel (WireGuardRuntimePolicy).
         val update = block(notifier, "fun update(")
@@ -562,13 +566,13 @@ class SystemVpnProcessRestartWiringTest {
         assertTrue(bridge, bridge.contains("tunnelEndedUnexpectedly(VpnProtocol.WIREGUARD, ticket = ticket)"))
         assertTrue(kotlin("VpnState.kt").contains(
             "messageCode in setOf(\"wireguard_waiting_network\", \"wireguard_recovering\", \"stealth_recovery_stalled\")"))
-        // What the notification says of it: the tunnel's « trafic bloqué », never « non protégé ».
+        // What the notification says of it: the tunnel's Â« trafic bloquÃ© Â», never Â« non protÃ©gÃ© Â».
         assertTrue(kotlin("VpnNotificationText.kt").contains(
             "stealthStalled && status == VpnStatus.CONNECTING && reconnecting -> VpnNotificationText("))
     }
 
     // Campaign 26/11 (N4, D2): the dead process's host record stayed foreground without a process,
-    // with its « trafic bloqué » notification. A process releases such a record at its start (after
+    // with its Â« trafic bloquÃ© Â» notification. A process releases such a record at its start (after
     // the main thread's queued work, without a tunnel or restore). Review of D2 (27/11):
     // ActivityManager never lists that record to the app, so the first rule, which looked for it in
     // getRunningServices, released nothing on a device. Each host class that no process of the app

@@ -153,11 +153,16 @@ extension GuestAccountsController on VpnAppController {
         !session.expiresAt.isAfter(DateTime.now()) ||
         (reachability != NetworkReachability.online &&
             reachability != NetworkReachability.unvalidated) ||
-        (preference != ProtocolPreference.automatic &&
-            preference != ProtocolPreference.stealth)) {
+        preference == ProtocolPreference.openVpn) {
       return false;
     }
-    return _stealthCacheProposable();
+    final location = selectedLocation;
+    if (_preparedGateway != null && location != null && profile != null) {
+      return _preparedProfileAvailable(profile!.userId, location, preference);
+    }
+    return (preference == ProtocolPreference.automatic ||
+            preference == ProtocolPreference.stealth) &&
+        await _stealthCacheProposable();
   }
 
   void _guestFailure(Object error, {required String fallback}) {
@@ -495,6 +500,7 @@ extension GuestAccountsController on VpnAppController {
       // Play also refreshes personal profiles when access changes.
       final confirmed = mayNeedEmailVerification && next.hasVerifiedEmail;
       if (next.profileRedacted || confirmed) mayNeedEmailVerification = false;
+      _prepareProfilesInBackground();
       notifyListeners();
       if (confirmed) {
         await _safe<void>(

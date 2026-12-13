@@ -164,7 +164,10 @@ class VpnForegroundService : Service() {
             // The bridge decides what the traffic is (no unconfirmed stop, no lockdown: actionRequired)
             // and whether a start waits for a network; VpnNotificationText says it. stealthStalled comes
             // from the patched AAR's notification only: this service's own never carries a stealth tunnel.
-            val words = VpnNotificationText.of(protocol, status, reconnecting, actionRequired, waitingForNetwork, stealth, stealthStalled, openApp, amnezia)
+            val words = VpnNotificationText.of(
+                protocol, status, reconnecting, actionRequired, waitingForNetwork, stealth, stealthStalled, openApp, amnezia,
+                stealthLabel = localized.getString(R.string.vpn_protocol_stealth),
+            )
             return Notification.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_fuzevpn_notification)
                 .setContentTitle(words.title(localized))

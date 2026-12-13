@@ -144,7 +144,8 @@ internal class SecureKeystoreStore(
     /** Also valid if enrolment has not returned a device id or the Keystore is unavailable. */
     fun clearAmneziaIdentity(accountId: String) {
         val slot = SecureStorageKeyPolicy.amneziaPrivateKey(accountId)
-        delete(slot.scope, slot.key)
+        val profile = SecureStorageKeyPolicy.preparedProfile(accountId, amnezia = true)
+        deleteAtomically(slot.scope, setOf(slot.key, profile.key))
     }
 
     /** Erase tokens even when the active-account pointer cannot be decrypted. */

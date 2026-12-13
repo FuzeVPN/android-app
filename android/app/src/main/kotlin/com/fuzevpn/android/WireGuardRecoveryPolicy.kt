@@ -236,3 +236,70 @@ internal class WireGuardRecoveryPolicy(
         }
     }
 }
+
+/**
+ * A short observation of the proven peer after activation. The caller sends one tunnel-bound
+ * probe immediately, then another on PROBE. The HTTP result never decides tunnel health.
+ * A quiet peer is only suspect after it actually sent traffic without receiving any back.
+ * The caller discards the watch on a physical network change or tunnel replacement.
+ */
+internal class InitialTunnelWatch(
+    start: TunnelStatistics?,
+    private val nowMillis: () -> Long = android.os.SystemClock::elapsedRealtime,
+) {
+    enum class Action { PROBE, WAIT, HEALTHY, FROZEN }
+
+    private val startedAt = nowMillis()
+    private var previous = start
+    private var sampledAt = startedAt
+    private var firstReceive: Long? = null
+    private var unansweredSince: Long? = null
+    private var nextProbeAt = startedAt + PROBE_INTERVAL_MS
+
+    /** HEALTHY and FROZEN end the watch. Missing samples cannot establish a freeze. */
+    fun sample(stats: TunnelStatistics?): Action {
+        val now = nowMillis()
+        val elapsed = now - startedAt
+        val before = previous
+        // statistics() can return an empty reading when the peer is temporarily absent.
+        val current = stats?.takeUnless {
+            it.receivedBytes == 0L && it.sentBytes == 0L && it.latestHandshakeMillis == null
+        }
+        if (current != null) {
+            previous = current
+            when {
+                before == null -> Unit
+                current.outboundGeneration != before.outboundGeneration -> return Action.HEALTHY
+                current.receivedBytes < before.receivedBytes || current.sentBytes < before.sentBytes -> {
+                    // Rebase both counters together. Never charge the new counters for a previous send.
+                    unansweredSince = null
+                    firstReceive = null
+                }
+                current.receivedBytes > before.receivedBytes -> {
+                    // One early packet is compatible with a path that freezes immediately after it.
+                    val first = firstReceive
+                    if (first == null) firstReceive = now
+                    else if (now - first >= STABLE_RX_MS) return Action.HEALTHY
+                    unansweredSince = null
+                }
+                current.sentBytes > before.sentBytes && unansweredSince == null -> unansweredSince = sampledAt
+            }
+            sampledAt = now
+            if (unansweredSince?.let { now - it >= FREEZE_MS } == true) return Action.FROZEN
+        }
+        // No evidence of unanswered traffic, or no usable sample for an entire extra window.
+        if (elapsed >= FREEZE_MS && (unansweredSince == null || elapsed >= 2 * FREEZE_MS)) return Action.HEALTHY
+        if (now >= nextProbeAt && elapsed < FREEZE_MS) {
+            // Skip missed probe slots when a sample is delayed.
+            nextProbeAt = startedAt + (elapsed / PROBE_INTERVAL_MS + 1) * PROBE_INTERVAL_MS
+            return Action.PROBE
+        }
+        return Action.WAIT
+    }
+
+    private companion object {
+        const val PROBE_INTERVAL_MS = 5_000L
+        const val FREEZE_MS = 15_000L
+        const val STABLE_RX_MS = 4_000L
+    }
+}

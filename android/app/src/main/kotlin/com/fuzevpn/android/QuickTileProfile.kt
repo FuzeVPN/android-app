@@ -18,8 +18,11 @@ internal data class QuickTileProfile(
     val locationName: String,
     val wireGuardRequest: WireGuardRequest? = null,
     val openVpnNetwork: TunnelNetworkSpec? = null,
+    // If only AWG was ready, retry the normal Auto order once WG has been prepared.
+    val automaticAmnezia: Boolean = false,
 ) {
     init {
+        require(!automaticAmnezia || amnezia)
         requireIdentifier(accountId)
         requireIdentifier(deviceId)
         requireIdentifier(locationId)
@@ -48,6 +51,7 @@ internal data class QuickTileProfile(
         wireGuardRequest?.let { request ->
             if (request.amnezia != null) {
                 request.amnezia.writeTile(this, request)
+                if (automaticAmnezia) put("automatic_amnezia", true)
                 return@let
             }
             put("wireguard", JSONObject().apply {
@@ -75,12 +79,15 @@ internal data class QuickTileProfile(
             require(root.getInt("version") == FORMAT_VERSION)
             if (root.get("protocol") == AmneziaParameters.PROTOCOL) {
                 require(root.get("version") == FORMAT_VERSION)
+                val automatic = root.has("automatic_amnezia")
+                if (automatic) require(root.remove("automatic_amnezia") == true)
                 val request = AmneziaParameters.readTile(root)
                 return@runCatching QuickTileProfile(
                     VpnProtocol.WIREGUARD, request.accountId, request.deviceId,
-                    request.locationId, request.locationName, wireGuardRequest = request,
+                    request.locationId, request.locationName, wireGuardRequest = request, automaticAmnezia = automatic,
                 )
             }
+            require(!root.has("automatic_amnezia"))
             require(!root.has("parameters") && !root.has("protocol_version") && !root.has("schema_version"))
             val protocol = VpnProtocol.fromWireValue(root.getString("protocol"))
                 ?: error("invalid_protocol")

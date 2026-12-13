@@ -295,10 +295,11 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Bruger WireGuard og prøver Stealth, hvis WireGuard er blokeret.';
+      'Prøver WireGuard, derefter AmneziaWG og til sidst Stealth, hvis de er tilgængelige.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Bruger WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Prøver WireGuard og derefter AmneziaWG, hvis den er tilgængelig.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -306,7 +307,10 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Gennemprøvet og bredt kompatibel, langsommere end WireGuard.';
+      'Kun ved manuelt valg. Bred kompatibilitet, men langsommere end WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -863,7 +867,7 @@ class AppLocalizationsDa extends AppLocalizations {
       'device_clock_ahead':
           'Uret på denne enhed ser ud til at gå for hurtigt. Slå automatisk dato og tid til for at forblive logget ind.',
       'stealth_preference_unavailable':
-          'Stealth kan ikke bruges lige nu. FuzeVPN opretter forbindelse med Automatisk.',
+          'Stealth er ikke tilgængelig lige nu. Prøv igen, eller vælg en anden protokol.',
       'stealth_update_required':
           'Stealth kræver en nyere version af FuzeVPN. Opdater appen via Google Play.',
       'other':
@@ -1364,7 +1368,7 @@ class AppLocalizationsDa extends AppLocalizations {
           'Android Keystore kunne ikke oprette eller signere OpenVPN P-256-CSR\'en.',
       'openvpn_renewal_rate_limited': 'Vent før du prøver igen.',
       'stealth_entries_unavailable':
-          'Denne enhed har ingen gyldige Stealth-oplysninger. Opret forbindelse én gang, mens FuzeVPN kan nås, eller vælg Automatisk.',
+          'Stealth kræver en aktiv WireGuard-profil. Prøv igen, når der er adgang til FuzeVPN, eller vælg en anden protokol.',
       'stealth_engine_unavailable':
           'Stealth kan ikke starte på denne enhed. Vælg Automatisk eller WireGuard.',
       'stealth_handshake_timeout':

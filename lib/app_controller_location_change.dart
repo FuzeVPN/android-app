@@ -106,19 +106,10 @@ extension VpnLocationChange on VpnAppController {
     if (!canProceed()) return;
     final candidates = locations.where((item) => item.id == location.id);
     final Location? target = candidates.isEmpty ? null : candidates.first;
-    final protocol = isTunnelActive
-        ? tunnelState.protocol ?? selectedProtocol
-        : selectedProtocol;
-    // What the screen shows when the user asks, read before any wait (the
-    // guest renewal, the stop of the current tunnel, the selection): the
-    // Stealth choice while the mode can be offered, or the Stealth tunnel
-    // this change replaces, which the screen names whatever the mode offers.
-    final bool stealthShown =
-        _stealthShownFor(protocol) ||
-        (isTunnelActive &&
-            tunnelState.protocol == VpnProtocol.wireGuard &&
-            tunnelState.transport == VpnTransport.stealth &&
-            protocolPreference == ProtocolPreference.stealth);
+    // A tile can have started an older profile. Each new user request
+    // follows the saved choice, including Automatic after a fallback.
+    final active = tunnelState.protocol;
+    final protocol = selectedProtocol;
     if (target == null || !target.supports(protocol)) {
       notice = _controllerNotice('protocol_unavailable_at_location');
       notifyListeners();
@@ -140,7 +131,7 @@ extension VpnLocationChange on VpnAppController {
       if (reconnect &&
           (!isConnected ||
               tunnelState.locationId != target.id ||
-              tunnelState.protocol != protocol ||
+              tunnelState.protocol != active ||
               !locations.any(
                 (item) => item.id == target.id && item.supports(protocol),
               ))) {
@@ -183,9 +174,6 @@ extension VpnLocationChange on VpnAppController {
       }
       change.check();
       _resetMigration();
-      // The change keeps the engine of the tunnel it replaces, for this
-      // attempt only: a tunnel of another engine (OpenVPN started by the
-      // tile under Automatic, for example) never rewrites the saved choice.
       await _selectLocation(target);
       change.check();
       if (isIdentityBusy ||
@@ -200,17 +188,8 @@ extension VpnLocationChange on VpnAppController {
       // Existing connect owns device creation/migration from this point onward;
       // its identity and network-attempt guards validate those expected changes.
       change.connecting = true;
-      if (await _connect(
-        stealthShownAtTap: stealthShown,
-        locationChange: change,
-        engineOverride: protocol,
-      )) {
-        await _connect(
-          stealthShownAtTap: stealthShown,
-          locationChange: change,
-          engineOverride: protocol,
-          afterGuestRenewal: true,
-        );
+      if (await _connect(locationChange: change)) {
+        await _connect(locationChange: change, afterGuestRenewal: true);
       }
       change.check();
       if (notice == null && preferenceNotice != null) notice = preferenceNotice;

@@ -294,10 +294,11 @@ class AppLocalizationsSr extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Користи WireGuard и покушава Stealth ако је WireGuard блокиран.';
+      'У зависности од доступности, прво покушава да се повеже преко протокола WireGuard, затим AmneziaWG и на крају Stealth.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Користи WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Прво покушава да се повеже преко протокола WireGuard, а затим AmneziaWG ако је доступан.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -305,7 +306,10 @@ class AppLocalizationsSr extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Проверен и широко компатибилан, спорији од WireGuard-а.';
+      'Само ручни избор. Широко компатибилан, али спорији од протокола WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -859,7 +863,7 @@ class AppLocalizationsSr extends AppLocalizations {
       'device_clock_ahead':
           'Чини се да је сат овог уређаја испред стварног времена. Укључите аутоматски датум и време да бисте остали пријављени.',
       'stealth_preference_unavailable':
-          'Stealth тренутно не може да се користи. FuzeVPN се повезује у режиму Аутоматски.',
+          'Stealth тренутно није доступан. Покушајте поново или изаберите други протокол.',
       'stealth_update_required':
           'Stealth захтева новију верзију FuzeVPN-а. Ажурирајте апликацију преко Google Play-а.',
       'other':
@@ -1355,7 +1359,7 @@ class AppLocalizationsSr extends AppLocalizations {
           'Android Keystore није могао да креира или потпише OpenVPN P-256 CSR.',
       'openvpn_renewal_rate_limited': 'Сачекајте пре него што покушате поново.',
       'stealth_entries_unavailable':
-          'Овај уређај нема важеће податке за Stealth. Повежите се једном док је FuzeVPN доступан или изаберите Аутоматски.',
+          'За Stealth је потребан активан WireGuard профил. Покушајте поново када FuzeVPN буде доступан или изаберите други протокол.',
       'stealth_engine_unavailable':
           'Stealth не може да се покрене на овом уређају. Изаберите Аутоматски или WireGuard.',
       'stealth_handshake_timeout':

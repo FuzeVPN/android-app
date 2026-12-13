@@ -292,10 +292,11 @@ class AppLocalizationsIg extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Na-eji WireGuard ma na-anwale Stealth ma ọ bụrụ na egbochiri WireGuard.';
+      'Na-ebu ụzọ nwalee WireGuard, soro ya nwalee AmneziaWG, mesịa nwalee Stealth, dabere na ndị dị.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Na-eji WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Na-ebu ụzọ nwalee WireGuard, mesịa nwalee AmneziaWG ma ọ bụrụ na ọ dị.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -303,7 +304,10 @@ class AppLocalizationsIg extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Anwalela ya ma ọ na-adaba n’ọtụtụ ebe, mana ọ dị nwayọ karịa WireGuard.';
+      'Ị ga-eji aka gị họrọ ya. Ọ na-arụ ọrụ n’ọtụtụ netwọk, mana ọ dị nwayọọ karịa WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -851,7 +855,7 @@ class AppLocalizationsIg extends AppLocalizations {
       'device_clock_ahead':
           'Elekere ngwaọrụ a yiri ka ọ dị n’ihu oge. Gbanye ụbọchị na oge akpaaka iji nọgide n’akaụntụ gị.',
       'stealth_preference_unavailable':
-          'Enweghị ike iji Stealth ugbu a. FuzeVPN na-ejikọ na Akpaaka.',
+          'Enweghị ike iji Stealth ugbu a. Nwaa ọzọ ma ọ bụ họrọ usoro ọzọ.',
       'stealth_update_required':
           'Stealth chọrọ ụdị FuzeVPN ọhụrụ karị. Melite ngwa ahụ site na Google Play.',
       'other':
@@ -1327,7 +1331,7 @@ class AppLocalizationsIg extends AppLocalizations {
           'Android Keystore enweghị ike imepụta ma ọ bụ ibinye aka na CSR OpenVPN P-256.',
       'openvpn_renewal_rate_limited': 'Biko chere tupu ị nwaa ọzọ.',
       'stealth_entries_unavailable':
-          'Ngwaọrụ a enweghị nkọwa Stealth ziri ezi. Jikọọ otu ugboro mgbe a ga-eru FuzeVPN, ma ọ bụ họrọ Akpaaka.',
+          'Stealth chọrọ profaịlụ WireGuard na-arụ ọrụ. Nwaa ọzọ mgbe enwere ike iru FuzeVPN ma ọ bụ họrọ usoro ọzọ.',
       'stealth_engine_unavailable':
           'Stealth enweghị ike ịmalite na ngwaọrụ a. Họrọ Akpaaka ma ọ bụ WireGuard.',
       'stealth_handshake_timeout':

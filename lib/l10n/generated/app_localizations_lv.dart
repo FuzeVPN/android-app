@@ -294,10 +294,11 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Izmanto WireGuard un mēģina Stealth, ja WireGuard ir bloķēts.';
+      'Atkarībā no pieejamības vispirms izmēģina WireGuard, tad AmneziaWG un visbeidzot Stealth.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Izmanto WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Vispirms izmēģina WireGuard un pēc tam AmneziaWG, ja tas ir pieejams.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -305,7 +306,10 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Pārbaudīts un plaši saderīgs, lēnāks par WireGuard.';
+      'Var izvēlēties tikai manuāli. Plaši saderīgs, bet lēnāks par WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -865,7 +869,7 @@ class AppLocalizationsLv extends AppLocalizations {
       'device_clock_ahead':
           'Šīs ierīces pulkstenis, šķiet, steidzas. Ieslēdziet automātisko datumu un laiku, lai saglabātu aktīvu sesiju.',
       'stealth_preference_unavailable':
-          'Stealth pašlaik nevar izmantot. FuzeVPN izveido savienojumu režīmā Automātiski.',
+          'Stealth pašlaik nav pieejams. Mēģiniet vēlreiz vai izvēlieties citu protokolu.',
       'stealth_update_required':
           'Stealth nepieciešama jaunāka FuzeVPN versija. Atjauniniet lietotni pakalpojumā Google Play.',
       'other':
@@ -1369,7 +1373,7 @@ class AppLocalizationsLv extends AppLocalizations {
       'openvpn_renewal_rate_limited':
           'Lūdzu, pagaidiet, pirms mēģināt vēlreiz.',
       'stealth_entries_unavailable':
-          'Šajā ierīcē nav derīgu Stealth datu. Vienreiz izveidojiet savienojumu, kamēr FuzeVPN ir sasniedzams, vai izvēlieties Automātiski.',
+          'Lai izmantotu Stealth, ir nepieciešams aktīvs WireGuard profils. Mēģiniet vēlreiz, kad FuzeVPN būs sasniedzams, vai izvēlieties citu protokolu.',
       'stealth_engine_unavailable':
           'Stealth nevar startēt šajā ierīcē. Izvēlieties Automātiski vai WireGuard.',
       'stealth_handshake_timeout':

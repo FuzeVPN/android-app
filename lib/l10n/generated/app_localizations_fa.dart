@@ -295,11 +295,11 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'از WireGuard استفاده می‌کند و اگر WireGuard مسدود باشد، Stealth را امتحان می‌کند.';
+      'بسته به دسترسی، ابتدا WireGuard، سپس AmneziaWG و در آخر Stealth را امتحان می‌کند.';
 
   @override
   String get connection_protocolAutomaticDirectHint =>
-      'از WireGuard استفاده می‌کند.';
+      'ابتدا WireGuard و سپس در صورت دسترسی، AmneziaWG را امتحان می‌کند.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -307,7 +307,10 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'آزموده و سازگار با بیشتر شبکه‌ها، کندتر از WireGuard.';
+      'فقط به‌صورت دستی انتخاب می‌شود. با بیشتر شبکه‌ها سازگار است، اما از WireGuard کندتر است.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -858,7 +861,7 @@ class AppLocalizationsFa extends AppLocalizations {
       'device_clock_ahead':
           'به نظر می‌رسد ساعت این دستگاه جلو است. برای اینکه وارد حساب خود بمانید، تاریخ و زمان خودکار را روشن کنید.',
       'stealth_preference_unavailable':
-          'فعلاً نمی‌توان از Stealth استفاده کرد. FuzeVPN در حالت خودکار وصل می‌شود.',
+          'Stealth در حال حاضر در دسترس نیست. دوباره تلاش کنید یا پروتکل دیگری انتخاب کنید.',
       'stealth_update_required':
           'Stealth به نسخه جدیدتری از FuzeVPN نیاز دارد. برنامه را از Google Play به‌روزرسانی کنید.',
       'other':
@@ -1340,7 +1343,7 @@ class AppLocalizationsFa extends AppLocalizations {
           'Android Keystore نتوانست CSR مربوط به OpenVPN P-256 را ایجاد یا امضا کند.',
       'openvpn_renewal_rate_limited': 'پیش از تلاش دوباره کمی صبر کنید.',
       'stealth_entries_unavailable':
-          'این دستگاه اطلاعات معتبر Stealth ندارد. یک بار وقتی FuzeVPN در دسترس است وصل شوید یا خودکار را انتخاب کنید.',
+          'Stealth به یک نمایهٔ فعال WireGuard نیاز دارد. وقتی FuzeVPN در دسترس بود، دوباره تلاش کنید یا پروتکل دیگری انتخاب کنید.',
       'stealth_engine_unavailable':
           'Stealth روی این دستگاه اجرا نمی‌شود. خودکار یا WireGuard را انتخاب کنید.',
       'stealth_handshake_timeout':

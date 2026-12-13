@@ -9,7 +9,7 @@ void locationCapacityControllerTests() {
       for (final protocol in VpnProtocol.values) {
         for (final refreshResult in ['success', 'stale', 'failure', 'empty']) {
           test(
-            '$code registration $protocol hides target and refreshes once ($refreshResult)',
+            '$code registration $protocol retains the target and refreshes once ($refreshResult)',
             () async {
               final amnezia = protocol == VpnProtocol.amneziaWg;
               final h = await _capacityHarness(amnezia: amnezia);
@@ -49,16 +49,13 @@ void locationCapacityControllerTests() {
                 h.controller.locations.map((item) => item.id),
                 isNot(contains(_frankfurt.id)),
               );
-              expect(
-                h.controller.selectedLocation?.id,
-                refreshResult == 'empty' ? null : _frankfurt02.id,
-              );
+              expect(h.controller.selectedLocation?.id, _frankfurt.id);
               expect(h.controller.isFavoriteLocation(_frankfurt.id), isTrue);
               expect(h.preferences.saved, contains(_frankfurt.id));
               expect(h.controller.isLoadingLocations, isFalse);
               expect(h.controller.isConnecting, isFalse);
 
-              // This is a temporary rejection, not a persistent blacklist.
+              // A temporary refusal does not prevent later readmission.
               h.api.locationsFailure = null;
               h.api.locationsResult = [_frankfurt, _frankfurt02];
               await h.controller.refreshLocations();
@@ -66,6 +63,7 @@ void locationCapacityControllerTests() {
                 h.controller.locations.map((item) => item.id),
                 contains(_frankfurt.id),
               );
+              expect(h.controller.selectedLocation?.id, _frankfurt.id);
               expect(h.api.createdAmnezia, hasLength(amnezia ? 1 : 0));
               expect(h.api.registerDeviceCalls, hasLength(amnezia ? 0 : 1));
             },
@@ -93,6 +91,10 @@ void locationCapacityControllerTests() {
           expect(h.controller.locations.map((item) => item.id), [
             _frankfurt02.id,
           ]);
+          expect(
+            h.controller.selectedLocation,
+            renewal ? _frankfurt02 : _frankfurt,
+          );
           expect(h.tunnel.openVpnConnections, isEmpty);
           expect(h.api.createOpenVpnCalls, renewal ? isEmpty : hasLength(1));
           expect(h.api.renewOpenVpnCalls, renewal ? 1 : 0);
@@ -111,6 +113,7 @@ void locationCapacityControllerTests() {
             addTearDown(h.close);
             await h.controller.selectProtocol(VpnProtocol.openVpn);
             final failure = ApiException(statusCode: status, errorCode: code);
+            final previous = h.controller.selectedLocation;
             if (resume) {
               h.api.getMigrationFailure = failure;
               await h.controller.resumeLocationMigration();
@@ -124,6 +127,10 @@ void locationCapacityControllerTests() {
             expect(h.controller.locations.map((item) => item.id), [
               _frankfurt.id,
             ]);
+            expect(
+              h.controller.selectedLocation,
+              resume ? previous : _frankfurt02,
+            );
             expect(h.api.startMigrationCalls, resume ? isEmpty : hasLength(1));
             expect(h.api.migrationPollCalls, resume ? hasLength(1) : isEmpty);
             expect(h.controller.isLocationMigrationLocked, resume);
@@ -171,13 +178,14 @@ void locationCapacityControllerTests() {
       old.result.complete([_frankfurt, _frankfurt02]);
       await oldRefresh;
       expect(h.controller.locations.map((item) => item.id), [_frankfurt02.id]);
+      expect(h.controller.selectedLocation, _frankfurt);
       expect(h.controller.notice?.arguments['code'], 'server_full');
       expect(h.controller.isLoadingLocations, isFalse);
     });
 
     for (final recovered in [false, true]) {
       test(
-        'newer manual catalogue owns final recovery selection (readmitted=$recovered)',
+        'a newer catalogue preserves the requested location (readmitted=$recovered)',
         () async {
           final h = await _capacityHarness();
           addTearDown(h.close);
@@ -198,10 +206,7 @@ void locationCapacityControllerTests() {
           recovery.result.complete([_frankfurt, _frankfurt02]);
           await connection;
           expect(h.controller.locations, [newest, if (recovered) _frankfurt]);
-          expect(
-            h.controller.selectedLocation,
-            recovered ? _frankfurt : newest,
-          );
+          expect(h.controller.selectedLocation, _frankfurt);
           expect(h.controller.isConnecting, isFalse);
           expect(h.controller.isLoadingLocations, isFalse);
           expect(h.api.registerDeviceCalls, hasLength(1));
@@ -211,7 +216,7 @@ void locationCapacityControllerTests() {
     }
 
     test(
-      'automatic recovery fallback does not override a later empty catalogue',
+      'a pending manual refresh keeps the refused location selected',
       () async {
         final h = await _capacityHarness();
         addTearDown(h.close);
@@ -231,7 +236,7 @@ void locationCapacityControllerTests() {
         await latest.entered.future;
         recovery.result.complete([_frankfurt, _frankfurt02]);
         await connection;
-        expect(h.controller.selectedLocation, _frankfurt02);
+        expect(h.controller.selectedLocation, _frankfurt);
         expect(h.controller.isLoadingLocations, isTrue);
         latest.result.complete([]);
         await manualRefresh;
@@ -263,7 +268,8 @@ void locationCapacityControllerTests() {
         expect(h.api.registerDeviceCalls.single.locationId, _frankfurt02.id);
         expect(h.api.catalogueCalls, 2);
         expect(h.controller.locations, [_frankfurt]);
-        expect(h.controller.selectedLocation, _frankfurt);
+        expect(h.controller.selectedLocation, _frankfurt02);
+        expect(h.preferences.selectedLocation, _frankfurt02.id);
         expect(h.controller.notice?.arguments['code'], 'server_full');
         expect(h.controller.isChangingLocation, isFalse);
         expect(h.controller.isConnecting, isFalse);
@@ -319,7 +325,7 @@ void locationCapacityControllerTests() {
         releaseRegister.complete();
         await connection;
         expect(h.controller.notice?.arguments['code'], 'server_full');
-        expect(h.controller.selectedLocation, _frankfurt02);
+        expect(h.controller.selectedLocation, _frankfurt);
         expect(h.api.catalogueCalls, 3); // Capability, manual, one recovery.
         expect(h.api.registerDeviceCalls, hasLength(1));
       },

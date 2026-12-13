@@ -20,4 +20,5 @@
     <string name="vpn_tile_reconnecting">ပြန်ချိတ်ဆက်နေသည်… · %1$s</string>
     <string name="vpn_notification_waiting_network">ကွန်ရက်ကို စောင့်နေသည် · %1$s</string>
     <string name="vpn_tile_waiting_network">ကွန်ရက်ကို စောင့်နေသည် · %1$s</string>
+    <string name="vpn_protocol_stealth">Stealth</string>
 </resources>

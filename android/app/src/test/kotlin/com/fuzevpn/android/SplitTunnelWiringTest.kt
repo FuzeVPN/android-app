@@ -57,9 +57,13 @@ class SplitTunnelWiringTest {
             val service = body.indexOf("OpenVpnService.start(appContext)")
             assertTrue(start, excluded in 0 until service)
         }
-        val wireGuard = block(bridge, "private suspend fun connectWireGuard(")
+        val command = block(bridge, "private suspend fun connectWireGuard(")
+        assertTrue(command.contains("startWireGuardLocked(round, connectionSession, restoring, timing)"))
+        val wireGuard = block(bridge, "private fun startWireGuardLocked(")
         assertTrue(wireGuard.indexOf("val excludedApps = beginTunnelExclusions()") in 0 until
-            wireGuard.indexOf("wireGuard.connect(request, excludedApps,"))
+            wireGuard.indexOf("tryWireGuardStages(round, excludedApps, timing)"))
+        val attempts = block(bridge, "private fun tryWireGuardStages(")
+        assertTrue(attempts.contains("wireGuard.connect(attempt, excludedApps,"))
     }
 
     private fun block(source: String, start: String): String {

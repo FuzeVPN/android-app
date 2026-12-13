@@ -37,6 +37,8 @@ internal object SecureStorageKeyPolicy {
     private const val DEVICE_CURRENT = "fuzevpn.device.current"
     private const val DEVICE_LOCATION_MIGRATION_PREFIX = "fuzevpn.device.location_migration."
     private const val AMNEZIA_PRIVATE = "fuzevpn.amneziawg.private"
+    private const val PREPARED_WIREGUARD = "fuzevpn.prepared.wireguard"
+    private const val PREPARED_AMNEZIA = "fuzevpn.prepared.amneziawg"
     private const val STEALTH_CURRENT = "fuzevpn.stealth.current"
     private const val VERIFICATION_NEEDED = "fuzevpn.preference.account.verification_needed"
     // Former global slots, named by their account identifier: read once to migrate, then deleted.
@@ -87,7 +89,8 @@ internal object SecureStorageKeyPolicy {
                 key.startsWith(LEGACY_VERIFICATION_NEEDED_PREFIX)
         } else {
             Regex("account_[a-f0-9]{48}").matches(scope) &&
-                key in setOf(SESSION_CURRENT, SESSION_REFRESH, SESSION_RENEWAL_PENDING, VERIFICATION_NEEDED, STEALTH_CURRENT)
+                key in setOf(SESSION_CURRENT, SESSION_REFRESH, SESSION_RENEWAL_PENDING, VERIFICATION_NEEDED,
+                    STEALTH_CURRENT, PREPARED_WIREGUARD, PREPARED_AMNEZIA)
         }
 
     fun currentDevice(accountId: String) = account(accountId, DEVICE_CURRENT)
@@ -95,12 +98,16 @@ internal object SecureStorageKeyPolicy {
     /**
      * Native X25519 key for the account's current AmneziaWG profile. It is generated before
      * enrolment, when the logical device may have no id yet. Like WireGuard's separate key,
-     * this outlives the API session until profile or device removal. The encrypted tile
-     * and resume records hold the profile parameters and leave with the session.
+     * this outlives the API session until profile or device removal. The encrypted
+     * prepared, tile and resume profiles leave with the session.
      */
     fun amneziaPrivateKey(accountId: String) = account(accountId, AMNEZIA_PRIVATE)
 
     fun isAmneziaPrivateKey(key: String): Boolean = key == AMNEZIA_PRIVATE
+
+    /** One encrypted profile per protocol for this account's current logical device. */
+    fun preparedProfile(accountId: String, amnezia: Boolean) =
+        account(accountId, if (amnezia) PREPARED_AMNEZIA else PREPARED_WIREGUARD)
 
     /**
      * Native only: the stealth entries of the account's current device (stealth/StealthEntries.kt),

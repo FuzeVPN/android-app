@@ -293,10 +293,11 @@ class AppLocalizationsMr extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'WireGuard वापरते आणि WireGuard ब्लॉक असल्यास Stealth वापरून पाहते.';
+      'उपलब्धतेनुसार आधी WireGuard, नंतर AmneziaWG आणि शेवटी Stealth वापरून कनेक्ट करण्याचा प्रयत्न करते.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'WireGuard वापरते.';
+  String get connection_protocolAutomaticDirectHint =>
+      'आधी WireGuard आणि नंतर उपलब्ध असल्यास AmneziaWG वापरून कनेक्ट करण्याचा प्रयत्न करते.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -304,7 +305,10 @@ class AppLocalizationsMr extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'विश्वासार्ह आणि मोठ्या प्रमाणात सुसंगत, WireGuard पेक्षा हळू.';
+      'फक्त स्वतः निवडता येतो. अनेक सिस्टीमवर चालतो, पण WireGuard पेक्षा वेग कमी आहे.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -857,7 +861,7 @@ class AppLocalizationsMr extends AppLocalizations {
       'device_clock_ahead':
           'या डिव्हाइसचे घड्याळ पुढे असल्याचे दिसते. साइन इन राहण्यासाठी स्वयंचलित तारीख आणि वेळ चालू करा.',
       'stealth_preference_unavailable':
-          'Stealth सध्या वापरता येत नाही. FuzeVPN स्वयंचलित मोडमध्ये कनेक्ट होते.',
+          'Stealth सध्या उपलब्ध नाही. पुन्हा प्रयत्न करा किंवा दुसरा प्रोटोकॉल निवडा.',
       'stealth_update_required':
           'Stealth ला FuzeVPN ची नवीन आवृत्ती हवी आहे. ॲप Google Play वरून अपडेट करा.',
       'other':
@@ -1356,7 +1360,7 @@ class AppLocalizationsMr extends AppLocalizations {
       'openvpn_renewal_rate_limited':
           'कृपया पुन्हा प्रयत्न करण्यापूर्वी प्रतीक्षा करा.',
       'stealth_entries_unavailable':
-          'या डिव्हाइसवर वैध Stealth माहिती नाही. FuzeVPN उपलब्ध असताना एकदा कनेक्ट करा, किंवा स्वयंचलित निवडा.',
+          'Stealth साठी सक्रिय WireGuard प्रोफाइल आवश्यक आहे. FuzeVPN शी संपर्क साधता येईल तेव्हा पुन्हा प्रयत्न करा किंवा दुसरा प्रोटोकॉल निवडा.',
       'stealth_engine_unavailable':
           'Stealth या डिव्हाइसवर सुरू होऊ शकत नाही. स्वयंचलित किंवा WireGuard निवडा.',
       'stealth_handshake_timeout':

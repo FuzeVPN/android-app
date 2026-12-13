@@ -296,10 +296,11 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Mampiasa WireGuard ary manandrana Stealth raha voasakana ny WireGuard.';
+      'Manandrana ny WireGuard aloha, avy eo ny AmneziaWG ary farany ny Stealth, arakaraka izay misy.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Mampiasa WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Manandrana ny WireGuard aloha, avy eo ny AmneziaWG raha misy.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -307,7 +308,10 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Voazaha toetra ary mifanaraka amin’ny maro, miadana kokoa noho ny WireGuard.';
+      'Tsy maintsy fidinao amin’ny tanana. Mifanaraka amin’ny tambajotra maro, saingy miadana kokoa noho ny WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -870,7 +874,7 @@ class AppLocalizationsMg extends AppLocalizations {
       'device_clock_ahead':
           'Toa mialoha ny famantaranandro ao amin’ity fitaovana ity. Alefaso ny daty sy ny ora ho azy mba hijanona miditra amin’ny kaonty ianareo.',
       'stealth_preference_unavailable':
-          'Tsy azo ampiasaina aloha ny Stealth. Mifandray amin’ny Ho azy ny FuzeVPN.',
+          'Tsy azo ampiasaina amin’izao ny Stealth. Andramo indray na misafidiana protokole hafa.',
       'stealth_update_required':
           'Mila dikan-teny FuzeVPN vaovao kokoa ny Stealth. Havaozy avy amin’ny Google Play ny fampiharana.',
       'other':
@@ -1392,7 +1396,7 @@ class AppLocalizationsMg extends AppLocalizations {
       'openvpn_renewal_rate_limited':
           'Miandrasa kely alohan’ny hanandrana indray, azafady.',
       'stealth_entries_unavailable':
-          'Tsy manana antsipiriany Stealth manan-kery ity fitaovana ity. Mifandraisa indray mandeha raha azo tratrarina ny FuzeVPN, na safidio ny Ho azy.',
+          'Mila profil WireGuard miasa ny Stealth. Andramo indray rehefa azo tratrarina ny FuzeVPN na misafidiana protokole hafa.',
       'stealth_engine_unavailable':
           'Tsy afaka manomboka amin’ity fitaovana ity ny Stealth. Safidio ny Ho azy na WireGuard.',
       'stealth_handshake_timeout':

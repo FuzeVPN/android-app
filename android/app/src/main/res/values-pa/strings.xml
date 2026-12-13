@@ -20,4 +20,5 @@
     <string name="vpn_tile_reconnecting">ਮੁੜ ਕਨੈਕਟ ਹੋ ਰਿਹਾ ਹੈ… · %1$s</string>
     <string name="vpn_notification_waiting_network">ਨੈੱਟਵਰਕ ਦੀ ਉਡੀਕ ਹੈ · %1$s</string>
     <string name="vpn_tile_waiting_network">ਨੈੱਟਵਰਕ ਦੀ ਉਡੀਕ ਹੈ · %1$s</string>
+    <string name="vpn_protocol_stealth">Stealth</string>
 </resources>

@@ -31,5 +31,6 @@ object R {
         const val vpn_system_action_required = 17
         const val vpn_notification_unprotected = 18
         const val vpn_notification_waiting_network = 19
+        const val vpn_protocol_stealth = 20
     }
 }

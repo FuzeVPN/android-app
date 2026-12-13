@@ -118,6 +118,19 @@ class SecureStorageKeyPolicyTest {
     }
 
     @Test
+    fun preparedProfilesAreTwoFixedOpaqueSessionSlots() {
+        val scope = SecureKeystoreStore.accountScope("user-a")
+        for ((amnezia, protocol) in listOf(false to "wireguard", true to "amneziawg")) {
+            val slot = SecureStorageKeyPolicy.preparedProfile("user-a", amnezia)
+            assertEquals(SecureStorageSlot(scope, "fuzevpn.prepared.$protocol"), slot)
+            assertEquals(false, slot.scope == SecureStorageKeyPolicy.preparedProfile("user-b", amnezia).scope)
+            assertEquals(true, SecureStorageKeyPolicy.isSessionSlot(scope, slot.key))
+            assertEquals(false, SecureStorageKeyPolicy.isSessionSlot(scope, slot.key + ".old"))
+            assertEquals(false, SecureStorageKeyPolicy.isSessionSlot(SecureKeystoreStore.GLOBAL_SCOPE, slot.key))
+        }
+    }
+
+    @Test
     fun amneziaPrivateKeyHasAnIndependentOpaqueAccountSlot() {
         val slot = SecureStorageKeyPolicy.amneziaPrivateKey("user-a")
         val other = SecureStorageKeyPolicy.amneziaPrivateKey("user-b")

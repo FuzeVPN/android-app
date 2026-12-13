@@ -40,6 +40,18 @@ class VpnNotificationTextTest {
         assertEquals(null, quickTileProtocolLabel(VpnState(VpnStatus.IDLE), null))
     }
 
+    @Test fun notificationAndQuickTileUseTheLocalizedStealthModeNameOnlyForStealth() {
+        val stealth = VpnState(VpnStatus.CONNECTED, protocol = VpnProtocol.WIREGUARD, stealth = true)
+        val french = "Furtif"
+        assertEquals(words(R.string.vpn_notification_title, R.string.vpn_notification_connected, french),
+            VpnNotificationText.of(stealth.protocol, stealth.status, stealth = true, stealthLabel = french))
+        assertEquals(french, quickTileProtocolLabel(stealth, VpnProtocol.WIREGUARD, stealthLabel = french))
+        assertEquals("WireGuard", quickTileProtocolLabel(stealth.copy(stealth = false), null, stealthLabel = french))
+        assertEquals("AmneziaWG", quickTileProtocolLabel(stealth.copy(amnezia = true), null, stealthLabel = french))
+        assertEquals("OpenVPN", VpnNotificationText.of(VpnProtocol.OPENVPN, VpnStatus.CONNECTING,
+            stealth = true, stealthLabel = french).protocolLabel)
+    }
+
     @Test fun amneziaUsesItsOwnLabelInTheNotificationAndTileEvenAcrossProfileChanges() {
         val awg = VpnState(VpnStatus.CONNECTED, protocol = VpnProtocol.WIREGUARD, amnezia = true)
         val idle = VpnState()

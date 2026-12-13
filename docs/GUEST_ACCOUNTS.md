@@ -222,7 +222,8 @@ ou **409 `account_login_required`** ne remplace aucune credential.
 - **Clé Keystore disparue** (`secure_storage_corrupt`) : une session illisible
   est purgée comme une admission abandonnée ; une liaison illisible compte
   comme une session inscrite ; un appareil courant illisible est oublié, la
-  session est gardée et un nouvel appareil est enregistré à la connexion.
+  session est gardée et l’app peut préparer un nouvel appareil si le quota
+  et les droits de la session le permettent.
 - **Jeton renouvelé refusé à son tour** : pas de second renouvellement ; la
   session est gardée avec l’avis « service temporairement indisponible ».
 - **Report lié à l’identité** : une reprise différée ne vaut que pour la
@@ -290,9 +291,12 @@ Le tunnel courant, les clés distinctes WireGuard et AmneziaWG, le CSR et le
 certificat OpenVPN, le `device_id` et les informations de reprise restent
 associés à cet utilisateur.
 
-L’invité peut créer son appareil directement avec AmneziaWG ou ajouter ce
-profil à l’appareil existant. L’ajout de WireGuard à un appareil AmneziaWG
-réutilise aussi la même place. Le [cycle de vie du profil](ARCHITECTURE.md#amneziawg-direct)
+La [préparation des profils](ARCHITECTURE.md#mode-furtif-et-protocole-automatique)
+de l’invité utilise un même appareil pour WireGuard et AmneziaWG, y compris
+si l’un de ces profils existe déjà. Seule la création d’un appareil consomme
+une place dans le quota. Les entrées furtives exigent un profil WireGuard
+actif et une offre compatible avec cette session.
+Le [cycle de vie du profil](ARCHITECTURE.md#amneziawg-direct)
 précise les conditions de retrait et de changement d’emplacement.
 
 ## Qualification

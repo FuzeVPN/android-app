@@ -69,6 +69,9 @@ internal object HarnessControl {
     /** Every WireGuard request the engine received, and the stealth plan it came with (null: none). */
     val wireGuardRequests: MutableList<WireGuardRequest> = Collections.synchronizedList(mutableListOf())
     val wireGuardStealthPlans: MutableList<StealthPlan?> = Collections.synchronizedList(mutableListOf())
+    val wireGuardStealthStarts: MutableList<Int> = Collections.synchronizedList(mutableListOf())
+    @Volatile var tunnelProbes = 0
+    @Volatile var wireGuardBaseline: TunnelStatistics? = null
     /** AUTO with entries: true when its direct window gets the handshake (the engine is never tried). */
     @Volatile var wireGuardAutoDirectWins = false
     /** The index of the candidate that gets the handshake through the stealth engine. */
@@ -239,6 +242,7 @@ internal object HarnessControl {
         wireGuardConnects = 0; wireGuardStops = 0; wireGuardUp = false
         wireGuardStopResult = true; errorNotificationFailure = null; connectedNotificationRefused = false
         wireGuardRequests.clear(); wireGuardStealthPlans.clear(); wireGuardAutoDirectWins = false
+        wireGuardStealthStarts.clear(); tunnelProbes = 0; wireGuardBaseline = null
         wireGuardStealthWinner = 0; stealthRestarts.clear(); stealthRestartCandidates.clear()
         stealthReturnsToNode.clear(); stealthRestartKeepalives.clear(); stealthReturnExpires = false
         wireGuardStatistics = { TunnelStatistics() }

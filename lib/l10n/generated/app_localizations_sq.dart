@@ -295,10 +295,11 @@ class AppLocalizationsSq extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Përdor WireGuard dhe provon Stealth nëse WireGuard bllokohet.';
+      'Provon fillimisht WireGuard, pastaj AmneziaWG dhe në fund Stealth, sipas disponueshmërisë.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Përdor WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Provon WireGuard, pastaj AmneziaWG nëse është i disponueshëm.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -306,7 +307,10 @@ class AppLocalizationsSq extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'I provuar dhe gjerësisht i përputhshëm, më i ngadaltë se WireGuard.';
+      'Vetëm me zgjedhje manuale. Pajtueshmëri e gjerë, më i ngadaltë se WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -870,7 +874,7 @@ class AppLocalizationsSq extends AppLocalizations {
       'device_clock_ahead':
           'Ora e kësaj pajisjeje duket se është përpara. Aktivizoni datën dhe orën automatike që të mos dilni nga llogaria.',
       'stealth_preference_unavailable':
-          'Stealth nuk mund të përdoret tani. FuzeVPN lidhet me Automatik.',
+          'Stealth nuk është i disponueshëm për momentin. Provo përsëri ose zgjidh një protokoll tjetër.',
       'stealth_update_required':
           'Stealth kërkon një version më të ri të FuzeVPN. Përditësoni aplikacionin nga Google Play.',
       'other':
@@ -1384,7 +1388,7 @@ class AppLocalizationsSq extends AppLocalizations {
       'openvpn_renewal_rate_limited':
           'Ju lutemi prisni përpara se të provoni përsëri.',
       'stealth_entries_unavailable':
-          'Kjo pajisje nuk ka të dhëna të vlefshme për Stealth. Lidhuni një herë kur FuzeVPN është i arritshëm, ose zgjidhni Automatik.',
+          'Stealth kërkon një profil aktiv WireGuard. Provo përsëri kur të kesh qasje te FuzeVPN ose zgjidh një protokoll tjetër.',
       'stealth_engine_unavailable':
           'Stealth nuk mund të niset në këtë pajisje. Zgjidhni Automatik ose WireGuard.',
       'stealth_handshake_timeout':

@@ -20,4 +20,5 @@
     <string name="vpn_tile_reconnecting">بیا وصلېږي… · %1$s</string>
     <string name="vpn_notification_waiting_network">د شبکې په تمه · %1$s</string>
     <string name="vpn_tile_waiting_network">د شبکې په تمه · %1$s</string>
+    <string name="vpn_protocol_stealth">Stealth</string>
 </resources>

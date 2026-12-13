@@ -87,11 +87,14 @@ class SecureKeystoreStoreTest {
         assertEquals(identity, fixture.reopen().read(scope, slot.key))
     }
 
-    @Test fun amneziaRemovalOnlyClearsItsOwnKeyWithoutRequiringADeviceOrKeystore() {
+    @Test fun amneziaRemovalOnlyClearsItsOwnKeyAndCacheWithoutRequiringADeviceOrKeystore() {
         val fixture = Fixture()
         val slot = SecureStorageKeyPolicy.amneziaPrivateKey(account)
+        val profile = SecureStorageKeyPolicy.preparedProfile(account, amnezia = true)
         val kept = listOf(
             SecureStorageKeyPolicy.amneziaPrivateKey("other-account"),
+            SecureStorageKeyPolicy.preparedProfile("other-account", amnezia = true),
+            SecureStorageKeyPolicy.preparedProfile(account, amnezia = false),
             SecureStorageSlot(scope, "fuzevpn.wireguard.private"),
             SecureStorageSlot(scope, "fuzevpn.openvpn.device.profile"),
             SecureStorageKeyPolicy.accountSession(account),
@@ -99,12 +102,13 @@ class SecureKeystoreStoreTest {
             SecureStorageKeyPolicy.preference(SecureAppPreference.VPN_DISCLOSURE_VERSION),
         )
         fixture.store.writeAutomaticDiagnosticsConsent(account)
-        (kept + slot).forEach { fixture.store.write(it.scope, it.key, "fixture") }
+        (kept + slot + profile).forEach { fixture.store.write(it.scope, it.key, "fixture") }
         fixture.keys.unavailable = true
         repeat(2) { fixture.store.clearAmneziaIdentity(account) }
         fixture.keys.unavailable = false
         val reopened = fixture.reopen()
         assertNull(reopened.read(scope, slot.key))
+        assertNull(reopened.read(scope, profile.key))
         kept.forEach { assertEquals("fixture", reopened.read(it.scope, it.key)) }
         assertTrue(reopened.readAutomaticDiagnosticsConsent(account))
         reopened.write(scope, slot.key, "renewed")
@@ -140,7 +144,11 @@ class SecureKeystoreStoreTest {
 
     @Test fun expiryAndLogoutRemoveAmneziaParametersButPreserveTheRegisteredIdentity() {
         val slot = SecureStorageKeyPolicy.amneziaPrivateKey(account)
-        val profiles = listOf(SecureStorageKeyPolicy.quickTileProfile(), SecureStorageKeyPolicy.systemVpnResume())
+        val profiles = listOf(
+            SecureStorageKeyPolicy.quickTileProfile(), SecureStorageKeyPolicy.systemVpnResume(),
+            SecureStorageKeyPolicy.preparedProfile(account, amnezia = true),
+            SecureStorageKeyPolicy.preparedProfile(account, amnezia = false),
+        )
         for (voluntary in listOf(false, true)) {
             val fixture = Fixture()
             fixture.store.write(slot.scope, slot.key, "registered-key")

@@ -293,10 +293,11 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'WireGuard қолданады, WireGuard бұғатталса, Stealth-ті байқап көреді.';
+      'Қолжетімділігіне қарай алдымен WireGuard, содан кейін AmneziaWG, соңында Stealth арқылы қосылып көреді.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'WireGuard қолданады.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Алдымен WireGuard арқылы, содан кейін қолжетімді болса, AmneziaWG арқылы қосылып көреді.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -304,7 +305,10 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Сыналған және кең үйлесімді, WireGuard-тан баяуырақ.';
+      'Тек қолмен таңдауға болады. Көптеген құрылғылармен үйлесімді, бірақ WireGuard хаттамасына қарағанда баяу.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -857,7 +861,7 @@ class AppLocalizationsKk extends AppLocalizations {
       'device_clock_ahead':
           'Бұл құрылғының уақыты алға кеткен сияқты. Аккаунттан шығып қалмау үшін күн мен уақытты автоматты түрде орнатуды қосыңыз.',
       'stealth_preference_unavailable':
-          'Stealth қазір пайдаланылмайды. FuzeVPN «Автоматты» режимде қосылады.',
+          'Stealth қазір қолжетімсіз. Қайталап көріңіз немесе басқа хаттаманы таңдаңыз.',
       'stealth_update_required':
           'Stealth үшін FuzeVPN-нің жаңарақ нұсқасы керек. Қолданбаны Google Play арқылы жаңартыңыз.',
       'other':
@@ -1361,7 +1365,7 @@ class AppLocalizationsKk extends AppLocalizations {
           'Android Keystore OpenVPN P-256 CSR жасай немесе қол қоя алмады.',
       'openvpn_renewal_rate_limited': 'Қайтадан әрекет жасамас бұрын күтіңіз.',
       'stealth_entries_unavailable':
-          'Бұл құрылғыда жарамды Stealth деректері жоқ. FuzeVPN қолжетімді кезде бір рет қосылыңыз немесе «Автоматты» таңдаңыз.',
+          'Stealth үшін белсенді WireGuard профилі қажет. FuzeVPN қолжетімді болғанда қайталап көріңіз немесе басқа хаттаманы таңдаңыз.',
       'stealth_engine_unavailable':
           'Stealth бұл құрылғыда іске қосыла алмайды. «Автоматты» немесе WireGuard таңдаңыз.',
       'stealth_handshake_timeout':

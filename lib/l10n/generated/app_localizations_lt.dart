@@ -295,10 +295,11 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Naudoja WireGuard ir bando Stealth, jei WireGuard užblokuotas.';
+      'Atsižvelgiant į prieinamumą, pirmiausia bando WireGuard, tada AmneziaWG ir galiausiai Stealth.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Naudoja WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Pirmiausia bando WireGuard, tada AmneziaWG, jei šis protokolas pasiekiamas.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -306,7 +307,10 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Patikrintas ir plačiai suderinamas, lėtesnis už WireGuard.';
+      'Galima pasirinkti tik rankiniu būdu. Plačiai suderinamas, bet lėtesnis už WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -862,7 +866,7 @@ class AppLocalizationsLt extends AppLocalizations {
       'device_clock_ahead':
           'Atrodo, kad šio įrenginio laikrodis skuba. Įjunkite automatinę datą ir laiką, kad liktumėte prisijungę.',
       'stealth_preference_unavailable':
-          'Stealth dabar negalima naudoti. FuzeVPN jungiasi režimu Automatinis.',
+          'Stealth šiuo metu nepasiekiamas. Bandykite dar kartą arba pasirinkite kitą protokolą.',
       'stealth_update_required':
           'Stealth reikia naujesnės FuzeVPN versijos. Atnaujinkite programą per Google Play.',
       'other':
@@ -1355,7 +1359,7 @@ class AppLocalizationsLt extends AppLocalizations {
           'Android Keystore nepavyko sukurti arba pasirašyti OpenVPN P-256 CSR.',
       'openvpn_renewal_rate_limited': 'Prieš bandydami dar kartą, palaukite.',
       'stealth_entries_unavailable':
-          'Šiame įrenginyje nėra galiojančių Stealth duomenų. Vieną kartą prisijunkite, kol FuzeVPN pasiekiamas, arba pasirinkite Automatinis.',
+          'Norint naudoti Stealth, reikia aktyvaus WireGuard profilio. Bandykite dar kartą, kai paslauga FuzeVPN bus pasiekiama, arba pasirinkite kitą protokolą.',
       'stealth_engine_unavailable':
           'Stealth negali pasileisti šiame įrenginyje. Pasirinkite Automatinis arba WireGuard.',
       'stealth_handshake_timeout':

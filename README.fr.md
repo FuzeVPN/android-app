@@ -13,21 +13,33 @@ services distincts, absents de ce dépôt.
 
 ## Version 1.3.0 en développement (build 80300)
 
-Dans **Connexion > Options avancées > Protocole**, choisissez **AmneziaWG**
-sur un emplacement compatible avec la version 3.1. La connexion utilise
-UDP sur le port 51821. Si le réseau bloque ce port, vous pouvez choisir un
-autre protocole. Le mode **Automatique** essaie WireGuard puis, si nécessaire
-et disponible, Stealth. Il ne sélectionne jamais AmneziaWG.
+Dans **Connexion > Options avancées > Protocole**, le choix par défaut est
+**Automatique**. L’application essaie WireGuard direct, puis AmneziaWG 3.1
+si disponible, puis Furtif. Elle s’arrête au premier succès et conserve le
+même serveur. Sur le même réseau, elle saute les étapes directes bloquées
+pendant au plus 24 h. Elle recommence par WireGuard si le réseau change.
 
-AmneziaWG utilise une clé distincte sur le même appareil, sans prendre de
-place supplémentaire dans le quota. Un profil AmneziaWG actif lie l’appareil
-à son emplacement, même après un changement de protocole. Pour changer
+Vous pouvez aussi choisir **WireGuard**, **AmneziaWG**, **OpenVPN** ou
+**Furtif**. Le choix manuel limite les essais à ce mode. OpenVPN est
+exclusivement manuel. Furtif utilise WireGuard et commence toujours par
+l’entrée du nœud avant d’essayer le relais.
+
+Dès que le service est joignable, l’application prépare les profils
+WireGuard et AmneziaWG disponibles, ainsi que les accès furtifs. Elle les
+conserve chiffrés sur l’appareil. Les deux profils utilisent des clés
+distinctes et occupent une seule place dans le quota d’appareils.
+Si le service est injoignable au démarrage, une session enregistrée
+encore valide peut se connecter au serveur préparé depuis l’écran de
+restauration du compte.
+
+Un profil AmneziaWG actif lie l’appareil à son emplacement, même après
+un changement de protocole. Pour changer
 d’emplacement, déconnectez le VPN, choisissez **Retirer AmneziaWG** et
 confirmez. Les autres profils sont conservés. Si vous retirez le dernier
 profil, l’appareil disparaît du compte et sa place est libérée.
 
 Consultez les [notes de version](docs/RELEASE_NOTES.md) pour l’historique
-et le [guide d’architecture](docs/ARCHITECTURE.md#amneziawg-direct) pour
+et le [guide d’architecture](docs/ARCHITECTURE.md#mode-furtif-et-protocole-automatique) pour
 les contrôles de connexion et les essais à effectuer sur les nœuds.
 
 ## Télécharger
@@ -44,7 +56,7 @@ et empêchent la mise à jour d’une version par l’autre.
 ## Fonctionnalités
 
 - Tunnels WireGuard, AmneziaWG et OpenVPN intégrés aux services VPN Android,
-  avec les modes Automatique et Stealth.
+  avec les modes Automatique et Furtif.
 - Mention VPN dédiée avec accord explicite avant la permission Android et
   possibilité de refuser. Voir le [parcours à filmer](docs/VPN_DISCLOSURE.md).
 - Emplacements par pays/ville, recherche, favoris et changement confirmé.

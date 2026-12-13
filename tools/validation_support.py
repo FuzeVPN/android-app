@@ -336,9 +336,9 @@ HOST_BOUNDARY_FILES = {
 # the connection refused before its stop and the disclosure before VpnService.prepare,
 # audit B5 and B6, then on 11/12/2026 with the user stop whose Android VPN settings
 # cannot open, VM campaign of 11/12), then on 12/12 for tile permission, diagnostics,
-# guest renewal, system resume and stealth recovery. tools/tests pins each floor to
-# the @Test count of its sources.
-HOST_JUNIT_MINIMUMS = {"turnstile-bridge": 44, "command-epochs": 31, "bridge-host": 439}
+# guest renewal, system resume and stealth recovery, and on 13/12 for prepared
+# profiles and automatic selection. tools/tests pins each floor to its @Test count.
+HOST_JUNIT_MINIMUMS = {"turnstile-bridge": 44, "command-epochs": 31, "bridge-host": 463}
 TURNSTILE_JAVASCRIPT_MINIMUM = 20
 # Cases the complete local validation of 1.0.0+80000 executed in its Flutter, Gradle
 # JVM and Python suites: a run with fewer has lost tests or ran a subset. tools/tests

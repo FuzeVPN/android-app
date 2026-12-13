@@ -294,11 +294,11 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'WireGuard’dan foydalanadi, WireGuard bloklansa Stealth’ni sinab koʻradi.';
+      'Mavjudligiga qarab, avval WireGuard, keyin AmneziaWG va oxirida Stealth orqali ulanishga urinadi.';
 
   @override
   String get connection_protocolAutomaticDirectHint =>
-      'WireGuard’dan foydalanadi.';
+      'Avval WireGuard, keyin mavjud boʻlsa, AmneziaWG orqali ulanishga urinadi.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -306,7 +306,10 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Sinovdan oʻtgan va keng mos, WireGuard’dan sekinroq.';
+      'Faqat qoʻlda tanlash mumkin. Koʻplab qurilmalarga mos, ammo WireGuard protokolidan sekinroq.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -869,7 +872,7 @@ class AppLocalizationsUz extends AppLocalizations {
       'device_clock_ahead':
           'Qurilma soati oldinga ketgan koʻrinadi. Hisobingizga kirgan holda qolish uchun avtomatik sana va vaqtni yoqing.',
       'stealth_preference_unavailable':
-          'Stealth hozircha ishlatilmaydi. FuzeVPN Avtomatik rejimda ulanadi.',
+          'Stealth hozir mavjud emas. Qayta urinib koʻring yoki boshqa protokolni tanlang.',
       'stealth_update_required':
           'Stealth uchun FuzeVPN ning yangiroq versiyasi kerak. Ilovani Google Play orqali yangilang.',
       'other':
@@ -1384,7 +1387,7 @@ class AppLocalizationsUz extends AppLocalizations {
       'openvpn_renewal_rate_limited':
           'Iltimos, qayta urinishdan oldin biroz kuting.',
       'stealth_entries_unavailable':
-          'Bu qurilmada yaroqli Stealth maʼlumotlari yoʻq. FuzeVPN mavjud boʻlganda bir marta ulaning yoki Avtomatik rejimni tanlang.',
+          'Stealth uchun faol WireGuard profili kerak. FuzeVPN xizmatiga ulanish imkoni boʻlganda qayta urinib koʻring yoki boshqa protokolni tanlang.',
       'stealth_engine_unavailable':
           'Stealth bu qurilmada ishga tusha olmaydi. Avtomatik yoki WireGuard protokolini tanlang.',
       'stealth_handshake_timeout':

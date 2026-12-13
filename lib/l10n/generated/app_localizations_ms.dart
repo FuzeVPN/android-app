@@ -294,10 +294,11 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Menggunakan WireGuard dan mencuba Stealth jika WireGuard disekat.';
+      'Mencuba WireGuard, diikuti AmneziaWG dan kemudian Stealth, bergantung pada ketersediaan.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Menggunakan WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Mencuba WireGuard, kemudian AmneziaWG jika tersedia.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -305,7 +306,10 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Terbukti dan serasi secara meluas, lebih perlahan daripada WireGuard.';
+      'Hanya boleh dipilih secara manual. Serasi secara meluas tetapi lebih perlahan daripada WireGuard.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -863,7 +867,7 @@ class AppLocalizationsMs extends AppLocalizations {
       'device_clock_ahead':
           'Jam pada peranti ini nampaknya terlalu cepat. Hidupkan tarikh dan masa automatik untuk kekal log masuk.',
       'stealth_preference_unavailable':
-          'Stealth tidak boleh digunakan buat masa ini. FuzeVPN menyambung dengan Automatik.',
+          'Stealth tidak tersedia buat masa ini. Cuba lagi atau pilih protokol lain.',
       'stealth_update_required':
           'Stealth memerlukan versi FuzeVPN yang lebih baharu. Kemas kini apl daripada Google Play.',
       'other':
@@ -1365,7 +1369,7 @@ class AppLocalizationsMs extends AppLocalizations {
           'Android Keystore tidak dapat mencipta atau menandatangani CSR OpenVPN P-256.',
       'openvpn_renewal_rate_limited': 'Sila tunggu sebelum mencuba lagi.',
       'stealth_entries_unavailable':
-          'Peranti ini tiada butiran Stealth yang sah. Sambung sekali semasa FuzeVPN boleh dicapai, atau pilih Automatik.',
+          'Stealth memerlukan profil WireGuard yang aktif. Cuba lagi apabila FuzeVPN boleh dicapai atau pilih protokol lain.',
       'stealth_engine_unavailable':
           'Stealth tidak dapat bermula pada peranti ini. Pilih Automatik atau WireGuard.',
       'stealth_handshake_timeout':

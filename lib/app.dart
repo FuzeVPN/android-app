@@ -262,6 +262,19 @@ class _AccountRestorationPage extends StatelessWidget {
 
   final VpnAppController controller;
 
+  String _offlineProtocol(BuildContext context) =>
+      switch (controller.protocolPreference) {
+        ProtocolPreference.automatic => context.copy(
+          'connection.protocolAutomatic',
+        ),
+        ProtocolPreference.wireGuard => 'WireGuard',
+        ProtocolPreference.amneziaWg => 'AmneziaWG',
+        ProtocolPreference.stealth => context.copy(
+          'connection.protocolStealth',
+        ),
+        ProtocolPreference.openVpn => 'OpenVPN',
+      };
+
   @override
   Widget build(BuildContext context) {
     final VpnRuntimePhase phase = controller.presentedTunnelPhase;
@@ -309,11 +322,27 @@ class _AccountRestorationPage extends StatelessWidget {
           ),
         ),
         const SizedBox(height: 20),
+        if (controller.offlinePreparedTarget case final target?) ...[
+          Text(
+            '${target.locationName} · ${_offlineProtocol(context)}',
+            textAlign: TextAlign.center,
+          ),
+          const SizedBox(height: 8),
+          FilledButton.icon(
+            key: const ValueKey('restoration-connect-vpn'),
+            onPressed: controller.connectOfflinePrepared,
+            icon: const Icon(Icons.shield_outlined),
+            label: Text(context.copy('connection.connect')),
+          ),
+          const SizedBox(height: 12),
+        ],
         FilledButton.icon(
           key: const ValueKey('retry-account-restoration'),
           // A running guest recovery or its Retry-After delay owns the retry.
           onPressed:
-              controller.isRestoringAccount || controller.isGuestActionBusy
+              controller.isRestoringAccount ||
+                  controller.isConnecting ||
+                  controller.isGuestActionBusy
               ? null
               : controller.retryAccountRestoration,
           icon: controller.isRestoringAccount

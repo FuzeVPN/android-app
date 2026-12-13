@@ -293,10 +293,11 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Ó ń lo WireGuard, ó sì ń gbìyànjú Stealth tí wọ́n bá dí WireGuard.';
+      'Ó ń kọ́kọ́ dán WireGuard wò, lẹ́yìn náà AmneziaWG, níkẹyìn Stealth, ní ìbámu pẹ̀lú àwọn tó wà.';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'Ó ń lo WireGuard.';
+  String get connection_protocolAutomaticDirectHint =>
+      'Ó ń kọ́kọ́ dán WireGuard wò, lẹ́yìn náà ó ń dán AmneziaWG wò bí ó bá wà.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -304,7 +305,10 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'A ti dán an wò, ó sì bá ọ̀pọ̀ nǹkan mu, ṣùgbọ́n ó lọ́ra ju WireGuard lọ.';
+      'Ẹ gbọ́dọ̀ fi ọwọ́ yan èyí. Ó bá ọ̀pọ̀ nẹ́tíwọ́ọ̀kì mu, ṣùgbọ́n ó lọ́ra ju WireGuard lọ.';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -857,7 +861,7 @@ class AppLocalizationsYo extends AppLocalizations {
       'device_clock_ahead':
           'Ó dàbí pé aago ẹ̀rọ yìí ti yára jù. Ẹ tan ọjọ́ àti àkókò aládàáṣe kí ẹ lè máa wà ní ìwọlé.',
       'stealth_preference_unavailable':
-          'A kò lè lo Stealth báyìí. FuzeVPN ń sopọ̀ pẹ̀lú Aládàáṣe.',
+          'A kò lè lo Stealth báyìí. Ẹ tún gbìyànjú tàbí kí ẹ yan ìlànà mìíràn.',
       'stealth_update_required':
           'Stealth nílò ẹ̀yà FuzeVPN tuntun. Ẹ ṣe àtúnṣe áàpù láti Google Play.',
       'other':
@@ -1344,7 +1348,7 @@ class AppLocalizationsYo extends AppLocalizations {
       'openvpn_renewal_rate_limited':
           'Ẹ jọ̀wọ́ dúró díẹ̀ kí ẹ tó tún gbìyànjú.',
       'stealth_entries_unavailable':
-          'Ẹ̀rọ yìí kò ní àlàyé Stealth tó wúlò. Ẹ sopọ̀ lẹ́ẹ̀kan nígbà tí FuzeVPN bá ṣeé dé, tàbí ẹ yan Aládàáṣe.',
+          'Stealth nílò pírófáìlì WireGuard tó ń ṣiṣẹ́. Ẹ tún gbìyànjú nígbà tí FuzeVPN bá ṣeé dé tàbí kí ẹ yan ìlànà mìíràn.',
       'stealth_engine_unavailable':
           'Stealth kò lè bẹ̀rẹ̀ lórí ẹ̀rọ yìí. Ẹ yan Aládàáṣe tàbí WireGuard.',
       'stealth_handshake_timeout':

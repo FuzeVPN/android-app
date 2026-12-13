@@ -55,7 +55,7 @@ $SourceRoot = [IO.Path]::GetFullPath($SourceRoot)
 # Production sources compiled unchanged. Android, Flutter, storage and both
 # engines are replaced by the doubles in stubs/ and fakes/.
 $production = @('AndroidVpnBridge.kt', 'VpnQuickTileService.kt', 'QuickTileSnapshotLoader.kt', 'QuickTileAction.kt',
-    'QuickTileProfile.kt', 'AmneziaParameters.kt', 'SystemVpnResume.kt', 'SystemVpnNetworkWait.kt', 'SessionLifecycle.kt', 'SessionEndAttempt.kt',
+    'QuickTileProfile.kt', 'AmneziaParameters.kt', 'PreparedProfiles.kt', 'SystemVpnResume.kt', 'SystemVpnNetworkWait.kt', 'SessionLifecycle.kt', 'SessionEndAttempt.kt',
     'VpnState.kt', 'VpnDisclosurePolicy.kt', 'SecureStorageKeyPolicy.kt', 'WireGuardRecoveryPolicy.kt',
     'TunnelNetworkSpec.kt', 'NativeConnectionTiming.kt', 'GuestCredentialStorage.kt', 'GuestOnboardingStorage.kt',
     'ExpectedDeviceIdentity.kt', 'FavoriteLocations.kt', 'NativeLocalePolicy.kt', 'DiagnosticExport.kt',

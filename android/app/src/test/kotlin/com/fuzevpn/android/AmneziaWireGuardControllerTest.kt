@@ -34,14 +34,14 @@ class AmneziaWireGuardControllerTest {
     private fun controller(
         backend: Backend = engine,
         budget: Long = 2_000,
-        probe: () -> Boolean = { engine.received++; engine.sent++; true },
+        probe: (TunnelNetworkSpec) -> Unit = {},
     ) = fixture.track(
         WireGuardController(
             fixture.context(), store, {}, { backend },
             timeouts = WireGuardController.Timeouts(handshakeMillis = budget),
-            amneziaProbe = { spec, deadline ->
+            tunnelProbe = { spec, deadline ->
                 probes.incrementAndGet()
-                spec === request.network && System.nanoTime() < deadline && probe()
+                if (System.nanoTime() < deadline) probe(spec)
             },
         ),
     )
@@ -58,7 +58,7 @@ class AmneziaWireGuardControllerTest {
         }
 
         assertTrue(controller.connect(request, listOf("com.example.excluded"), requireExistingIdentity = true))
-        assertEquals(1, probes.get())
+        assertEquals(0, probes.get())
         assertFalse(controller.stealthAttempted())
         assertEquals(request.amnezia!!.toUapi(), engine.settings)
         val config = engine.configuration!!
@@ -68,16 +68,16 @@ class AmneziaWireGuardControllerTest {
         assertEquals(request.endpoint, config.peers.single().endpoint.get().toString())
         assertEquals(fixture.peer, config.peers.single().publicKey)
         assertEquals(25, config.peers.single().persistentKeepalive.get())
-        assertEquals(101L, controller.recoveryBaseline()!!.receivedBytes)
-        assertEquals(201L, controller.recoveryBaseline()!!.sentBytes)
+        assertEquals(100L, controller.recoveryBaseline()!!.receivedBytes)
+        assertEquals(200L, controller.recoveryBaseline()!!.sentBytes)
         assertEquals(fixture.fingerprint(awg), controller.currentConnectionIdentityFingerprint(fixture.account, true))
         assertThrows(VpnNativeException::class.java) { controller.currentConnectionIdentityFingerprint(fixture.account) }
         assertTrue(controller.disconnect())
         assertNull(controller.recoveryBaseline())
 
-        // A subsequent ordinary connection still has its original identity and no AWG check.
+        // A subsequent ordinary connection still has its original identity.
         assertTrue(controller.connect(fixture.request()))
-        assertEquals(1, probes.get())
+        assertEquals(0, probes.get())
         assertEquals(fixture.fingerprint(wg), controller.currentConnectionIdentityFingerprint(fixture.account))
         assertThrows(VpnNativeException::class.java) { controller.currentConnectionIdentityFingerprint(fixture.account, true) }
         assertTrue(controller.disconnect())
@@ -148,50 +148,93 @@ class AmneziaWireGuardControllerTest {
         assertNull(controller.recoveryBaseline())
     }
 
-    @Test fun successfulHttpsStillRequiresBothCountersToAdvanceAfterHandshake() {
-        for (receive in listOf(false, true)) {
-            val controller = controller(budget = 300) {
-                if (receive) engine.received++ else engine.sent++
-                true
+    @Test fun handshakeAloneActivatesBothProtocolsEvenWithoutApplicationTraffic() {
+        val controller = controller()
+        controller.getOrCreatePublicKey(fixture.account, true)
+        engine.received = 0L
+        engine.sent = 0L
+        for (profile in listOf(request, fixture.request())) {
+            assertTrue(controller.connect(profile))
+            assertTrue(controller.isConnected())
+            assertEquals(TunnelStatistics(0, 0, engine.handshake), controller.recoveryBaseline())
+            assertEquals(0, probes.get())
+            assertTrue(controller.disconnect())
+        }
+    }
+
+    @Test fun failedProbeNeverWithdrawsTheHandshakeOrStopsTheTunnel() {
+        for (profile in listOf(request, fixture.request())) {
+            val checked = fixture.gate()
+            val controller = controller { spec ->
+                if (spec === profile.network) checked.countDown()
+                throw java.io.IOException()
             }
             controller.getOrCreatePublicKey(fixture.account, true)
-            assertFalse(controller.connect(request))
-            assertFalse(controller.isConnected())
-            assertNull(controller.recoveryBaseline())
+            assertTrue(controller.connect(profile))
+            controller.probeTunnel()
+            assertTrue(checked.await(2, TimeUnit.SECONDS))
+            assertTrue(controller.isConnected())
+            assertEquals(TunnelStatistics(100, 200, engine.handshake), controller.recoveryBaseline())
+            assertTrue(controller.disconnect())
+            controller.probeTunnel()
         }
         assertEquals(2, probes.get())
-        assertEquals(2, fixture.engine.stopCalls.get())
     }
 
-    @Test fun failedOrCancelledProbeWithdrawsTheTunnelDespiteBidirectionalTraffic() {
-        for (cancel in listOf(false, true)) {
-            val current = AtomicBoolean(true)
-            val controller = controller {
-                engine.received++
-                engine.sent++
-                if (cancel) current.set(false)
-                cancel
-            }
-            controller.getOrCreatePublicKey(fixture.account, true)
-            assertFalse(controller.connect(request, isCurrent = current::get))
-            assertFalse(controller.isConnected())
-            assertNull(controller.recoveryBaseline())
-        }
-        assertEquals(2, fixture.engine.stopCalls.get())
-    }
-
-    @Test fun aBlockedProbeCannotOutliveTheHandshakeBudgetOnTheEngineWorker() {
+    @Test fun aBlockedProbeNeverQueuesOtherProbesOrBlocksTheWorkerAndStopsOnDisconnect() {
+        val started = fixture.gate()
         val release = fixture.gate()
-        val controller = controller(budget = 350) {
-            release.await(10, TimeUnit.SECONDS)
-            true
+        val interrupted = fixture.gate()
+        val controller = controller {
+            started.countDown()
+            try {
+                release.await(10, TimeUnit.SECONDS)
+            } catch (_: InterruptedException) {
+                interrupted.countDown()
+            }
         }
         controller.getOrCreatePublicKey(fixture.account, true)
-        val call = fixture.call { controller.connect(request) }
-        assertEquals("false", call.await(2_000))
+        assertTrue(controller.connect(request))
+        val call = fixture.call { controller.probeTunnel(); true }
+        assertTrue(started.await(2, TimeUnit.SECONDS))
+        assertEquals("true", call.await(2_000))
+        repeat(5) { controller.probeTunnel() }
+        assertEquals(engine.handshake, controller.statistics().latestHandshakeMillis)
+        assertEquals("true", fixture.call { controller.disconnect() }.await(2_000))
+        assertTrue(interrupted.await(2, TimeUnit.SECONDS))
         assertEquals(1, probes.get())
-        assertEquals(1, fixture.engine.stopCalls.get())
         assertNull(controller.recoveryBaseline())
+    }
+
+    @Test fun cancellationDuringTheHandshakeReadWithdrawsTheTunnel() {
+        val controller = controller()
+        controller.getOrCreatePublicKey(fixture.account, true)
+        val current = AtomicBoolean(true)
+        engine.onRead = { current.set(false) }
+        assertFalse(controller.connect(request, isCurrent = current::get))
+        assertFalse(controller.isConnected())
+        controller.probeTunnel()
+        assertEquals(0, probes.get())
+        assertNull(controller.recoveryBaseline())
+        assertEquals(1, fixture.engine.stopCalls.get())
+    }
+
+    @Test fun aFailedDirectTryRequiresConfirmedDownBeforeTheOtherProtocolStarts() {
+        val controller = controller(budget = 200)
+        controller.getOrCreatePublicKey(fixture.account, true)
+        fixture.engine.confirmsDown = false
+        engine.handshake = 0
+        assertFalse(controller.connect(fixture.request()))
+        assertEquals(1, fixture.engine.stopCalls.get())
+        engine.handshake = 5_000L
+        val error = assertThrows(VpnNativeException::class.java) { controller.connect(request) }
+        assertEquals("wireguard_operation_pending", error.code)
+        assertEquals(1, fixture.engine.startCalls.get())
+        fixture.engine.confirmsDown = true
+        assertTrue(controller.disconnect())
+        assertTrue(controller.connect(request))
+        assertEquals(2, fixture.engine.startCalls.get())
+        assertTrue(controller.disconnect())
     }
 
     /** Same public entry point and ordinary DOWN path as the two-mode AAR. */
@@ -203,6 +246,7 @@ class AmneziaWireGuardControllerTest {
         var received = 100L
         var sent = 200L
         var handshake = 5_000L
+        var onRead: () -> Unit = {}
 
         @Suppress("unused")
         fun setAmneziaState(tunnel: Tunnel, config: Config, settings: String): Tunnel.State {
@@ -212,7 +256,9 @@ class AmneziaWireGuardControllerTest {
             return fixture.engine.setState(tunnel, Tunnel.State.UP, config)
         }
 
-        override fun getStatistics(tunnel: Tunnel): Statistics =
-            WireGuardWorkerFixture.peerStatistics(peer, received, sent, handshake)
+        override fun getStatistics(tunnel: Tunnel): Statistics {
+            onRead()
+            return WireGuardWorkerFixture.peerStatistics(peer, received, sent, handshake)
+        }
     }
 }

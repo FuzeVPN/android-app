@@ -287,10 +287,11 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'WireGuardን ይጠቀማል፣ WireGuard ከታገደ Stealthን ይሞክራል።';
+      'እንደ ተገኘው መጀመሪያ WireGuardን፣ ቀጥሎ AmneziaWGን፣ ከዚያ Stealthን ይሞክራል።';
 
   @override
-  String get connection_protocolAutomaticDirectHint => 'WireGuardን ይጠቀማል።';
+  String get connection_protocolAutomaticDirectHint =>
+      'መጀመሪያ WireGuardን፣ ከዚያ AmneziaWG ካለ ይሞክራል።';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -298,7 +299,10 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'የተፈተነ እና በሰፊው ተኳሃኝ፣ ከWireGuard ቀርፋፋ።';
+      'በእጅ ብቻ ይመረጣል። ከብዙ አውታረ መረቦች ጋር ተኳሃኝ ነው፣ ግን ከWireGuard ይቀርፋል።';
+
+  @override
+  String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
@@ -833,7 +837,7 @@ class AppLocalizationsAm extends AppLocalizations {
       'device_clock_ahead':
           'የዚህ መሣሪያ ሰዓት ከትክክለኛው ሰዓት የቀደመ ይመስላል። ገብተው ለመቆየት ራስ-ሰር ቀን እና ሰዓት ያብሩ።',
       'stealth_preference_unavailable':
-          'Stealth አሁን መጠቀም አይቻልም። FuzeVPN በራስ-ሰር ይገናኛል።',
+          'Stealth በአሁኑ ጊዜ አይገኝም። እንደገና ይሞክሩ ወይም ሌላ ፕሮቶኮል ይምረጡ።',
       'stealth_update_required':
           'Stealth አዲስ የFuzeVPN ስሪት ያስፈልገዋል። መተግበሪያውን ከGoogle Play ያዘምኑ።',
       'other': 'ስራው ሊጠናቀቅ አልቻለም። እንደገና ይሞክሩ ወይም የምርመራ ኮዱን ለድጋፍ ቡድኑ ይላኩ።',
@@ -1286,7 +1290,7 @@ class AppLocalizationsAm extends AppLocalizations {
           'Android Keystore የOpenVPN P-256 CSR መፍጠር ወይም መፈረም አልቻለም።',
       'openvpn_renewal_rate_limited': 'እባክዎ እንደገና ከመሞከርዎ በፊት ይጠብቁ።',
       'stealth_entries_unavailable':
-          'ይህ መሣሪያ የሚሰራ የStealth መረጃ የለውም። FuzeVPN ሲደረስ አንድ ጊዜ ይገናኙ፣ ወይም ራስ-ሰርን ይምረጡ።',
+          'Stealth ንቁ የWireGuard መገለጫ ያስፈልገዋል። ከFuzeVPN ጋር መገናኘት ሲቻል እንደገና ይሞክሩ ወይም ሌላ ፕሮቶኮል ይምረጡ።',
       'stealth_engine_unavailable':
           'Stealth በዚህ መሣሪያ ላይ መጀመር አይችልም። ራስ-ሰር ወይም WireGuardን ይምረጡ።',
       'stealth_handshake_timeout':
