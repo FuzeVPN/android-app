@@ -17,13 +17,6 @@ La [qualification AmneziaWG sur appareil](NATIVE_DEPENDENCIES.md#amneziawg-direc
 et les [essais du mode Automatique](#essais-sur-téléphone) restent à effectuer. Le [registre daté](VALIDATION.md) décrit les contrôles
 historiques 74016 et les résultats antérieurs d’instrumentation, de signature et de VM.
 
-Le [bilan des corrections de l'audit complet du 28 octobre 2026](AUDIT_CORRECTIONS_20261029.md)
-décrit les 81 écarts corrigés les 29 et 30 octobre, la montée vers Flutter 3.47.8
-et Gradle 9.8.2 et les deux validations locales intégrées, avec leurs limites.
-Le [bilan des corrections du 28 octobre 2026](AUDIT_CORRECTIONS_20261028.md)
-décrit les onze écarts, la validation locale actuelle et les nouvelles
-compilations de contrôle, avec leurs limites de qualification.
-
 Le comportement attendu est décrit dans [ARCHITECTURE.md](ARCHITECTURE.md).
 Les imports, patches, empreintes et licences natives sont détaillés dans
 [NATIVE_DEPENDENCIES.md](NATIVE_DEPENDENCIES.md).
