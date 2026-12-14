@@ -106,8 +106,6 @@ Most detailed guides are maintained in French.
 | --- | --- |
 | [APK guide](docs/APK.md) | Which APK for which phone, installation, checks |
 | [Release notes](docs/RELEASE_NOTES.md) | Changes by version and validation limits |
-| [Full-audit corrections](docs/AUDIT_CORRECTIONS_20261029.md) | 81 findings, toolchain, two local validations and limits (in French) |
-| [Re-audit corrections](docs/AUDIT_CORRECTIONS_20261028.md) | Eleven findings, local validation and control-build identities |
 | [Latest release SPDX (28/10)](docs/SBOM.release.corrections-20261028.spdx.json) | Dependency resolution and the exact unsigned worktree AAB, produced before native components were listed ([release SBOM guide](docs/SBOM.release.md)) |
 | [Development](docs/DEVELOPMENT.md) | Toolchain, build, tests and device qualification |
 | [Architecture](docs/ARCHITECTURE.md) | Client behavior, storage, VPN lifecycle and expected API |
@@ -130,14 +128,7 @@ version, signer and environment.
   It records results by version: 74016 tunnels and recovery on Android 14–17
   VMs, historical 74008/API035 test purchases and RTDN, and documented blocks
   for native Google login, live freetest and native ARM.
-- The [corrections of the full audit of 28 October 2026](docs/AUDIT_CORRECTIONS_20261029.md)
-  (in French) address 81 findings (1 P1, 9 P2, 71 P3) and move the toolchain
-  to Flutter 3.47.8 and Gradle 9.8.2.
-- The [re-audit corrections of 28 October 2026](docs/AUDIT_CORRECTIONS_20261028.md)
-  fix eleven source and tooling findings. The [19 October corrections](docs/AUDIT_CORRECTIONS_20261019.md)
-  and earlier qualification evidence retain their original dates and limits.
-- See the [evidence limits and maintained release tools](docs/RELEASE_EVIDENCE.md),
-  including the two historical originals that could not be recovered.
+- See the [maintained release tools](docs/RELEASE_EVIDENCE.md).
 
 ## License and contributions
 

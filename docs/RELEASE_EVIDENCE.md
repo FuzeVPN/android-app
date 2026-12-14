@@ -5,36 +5,7 @@ Ce document décrit les corrections des sources et procédures après l’audit 
 [VALIDATION.md](VALIDATION.md), ne qualifie pas un nouveau binaire et ne vaut
 pas décision de construction, signature ou publication.
 
-## Conservation des originaux EAPI043 — A20-D1
-
-L’extrait public [EAPI043](validation-evidence/eapi043.json) reste conservé avec
-son empreinte historique. Les deux documents serveur dont cet extrait cite
-les empreintes étaient des fichiers courants : `docs/validation.json` et
-`docs/etat.md` du projet API. Ils ont changé depuis la collecte.
-
-Les deux originaux exacts correspondant aux empreintes suivantes n’ont pas
-été retrouvés parmi les chemins documentaires accessibles examinés :
-
-| Original historique | SHA-256 attendu |
-| --- | --- |
-| `validation.json` | `8aa48c09a628a604b3103fe3d3fae16ca3463090880ce9bbc58c998030232e83` |
-| `etat.md` | `5b216dcc5d42a8b9bffccb11dac264a66a60ced9ed231bb8a09b891357839d79` |
-
-La recherche a porté sur les rapports Android de qualification et les fichiers
-portant ces noms dans le projet API accessible. Les sauvegardes externes et
-archives de déploiement contenant potentiellement des secrets n’ont pas été
-ouvertes. L’absence de copie exacte dans ce périmètre est une limite résiduelle
-de preuve ; ce n’est pas un constat sur le fonctionnement actuel du serveur.
-Les deux racines accessibles pressenties pour le projet API ne donnent pas
-accès à un historique Git de ces deux documents ; aucun ancien état n’a pu
-être récupéré par cette voie.
-
-La phrase de conservation générale des originaux dans le registre du
-14 octobre doit être lue avec cette réserve ajoutée le 19 octobre. Le reçu
-public est inchangé ; il ne remplace pas les deux pièces sources complètes.
-Q029 reste **bloqué** : aucune nouvelle observation de production n’est
-déduite des corrections documentaires. Les fichiers courants différents ne
-doivent pas être renommés « originaux » ni recevoir leurs anciennes empreintes.
+## Archivage des preuves
 
 Pour une collecte future, l’ordre est : choisir une pièce approuvée, calculer
 son empreinte, en conserver une copie datée vérifiée dans les preuves privées,

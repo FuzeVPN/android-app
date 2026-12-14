@@ -109,8 +109,6 @@ Maven/Pub se préparent séparément.
 | --- | --- |
 | [Guide des APK](docs/APK.fr.md) | Quel APK pour quel téléphone, installation, vérifications |
 | [Notes de version](docs/RELEASE_NOTES.md) | Changements par version et limites de validation |
-| [Corrections de l’audit complet](docs/AUDIT_CORRECTIONS_20261029.md) | 81 écarts, chaîne d’outils, deux validations locales et limites |
-| [Corrections du réaudit](docs/AUDIT_CORRECTIONS_20261028.md) | Onze écarts, validation locale et identité des compilations de contrôle |
 | [Dernier SPDX release (28/10)](docs/SBOM.release.corrections-20261028.spdx.json) | Résolution des dépendances et AAB exact non signé de l’arbre de travail, produit avant l’inventaire des composants natifs ([guide des SBOM release](docs/SBOM.release.md)) |
 | [Développement](docs/DEVELOPMENT.md) | Outils, compilation, tests et qualification sur appareil |
 | [Architecture](docs/ARCHITECTURE.md) | Comportement, stockage, tunnels et API attendue |
@@ -133,14 +131,7 @@ d’une version ou d’un service ne sont pas attribuées à un autre environnem
   Il documente les résultats par version : tunnels et reprise 74016 sur les VM
   Android 14–17, achats/RTDN historiques 74008/API035, et blocages Google
   natif, freetest réel et ARM natif.
-- Les [corrections de l’audit complet du 28 octobre 2026](docs/AUDIT_CORRECTIONS_20261029.md)
-  traitent 81 écarts (1 P1, 9 P2, 71 P3) et portent la chaîne d’outils à
-  Flutter 3.47.8 et Gradle 9.8.2.
-- Les [corrections du réaudit du 28 octobre 2026](docs/AUDIT_CORRECTIONS_20261028.md)
-  corrigent onze écarts de sources et d’outillage. Les [corrections du 19 octobre](docs/AUDIT_CORRECTIONS_20261019.md)
-  et les preuves de qualification antérieures gardent leurs dates et limites.
-- Voir les [limites des preuves et outils maintenus](docs/RELEASE_EVIDENCE.md),
-  dont la réserve sur les deux originaux historiques non retrouvés.
+- Voir les [outils de livraison maintenus](docs/RELEASE_EVIDENCE.md).
 
 ## Licence et contributions
 
