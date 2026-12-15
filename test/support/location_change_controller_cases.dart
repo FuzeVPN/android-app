@@ -1026,7 +1026,7 @@ void locationChangeControllerTests() {
               key: const ValueKey('connection-audit-preview'),
               child: ColoredBox(
                 color: Theme.of(context).scaffoldBackgroundColor,
-                child: Padding(
+                child: SingleChildScrollView(
                   padding: const EdgeInsets.all(24),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,

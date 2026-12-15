@@ -283,44 +283,26 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      '利用可能なプロトコルを WireGuard、AmneziaWG、Stealth の順に試します。';
+      '推奨。FuzeVPN が最も高速な接続を使用し、お使いのネットワークでその接続がブロックされている場合にのみプロトコルを切り替えます。設定は不要です。';
 
   @override
-  String get connection_protocolAutomaticDirectHint =>
-      'まず WireGuard を試し、次に AmneziaWG が利用可能なら試します。';
-
-  @override
-  String get connection_protocolWireGuardHint => '高速で安全。毎日の利用に最適です。';
+  String get connection_protocolWireGuardHint =>
+      '最速。ほぼ瞬時に接続でき、通信速度も高速です。最新の暗号化技術を採用しており、普段使いにも、ストリーミングやゲームにも最適です。';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      '手動でのみ選択できます。互換性は高いものの、WireGuard より低速です。';
+      '安心の定番。20年以上の実績を持ち、複数回の監査を経た、信頼性の高さで定評のあるプロトコルです。';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'VPN をブロックするネットワークや国向け：接続を通常の Web トラフィックのように見せます。低速なため、予備として使ってください。';
+      'すべての VPN がブロックされるネットワーク向けの最終手段。ほかのプロトコルより低速なため、ほかのどのプロトコルでも接続できない場合にのみ使用してください。';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      '対応サーバーでのみ利用できる直接接続のUDPトンネルです。';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      '場所を変更するには、VPNが切断された状態でAmneziaWGプロファイルを削除してください。';
-
-  @override
-  String get connection_removeAmneziaTitle => 'AmneziaWGプロファイルを削除しますか？';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'アプリがこのデバイスからAmneziaWGプロファイルとそのキーを削除します。他のプロファイルは保持されます。';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'このデバイスにはこのプロファイルしかありません。削除するとキーも消去され、このデバイスがアカウントから削除されます。デバイスの登録枠が1台分空きます。';
+      'WireGuard がブロックされるネットワーク向け。ほかの方法で接続できない場合にのみ選択してください。';
 
   @override
   String get connection_renewAmneziaTitle => 'AmneziaWGのIDを更新しますか？';
@@ -533,9 +515,6 @@ class AppLocalizationsJa extends AppLocalizations {
   String get action_remove => '削除';
 
   @override
-  String get action_removeAmneziaProfile => 'AmneziaWGを削除';
-
-  @override
   String get settings_title => '設定';
 
   @override
@@ -631,9 +610,6 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get action_copy => 'コピー';
-
-  @override
-  String get action_renew => '更新';
 
   @override
   String get action_update => '更新';
@@ -1621,22 +1597,6 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'AndroidがVPNをアクティブなままにする場合は、開いた設定で「常時接続 VPN」をオフにしてください。';
-
-  @override
-  String get connection_certificate => 'OpenVPN証明書';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return '$dateまで有効';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return '$dateに有効期限切れ';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal => '次回の接続時に自動更新されます。';
 
   @override
   String get protection_learnMore => 'Androidの保護について詳しく見る';

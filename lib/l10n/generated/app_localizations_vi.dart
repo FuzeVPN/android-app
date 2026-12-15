@@ -293,45 +293,26 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Thử lần lượt WireGuard, AmneziaWG rồi Stealth, tùy theo giao thức nào khả dụng.';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'Thử WireGuard trước, sau đó thử AmneziaWG nếu khả dụng.';
+      'Khuyên dùng. FuzeVPN sử dụng kết nối nhanh nhất và chỉ đổi giao thức khi mạng của bạn chặn kết nối đó. Bạn không cần thiết lập gì cả.';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'Nhanh và an toàn: lựa chọn tốt nhất hằng ngày.';
+      'Nhanh nhất. Kết nối gần như tức thì, tốc độ cao cùng mã hóa hiện đại: lựa chọn phù hợp cho nhu cầu hằng ngày, xem trực tuyến và chơi game.';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Chỉ có thể chọn thủ công. Tương thích rộng rãi nhưng chậm hơn WireGuard.';
+      'Lựa chọn an toàn. Giao thức đã được kiểm chứng qua hơn hai mươi năm, nhiều lần được kiểm định bảo mật và được đánh giá cao về độ tin cậy.';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'Dành cho mạng và quốc gia chặn VPN: khiến kết nối của bạn trông như lưu lượng web thông thường. Chậm hơn: hãy giữ làm phương án dự phòng.';
+      'Phương án cuối cùng, dành cho mạng chặn mọi VPN. Chậm hơn các giao thức khác: chỉ dùng khi không có giao thức nào khác kết nối được.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'Đường hầm UDP trực tiếp chỉ dùng được trên các máy chủ tương thích.';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'Để thay đổi vị trí, hãy xóa hồ sơ AmneziaWG khi VPN đã ngắt kết nối.';
-
-  @override
-  String get connection_removeAmneziaTitle => 'Xóa hồ sơ AmneziaWG?';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'Ứng dụng sẽ xóa hồ sơ AmneziaWG cùng khóa của hồ sơ này khỏi thiết bị. Các hồ sơ khác vẫn được giữ lại.';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'Đây là hồ sơ duy nhất trên thiết bị này. Khi bạn xóa hồ sơ, khóa của hồ sơ cũng sẽ bị xóa và thiết bị này sẽ bị gỡ khỏi tài khoản của bạn. Bạn sẽ có thể thêm một thiết bị khác.';
+      'Dành cho mạng chặn WireGuard. Chỉ chọn khi không thể kết nối bằng cách khác.';
 
   @override
   String get connection_renewAmneziaTitle => 'Gia hạn danh tính AmneziaWG?';
@@ -551,9 +532,6 @@ class AppLocalizationsVi extends AppLocalizations {
   String get action_remove => 'Xóa';
 
   @override
-  String get action_removeAmneziaProfile => 'Xóa AmneziaWG';
-
-  @override
   String get settings_title => 'Cài đặt';
 
   @override
@@ -651,9 +629,6 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get action_copy => 'Sao chép';
-
-  @override
-  String get action_renew => 'Gia hạn';
 
   @override
   String get action_update => 'Cập nhật';
@@ -1745,23 +1720,6 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'Nếu Android vẫn giữ VPN hoạt động, hãy tắt VPN luôn bật trong phần cài đặt được mở.';
-
-  @override
-  String get connection_certificate => 'Chứng chỉ OpenVPN';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return 'Có hiệu lực đến $date';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return 'Đã hết hạn vào $date';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'Tự động gia hạn ở lần kết nối tiếp theo.';
 
   @override
   String get protection_learnMore => 'Tìm hiểu về bảo vệ Android';

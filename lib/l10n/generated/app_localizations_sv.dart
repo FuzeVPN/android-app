@@ -294,45 +294,26 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Provar först WireGuard, sedan AmneziaWG och sist Stealth, beroende på vad som är tillgängligt.';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'Provar först WireGuard och sedan AmneziaWG om det är tillgängligt.';
+      'Rekommenderas. FuzeVPN använder den snabbaste anslutningen och byter bara protokoll om ditt nätverk blockerar den. Du behöver inte ställa in något.';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'Snabbt och säkert: det bästa valet till vardags.';
+      'Snabbast. Nästan omedelbar anslutning och höga hastigheter med modern kryptering: rätt val till vardags, för streaming och spel.';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Kan bara väljas manuellt. Bred kompatibilitet, men långsammare än WireGuard.';
+      'Det säkra kortet. Ett beprövat protokoll med över tjugo år på nacken, granskat flera gånger och känt för sin tillförlitlighet.';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'För nätverk och länder som blockerar VPN: får anslutningen att se ut som vanlig webbtrafik. Långsammare: ha det som reserv.';
+      'Som sista utväg, för nätverk som blockerar alla VPN. Långsammare än de andra protokollen: använd det bara om inget annat protokoll lyckas ansluta.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'Direkt UDP-tunnel endast på kompatibla servrar.';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'Om du vill byta plats tar du bort AmneziaWG-profilen när VPN är frånkopplat.';
-
-  @override
-  String get connection_removeAmneziaTitle => 'Ta bort AmneziaWG-profilen?';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'Appen tar bort AmneziaWG-profilen och raderar dess nyckel från den här enheten. Övriga profiler behålls.';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'Det här är enhetens enda profil. Om du tar bort den raderas nyckeln och enheten tas bort från ditt konto. Då blir det plats för en annan enhet.';
+      'För nätverk som blockerar WireGuard. Välj det bara om anslutningen annars misslyckas.';
 
   @override
   String get connection_renewAmneziaTitle => 'Förnya AmneziaWG-identiteten?';
@@ -552,9 +533,6 @@ class AppLocalizationsSv extends AppLocalizations {
   String get action_remove => 'Ta bort';
 
   @override
-  String get action_removeAmneziaProfile => 'Ta bort AmneziaWG';
-
-  @override
   String get settings_title => 'Inställningar';
 
   @override
@@ -652,9 +630,6 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get action_copy => 'Kopiera';
-
-  @override
-  String get action_renew => 'Förnya';
 
   @override
   String get action_update => 'Uppdatera';
@@ -1770,23 +1745,6 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'Om Android låter VPN vara aktivt kan du stänga av ”Alltid på-VPN” i inställningarna som öppnas.';
-
-  @override
-  String get connection_certificate => 'OpenVPN-certifikat';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return 'Giltigt till $date';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return 'Löpte ut $date';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'Förnyas automatiskt vid nästa anslutning.';
 
   @override
   String get protection_learnMore => 'Läs mer om Android-skydd';

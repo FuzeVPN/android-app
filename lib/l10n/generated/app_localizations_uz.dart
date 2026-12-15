@@ -294,46 +294,26 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Mavjudligiga qarab, avval WireGuard, keyin AmneziaWG va oxirida Stealth orqali ulanishga urinadi.';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'Avval WireGuard, keyin mavjud boʻlsa, AmneziaWG orqali ulanishga urinadi.';
+      'Tavsiya etiladi. FuzeVPN eng tezkor ulanishdan foydalanadi va protokolni faqat tarmog‘ingiz bu ulanishni bloklasa almashtiradi. Hech narsani sozlashingiz shart emas.';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'Tez va xavfsiz: har kun uchun eng yaxshi tanlov.';
+      'Eng tezkor. Deyarli bir zumda ulanish va yuqori tezlik, zamonaviy shifrlash bilan: kundalik foydalanish, striming va o‘yinlar uchun maqbul tanlov.';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Faqat qoʻlda tanlash mumkin. Koʻplab qurilmalarga mos, ammo WireGuard protokolidan sekinroq.';
+      'Ishonchli tanlov. Yigirma yildan ortiq vaqt davomida sinovdan o‘tgan, bir necha bor audit qilingan va puxtaligi bilan tanilgan protokol.';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'VPN’ni bloklaydigan tarmoq va mamlakatlar uchun: ulanishingizni oddiy veb-trafikdek koʻrsatadi. Sekinroq: zaxira sifatida saqlang.';
+      'Oxirgi chora sifatida, barcha VPN’larni bloklaydigan tarmoqlar uchun. Boshqa protokollarga qaraganda sekinroq: faqat boshqa hech qaysi protokol ulanmasa, undan foydalaning.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'Bevosita UDP tunneli faqat mos serverlarda mavjud.';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'Joylashuvni oʻzgartirish uchun VPN’ni uzing, soʻng AmneziaWG profilini olib tashlang.';
-
-  @override
-  String get connection_removeAmneziaTitle =>
-      'AmneziaWG profilini olib tashlaysizmi?';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'Ilova AmneziaWG profilini olib tashlaydi va uning kalitini shu qurilmadan oʻchiradi. Boshqa profillar saqlanadi.';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'Bu qurilmada faqat shu profil bor. Uni olib tashlasangiz, kaliti oʻchiriladi, qurilma hisobingizdan olib tashlanadi va boshqa qurilma uchun joy boʻshaydi.';
+      'WireGuard’ni bloklaydigan tarmoqlar uchun. Faqat boshqa usulda ulanib bo‘lmasa tanlang.';
 
   @override
   String get connection_renewAmneziaTitle =>
@@ -558,9 +538,6 @@ class AppLocalizationsUz extends AppLocalizations {
   String get action_remove => 'Olib tashlash';
 
   @override
-  String get action_removeAmneziaProfile => 'AmneziaWG’ni olib tashlash';
-
-  @override
   String get settings_title => 'Sozlamalar';
 
   @override
@@ -657,9 +634,6 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get action_copy => 'Nusxa olish';
-
-  @override
-  String get action_renew => 'Yangilash';
 
   @override
   String get action_update => 'Yangilash';
@@ -1782,23 +1756,6 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'Agar Android VPN’ni faol holda ushlab tursa, ochiladigan sozlamalarda Doimiy VPN’ni oʻchiring.';
-
-  @override
-  String get connection_certificate => 'OpenVPN sertifikati';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return '$date gacha amal qiladi';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return 'Muddati $date kuni tugagan';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'Keyingi ulanishda avtomatik yangilanadi.';
 
   @override
   String get protection_learnMore => 'Android himoyasi haqida bilib oling';

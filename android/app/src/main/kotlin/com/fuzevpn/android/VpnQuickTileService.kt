@@ -24,7 +24,15 @@ internal data class QuickTileSnapshot(
     val canConnect: Boolean,
     /** Tile revision requested before this snapshot read any state. */
     val revision: Long = 0L,
-)
+    /** The app is carrying a connection request of its own (AndroidVpnBridge.appRequestPending). */
+    val appRequest: Boolean = false,
+) {
+    /**
+     * No tunnel, and the app is on its way to one: the tile says an operation is under way and
+     * takes no click, in place of offering the saved profile that request is replacing (A7).
+     */
+    val appBusy: Boolean get() = appRequest && state.status in setOf(VpnStatus.IDLE, VpnStatus.ERROR)
+}
 
 /**
  * The protocol the tile names: the state's, else the profile's; the localized stealth mode name while the state's
@@ -137,6 +145,12 @@ class VpnQuickTileService : TileService() {
             // What a system start without a tunnel shows (its wait, its attempts, until the state
             // that replaces it, also once its waiting host is gone) has nothing the settings could
             // stop: the click ends that start in the app, as the app's own stop does.
+            // The app's own request is under way with no tunnel yet: nothing to stop, and connecting
+            // the saved profile would start what that request is replacing (A7).
+            if (!stopping && runtime.appRequestPending()) {
+                updateTile()
+                return@unlockAndRun
+            }
             val stopsRestore = stopping && runtime.userStopEndsSystemRestore()
             // An active (or Android 8–9 unverifiable) permanent VPN cannot be stopped by
             // the app. Check before the transition guard so the user can cancel an in-flight
@@ -209,7 +223,7 @@ class VpnQuickTileService : TileService() {
             state, profile?.protocol, profile?.amnezia == true,
             stealthLabel = localized.getString(R.string.vpn_protocol_stealth),
         ) ?: localized.getString(R.string.vpn_notification_title)
-        val detail = when (state.status) {
+        val detail = if (snapshot.appBusy) localized.getString(R.string.vpn_tile_working) else when (state.status) {
             VpnStatus.CONNECTED -> localized.getString(
                 R.string.vpn_tile_connected,
                 protocolLabel,
@@ -239,7 +253,7 @@ class VpnQuickTileService : TileService() {
                 )
             }
         }
-        val tileState = when (state.status) {
+        val tileState = if (snapshot.appBusy) Tile.STATE_UNAVAILABLE else when (state.status) {
             VpnStatus.CONNECTED -> Tile.STATE_ACTIVE
             // A recovery of a tunnel, or what a system start shows without one (its wait, its pause), stays
             // clickable: its click decides as the app's « Annuler » (onClick). A handshake does not (E3).

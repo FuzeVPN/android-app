@@ -510,6 +510,10 @@ class SystemVpnProcessRestartWiringTest {
         assertTrue(words, words.contains(".setContentTitle(words.title(localized))") &&
             words.contains(".setContentText(words.text(localized))"))
         assertFalse(words, words.contains("R.string.vpn_notification_"))
+        // VM campaign of 13/12, A1: every engine shows this notification, and Android 12+ would otherwise hold
+        // it back for about ten seconds after the service starts.
+        assertTrue(words, words.contains("if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {") &&
+            words.contains("setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)"))
         val notifier = kotlin("WireGuardForegroundNotifier.kt")
         val start = block(notifier, "fun startProtocol(")
         assertTrue(start, start.contains("content.set(Content(newStatus, selected, isReconnecting, requiresAction, isWaitingForNetwork,") &&

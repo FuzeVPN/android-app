@@ -296,46 +296,26 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Wuxuu marka hore isku dayaa WireGuard, ka dib AmneziaWG, ugu dambaynna Stealth, hadba kuwa la heli karo.';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'Wuxuu marka hore isku dayaa WireGuard, ka dibna AmneziaWG haddii la heli karo.';
+      'Waa lagu talinayaa. FuzeVPN waxay isticmaashaa xiriirka ugu xawaaraha badan, waxayna beddeshaa borotokoolka oo keliya haddii shabakaddaadu xannibto. Uma baahnid inaad wax dejiso.';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'Degdeg iyo ammaan: doorashada ugu fiican maalin kasta.';
+      'Kan ugu xawaaraha badan. Xiriir ku dhowaad isla markiiba ah iyo xawaare sare, oo leh sireyn casri ah: doorashada saxda ah ee isticmaalka maalinlaha ah, streaming-ka iyo ciyaaraha.';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Gacanta oo keliya ayaa lagu dooran karaa. Wuxuu la jaanqaadaa shabakado badan, balse wuu ka gaabiyaa WireGuard.';
+      'Doorashada la isku hallayn karo. Borotokool la tijaabiyey muddo ka badan labaatan sano, dhowr jeer la baaray, laguna yaqaan in lagu kalsoonaan karo.';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'Shabakadaha iyo dalalka xannibaya VPN: xidhiidhkaaga wuxuu u ekaysiiyaa taraafikada caadiga ah ee websaydhka. Ka gaabis badan: u hayso kayd ahaan.';
+      'Xalka ugu dambeeya, loogu talagalay shabakadaha xannibaya dhammaan VPN-yada. Wuu ka gaabsan yahay borotokoolada kale: isticmaal oo keliya haddii aanu borotokool kale ku xirmin.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'Tunnel UDP oo toos ah ayaa ka shaqeeya oo keliya serverrada taageera.';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'Si aad goobta u beddesho, ka saar profiilka AmneziaWG marka aanu VPN-ku ku xidhnayn.';
-
-  @override
-  String get connection_removeAmneziaTitle =>
-      'Ma rabtaa inaad ka saarto profiilka AmneziaWG?';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'Abku wuxuu ka saari doonaa profiilka AmneziaWG, wuxuuna aaladdan ka tirtiri doonaa furihiisa. Profiillada kale waa la hayn doonaa.';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'Kani waa profiilka keliya ee aaladdan ku jira. Haddii aad ka saarto, furihiisa waa la tirtiri doonaa, aaladdana waa laga saari doonaa akoonkaaga. Waxaa markaas boos u bannaanaan doona aalad kale.';
+      'Loogu talagalay shabakadaha xannibaya WireGuard. Dooro oo keliya haddii xiriirku si kale u guuldarraysto.';
 
   @override
   String get connection_renewAmneziaTitle =>
@@ -561,9 +541,6 @@ class AppLocalizationsSo extends AppLocalizations {
   String get action_remove => 'Ka saar';
 
   @override
-  String get action_removeAmneziaProfile => 'Ka saar AmneziaWG';
-
-  @override
   String get settings_title => 'Dejinta';
 
   @override
@@ -661,9 +638,6 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get action_copy => 'Koobiyee';
-
-  @override
-  String get action_renew => 'Cusboonaysii';
 
   @override
   String get action_update => 'Cusboonaysii';
@@ -1797,23 +1771,6 @@ class AppLocalizationsSo extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'Haddii Android uu VPN-ka firfircoon hayo, ka demi “VPN had iyo jeer” dejinta furmaysa.';
-
-  @override
-  String get connection_certificate => 'Shahaadada OpenVPN';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return 'Waxay ansax tahay ilaa $date';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return 'Waxay dhacday $date';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'Waxaa si toos ah loo cusboonaysiin doonaa marka xigta ee aad ku xidhanto.';
 
   @override
   String get protection_learnMore => 'Wax ka baro ilaalinta Android';

@@ -32,10 +32,10 @@ extension VpnLocationChange on VpnAppController {
     if (change != null && !change.finished) change.activating = true;
   }
 
+  // An AmneziaWG profile no longer holds the device at its location: the
+  // move releases it ([_releaseAmneziaForMove]).
   bool get canChangeLocation =>
-      _canConnectAtLocation &&
-      !amneziaLocationLocked &&
-      !amneziaRenewalRequired;
+      _canConnectAtLocation && !amneziaRenewalRequired;
 
   bool get _canConnectAtLocation =>
       !_disposed &&
@@ -168,6 +168,9 @@ extension VpnLocationChange on VpnAppController {
       change.check();
       // Error also needs a confirmed native stop: its runtime may still exist.
       if (tunnelState.phase != VpnRuntimePhase.idle) {
+        // Told before the stop: once the tunnel is gone, the tile never
+        // offers the profile this change replaces (A7).
+        _announceAppRequest(true);
         await disconnect(cancelPendingConnection: false);
         change.check();
         if (tunnelState.phase != VpnRuntimePhase.idle) return;
@@ -210,6 +213,8 @@ extension VpnLocationChange on VpnAppController {
         await _terminateSession(expired: true);
       }
     } finally {
+      // A change that ended between its stop and its connection.
+      if (!isConnecting) _announceAppRequest(false);
       if (identical(_locationChangeOperation, change)) {
         change.finished = true;
         _locationChangeOperation = null;

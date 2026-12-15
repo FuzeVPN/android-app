@@ -3,6 +3,7 @@ package com.fuzevpn.android
 import android.content.Context
 import android.content.Intent
 import android.os.Bundle
+import android.view.View
 import io.flutter.embedding.android.FlutterActivity
 import io.flutter.embedding.android.FlutterActivityLaunchConfigs.BackgroundMode
 import io.flutter.embedding.engine.FlutterEngine
@@ -58,6 +59,19 @@ class MainActivity : FlutterActivity() {
         billingBridge?.onActivityResumed()
         googleAuthBridge?.onActivityResumed()
         turnstileBridge?.onActivityResumed()
+    }
+
+    /**
+     * On a TV the first key of the remote reaches Flutter. A window opened in touch mode, after a
+     * pointer or a touch panel was used, gives no view the focus, and Android then spends the first
+     * navigation key, OK included, on leaving that mode: the button the app already shows as
+     * focused did not answer it. The Flutter view, focusable in both modes, takes the focus itself.
+     */
+    override fun onWindowFocusChanged(hasFocus: Boolean) {
+        super.onWindowFocusChanged(hasFocus)
+        if (!hasFocus || !drivesApp || !DeviceProfile.television(applicationContext)) return
+        val flutterView = findViewById<View>(FLUTTER_VIEW_ID) ?: return
+        if (!flutterView.hasFocus()) flutterView.requestFocus()
     }
 
     override fun onPause() {

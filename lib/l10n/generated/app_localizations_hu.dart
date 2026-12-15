@@ -295,46 +295,26 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Először a WireGuard, majd az AmneziaWG, végül a Stealth protokollal próbálkozik, ha elérhetők.';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'Először a WireGuard protokollal próbálkozik, majd az AmneziaWG protokollal, ha elérhető.';
+      'Ajánlott. A FuzeVPN a leggyorsabb kapcsolatot használja, és csak akkor vált protokollt, ha a hálózata blokkolja azt. Önnek semmit sem kell beállítania.';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'Gyors és biztonságos: a legjobb választás minden napra.';
+      'A leggyorsabb. Szinte azonnali kapcsolódás és nagy sebesség, modern titkosítással: ideális választás a mindennapi használatra, streaminghez és játékhoz.';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Csak kézzel választható. Széles körben kompatibilis, de lassabb, mint a WireGuard.';
+      'A biztos választás. Több mint húsz éve bevált protokoll, amelyet már többször is auditáltak, és amely megbízhatóságáról ismert.';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'VPN-t tiltó hálózatokhoz és országokhoz: a kapcsolat hétköznapi webes forgalomnak látszik. Lassabb: tartsa tartaléknak.';
+      'Végső megoldásként, olyan hálózatokhoz, amelyek minden VPN-t blokkolnak. Lassabb a többi protokollnál: csak akkor használja, ha a többi protokoll egyikével sem sikerül kapcsolódni.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'Közvetlen UDP-alagút, csak kompatibilis szervereken.';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'A hely megváltoztatásához bontsd a VPN-kapcsolatot, majd távolítsd el az AmneziaWG-profilt.';
-
-  @override
-  String get connection_removeAmneziaTitle =>
-      'Eltávolítod az AmneziaWG-profilt?';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'Az alkalmazás eltávolítja az AmneziaWG-profilt, és törli a kulcsát erről az eszközről. A többi profil megmarad.';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'Ez az eszköz egyetlen profilja. Ha eltávolítod, a kulcsa törlődik, az eszköz lekerül a fiókodról, és felszabadul egy hely.';
+      'Olyan hálózatokhoz, amelyek blokkolják a WireGuardot. Csak akkor válassza, ha másként nem sikerül kapcsolódni.';
 
   @override
   String get connection_renewAmneziaTitle =>
@@ -558,9 +538,6 @@ class AppLocalizationsHu extends AppLocalizations {
   String get action_remove => 'Eltávolítás';
 
   @override
-  String get action_removeAmneziaProfile => 'AmneziaWG eltávolítása';
-
-  @override
   String get settings_title => 'Beállítások';
 
   @override
@@ -657,9 +634,6 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get action_copy => 'Másolás';
-
-  @override
-  String get action_renew => 'Megújítás';
 
   @override
   String get action_update => 'Frissítés';
@@ -1775,23 +1749,6 @@ class AppLocalizationsHu extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'Ha az Android továbbra is aktívan tartja a VPN-t, kapcsolja ki a megnyíló beállításokban a „Mindig bekapcsolt VPN” lehetőséget.';
-
-  @override
-  String get connection_certificate => 'OpenVPN-tanúsítvány';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return 'Érvényes eddig: $date';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return 'Lejárt: $date';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'A következő csatlakozáskor automatikusan megújul.';
 
   @override
   String get protection_learnMore => 'Tudjon meg többet az Android-védelemről';

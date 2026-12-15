@@ -162,6 +162,8 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
     val systemStartPublicationEpoch = ObservedEpoch()
     val explicitAdmissionEpoch = AtomicLong()
     val releasedSystemStartEpoch = AtomicLong()
+    // The application's own request, which the tile's connect yields to: none in these cases.
+    private val appRequest = java.util.concurrent.atomic.AtomicBoolean(false)
     private var explicitHoldOpen = false
     private var systemRestoreHoldOpen = false
     private var systemRestoreInstance = -1L

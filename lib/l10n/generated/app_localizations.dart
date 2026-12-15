@@ -759,25 +759,19 @@ abstract class AppLocalizations {
   /// No description provided for @connection_protocolAutomaticHint.
   ///
   /// In fr, this message translates to:
-  /// **'Essaie WireGuard, puis AmneziaWG et enfin Furtif, selon leur disponibilité.'**
+  /// **'Recommandé. FuzeVPN utilise la connexion la plus rapide et ne change de protocole que si votre réseau la bloque. Vous n’avez rien à régler.'**
   String get connection_protocolAutomaticHint;
-
-  /// No description provided for @connection_protocolAutomaticDirectHint.
-  ///
-  /// In fr, this message translates to:
-  /// **'Essaie WireGuard, puis AmneziaWG si disponible.'**
-  String get connection_protocolAutomaticDirectHint;
 
   /// No description provided for @connection_protocolWireGuardHint.
   ///
   /// In fr, this message translates to:
-  /// **'Rapide et sûr : le meilleur choix au quotidien.'**
+  /// **'Le plus rapide. Connexion quasi instantanée et débits élevés, avec un chiffrement moderne : le bon choix au quotidien, pour le streaming et les jeux.'**
   String get connection_protocolWireGuardHint;
 
   /// No description provided for @connection_protocolOpenVpnHint.
   ///
   /// In fr, this message translates to:
-  /// **'Sélection manuelle uniquement. Très compatible, plus lent que WireGuard.'**
+  /// **'La valeur sûre. Un protocole éprouvé depuis plus de vingt ans, audité à plusieurs reprises et reconnu pour sa fiabilité.'**
   String get connection_protocolOpenVpnHint;
 
   /// No description provided for @connection_protocolStealth.
@@ -789,38 +783,14 @@ abstract class AppLocalizations {
   /// No description provided for @connection_protocolStealthHint.
   ///
   /// In fr, this message translates to:
-  /// **'Pour les réseaux et les pays qui bloquent les VPN : fait passer la connexion pour du trafic Web ordinaire. Plus lent : à garder en secours.'**
+  /// **'En dernier recours, pour les réseaux qui bloquent tous les VPN. Plus lent que les autres protocoles : à utiliser seulement si aucun autre ne se connecte.'**
   String get connection_protocolStealthHint;
 
   /// No description provided for @connection_protocolAmneziaWgHint.
   ///
   /// In fr, this message translates to:
-  /// **'Tunnel UDP direct, uniquement sur les serveurs compatibles.'**
+  /// **'Pour les réseaux qui bloquent WireGuard. À choisir seulement si la connexion échoue autrement.'**
   String get connection_protocolAmneziaWgHint;
-
-  /// No description provided for @connection_amneziaLocationLocked.
-  ///
-  /// In fr, this message translates to:
-  /// **'Pour changer d’emplacement, retirez le profil AmneziaWG quand le VPN est déconnecté.'**
-  String get connection_amneziaLocationLocked;
-
-  /// No description provided for @connection_removeAmneziaTitle.
-  ///
-  /// In fr, this message translates to:
-  /// **'Retirer le profil AmneziaWG ?'**
-  String get connection_removeAmneziaTitle;
-
-  /// No description provided for @connection_removeAmneziaBody.
-  ///
-  /// In fr, this message translates to:
-  /// **'L’application retirera le profil AmneziaWG et effacera sa clé de cet appareil. Les autres profils seront conservés.'**
-  String get connection_removeAmneziaBody;
-
-  /// No description provided for @connection_removeOnlyAmneziaBody.
-  ///
-  /// In fr, this message translates to:
-  /// **'C’est le seul profil de cet appareil. Son retrait effacera sa clé, supprimera l’appareil du compte et libérera sa place.'**
-  String get connection_removeOnlyAmneziaBody;
 
   /// No description provided for @connection_renewAmneziaTitle.
   ///
@@ -1206,12 +1176,6 @@ abstract class AppLocalizations {
   /// **'Retirer'**
   String get action_remove;
 
-  /// No description provided for @action_removeAmneziaProfile.
-  ///
-  /// In fr, this message translates to:
-  /// **'Retirer AmneziaWG'**
-  String get action_removeAmneziaProfile;
-
   /// No description provided for @settings_title.
   ///
   /// In fr, this message translates to:
@@ -1391,12 +1355,6 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Copier'**
   String get action_copy;
-
-  /// No description provided for @action_renew.
-  ///
-  /// In fr, this message translates to:
-  /// **'Renouveler'**
-  String get action_renew;
 
   /// No description provided for @action_update.
   ///
@@ -2255,30 +2213,6 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Si Android maintient le VPN actif, désactivez « VPN permanent » dans les réglages qui s’ouvrent.'**
   String get connection_androidDisconnectHint;
-
-  /// No description provided for @connection_certificate.
-  ///
-  /// In fr, this message translates to:
-  /// **'Certificat OpenVPN'**
-  String get connection_certificate;
-
-  /// No description provided for @connection_certificateValidUntil.
-  ///
-  /// In fr, this message translates to:
-  /// **'Valable jusqu’au {date}'**
-  String connection_certificateValidUntil(Object date);
-
-  /// No description provided for @connection_certificateExpired.
-  ///
-  /// In fr, this message translates to:
-  /// **'Expiré le {date}'**
-  String connection_certificateExpired(Object date);
-
-  /// No description provided for @connection_certificateAutoRenewal.
-  ///
-  /// In fr, this message translates to:
-  /// **'Renouvelé automatiquement à la prochaine connexion.'**
-  String get connection_certificateAutoRenewal;
 
   /// No description provided for @protection_learnMore.
   ///

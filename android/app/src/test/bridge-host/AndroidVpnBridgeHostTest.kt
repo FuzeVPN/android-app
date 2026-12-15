@@ -260,6 +260,34 @@ class AndroidVpnBridgeHostTest {
         assertEquals(OPENVPN_CONNECTED, published())
     }
 
+    // VM campaigns of 13/12 and 14/12, A7: between the stop of a tunnel and the command that starts the
+    // next one, the app is still exchanging with the API. The tile then offers nothing, and a click read
+    // before it said so connects nothing: the saved profile is the one that request is replacing.
+    @Test fun theTileYieldsToAConnectionRequestOfTheApplication() {
+        connectOpenVpn()
+        assertNull(call("disconnect").await().error)
+        VpnService.reset()
+        assertFalse(bridge.quickTileSnapshot().appBusy)
+        assertNull(call("setAppRequest", mapOf("pending" to true)).await().error)
+        assertTrue(bridge.appRequestPending())
+        assertTrue(bridge.quickTileSnapshot().appBusy)
+        val before = settledEvents()
+        await(clickTile(), "tile callback during the application's request")
+        assertEquals(listOf<String?>(null), tileCallbacks.toList())
+        assertEquals(0, VpnService.prepareCalls.get())
+        assertEquals(0, HarnessControl.openVpnReconnects)
+        assertEquals(before, settledEvents())
+        assertNull(call("setAppRequest", mapOf("pending" to false)).await().error)
+        assertFalse(bridge.quickTileSnapshot().appBusy)
+        await(clickTile(), "tile callback after the application's request")
+        assertEquals(1, HarnessControl.openVpnReconnects)
+        assertEquals(OPENVPN_CONNECTED, published())
+        // A live tunnel is shown as it is, whatever the application is doing.
+        assertNull(call("setAppRequest", mapOf("pending" to true)).await().error)
+        assertFalse(bridge.quickTileSnapshot().appBusy)
+        assertNull(call("setAppRequest", mapOf("pending" to false)).await().error)
+    }
+
     @Test fun tileShowsSetupWhenAnExplicitCheckFoundNoAndroidConsent() {
         signIn()
         storeTileProfile()

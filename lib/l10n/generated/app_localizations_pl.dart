@@ -295,45 +295,26 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'W zależności od dostępności próbuje najpierw użyć WireGuard, potem AmneziaWG, a na końcu Stealth.';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'Najpierw próbuje użyć WireGuard, a następnie AmneziaWG, jeśli jest dostępny.';
+      'Zalecane. FuzeVPN korzysta z najszybszego połączenia i zmienia protokół tylko wtedy, gdy Twoja sieć je blokuje. Nie musisz niczego ustawiać.';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'Szybki i bezpieczny: najlepszy wybór na co dzień.';
+      'Najszybszy. Niemal natychmiastowe połączenie i wysokie prędkości, a do tego nowoczesne szyfrowanie: właściwy wybór na co dzień, do streamingu i gier.';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Tylko wybór ręczny. Działa na wielu urządzeniach, ale jest wolniejszy niż WireGuard.';
+      'Pewny wybór. Protokół sprawdzony od ponad dwudziestu lat, wielokrotnie audytowany i ceniony za niezawodność.';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'Dla sieci i krajów, które blokują VPN: upodabnia połączenie do zwykłego ruchu w sieci. Wolniejszy: zachowaj go jako rezerwę.';
+      'W ostateczności, dla sieci, które blokują wszystkie VPN-y. Wolniejszy od pozostałych protokołów: używaj go tylko wtedy, gdy z żadnym innym nie da się połączyć.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'Bezpośredni tunel UDP tylko na zgodnych serwerach.';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'Aby zmienić lokalizację, rozłącz VPN, a następnie usuń profil AmneziaWG.';
-
-  @override
-  String get connection_removeAmneziaTitle => 'Usunąć profil AmneziaWG?';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'Aplikacja usunie profil AmneziaWG i jego klucz z tego urządzenia. Pozostałe profile zostaną zachowane.';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'To jedyny profil na tym urządzeniu. Usunięcie go spowoduje skasowanie klucza i usunięcie urządzenia z Twojego konta. Zwolni się miejsce na kolejne urządzenie.';
+      'Dla sieci, które blokują WireGuard. Wybierz go tylko wtedy, gdy w inny sposób nie udaje się połączyć.';
 
   @override
   String get connection_renewAmneziaTitle => 'Odnowić tożsamość AmneziaWG?';
@@ -557,9 +538,6 @@ class AppLocalizationsPl extends AppLocalizations {
   String get action_remove => 'Usuń';
 
   @override
-  String get action_removeAmneziaProfile => 'Usuń AmneziaWG';
-
-  @override
   String get settings_title => 'Ustawienia';
 
   @override
@@ -656,9 +634,6 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get action_copy => 'Kopiuj';
-
-  @override
-  String get action_renew => 'Odnów';
 
   @override
   String get action_update => 'Aktualizuj';
@@ -1773,23 +1748,6 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'Jeśli Android utrzymuje VPN aktywny, wyłącz opcję „Stały VPN” w otwartych ustawieniach.';
-
-  @override
-  String get connection_certificate => 'Certyfikat OpenVPN';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return 'Ważny do $date';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return 'Wygasł $date';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'Zostanie odnowiony automatycznie przy następnym połączeniu.';
 
   @override
   String get protection_learnMore => 'Dowiedz się więcej o ochronie Androida';

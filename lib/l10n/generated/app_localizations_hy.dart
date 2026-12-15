@@ -294,45 +294,26 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Ըստ հասանելիության՝ նախ փորձում է WireGuard-ը, ապա AmneziaWG-ն, հետո՝ Stealth-ը։';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'Նախ փորձում է WireGuard-ը, ապա՝ AmneziaWG-ն, եթե այն հասանելի է։';
+      'Խորհուրդ է տրվում։ FuzeVPN-ն օգտագործում է ամենաարագ կապը և փոխում է արձանագրությունը միայն այն դեպքում, եթե Ձեր ցանցն այն արգելափակում է։ Դուք ոչինչ կարգավորելու կարիք չունեք։';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'Արագ և անվտանգ․ ամենօրյա լավագույն ընտրությունը։';
+      'Ամենաարագը։ Գրեթե ակնթարթային միացում և բարձր արագություն՝ ժամանակակից գաղտնագրմամբ։ Ճիշտ ընտրություն ամենօրյա օգտագործման, սթրիմինգի և խաղերի համար։';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Ընտրվում է միայն ձեռքով։ Համատեղելի է բազմաթիվ ցանցերի հետ, բայց ավելի դանդաղ է, քան WireGuard-ը։';
+      'Վստահելի ընտրություն։ Ավելի քան քսան տարի փորձված արձանագրություն, որը բազմիցս աուդիտի է ենթարկվել և հայտնի է իր հուսալիությամբ։';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'VPN-ներ արգելափակող ցանցերի և երկրների համար․ ձեր կապը դարձնում է սովորական վեբ երթևեկության նման։ Ավելի դանդաղ է․ պահեք որպես պահուստ։';
+      'Որպես վերջին միջոց՝ բոլոր VPN-ներն արգելափակող ցանցերի համար։ Ավելի դանդաղ է, քան մյուս արձանագրությունները։ Օգտագործեք այն միայն այն դեպքում, եթե մյուսներից ոչ մեկը չի միանում։';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'Ուղիղ UDP թունել՝ միայն համատեղելի սերվերներում։';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'Վայրը փոխելու համար անջատեք VPN-ը, ապա հեռացրեք AmneziaWG պրոֆիլը։';
-
-  @override
-  String get connection_removeAmneziaTitle => 'Հեռացնե՞լ AmneziaWG պրոֆիլը։';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'Հավելվածը կհեռացնի AmneziaWG պրոֆիլը և կջնջի դրա բանալին այս սարքից։ Մյուս պրոֆիլները կպահպանվեն։';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'Սա այս սարքի միակ պրոֆիլն է։ Այն հեռացնելու դեպքում բանալին կջնջվի, սարքը կհեռացվի ձեր հաշվից, և տեղ կազատվի մեկ այլ սարքի համար։';
+      'WireGuard-ն արգելափակող ցանցերի համար։ Ընտրեք այն միայն այն դեպքում, եթե այլ կերպ միանալ չի հաջողվում։';
 
   @override
   String get connection_renewAmneziaTitle =>
@@ -553,9 +534,6 @@ class AppLocalizationsHy extends AppLocalizations {
   String get action_remove => 'Հեռացնել';
 
   @override
-  String get action_removeAmneziaProfile => 'Հեռացնել AmneziaWG-ը';
-
-  @override
   String get settings_title => 'Կարգավորումներ';
 
   @override
@@ -652,9 +630,6 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get action_copy => 'Պատճենել';
-
-  @override
-  String get action_renew => 'Թարմացնել';
 
   @override
   String get action_update => 'Թարմացնել';
@@ -1760,23 +1735,6 @@ class AppLocalizationsHy extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'Եթե Android-ը շարունակում է VPN-ն ակտիվ պահել, բացվող կարգավորումներում անջատեք «Միշտ ակտիվ VPN»-ը։';
-
-  @override
-  String get connection_certificate => 'OpenVPN-ի վկայագիր';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return 'Վավեր է մինչև $date';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return 'Ժամկետն անցել է՝ $date';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'Ավտոմատ կթարմացվի հաջորդ միացման ժամանակ։';
 
   @override
   String get protection_learnMore => 'Իմանալ Android-ի պաշտպանության մասին';

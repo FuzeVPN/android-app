@@ -295,46 +295,26 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Yana gwada WireGuard, sai AmneziaWG, sannan Stealth, gwargwadon abin da ake da shi.';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'Yana fara gwada WireGuard, sannan ya gwada AmneziaWG idan akwai.';
+      'An ba da shawara. FuzeVPN yana amfani da haɗi mafi sauri, kuma yana sauya protocol ne kawai idan hanyar sadarwarku ta toshe shi. Ba kwa buƙatar saita komai.';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'Mai sauri kuma amintacce: zaɓi mafi kyau na yau da kullum.';
+      'Mafi sauri. Haɗawa kusan nan take da saurin gudu mai yawa, tare da ɓoyewa ta zamani: zaɓin da ya dace don amfanin yau da kullum, streaming da wasanni.';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Sai kun zaɓe shi da kanku. Yana aiki da hanyoyin sadarwa da yawa, amma ya fi WireGuard jinkiri.';
+      'Amintaccen zaɓi. Protocol da aka gwada sama da shekaru ashirin, an bincika shi sau da dama, kuma an san shi da amincinsa.';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'Don cibiyoyin sadarwa da ƙasashen da ke toshe VPN: yana sa haɗinku ya yi kama da zirga-zirgar yanar gizo ta yau da kullum. Ya fi jinkiri: ku ajiye shi a matsayin madadin.';
+      'A matsayin mafita ta ƙarshe, don hanyoyin sadarwa da ke toshe dukkan VPN. Ya fi sauran protocol jinkiri: ku yi amfani da shi kawai idan babu wani protocol da ya iya haɗawa.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'Ramin UDP kai tsaye a kan sabobin da ke goyon bayansa kawai.';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'Don canja wuri, ku cire bayanin martabar AmneziaWG lokacin da VPN ba ya haɗe.';
-
-  @override
-  String get connection_removeAmneziaTitle =>
-      'A cire bayanin martabar AmneziaWG?';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'Manhajar za ta cire bayanin martabar AmneziaWG ta kuma goge maɓallinsa daga wannan na’ura. Sauran bayanan martaba za su kasance a nan.';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'Wannan ne kaɗai bayanin martaba a wannan na’ura. Idan kuka cire shi, za a goge maɓallinsa, a cire na’urar daga asusunku, sannan a sami wuri don wata na’ura.';
+      'Don hanyoyin sadarwa da ke toshe WireGuard. Ku zaɓe shi kawai idan ba za ku iya haɗawa ta wata hanya ba.';
 
   @override
   String get connection_renewAmneziaTitle => 'A sabunta shaidar AmneziaWG?';
@@ -553,9 +533,6 @@ class AppLocalizationsHa extends AppLocalizations {
   String get action_remove => 'Cire';
 
   @override
-  String get action_removeAmneziaProfile => 'Cire AmneziaWG';
-
-  @override
   String get settings_title => 'Saituna';
 
   @override
@@ -653,9 +630,6 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get action_copy => 'Kwafa';
-
-  @override
-  String get action_renew => 'Sabunta';
 
   @override
   String get action_update => 'Sabunta';
@@ -1764,23 +1738,6 @@ class AppLocalizationsHa extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'Idan Android ta ci gaba da kunna VPN, ku kashe VPN mai aiki koyaushe a saitunan da za su buɗe.';
-
-  @override
-  String get connection_certificate => 'Takardar shaidar OpenVPN';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return 'Tana aiki har zuwa $date';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return 'Ta ƙare a ranar $date';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'Za a sabunta takardar shaidar ta atomatik a haɗi na gaba.';
 
   @override
   String get protection_learnMore => 'Koyi game da kariyar Android';

@@ -289,45 +289,26 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'ลองใช้ WireGuard ตามด้วย AmneziaWG แล้วจึงลอง Stealth โดยเลือกเฉพาะโปรโตคอลที่พร้อมใช้งาน';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'ลองใช้ WireGuard ก่อน จากนั้นลองใช้ AmneziaWG หากพร้อมใช้งาน';
+      'แนะนำ FuzeVPN จะใช้การเชื่อมต่อที่เร็วที่สุด และจะเปลี่ยนโปรโตคอลก็ต่อเมื่อเครือข่ายของคุณบล็อกการเชื่อมต่อนั้นเท่านั้น คุณไม่ต้องตั้งค่าใดๆ เลย';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'รวดเร็วและปลอดภัย: ตัวเลือกที่ดีที่สุดสำหรับทุกวัน';
+      'เร็วที่สุด เชื่อมต่อได้แทบทันทีและรับส่งข้อมูลได้เร็ว พร้อมการเข้ารหัสที่ทันสมัย เป็นตัวเลือกที่เหมาะสำหรับการใช้งานทุกวัน การสตรีม และการเล่นเกม';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'ต้องเลือกเองเท่านั้น ใช้งานได้กว้างขวาง แต่ช้ากว่า WireGuard';
+      'ตัวเลือกที่วางใจได้ โปรโตคอลที่ผ่านการพิสูจน์มานานกว่ายี่สิบปี ผ่านการตรวจสอบหลายครั้ง และขึ้นชื่อเรื่องความน่าเชื่อถือ';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'สำหรับเครือข่ายและประเทศที่บล็อก VPN: ทำให้การเชื่อมต่อของคุณดูเหมือนการใช้งานเว็บทั่วไป ช้ากว่า: เก็บไว้เป็นตัวสำรอง';
+      'ใช้เป็นทางเลือกสุดท้าย สำหรับเครือข่ายที่บล็อก VPN ทั้งหมด ช้ากว่าโปรโตคอลอื่น ใช้เฉพาะเมื่อไม่มีโปรโตคอลอื่นเชื่อมต่อได้';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'อุโมงค์ UDP แบบตรง ใช้ได้เฉพาะกับเซิร์ฟเวอร์ที่รองรับ';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'หากต้องการเปลี่ยนตำแหน่ง ให้นำโปรไฟล์ AmneziaWG ออกขณะที่ไม่ได้เชื่อมต่อ VPN';
-
-  @override
-  String get connection_removeAmneziaTitle => 'นำโปรไฟล์ AmneziaWG ออกไหม';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'แอปจะนำโปรไฟล์ AmneziaWG ออกและลบคีย์ของโปรไฟล์นี้ออกจากอุปกรณ์ โดยจะเก็บโปรไฟล์อื่นไว้';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'อุปกรณ์นี้มีเพียงโปรไฟล์เดียว หากนำโปรไฟล์นี้ออก ระบบจะลบคีย์ของโปรไฟล์และนำอุปกรณ์นี้ออกจากบัญชีของคุณ คุณจะเพิ่มอุปกรณ์ได้อีก 1 เครื่อง';
+      'สำหรับเครือข่ายที่บล็อก WireGuard เลือกใช้เฉพาะเมื่อเชื่อมต่อด้วยวิธีอื่นไม่สำเร็จ';
 
   @override
   String get connection_renewAmneziaTitle =>
@@ -551,9 +532,6 @@ class AppLocalizationsTh extends AppLocalizations {
   String get action_remove => 'นำออก';
 
   @override
-  String get action_removeAmneziaProfile => 'นำ AmneziaWG ออก';
-
-  @override
   String get settings_title => 'การตั้งค่า';
 
   @override
@@ -650,9 +628,6 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get action_copy => 'คัดลอก';
-
-  @override
-  String get action_renew => 'ต่ออายุ';
 
   @override
   String get action_update => 'อัปเดต';
@@ -1740,23 +1715,6 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'หาก Android ยังคงเปิด VPN อยู่ ให้ปิด “การเชื่อมต่อ VPN ตลอดเวลา” ในการตั้งค่าที่เปิดขึ้น';
-
-  @override
-  String get connection_certificate => 'ใบรับรอง OpenVPN';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return 'ใช้ได้จนถึง $date';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return 'หมดอายุเมื่อ $date';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'จะต่ออายุอัตโนมัติเมื่อเชื่อมต่อครั้งถัดไป';
 
   @override
   String get protection_learnMore => 'เรียนรู้เกี่ยวกับการปกป้องของ Android';

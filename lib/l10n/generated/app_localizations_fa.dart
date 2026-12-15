@@ -295,45 +295,26 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'بسته به دسترسی، ابتدا WireGuard، سپس AmneziaWG و در آخر Stealth را امتحان می‌کند.';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'ابتدا WireGuard و سپس در صورت دسترسی، AmneziaWG را امتحان می‌کند.';
+      'پیشنهادی. FuzeVPN از سریع‌ترین اتصال استفاده می‌کند و فقط وقتی شبکهٔ شما آن را مسدود کند، پروتکل را تغییر می‌دهد. نیازی به تنظیم چیزی ندارید.';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'سریع و امن: بهترین انتخاب برای استفادهٔ روزمره.';
+      'سریع‌ترین. اتصال تقریباً فوری و سرعت بالا، همراه با رمزگذاری مدرن: انتخابی مناسب برای استفادهٔ روزمره، استریم و بازی.';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'فقط به‌صورت دستی انتخاب می‌شود. با بیشتر شبکه‌ها سازگار است، اما از WireGuard کندتر است.';
+      'انتخاب مطمئن. پروتکلی که بیش از بیست سال آزموده شده، بارها ممیزی شده و به قابلیت اطمینان شهرت دارد.';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'برای شبکه‌ها و کشورهایی که VPN را مسدود می‌کنند: اتصال شما را شبیه ترافیک عادی وب نشان می‌دهد. کندتر است: آن را برای مواقع لزوم نگه دارید.';
+      'به‌عنوان آخرین راه‌حل، برای شبکه‌هایی که همهٔ VPNها را مسدود می‌کنند. کندتر از پروتکل‌های دیگر است: فقط وقتی از آن استفاده کنید که هیچ پروتکل دیگری وصل نشود.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'تونل مستقیم UDP فقط روی سرورهای سازگار در دسترس است.';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'برای تغییر مکان، وقتی اتصال وی‌پی‌ان قطع است، نمایهٔ AmneziaWG را حذف کنید.';
-
-  @override
-  String get connection_removeAmneziaTitle => 'نمایهٔ AmneziaWG حذف شود؟';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'برنامه نمایهٔ AmneziaWG را حذف و کلید آن را از این دستگاه پاک می‌کند. سایر نمایه‌ها حفظ می‌شوند.';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'این تنها نمایهٔ روی این دستگاه است. با حذف آن، کلیدش پاک می‌شود، دستگاه از حساب شما حذف می‌شود و جا برای یک دستگاه دیگر باز می‌شود.';
+      'برای شبکه‌هایی که WireGuard را مسدود می‌کنند. فقط وقتی آن را انتخاب کنید که اتصال به روش دیگری برقرار نشود.';
 
   @override
   String get connection_renewAmneziaTitle => 'هویت AmneziaWG نوسازی شود؟';
@@ -556,9 +537,6 @@ class AppLocalizationsFa extends AppLocalizations {
   String get action_remove => 'حذف';
 
   @override
-  String get action_removeAmneziaProfile => 'حذف AmneziaWG';
-
-  @override
   String get settings_title => 'تنظیمات';
 
   @override
@@ -655,9 +633,6 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get action_copy => 'کپی کردن';
-
-  @override
-  String get action_renew => 'تمدید';
 
   @override
   String get action_update => 'به‌روزرسانی';
@@ -1733,23 +1708,6 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'اگر Android وی‌پی‌ان را فعال نگه می‌دارد، «‏VPN همیشه روشن» را در تنظیماتی که باز می‌شوند خاموش کنید.';
-
-  @override
-  String get connection_certificate => 'گواهی OpenVPN';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return 'معتبر تا $date';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return 'در $date منقضی شد';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'در اتصال بعدی خودکار تمدید می‌شود.';
 
   @override
   String get protection_learnMore => 'آشنایی بیشتر با محافظت Android';

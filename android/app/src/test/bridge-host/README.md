@@ -144,7 +144,7 @@ sur Android 12 et plus, `always_on_vpn_lockdown` se lit, `always_on_vpn_app`
 lève `SecurityException` ; en dessous, `readable` choisit entre les deux lisibles
 et aucune.
 
-Exécution des 463 tests JUnit avec les dépendances déjà en cache
+Exécution des 464 tests JUnit avec les dépendances déjà en cache
 
 ```powershell
 & android/app/src/test/bridge-host/run.ps1 -OutputDirectory C:/temp/bridge-host -JavaHome <jdk-17> -ModuleCache <gradle>/caches/modules-2/files-2.1

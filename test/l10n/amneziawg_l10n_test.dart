@@ -1,4 +1,3 @@
-import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/l10n/app_copy.dart';
 import 'package:fuzevpn_android/l10n/app_languages.dart';
@@ -6,11 +5,6 @@ import 'package:fuzevpn_android/l10n/generated/app_localizations.dart';
 
 const _keys = <String>[
   'connection.protocolAmneziaWgHint',
-  'connection.amneziaLocationLocked',
-  'action.removeAmneziaProfile',
-  'connection.removeAmneziaTitle',
-  'connection.removeAmneziaBody',
-  'connection.removeOnlyAmneziaBody',
   'connection.renewAmneziaTitle',
   'connection.renewAmneziaBody',
   'connection.amneziaActivating',
@@ -31,20 +25,20 @@ void main() {
         expect(value.trim(), isNotEmpty, reason: reason);
         expect(value, isNot(key), reason: reason);
         expect(value, isNot(contains('{')), reason: reason);
-        if (key == 'connection.protocolAmneziaWgHint') {
-          expect(value, contains('UDP'), reason: reason);
-        } else if (key != 'connection.removeOnlyAmneziaBody') {
-          expect(value, contains('AmneziaWG'), reason: reason);
-        }
+        // Its description compares it with the protocol everyone knows.
+        expect(
+          value,
+          contains(
+            key == 'connection.protocolAmneziaWgHint'
+                ? 'WireGuard'
+                : 'AmneziaWG',
+          ),
+          reason: reason,
+        );
       }
       expect(
         texts['connection.renewAmneziaBody'],
         contains('FuzeVPN'),
-        reason: language.tag,
-      );
-      expect(
-        texts['connection.removeOnlyAmneziaBody'],
-        isNot(texts['connection.removeAmneziaBody']),
         reason: language.tag,
       );
       expect(
@@ -57,26 +51,5 @@ void main() {
         reason: language.tag,
       );
     }
-  });
-
-  test('removing the last profile explicitly warns about account quota', () {
-    final fr = lookupAppLocalizations(const Locale('fr'));
-    final en = lookupAppLocalizations(const Locale('en'));
-    expect(
-      AppCopy.resolve(fr, 'connection.removeOnlyAmneziaBody'),
-      contains('supprimera l’appareil du compte et libérera sa place'),
-    );
-    expect(
-      AppCopy.resolve(en, 'connection.removeOnlyAmneziaBody'),
-      contains('remove the device from your account and free up a device slot'),
-    );
-    expect(
-      AppCopy.resolve(fr, 'connection.removeAmneziaBody'),
-      contains('Les autres profils seront conservés'),
-    );
-    expect(
-      AppCopy.resolve(en, 'connection.removeAmneziaBody'),
-      contains('Other profiles will be kept'),
-    );
   });
 }

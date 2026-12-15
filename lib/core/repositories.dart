@@ -398,6 +398,14 @@ class OpenVpnCertificateStatus {
       phase == OpenVpnCertificatePhase.expired;
 }
 
+/// Optional native capability: the application says when it is carrying a
+/// connection request of its own (its exchanges with the API before the
+/// command that connects), so the quick tile shows an operation under way in
+/// place of offering the saved profile that request is replacing.
+abstract interface class VpnAppRequestGateway {
+  Future<void> setAppRequest({required bool pending});
+}
+
 /// Optional native capability used only for non-sensitive notification copy.
 /// A locale tag is never an account identifier, credential or VPN profile.
 abstract interface class VpnNotificationLocaleGateway {

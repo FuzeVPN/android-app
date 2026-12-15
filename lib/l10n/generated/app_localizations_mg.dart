@@ -296,46 +296,26 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Manandrana ny WireGuard aloha, avy eo ny AmneziaWG ary farany ny Stealth, arakaraka izay misy.';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'Manandrana ny WireGuard aloha, avy eo ny AmneziaWG raha misy.';
+      'Atolotra. Ny fifandraisana haingana indrindra no ampiasain’ny FuzeVPN, ary tsy manova protocole izy raha tsy misakana izany ny tambajotranao. Tsy mila manamboatra na inona na inona ianao.';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'Haingana sy azo antoka: safidy tsara indrindra isan’andro.';
+      'Ny haingana indrindra. Fifandraisana saika avy hatrany sy hafainganam-pandeha ambony, miaraka amin’ny fanakodiana maoderina: safidy mety ho an’ny fampiasana andavanandro, ny streaming ary ny lalao.';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Tsy maintsy fidinao amin’ny tanana. Mifanaraka amin’ny tambajotra maro, saingy miadana kokoa noho ny WireGuard.';
+      'Safidy azo antoka. Protocole voazaha toetra nandritra ny roapolo taona mahery, voamarina imbetsaka ary malaza noho ny fahatokiana azy.';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'Ho an’ny tambajotra sy firenena manakana VPN: mampiseho ny fifandraisanao ho toy ny fifamoivoizana tranonkala tsotra. Miadana kokoa: tehirizo ho solony.';
+      'Vahaolana farany, ho an’ny tambajotra misakana ny VPN rehetra. Miadana kokoa noho ireo protocole hafa: ampiasao ihany raha tsy misy protocole hafa mahavita mifandray.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'Tunnel UDP mivantana amin’ireo mpizara mifanaraka aminy ihany.';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'Raha hanova toerana, esory ny profil AmneziaWG rehefa tapaka ny fifandraisana VPN.';
-
-  @override
-  String get connection_removeAmneziaTitle =>
-      'Hesorina ve ny profil AmneziaWG?';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'Hesorin’ny rindranasa ny profil AmneziaWG ary hofafany amin’ity fitaovana ity ny fanalahidiny. Hotazonina ny profil hafa.';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'Io ihany no profil amin’ity fitaovana ity. Raha esorina io, dia ho voafafa ny fanalahidiny ary hesorina amin’ny kaontinao ity fitaovana ity, ka hisy toerana ho an’ny fitaovana iray hafa.';
+      'Ho an’ny tambajotra misakana ny WireGuard. Safidio ihany izy raha tsy mety ny fifandraisana amin’ny fomba hafa.';
 
   @override
   String get connection_renewAmneziaTitle =>
@@ -559,9 +539,6 @@ class AppLocalizationsMg extends AppLocalizations {
   String get action_remove => 'Esory';
 
   @override
-  String get action_removeAmneziaProfile => 'Esory ny AmneziaWG';
-
-  @override
   String get settings_title => 'Fikirana';
 
   @override
@@ -660,9 +637,6 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get action_copy => 'Adikao';
-
-  @override
-  String get action_renew => 'Havaozy';
 
   @override
   String get action_update => 'Havaozina';
@@ -1792,23 +1766,6 @@ class AppLocalizationsMg extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'Raha mbola mitazona ny VPN mavitrika ny Android, vonoy ny “VPN mavitrika mandrakariva” ao amin’ny fikirana izay misokatra.';
-
-  @override
-  String get connection_certificate => 'Sertifika OpenVPN';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return 'Manan-kery hatramin’ny $date';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return 'Lany daty tamin’ny $date';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'Havaozina ho azy amin’ny fifandraisana manaraka.';
 
   @override
   String get protection_learnMore => 'Fantaro ny momba ny fiarovana Android';

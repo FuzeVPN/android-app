@@ -115,6 +115,18 @@ class MainActivityLaunchWiringTest {
         }
     }
 
+    // A window opened in touch mode gives no view the focus, and Android spends the first navigation
+    // key on leaving that mode: OK on the remote did nothing on the button shown as focused (found on
+    // the Android TV 16 VM, 14/12/2026). Only the instance that runs Dart, and only on a TV.
+    @Test fun onATelevisionTheFlutterViewTakesTheFocusWithItsWindow() {
+        val focus = block(activityCode, "override fun onWindowFocusChanged(hasFocus: Boolean)")
+        val guard = focus.indexOf("if (!hasFocus || !drivesApp || !DeviceProfile.television(applicationContext)) return")
+        assertTrue(focus, guard > focus.indexOf("super.onWindowFocusChanged(hasFocus)"))
+        val view = focus.indexOf("val flutterView = findViewById<View>(FLUTTER_VIEW_ID) ?: return")
+        assertTrue(focus, view > guard)
+        assertTrue(focus, focus.indexOf("if (!flutterView.hasFocus()) flutterView.requestFocus()") > view)
+    }
+
     /** The braces-balanced body that follows [start]; these bodies hold no brace in a string. */
     private fun block(source: String, start: String): String {
         val at = source.indexOf(start)

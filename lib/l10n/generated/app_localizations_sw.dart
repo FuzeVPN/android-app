@@ -294,46 +294,26 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Hujaribu WireGuard, kisha AmneziaWG na hatimaye Stealth, kulingana na upatikanaji wake.';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'Hujaribu WireGuard kwanza, kisha AmneziaWG ikiwa inapatikana.';
+      'Inapendekezwa. FuzeVPN hutumia muunganisho wenye kasi zaidi na hubadilisha itifaki tu ikiwa mtandao wako unauzuia. Huna haja ya kurekebisha chochote.';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'Haraka na salama: chaguo bora kwa kila siku.';
+      'Yenye kasi zaidi. Muunganisho wa karibu papo hapo na kasi kubwa ya data, pamoja na usimbaji fiche wa kisasa: chaguo bora kwa matumizi ya kila siku, utiririshaji na michezo.';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Lazima uichague mwenyewe. Inaoana na mitandao mingi, lakini ni polepole kuliko WireGuard.';
+      'Chaguo la kuaminika. Itifaki iliyojaribiwa kwa zaidi ya miaka ishirini, iliyokaguliwa mara kadhaa na inayojulikana kwa kutegemewa kwake.';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'Kwa mitandao na nchi zinazozuia VPN: hufanya muunganisho wako uonekane kama trafiki ya kawaida ya wavuti. Ni polepole: iweke kama chaguo la akiba.';
+      'Kama suluhisho la mwisho, kwa mitandao inayozuia VPN zote. Ni polepole kuliko itifaki nyingine: itumie tu ikiwa hakuna nyingine inayoweza kuunganisha.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'Handaki la moja kwa moja la UDP kwenye seva zinazooana nalo pekee.';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'Ili kubadilisha eneo, ondoa wasifu wa AmneziaWG wakati VPN haijaunganishwa.';
-
-  @override
-  String get connection_removeAmneziaTitle =>
-      'Ungependa kuondoa wasifu wa AmneziaWG?';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'Programu itaondoa wasifu wa AmneziaWG na kufuta ufunguo wake kwenye kifaa hiki. Wasifu mwingine wote utahifadhiwa.';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'Huu ndio wasifu pekee kwenye kifaa hiki. Ukiuondoa, ufunguo wake utafutwa na kifaa hiki kitaondolewa kwenye akaunti yako, hivyo kutakuwa na nafasi ya kifaa kingine.';
+      'Kwa mitandao inayozuia WireGuard. Ichague tu ikiwa muunganisho utashindikana kwa njia nyingine.';
 
   @override
   String get connection_renewAmneziaTitle =>
@@ -556,9 +536,6 @@ class AppLocalizationsSw extends AppLocalizations {
   String get action_remove => 'Ondoa';
 
   @override
-  String get action_removeAmneziaProfile => 'Ondoa AmneziaWG';
-
-  @override
   String get settings_title => 'Mipangilio';
 
   @override
@@ -657,9 +634,6 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get action_copy => 'Nakili';
-
-  @override
-  String get action_renew => 'Fanya upya';
 
   @override
   String get action_update => 'Sasisha';
@@ -1775,23 +1749,6 @@ class AppLocalizationsSw extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'Android ikiendelea kuiweka VPN hai, zima “VPN Iliyowashwa kila mara” kwenye mipangilio itakayofunguka.';
-
-  @override
-  String get connection_certificate => 'Cheti cha OpenVPN';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return 'Halali hadi $date';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return 'Kiliisha muda tarehe $date';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'Kitafanywa upya kiotomatiki wakati wa muunganisho ujao.';
 
   @override
   String get protection_learnMore => 'Jifunze kuhusu ulinzi wa Android';

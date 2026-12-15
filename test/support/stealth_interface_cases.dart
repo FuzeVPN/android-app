@@ -1,8 +1,9 @@
 part of '../app_controller_test.dart';
 
 // Stealth contract §3.4: the protocol options of the home page, each with
-// what it is for, Stealth only while the mode can be offered, and the
-// protocol in effect in the banner and the subtitles.
+// what it brings, always the same five in the same order (one that cannot be
+// offered is shown as unavailable), and the protocol in effect in the banner
+// and the subtitles.
 
 Future<void> _showProtocolOptions(
   WidgetTester tester,
@@ -76,13 +77,16 @@ List<String> _protocolOptionsShown(WidgetTester tester) => tester
     .toList();
 
 void stealthInterfaceTests() {
-  const direct = 'Essaie WireGuard, puis AmneziaWG si disponible.';
-  const withStealth =
-      'Essaie WireGuard, puis AmneziaWG et enfin Furtif, '
-      'selon leur disponibilité.';
+  const automatic =
+      'Recommandé. FuzeVPN utilise la connexion la plus rapide et ne change '
+      'de protocole que si votre réseau la bloque. Vous n’avez rien à régler.';
+  const stealthHint =
+      'En dernier recours, pour les réseaux qui bloquent tous les VPN. Plus '
+      'lent que les autres protocoles : à utiliser seulement si aucun autre '
+      'ne se connecte.';
   group('stealth: protocol options', () {
-    testWidgets('without the mode: Automatic, WireGuard and OpenVPN, each '
-        'with its description', (tester) async {
+    testWidgets('without the mode: the five choices, each with its '
+        'description, AmneziaWG and Stealth unavailable', (tester) async {
       final h = await _signedInHarness();
       addTearDown(h.close);
       final semantics = tester.ensureSemantics();
@@ -92,29 +96,39 @@ void stealthInterfaceTests() {
         'automatic',
         'wireguard',
         'openvpn',
+        'amneziawg',
+        'stealth',
       ]);
       // The option, and the subtitle of the connection details.
       expect(find.text('Automatique'), findsNWidgets(2));
-      expect(find.text(direct), findsOneWidget);
-      expect(
-        find.text('Rapide et sûr : le meilleur choix au quotidien.'),
-        findsOneWidget,
-      );
-      expect(
-        find.text(
-          'Sélection manuelle uniquement. Très compatible, plus lent que '
-          'WireGuard.',
-        ),
-        findsOneWidget,
-      );
-      expect(find.textContaining('Furtif'), findsNothing);
+      for (final description in const <String>[
+        automatic,
+        'Le plus rapide. Connexion quasi instantanée et débits élevés, avec '
+            'un chiffrement moderne : le bon choix au quotidien, pour le '
+            'streaming et les jeux.',
+        'La valeur sûre. Un protocole éprouvé depuis plus de vingt ans, '
+            'audité à plusieurs reprises et reconnu pour sa fiabilité.',
+        'Pour les réseaux qui bloquent WireGuard. À choisir seulement si la '
+            'connexion échoue autrement.',
+        stealthHint,
+      ]) {
+        expect(find.text(description), findsOneWidget);
+      }
+      for (final (value, label) in const [
+        ('amneziawg', 'AmneziaWG indisponible'),
+        ('stealth', 'Furtif indisponible'),
+      ]) {
+        expect(_protocolTile(tester, value).label, label);
+        expect(_protocolTile(tester, value).onSelected, isNull);
+        expect(_protocolTile(tester, value).selected, isFalse);
+      }
       expect(_protocolTile(tester, 'automatic').selected, isTrue);
       expect(_protocolTile(tester, 'wireguard').selected, isFalse);
       expect(find.text('Protocole · Automatique'), findsNWidgets(2));
       expect(
         tester.getSemantics(_protocolOption('automatic')),
         isSemantics(
-          label: 'Automatique\n$direct',
+          label: 'Automatique\n$automatic',
           isButton: true,
           hasSelectedState: true,
           isSelected: true,
@@ -150,8 +164,8 @@ void stealthInterfaceTests() {
       semantics.dispose();
     });
 
-    testWidgets('with the mode on offer: four options in order, Automatic '
-        'tries Stealth, and Stealth can be chosen', (tester) async {
+    testWidgets('with the mode on offer: the same five in order, and '
+        'Stealth can be chosen', (tester) async {
       final h = await tester.runAsync(_stealthHarness);
       addTearDown(() => tester.runAsync(h!.close));
       final controller = h!.controller;
@@ -162,19 +176,13 @@ void stealthInterfaceTests() {
         'automatic',
         'wireguard',
         'openvpn',
+        'amneziawg',
         'stealth',
       ]);
-      expect(find.text(withStealth), findsOneWidget);
-      expect(find.text(direct), findsNothing);
+      // Automatic says what it brings, whatever it may try.
+      expect(find.text(automatic), findsOneWidget);
       expect(find.text('Furtif'), findsOneWidget);
-      expect(
-        find.text(
-          'Pour les réseaux et les pays qui bloquent les VPN : fait passer la '
-          'connexion pour du trafic Web ordinaire. Plus lent : à garder en '
-          'secours.',
-        ),
-        findsOneWidget,
-      );
+      expect(find.text(stealthHint), findsOneWidget);
       expect(_protocolTile(tester, 'stealth').onSelected, isNotNull);
 
       await tester.tap(_protocolOption('stealth'));
@@ -186,8 +194,8 @@ void stealthInterfaceTests() {
       expect(find.text('Protocole · Furtif'), findsNWidgets(2));
     });
 
-    testWidgets('saved Stealth stays explicit when the service hides the '
-        'option and no other protocol is selected', (tester) async {
+    testWidgets('saved Stealth stays explicit when the service withdraws '
+        'the mode and no other protocol is selected', (tester) async {
       final h = await tester.runAsync(
         () => _stealthHarness(
           preference: 'stealth',
@@ -203,11 +211,18 @@ void stealthInterfaceTests() {
         'automatic',
         'wireguard',
         'openvpn',
+        'amneziawg',
+        'stealth',
       ]);
       for (final option in _protocolOptionsShown(tester)) {
-        expect(_protocolTile(tester, option).selected, isFalse);
+        expect(
+          _protocolTile(tester, option).selected,
+          option == 'stealth',
+          reason: option,
+        );
       }
-      expect(find.text(direct), findsOneWidget);
+      expect(_protocolTile(tester, 'stealth').label, 'Furtif indisponible');
+      expect(_protocolTile(tester, 'stealth').onSelected, isNull);
       expect(find.text('Protocole · Furtif indisponible'), findsNWidgets(2));
       final connect = find.widgetWithText(FilledButton, 'Se connecter');
       expect(tester.widget<FilledButton>(connect).onPressed, isNull);
@@ -405,7 +420,8 @@ void stealthInterfaceTests() {
       expect(controller.stealthUpdateRequired, isTrue);
       await _showProtocolOptions(tester, controller);
 
-      expect(_protocolOptionsShown(tester), isNot(contains('stealth')));
+      expect(_protocolTile(tester, 'stealth').label, 'Furtif indisponible');
+      expect(_protocolTile(tester, 'stealth').onSelected, isNull);
       expect(find.byKey(const ValueKey('stealth-update')), findsOneWidget);
       expect(find.text('Mettre à jour'), findsOneWidget);
       expect(find.text('Mise à jour nécessaire pour Furtif'), findsOneWidget);
@@ -601,16 +617,12 @@ void stealthInterfaceTests() {
           'automatic',
           'wireguard',
           'openvpn',
+          'amneziawg',
           'stealth',
         ]);
         // The option, and the subtitle of the connection details.
         expect(find.text('تلقائي'), findsNWidgets(2));
-        for (final value in <String>[
-          'automatic',
-          'wireguard',
-          'openvpn',
-          'stealth',
-        ]) {
+        for (final value in _protocolOptionsShown(tester)) {
           final Rect tile = tester.getRect(_protocolOption(value));
           expect(tile.left, greaterThanOrEqualTo(0), reason: value);
           expect(tile.right, lessThanOrEqualTo(320), reason: value);
@@ -634,8 +646,9 @@ void stealthInterfaceTests() {
         // The descriptions wrap rather than overflow.
         final Rect stealth = tester.getRect(
           find.text(
-            'للشبكات والدول التي تحظر شبكات VPN: يجعل اتصالك يبدو كحركة ويب '
-            'عادية. أبطأ: احتفظ به كخيار احتياطي.',
+            lookupAppLocalizations(
+              const Locale('ar'),
+            ).connection_protocolStealthHint,
           ),
         );
         expect(stealth.height, greaterThan(20 * textScale));

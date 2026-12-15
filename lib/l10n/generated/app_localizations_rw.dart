@@ -296,46 +296,26 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Igerageza WireGuard, igakurikizaho AmneziaWG, igaheruka Stealth, bitewe n’izihari.';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'Ibanza kugerageza WireGuard, igakurikizaho AmneziaWG niba ihari.';
+      'Ni byo dusaba. FuzeVPN ikoresha ihuza ryihuta kurusha ayandi, igahindura porotokole gusa iyo umuyoboro wanyu uribujije. Nta cyo mukeneye gutunganya.';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'Yihuta kandi irizewe: ihitamo ryiza rya buri munsi.';
+      'Yihuta kurusha izindi. Guhuza hafi ako kanya n’umuvuduko wo hejuru, hamwe n’ihishwa ry’amakuru rigezweho: amahitamo meza yo gukoresha buri munsi, kuri streaming n’imikino.';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Muyihitamo n’intoki gusa. Ikorana n’imiyoboro myinshi, ariko itinda kurusha WireGuard.';
+      'Ihitamo ryizewe. Porotokole imaze imyaka irenga makumyabiri igeragezwa, yagenzuwe inshuro nyinshi kandi izwiho kwizerwa.';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'Ku miyoboro n’ibihugu bihagarika VPN: ituma ihuza ryanyu risa n’urujya n’uruza rusanzwe rwa interineti. Itinda: muyibike nk’inzira y’inyunganizi.';
+      'Nk’amahitamo ya nyuma, ku miyoboro ibuza VPN zose. Iratinda kurusha izindi porotokole: muyikoreshe gusa iyo nta yindi ibasha kwihuza.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'Umuyoboro wa UDP utaziguye ukora gusa kuri seriveri ziwushyigikira.';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'Kugira ngo muhindure ahantu, mukureho profayili ya AmneziaWG igihe VPN idahujwe.';
-
-  @override
-  String get connection_removeAmneziaTitle =>
-      'Murashaka gukuraho profayili ya AmneziaWG?';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'Porogaramu izakuraho profayili ya AmneziaWG isibe n’urufunguzo rwayo kuri iki gikoresho. Izindi profayili zizagumaho.';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'Iyi ni yo profayili yonyine iri kuri iki gikoresho. Nimuyikuraho, urufunguzo rwayo ruzasibwa, iki gikoresho gikurwe kuri konti yanyu, haboneke umwanya w’ikindi gikoresho.';
+      'Ku miyoboro ibuza WireGuard. Muyihitemo gusa iyo kwihuza binaniranye ukundi.';
 
   @override
   String get connection_renewAmneziaTitle =>
@@ -560,9 +540,6 @@ class AppLocalizationsRw extends AppLocalizations {
   String get action_remove => 'Gukuraho';
 
   @override
-  String get action_removeAmneziaProfile => 'Gukuraho AmneziaWG';
-
-  @override
   String get settings_title => 'Igenamiterere';
 
   @override
@@ -661,9 +638,6 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get action_copy => 'Koporora';
-
-  @override
-  String get action_renew => 'Kuvugurura';
 
   @override
   String get action_update => 'Kuvugurura';
@@ -1786,23 +1760,6 @@ class AppLocalizationsRw extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'Niba Android ikomeje gutuma VPN ikora, muzimye “VPN ihora ikora” mu igenamiterere rifunguka.';
-
-  @override
-  String get connection_certificate => 'Icyemezo cya OpenVPN';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return 'Gifite agaciro kugeza tariki $date';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return 'Cyarangiye tariki $date';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'Kizavugururwa mu buryo bwikora ku ihuza ritaha.';
 
   @override
   String get protection_learnMore => 'Mumenye byinshi ku burinzi bwa Android';

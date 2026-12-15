@@ -896,7 +896,19 @@ class ProtocolOptions extends StatelessWidget {
   final VpnAppController controller;
   final bool showAlternatives;
 
-  bool get _showAmnezia =>
+  /// The five choices, always listed in this order: the one that needs no
+  /// decision, the two everyone knows, then the two that get through where
+  /// those are blocked. One that the location or the account does not offer
+  /// is shown as unavailable rather than hidden.
+  static const List<ProtocolPreference> order = <ProtocolPreference>[
+    ProtocolPreference.automatic,
+    ProtocolPreference.wireGuard,
+    ProtocolPreference.openVpn,
+    ProtocolPreference.amneziaWg,
+    ProtocolPreference.stealth,
+  ];
+
+  bool get _amneziaAvailable =>
       controller.amneziaProposable ||
       (controller.isTunnelActive &&
           controller.tunnelState.protocol == VpnProtocol.amneziaWg);
@@ -937,8 +949,6 @@ class ProtocolOptions extends StatelessWidget {
             ),
           ),
           const SizedBox(height: 6),
-          // Keep a saved or running AmneziaWG choice visible when its node
-          // stops advertising it. It must never look like an automatic choice.
           Semantics(
             container: true,
             explicitChildNodes: true,
@@ -946,33 +956,14 @@ class ProtocolOptions extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: <Widget>[
-                for (final ProtocolPreference preference
-                    in ProtocolPreference.values)
-                  if (switch (preference) {
-                    ProtocolPreference.stealth => controller.stealthProposable,
-                    ProtocolPreference.amneziaWg =>
-                      _showAmnezia || displayed == preference,
-                    _ => true,
-                  })
-                    _protocolOption(context, preference, selected, displayed),
+                for (final ProtocolPreference preference in order)
+                  _protocolOption(context, preference, selected, displayed),
               ],
             ),
           ),
           if (controller.stealthUpdateRequired) ...<Widget>[
             const SizedBox(height: 12),
             const _StealthUpdate(),
-          ],
-          if (displayed == ProtocolPreference.openVpn &&
-              controller.openVpnCertificate?.notAfter != null) ...<Widget>[
-            const SizedBox(height: 18),
-            Align(
-              alignment: AlignmentDirectional.centerStart,
-              child: _OpenVpnCertificate(controller: controller),
-            ),
-          ],
-          if (controller.hasAmneziaProfile) ...<Widget>[
-            const SizedBox(height: 12),
-            _RemoveAmneziaProfile(controller: controller),
           ],
           if (controller.supportsSplitTunneling) ...<Widget>[
             const SizedBox(height: 12),
@@ -990,7 +981,7 @@ class ProtocolOptions extends StatelessWidget {
     ProtocolPreference displayed,
   ) {
     final bool available = preference == ProtocolPreference.amneziaWg
-        ? _showAmnezia
+        ? _amneziaAvailable
         : location != null &&
               _locationServesPreference(controller, location, preference);
     final String label = _protocolPreferenceLabel(context, preference);
@@ -1003,10 +994,7 @@ class ProtocolOptions extends StatelessWidget {
               arguments: <String, Object?>{'protocol': label},
             ),
       description: context.copy(switch (preference) {
-        ProtocolPreference.automatic when controller.stealthProposable =>
-          'connection.protocolAutomaticHint',
-        ProtocolPreference.automatic =>
-          'connection.protocolAutomaticDirectHint',
+        ProtocolPreference.automatic => 'connection.protocolAutomaticHint',
         ProtocolPreference.wireGuard => 'connection.protocolWireGuardHint',
         ProtocolPreference.openVpn => 'connection.protocolOpenVpnHint',
         ProtocolPreference.amneziaWg => 'connection.protocolAmneziaWgHint',
@@ -1151,65 +1139,6 @@ Future<void> _openAppUpdate(BuildContext context) => openExternalLink(
     Localizations.localeOf(context),
   ),
 );
-
-/// Lifetime of the stored OpenVPN certificate. Connections and the native
-/// reconnections renew it themselves when it is due; the button renews it at
-/// once, which reconnects with OpenVPN.
-class _OpenVpnCertificate extends StatelessWidget {
-  const _OpenVpnCertificate({required this.controller});
-
-  final VpnAppController controller;
-
-  @override
-  Widget build(BuildContext context) {
-    final OpenVpnCertificateStatus certificate = controller.openVpnCertificate!;
-    final ThemeData theme = Theme.of(context);
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: <Widget>[
-        Text(
-          context.copy('connection.certificate'),
-          style: theme.textTheme.labelLarge,
-        ),
-        const SizedBox(height: 4),
-        // The button moves under the date on a narrow screen or with large text.
-        Wrap(
-          spacing: 12,
-          runSpacing: 4,
-          crossAxisAlignment: WrapCrossAlignment.center,
-          children: <Widget>[
-            Text(
-              context.copy(
-                certificate.phase == OpenVpnCertificatePhase.expired
-                    ? 'connection.certificateExpired'
-                    : 'connection.certificateValidUntil',
-                arguments: <String, Object?>{
-                  'date': AppFormats.longDate(context, certificate.notAfter!),
-                },
-              ),
-              key: const ValueKey('openvpn-certificate-validity'),
-            ),
-            TextButton(
-              key: const ValueKey('openvpn-certificate-renew'),
-              onPressed: controller.canRenewOpenVpnCertificate
-                  ? controller.renewOpenVpnProfile
-                  : null,
-              child: Text(context.copy('action.renew')),
-            ),
-          ],
-        ),
-        if (certificate.requiresRenewal)
-          Text(
-            context.copy('connection.certificateAutoRenewal'),
-            key: const ValueKey('openvpn-certificate-auto-renewal'),
-            style: theme.textTheme.bodySmall?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-      ],
-    );
-  }
-}
 
 class _ConnectionOptionIcon extends StatelessWidget {
   const _ConnectionOptionIcon({required this.icon});
@@ -1379,7 +1308,7 @@ class PrimaryVpnAction extends StatelessWidget {
               ? null
               : controller.selectedProtocol == VpnProtocol.amneziaWg &&
                     controller.amneziaRenewalRequired
-              ? () => _confirmAmneziaChange(context, controller, renew: true)
+              ? () => _confirmAmneziaRenewal(context, controller)
               : controller.connect,
           icon: busy
               ? const SizedBox(

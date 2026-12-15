@@ -284,45 +284,26 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      '사용 가능한 프로토콜을 WireGuard, AmneziaWG, Stealth 순으로 시도합니다.';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      '먼저 WireGuard를 시도하고, AmneziaWG를 사용할 수 있으면 이어서 시도합니다.';
+      '권장. FuzeVPN이 가장 빠른 연결을 사용하며, 사용 중인 네트워크에서 이 연결을 차단하는 경우에만 프로토콜을 변경합니다. 따로 설정할 필요가 없습니다.';
 
   @override
   String get connection_protocolWireGuardHint =>
-      '빠르고 안전합니다. 일상적으로 쓰기에 가장 좋은 선택입니다.';
+      '가장 빠름. 거의 즉각적인 연결과 빠른 전송 속도에 최신 암호화까지 갖춰 일상적인 사용은 물론 스트리밍과 게임에도 적합합니다.';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      '수동으로만 선택할 수 있습니다. 호환성이 높지만 WireGuard보다 느립니다.';
+      '믿을 수 있는 선택. 20년 넘게 검증된 프로토콜로, 여러 차례 보안 감사를 거쳤으며 신뢰성을 인정받고 있습니다.';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'VPN을 차단하는 네트워크와 국가용: 연결을 일반 웹 트래픽처럼 보이게 합니다. 더 느리므로 대체 수단으로 두세요.';
+      '모든 VPN을 차단하는 네트워크를 위한 최후의 수단. 다른 프로토콜보다 느리므로 어떤 프로토콜로도 연결되지 않을 때만 사용하세요.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      '호환되는 서버에서만 UDP 터널로 직접 연결할 수 있습니다.';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      '위치를 변경하려면 VPN 연결이 해제된 상태에서 AmneziaWG 프로필을 삭제하세요.';
-
-  @override
-  String get connection_removeAmneziaTitle => 'AmneziaWG 프로필을 삭제할까요?';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      '앱이 이 기기에서 AmneziaWG 프로필과 해당 키를 삭제합니다. 다른 프로필은 유지됩니다.';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      '이 기기에는 이 프로필만 있습니다. 프로필을 삭제하면 해당 키가 지워지고 계정에서 이 기기가 삭제됩니다. 기기를 한 대 더 등록할 수 있게 됩니다.';
+      'WireGuard를 차단하는 네트워크용. 다른 방법으로 연결되지 않을 때만 선택하세요.';
 
   @override
   String get connection_renewAmneziaTitle => 'AmneziaWG 신원을 갱신할까요?';
@@ -536,9 +517,6 @@ class AppLocalizationsKo extends AppLocalizations {
   String get action_remove => '삭제';
 
   @override
-  String get action_removeAmneziaProfile => 'AmneziaWG 삭제';
-
-  @override
   String get settings_title => '설정';
 
   @override
@@ -634,9 +612,6 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get action_copy => '복사';
-
-  @override
-  String get action_renew => '갱신';
 
   @override
   String get action_update => '업데이트';
@@ -1631,22 +1606,6 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'Android에서 VPN을 계속 활성 상태로 유지하는 경우 열리는 설정에서 “연결 유지 VPN”을 끄세요.';
-
-  @override
-  String get connection_certificate => 'OpenVPN 인증서';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return '$date까지 유효';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return '$date에 만료됨';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal => '다음 연결 시 자동으로 갱신됩니다.';
 
   @override
   String get protection_learnMore => 'Android 보호에 대해 알아보기';

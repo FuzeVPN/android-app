@@ -341,6 +341,7 @@ class NativeVpnBridge
     implements
         VpnTunnelGateway,
         VpnSystemProtectionGateway,
+        VpnAppRequestGateway,
         VpnNotificationLocaleGateway,
         NativeStorageGateway,
         NativeGuestStorageGateway,
@@ -492,6 +493,10 @@ class NativeVpnBridge
   @override
   Future<void> prepareTunnelRequest({required String accountId}) =>
       _invoke<void>('prepareTunnelRequest', {'account_id': accountId});
+
+  @override
+  Future<void> setAppRequest({required bool pending}) =>
+      _invoke<void>('setAppRequest', {'pending': pending});
 
   @override
   Future<bool> requestVpnPermission() =>
@@ -1403,6 +1408,7 @@ class NativeVpnBridge
     'openVpnSettings' ||
     'disconnectByUser' ||
     'prepareTunnelRequest' ||
+    'setAppRequest' ||
     'requestVpnPermission' ||
     'getOrCreateWireGuardPublicKey' ||
     'renewRevokedWireGuardKey' ||

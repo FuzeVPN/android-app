@@ -296,46 +296,26 @@ class AppLocalizationsMl extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'ലഭ്യതയനുസരിച്ച് ആദ്യം WireGuard വഴിയും തുടർന്ന് AmneziaWG വഴിയും ഒടുവിൽ Stealth വഴിയും കണക്റ്റ് ചെയ്യാൻ ശ്രമിക്കുന്നു.';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'ആദ്യം WireGuard വഴിയും തുടർന്ന് ലഭ്യമാണെങ്കിൽ AmneziaWG വഴിയും കണക്റ്റ് ചെയ്യാൻ ശ്രമിക്കുന്നു.';
+      'ശുപാർശ ചെയ്യുന്നത്. FuzeVPN ഏറ്റവും വേഗതയേറിയ കണക്ഷൻ ഉപയോഗിക്കുന്നു, നിങ്ങളുടെ നെറ്റ്‌വർക്ക് അത് തടയുകയാണെങ്കിൽ മാത്രമേ പ്രോട്ടോക്കോൾ മാറ്റുകയുള്ളൂ. നിങ്ങൾ ഒന്നും ക്രമീകരിക്കേണ്ടതില്ല.';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'വേഗമേറിയതും സുരക്ഷിതവും: ദിവസേനയുള്ള ഉപയോഗത്തിന് ഏറ്റവും മികച്ചത്.';
+      'ഏറ്റവും വേഗതയേറിയത്. ഏതാണ്ട് തൽക്ഷണ കണക്ഷനും ഉയർന്ന ഡാറ്റാ വേഗതയും, ആധുനിക എൻക്രിപ്ഷനോടൊപ്പം: ദൈനംദിന ഉപയോഗത്തിനും സ്ട്രീമിംഗിനും ഗെയിമിംഗിനും അനുയോജ്യമായ തിരഞ്ഞെടുപ്പ്.';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'മാനുവലായി മാത്രം തിരഞ്ഞെടുക്കാം. മിക്ക സിസ്റ്റങ്ങളിലും പ്രവർത്തിക്കും, പക്ഷേ WireGuard-നേക്കാൾ വേഗം കുറവാണ്.';
+      'സുരക്ഷിതമായ തിരഞ്ഞെടുപ്പ്. ഇരുപത് വർഷത്തിലേറെയായി മികവ് തെളിയിച്ച, പലതവണ ഓഡിറ്റ് ചെയ്യപ്പെട്ട, വിശ്വാസ്യതയ്ക്ക് പേരുകേട്ട പ്രോട്ടോക്കോൾ.';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'VPN തടയുന്ന നെറ്റ്‌വർക്കുകൾക്കും രാജ്യങ്ങൾക്കും: നിങ്ങളുടെ കണക്ഷനെ സാധാരണ വെബ് ട്രാഫിക് പോലെ തോന്നിക്കുന്നു. വേഗം കുറവ്: ഒരു ബദലായി സൂക്ഷിക്കുക.';
+      'അവസാന ആശ്രയമായി, എല്ലാ VPN-കളും തടയുന്ന നെറ്റ്‌വർക്കുകൾക്കായി. മറ്റ് പ്രോട്ടോക്കോളുകളെക്കാൾ വേഗത കുറവാണ്: മറ്റൊരു പ്രോട്ടോക്കോളും കണക്റ്റ് ആകുന്നില്ലെങ്കിൽ മാത്രം ഉപയോഗിക്കുക.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'നേരിട്ടുള്ള UDP ടണൽ അനുയോജ്യമായ സെർവറുകളിൽ മാത്രം ലഭ്യമാണ്.';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'ലൊക്കേഷൻ മാറ്റാൻ VPN വിച്ഛേദിച്ചിരിക്കുമ്പോൾ AmneziaWG പ്രൊഫൈൽ നീക്കം ചെയ്യുക.';
-
-  @override
-  String get connection_removeAmneziaTitle =>
-      'AmneziaWG പ്രൊഫൈൽ നീക്കം ചെയ്യണോ?';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'ആപ്പ് AmneziaWG പ്രൊഫൈൽ നീക്കം ചെയ്യുകയും അതിന്റെ കീ ഈ ഉപകരണത്തിൽ നിന്ന് മായ്ക്കുകയും ചെയ്യും. മറ്റ് പ്രൊഫൈലുകൾ അതേപടി നിലനിൽക്കും.';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'ഈ ഉപകരണത്തിലെ ഏക പ്രൊഫൈലാണിത്. ഇത് നീക്കം ചെയ്താൽ അതിന്റെ കീ മായ്ക്കുകയും നിങ്ങളുടെ അക്കൗണ്ടിൽ നിന്ന് ഈ ഉപകരണം നീക്കം ചെയ്യുകയും ചെയ്യും. ഇതോടെ മറ്റൊരു ഉപകരണം ചേർക്കാൻ ഇടം ലഭിക്കും.';
+      'WireGuard തടയുന്ന നെറ്റ്‌വർക്കുകൾക്കായി. മറ്റ് രീതികളിൽ കണക്ഷൻ പരാജയപ്പെട്ടാൽ മാത്രം ഇത് തിരഞ്ഞെടുക്കുക.';
 
   @override
   String get connection_renewAmneziaTitle => 'AmneziaWG ഐഡന്റിറ്റി പുതുക്കണോ?';
@@ -559,9 +539,6 @@ class AppLocalizationsMl extends AppLocalizations {
   String get action_remove => 'നീക്കം ചെയ്യുക';
 
   @override
-  String get action_removeAmneziaProfile => 'AmneziaWG നീക്കം ചെയ്യുക';
-
-  @override
   String get settings_title => 'ക്രമീകരണങ്ങൾ';
 
   @override
@@ -659,9 +636,6 @@ class AppLocalizationsMl extends AppLocalizations {
 
   @override
   String get action_copy => 'പകർത്തുക';
-
-  @override
-  String get action_renew => 'പുതുക്കുക';
 
   @override
   String get action_update => 'അപ്ഡേറ്റ് ചെയ്യുക';
@@ -1770,23 +1744,6 @@ class AppLocalizationsMl extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'VPN-നെ Android സജീവമായി നിലനിർത്തുന്നുണ്ടെങ്കിൽ, തുറക്കുന്ന ക്രമീകരണങ്ങളിൽ എല്ലായ്‌പ്പോഴും ഓണായിരിക്കുന്ന VPN ഓഫ് ചെയ്യുക.';
-
-  @override
-  String get connection_certificate => 'OpenVPN സർട്ടിഫിക്കറ്റ്';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return '$date വരെ സാധുതയുണ്ട്';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return '$date-ന് കാലാവധി കഴിഞ്ഞു';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'അടുത്ത തവണ ബന്ധിപ്പിക്കുമ്പോൾ സ്വയമേവ പുതുക്കും.';
 
   @override
   String get protection_learnMore => 'Android സംരക്ഷണത്തെക്കുറിച്ച് അറിയുക';

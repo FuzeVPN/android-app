@@ -11,7 +11,7 @@ This repository holds the app's source code and its reviewed native build
 inputs. The FuzeVPN backend and VPN infrastructure are separate services and
 are not included here.
 
-## Version 1.3.0 in development (build 80300)
+## Version 1.3.1 (build 80301)
 
 Under **Connection > Advanced options > Protocol**, the default is
 **Automatic**. The app tries direct WireGuard, then AmneziaWG 3.1 where
@@ -30,11 +30,9 @@ copy on the device. Both profiles use separate keys and share a single
 device slot. If the service is unreachable at startup, a valid saved
 session can connect to the prepared server from the account recovery screen.
 
-An active AmneziaWG profile keeps the device at its current location even
-if you switch protocols. To change locations, disconnect the
-VPN, select **Remove AmneziaWG** and confirm. Other profiles stay in place.
-Removing the last profile removes the device from the account and frees
-its slot.
+An AmneziaWG profile is tied to its location. When you choose another
+location, the app removes that profile itself and prepares a new one on
+arrival: there is nothing to do. Other profiles stay in place.
 
 See the [release notes](docs/RELEASE_NOTES.md) for previous changes and the
 [architecture guide](docs/ARCHITECTURE.md#mode-furtif-et-protocole-automatique) for connection
@@ -42,7 +40,7 @@ checks and pending tests on live nodes.
 
 ## Download
 
-Version 1.3.0 is unreleased. Find available signed APKs in the assets on
+Current version: **1.3.1** (build 80301). Find the signed APKs in the assets on
 [GitHub Releases](https://github.com/FuzeVPN/android-app/releases). The
 [APK guide](docs/APK.md) explains how to select and verify the right file.
 

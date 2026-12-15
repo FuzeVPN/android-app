@@ -1,5 +1,5 @@
-// Les libellés de protocole et les conseils de connexion doivent correspondre
-// dans les 70 langues prises en charge.
+// Les libellés de protocole et leurs descriptions doivent correspondre dans
+// les 70 langues prises en charge.
 import 'dart:convert';
 import 'dart:io';
 
@@ -9,13 +9,14 @@ import 'package:fuzevpn_android/l10n/app_copy.dart';
 import 'package:fuzevpn_android/l10n/app_languages.dart';
 import 'package:fuzevpn_android/l10n/generated/app_localizations.dart';
 
+// Dans l'ordre de l'écran : Automatique, WireGuard, OpenVPN, AmneziaWG,
+// Furtif.
 const _keys = <String>[
   'connection.protocolAutomatic',
   'connection.protocolAutomaticHint',
-  'connection.protocolAutomaticDirectHint',
   'connection.protocolWireGuardHint',
-  'connection.protocolAmneziaWgHint',
   'connection.protocolOpenVpnHint',
+  'connection.protocolAmneziaWgHint',
   'connection.protocolStealth',
   'connection.protocolStealthHint',
   'action.update',
@@ -28,17 +29,20 @@ void main() {
       <String>[for (final key in _keys) AppCopy.resolve(fr, key)],
       [
         'Automatique',
-        'Essaie WireGuard, puis AmneziaWG et enfin Furtif, '
-            'selon leur disponibilité.',
-        'Essaie WireGuard, puis AmneziaWG si disponible.',
-        'Rapide et sûr : le meilleur choix au quotidien.',
-        'Tunnel UDP direct, uniquement sur les serveurs compatibles.',
-        'Sélection manuelle uniquement. Très compatible, plus lent que '
-            'WireGuard.',
+        'Recommandé. FuzeVPN utilise la connexion la plus rapide et ne change '
+            'de protocole que si votre réseau la bloque. Vous n’avez rien à '
+            'régler.',
+        'Le plus rapide. Connexion quasi instantanée et débits élevés, avec '
+            'un chiffrement moderne : le bon choix au quotidien, pour le '
+            'streaming et les jeux.',
+        'La valeur sûre. Un protocole éprouvé depuis plus de vingt ans, '
+            'audité à plusieurs reprises et reconnu pour sa fiabilité.',
+        'Pour les réseaux qui bloquent WireGuard. À choisir seulement si la '
+            'connexion échoue autrement.',
         'Furtif',
-        'Pour les réseaux et les pays qui bloquent les VPN : fait passer la '
-            'connexion pour du trafic Web ordinaire. Plus lent : à garder en '
-            'secours.',
+        'En dernier recours, pour les réseaux qui bloquent tous les VPN. '
+            'Plus lent que les autres protocoles : à utiliser seulement si '
+            'aucun autre ne se connecte.',
         'Mettre à jour',
       ],
     );
@@ -47,15 +51,19 @@ void main() {
       <String>[for (final key in _keys) AppCopy.resolve(en, key)],
       [
         'Automatic',
-        'Tries WireGuard, then AmneziaWG, then Stealth, depending on '
-            'availability.',
-        'Tries WireGuard, then AmneziaWG if available.',
-        'Fast and secure: the best everyday choice.',
-        'Direct UDP tunnel on compatible servers only.',
-        'Manual selection only. Widely compatible, slower than WireGuard.',
+        'Recommended. FuzeVPN uses the fastest connection and only switches '
+            'protocols if your network blocks that connection. There’s '
+            'nothing for you to set up.',
+        'The fastest. Near-instant connections and high speeds with modern '
+            'encryption: the right choice for everyday use, streaming and '
+            'gaming.',
+        'The safe bet. A protocol proven over more than twenty years, '
+            'audited multiple times and known for its reliability.',
+        'For networks that block WireGuard. Only choose it if you can’t '
+            'connect otherwise.',
         'Stealth',
-        'For networks and countries that block VPNs: makes your connection '
-            'look like ordinary web traffic. Slower: keep it as a fallback.',
+        'As a last resort, for networks that block all VPNs. Slower than the '
+            'other protocols: only use it if none of the others will connect.',
         'Update',
       ],
     );
@@ -79,7 +87,7 @@ void main() {
     },
   );
 
-  test('les protocoles automatiques sont nommés dans l’ordre (70 langues)', () {
+  test('chaque choix dit ce qu’il apporte (70 langues)', () {
     expect(AppLanguages.all, hasLength(70));
     for (final language in AppLanguages.all) {
       final l = lookupAppLocalizations(language.locale);
@@ -88,6 +96,8 @@ void main() {
       };
       for (final MapEntry(:key, :value) in texts.entries) {
         expect(value.trim(), isNotEmpty, reason: '${language.tag} $key');
+        // Une clé inconnue est rendue telle quelle.
+        expect(value, isNot(key), reason: '${language.tag} $key');
         expect(value, isNot(contains('{')), reason: '${language.tag} $key');
       }
       expect(
@@ -97,25 +107,14 @@ void main() {
       );
       final stealth = texts['connection.protocolStealth']!;
       expect(stealth, language.tag == 'fr' ? 'Furtif' : 'Stealth');
+      // Automatique se vend par son résultat, pas par la liste de ce qu'il
+      // essaie.
       final automatic = texts['connection.protocolAutomaticHint']!;
-      final direct = texts['connection.protocolAutomaticDirectHint']!;
-      for (final hint in [automatic, direct]) {
-        expect(hint, contains('WireGuard'), reason: language.tag);
-        expect(
-          hint.indexOf('AmneziaWG'),
-          greaterThan(hint.indexOf('WireGuard')),
-          reason: language.tag,
-        );
-        expect(hint, isNot(contains('OpenVPN')), reason: language.tag);
+      for (final name in ['WireGuard', 'AmneziaWG', 'OpenVPN', stealth]) {
+        expect(automatic, isNot(contains(name)), reason: language.tag);
       }
       expect(
-        automatic.indexOf(stealth),
-        greaterThan(automatic.indexOf('AmneziaWG')),
-        reason: language.tag,
-      );
-      expect(direct, isNot(contains(stealth)), reason: language.tag);
-      expect(
-        texts['connection.protocolOpenVpnHint'],
+        texts['connection.protocolAmneziaWgHint'],
         contains('WireGuard'),
         reason: language.tag,
       );
@@ -129,6 +128,25 @@ void main() {
         contains(texts['connection.protocolAutomatic']),
         reason: '${language.tag}: Automatic is named alike',
       );
+    }
+  });
+
+  test('les textes des écrans retirés ne sont plus livrés', () {
+    final fr = lookupAppLocalizations(const Locale('fr'));
+    for (final key in const <String>[
+      'connection.protocolAutomaticDirectHint',
+      'connection.amneziaLocationLocked',
+      'connection.removeAmneziaTitle',
+      'connection.removeAmneziaBody',
+      'connection.removeOnlyAmneziaBody',
+      'action.removeAmneziaProfile',
+      'action.renew',
+      'connection.certificate',
+      'connection.certificateValidUntil',
+      'connection.certificateExpired',
+      'connection.certificateAutoRenewal',
+    ]) {
+      expect(AppCopy.resolve(fr, key), key);
     }
   });
 }

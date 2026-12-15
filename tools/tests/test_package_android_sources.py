@@ -1268,9 +1268,10 @@ flutter:
 
     def test_amneziawg_provenance_cannot_be_removed_or_reassigned(self):
         project = (self.root / "pubspec.yaml").read_text(encoding="utf-8")
-        self.write("pubspec.yaml", project.replace("1.0.0+1", "1.3.0+80300"))
-        with self.assertRaisesRegex(package.PackageError, "AmneziaWG provenance"):
-            package.package_sources(self.root, check_only=True)
+        for version in ("1.3.1+80301", "1.3.0+80300"):
+            self.write("pubspec.yaml", project.replace("1.0.0+1", version))
+            with self.assertRaisesRegex(package.PackageError, "AmneziaWG provenance"):
+                package.package_sources(self.root, check_only=True)
         self.add_amneziawg()
         aar = package.read_json(self.root, package.WIREGUARD_AAR_METADATA)
         del aar["amneziaWg"]

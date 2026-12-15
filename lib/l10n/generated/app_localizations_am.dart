@@ -287,45 +287,26 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'እንደ ተገኘው መጀመሪያ WireGuardን፣ ቀጥሎ AmneziaWGን፣ ከዚያ Stealthን ይሞክራል።';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'መጀመሪያ WireGuardን፣ ከዚያ AmneziaWG ካለ ይሞክራል።';
+      'የሚመከር። FuzeVPN በጣም ፈጣኑን ግንኙነት ይጠቀማል፤ ፕሮቶኮሉን የሚቀይረው አውታረ መረብዎ ካገደው ብቻ ነው። ምንም ማስተካከል አያስፈልግዎትም።';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'ፈጣን እና ደህንነቱ የተጠበቀ፦ ለዕለት ተዕለት ምርጡ ምርጫ።';
+      'በጣም ፈጣኑ። ወዲያውኑ የሚባል ግንኙነትና ከፍተኛ ፍጥነት ከዘመናዊ ምስጠራ ጋር፤ ለዕለት ተዕለት አጠቃቀም፣ ለስትሪሚንግ እና ለጨዋታዎች ትክክለኛው ምርጫ።';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'በእጅ ብቻ ይመረጣል። ከብዙ አውታረ መረቦች ጋር ተኳሃኝ ነው፣ ግን ከWireGuard ይቀርፋል።';
+      'አስተማማኙ ምርጫ። ከሃያ ዓመታት በላይ የተፈተነ፣ በተደጋጋሚ ኦዲት የተደረገ እና በአስተማማኝነቱ የሚታወቅ ፕሮቶኮል።';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'VPNን ለሚያግዱ አውታረ መረቦች እና አገሮች፦ ግንኙነትዎን እንደ መደበኛ የድር ትራፊክ ያስመስላል። ቀርፋፋ ነው፦ እንደ ተጠባባቂ ያቆዩት።';
+      'እንደ መጨረሻ አማራጭ፣ ሁሉንም VPNዎች ለሚያግዱ አውታረ መረቦች። ከሌሎቹ ፕሮቶኮሎች ቀርፋፋ ነው፤ ሌላ ምንም ፕሮቶኮል ካልተገናኘ ብቻ ይጠቀሙበት።';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'ቀጥተኛ የUDP ቱነል በተኳሃኝ አገልጋዮች ላይ ብቻ ይሠራል።';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'አካባቢ ለመቀየር የVPN ግንኙነት በተቋረጠበት ጊዜ የAmneziaWG መገለጫውን ያስወግዱ።';
-
-  @override
-  String get connection_removeAmneziaTitle => 'የAmneziaWG መገለጫ ይወገድ?';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'መተግበሪያው የAmneziaWG መገለጫውን ያስወግዳል፣ ቁልፉንም ከዚህ መሣሪያ ላይ ይሰርዛል። ሌሎቹ መገለጫዎች ይቆያሉ።';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'በዚህ መሣሪያ ላይ ያለው ብቸኛ መገለጫ ይህ ነው። ካስወገዱት ቁልፉ ይሰረዛል፣ መሣሪያው ከመለያዎ ይወገዳል፣ ለሌላ መሣሪያም ቦታ ይለቀቃል።';
+      'WireGuardን ለሚያግዱ አውታረ መረቦች። ግንኙነቱ በሌላ መንገድ ካልተሳካ ብቻ ይምረጡት።';
 
   @override
   String get connection_renewAmneziaTitle => 'የAmneziaWG ማንነት ይታደስ?';
@@ -540,9 +521,6 @@ class AppLocalizationsAm extends AppLocalizations {
   String get action_remove => 'ያስወግዱ';
 
   @override
-  String get action_removeAmneziaProfile => 'AmneziaWGን ያስወግዱ';
-
-  @override
   String get settings_title => 'ቅንብሮች';
 
   @override
@@ -638,9 +616,6 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get action_copy => 'ቅዳ';
-
-  @override
-  String get action_renew => 'ያድሱ';
 
   @override
   String get action_update => 'አዘምን';
@@ -1670,23 +1645,6 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'Android VPNን ንቁ አድርጎ ካቆየው፣ በሚከፈቱት ቅንብሮች ውስጥ ሁልጊዜ የበራ VPNን ያጥፉ።';
-
-  @override
-  String get connection_certificate => 'የOpenVPN ሰርተፍኬት';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return 'እስከ $date ድረስ ያገለግላል';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return 'በ$date ጊዜው አልፎበታል';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'በሚቀጥለው ግንኙነት ጊዜ በራስ-ሰር ይታደሳል።';
 
   @override
   String get protection_learnMore => 'ስለ Android ጥበቃ ይወቁ';

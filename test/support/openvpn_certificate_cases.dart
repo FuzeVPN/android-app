@@ -40,8 +40,8 @@ Future<_RestoredHarness> _certificateHarness({
 );
 
 /// OpenVPN certificates last 90 days. Connections and the native reconnections
-/// renew one that is due; the connection options show its lifetime and offer
-/// the renewal that no screen offered before.
+/// renew one that is due: the connection options name no certificate and ask
+/// nothing of the user.
 void openVpnCertificateTests() {
   // Midday UTC: the same calendar day in every time zone of a test machine.
   final DateTime soon = DateTime.utc(2026, 11, 15, 12);
@@ -339,6 +339,63 @@ void openVpnCertificateTests() {
       expect(h.controller.openVpnCertificate?.requiresRenewal, isTrue);
     });
 
+    // The device check comes before the key, and it fails first without a
+    // network: the pending request went missing with it, and nothing renewed
+    // the certificate at the next connection (found on the Android 14 VM,
+    // 13/12/2026).
+    test('a renewal asked for offline, without a tunnel, leaves its request '
+        'pending', () async {
+      final h = await _certificateHarness(
+        prepare: (api, store, tunnel) => tunnel.openVpnCertificateStatus =
+            _certificate(OpenVpnCertificatePhase.valid, renewed),
+      );
+      addTearDown(h.close);
+      await pumpEventQueue();
+      expect(h.controller.canRenewOpenVpnCertificate, isTrue);
+      expect(h.controller.openVpnCertificate?.requiresRenewal, isFalse);
+      h.api.listDevicesFailure = const ApiNetworkException();
+      h.tunnel.hooks['getOrCreateOpenVpnCsr'] = () async {
+        h.tunnel.openVpnCertificateStatus = _certificate(
+          OpenVpnCertificatePhase.valid,
+          renewed,
+          renewalPending: true,
+        );
+      };
+
+      await h.controller.renewOpenVpnProfile();
+      await pumpEventQueue();
+      expect(h.tunnel.openVpnCsrCalls.single.renewal, isTrue);
+      expect(h.tunnel.openVpnCsrCalls.single.replacePending, isFalse);
+      expect(h.api.renewOpenVpnCalls, 0);
+      expect(h.tunnel.disconnectCalls, 0);
+      expect(h.tunnel.openVpnConnections, isEmpty);
+      expect(h.controller.isConnecting, isFalse);
+      expect(h.controller.notice?.diagnosticCode, startsWith('API-NETWORK'));
+      expect(h.controller.openVpnCertificate?.renewalPending, isTrue);
+      expect(h.controller.openVpnCertificate?.requiresRenewal, isTrue);
+    });
+
+    test('a request that cannot be prepared offline still reports the '
+        'network', () async {
+      final h = await _certificateHarness(
+        prepare: (api, store, tunnel) => tunnel.openVpnCertificateStatus =
+            _certificate(OpenVpnCertificatePhase.valid, renewed),
+      );
+      addTearDown(h.close);
+      await pumpEventQueue();
+      h.api.listDevicesFailure = const ApiNetworkException();
+      h.tunnel.hooks['getOrCreateOpenVpnCsr'] = () async =>
+          throw const NativeVpnException('openvpn_identity_in_use');
+
+      await h.controller.renewOpenVpnProfile();
+      await pumpEventQueue();
+      expect(h.api.renewOpenVpnCalls, 0);
+      expect(h.tunnel.openVpnConnections, isEmpty);
+      expect(h.controller.isConnecting, isFalse);
+      expect(h.controller.notice?.diagnosticCode, startsWith('API-NETWORK'));
+      expect(h.controller.openVpnCertificate?.requiresRenewal, isFalse);
+    });
+
     Future<void> showOptions(
       WidgetTester tester,
       VpnAppController controller, {
@@ -365,86 +422,31 @@ void openVpnCertificateTests() {
       await tester.pumpAndSettle();
     }
 
-    testWidgets('the options show the lifetime and renew on request', (
-      tester,
-    ) async {
-      final h = await _certificateHarness(
-        prepare: (api, store, tunnel) {
-          api.openVpnActivation = _openVpnActivation('device-current');
-          tunnel.openVpnCertificateStatus = _certificate(
-            OpenVpnCertificatePhase.expiring,
-            soon,
-          );
-        },
-      );
-      addTearDown(h.close);
-      await tester.pump();
-
-      // WireGuard is selected: its options name no certificate.
-      await showOptions(tester, h.controller);
-      expect(find.text('Certificat OpenVPN'), findsNothing);
-
-      await h.controller.selectProtocol(VpnProtocol.openVpn);
-      await tester.pumpAndSettle();
-      expect(find.text('Certificat OpenVPN'), findsOneWidget);
-      expect(find.text('Valable jusqu’au 15 novembre 2026'), findsOneWidget);
-      const hint = 'Renouvelé automatiquement à la prochaine connexion.';
-      expect(find.text(hint), findsOneWidget);
-
-      h.tunnel.hooks['connectOpenVpn'] = () async {
-        h.tunnel.openVpnCertificateStatus = _certificate(
-          OpenVpnCertificatePhase.valid,
-          renewed,
+    for (final phase in [
+      OpenVpnCertificatePhase.expiring,
+      OpenVpnCertificatePhase.expired,
+    ]) {
+      testWidgets('the options name no certificate and offer no renewal '
+          '(${phase.name})', (tester) async {
+        final h = await _certificateHarness(
+          prepare: (api, store, tunnel) =>
+              tunnel.openVpnCertificateStatus = _certificate(phase, soon),
         );
-      };
-      await tester.tap(find.widgetWithText(TextButton, 'Renouveler'));
-      await tester.pumpAndSettle();
-      expect(h.api.renewOpenVpnCalls, 1);
-      expect(h.api.createOpenVpnCalls, isEmpty);
-      expect(h.tunnel.openVpnCsrCalls.single.renewal, isTrue);
-      expect(h.tunnel.openVpnConnections.single.renewal, isTrue);
-      expect(h.controller.notice, isNull);
-
-      h.tunnel.emitConnected(VpnProtocol.openVpn);
-      await tester.pumpAndSettle();
-      expect(find.text('Valable jusqu’au 13 février 2027'), findsOneWidget);
-      expect(find.text(hint), findsNothing);
-
-      // A connected tunnel samples its counters every second: end it here.
-      h.tunnel.emitState(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
-      await tester.pumpAndSettle();
-    });
-
-    testWidgets('an expired certificate says so, and the button is disabled '
-        'while a tunnel is being started', (tester) async {
-      final h = await _certificateHarness(
-        prepare: (api, store, tunnel) => tunnel.openVpnCertificateStatus =
-            _certificate(OpenVpnCertificatePhase.expired, soon),
-      );
-      addTearDown(h.close);
-      await h.controller.selectProtocol(VpnProtocol.openVpn);
-      await tester.pump();
-      await showOptions(tester, h.controller);
-      expect(find.text('Expiré le 15 novembre 2026'), findsOneWidget);
-      expect(
-        find.text('Renouvelé automatiquement à la prochaine connexion.'),
-        findsOneWidget,
-      );
-      final renew = find.widgetWithText(TextButton, 'Renouveler');
-      expect(tester.widget<TextButton>(renew).onPressed, isNotNull);
-
-      h.tunnel.emitState(
-        const VpnRuntimeState(
-          phase: VpnRuntimePhase.connecting,
-          protocol: VpnProtocol.openVpn,
-        ),
-      );
-      await tester.pumpAndSettle();
-      expect(tester.widget<TextButton>(renew).onPressed, isNull);
-    });
+        addTearDown(h.close);
+        await h.controller.selectProtocol(VpnProtocol.openVpn);
+        await tester.pump();
+        await showOptions(tester, h.controller);
+        expect(h.controller.openVpnCertificate?.requiresRenewal, isTrue);
+        expect(find.textContaining('Certificat'), findsNothing);
+        expect(find.textContaining('Renouvel'), findsNothing);
+        expect(find.textContaining('novembre 2026'), findsNothing);
+        expect(find.byType(TextButton), findsNothing);
+        expect(find.byType(ProtocolOptionTile), findsNWidgets(5));
+      });
+    }
 
     for (final language in ['fr', 'de', 'si', 'ne', 'hi', 'km', 'ar', 'ja']) {
-      testWidgets('the certificate row fits 320dp at 200% text in $language', (
+      testWidgets('the five choices fit 320dp at 200% text in $language', (
         tester,
       ) async {
         tester.view.physicalSize = const Size(320, 640);
@@ -453,26 +455,11 @@ void openVpnCertificateTests() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-        final h = await _certificateHarness(
-          prepare: (api, store, tunnel) => tunnel.openVpnCertificateStatus =
-              _certificate(OpenVpnCertificatePhase.expiring, soon),
-        );
+        final h = await _certificateHarness();
         addTearDown(h.close);
-        await h.controller.selectProtocol(VpnProtocol.openVpn);
         await tester.pump();
         await showOptions(tester, h.controller, locale: Locale(language));
-        expect(
-          find.byKey(const ValueKey('openvpn-certificate-validity')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey('openvpn-certificate-renew')),
-          findsOneWidget,
-        );
-        expect(
-          find.byKey(const ValueKey('openvpn-certificate-auto-renewal')),
-          findsOneWidget,
-        );
+        expect(find.byType(ProtocolOptionTile), findsNWidgets(5));
         expect(tester.takeException(), isNull);
       });
     }

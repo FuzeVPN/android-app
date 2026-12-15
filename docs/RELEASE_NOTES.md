@@ -1,4 +1,4 @@
-# Android 1.3.0+80300 — En développement / Unreleased
+# Android 1.3.1+80301 — 2026-12-15
 
 ## Français
 
@@ -6,18 +6,30 @@
   3.1 puis Furtif au même emplacement. Si une étape directe échoue, l’app
   peut la sauter sur le même réseau pendant 24 h au maximum. Un changement
   de réseau rétablit l’ordre initial.
-- Dans Connexion > Options avancées > Protocole, choisissez WireGuard,
-  AmneziaWG, OpenVPN ou Furtif pour utiliser uniquement ce mode. OpenVPN
-  reste manuel. Furtif essaie toujours le nœud avant le relais, avec
+- Dans Connexion > Options avancées > Protocole, les cinq choix sont
+  toujours listés dans le même ordre, chacun avec ce qu’il apporte :
+  Automatique, WireGuard, OpenVPN, AmneziaWG, Furtif. Un choix que
+  l’emplacement ou le compte n’offre pas est indiqué « indisponible ».
+  OpenVPN reste manuel. Furtif essaie toujours le nœud avant le relais, avec
   REALITY puis XHTTP pour chaque entrée disponible.
 - L’app prépare et chiffre les profils WireGuard et AmneziaWG disponibles
   et les accès furtifs dès que le service est joignable. Les deux profils
   utilisent des clés distinctes sur le même appareil, y compris pour un
   invité. Ils occupent une seule place dans le quota.
-- Changer de protocole conserve le profil et son emplacement. Pour choisir
-  un autre emplacement, déconnectez le VPN, sélectionnez **Retirer AmneziaWG**
-  et confirmez. Les autres profils sont conservés. Si c’était le dernier
-  profil, l’appareil est retiré du compte et sa place est libérée.
+- Changer de protocole conserve le profil et son emplacement. Quand vous
+  choisissez un autre emplacement, l’app retire elle-même le profil
+  AmneziaWG, lié à son emplacement, et en prépare un nouveau à l’arrivée.
+  Les autres profils sont conservés.
+- Le certificat OpenVPN se renouvelle seul à la connexion : les options
+  n’affichent plus son échéance ni de bouton « Renouveler ».
+- Sur Android 12 et plus, la notification du VPN apparaît dès le démarrage
+  du tunnel. Sur Android TV, la touche OK de la télécommande agit dès le
+  premier appui.
+- Pendant que l’app change d’emplacement ou de protocole, la tuile des
+  réglages rapides indique « Opération VPN en cours… » au lieu de proposer
+  l’ancien profil.
+- Un changement d’emplacement en AmneziaWG ne s’arrête plus sur une erreur
+  de réseau au moment où Android rend la main au Wi-Fi ou au réseau mobile.
 
 Les délais de connexion et de détection d’un gel restent à calibrer sur
 appareil. L’IP de sortie reste à vérifier sur un nœud réel.
@@ -28,18 +40,30 @@ appareil. L’IP de sortie reste à vérifier sur un nœud réel.
   then Stealth at the same location. The app can skip blocked direct
   protocols on the same network for up to 24 hours. A network change
   restores the original order.
-- In Connection > Advanced options > Protocol, select WireGuard, AmneziaWG,
-  OpenVPN or Stealth to use only that mode. OpenVPN remains manual. Stealth
+- In Connection > Advanced options > Protocol, the five choices are always
+  listed in the same order, each with what it brings: Automatic, WireGuard,
+  OpenVPN, AmneziaWG, Stealth. A choice the location or the account does
+  not offer is marked “unavailable”. OpenVPN remains manual. Stealth
   always tries the node before the relay, using REALITY then XHTTP for
   each available entry.
 - As soon as the service is reachable, the app prepares and encrypts the
   available WireGuard and AmneziaWG profiles and Stealth entries. Both
   profiles use separate keys and share a single device slot, including
   for guests.
-- Switching protocols keeps the profile and its location. To change
-  locations, disconnect the VPN, select **Remove AmneziaWG** and confirm.
-  Other profiles stay in place. If it was the last
-  profile, the device is removed from the account and its slot is freed.
+- Switching protocols keeps the profile and its location. When you choose
+  another location, the app removes the AmneziaWG profile itself, as it is
+  tied to its location, and prepares a new one on arrival. Other profiles
+  stay in place.
+- The OpenVPN certificate renews itself when connecting: the options no
+  longer show its expiry date or a “Renew” button.
+- On Android 12 and later, the VPN notification appears as soon as the
+  tunnel starts. On Android TV, the remote's OK button acts on the first
+  press.
+- While the app changes location or protocol, the Quick Settings tile says
+  that a VPN operation is under way instead of offering the previous
+  profile.
+- A change of location in AmneziaWG no longer stops on a network error at
+  the moment Android hands the connection back to Wi-Fi or mobile data.
 
 Connection and stall detection timeouts still need testing on devices.
 Exit IP verification on a live node is pending.

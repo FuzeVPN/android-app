@@ -43,6 +43,11 @@ mixin _AmneziaApiSupport on _FakeApi implements AmneziaApiRepository {
   final revokedAmnezia = <(String, String)>[];
   ApiException? enrolmentFailure;
   ApiException? revokeFailure;
+  // Thrown one per call before anything else, as a request the network
+  // dropped on its way.
+  final revokeNetworkFailures = <ApiNetworkException>[];
+  // The next release reaches the API, whose answer is lost.
+  bool revokeAnswerLost = false;
   AmneziaProfile? enrolmentResult;
   AmneziaProfile? readResult;
 
@@ -131,13 +136,31 @@ mixin _AmneziaApiSupport on _FakeApi implements AmneziaApiRepository {
     required String deviceId,
   }) async {
     revokedAmnezia.add((token, deviceId));
+    if (revokeNetworkFailures.isNotEmpty) {
+      throw revokeNetworkFailures.removeAt(0);
+    }
     _throwIf(revokeFailure);
-    profiles.remove(VpnProtocol.amneziaWg);
+    if (!profiles.remove(VpnProtocol.amneziaWg)) {
+      throw const ApiException(statusCode: 404, errorCode: 'not_found');
+    }
     updateDevices();
+    if (revokeAnswerLost) {
+      revokeAnswerLost = false;
+      throw const ApiNetworkException(stage: 'http', family: 'ipv4');
+    }
   }
 }
 
-class _AmneziaTunnel extends _FakeTunnel with _AmneziaTunnelSupport {}
+class _AmneziaTunnel extends _FakeTunnel
+    with _AmneziaTunnelSupport
+    implements VpnAppRequestGateway {
+  final appRequests = <bool>[];
+
+  @override
+  Future<void> setAppRequest({required bool pending}) async {
+    appRequests.add(pending);
+  }
+}
 
 mixin _AmneziaTunnelSupport on _FakeTunnel implements AmneziaNativeGateway {
   final amneziaKeyAccounts = <String>[];
@@ -745,22 +768,165 @@ void amneziaControllerTests() {
       );
     }
 
-    test('a location change cannot evict AmneziaWG or OpenVPN', () async {
+    test('a location change releases AmneziaWG itself and keeps the other '
+        'profiles', () async {
       final h = await _amneziaHarness(
         profiles: {awg, wg, VpnProtocol.openVpn},
         preference: ProtocolPreference.wireGuard,
       );
-      expect(h.controller.amneziaLocationLocked, isTrue);
+      expect(h.controller.canChangeLocation, isTrue);
       await h.controller.changeLocationAndConnect(_frankfurt02);
-      expect(h.api.startMigrationCalls, isEmpty);
+      expect(h.api.revokedAmnezia, [binding]);
+      expect(h.tunnel.clearedAmnezia, [('user-a', 'device-current')]);
       expect(h.api.revokeOpenVpnProfileIds, isEmpty);
-      expect(h.api.revokedAmnezia, isEmpty);
       expect(h.api.revokeDeviceIds, isEmpty);
-      expect(h.tunnel.wireGuardConnections, isEmpty);
-      expect(h.controller.currentDeviceId, 'device-current');
+      expect(h.tunnel.clearedAccountIds, isEmpty);
+      expect(h.controller.hasAmneziaProfile, isFalse);
+      expect(h.controller.notice, isNull);
+      expect(h.controller.selectedLocation?.id, _frankfurt02.id);
+      expect(h.tunnel.wireGuardConnections, hasLength(1));
+      // The quick tile is told of this work, and of its end (A7).
+      expect(h.tunnel.appRequests, [true, false]);
     });
 
-    test('a freshly attached profile also blocks a pending move', () async {
+    // VM campaign of 14/12, D3: Android destroys the sockets of the VPN's
+    // network as the tunnel stops, and the release that follows died with
+    // them, which left the user disconnected.
+    test('a release the network dropped as the tunnel stopped is sent '
+        'again', () async {
+      final pauses = <Duration>[];
+      final h = await _amneziaHarness(
+        profiles: {awg, wg, VpnProtocol.openVpn},
+        preference: ProtocolPreference.wireGuard,
+        delay: (pause) async => pauses.add(pause),
+      );
+      h.api.revokeNetworkFailures.add(
+        const ApiNetworkException(stage: 'http', family: 'ipv4'),
+      );
+      await h.controller.changeLocationAndConnect(_frankfurt02);
+      expect(h.api.revokedAmnezia, [binding, binding]);
+      expect(pauses.first, const Duration(milliseconds: 400));
+      expect(h.controller.notice, isNull);
+      expect(h.controller.hasAmneziaProfile, isFalse);
+      expect(h.tunnel.clearedAmnezia, [('user-a', 'device-current')]);
+      expect(h.controller.selectedLocation?.id, _frankfurt02.id);
+      expect(h.tunnel.wireGuardConnections, hasLength(1));
+    });
+
+    test('the catalogue read lost as the tunnel stopped is read again: an '
+        'AmneziaWG change of location goes on', () async {
+      final pauses = <Duration>[];
+      final h = await _amneziaHarness(
+        profiles: {awg, wg, VpnProtocol.openVpn},
+        delay: (pause) async => pauses.add(pause),
+      );
+      final second = Location.fromJson({
+        'id': _frankfurt02.id,
+        'city': _frankfurt02.city,
+        'country_code': _frankfurt02.countryCode,
+        'display_name': _frankfurt02.displayName,
+        'supported_protocols': ['wireguard', 'openvpn', 'amneziawg'],
+        'supported_ip_families': ['ipv4'],
+        'protocol_capabilities': {
+          'amneziawg': {
+            'protocol_versions': ['3.1'],
+            'supported_ip_families': ['ipv4'],
+          },
+        },
+      });
+      h.api.locationsResult = [h.api.locationsResult.first, second];
+      await h.controller.refreshLocations();
+      await h.controller.connect();
+      h.tunnel.emitConnected(awg);
+      await pumpEventQueue();
+      expect(h.controller.isConnected, isTrue);
+      var reads = 0;
+      h.api.hooks['locations'] = () async {
+        if (reads++ == 0) {
+          throw const ApiNetworkException(stage: 'http', family: 'ipv4');
+        }
+      };
+      // The tile is told of the change before its tunnel stops (A7).
+      h.tunnel.appRequests.clear();
+      List<bool>? toldAtStop;
+      h.tunnel.hooks['disconnect'] = () async {
+        toldAtStop ??= List.of(h.tunnel.appRequests);
+      };
+      await h.controller.changeLocationAndConnect(second);
+      expect(toldAtStop, [true]);
+      expect(h.tunnel.appRequests, [true, false]);
+      expect(reads, greaterThan(1));
+      expect(pauses.first, const Duration(milliseconds: 400));
+      expect(h.controller.notice?.messageKey, isNot(contains('network')));
+      expect(h.api.revokedAmnezia, [binding]);
+      expect(h.controller.selectedLocation?.id, second.id);
+    });
+
+    test('with no tunnel just stopped, a catalogue the network refuses is '
+        'read once', () async {
+      final pauses = <Duration>[];
+      final h = await _amneziaHarness(
+        profiles: {awg, wg},
+        delay: (pause) async => pauses.add(pause),
+      );
+      var reads = 0;
+      h.api.hooks['locations'] = () async {
+        reads++;
+        throw const ApiNetworkException(stage: 'connect', family: 'ipv4');
+      };
+      await h.controller.connect();
+      expect(reads, 1);
+      expect(pauses, isEmpty);
+      expect(h.controller.isConnected, isFalse);
+    });
+
+    test('a release whose answer was lost finds the profile gone and the '
+        'move goes on', () async {
+      final h = await _amneziaHarness(
+        profiles: {awg, wg, VpnProtocol.openVpn},
+        preference: ProtocolPreference.wireGuard,
+        delay: (_) async {},
+      );
+      h.api.revokeAnswerLost = true;
+      await h.controller.changeLocationAndConnect(_frankfurt02);
+      expect(h.api.revokedAmnezia, [binding, binding]);
+      expect(h.controller.notice, isNull);
+      expect(h.controller.hasAmneziaProfile, isFalse);
+      expect(h.tunnel.clearedAmnezia, [('user-a', 'device-current')]);
+      expect(h.tunnel.wireGuardConnections, hasLength(1));
+    });
+
+    test('a release the network keeps dropping is given up after three '
+        'sends, and one that timed out is not sent again', () async {
+      final h = await _amneziaHarness(
+        profiles: {awg, wg},
+        preference: ProtocolPreference.wireGuard,
+        delay: (_) async {},
+      );
+      h.api.revokeNetworkFailures.addAll(const [
+        ApiNetworkException(stage: 'http', family: 'ipv4'),
+        ApiNetworkException(stage: 'connect', family: 'ipv4'),
+        ApiNetworkException(),
+      ]);
+      await h.controller.changeLocationAndConnect(_frankfurt02);
+      expect(h.api.revokedAmnezia, [binding, binding, binding]);
+      expect(h.controller.notice, isNotNull);
+      expect(h.controller.hasAmneziaProfile, isTrue);
+      expect(h.tunnel.clearedAmnezia, isEmpty);
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.tunnel.appRequests.last, isFalse);
+
+      h.api.revokedAmnezia.clear();
+      h.api.revokeNetworkFailures.add(
+        const ApiNetworkException(code: 'network_timeout'),
+      );
+      await h.controller.changeLocationAndConnect(_frankfurt02);
+      expect(h.api.revokedAmnezia, [binding]);
+      expect(h.controller.hasAmneziaProfile, isTrue);
+    });
+
+    test('a profile attached after the choice of a location is released at '
+        'the connection', () async {
       final h = await _amneziaHarness(
         profiles: {wg, VpnProtocol.openVpn},
         preference: ProtocolPreference.wireGuard,
@@ -770,51 +936,84 @@ void amneziaControllerTests() {
       h.api.profiles.add(awg);
       h.api.updateDevices();
       await h.controller.connect();
+      expect(h.controller.notice, isNull);
+      expect(h.api.revokedAmnezia, [binding]);
+      expect(h.api.revokeOpenVpnProfileIds, isEmpty);
+      expect(h.api.revokeDeviceIds, isEmpty);
+      expect(h.controller.selectedLocation?.id, _frankfurt02.id);
+      expect(h.preferences.selectedLocation, _frankfurt02.id);
+      expect(h.tunnel.wireGuardConnections, hasLength(1));
+    });
+
+    test('a device whose only profile is AmneziaWG is registered again at '
+        'the new location', () async {
+      final h = await _amneziaHarness(
+        profiles: {awg},
+        preference: ProtocolPreference.wireGuard,
+      );
+      await h.controller.changeLocationAndConnect(_frankfurt02);
+      expect(h.api.revokedAmnezia, [binding]);
+      // The API removes the device with its last profile: no DELETE of the
+      // device, and the local identity that named it is replaced.
+      expect(h.api.revokeDeviceIds, isEmpty);
+      expect(h.tunnel.clearedAccountIds, ['user-a']);
+      expect(h.controller.notice, isNull);
+      expect(h.api.registerDeviceCalls, hasLength(1));
+      expect(h.tunnel.wireGuardConnections, hasLength(1));
+      expect(h.controller.selectedLocation?.id, _frankfurt02.id);
+    });
+
+    test(
+      'a release the API refuses moves nothing and keeps the profile',
+      () async {
+        final h = await _amneziaHarness(
+          profiles: {awg, wg},
+          preference: ProtocolPreference.wireGuard,
+        );
+        h.api.revokeFailure = const ApiException(
+          statusCode: 503,
+          errorCode: 'node_unavailable',
+        );
+        await h.controller.changeLocationAndConnect(_frankfurt02);
+        expect(h.api.revokedAmnezia, [binding]);
+        expect(h.controller.notice, isNotNull);
+        expect(h.controller.hasAmneziaProfile, isTrue);
+        expect(h.tunnel.clearedAmnezia, isEmpty);
+        expect(h.tunnel.clearedAccountIds, isEmpty);
+        expect(h.api.registerDeviceCalls, isEmpty);
+        expect(h.api.startMigrationCalls, isEmpty);
+        expect(h.tunnel.wireGuardConnections, isEmpty);
+      },
+    );
+
+    test('an attachment racing the move never costs OpenVPN, and the next '
+        'attempt releases it', () async {
+      final h = await _amneziaHarness(
+        profiles: {wg, VpnProtocol.openVpn},
+        preference: ProtocolPreference.wireGuard,
+      );
+      await h.controller.selectLocation(_frankfurt02);
+      h.api.hooks['registerDevice'] = () async {
+        h.api.hooks.remove('registerDevice');
+        h.api.profiles.add(awg);
+        h.api.updateDevices();
+        throw const ApiException(
+          statusCode: 409,
+          errorCode: 'device_location_locked',
+        );
+      };
+      await h.controller.connect();
       expect(h.controller.notice, isNotNull);
-      expect(h.api.startMigrationCalls, isEmpty);
-      expect(h.api.registerDeviceCalls, isEmpty);
       expect(h.api.revokeOpenVpnProfileIds, isEmpty);
       expect(h.api.revokedAmnezia, isEmpty);
       expect(h.api.revokeDeviceIds, isEmpty);
       expect(h.tunnel.wireGuardConnections, isEmpty);
-      expect(h.controller.selectedLocation?.id, _frankfurt02.id);
-      expect(h.preferences.selectedLocation, _frankfurt02.id);
-      expect(h.controller.amneziaLocationLocked, isTrue);
-      await h.controller.selectLocation(_frankfurt);
-      expect(h.controller.selectedLocation?.id, _frankfurt.id);
-      expect(h.preferences.selectedLocation, _frankfurt.id);
-      expect(h.api.startMigrationCalls, isEmpty);
-      expect(h.tunnel.wireGuardConnections, isEmpty);
+      await h.controller.connect();
+      expect(h.api.revokedAmnezia, [binding]);
+      expect(h.api.revokeOpenVpnProfileIds, isEmpty);
+      expect(h.api.revokeDeviceIds, isEmpty);
+      expect(h.tunnel.wireGuardConnections, hasLength(1));
     });
-
-    test(
-      'an attachment racing WireGuard registration preserves OpenVPN',
-      () async {
-        final h = await _amneziaHarness(
-          profiles: {wg, VpnProtocol.openVpn},
-          preference: ProtocolPreference.wireGuard,
-        );
-        await h.controller.selectLocation(_frankfurt02);
-        h.api.hooks['registerDevice'] = () async {
-          h.api.profiles.add(awg);
-          h.api.updateDevices();
-          throw const ApiException(
-            statusCode: 409,
-            errorCode: 'device_location_locked',
-          );
-        };
-        await h.controller.connect();
-        expect(h.controller.amneziaLocationLocked, isTrue);
-        expect(
-          h.controller.notice?.messageKey,
-          'connection.amneziaLocationLocked',
-        );
-        expect(h.api.revokeOpenVpnProfileIds, isEmpty);
-        expect(h.api.revokedAmnezia, isEmpty);
-        expect(h.api.revokeDeviceIds, isEmpty);
-        expect(h.tunnel.wireGuardConnections, isEmpty);
-      },
-    );
 
     test('profile removal is refused until the tunnel has stopped', () async {
       final h = await _amneziaHarness(profiles: {awg});

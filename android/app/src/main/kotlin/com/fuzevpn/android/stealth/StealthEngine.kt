@@ -68,6 +68,11 @@ internal interface StealthEngine {
 internal class JniStealthEngine(private val buildVersion: String) : StealthEngine {
     @Volatile private var verified = false
 
+    private companion object {
+        /** Process-wide, as the engine's only instance is: a start was asked of the library. */
+        val started = java.util.concurrent.atomic.AtomicBoolean()
+    }
+
     override fun start(config: String): Int {
         if (!verified) {
             if (buildVersion.isEmpty() || linked { XrayNative.xrayVersion() } != buildVersion) {
@@ -75,6 +80,7 @@ internal class JniStealthEngine(private val buildVersion: String) : StealthEngin
             }
             verified = true
         }
+        started.set(true)
         return linked { XrayNative.xrayStart(config) }
     }
 
@@ -97,7 +103,11 @@ internal class JniStealthEngine(private val buildVersion: String) : StealthEngin
     }
 
     private inline fun stopping(call: () -> Unit) {
-        if (buildVersion.isEmpty()) return
+        // No instance runs in a process that never started one: no JNI call. At the controller's
+        // start, before GoBackend has loaded the library, that call only made Android write an
+        // UnsatisfiedLinkError to the log at every start of the process (VM campaigns of 13/12
+        // and 14/12, A6).
+        if (buildVersion.isEmpty() || !started.get()) return
         try {
             call()
         } catch (_: UnsatisfiedLinkError) {

@@ -293,45 +293,26 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Қолжетімділігіне қарай алдымен WireGuard, содан кейін AmneziaWG, соңында Stealth арқылы қосылып көреді.';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'Алдымен WireGuard арқылы, содан кейін қолжетімді болса, AmneziaWG арқылы қосылып көреді.';
+      'Ұсынылады. FuzeVPN ең жылдам қосылымды пайдаланады және желіңіз оны бұғаттаған жағдайда ғана протоколды ауыстырады. Ештеңе баптаудың қажеті жоқ.';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'Жылдам әрі қауіпсіз: күнделікті ең жақсы таңдау.';
+      'Ең жылдамы. Бірден дерлік қосылу және жоғары жылдамдық, заманауи шифрлаумен: күнделікті пайдалануға, стриминг пен ойындарға оңтайлы таңдау.';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Тек қолмен таңдауға болады. Көптеген құрылғылармен үйлесімді, бірақ WireGuard хаттамасына қарағанда баяу.';
+      'Сенімді таңдау. Жиырма жылдан астам уақыт бойы сыналған, бірнеше рет аудиттен өткен және сенімділігімен танымал протокол.';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'VPN бұғаттайтын желілер мен елдерге: қосылымыңызды қарапайым веб-трафик сияқты көрсетеді. Баяуырақ: қосалқы нұсқа ретінде сақтаңыз.';
+      'Соңғы амал ретінде, барлық VPN-ді бұғаттайтын желілер үшін. Басқа протоколдарға қарағанда баяуырақ: басқа ешбір протокол қосылмаған жағдайда ғана пайдаланыңыз.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'Тікелей UDP туннелі тек үйлесімді серверлерде қолжетімді.';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'Орынды өзгерту үшін VPN-ді ажыратып, содан кейін AmneziaWG профилін өшіріңіз.';
-
-  @override
-  String get connection_removeAmneziaTitle => 'AmneziaWG профилі өшірілсін бе?';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'Қолданба AmneziaWG профилін және оның кілтін осы құрылғыдан өшіреді. Басқа профильдер сақталады.';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'Бұл құрылғыда осы профиль ғана бар. Оны өшірсеңіз, кілті де өшіріледі, құрылғы аккаунтыңыздан алынып тасталады және басқа құрылғыға орын босайды.';
+      'WireGuard-ты бұғаттайтын желілер үшін. Басқа жолмен қосылу мүмкін болмаған жағдайда ғана таңдаңыз.';
 
   @override
   String get connection_renewAmneziaTitle =>
@@ -551,9 +532,6 @@ class AppLocalizationsKk extends AppLocalizations {
   String get action_remove => 'Алып тастау';
 
   @override
-  String get action_removeAmneziaProfile => 'AmneziaWG профилін өшіру';
-
-  @override
   String get settings_title => 'Параметрлер';
 
   @override
@@ -651,9 +629,6 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get action_copy => 'Көшіру';
-
-  @override
-  String get action_renew => 'Жаңарту';
 
   @override
   String get action_update => 'Жаңарту';
@@ -1755,23 +1730,6 @@ class AppLocalizationsKk extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'Android VPN-ді белсенді ұстап тұрса, ашылатын параметрлерде «Әрқашан қосулы VPN» опциясын өшіріңіз.';
-
-  @override
-  String get connection_certificate => 'OpenVPN сертификаты';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return '$date күніне дейін жарамды';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return 'Мерзімі $date күні аяқталды';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'Келесі қосылу кезінде автоматты түрде жаңартылады.';
 
   @override
   String get protection_learnMore => 'Android қорғанысы туралы толығырақ білу';

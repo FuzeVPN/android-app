@@ -280,42 +280,26 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      '按 WireGuard、AmneziaWG、Stealth 的顺序尝试可用的协议。';
+      '推荐。FuzeVPN 会使用最快的连接，仅在您的网络屏蔽该连接时才切换协议。您无需进行任何设置。';
 
   @override
-  String get connection_protocolAutomaticDirectHint =>
-      '先尝试 WireGuard，再尝试 AmneziaWG（如果可用）。';
+  String get connection_protocolWireGuardHint =>
+      '速度最快。连接几乎瞬间完成，传输速率高，并采用现代加密技术：日常使用、观看流媒体和玩游戏的理想之选。';
 
   @override
-  String get connection_protocolWireGuardHint => '快速安全：日常使用的最佳选择。';
-
-  @override
-  String get connection_protocolOpenVpnHint => '只能手动选择。兼容性好，但速度比 WireGuard 慢。';
+  String get connection_protocolOpenVpnHint =>
+      '稳妥之选。历经二十多年考验的协议，曾多次接受审计，以可靠性著称。';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      '适用于封锁 VPN 的网络和国家：让你的连接看起来像普通网页流量。速度较慢：建议作为备用。';
+      '作为最后手段，适用于屏蔽所有 VPN 的网络。速度比其他协议慢，仅在其他协议均无法连接时使用。';
 
   @override
-  String get connection_protocolAmneziaWgHint => '仅兼容的服务器支持直连 UDP 隧道。';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      '如需更改位置，请在 VPN 断开连接时移除 AmneziaWG 配置文件。';
-
-  @override
-  String get connection_removeAmneziaTitle => '要移除 AmneziaWG 配置文件吗？';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      '应用将从此设备移除 AmneziaWG 配置文件并删除其密钥。其他配置文件将保留。';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      '这是此设备上唯一的配置文件。移除后，系统将删除其密钥，并从您的账户中移除此设备，腾出一个设备名额。';
+  String get connection_protocolAmneziaWgHint =>
+      '适用于屏蔽 WireGuard 的网络。仅在其他方式均无法连接时选用。';
 
   @override
   String get connection_renewAmneziaTitle => '要更新 AmneziaWG 身份吗？';
@@ -524,9 +508,6 @@ class AppLocalizationsZh extends AppLocalizations {
   String get action_remove => '移除';
 
   @override
-  String get action_removeAmneziaProfile => '移除 AmneziaWG';
-
-  @override
   String get settings_title => '设置';
 
   @override
@@ -621,9 +602,6 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get action_copy => '复制';
-
-  @override
-  String get action_renew => '更新';
 
   @override
   String get action_update => '更新';
@@ -1531,22 +1509,6 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       '如果 Android 仍保持 VPN 活跃，请在打开的设置中关闭“始终开启的 VPN”。';
-
-  @override
-  String get connection_certificate => 'OpenVPN 证书';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return '有效期至 $date';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return '已于 $date 过期';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal => '下次连接时将自动更新。';
 
   @override
   String get protection_learnMore => '了解 Android 保护功能';
@@ -2453,42 +2415,26 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get connection_protocolAutomaticHint =>
-      '按 WireGuard、AmneziaWG、Stealth 的顺序尝试可用的协议。';
+      '推荐。FuzeVPN 会使用最快的连接，仅在您的网络屏蔽该连接时才切换协议。您无需进行任何设置。';
 
   @override
-  String get connection_protocolAutomaticDirectHint =>
-      '先尝试 WireGuard，再尝试 AmneziaWG（如果可用）。';
+  String get connection_protocolWireGuardHint =>
+      '速度最快。连接几乎瞬间完成，传输速率高，并采用现代加密技术：日常使用、观看流媒体和玩游戏的理想之选。';
 
   @override
-  String get connection_protocolWireGuardHint => '快速安全：日常使用的最佳选择。';
-
-  @override
-  String get connection_protocolOpenVpnHint => '只能手动选择。兼容性好，但速度比 WireGuard 慢。';
+  String get connection_protocolOpenVpnHint =>
+      '稳妥之选。历经二十多年考验的协议，曾多次接受审计，以可靠性著称。';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      '适用于封锁 VPN 的网络和国家：让你的连接看起来像普通网页流量。速度较慢：建议作为备用。';
+      '作为最后手段，适用于屏蔽所有 VPN 的网络。速度比其他协议慢，仅在其他协议均无法连接时使用。';
 
   @override
-  String get connection_protocolAmneziaWgHint => '仅兼容的服务器支持直连 UDP 隧道。';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      '如需更改位置，请在 VPN 断开连接时移除 AmneziaWG 配置文件。';
-
-  @override
-  String get connection_removeAmneziaTitle => '要移除 AmneziaWG 配置文件吗？';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      '应用将从此设备移除 AmneziaWG 配置文件并删除其密钥。其他配置文件将保留。';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      '这是此设备上唯一的配置文件。移除后，系统将删除其密钥，并从您的账户中移除此设备，腾出一个设备名额。';
+  String get connection_protocolAmneziaWgHint =>
+      '适用于屏蔽 WireGuard 的网络。仅在其他方式均无法连接时选用。';
 
   @override
   String get connection_renewAmneziaTitle => '要更新 AmneziaWG 身份吗？';
@@ -2697,9 +2643,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get action_remove => '移除';
 
   @override
-  String get action_removeAmneziaProfile => '移除 AmneziaWG';
-
-  @override
   String get settings_title => '设置';
 
   @override
@@ -2794,9 +2737,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get action_copy => '复制';
-
-  @override
-  String get action_renew => '更新';
 
   @override
   String get action_update => '更新';
@@ -3706,22 +3646,6 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       '如果 Android 仍保持 VPN 活跃，请在打开的设置中关闭“始终开启的 VPN”。';
 
   @override
-  String get connection_certificate => 'OpenVPN 证书';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return '有效期至 $date';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return '已于 $date 过期';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal => '下次连接时将自动更新。';
-
-  @override
   String get protection_learnMore => '了解 Android 保护功能';
 
   @override
@@ -4626,42 +4550,26 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get connection_protocolAutomaticHint =>
-      '依 WireGuard、AmneziaWG、Stealth 的順序嘗試可用的通訊協定。';
+      '建議使用。FuzeVPN 會使用最快的連線，只有在您的網路封鎖該連線時才會切換協定。您無須進行任何設定。';
 
   @override
-  String get connection_protocolAutomaticDirectHint =>
-      '先嘗試 WireGuard，再嘗試 AmneziaWG（如可用）。';
+  String get connection_protocolWireGuardHint =>
+      '速度最快。連線幾乎瞬間完成，傳輸速率高，並採用現代加密技術：日常使用、觀看串流和玩遊戲的理想選擇。';
 
   @override
-  String get connection_protocolWireGuardHint => '快速安全：日常使用的最佳選擇。';
-
-  @override
-  String get connection_protocolOpenVpnHint => '只能手動選擇。相容性高，但速度比 WireGuard 慢。';
+  String get connection_protocolOpenVpnHint =>
+      '穩妥之選。歷經二十多年考驗的協定，曾多次接受稽核，可靠性備受肯定。';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      '適用於封鎖 VPN 的網路和國家：讓你的連線看起來像一般網頁流量。速度較慢：建議作為備用。';
+      '作為最後手段，適用於封鎖所有 VPN 的網路。速度比其他協定慢，僅在其他協定皆無法連線時使用。';
 
   @override
-  String get connection_protocolAmneziaWgHint => '僅相容的伺服器支援直連 UDP 通道。';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      '如要變更位置，請在 VPN 連線中斷時移除 AmneziaWG 設定檔。';
-
-  @override
-  String get connection_removeAmneziaTitle => '要移除 AmneziaWG 設定檔嗎？';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      '應用程式將從此裝置移除 AmneziaWG 設定檔並刪除其金鑰。其他設定檔會保留。';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      '這是此裝置上唯一的設定檔。移除後，系統會刪除其金鑰，並從您的帳戶移除此裝置，空出一個裝置名額。';
+  String get connection_protocolAmneziaWgHint =>
+      '適用於封鎖 WireGuard 的網路。僅在其他方式皆無法連線時選用。';
 
   @override
   String get connection_renewAmneziaTitle => '要更新 AmneziaWG 身分嗎？';
@@ -4870,9 +4778,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get action_remove => '移除';
 
   @override
-  String get action_removeAmneziaProfile => '移除 AmneziaWG';
-
-  @override
   String get settings_title => '設定';
 
   @override
@@ -4968,9 +4873,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get action_copy => '複製';
-
-  @override
-  String get action_renew => '更新';
 
   @override
   String get action_update => '更新';
@@ -5885,22 +5787,6 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get connection_androidDisconnectHint =>
       '如果 Android 讓 VPN 保持啟用，請在開啟的設定中關閉「永久連線 VPN」。';
-
-  @override
-  String get connection_certificate => 'OpenVPN 憑證';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return '有效期限至 $date';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return '已於 $date 過期';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal => '下次連線時將自動更新。';
 
   @override
   String get protection_learnMore => '了解 Android 保護功能';

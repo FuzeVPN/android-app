@@ -268,13 +268,6 @@ abstract final class AppCopy {
         localizations.notice_preferenceSave_message,
       'connection.androidDisconnectHint' =>
         localizations.connection_androidDisconnectHint,
-      'connection.certificate' => localizations.connection_certificate,
-      'connection.certificateValidUntil' =>
-        localizations.connection_certificateValidUntil(arguments['date'] ?? ''),
-      'connection.certificateExpired' =>
-        localizations.connection_certificateExpired(arguments['date'] ?? ''),
-      'connection.certificateAutoRenewal' =>
-        localizations.connection_certificateAutoRenewal,
       'devices.profileStatus' => localizations.devices_profileStatus(
         arguments['status'] as String? ?? '',
       ),
@@ -468,8 +461,6 @@ abstract final class AppCopy {
         localizations.connection_protocolAutomatic,
       'connection.protocolAutomaticHint' =>
         localizations.connection_protocolAutomaticHint,
-      'connection.protocolAutomaticDirectHint' =>
-        localizations.connection_protocolAutomaticDirectHint,
       'connection.protocolWireGuardHint' =>
         localizations.connection_protocolWireGuardHint,
       'connection.protocolOpenVpnHint' =>
@@ -479,14 +470,6 @@ abstract final class AppCopy {
         localizations.connection_protocolStealthHint,
       'connection.protocolAmneziaWgHint' =>
         localizations.connection_protocolAmneziaWgHint,
-      'connection.amneziaLocationLocked' =>
-        localizations.connection_amneziaLocationLocked,
-      'connection.removeAmneziaTitle' =>
-        localizations.connection_removeAmneziaTitle,
-      'connection.removeAmneziaBody' =>
-        localizations.connection_removeAmneziaBody,
-      'connection.removeOnlyAmneziaBody' =>
-        localizations.connection_removeOnlyAmneziaBody,
       'connection.renewAmneziaTitle' =>
         localizations.connection_renewAmneziaTitle,
       'connection.renewAmneziaBody' =>
@@ -574,8 +557,6 @@ abstract final class AppCopy {
       'devices.added' => localizations.devices_added(arguments['date'] ?? ''),
       'devices.unnamed' => localizations.devices_unnamed,
       'action.remove' => localizations.action_remove,
-      'action.removeAmneziaProfile' =>
-        localizations.action_removeAmneziaProfile,
       'settings.title' => localizations.settings_title,
       'settings.subtitle' => localizations.settings_subtitle,
       'settings.appearance' => localizations.settings_appearance,
@@ -611,7 +592,6 @@ abstract final class AppCopy {
       'action.cancel' => localizations.action_cancel,
       'action.close' => localizations.action_close,
       'action.copy' => localizations.action_copy,
-      'action.renew' => localizations.action_renew,
       'action.update' => localizations.action_update,
       'action.signOut' => localizations.action_signOut,
       'notice.close' => localizations.notice_close,

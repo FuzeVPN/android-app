@@ -28,8 +28,6 @@ extension VpnAmneziaWg on VpnAppController {
             profile.status == 'active',
       );
 
-  bool get amneziaLocationLocked => hasAmneziaProfile;
-
   // A token renewal keeps the lineage. A new sign-in, even with the same
   // account, never inherits an earlier confirmation dialog.
   bool get _amneziaKeyRevoked =>
@@ -163,6 +161,85 @@ extension VpnAmneziaWg on VpnAppController {
         if (previous == null) updated,
       ]),
     );
+  }
+
+  /// The API ties an AmneziaWG profile to its node and refuses to move a
+  /// device that carries one (409 device_location_locked); it has no
+  /// migration for that profile. A move to another location therefore
+  /// releases the profile itself, with no action asked of the user: the
+  /// tunnel is stopped, the API revokes the profile and its key is erased.
+  /// The preparation that follows the move attaches a new one at the new
+  /// node. Whether the device remains: false when that profile was its only
+  /// one, which the API removes with it; the connection then registers this
+  /// device again at the new location.
+  Future<bool> _releaseAmneziaForMove(
+    _MigrationContext context,
+    UserProfile activeProfile,
+    VpnDevice device,
+    IpActivationAttempt networkAttempt,
+  ) async {
+    final String deviceId = device.deviceId;
+    final bool lastProfile = !device.profiles.any(
+      (profile) =>
+          profile.protocol != VpnProtocol.amneziaWg &&
+          profile.status == 'active',
+    );
+    _cancelProfilePreparation();
+    await _stopActiveTunnelBeforeChange();
+    context.check();
+    networkAttempt.check();
+    // As the tunnel stops, Android destroys the sockets of the VPN's network,
+    // and for a moment a new connection still leaves by it: the first request
+    // after the stop can die before it reaches the API, which left the user
+    // disconnected (VM campaign of 14/12, D3). The release is idempotent: it
+    // is sent again once the network has settled. A profile the API no
+    // longer knows was released by an attempt whose answer was lost.
+    const pauses = VpnAppController._resendPauses;
+    for (var sent = 0; ; sent++) {
+      try {
+        await _authorized((access) {
+          context.check();
+          networkAttempt.check();
+          return (_api as AmneziaApiRepository).revokeAmneziaProfile(
+            token: access,
+            deviceId: deviceId,
+          );
+        });
+        break;
+      } on ApiNetworkException catch (error) {
+        context.check();
+        networkAttempt.check();
+        if (sent == pauses.length ||
+            error.code == 'network_timeout' ||
+            error.stage == 'client') {
+          rethrow;
+        }
+        await _migrationDelay(pauses[sent]);
+      } on ApiFailure catch (error) {
+        context.check();
+        networkAttempt.check();
+        if (sent == 0 || error.statusCode != 404) rethrow;
+        break;
+      }
+    }
+    context.check();
+    networkAttempt.check();
+    if (lastProfile) {
+      await _replaceRevokedLocalIdentity(
+        activeProfile.userId,
+        migrationContext: context,
+        networkAttempt: networkAttempt,
+      );
+      return false;
+    }
+    await (_tunnel as AmneziaNativeGateway).clearAmneziaIdentity(
+      accountId: activeProfile.userId,
+      deviceId: deviceId,
+    );
+    context.check();
+    networkAttempt.check();
+    _removeAmneziaMetadata(deviceId);
+    return true;
   }
 
   void _removeAmneziaMetadata(String deviceId) {
@@ -481,7 +558,6 @@ extension VpnAmneziaWg on VpnAppController {
       return;
     }
     final key = switch (failure.code) {
-      'device_location_locked' => 'connection.amneziaLocationLocked',
       'amneziawg_profile_exists' => 'connection.amneziaConflict',
       'device_exists' when amnezia => 'connection.amneziaConflict',
       'device_identity_revoked' when amnezia => 'connection.renewAmneziaBody',

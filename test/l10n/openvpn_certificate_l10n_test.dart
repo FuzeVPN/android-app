@@ -1,6 +1,6 @@
 // Renouvellement automatique du certificat OpenVPN : textes des 70 langues.
 // Les deux avis natifs ne demandent plus un « renouvellement du profil » que
-// l'interface ne proposait pas, et la durée de validité a ses libellés.
+// l'interface ne proposait pas.
 import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/l10n/app_copy.dart';
@@ -53,66 +53,5 @@ void main() {
       }
       expect(required, isNot(expired), reason: language.tag);
     }
-  });
-
-  test('la validité du certificat a ses libellés (70 langues)', () {
-    const date = '9 FEB 2027';
-    for (final language in AppLanguages.all) {
-      final l = lookupAppLocalizations(language.locale);
-      final label = AppCopy.resolve(l, 'connection.certificate');
-      expect(label, contains('OpenVPN'), reason: language.tag);
-      final valid = AppCopy.resolve(
-        l,
-        'connection.certificateValidUntil',
-        arguments: {'date': date},
-      );
-      final expired = AppCopy.resolve(
-        l,
-        'connection.certificateExpired',
-        arguments: {'date': date},
-      );
-      for (final line in [valid, expired]) {
-        expect(line, contains(date), reason: language.tag);
-        expect(line, isNot(contains('{')), reason: language.tag);
-        expect(
-          line.replaceAll(date, '').trim(),
-          isNotEmpty,
-          reason: language.tag,
-        );
-      }
-      expect(valid, isNot(expired), reason: language.tag);
-      final hint = AppCopy.resolve(l, 'connection.certificateAutoRenewal');
-      final renew = AppCopy.resolve(l, 'action.renew');
-      for (final (key, text) in [
-        ('connection.certificateAutoRenewal', hint),
-        ('action.renew', renew),
-      ]) {
-        expect(text.trim(), isNotEmpty, reason: language.tag);
-        // An unknown key resolves to itself.
-        expect(text, isNot(key), reason: language.tag);
-      }
-      expect(renew.length, lessThanOrEqualTo(28), reason: language.tag);
-    }
-  });
-
-  test('les libellés français et anglais', () {
-    final fr = lookupAppLocalizations(const Locale('fr'));
-    expect(fr.connection_certificate, 'Certificat OpenVPN');
-    expect(fr.connection_certificateValidUntil('X'), 'Valable jusqu’au X');
-    expect(fr.connection_certificateExpired('X'), 'Expiré le X');
-    expect(
-      fr.connection_certificateAutoRenewal,
-      'Renouvelé automatiquement à la prochaine connexion.',
-    );
-    expect(fr.action_renew, 'Renouveler');
-    final en = lookupAppLocalizations(const Locale('en'));
-    expect(en.connection_certificate, 'OpenVPN certificate');
-    expect(en.connection_certificateValidUntil('X'), 'Valid until X');
-    expect(en.connection_certificateExpired('X'), 'Expired on X');
-    expect(
-      en.connection_certificateAutoRenewal,
-      'Renewed automatically at the next connection.',
-    );
-    expect(en.action_renew, 'Renew');
   });
 }

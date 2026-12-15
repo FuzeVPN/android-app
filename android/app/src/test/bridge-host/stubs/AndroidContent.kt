@@ -11,7 +11,9 @@ open class Context {
     open val packageManager: PackageManager get() = PackageManager()
     open val contentResolver: ContentResolver get() = ContentResolver()
     val services: MutableMap<Class<*>, Any> = Collections.synchronizedMap(mutableMapOf())
-    val startedActivities: MutableList<Intent> = Collections.synchronizedList(mutableListOf())
+    // Read by the test thread while the bridge's threads add to it: iterating a synchronizedList
+    // there throws ConcurrentModificationException now and then.
+    val startedActivities: MutableList<Intent> = java.util.concurrent.CopyOnWriteArrayList()
     /** Models a device without the requested activity (Settings.ACTION_VPN_SETTINGS may be absent). */
     @Volatile var missingActivity: String? = null
 

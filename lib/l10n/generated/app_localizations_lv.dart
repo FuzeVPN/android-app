@@ -294,45 +294,26 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Atkarībā no pieejamības vispirms izmēģina WireGuard, tad AmneziaWG un visbeidzot Stealth.';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'Vispirms izmēģina WireGuard un pēc tam AmneziaWG, ja tas ir pieejams.';
+      'Ieteicams. FuzeVPN izmanto ātrāko savienojumu un maina protokolu tikai tad, ja jūsu tīkls šo savienojumu bloķē. Jums nekas nav jāiestata.';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'Ātrs un drošs: labākā izvēle ikdienai.';
+      'Ātrākais. Gandrīz acumirklīgs savienojums un augsts datu pārraides ātrums ar modernu šifrēšanu: īstā izvēle ikdienai, straumēšanai un spēlēm.';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Var izvēlēties tikai manuāli. Plaši saderīgs, bet lēnāks par WireGuard.';
+      'Drošā izvēle. Vairāk nekā divdesmit gadu laikā pārbaudīts protokols, vairākkārt auditēts un atzīts par uzticamu.';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'Tīkliem un valstīm, kas bloķē VPN: savienojums izskatās kā parasta tīmekļa datplūsma. Lēnāks: paturiet to rezervē.';
+      'Pēdējā iespēja – tīkliem, kas bloķē visus VPN. Lēnāks par citiem protokoliem: izmantojiet tikai tad, ja ar citiem savienojumu izveidot neizdodas.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'Tiešs UDP tunelis tikai saderīgos serveros.';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'Lai mainītu atrašanās vietu, atvienojiet VPN un noņemiet AmneziaWG profilu.';
-
-  @override
-  String get connection_removeAmneziaTitle => 'Vai noņemt AmneziaWG profilu?';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'Lietotne noņems AmneziaWG profilu un izdzēsīs tā atslēgu no šīs ierīces. Pārējie profili tiks saglabāti.';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'Šis ir vienīgais ierīces profils. Noņemot to, tiks izdzēsta tā atslēga, ierīce tiks noņemta no jūsu konta un atbrīvosies vieta citai ierīcei.';
+      'Tīkliem, kas bloķē WireGuard. Izvēlieties to tikai tad, ja citādi savienojumu neizdodas izveidot.';
 
   @override
   String get connection_renewAmneziaTitle =>
@@ -559,9 +540,6 @@ class AppLocalizationsLv extends AppLocalizations {
   String get action_remove => 'Noņemt';
 
   @override
-  String get action_removeAmneziaProfile => 'Noņemt AmneziaWG';
-
-  @override
   String get settings_title => 'Iestatījumi';
 
   @override
@@ -658,9 +636,6 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get action_copy => 'Kopēt';
-
-  @override
-  String get action_renew => 'Atjaunot';
 
   @override
   String get action_update => 'Atjaunināt';
@@ -1766,23 +1741,6 @@ class AppLocalizationsLv extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'Ja Android uztur VPN aktīvu, atvērtajos iestatījumos izslēdziet „Vienmēr ieslēgts VPN“.';
-
-  @override
-  String get connection_certificate => 'OpenVPN sertifikāts';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return 'Derīgs līdz $date';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return 'Derīgums beidzās $date';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'Tiks automātiski atjaunots nākamajā savienošanās reizē.';
 
   @override
   String get protection_learnMore => 'Uzziniet par Android aizsardzību';

@@ -36,6 +36,13 @@ internal object DeviceProfile {
         }
     }
 
+    /** Whether a remote drives the app. Unreadable: a phone, as for Dart. */
+    fun television(context: Context): Boolean = try {
+        read(context)["television"] == true
+    } catch (_: RuntimeException) {
+        false
+    }
+
     fun read(context: Context): Map<String, Any> {
         val packages = context.packageManager
         val uiMode = (context.getSystemService(Context.UI_MODE_SERVICE) as? UiModeManager)?.currentModeType

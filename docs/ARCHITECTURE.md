@@ -3,7 +3,7 @@
 Audit de qualification du 14 octobre 2026 : [Q008](VALIDATION.md#q008), [Q009](VALIDATION.md#q009), [Q010](VALIDATION.md#q010), [Q011](VALIDATION.md#q011), [Q014](VALIDATION.md#q014), [Q017](VALIDATION.md#q017), [Q018](VALIDATION.md#q018), [Q025](VALIDATION.md#q025), [Q026](VALIDATION.md#q026), [Q027](VALIDATION.md#q027), [Q028](VALIDATION.md#q028), [Q029](VALIDATION.md#q029), [Q032](VALIDATION.md#q032).
 
 
-Version source **1.3.0+80300** en développement. Ce guide décrit le comportement implémenté
+Version source **1.3.1+80301**. Ce guide décrit le comportement implémenté
 dans ce client. Les réponses API
 attendues ci-dessous sont les contraintes du client ; ce document ne remplace
 pas le contrat serveur et ne constate pas l'état de la production. Les
@@ -272,9 +272,10 @@ furtif si l’appareil a les accès requis.
 AmneziaWG ou rattache le profil à l’appareil existant, y compris pour un
 invité. Dans l’autre sens, `POST /v1/devices/{id}/profiles/wireguard`
 permet d’ajouter WireGuard à ce même appareil. Le rattachement conserve la
-place dans le quota. Un profil AmneziaWG actif verrouille l’emplacement.
-Tunnel arrêté, l’utilisateur peut confirmer le retrait de ce profil. Le
-retrait du dernier profil supprime aussi l’appareil logique.
+place dans le quota. L’API lie un profil AmneziaWG à son nœud : le client
+le retire lui-même quand l’appareil change d’emplacement (voir
+[Déplacement et révocation](#déplacement-et-révocation)). L’interface ne
+propose aucun retrait manuel.
 
 Le client mémorise l’identifiant dès l’acceptation, y compris sur `202`.
 Pendant `activating`, il relit le profil avec une attente bornée et annulable
@@ -301,8 +302,39 @@ changements de réseau et le blocage après révocation.
 
 ### Déplacement et révocation
 
-Si le client détecte un profil AmneziaWG, il bloque le déplacement et
-préserve les autres profils. Sinon, WireGuard tente directement
+L’API refuse de déplacer un appareil qui porte un profil AmneziaWG
+(`409 device_location_locked`) et n’a pas de migration pour ce profil. Si
+le client détecte ce profil à un autre emplacement que la destination, il
+le libère lui-même avant le déplacement, sans rien demander à l’utilisateur
+(`_releaseAmneziaForMove`) : tunnel arrêté, `DELETE` du profil, clé
+AmneziaWG locale effacée. Les autres profils sont préservés, et la
+préparation qui suit rattache un profil AmneziaWG au nouveau nœud. Si ce
+profil était le seul de l’appareil, l’API retire l’appareil avec lui : le
+client remplace alors son identité locale et la connexion enregistre de
+nouveau l’appareil à la destination. Si l’API refuse le retrait, rien n’est
+déplacé et le profil reste en place. Un rattachement concurrent peut encore
+faire échouer un déplacement par `device_location_locked` : le client ne
+retire alors rien, et l’essai suivant libère le profil.
+
+À l’arrêt du tunnel, Android détruit les sockets du réseau du VPN, et une
+connexion ouverte dans l’instant qui suit part encore par lui : le `DELETE`
+du profil peut mourir avant d’atteindre l’API. Ce retrait est idempotent :
+sur un échec de transport (hors délai dépassé), le client le renvoie après
+0,4 s puis 1,2 s. Un `404` à un renvoi signifie que le premier envoi avait
+abouti et que sa réponse s’est perdue ; le déplacement continue. La lecture
+du catalogue qui ouvre toute connexion est renvoyée de la même façon dans
+les cinq secondes qui suivent un arrêt de tunnel demandé par l’application :
+c’est la première requête d’un changement d’emplacement.
+
+Pendant tout le travail de connexion de l’application (de l’appui à la fin
+de l’essai), Flutter le signale au pont (`setAppRequest`) ; un changement
+d’emplacement le signale avant d’arrêter son tunnel. Tant qu’aucun tunnel n’existe, la tuile affiche alors
+« Opération VPN en cours… », inactive, au lieu de proposer le profil
+enregistré que cette demande est en train de remplacer, et un clic ne
+connecte rien. Le signal ne vit qu’en mémoire et tombe avec l’activité qui
+l’a posé.
+
+Ensuite, WireGuard tente directement
 `POST /v1/devices` avec la destination. Si le serveur renvoie
 `device_location_locked`, le client révoque uniquement le profil OpenVPN.
 Après le `204`, il efface atomiquement l'identité OpenVPN locale et
@@ -461,8 +493,7 @@ relance du VPN permanent. Flutter lit le délai restant dans
 `getOpenVpnCertificateStatus` (`retry_after_seconds`) avant toute création ou
 tout renouvellement, et donne au pont celui d'un `429` reçu
 (`deferOpenVpnProfileRequests`). L'app affiche alors « Trop de tentatives »
-et « Réessayez dans X minutes », sans rien envoyer ; le bouton « Renouveler »
-vérifie ce délai avant d'arrêter le tunnel. Un renouvellement natif refusé
+et « Réessayez dans X minutes », sans rien envoyer. Un renouvellement natif refusé
 ainsi par un clic sur la tuile finit en `openvpn_renewal_rate_limited`, et
 l'état d'erreur publié porte l'échéance (`retry_at`, en millisecondes) pour le
 même message. Une reprise après interruption ou une reprise système attend
@@ -475,13 +506,16 @@ aussitôt, puis connexion avec la nouvelle génération.
 
 Un tunnel resté connecté n'est pas interrompu pour renouveler : le serveur
 révoque l'ancien certificat à chaque renouvellement. Il l'est à sa prochaine
-reconnexion. Les options de connexion affichent l'échéance du certificat
-stocké et un bouton « Renouveler ». Avant d'arrêter le tunnel, cette action
-relit la liste des appareils pour connaître l'emplacement de l'appareil actuel.
-Si le lieu reste inconnu ou si le catalogue y exclut OpenVPN, le renouvellement
-est suspendu. Sinon, l'application renouvelle le certificat et reconnecte
-OpenVPN en transmettant au pont le lieu confirmé, même si la préférence
-mémorisée désigne un autre lieu.
+reconnexion. Les options de connexion n'affichent ni l'échéance du certificat
+ni action de renouvellement : rien n'est demandé à l'utilisateur. Le
+contrôleur garde un renouvellement explicite (`renewOpenVpnProfile`), qu'aucun
+écran n'appelle : avant d'arrêter le tunnel, il relit la liste des appareils
+pour connaître l'emplacement de l'appareil actuel. Si le lieu reste inconnu
+ou si le catalogue y exclut OpenVPN, le renouvellement est suspendu. Si la
+liste est injoignable et qu'aucun tunnel n'est actif, la demande reste en
+attente dans le pont et la prochaine connexion renouvelle. Sinon, il
+renouvelle le certificat et reconnecte OpenVPN en transmettant au pont le
+lieu confirmé, même si la préférence mémorisée désigne un autre lieu.
 
 ### Erreurs et reprises
 
@@ -1021,7 +1055,7 @@ Pendant cette attente :
   (identité WireGuard invalide, session expirée, aucun état prêt au démarrage
   par Android), l'erreur d'une connexion explicite dont le moteur l'a démarré,
   et ce qui remplace ces états sans établir de tunnel (déconnexion interne,
-  changement de lieu, « Renouveler » refusé, nouvel essai qui échoue). Il dit
+  changement de lieu, renouvellement refusé, nouvel essai qui échoue). Il dit
   alors ce que disent les réglages, ou « inconnu » (le VPN permanent, sur
   Android 12 et plus). Seul « actif » vient toujours d'Android. Sans service, l'état publié
   dit « inconnu », sauf pour ce que la reprise affiche sans tunnel, où les
@@ -1230,18 +1264,22 @@ le mode VPN permanent.
 
 ## Mode furtif et protocole Automatique
 
-Dans Connexion > Options avancées > Protocole, l’app présente dans cet
-ordre Automatique, WireGuard, [AmneziaWG](#amneziawg-direct), OpenVPN et
-Furtif. La préférence `fuzevpn.preference.ui.selected_protocol` conserve le
-choix de l’utilisateur. Une valeur inconnue ou absente vaut Automatique.
-Une connexion réussie laisse ce choix intact.
+Dans Connexion > Options avancées > Protocole, l’app présente toujours les
+cinq mêmes choix, dans cet ordre : Automatique, WireGuard, OpenVPN,
+[AmneziaWG](#amneziawg-direct) et Furtif (`ProtocolOptions.order`). Chacun
+porte une description de ce qu’il apporte, pas de son fonctionnement. Un
+choix que l’emplacement ou le compte n’offre pas reste listé, libellé
+« indisponible » et inactif : l’offre Furtif est décidée par l’API pour
+chaque compte. La préférence `fuzevpn.preference.ui.selected_protocol`
+conserve le choix de l’utilisateur. Une valeur inconnue ou absente vaut
+Automatique. Une connexion réussie laisse ce choix intact.
 
 | Choix | Ordre des essais au même emplacement |
 | --- | --- |
 | Automatique (par défaut) | WireGuard direct, puis AmneziaWG, puis Furtif. Chaque étape nécessite son profil et ses accès. Le premier succès arrête la séquence. |
 | WireGuard | WireGuard direct uniquement. |
-| AmneziaWG | AmneziaWG 3.1 uniquement, aux emplacements compatibles. |
 | OpenVPN | OpenVPN uniquement, sur sélection manuelle. |
+| AmneziaWG | AmneziaWG 3.1 uniquement, aux emplacements compatibles. |
 | Furtif | WireGuard via les entrées furtives, dans l’ordre de l’API. Aucun essai direct. |
 
 **Préparation.** Dès que la session autorise l’accès VPN et que l’API a

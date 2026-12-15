@@ -1164,17 +1164,7 @@ class LockedLocationBanner extends StatelessWidget {
             ),
           ),
           const SizedBox(width: 12),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(_locationLockMessage(context, controller)),
-                if (controller.amneziaLocationLocked &&
-                    controller.hasAmneziaProfile)
-                  _RemoveAmneziaProfile(controller: controller),
-              ],
-            ),
-          ),
+          Expanded(child: Text(_locationLockMessage(context, controller))),
         ],
       ),
     ),
@@ -1185,9 +1175,7 @@ String _locationLockMessage(
   BuildContext context,
   VpnAppController controller,
 ) => context.copy(
-  controller.amneziaLocationLocked
-      ? 'connection.amneziaLocationLocked'
-      : controller.amneziaRenewalRequired
+  controller.amneziaRenewalRequired
       ? 'connection.renewAmneziaBody'
       : 'locations.changeBusy',
 );

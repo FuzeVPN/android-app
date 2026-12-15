@@ -21,7 +21,7 @@ If the page is unavailable, do not post details publicly; wait for the private
 channel to be available. No unverified security email address or response-time
 commitment is listed here.
 
-The source tree targets **1.3.0+80300** (unreleased). The previous
+The source tree targets **1.3.1+80301**. The previous
 source tag is `v1.2.2` (build 80202). The dated
 [qualification registry](docs/VALIDATION.md) identifies tested versions and
 open prerequisites. Signed APKs are published as GitHub Releases (see

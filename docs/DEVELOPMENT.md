@@ -3,13 +3,13 @@
 Audit de qualification du 14 octobre 2026 : [Q001](VALIDATION.md#q001), [Q003](VALIDATION.md#q003), [Q004](VALIDATION.md#q004), [Q006](VALIDATION.md#q006), [Q008](VALIDATION.md#q008), [Q009](VALIDATION.md#q009), [Q010](VALIDATION.md#q010), [Q011](VALIDATION.md#q011), [Q012](VALIDATION.md#q012), [Q013](VALIDATION.md#q013), [Q014](VALIDATION.md#q014), [Q015](VALIDATION.md#q015), [Q016](VALIDATION.md#q016), [Q017](VALIDATION.md#q017), [Q026](VALIDATION.md#q026), [Q027](VALIDATION.md#q027), [Q028](VALIDATION.md#q028), [Q032](VALIDATION.md#q032).
 
 
-Version source **1.3.0+80300** en développement. Le dépôt public contient
+Version source **1.3.1+80301**. Le dépôt public contient
 le code et les dépendances natives nécessaires à la compilation. Le
 [guide des APK](APK.fr.md) décrit les fichiers distribués sur GitHub.
 
 Les commandes de ce guide partent de la racine du dépôt, sauf
-indication contraire. Le 13 décembre 2026, la version de travail 1.3.0 a passé
-4 611 tests Flutter, 769 tests JVM, 326 tests Python et 463 tests du pont
+indication contraire. Le 15 décembre 2026, la version 1.3.1 a passé
+4 617 tests Flutter, 770 tests JVM, 326 tests Python et 464 tests du pont
 `bridge-host`. Android Lint ne signale aucune erreur ni aucun avertissement.
 L’APK universel et l’AAB de contrôle, tous deux non signés, contiennent
 les mêmes bibliothèques `libwg-go.so` pour ARMv7, ARM64 et x86_64.
@@ -531,10 +531,10 @@ d'instrumentation existant : ne l'utiliser que s'il correspond aux sources à
 valider. Les délais sont réglables avec `-ConnectionTimeoutSeconds` et
 `-MigrationTimeoutSeconds`.
 
-Ce script cible WireGuard et OpenVPN. Ses déplacements supposent un appareil
-sans profil AmneziaWG actif. Sur les emplacements qui proposent ce profil,
-sa préparation peut verrouiller le déplacement. Vérifier ce prérequis avant
-la campagne (voir [Déplacement et révocation](ARCHITECTURE.md#déplacement-et-révocation)).
+Ce script cible WireGuard et OpenVPN. Sur les emplacements qui proposent
+AmneziaWG, la préparation rattache ce profil à l'appareil, et chaque
+déplacement le retire puis le recrée à l'arrivée : compter ces requêtes dans
+les limites de l'API (voir [Déplacement et révocation](ARCHITECTURE.md#déplacement-et-révocation)).
 
 Le script active explicitement les deux scénarios par `redmi_lifecycle=true`.
 Une suite Android générique les ignore. Le premier couvre les connexions et
@@ -591,7 +591,7 @@ Les contrôles suivants couvrent le reste du cycle de vie du VPN.
 | Révocation et session | Vérifier arrêt, effacement limité à l'identité concernée, perte de session et changement de compte. |
 | Renouvellement OpenVPN | Utiliser un certificat à J-7 ou expiré ; vérifier `/renew`, reprise du même CSR et conservation de l'identité active en cas d'échec API. |
 | Renouvellement OpenVPN sans l'application | Avec ce même certificat, sans ouvrir l'application : changer de réseau pendant le tunnel, cliquer la tuile, puis redémarrer avec le VPN permanent et « Bloquer les connexions sans VPN ». Vérifier que la requête `/renew` part hors du tunnel, que le tunnel revient avec le nouveau certificat et que la reprise suivante n'appelle plus l'API. Rejouer avec l'API injoignable : arrêt sur `openvpn_renewal_required`, puis renouvellement par « Se connecter » avec le même CSR. Build debug : `--dart-define=FUZEVPN_API_BASE_URL=https://…` vaut aussi pour cette requête native. |
-| Limites de l'API OpenVPN | Après six créations ou renouvellements dans l'heure, vérifier « Trop de tentatives » et « Réessayez dans X minutes » (`Retry-After`), puis qu'aucune requête ne part avant ce délai, ni par « Se connecter » ou « Renouveler », ni par la tuile. Avec un CSR en attente dont le certificat a expiré (`409 openvpn_renewal_expired`), vérifier un second envoi aussitôt, avec un autre CSR, puis la connexion. |
+| Limites de l'API OpenVPN | Après six créations ou renouvellements dans l'heure, vérifier « Trop de tentatives » et « Réessayez dans X minutes » (`Retry-After`), puis qu'aucune requête ne part avant ce délai, ni par « Se connecter », ni par la tuile. Avec un CSR en attente dont le certificat a expiré (`409 openvpn_renewal_expired`), vérifier un second envoi aussitôt, avec un autre CSR, puis la connexion. |
 | Consentement et interruptions | Refuser la permission VPN, interrompre une préparation et confirmer l'absence de boucle ou de second tunnel. |
 | Interface | Vérifier hiérarchie, recherche, favoris, confirmation, capacité refusée, soixante-dix langues, RTL et notifications. |
 | Diagnostics | Vérifier consentements séparés, export, absence de secrets et exactitude des contrôles inconnus/non exécutés. |
@@ -604,7 +604,7 @@ pour cet envoi.
 
 ## Revue de publication des sources
 
-- [ ] Version de `pubspec.yaml` (**1.3.0+80300**), matrice du poste, dépendances et provenance natives
+- [ ] Version de `pubspec.yaml` (**1.3.1+80301**), matrice du poste, dépendances et provenance natives
       décrites ; entrées verrouillées et fixtures amont conservées.
 - [ ] Sources, patches, assets, licences, notices et instructions présentes,
       liens du dépôt utilisables sans historique de rapports locaux.
@@ -827,7 +827,7 @@ découvertes par les tests JVM Gradle ; leurs reçus restent séparés et
 obligatoires. Les seuils de `HOST_JUNIT_MINIMUMS` dans
 `tools/validation_support.py` imposent 44 tests JUnit et
 20 scénarios JavaScript pour `turnstile-bridge`, 31 tests pour
-`command-epochs` et 463 pour `bridge-host`. La suite du pont couvre
+`command-epochs` et 464 pour `bridge-host`. La suite du pont couvre
 notamment les autorisations de la tuile, les diagnostics, les invités, le
 démarrage par Android, la reprise furtive, les identités AmneziaWG, les
 profils préparés, leur consultation au démarrage hors ligne et le choix

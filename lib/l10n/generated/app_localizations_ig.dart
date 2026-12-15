@@ -292,46 +292,26 @@ class AppLocalizationsIg extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Na-ebu ụzọ nwalee WireGuard, soro ya nwalee AmneziaWG, mesịa nwalee Stealth, dabere na ndị dị.';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'Na-ebu ụzọ nwalee WireGuard, mesịa nwalee AmneziaWG ma ọ bụrụ na ọ dị.';
+      'A na-akwado ya. FuzeVPN na-eji njikọ kachasị ọsọ, ọ na-agbanwekwa protocol naanị ma ọ bụrụ na netwọk gị egbochie ya. Ọ dịghị ihe ị ga-edozi.';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'Ọ dị ọsọ ma dịkwa nchebe: nhọrọ kacha mma maka ụbọchị niile.';
+      'Nke kachasị ọsọ. Njikọ fọrọ nke nta ka ọ bụrụ ozugbo na ọsọ dị elu, ya na izo ozi nke oge a: nhọrọ kacha mma maka ojiji kwa ụbọchị, streaming na egwuregwu.';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Ị ga-eji aka gị họrọ ya. Ọ na-arụ ọrụ n’ọtụtụ netwọk, mana ọ dị nwayọọ karịa WireGuard.';
+      'Nhọrọ a pụrụ ịtụkwasị obi. Protocol e nwalere ihe karịrị afọ iri abụọ, e nyochala ya ọtụtụ ugboro, a makwaara ya maka ntụkwasị obi ya.';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'Maka netwọk na mba ndị na-egbochi VPN: ọ na-eme ka njikọ gị yie okporo ụzọ weebụ nkịtị. Ọ dị nwayọ: debe ya ka ọ bụrụ ndabere.';
+      'Dị ka ụzọ ikpeazụ, maka netwọk ndị na-egbochi VPN niile. Ọ dị nwayọ karịa protocol ndị ọzọ: jiri ya naanị ma ọ bụrụ na ọ dịghị protocol ọzọ na-ejikọ.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'Tunnel UDP na-ejikọ ozugbo naanị na sava ndị na-akwado ya.';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'Iji gbanwee ebe, wepụ profaịlụ AmneziaWG mgbe VPN gị na-ejikọtaghị.';
-
-  @override
-  String get connection_removeAmneziaTitle =>
-      'Ị chọrọ iwepụ profaịlụ AmneziaWG?';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'Ngwa a ga-ewepụ profaịlụ AmneziaWG ma hichapụ igodo ya na ngwaọrụ a. Profaịlụ ndị ọzọ ga-adịgide.';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'Nke a bụ naanị profaịlụ dị na ngwaọrụ a. Ọ bụrụ na i wepụ ya, a ga-ehichapụ igodo ya ma wepụ ngwaọrụ a na akaụntụ gị. Nke a ga-eme ka e nwee ohere maka ngwaọrụ ọzọ.';
+      'Maka netwọk ndị na-egbochi WireGuard. Họrọ ya naanị ma ọ bụrụ na ị nweghị ike ijikọ n’ụzọ ọzọ.';
 
   @override
   String get connection_renewAmneziaTitle =>
@@ -551,9 +531,6 @@ class AppLocalizationsIg extends AppLocalizations {
   String get action_remove => 'Wepụ';
 
   @override
-  String get action_removeAmneziaProfile => 'Wepụ AmneziaWG';
-
-  @override
   String get settings_title => 'Ntọala';
 
   @override
@@ -650,9 +627,6 @@ class AppLocalizationsIg extends AppLocalizations {
 
   @override
   String get action_copy => 'Depụta';
-
-  @override
-  String get action_renew => 'Megharịa';
 
   @override
   String get action_update => 'Melite';
@@ -1720,23 +1694,6 @@ class AppLocalizationsIg extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'Ọ bụrụ na Android ka na-edobe VPN n’ọrụ, gbanyụọ VPN na-arụ ọrụ mgbe niile na ntọala ndị ga-emeghe.';
-
-  @override
-  String get connection_certificate => 'Asambodo OpenVPN';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return 'Ọ dị ire ruo $date';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return 'Ọ gwụrụ oge na $date';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'A ga-emegharị ya akpaaka na njikọ na-esote.';
 
   @override
   String get protection_learnMore => 'Mụta banyere nchebe Android';

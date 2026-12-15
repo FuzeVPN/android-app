@@ -24,8 +24,8 @@ void amneziaInterfaceTests() {
       expect(options.map((tile) => tile.label), [
         'Automatique',
         'WireGuard',
-        'AmneziaWG',
         'OpenVPN',
+        'AmneziaWG',
         'Furtif',
       ]);
       expect(options.singleWhere((tile) => tile.selected).label, 'Automatique');
@@ -41,13 +41,16 @@ void amneziaInterfaceTests() {
       expect(_protocolOptionsShown(tester), [
         'automatic',
         'wireguard',
-        'amneziawg',
         'openvpn',
+        'amneziawg',
+        'stealth',
       ]);
       expect(_protocolTile(tester, 'automatic').selected, isTrue);
+      expect(_protocolTile(tester, 'amneziawg').label, 'AmneziaWG');
       expect(
         find.text(
-          'Tunnel UDP direct, uniquement sur les serveurs compatibles.',
+          'Pour les réseaux qui bloquent WireGuard. À choisir seulement si '
+          'la connexion échoue autrement.',
         ),
         findsOneWidget,
       );
@@ -63,8 +66,10 @@ void amneziaInterfaceTests() {
       expect(h.tunnel.amneziaConnections, isEmpty);
     });
 
-    testWidgets('no 3.1 capability hides a new choice but preserves an '
-        'unavailable preference until an explicit change', (tester) async {
+    testWidgets('no 3.1 capability shows the choice as unavailable and '
+        'preserves an unavailable preference until an explicit change', (
+      tester,
+    ) async {
       final h = await _amneziaHarness(compatible: false);
       await _showProtocolOptions(tester, h.controller);
       final tile = _protocolTile(tester, 'amneziawg');
@@ -75,7 +80,12 @@ void amneziaInterfaceTests() {
       expect(tester.widget<FilledButton>(connect).onPressed, isNull);
       expect(_protocolTile(tester, 'automatic').selected, isFalse);
       await tap(tester, _protocolOption('wireguard'));
-      expect(_protocolOption('amneziawg'), findsNothing);
+      expect(_protocolTile(tester, 'amneziawg').selected, isFalse);
+      expect(_protocolTile(tester, 'amneziawg').onSelected, isNull);
+      expect(
+        _protocolTile(tester, 'amneziawg').label,
+        'AmneziaWG indisponible',
+      );
       expect(tester.widget<FilledButton>(connect).onPressed, isNotNull);
       expect(h.controller.selectedProtocol, VpnProtocol.wireGuard);
     });
@@ -127,8 +137,8 @@ void amneziaInterfaceTests() {
       expect(_protocolOptionsShown(tester), [
         'automatic',
         'wireguard',
-        'amneziawg',
         'openvpn',
+        'amneziawg',
         'stealth',
       ]);
       expect(_protocolTile(tester, 'amneziawg').selected, isTrue);
@@ -137,7 +147,8 @@ void amneziaInterfaceTests() {
       await tap(tester, _protocolOption('stealth'));
       expect(h.controller.protocolPreference, ProtocolPreference.stealth);
       expect(_protocolTile(tester, 'stealth').selected, isTrue);
-      expect(_protocolOption('amneziawg'), findsNothing);
+      expect(_protocolTile(tester, 'amneziawg').selected, isFalse);
+      expect(_protocolTile(tester, 'amneziawg').onSelected, isNull);
     });
 
     testWidgets('an incompatible sibling server cannot be selected', (
@@ -182,51 +193,30 @@ void amneziaInterfaceTests() {
       expect(_protocolTile(tester, 'amneziawg').selected, isFalse);
       expect(_protocolTile(tester, 'amneziawg').onSelected, isNull);
       expect(h.preferences.selectedProtocol, 'automatic');
-      expect(tester.widget<TextButton>(remove).onPressed, isNull);
+      expect(remove, findsNothing);
       await tap(tester, find.byKey(const PageStorageKey('connection-details')));
       expect(find.text('Dernier échange sécurisé'), findsOneWidget);
     });
 
-    for (final last in [false, true]) {
-      testWidgets('TV confirms profile removal and explains the effect '
-          '(last profile: $last)', (tester) async {
+    for (final television in [false, true]) {
+      testWidgets('a device that carries AmneziaWG is never asked to remove '
+          'it (television: $television)', (tester) async {
         final h = await _amneziaHarness(
-          profiles: {VpnProtocol.amneziaWg, if (!last) VpnProtocol.wireGuard},
+          profiles: {VpnProtocol.amneziaWg, VpnProtocol.wireGuard},
         );
-        await _showProtocolOptions(tester, h.controller, television: true);
-        expect(
-          find.textContaining('retirez le profil AmneziaWG'),
-          findsOneWidget,
+        await _showProtocolOptions(
+          tester,
+          h.controller,
+          television: television,
         );
-        await tap(tester, remove);
-        expect(find.text('Retirer le profil AmneziaWG ?'), findsOneWidget);
-        expect(
-          find.textContaining(last ? 'libérera sa place' : 'autres profils'),
-          findsOneWidget,
-        );
-        expect(tester.widget<TextButton>(cancel).autofocus, isTrue);
-        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
-        await tester.pumpAndSettle();
-        expect(find.byType(AlertDialog), findsNothing);
-        expect(h.api.revokedAmnezia, isEmpty);
-        await tap(tester, remove);
-        await tap(tester, confirm);
-        expect(h.api.revokedAmnezia, [('session-a', 'device-current')]);
+        expect(h.controller.hasAmneziaProfile, isTrue);
+        expect(h.controller.canChangeLocation, isTrue);
         expect(remove, findsNothing);
-        expect(h.controller.amneziaLocationLocked, isFalse);
+        expect(find.textContaining('Retirer'), findsNothing);
+        expect(find.textContaining('retirez'), findsNothing);
+        expect(h.api.revokedAmnezia, isEmpty);
       });
     }
-
-    testWidgets('a dialog cannot remove a different device’s profile', (
-      tester,
-    ) async {
-      final h = await _amneziaHarness(profiles: {VpnProtocol.amneziaWg});
-      await _showProtocolOptions(tester, h.controller);
-      await tap(tester, remove);
-      h.controller.currentDeviceId = 'device-changed';
-      await tap(tester, confirm);
-      expect(h.api.revokedAmnezia, isEmpty);
-    });
 
     testWidgets('after a revocation only explicit consent renews the key', (
       tester,
@@ -253,9 +243,7 @@ void amneziaInterfaceTests() {
       expect(h.tunnel.clearedAmnezia, hasLength(1));
     });
 
-    testWidgets('the option and profile action fit large RTL text', (
-      tester,
-    ) async {
+    testWidgets('the options fit large RTL text', (tester) async {
       final h = await _amneziaHarness(profiles: {VpnProtocol.amneziaWg});
       await _showProtocolOptions(
         tester,
@@ -265,7 +253,7 @@ void amneziaInterfaceTests() {
         width: 320,
       );
       expect(_protocolTile(tester, 'amneziawg').selected, isTrue);
-      expect(remove, findsOneWidget);
+      expect(remove, findsNothing);
       expect(tester.takeException(), isNull);
     });
   });

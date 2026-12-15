@@ -3,7 +3,7 @@
 Audit de qualification du 14 octobre 2026 : [Q001](VALIDATION.md#q001), [Q004](VALIDATION.md#q004), [Q005](VALIDATION.md#q005), [Q006](VALIDATION.md#q006), [Q007](VALIDATION.md#q007), [Q010](VALIDATION.md#q010), [Q011](VALIDATION.md#q011), [Q012](VALIDATION.md#q012), [Q013](VALIDATION.md#q013), [Q014](VALIDATION.md#q014), [Q015](VALIDATION.md#q015), [Q016](VALIDATION.md#q016), [Q031](VALIDATION.md#q031).
 
 
-Version source **1.3.0+80300** en développement. Les commandes partent de la racine du dépôt. Les prérequis généraux
+Version source **1.3.1+80301**. Les commandes partent de la racine du dépôt. Les prérequis généraux
 et les commandes de l’application sont dans [DEVELOPMENT.md](DEVELOPMENT.md).
 Les versions épinglées actuelles sont dans
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) et dans le SBOM release
@@ -391,7 +391,7 @@ l'artefact officiel ; le minimum de l'application reste Android 26. Il a été
 assemblé le 12 décembre 2026 par `build_wireguard_patched_aar.ps1` à partir de
 l’AAR officiel `com.wireguard.android:tunnel:1.0.20260102` (Maven Central,
 SHA-256 `2b9c16db026496123e4db695d26d03d1958a201096c7c4c89b21077dc70f3119`,
-`upstreamAarSha256`). La version 1.3.0 modifie les classes de `GoBackend` et les
+`upstreamAarSha256`). La version 1.3.1 modifie les classes de `GoBackend` et les
 quatre bibliothèques `libwg-go.so` pour intégrer AmneziaWG. Le manifeste,
 `libwg.so` et `libwg-quick.so` sont conservés. Le champ `nativeBuild.ndk` décrit la version du NDK et
 l’empreinte de ses propriétés sans inscrire le chemin local du compilateur.

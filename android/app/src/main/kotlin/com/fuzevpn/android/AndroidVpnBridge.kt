@@ -124,6 +124,12 @@ internal class AndroidVpnBridge private constructor(
     // Per account, the last accesses a rotation of this process replaced: a Dart write of one is stale.
     private val retiredAccess = HashMap<String, ArrayDeque<String>>()
     private val tunnelRequestEpoch = AtomicLong()
+    // The app is carrying a connection request of its own: it has stopped or not yet started a tunnel
+    // and is still exchanging with the API before the command that connects (a change of location, of
+    // protocol). The tile then says so, in place of offering the profile that request is replacing
+    // (VM campaigns of 13/12 and 14/12, A7). In memory only, and it never outlives the activity whose
+    // Flutter engine set it.
+    private val appRequest = AtomicBoolean(false)
     // Automatic restoration owns publications without cancelling explicit commands.
     private val systemStartPublicationEpoch = AtomicLong()
     // Advanced under systemStartLock when an explicit command takes the tunnel
@@ -750,6 +756,12 @@ internal class AndroidVpnBridge private constructor(
             ?: UsableStealthEntries(emptyList(), 0, Instant.MIN)
     } catch (_: Exception) {
         null
+    }
+
+    internal fun appRequestPending(): Boolean = appRequest.get()
+
+    private fun setAppRequest(pending: Boolean) {
+        if (appRequest.getAndSet(pending) != pending) VpnQuickTileService.requestUpdate(appContext)
     }
 
     private fun checkRequest(epoch: Long) {
@@ -2239,6 +2251,10 @@ internal class AndroidVpnBridge private constructor(
                 val args = call.requireMap()
                 clearAccountIdentity(args.requiredString(ACCOUNT_ID), ExpectedDeviceIdentity.fromArguments(args), sessionTicket)
             }
+            "setAppRequest" -> {
+                setAppRequest((call.arguments as? Map<*, *>)?.get("pending") == true)
+                result.success(null)
+            }
             "setNotificationLocale" -> {
                 // A null language_code is "system language": Dart always sends the
                 // key, null for the system language (C3-01); an absent key reads the same.
@@ -2576,6 +2592,7 @@ internal class AndroidVpnBridge private constructor(
      */
     fun detachFromActivity(leavingActivity: Activity) {
         if (currentActivity() !== leavingActivity) return
+        setAppRequest(false)
         methodChannel?.setMethodCallHandler(null)
         eventChannel?.setStreamHandler(null)
         methodChannel = null
@@ -2602,6 +2619,8 @@ internal class AndroidVpnBridge private constructor(
         // The activity replaced can still be alive (its task cleared by another app): its own
         // detach then comes after this one and is ignored, so its requests end here.
         if (currentActivity() !== newActivity) abandonActivityRequests()
+        // A new engine has no request under way; the one that set this can no longer clear it.
+        setAppRequest(false)
         methodChannel?.setMethodCallHandler(null)
         eventChannel?.setStreamHandler(null)
         activityReference = WeakReference(newActivity)
@@ -3459,6 +3478,12 @@ internal class AndroidVpnBridge private constructor(
             onComplete(null)
             return
         }
+        // The app's own request is on its way to a tunnel: a click read before the tile said so
+        // must not connect the profile that request is replacing (A7).
+        if (action == QuickTileAction.CONNECT && appRequest.get()) {
+            onComplete(null)
+            return
+        }
         if (!sessionLifecycle.isCurrent(sessionLifecycle.ticket())) {
             // Signed out, whatever the action (an engine may still be retained):
             // the tile asks to open the app first (A11-03; final reaudit A3).
@@ -3560,7 +3585,7 @@ internal class AndroidVpnBridge private constructor(
     internal fun quickTileSnapshot(): QuickTileSnapshot {
         val profile = quickTileProfileSnapshot()
         val canConnect = canQuickTileConnect(profile)
-        return QuickTileSnapshot(quickTileState(), profile, canConnect)
+        return QuickTileSnapshot(quickTileState(), profile, canConnect, appRequest = appRequest.get())
     }
 
     private suspend fun reconnectOpenVpn(profile: QuickTileProfile, ticket: Long,

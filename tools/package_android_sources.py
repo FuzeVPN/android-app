@@ -1569,11 +1569,17 @@ def verify_go_module_metadata(root: Path, entries: dict[str, dict], extras: dict
     return missing
 
 
+def predates_amneziawg(application: str) -> bool:
+    """True for an application version older than 1.3.0, the first one built with AmneziaWG."""
+    parts = application.partition("+")[0].split(".")
+    return not all(part.isdigit() for part in parts) or tuple(map(int, parts)) < (1, 3, 0)
+
+
 def verify_amneziawg_build(root: Path, entries: dict[str, dict], versions: dict) -> list[str]:
     """Bind the Android adaptation and both patch copies to the libwg-go build."""
     module, version = AMNEZIAWG["module"], AMNEZIAWG["version"]
     series = versions.get("wireguard_patch_series", [])
-    if (versions["application"].partition("+")[0] != "1.3.0" and "amneziawg" not in versions
+    if (predates_amneziawg(versions["application"]) and "amneziawg" not in versions
             and module not in versions["go_modules"] and AMNEZIAWG_PATCH not in series
             and f"patches/wireguard-android/{AMNEZIAWG_PATCH}" not in entries
             and f"{LIBWG_GO}/amnezia-android.go" not in entries):

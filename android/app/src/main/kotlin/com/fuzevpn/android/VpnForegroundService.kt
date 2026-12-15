@@ -176,6 +176,14 @@ class VpnForegroundService : Service() {
                 .setCategory(Notification.CATEGORY_SERVICE)
                 .setOngoing(status != VpnStatus.IDLE && status != VpnStatus.ERROR)
                 .setShowWhen(false)
+                .apply {
+                    // Android 12+ holds back the notification of a foreground service that has just started,
+                    // for about ten seconds, unless it asks to be shown at once: the user would see a tunnel
+                    // come up with nothing in the shade (VM campaign of 13/12, A1).
+                    if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) {
+                        setForegroundServiceBehavior(Notification.FOREGROUND_SERVICE_IMMEDIATE)
+                    }
+                }
                 .build()
         }
 

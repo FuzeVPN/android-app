@@ -293,46 +293,26 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Ó ń kọ́kọ́ dán WireGuard wò, lẹ́yìn náà AmneziaWG, níkẹyìn Stealth, ní ìbámu pẹ̀lú àwọn tó wà.';
-
-  @override
-  String get connection_protocolAutomaticDirectHint =>
-      'Ó ń kọ́kọ́ dán WireGuard wò, lẹ́yìn náà ó ń dán AmneziaWG wò bí ó bá wà.';
+      'A dámọ̀ràn rẹ̀. FuzeVPN máa ń lo ìsopọ̀ tó yára jù lọ, ó sì máa ń yí ìlànà padà kìkì tí nẹ́tíwọ́ọ̀kì yín bá dí i. Ẹ kò nílò láti ṣètò ohunkóhun.';
 
   @override
   String get connection_protocolWireGuardHint =>
-      'Ó yára, ó sì ní ààbò: àṣàyàn tó dára jù fún ojoojúmọ́.';
+      'Èyí tó yára jù lọ. Ìsopọ̀ tó fẹ́rẹ̀ẹ́ jẹ́ lójú ẹsẹ̀ àti ìyára gíga, pẹ̀lú ìpàrokò ìgbàlódé: àṣàyàn tó tọ́ fún lílò ojoojúmọ́, fún streaming àti fún géèmù.';
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Ẹ gbọ́dọ̀ fi ọwọ́ yan èyí. Ó bá ọ̀pọ̀ nẹ́tíwọ́ọ̀kì mu, ṣùgbọ́n ó lọ́ra ju WireGuard lọ.';
+      'Àṣàyàn tó dájú. Ìlànà tí a ti dánwò fún ohun tó ju ogún ọdún lọ, tí a ti ṣàyẹ̀wò rẹ̀ ní ìgbà mélòó kan, tí a sì mọ̀ sí èyí tó ṣeé gbẹ́kẹ̀lé.';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'Fún àwọn nẹ́tíwọ̀ọ̀kì àti orílẹ̀-èdè tó ń dí VPN: ó ń jẹ́ kí ìsopọ̀ yín dà bí ìrìn wẹ́ẹ̀bù lásán. Ó lọ́ra jù: ẹ fi í pamọ́ fún ìgbà pàjáwìrì.';
+      'Gẹ́gẹ́ bí ọ̀nà ìkẹyìn, fún àwọn nẹ́tíwọ́ọ̀kì tó ń dí gbogbo VPN. Ó lọ́ra ju àwọn ìlànà mìíràn lọ: ẹ lò ó kìkì tí kò bá sí ìlànà mìíràn tó lè sopọ̀.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'Ọ̀nà ìsopọ̀ UDP tààrà lórí àwọn olùpín tó ń ṣe àtìlẹ́yìn fún un nìkan.';
-
-  @override
-  String get connection_amneziaLocationLocked =>
-      'Láti yí ibi padà, ẹ yọ pírófáìlì AmneziaWG kúrò nígbà tí VPN kò bá ní àsopọ̀.';
-
-  @override
-  String get connection_removeAmneziaTitle =>
-      'Ṣé ẹ fẹ́ yọ pírófáìlì AmneziaWG kúrò?';
-
-  @override
-  String get connection_removeAmneziaBody =>
-      'Ohun èlò náà yóò yọ pírófáìlì AmneziaWG kúrò, yóò sì pa kọ́kọ́rọ́ rẹ̀ rẹ́ lórí ẹ̀rọ yìí. Àwọn pírófáìlì yòókù yóò wà níbẹ̀.';
-
-  @override
-  String get connection_removeOnlyAmneziaBody =>
-      'Èyí nìkan ni pírófáìlì tó wà lórí ẹ̀rọ yìí. Tí ẹ bá yọ ọ́ kúrò, a ó pa kọ́kọ́rọ́ rẹ̀ rẹ́, a ó sì yọ ẹ̀rọ náà kúrò nínú àkántì yín, kí àyè lè wà fún ẹ̀rọ mìíràn.';
+      'Fún àwọn nẹ́tíwọ́ọ̀kì tó ń dí WireGuard. Ẹ yàn án kìkì tí ìsopọ̀ kò bá ṣeé ṣe lọ́nà mìíràn.';
 
   @override
   String get connection_renewAmneziaTitle =>
@@ -553,9 +533,6 @@ class AppLocalizationsYo extends AppLocalizations {
   String get action_remove => 'Yọ kúrò';
 
   @override
-  String get action_removeAmneziaProfile => 'Yọ AmneziaWG kúrò';
-
-  @override
   String get settings_title => 'Ìṣètò';
 
   @override
@@ -653,9 +630,6 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get action_copy => 'Dàkọ';
-
-  @override
-  String get action_renew => 'Sọdọ̀tun';
 
   @override
   String get action_update => 'Ṣe àtúnṣe';
@@ -1741,23 +1715,6 @@ class AppLocalizationsYo extends AppLocalizations {
   @override
   String get connection_androidDisconnectHint =>
       'Tí Android bá ń jẹ́ kí VPN wà lórí, ẹ pa VPN nígbà gbogbo nínú ìṣètò tí ó ṣí.';
-
-  @override
-  String get connection_certificate => 'Ìwé-ẹ̀rí OpenVPN';
-
-  @override
-  String connection_certificateValidUntil(Object date) {
-    return 'Ó wúlò títí di $date';
-  }
-
-  @override
-  String connection_certificateExpired(Object date) {
-    return 'Ó parí ní $date';
-  }
-
-  @override
-  String get connection_certificateAutoRenewal =>
-      'Yóò sọdọ̀tun fúnra rẹ̀ nígbà àsopọ̀ tó kàn.';
 
   @override
   String get protection_learnMore => 'Kọ́ nípa ààbò Android';

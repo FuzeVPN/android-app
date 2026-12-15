@@ -188,6 +188,9 @@ class VpnAppController extends ChangeNotifier {
   final AppPreferenceStore _preferences;
   final VpnTunnelGateway _tunnel;
   final Future<void> Function(Duration) _migrationDelay;
+  bool _appRequestAnnounced = false;
+  // Runs from the last stop of a tunnel this controller asked for.
+  Stopwatch? _tunnelStopped;
 
   /// Bounds what a connection waits for the stealth mode (tests replace it).
   final Future<void> Function(Duration) _stealthDelay;
@@ -732,7 +735,13 @@ class VpnAppController extends ChangeNotifier {
     isLoadingLocations = true;
     notifyListeners();
     try {
-      final received = await _api.locations();
+      // The first request of a change of location, just after its tunnel
+      // stopped. Lost, it ended an AmneziaWG change for good and cost the
+      // other protocols their IPv6 (VM campaign of 14/12, D3).
+      final received = await _resendAfterTunnelStop(
+        _api.locations,
+        check: attempt.check,
+      );
       attempt.check();
       if (generation == _locationsRefreshGeneration) {
         _setCatalogue(_filterCapacityRejections(received, capacityGeneration));
@@ -765,6 +774,39 @@ class VpnAppController extends ChangeNotifier {
       }
     }
   });
+
+  /// As a tunnel stops, Android destroys the sockets of the VPN's network,
+  /// and for a moment a new connection still leaves by it: a request sent
+  /// then dies before it reaches the API. For a few seconds after a stop,
+  /// an idempotent request the network dropped is sent again once the
+  /// network has settled. A timeout is never waited for twice.
+  Future<T> _resendAfterTunnelStop<T>(
+    Future<T> Function() send, {
+    required void Function() check,
+  }) async {
+    for (var sent = 0; ; sent++) {
+      try {
+        return await send();
+      } on ApiNetworkException catch (error) {
+        check();
+        final Stopwatch? stopped = _tunnelStopped;
+        if (sent == _resendPauses.length ||
+            stopped == null ||
+            stopped.elapsed > const Duration(seconds: 5) ||
+            error.code == 'network_timeout' ||
+            error.stage == 'client') {
+          rethrow;
+        }
+        await _migrationDelay(_resendPauses[sent]);
+        check();
+      }
+    }
+  }
+
+  static const List<Duration> _resendPauses = <Duration>[
+    Duration(milliseconds: 400),
+    Duration(milliseconds: 1200),
+  ];
 
   void _showIpv4Fallback(
     IpActivationAttempt attempt,
@@ -932,9 +974,28 @@ class VpnAppController extends ChangeNotifier {
     final Object owner = Object();
     _connectionOwner = owner;
     isConnecting = true;
+    _announceAppRequest(true);
     _attemptBaseState = tunnelState;
     _attemptStateMoved = false;
     return owner;
+  }
+
+  /// Tells native code that connection work of the application begins or
+  /// ends, for the quick tile: between the stop of a tunnel and the command
+  /// that starts the next one (a change of location or of protocol), it
+  /// would offer the profile being replaced. Calls leave in order and their
+  /// answers are not awaited: a tile that could not be told changes nothing
+  /// here.
+  void _announceAppRequest(bool pending) {
+    if (_appRequestAnnounced == pending) return;
+    _appRequestAnnounced = pending;
+    final VpnTunnelGateway tunnel = _tunnel;
+    if (tunnel is! VpnAppRequestGateway) return;
+    unawaited(
+      (tunnel as VpnAppRequestGateway)
+          .setAppRequest(pending: pending)
+          .then<void>((_) {}, onError: (Object _) {}),
+    );
   }
 
   // The only place connection work ends: its owner and the public flag are
@@ -944,6 +1005,7 @@ class VpnAppController extends ChangeNotifier {
     _amneziaActivation = null;
     _connectionOwner = null;
     isConnecting = false;
+    _announceAppRequest(false);
     // Native code says `connected` before it answers the start: a tunnel
     // proven during this work had its stealth entries left to now, when
     // they are past their refresh date (never during a disconnection).
@@ -1509,16 +1571,9 @@ class VpnAppController extends ChangeNotifier {
     _setCatalogue(_filterCapacityRejections(received, capacityGeneration));
     final bool selectionChanged =
         selectionGeneration != _locationSelectionGeneration;
-    final lockedId =
-        amneziaLocationLocked && !keepSelection && selectedLocation == null
-        ? activeDeviceLocation?.id
-        : null;
     final String? preferredId = selectionChanged
         ? selectedLocation?.id
-        : lockedId ??
-              savedLocation ??
-              selectedLocation?.id ??
-              _preferredLocationId;
+        : savedLocation ?? selectedLocation?.id ?? _preferredLocationId;
     selectedLocation = locations.cast<Location?>().firstWhere(
       (Location? location) => location?.id == preferredId,
       // A catalogue cannot replace an explicit newer choice or the target of
@@ -1852,11 +1907,6 @@ class VpnAppController extends ChangeNotifier {
   }
 
   Future<void> selectLocation(Location location) async {
-    if (amneziaLocationLocked && location.id != activeDeviceLocation?.id) {
-      notice = _amneziaNotice('connection.amneziaLocationLocked');
-      notifyListeners();
-      return;
-    }
     _cancelLocationChange();
     await _selectLocation(location);
   }
@@ -2043,6 +2093,7 @@ class VpnAppController extends ChangeNotifier {
               session: activeSession,
               location: location,
               protocol: connectionProtocol,
+              networkAttempt: networkAttempt,
             );
         operation.check();
         networkAttempt.check();
@@ -2271,17 +2322,12 @@ class VpnAppController extends ChangeNotifier {
         if (amnezia || hasAmneziaProfile) {
           _explainAmneziaFailure(error, amnezia: amnezia);
           if (error.code == 'amneziawg_version_unsupported' ||
-              error.code == 'ipv6_unavailable' ||
-              (amneziaLocationLocked &&
-                  (error.code == 'capacity_unavailable' ||
-                      error.code == 'server_full'))) {
+              error.code == 'ipv6_unavailable') {
             await refreshLocations(quiet: true);
             check();
           }
         }
-        if (!amneziaLocationLocked) {
-          await _refreshAfterCapacityFailure(error, location.id, check: check);
-        }
+        await _refreshAfterCapacityFailure(error, location.id, check: check);
       } on VpnDisclosureCancelled {
         operation.check();
         networkAttempt.check();
@@ -2388,6 +2434,7 @@ class VpnAppController extends ChangeNotifier {
               const Duration(seconds: 15),
             );
           }
+          _tunnelStopped = Stopwatch()..start();
           operation.check();
           if (systemGateway == null) {
             tunnelState = const VpnRuntimeState(phase: VpnRuntimePhase.idle);
@@ -3081,7 +3128,19 @@ class VpnAppController extends ChangeNotifier {
           // A renewal never moves the device. Its saved selection may already
           // name a move that failed, and the activation carries no location.
           // Check the binding before stopping a tunnel or preparing a new key.
-          final devices = await _refreshDevicesForConnection();
+          final DeviceList devices;
+          try {
+            devices = await _refreshDevicesForConnection();
+          } on ApiNetworkException {
+            operation.check();
+            networkAttempt.check();
+            context.check();
+            await _leaveOpenVpnRenewalPending(activeProfile.userId, deviceId);
+            operation.check();
+            networkAttempt.check();
+            context.check();
+            rethrow;
+          }
           operation.check();
           networkAttempt.check();
           context.check();
@@ -3203,6 +3262,31 @@ class VpnAppController extends ChangeNotifier {
       }
     },
   );
+
+  /// A renewal asked for while the API cannot be reached, with no tunnel to
+  /// keep: native code prepares the request and keeps it pending, so the
+  /// next connection renews the certificate, from the application, the tile
+  /// or Android, as the options then announce. That connection checks the
+  /// device's location itself. A live tunnel is left alone: preparing a
+  /// request needs its identity free.
+  Future<void> _leaveOpenVpnRenewalPending(
+    String accountId,
+    String deviceId,
+  ) async {
+    if (tunnelState.phase != VpnRuntimePhase.idle &&
+        tunnelState.phase != VpnRuntimePhase.error) {
+      return;
+    }
+    try {
+      await _tunnel.getOrCreateOpenVpnCsr(
+        accountId: accountId,
+        deviceId: deviceId,
+        renewal: true,
+      );
+    } catch (_) {
+      // The network failure is the one to report.
+    }
+  }
 
   Future<void> signOut() => _signOut();
 
@@ -4071,6 +4155,7 @@ class VpnAppController extends ChangeNotifier {
     required _SessionIdentity session,
     required Location location,
     required VpnProtocol protocol,
+    required IpActivationAttempt networkAttempt,
   }) => ConnectionTiming.measure('prepare.location', () async {
     final _MigrationContext context = _migrationScope();
     context.check();
@@ -4085,14 +4170,29 @@ class VpnAppController extends ChangeNotifier {
       );
       context.check();
       if (context.deviceId == null) return const _LocationPreparation.ready();
-      final VpnDevice? device = _deviceFromSnapshot(snapshot, context.deviceId);
-      final amneziaDevice = _hasAmnezia(device) ? device : null;
-      if (amneziaDevice != null && amneziaDevice.location?.id != location.id) {
-        // An attachment racing the selection can lock this device. Keep
-        // both the existing tunnel and the requested destination intact.
-        notice = _amneziaNotice('connection.amneziaLocationLocked');
-        return const _LocationPreparation(ready: false, migrated: false);
+      VpnDevice? device = _deviceFromSnapshot(snapshot, context.deviceId);
+      if (device != null &&
+          _hasAmnezia(device) &&
+          device.location?.id != location.id &&
+          _api is AmneziaApiRepository &&
+          _tunnel is AmneziaNativeGateway) {
+        // The device moves: its AmneziaWG profile, which the API keeps at
+        // its node, is released first, without asking the user for it.
+        if (!await _releaseAmneziaForMove(
+          context,
+          activeProfile,
+          device,
+          networkAttempt,
+        )) {
+          return const _LocationPreparation.ready();
+        }
+        final DeviceList released = await _refreshDevicesForConnection(
+          migrationContext: context,
+        );
+        context.check();
+        device = _deviceFromSnapshot(released, context.deviceId);
       }
+      final amneziaDevice = _hasAmnezia(device) ? device : null;
       final DeviceLocationMigration? saved =
           context.value ?? await _readLocationMigration(context);
       context.check();
@@ -5833,6 +5933,7 @@ class VpnAppController extends ChangeNotifier {
   @override
   void dispose() {
     _disposed = true;
+    _announceAppRequest(false);
     _cancelProfilePreparation();
     _tunnelSamples.dispose();
     _authenticationOwner = null;

@@ -8,7 +8,7 @@ partir des fichiers conservés et des sources primaires indiquées, puis mis à
 jour le **29 octobre 2026** pour l’état épinglé du moteur WireGuard (AAR,
 wireguard-go, Go) relu dans le dépôt, puis le **5 décembre 2026** pour le moteur
 du mode furtif (Xray-core et les modules Go qu’il lie à `libwg-go.so`).
-La mise à jour du **12 décembre 2026** ajoute AmneziaWG 3.1 pour la version 1.3.0.
+La mise à jour du **12 décembre 2026** ajoute AmneziaWG 3.1 pour la version 1.3.1.
 [LICENSING.md](LICENSING.md) distingue le code propre MPL-2.0, ses exceptions,
 les composants tiers et les marques. Les versions actuelles sont celles de ce
 document et du SBOM release régénéré par `tools/generate_release_sbom.py`
