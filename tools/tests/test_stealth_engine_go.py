@@ -209,10 +209,13 @@ class UpstreamMakefileTests(unittest.TestCase):
         shutil.copyfile(self.MAKEFILE, root / "Makefile")
         arguments = [shutil.which("make"), "-C", str(root), f"GRADLE_USER_HOME={root / 'gradle'}",
                      "ANDROID_ARCH_NAME=arm64", f"DESTDIR={root / 'out'}", f"BUILDDIR={root / 'build'}"]
-        planned = subprocess.run([*arguments, "-n"], capture_output=True, text=True, timeout=120)
+        # make and the shell it starts write in the console code page (850 on a French Windows),
+        # whatever Python decodes with (UTF-8 under PYTHONUTF8=1): the names checked are ASCII.
+        decoding = {"capture_output": True, "encoding": "utf-8", "errors": "replace", "timeout": 120}
+        planned = subprocess.run([*arguments, "-n"], **decoding)
         self.assertNotIn("curl", planned.stdout)
         self.assertNotIn("go build", planned.stdout)
-        result = subprocess.run(arguments, capture_output=True, text=True, timeout=120)
+        result = subprocess.run(arguments, **decoding)
         self.assertNotEqual(0, result.returncode)
         self.assertIn("tools/build_wireguard_native.ps1", result.stderr)
         self.assertEqual(["Makefile"], sorted(path.name for path in root.iterdir()))
