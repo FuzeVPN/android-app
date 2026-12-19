@@ -1767,6 +1767,73 @@ class AppLocalizationsIg extends AppLocalizations {
   String get adBlocker_saveFailed => 'Enweghị ike ichekwa nhọrọ a. Nwaa ọzọ.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Lelee ọrụ streaming gị na TV ma ọ bụ console na-enweghị ike iji VPN, site na netwọkụ ụlọ gị.';
+
+  @override
+  String get smartDns_authorized => 'Adreesị e nyere ikike';
+
+  @override
+  String get smartDns_noIp => 'Enwebeghị adreesị e nyere ikike.';
+
+  @override
+  String get smartDns_current => 'Adreesị netwọkụ a';
+
+  @override
+  String get smartDns_matches => 'E nyela netwọkụ a ikike.';
+
+  @override
+  String get smartDns_allow => 'Nye adreesị a ikike';
+
+  @override
+  String get smartDns_replace => 'Jiri adreesị a dochie ya';
+
+  @override
+  String get smartDns_homeHint =>
+      'Mee nke a na Wi-Fi ụlọ gị. Na data ekwentị, adreesị ahụ ga-abụ nke ụlọ ọrụ netwọkụ ekwentị gị, ọ bụghị nke ụlọ gị.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Wepụ adreesị e nyere ikike? SmartDNS ga-akwụsị ịrụ ọrụ na ngwaọrụ ndị dị n’ụlọ gị.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Kwụsị njikọ VPN iji hụ ma nye adreesị netwọkụ gị ikike.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS chọrọ adreesị IPv4, ma netwọkụ a anaghị enye ya.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Netwọkụ a enweghị adreesị ọha nke ya, ya mere enweghị ike inye ya ikike.';
+
+  @override
+  String get smartDns_taken => 'Akaụntụ ọzọ enyelarị adreesị a ikike.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'I ruola oke mgbanwe adreesị. Nwaa ọzọ mgbe e mesịrị.';
+
+  @override
+  String get smartDns_setup =>
+      'Ozugbo e nyere adreesị gị ikike, tinye adreesị DNS ndị a na ntọala netwọkụ nke TV, console ma ọ bụ router gị.';
+
+  @override
+  String get smartDns_fallback =>
+      'Sava ị họọrọ adịghị. Nke ọzọ na-aza maka ugbu a.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Sava a anaghịzi enye SmartDNS. Họrọ nke ọzọ.';
+
+  @override
+  String get smartDns_services => 'Ọrụ ndị a na-akwado';
+
+  @override
   String get locations_changeTitle => 'Gbanwee ebe?';
 
   @override

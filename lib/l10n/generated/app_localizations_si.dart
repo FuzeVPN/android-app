@@ -1810,6 +1810,74 @@ class AppLocalizationsSi extends AppLocalizations {
       'මෙම තේරීම සුරැකිය නොහැකි විය. නැවත උත්සාහ කරන්න.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'VPN භාවිත කළ නොහැකි රූපවාහිනියක හෝ කොන්සෝලයක, ඔබේ නිවසේ ජාලයෙන් ඔබේ ස්ට්‍රීමිං සේවා නරඹන්න.';
+
+  @override
+  String get smartDns_authorized => 'අනුමත ලිපිනය';
+
+  @override
+  String get smartDns_noIp => 'තවම කිසිදු ලිපිනයක් අනුමත කර නැත.';
+
+  @override
+  String get smartDns_current => 'මෙම ජාලයේ ලිපිනය';
+
+  @override
+  String get smartDns_matches => 'මෙම ජාලය අනුමත කර ඇත.';
+
+  @override
+  String get smartDns_allow => 'මෙම ලිපිනය අනුමත කරන්න';
+
+  @override
+  String get smartDns_replace => 'මෙම ලිපිනයට වෙනස් කරන්න';
+
+  @override
+  String get smartDns_homeHint =>
+      'මෙය ඔබේ නිවසේ Wi-Fi හරහා කරන්න. ජංගම දත්ත භාවිතයේදී ලැබෙන්නේ ඔබේ නිවසේ ලිපිනය නොව, ඔබේ ජංගම සේවා සපයන්නාගේ ලිපිනයයි.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'අනුමත ලිපිනය ඉවත් කරන්නද? ඔබේ නිවසේ උපාංගවල SmartDNS ක්‍රියා කිරීම නවතිනු ඇත.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'ඔබේ ජාලයේ ලිපිනය බලා එය අනුමත කිරීමට VPN විසන්ධි කරන්න.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS සඳහා IPv4 ලිපිනයක් අවශ්‍යයි, නමුත් මෙම ජාලය එවැන්නක් ලබා නොදේ.';
+
+  @override
+  String get smartDns_notPublic =>
+      'මෙම ජාලයට එයටම අයත් පොදු ලිපිනයක් නැති බැවින් එය අනුමත කළ නොහැක.';
+
+  @override
+  String get smartDns_taken =>
+      'මෙම ලිපිනය දැනටමත් වෙනත් ගිණුමක් මගින් අනුමත කර ඇත.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'ඔබ ලිපිනය වෙනස් කළ හැකි වාර ගණනේ සීමාවට ළඟා වී ඇත. පසුව නැවත උත්සාහ කරන්න.';
+
+  @override
+  String get smartDns_setup =>
+      'ඔබේ ලිපිනය අනුමත කළ පසු, මෙම DNS ලිපින ඔබේ රූපවාහිනියේ, කොන්සෝලයේ හෝ රවුටරයේ ජාල සැකසුම්වල ඇතුළු කරන්න.';
+
+  @override
+  String get smartDns_fallback =>
+      'තෝරාගත් සේවාදායකය ලබා ගත නොහැක. දැනට වෙනත් එකක් ප්‍රතිචාර දක්වයි.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'මෙම සේවාදායකය තවදුරටත් SmartDNS ලබා නොදේ. වෙනත් එකක් තෝරන්න.';
+
+  @override
+  String get smartDns_services => 'සහාය දක්වන සේවා';
+
+  @override
   String get locations_changeTitle => 'ස්ථානය වෙනස් කරන්නද?';
 
   @override

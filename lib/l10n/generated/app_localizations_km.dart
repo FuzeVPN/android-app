@@ -1801,6 +1801,74 @@ class AppLocalizationsKm extends AppLocalizations {
       'មិនអាចរក្សាទុកជម្រើសនេះបានទេ។ សូមព្យាយាមម្តងទៀត។';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'សូមទស្សនាសេវាកម្មស្ទ្រីមរបស់អ្នកពីបណ្តាញនៅផ្ទះរបស់អ្នក នៅលើទូរទស្សន៍ ឬម៉ាស៊ីនហ្គេមដែលមិនអាចប្រើ VPN បាន។';
+
+  @override
+  String get smartDns_authorized => 'អាសយដ្ឋានដែលបានអនុញ្ញាត';
+
+  @override
+  String get smartDns_noIp => 'មិនទាន់មានអាសយដ្ឋានដែលបានអនុញ្ញាតនៅឡើយទេ។';
+
+  @override
+  String get smartDns_current => 'អាសយដ្ឋានរបស់បណ្តាញនេះ';
+
+  @override
+  String get smartDns_matches => 'បណ្តាញនេះត្រូវបានអនុញ្ញាត។';
+
+  @override
+  String get smartDns_allow => 'អនុញ្ញាតអាសយដ្ឋាននេះ';
+
+  @override
+  String get smartDns_replace => 'ជំនួសដោយអាសយដ្ឋាននេះ';
+
+  @override
+  String get smartDns_homeHint =>
+      'សូមធ្វើបែបនេះនៅលើ Wi-Fi នៅផ្ទះរបស់អ្នក។ បើប្រើទិន្នន័យទូរសព្ទ អាសយដ្ឋាននោះនឹងជារបស់ក្រុមហ៊ុនទូរសព្ទរបស់អ្នក មិនមែនរបស់ផ្ទះអ្នកទេ។';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'ដកអាសយដ្ឋានដែលបានអនុញ្ញាតចេញមែនទេ? SmartDNS នឹងឈប់ដំណើរការនៅលើឧបករណ៍នៅផ្ទះរបស់អ្នក។';
+
+  @override
+  String get smartDns_vpnOn =>
+      'សូមផ្តាច់ VPN ដើម្បីមើល និងអនុញ្ញាតអាសយដ្ឋានបណ្តាញរបស់អ្នក។';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS ត្រូវការអាសយដ្ឋាន IPv4 ហើយបណ្តាញនេះមិនផ្តល់ឱ្យទេ។';
+
+  @override
+  String get smartDns_notPublic =>
+      'បណ្តាញនេះគ្មានអាសយដ្ឋានសាធារណៈផ្ទាល់ខ្លួនទេ ដូច្នេះមិនអាចអនុញ្ញាតបានទេ។';
+
+  @override
+  String get smartDns_taken =>
+      'អាសយដ្ឋាននេះត្រូវបានអនុញ្ញាតដោយគណនីផ្សេងរួចហើយ។';
+
+  @override
+  String get smartDns_changeLimited =>
+      'អ្នកបានឈានដល់ដែនកំណត់នៃការប្តូរអាសយដ្ឋានហើយ។ សូមព្យាយាមម្តងទៀតនៅពេលក្រោយ។';
+
+  @override
+  String get smartDns_setup =>
+      'នៅពេលអាសយដ្ឋានរបស់អ្នកត្រូវបានអនុញ្ញាតហើយ សូមបញ្ចូលអាសយដ្ឋាន DNS ទាំងនេះទៅក្នុងការកំណត់បណ្តាញនៃទូរទស្សន៍ ម៉ាស៊ីនហ្គេម ឬរ៉ោតទ័ររបស់អ្នក។';
+
+  @override
+  String get smartDns_fallback =>
+      'ម៉ាស៊ីនមេដែលបានជ្រើសរើសមិនអាចប្រើបានទេ។ ម៉ាស៊ីនមេមួយផ្សេងទៀតកំពុងឆ្លើយតបសម្រាប់ពេលនេះ។';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'ម៉ាស៊ីនមេនេះលែងផ្តល់ SmartDNS ទៀតហើយ។ សូមជ្រើសរើសម៉ាស៊ីនមេផ្សេង។';
+
+  @override
+  String get smartDns_services => 'សេវាកម្មដែលគាំទ្រ';
+
+  @override
   String get locations_changeTitle => 'ប្តូរទីតាំង?';
 
   @override

@@ -1790,6 +1790,73 @@ class AppLocalizationsYo extends AppLocalizations {
       'A kò lè fi àṣàyàn yìí pamọ́. Ẹ tún gbìyànjú.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Ẹ wo àwọn iṣẹ́ streaming yín lórí tẹlifíṣọ̀n tàbí ẹ̀rọ géèmù tí kò lè lo VPN, láti inú nẹ́tíwọ́ọ̀kì ilé yín.';
+
+  @override
+  String get smartDns_authorized => 'Àdírẹ́sì tí a fọwọ́sí';
+
+  @override
+  String get smartDns_noIp => 'Kò tíì sí àdírẹ́sì tí a fọwọ́sí.';
+
+  @override
+  String get smartDns_current => 'Àdírẹ́sì nẹ́tíwọ́ọ̀kì yìí';
+
+  @override
+  String get smartDns_matches => 'A ti fọwọ́sí nẹ́tíwọ́ọ̀kì yìí.';
+
+  @override
+  String get smartDns_allow => 'Fọwọ́sí àdírẹ́sì yìí';
+
+  @override
+  String get smartDns_replace => 'Fi àdírẹ́sì yìí rọ́pò rẹ̀';
+
+  @override
+  String get smartDns_homeHint =>
+      'Ẹ ṣe èyí lórí Wi-Fi ilé yín. Lórí dátà alágbèéká, àdírẹ́sì náà yóò jẹ́ ti ilé-iṣẹ́ nẹ́tíwọ́ọ̀kì fóònù yín, kì í ṣe ti ilé yín.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Ṣé ẹ fẹ́ yọ àdírẹ́sì tí a fọwọ́sí kúrò? SmartDNS kò ní ṣiṣẹ́ mọ́ lórí àwọn ẹ̀rọ ilé yín.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Ẹ gé àsopọ̀ VPN láti rí àdírẹ́sì nẹ́tíwọ́ọ̀kì yín, kí ẹ sì fọwọ́sí i.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS nílò àdírẹ́sì IPv4, nẹ́tíwọ́ọ̀kì yìí kò sì pèsè ọ̀kan.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Nẹ́tíwọ́ọ̀kì yìí kò ní àdírẹ́sì gbangba tirẹ̀, nítorí náà a kò lè fọwọ́sí i.';
+
+  @override
+  String get smartDns_taken => 'Àkántì mìíràn ti fọwọ́sí àdírẹ́sì yìí tẹ́lẹ̀.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Ẹ ti dé ààlà iye ìgbà tí ẹ lè yí àdírẹ́sì padà. Ẹ tún gbìyànjú lẹ́yìn ìgbà díẹ̀.';
+
+  @override
+  String get smartDns_setup =>
+      'Lẹ́yìn tí a bá ti fọwọ́sí àdírẹ́sì yín, ẹ tẹ àwọn àdírẹ́sì DNS wọ̀nyí sínú ìṣètò nẹ́tíwọ́ọ̀kì tẹlifíṣọ̀n, ẹ̀rọ géèmù tàbí router yín.';
+
+  @override
+  String get smartDns_fallback =>
+      'Olùpín tí ẹ yàn kò sí. Òmíràn ló ń dáhùn lọ́wọ́lọ́wọ́.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Olùpín yìí kò pèsè SmartDNS mọ́. Ẹ yan òmíràn.';
+
+  @override
+  String get smartDns_services => 'Àwọn iṣẹ́ tí a ń ṣe àtìlẹ́yìn fún';
+
+  @override
   String get locations_changeTitle => 'Yí ibi padà?';
 
   @override

@@ -1815,6 +1815,74 @@ class AppLocalizationsKa extends AppLocalizations {
   String get adBlocker_saveFailed => 'ეს არჩევანი ვერ შეინახა. სცადეთ ხელახლა.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'უყურეთ თქვენს სტრიმინგ-სერვისებს სახლის ქსელიდან ტელევიზორზე ან სათამაშო კონსოლზე, რომელზეც VPN-ის გამოყენება შეუძლებელია.';
+
+  @override
+  String get smartDns_authorized => 'დაშვებული მისამართი';
+
+  @override
+  String get smartDns_noIp => 'ჯერ არცერთი მისამართი არ არის დაშვებული.';
+
+  @override
+  String get smartDns_current => 'ამ ქსელის მისამართი';
+
+  @override
+  String get smartDns_matches => 'ეს ქსელი დაშვებულია.';
+
+  @override
+  String get smartDns_allow => 'ამ მისამართის დაშვება';
+
+  @override
+  String get smartDns_replace => 'ამ მისამართით ჩანაცვლება';
+
+  @override
+  String get smartDns_homeHint =>
+      'გააკეთეთ ეს თქვენი სახლის Wi-Fi-ზე. მობილური ინტერნეტით მისამართი თქვენი ოპერატორის იქნებოდა და არა თქვენი სახლის.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'წაიშალოს დაშვებული მისამართი? SmartDNS თქვენი სახლის მოწყობილობებზე აღარ იმუშავებს.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'თქვენი ქსელის მისამართის სანახავად და დასაშვებად გათიშეთ VPN.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS-ს IPv4 მისამართი სჭირდება, ეს ქსელი კი მას არ იძლევა.';
+
+  @override
+  String get smartDns_notPublic =>
+      'ამ ქსელს საკუთარი საჯარო მისამართი არ აქვს, ამიტომ მისი დაშვება შეუძლებელია.';
+
+  @override
+  String get smartDns_taken =>
+      'ეს მისამართი უკვე სხვა ანგარიშს აქვს დაშვებული.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'თქვენ ამოწურეთ მისამართის შეცვლის ლიმიტი. სცადეთ მოგვიანებით.';
+
+  @override
+  String get smartDns_setup =>
+      'როცა თქვენი მისამართი დაშვებული იქნება, შეიყვანეთ ეს DNS მისამართები თქვენი ტელევიზორის, კონსოლის ან როუტერის ქსელის პარამეტრებში.';
+
+  @override
+  String get smartDns_fallback =>
+      'არჩეული სერვერი მიუწვდომელია. ჯერჯერობით სხვა სერვერი პასუხობს.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'ეს სერვერი SmartDNS-ს აღარ გთავაზობთ. აირჩიეთ სხვა.';
+
+  @override
+  String get smartDns_services => 'მხარდაჭერილი სერვისები';
+
+  @override
   String get locations_changeTitle => 'შეიცვალოს მდებარეობა?';
 
   @override

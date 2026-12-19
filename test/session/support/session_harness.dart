@@ -23,6 +23,7 @@ import 'package:fuzevpn_android/core/dns_filter.dart';
 import 'package:fuzevpn_android/core/guest_accounts.dart';
 import 'package:fuzevpn_android/core/models.dart';
 import 'package:fuzevpn_android/core/repositories.dart';
+import 'package:fuzevpn_android/core/smart_dns.dart';
 import 'package:fuzevpn_android/google_auth_controller.dart';
 import 'package:fuzevpn_android/native_vpn_bridge.dart';
 
@@ -69,6 +70,16 @@ const deviceConfiguration = DeviceConfiguration(
   allowedIps: <String>['0.0.0.0/0'],
 );
 const unauthorized = ApiException(statusCode: 401, errorCode: 'unauthorized');
+const smartDnsLondon = SmartDnsNode(
+  id: 'london-01',
+  displayName: 'Londres',
+  countryCode: 'GB',
+);
+const smartDnsPhiladelphia = SmartDnsNode(
+  id: 'philadelphia-01',
+  displayName: 'Philadelphie',
+  countryCode: 'US',
+);
 final openVpnActivation = OpenVpnActivation(
   deviceId: 'device-a',
   protocol: 'openvpn',
@@ -91,7 +102,11 @@ VpnRuntimeState connectedAt(Location location) => VpnRuntimeState(
 );
 
 class SessionApi extends Fake
-    implements VpnApiRepository, GuestApiRepository, DnsFilterApiRepository {
+    implements
+        VpnApiRepository,
+        GuestApiRepository,
+        DnsFilterApiRepository,
+        SmartDnsApiRepository {
   final createdCredentials = <String>[];
   final meTokens = <String>[];
   final logoutTokens = <String>[];
@@ -257,6 +272,94 @@ class SessionApi extends Fake
       adBlocking: adBlocking,
       available: dnsFilterSettings.available,
     );
+  }
+
+  /// SmartDNS requests: ('GET', 'PUT ip', 'PUT node' or 'DELETE', token).
+  /// The server keeps [smartDnsStatus] and sees every request come from
+  /// [smartDnsCallerIp]; a handler may answer instead, or fail.
+  final smartDnsCalls = <(String, String)>[];
+  String? smartDnsCallerIp = '81.2.69.160';
+  SmartDnsStatus smartDnsStatus = SmartDnsStatus(
+    available: true,
+    eligible: true,
+    dnsServers: const <String>['51.15.0.10', '51.15.0.11'],
+    ip: '81.2.69.160',
+    currentIp: '81.2.69.160',
+    changesLeft: 3,
+    effectiveNode: smartDnsLondon,
+    defaultNode: smartDnsLondon,
+    nodes: const <SmartDnsNode>[smartDnsLondon, smartDnsPhiladelphia],
+    services: const <String>['Netflix', 'BBC iPlayer'],
+  );
+  Future<SmartDnsStatus> Function(String token)? onSmartDns;
+  Future<SmartDnsStatus> Function(String token, String node)?
+  onChooseSmartDnsNode;
+  Future<SmartDnsStatus> Function(String token)? onRemoveSmartDnsIp;
+  Future<SmartDnsStatus> Function(String token)? onAuthorizeSmartDnsIp;
+
+  /// [smartDnsStatus] as a request from [smartDnsCallerIp] reads it, with
+  /// [choice], and with [ip] or, when [keepIp] is false, without an address.
+  SmartDnsStatus smartDnsWith({
+    String? choice,
+    String? ip,
+    bool keepIp = true,
+    int? changesLeft,
+  }) {
+    final String chosen = choice ?? smartDnsStatus.choice;
+    final SmartDnsNode? served = chosen == SmartDnsStatus.defaultChoice
+        ? smartDnsStatus.defaultNode
+        : smartDnsStatus.nodes
+              .where((SmartDnsNode node) => node.id == chosen)
+              .firstOrNull;
+    return SmartDnsStatus(
+      available: smartDnsStatus.available,
+      eligible: smartDnsStatus.eligible,
+      dnsServers: smartDnsStatus.dnsServers,
+      ip: keepIp ? ip ?? smartDnsStatus.ip : null,
+      currentIp: smartDnsCallerIp,
+      changesLeft: changesLeft ?? smartDnsStatus.changesLeft,
+      nextChangeAt: smartDnsStatus.nextChangeAt,
+      choice: chosen,
+      effectiveNode: served ?? smartDnsStatus.defaultNode,
+      fallback: served == null,
+      defaultNode: smartDnsStatus.defaultNode,
+      nodes: smartDnsStatus.nodes,
+      services: smartDnsStatus.services,
+    );
+  }
+
+  @override
+  Future<SmartDnsStatus> smartDns(String token) async {
+    smartDnsCalls.add(('GET', token));
+    if (onSmartDns != null) return onSmartDns!(token);
+    return smartDnsStatus = smartDnsWith();
+  }
+
+  @override
+  Future<SmartDnsStatus> authorizeSmartDnsIp(String token) async {
+    smartDnsCalls.add(('PUT ip', token));
+    if (onAuthorizeSmartDnsIp != null) return onAuthorizeSmartDnsIp!(token);
+    return smartDnsStatus = smartDnsWith(
+      ip: smartDnsCallerIp,
+      changesLeft: smartDnsStatus.changesLeft - 1,
+    );
+  }
+
+  @override
+  Future<SmartDnsStatus> chooseSmartDnsNode({
+    required String token,
+    required String node,
+  }) async {
+    smartDnsCalls.add(('PUT $node', token));
+    if (onChooseSmartDnsNode != null) return onChooseSmartDnsNode!(token, node);
+    return smartDnsStatus = smartDnsWith(choice: node);
+  }
+
+  @override
+  Future<SmartDnsStatus> removeSmartDnsIp(String token) async {
+    smartDnsCalls.add(('DELETE', token));
+    if (onRemoveSmartDnsIp != null) return onRemoveSmartDnsIp!(token);
+    return smartDnsStatus = smartDnsWith(keepIp: false);
   }
 }
 

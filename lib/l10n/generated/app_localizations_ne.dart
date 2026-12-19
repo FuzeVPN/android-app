@@ -1796,6 +1796,74 @@ class AppLocalizationsNe extends AppLocalizations {
       'यो छनोट सेभ गर्न सकिएन। फेरि प्रयास गर्नुहोस्।';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'VPN चलाउन नसक्ने टिभी वा कन्सोलमा आफ्नो घरको नेटवर्कबाट आफ्ना स्ट्रिमिङ सेवाहरू हेर्नुहोस्।';
+
+  @override
+  String get smartDns_authorized => 'अधिकृत ठेगाना';
+
+  @override
+  String get smartDns_noIp => 'अहिलेसम्म कुनै ठेगाना अधिकृत गरिएको छैन।';
+
+  @override
+  String get smartDns_current => 'यो नेटवर्कको ठेगाना';
+
+  @override
+  String get smartDns_matches => 'यो नेटवर्क अधिकृत छ।';
+
+  @override
+  String get smartDns_allow => 'यो ठेगाना अधिकृत गर्नुहोस्';
+
+  @override
+  String get smartDns_replace => 'यो ठेगानाले बदल्नुहोस्';
+
+  @override
+  String get smartDns_homeHint =>
+      'यो काम आफ्नो घरको Wi-Fi मा गर्नुहोस्। मोबाइल डेटामा ठेगाना तपाईंको घरको नभई तपाईंको मोबाइल सेवा प्रदायकको हुनेछ।';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'अधिकृत ठेगाना हटाउने हो? तपाईंको घरका डिभाइसहरूमा SmartDNS ले काम गर्न छोड्नेछ।';
+
+  @override
+  String get smartDns_vpnOn =>
+      'आफ्नो नेटवर्कको ठेगाना हेर्न र अधिकृत गर्न VPN जडान विच्छेद गर्नुहोस्।';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS लाई IPv4 ठेगाना चाहिन्छ, र यो नेटवर्कले त्यो उपलब्ध गराउँदैन।';
+
+  @override
+  String get smartDns_notPublic =>
+      'यो नेटवर्कको आफ्नै सार्वजनिक ठेगाना छैन, त्यसैले यसलाई अधिकृत गर्न सकिँदैन।';
+
+  @override
+  String get smartDns_taken =>
+      'यो ठेगाना अर्को खाताले पहिल्यै अधिकृत गरिसकेको छ।';
+
+  @override
+  String get smartDns_changeLimited =>
+      'तपाईं ठेगाना परिवर्तनको सीमामा पुग्नुभएको छ। पछि फेरि प्रयास गर्नुहोस्।';
+
+  @override
+  String get smartDns_setup =>
+      'तपाईंको ठेगाना अधिकृत भएपछि, यी DNS ठेगानाहरू आफ्नो टिभी, कन्सोल वा राउटरको नेटवर्क सेटिङमा प्रविष्ट गर्नुहोस्।';
+
+  @override
+  String get smartDns_fallback =>
+      'छानिएको सर्भर उपलब्ध छैन। अहिलेका लागि अर्को सर्भरले जवाफ दिइरहेको छ।';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'यो सर्भरले अब SmartDNS उपलब्ध गराउँदैन। अर्को छान्नुहोस्।';
+
+  @override
+  String get smartDns_services => 'समर्थित सेवाहरू';
+
+  @override
   String get locations_changeTitle => 'स्थान बदल्ने हो?';
 
   @override

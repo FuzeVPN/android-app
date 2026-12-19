@@ -67,11 +67,9 @@ extension VpnAdBlocker on VpnAppController {
     state.loadFailed = false;
     notifyListeners();
     try {
-      final _AdBlockerAnswer answer = await _adBlockerRequest(
-        operation,
-        api.dnsFilter,
-      );
-      if (answer.settings case final DnsFilterSettings settings) {
+      final _AccountSettingAnswer<DnsFilterSettings> answer =
+          await _accountSettingRequest(operation, api.dnsFilter);
+      if (answer.value case final DnsFilterSettings settings) {
         state.settings = settings;
       } else if (answer.absent) {
         state.absent = true;
@@ -105,12 +103,13 @@ extension VpnAdBlocker on VpnAppController {
     state.saveFailed = false;
     notifyListeners();
     try {
-      final _AdBlockerAnswer answer = await _adBlockerRequest(
-        operation,
-        (String token) =>
-            api.updateDnsFilter(token: token, adBlocking: enabled),
-      );
-      if (answer.settings case final DnsFilterSettings settings) {
+      final _AccountSettingAnswer<DnsFilterSettings> answer =
+          await _accountSettingRequest(
+            operation,
+            (String token) =>
+                api.updateDnsFilter(token: token, adBlocking: enabled),
+          );
+      if (answer.value case final DnsFilterSettings settings) {
         state
           ..settings = settings
           ..loadFailed = false;
@@ -139,11 +138,9 @@ extension VpnAdBlocker on VpnAppController {
     if (!operation.isCurrent || !identical(operation.lineage, state.lineage)) {
       return;
     }
-    final _AdBlockerAnswer answer = await _adBlockerRequest(
-      operation,
-      api.dnsFilter,
-    );
-    if (answer.settings case final DnsFilterSettings settings) {
+    final _AccountSettingAnswer<DnsFilterSettings> answer =
+        await _accountSettingRequest(operation, api.dnsFilter);
+    if (answer.value case final DnsFilterSettings settings) {
       state
         ..settings = settings
         ..loadFailed = false
@@ -157,25 +154,26 @@ extension VpnAdBlocker on VpnAppController {
     }
   }
 
-  /// [request] with the session's access, renewed first when it expires soon.
-  /// A refused access ends the session as for any account request, except a
-  /// guest's: its token is renewed and the request sent once more, also when
-  /// another request renewed it first. An ended or replaced session answers
-  /// nothing.
-  Future<_AdBlockerAnswer> _adBlockerRequest(
+  /// [request] for an account setting (this blocker, or SmartDNS in
+  /// app_controller_smart_dns.dart) with the session's access, renewed first
+  /// when it expires soon. A refused access ends the session as for any
+  /// account request, except a guest's: its token is renewed and the request
+  /// sent once more, also when another request renewed it first. An ended or
+  /// replaced session answers nothing.
+  Future<_AccountSettingAnswer<T>> _accountSettingRequest<T extends Object>(
     SessionOperation operation,
-    Future<DnsFilterSettings> Function(String token) request, {
+    Future<T> Function(String token) request, {
     bool afterGuestRenewal = false,
   }) async {
     try {
       if (_accessDueForRenewal && !await _renewAccessForOperation()) {
-        return const _AdBlockerAnswer.failed(null);
+        return const _AccountSettingAnswer.failed(null);
       }
       operation.check();
-      final DnsFilterSettings settings = await _authorized(request);
+      final T value = await _authorized(request);
       // A guest token renewed meanwhile keeps the account: the answer holds.
-      if (_adBlockerRenewal(operation) == null) operation.check();
-      return _AdBlockerAnswer.settings(settings);
+      if (_settingRenewal(operation) == null) operation.check();
+      return _AccountSettingAnswer.value(value);
     } on ApiFailure catch (error) {
       var renewed = false;
       try {
@@ -190,41 +188,45 @@ extension VpnAdBlocker on VpnAppController {
         renewed = error.code == 'unauthorized' || error.statusCode == 401;
       }
       if (renewed && !afterGuestRenewal) {
-        final SessionOperation? next = await _renewedAdBlockerOperation(
+        final SessionOperation? next = await _renewedSettingOperation(
           operation,
         );
         if (next != null) {
-          return _adBlockerRequest(next, request, afterGuestRenewal: true);
+          return _accountSettingRequest(
+            next,
+            request,
+            afterGuestRenewal: true,
+          );
         }
       }
-      return _AdBlockerAnswer.failed(error);
+      return _AccountSettingAnswer.failed(error);
     } on SessionOperationCancelled {
       // Another request renewed the guest token before this one was sent.
       final SessionOperation? next = afterGuestRenewal
           ? null
-          : await _renewedAdBlockerOperation(operation);
+          : await _renewedSettingOperation(operation);
       if (next != null) {
-        return _adBlockerRequest(next, request, afterGuestRenewal: true);
+        return _accountSettingRequest(next, request, afterGuestRenewal: true);
       }
-      return const _AdBlockerAnswer.failed(null);
+      return const _AccountSettingAnswer.failed(null);
     }
   }
 
-  /// [_adBlockerRenewal] once the renewal under way, if any, has ended: it
+  /// [_settingRenewal] once the renewal under way, if any, has ended: it
   /// retires the old operation before it stores and adopts the new token.
-  Future<SessionOperation?> _renewedAdBlockerOperation(
+  Future<SessionOperation?> _renewedSettingOperation(
     SessionOperation operation,
   ) async {
     if (operation.isCurrent) return null;
     final _GuestRenewal? renewal = _guestRenewal;
     if (renewal != null) await renewal.task;
-    return _adBlockerRenewal(operation);
+    return _settingRenewal(operation);
   }
 
   /// The operation a guest token renewal put in place of [operation], whose
   /// account session goes on; null while [operation] is current, or once its
   /// session ended or was replaced.
-  SessionOperation? _adBlockerRenewal(SessionOperation operation) {
+  SessionOperation? _settingRenewal(SessionOperation operation) {
     final SessionOperation current = _sessionOperation;
     return !identical(current, operation) &&
             current.isCurrent &&
@@ -253,16 +255,15 @@ class _AdBlockerState {
   bool absent = false;
 }
 
-/// One request's outcome: the server's settings, or the failure without them
+/// One request's outcome: the server's answer, or the failure without one
 /// (null when no answer can be read from it: a session ended or replaced, an
 /// access that could not be renewed).
-class _AdBlockerAnswer {
-  const _AdBlockerAnswer.settings(DnsFilterSettings this.settings)
-    : failure = null;
+class _AccountSettingAnswer<T extends Object> {
+  const _AccountSettingAnswer.value(T this.value) : failure = null;
 
-  const _AdBlockerAnswer.failed(this.failure) : settings = null;
+  const _AccountSettingAnswer.failed(this.failure) : value = null;
 
-  final DnsFilterSettings? settings;
+  final T? value;
   final ApiFailure? failure;
 
   bool get absent => failure is ApiException && failure?.statusCode == 404;

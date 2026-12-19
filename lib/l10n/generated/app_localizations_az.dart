@@ -1822,6 +1822,74 @@ class AppLocalizationsAz extends AppLocalizations {
       'Bu seçim saxlanıla bilmədi. Yenidən cəhd edin.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'VPN işlədə bilməyən televizor və ya oyun konsolunda striminq xidmətlərinizə ev şəbəkənizdən baxın.';
+
+  @override
+  String get smartDns_authorized => 'İcazəli ünvan';
+
+  @override
+  String get smartDns_noIp => 'Hələ heç bir ünvana icazə verilməyib.';
+
+  @override
+  String get smartDns_current => 'Bu şəbəkənin ünvanı';
+
+  @override
+  String get smartDns_matches => 'Bu şəbəkəyə icazə verilib.';
+
+  @override
+  String get smartDns_allow => 'Bu ünvana icazə verin';
+
+  @override
+  String get smartDns_replace => 'Bu ünvanla əvəz edin';
+
+  @override
+  String get smartDns_homeHint =>
+      'Bunu evinizin Wi-Fi şəbəkəsində edin. Mobil məlumatlarla qoşulduqda ünvan evinizin yox, operatorunuzun ünvanı olacaq.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'İcazəli ünvanı çıxarmaq istəyirsiniz? SmartDNS evinizdəki cihazlarda daha işləməyəcək.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Şəbəkənizin ünvanını görmək və ona icazə vermək üçün VPN bağlantısını kəsin.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS üçün IPv4 ünvanı lazımdır, bu şəbəkə isə belə ünvan vermir.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Bu şəbəkənin özünə məxsus ictimai ünvanı yoxdur, ona görə də ona icazə vermək mümkün deyil.';
+
+  @override
+  String get smartDns_taken =>
+      'Bu ünvana artıq başqa hesab tərəfindən icazə verilib.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Ünvan dəyişikliyi limitinə çatmısınız. Daha sonra yenidən cəhd edin.';
+
+  @override
+  String get smartDns_setup =>
+      'Ünvanınıza icazə verildikdən sonra bu DNS ünvanlarını televizorunuzun, konsolunuzun və ya routerinizin şəbəkə ayarlarına daxil edin.';
+
+  @override
+  String get smartDns_fallback =>
+      'Seçilmiş server əlçatan deyil. Hələlik başqa server cavab verir.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Bu server artıq SmartDNS təklif etmir. Başqasını seçin.';
+
+  @override
+  String get smartDns_services => 'Dəstəklənən xidmətlər';
+
+  @override
   String get locations_changeTitle => 'Məkanı dəyişmək istəyirsiniz?';
 
   @override

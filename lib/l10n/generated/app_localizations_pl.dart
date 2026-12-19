@@ -1824,6 +1824,74 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie udało się zapisać tego wyboru. Spróbuj ponownie.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Oglądaj swoje serwisy streamingowe na telewizorze lub konsoli, które nie obsługują VPN, ze swojej sieci domowej.';
+
+  @override
+  String get smartDns_authorized => 'Autoryzowany adres';
+
+  @override
+  String get smartDns_noIp => 'Nie autoryzowano jeszcze żadnego adresu.';
+
+  @override
+  String get smartDns_current => 'Adres tej sieci';
+
+  @override
+  String get smartDns_matches => 'Ta sieć jest autoryzowana.';
+
+  @override
+  String get smartDns_allow => 'Autoryzuj ten adres';
+
+  @override
+  String get smartDns_replace => 'Zastąp tym adresem';
+
+  @override
+  String get smartDns_homeHint =>
+      'Zrób to w domowej sieci Wi-Fi. Przy danych mobilnych byłby to adres Twojego operatora, a nie Twojego domu.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Usunąć autoryzowany adres? SmartDNS przestanie działać na Twoich urządzeniach domowych.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Rozłącz VPN, aby zobaczyć i autoryzować adres swojej sieci.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS wymaga adresu IPv4, a ta sieć go nie zapewnia.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Ta sieć nie ma własnego adresu publicznego, więc nie można jej autoryzować.';
+
+  @override
+  String get smartDns_taken =>
+      'Ten adres jest już autoryzowany przez inne konto.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Osiągnięto limit zmian adresu. Spróbuj ponownie później.';
+
+  @override
+  String get smartDns_setup =>
+      'Gdy Twój adres zostanie autoryzowany, wpisz te adresy DNS w ustawieniach sieci telewizora, konsoli lub routera.';
+
+  @override
+  String get smartDns_fallback =>
+      'Wybrany serwer jest niedostępny. Na razie odpowiada inny.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Ten serwer nie oferuje już SmartDNS. Wybierz inny.';
+
+  @override
+  String get smartDns_services => 'Obsługiwane serwisy';
+
+  @override
   String get locations_changeTitle => 'Zmienić lokalizację?';
 
   @override

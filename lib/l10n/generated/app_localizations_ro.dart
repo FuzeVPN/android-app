@@ -1840,6 +1840,74 @@ class AppLocalizationsRo extends AppLocalizations {
       'Această alegere nu a putut fi salvată. Încearcă din nou.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Urmărește serviciile tale de streaming din rețeaua de acasă, pe un televizor sau o consolă care nu poate folosi VPN.';
+
+  @override
+  String get smartDns_authorized => 'Adresă autorizată';
+
+  @override
+  String get smartDns_noIp => 'Nicio adresă autorizată deocamdată.';
+
+  @override
+  String get smartDns_current => 'Adresa acestei rețele';
+
+  @override
+  String get smartDns_matches => 'Această rețea este autorizată.';
+
+  @override
+  String get smartDns_allow => 'Autorizează această adresă';
+
+  @override
+  String get smartDns_replace => 'Înlocuiește cu această adresă';
+
+  @override
+  String get smartDns_homeHint =>
+      'Fă asta de pe Wi-Fi-ul de acasă. Pe date mobile, adresa ar fi a operatorului tău, nu a locuinței tale.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Elimini adresa autorizată? SmartDNS nu va mai funcționa pe dispozitivele de acasă.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Deconectează VPN-ul pentru a vedea și a autoriza adresa rețelei tale.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS are nevoie de o adresă IPv4, iar această rețea nu oferă una.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Această rețea nu are o adresă publică proprie, așa că nu poate fi autorizată.';
+
+  @override
+  String get smartDns_taken =>
+      'Această adresă este deja autorizată de un alt cont.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Ai atins limita de schimbări de adresă. Încearcă din nou mai târziu.';
+
+  @override
+  String get smartDns_setup =>
+      'După ce adresa ta este autorizată, introdu aceste adrese DNS în setările de rețea ale televizorului, consolei sau routerului.';
+
+  @override
+  String get smartDns_fallback =>
+      'Serverul ales este indisponibil. Deocamdată răspunde un altul.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Acest server nu mai oferă SmartDNS. Alege altul.';
+
+  @override
+  String get smartDns_services => 'Servicii compatibile';
+
+  @override
   String get locations_changeTitle => 'Schimbi locația?';
 
   @override

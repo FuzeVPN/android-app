@@ -1822,6 +1822,74 @@ class AppLocalizationsMl extends AppLocalizations {
       'ഈ തിരഞ്ഞെടുപ്പ് സംരക്ഷിക്കാനായില്ല. വീണ്ടും ശ്രമിക്കുക.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'VPN ഉപയോഗിക്കാനാകാത്ത ടിവിയിലോ കൺസോളിലോ, നിങ്ങളുടെ വീട്ടിലെ നെറ്റ്‌വർക്കിൽ നിന്ന് നിങ്ങളുടെ സ്ട്രീമിംഗ് സേവനങ്ങൾ കാണുക.';
+
+  @override
+  String get smartDns_authorized => 'അനുവദിച്ച വിലാസം';
+
+  @override
+  String get smartDns_noIp => 'ഇതുവരെ വിലാസമൊന്നും അനുവദിച്ചിട്ടില്ല.';
+
+  @override
+  String get smartDns_current => 'ഈ നെറ്റ്‌വർക്കിന്റെ വിലാസം';
+
+  @override
+  String get smartDns_matches => 'ഈ നെറ്റ്‌വർക്ക് അനുവദിച്ചിട്ടുണ്ട്.';
+
+  @override
+  String get smartDns_allow => 'ഈ വിലാസം അനുവദിക്കുക';
+
+  @override
+  String get smartDns_replace => 'ഈ വിലാസത്തിലേക്ക് മാറ്റുക';
+
+  @override
+  String get smartDns_homeHint =>
+      'ഇത് നിങ്ങളുടെ വീട്ടിലെ Wi-Fi-യിൽ ചെയ്യുക. മൊബൈൽ ഡാറ്റയിലാണെങ്കിൽ, വിലാസം നിങ്ങളുടെ വീടിന്റേതല്ല, മൊബൈൽ സേവനദാതാവിന്റേതായിരിക്കും.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'അനുവദിച്ച വിലാസം നീക്കം ചെയ്യണോ? നിങ്ങളുടെ വീട്ടിലെ ഉപകരണങ്ങളിൽ SmartDNS പ്രവർത്തിക്കുന്നത് നിലയ്ക്കും.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'നിങ്ങളുടെ നെറ്റ്‌വർക്കിന്റെ വിലാസം കാണാനും അനുവദിക്കാനും VPN വിച്ഛേദിക്കുക.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS-ന് ഒരു IPv4 വിലാസം ആവശ്യമാണ്, എന്നാൽ ഈ നെറ്റ്‌വർക്ക് അത് നൽകുന്നില്ല.';
+
+  @override
+  String get smartDns_notPublic =>
+      'ഈ നെറ്റ്‌വർക്കിന് സ്വന്തമായി ഒരു പബ്ലിക് വിലാസമില്ല, അതിനാൽ ഇത് അനുവദിക്കാനാകില്ല.';
+
+  @override
+  String get smartDns_taken =>
+      'ഈ വിലാസം ഇതിനകം മറ്റൊരു അക്കൗണ്ട് അനുവദിച്ചിട്ടുണ്ട്.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'വിലാസം മാറ്റാനുള്ള പരിധി നിങ്ങൾ എത്തിക്കഴിഞ്ഞു. പിന്നീട് വീണ്ടും ശ്രമിക്കുക.';
+
+  @override
+  String get smartDns_setup =>
+      'നിങ്ങളുടെ വിലാസം അനുവദിച്ചുകഴിഞ്ഞാൽ, ഈ DNS വിലാസങ്ങൾ നിങ്ങളുടെ ടിവി, കൺസോൾ അല്ലെങ്കിൽ റൂട്ടർ എന്നിവയുടെ നെറ്റ്‌വർക്ക് ക്രമീകരണങ്ങളിൽ നൽകുക.';
+
+  @override
+  String get smartDns_fallback =>
+      'തിരഞ്ഞെടുത്ത സെർവർ ലഭ്യമല്ല. തൽക്കാലം മറ്റൊന്ന് പ്രതികരിക്കുന്നു.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'ഈ സെർവർ ഇനി SmartDNS നൽകുന്നില്ല. മറ്റൊന്ന് തിരഞ്ഞെടുക്കുക.';
+
+  @override
+  String get smartDns_services => 'പിന്തുണയ്ക്കുന്ന സേവനങ്ങൾ';
+
+  @override
   String get locations_changeTitle => 'ലൊക്കേഷൻ മാറ്റണോ?';
 
   @override

@@ -1814,6 +1814,74 @@ class AppLocalizationsHa extends AppLocalizations {
       'Ba a iya ajiye wannan zaɓin ba. Ku sake gwadawa.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Ku kalli ayyukan streaming ɗinku a talabijin ko na’urar wasa da ba ta iya amfani da VPN, daga hanyar sadarwar gidanku.';
+
+  @override
+  String get smartDns_authorized => 'Adireshin da aka ba da izini';
+
+  @override
+  String get smartDns_noIp => 'Babu adireshin da aka ba da izini tukuna.';
+
+  @override
+  String get smartDns_current => 'Adireshin wannan hanyar sadarwa';
+
+  @override
+  String get smartDns_matches => 'An ba wannan hanyar sadarwa izini.';
+
+  @override
+  String get smartDns_allow => 'Ba da izini ga wannan adireshi';
+
+  @override
+  String get smartDns_replace => 'Musanya da wannan adireshi';
+
+  @override
+  String get smartDns_homeHint =>
+      'Ku yi wannan a Wi-Fi na gidanku. Idan da bayanan wayar hannu ne, adireshin zai zama na kamfanin sadarwarku, ba na gidanku ba.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Cire adireshin da aka ba da izini? SmartDNS zai daina aiki a na’urorin gidanku.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Ku katse VPN don ganin adireshin hanyar sadarwarku da kuma ba shi izini.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS yana buƙatar adireshin IPv4, kuma wannan hanyar sadarwa ba ta samar da shi.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Wannan hanyar sadarwa ba ta da adireshin jama’a na kanta, don haka ba za a iya ba ta izini ba.';
+
+  @override
+  String get smartDns_taken =>
+      'Wani asusu ya riga ya ba da izini ga wannan adireshi.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Kun kai iyakar sauya adireshi. Ku sake gwadawa daga baya.';
+
+  @override
+  String get smartDns_setup =>
+      'Da zarar an ba adireshinku izini, ku shigar da waɗannan adiresoshin DNS a saitunan hanyar sadarwa na talabijin, na’urar wasa ko router ɗinku.';
+
+  @override
+  String get smartDns_fallback =>
+      'Sabar da aka zaɓa ba ta samuwa. Wata ce ke amsawa a yanzu.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Wannan sabar ta daina samar da SmartDNS. Ku zaɓi wata.';
+
+  @override
+  String get smartDns_services => 'Ayyukan da ake tallafawa';
+
+  @override
   String get locations_changeTitle => 'Canza wuri?';
 
   @override

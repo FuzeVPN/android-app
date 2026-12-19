@@ -62,6 +62,8 @@ class WelcomeUiController extends ChangeNotifier implements VpnAppController {
   @override
   bool get supportsAdBlocker => false;
   @override
+  bool get supportsSmartDns => false;
+  @override
   bool get isAuthenticating => false;
   // The welcome page offers the stop of a VPN host kept without a tunnel
   // (host_without_tunnel): none here.

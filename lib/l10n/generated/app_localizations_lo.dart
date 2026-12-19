@@ -1783,6 +1783,73 @@ class AppLocalizationsLo extends AppLocalizations {
       'ບໍ່ສາມາດບັນທຶກການເລືອກນີ້ໄດ້. ກະລຸນາລອງໃໝ່.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'ຮັບຊົມບໍລິການສະຕຣີມຂອງທ່ານເທິງໂທລະທັດ ຫຼື ເຄື່ອງຫຼິ້ນເກມທີ່ບໍ່ສາມາດໃຊ້ VPN ໄດ້ ຈາກເຄືອຂ່າຍໃນບ້ານຂອງທ່ານ.';
+
+  @override
+  String get smartDns_authorized => 'ທີ່ຢູ່ທີ່ໄດ້ຮັບອະນຸຍາດ';
+
+  @override
+  String get smartDns_noIp => 'ຍັງບໍ່ມີທີ່ຢູ່ທີ່ໄດ້ຮັບອະນຸຍາດ.';
+
+  @override
+  String get smartDns_current => 'ທີ່ຢູ່ຂອງເຄືອຂ່າຍນີ້';
+
+  @override
+  String get smartDns_matches => 'ເຄືອຂ່າຍນີ້ໄດ້ຮັບອະນຸຍາດແລ້ວ.';
+
+  @override
+  String get smartDns_allow => 'ອະນຸຍາດທີ່ຢູ່ນີ້';
+
+  @override
+  String get smartDns_replace => 'ແທນທີ່ດ້ວຍທີ່ຢູ່ນີ້';
+
+  @override
+  String get smartDns_homeHint =>
+      'ໃຫ້ເຮັດຂັ້ນຕອນນີ້ເທິງ Wi-Fi ທີ່ບ້ານຂອງທ່ານ. ຖ້າໃຊ້ຂໍ້ມູນມືຖື ທີ່ຢູ່ຈະເປັນຂອງຜູ້ໃຫ້ບໍລິການເຄືອຂ່າຍຂອງທ່ານ ບໍ່ແມ່ນຂອງບ້ານທ່ານ.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'ລຶບທີ່ຢູ່ທີ່ໄດ້ຮັບອະນຸຍາດອອກບໍ? SmartDNS ຈະຢຸດເຮັດວຽກໃນອຸປະກອນທີ່ບ້ານຂອງທ່ານ.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'ກະລຸນາຕັດການເຊື່ອມຕໍ່ VPN ເພື່ອເບິ່ງ ແລະ ອະນຸຍາດທີ່ຢູ່ຂອງເຄືອຂ່າຍທ່ານ.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS ຕ້ອງໃຊ້ທີ່ຢູ່ IPv4 ແຕ່ເຄືອຂ່າຍນີ້ບໍ່ມີໃຫ້.';
+
+  @override
+  String get smartDns_notPublic =>
+      'ເຄືອຂ່າຍນີ້ບໍ່ມີທີ່ຢູ່ສາທາລະນະເປັນຂອງຕົນເອງ ຈຶ່ງບໍ່ສາມາດອະນຸຍາດໄດ້.';
+
+  @override
+  String get smartDns_taken => 'ທີ່ຢູ່ນີ້ໄດ້ຮັບອະນຸຍາດຈາກບັນຊີອື່ນແລ້ວ.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'ທ່ານປ່ຽນທີ່ຢູ່ຮອດຂີດຈຳກັດແລ້ວ. ກະລຸນາລອງໃໝ່ໃນພາຍຫຼັງ.';
+
+  @override
+  String get smartDns_setup =>
+      'ເມື່ອທີ່ຢູ່ຂອງທ່ານໄດ້ຮັບອະນຸຍາດແລ້ວ ໃຫ້ປ້ອນທີ່ຢູ່ DNS ເຫຼົ່ານີ້ໃນການຕັ້ງຄ່າເຄືອຂ່າຍຂອງໂທລະທັດ, ເຄື່ອງຫຼິ້ນເກມ ຫຼື ເຣົາເຕີຂອງທ່ານ.';
+
+  @override
+  String get smartDns_fallback =>
+      'ເຊີບເວີທີ່ເລືອກບໍ່ພ້ອມໃຊ້ງານ. ຕອນນີ້ມີເຊີບເວີອື່ນຕອບສະໜອງແທນຢູ່.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'ເຊີບເວີນີ້ບໍ່ໃຫ້ບໍລິການ SmartDNS ແລ້ວ. ກະລຸນາເລືອກເຊີບເວີອື່ນ.';
+
+  @override
+  String get smartDns_services => 'ບໍລິການທີ່ຮອງຮັບ';
+
+  @override
   String get locations_changeTitle => 'ປ່ຽນສະຖານທີ່ບໍ?';
 
   @override

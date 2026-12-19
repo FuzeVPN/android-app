@@ -1864,6 +1864,74 @@ class AppLocalizationsEl extends AppLocalizations {
       'Δεν ήταν δυνατή η αποθήκευση αυτής της επιλογής. Δοκιμάστε ξανά.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Παρακολουθήστε τις υπηρεσίες streaming σας από το οικιακό σας δίκτυο, σε τηλεόραση ή κονσόλα που δεν υποστηρίζει VPN.';
+
+  @override
+  String get smartDns_authorized => 'Εγκεκριμένη διεύθυνση';
+
+  @override
+  String get smartDns_noIp => 'Δεν έχει εγκριθεί ακόμη καμία διεύθυνση.';
+
+  @override
+  String get smartDns_current => 'Διεύθυνση αυτού του δικτύου';
+
+  @override
+  String get smartDns_matches => 'Αυτό το δίκτυο είναι εγκεκριμένο.';
+
+  @override
+  String get smartDns_allow => 'Έγκριση αυτής της διεύθυνσης';
+
+  @override
+  String get smartDns_replace => 'Αντικατάσταση με αυτήν τη διεύθυνση';
+
+  @override
+  String get smartDns_homeHint =>
+      'Κάντε το στο Wi-Fi του σπιτιού σας. Με δεδομένα κινητής, η διεύθυνση θα ήταν του παρόχου σας, όχι του σπιτιού σας.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Να αφαιρεθεί η εγκεκριμένη διεύθυνση; Το SmartDNS θα σταματήσει να λειτουργεί στις συσκευές του σπιτιού σας.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Αποσυνδέστε το VPN για να δείτε και να εγκρίνετε τη διεύθυνση του δικτύου σας.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'Το SmartDNS χρειάζεται διεύθυνση IPv4, την οποία αυτό το δίκτυο δεν παρέχει.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Αυτό το δίκτυο δεν έχει δική του δημόσια διεύθυνση, επομένως δεν μπορεί να εγκριθεί.';
+
+  @override
+  String get smartDns_taken =>
+      'Αυτή η διεύθυνση είναι ήδη εγκεκριμένη από άλλον λογαριασμό.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Έχετε φτάσει το όριο αλλαγών διεύθυνσης. Δοκιμάστε ξανά αργότερα.';
+
+  @override
+  String get smartDns_setup =>
+      'Μόλις εγκριθεί η διεύθυνσή σας, εισαγάγετε αυτές τις διευθύνσεις DNS στις ρυθμίσεις δικτύου της τηλεόρασης, της κονσόλας ή του router σας.';
+
+  @override
+  String get smartDns_fallback =>
+      'Ο επιλεγμένος διακομιστής δεν είναι διαθέσιμος. Προς το παρόν απαντά ένας άλλος.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Αυτός ο διακομιστής δεν προσφέρει πλέον SmartDNS. Επιλέξτε άλλον.';
+
+  @override
+  String get smartDns_services => 'Υποστηριζόμενες υπηρεσίες';
+
+  @override
   String get locations_changeTitle => 'Αλλαγή τοποθεσίας;';
 
   @override

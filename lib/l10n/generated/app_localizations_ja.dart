@@ -1666,6 +1666,69 @@ class AppLocalizationsJa extends AppLocalizations {
   String get adBlocker_saveFailed => 'この選択を保存できませんでした。もう一度試してください。';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'VPNを使えないテレビやゲーム機で、自宅のネットワークからストリーミングサービスを視聴できます。';
+
+  @override
+  String get smartDns_authorized => '許可済みのアドレス';
+
+  @override
+  String get smartDns_noIp => '許可済みのアドレスはまだありません。';
+
+  @override
+  String get smartDns_current => 'このネットワークのアドレス';
+
+  @override
+  String get smartDns_matches => 'このネットワークは許可されています。';
+
+  @override
+  String get smartDns_allow => 'このアドレスを許可';
+
+  @override
+  String get smartDns_replace => 'このアドレスに置き換える';
+
+  @override
+  String get smartDns_homeHint =>
+      '自宅のWi-Fiに接続して行ってください。モバイルデータでは、自宅ではなく携帯電話会社のアドレスになります。';
+
+  @override
+  String get smartDns_removeConfirm =>
+      '許可済みのアドレスを削除しますか？自宅のデバイスでSmartDNSが使えなくなります。';
+
+  @override
+  String get smartDns_vpnOn => 'ネットワークのアドレスを確認して許可するには、VPNを切断してください。';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNSにはIPv4アドレスが必要ですが、このネットワークでは提供されていません。';
+
+  @override
+  String get smartDns_notPublic => 'このネットワークには固有のパブリックアドレスがないため、許可できません。';
+
+  @override
+  String get smartDns_taken => 'このアドレスは、すでに別のアカウントで許可されています。';
+
+  @override
+  String get smartDns_changeLimited => 'アドレスの変更回数が上限に達しました。後でもう一度お試しください。';
+
+  @override
+  String get smartDns_setup =>
+      'アドレスが許可されたら、テレビ、ゲーム機、またはルーターのネットワーク設定にこれらのDNSアドレスを入力してください。';
+
+  @override
+  String get smartDns_fallback => '選択したサーバーは利用できません。現在は別のサーバーが応答しています。';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'このサーバーではSmartDNSを利用できなくなりました。別のサーバーを選択してください。';
+
+  @override
+  String get smartDns_services => '対応サービス';
+
+  @override
   String get locations_changeTitle => '場所を変更しますか？';
 
   @override

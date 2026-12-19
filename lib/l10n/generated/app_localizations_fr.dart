@@ -1821,6 +1821,74 @@ class AppLocalizationsFr extends AppLocalizations {
       'Ce choix n’a pas pu être enregistré. Réessayez.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Regardez vos services de streaming sur une TV ou une console qui ne peut pas utiliser de VPN, depuis votre réseau domestique.';
+
+  @override
+  String get smartDns_authorized => 'Adresse autorisée';
+
+  @override
+  String get smartDns_noIp => 'Aucune adresse autorisée pour le moment.';
+
+  @override
+  String get smartDns_current => 'Adresse de ce réseau';
+
+  @override
+  String get smartDns_matches => 'Ce réseau est autorisé.';
+
+  @override
+  String get smartDns_allow => 'Autoriser cette adresse';
+
+  @override
+  String get smartDns_replace => 'Remplacer par cette adresse';
+
+  @override
+  String get smartDns_homeHint =>
+      'À faire sur le Wi-Fi de votre domicile. En données mobiles, l’adresse serait celle de votre opérateur, pas celle de votre domicile.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Retirer l’adresse autorisée ? SmartDNS cessera de fonctionner sur les appareils de votre domicile.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Déconnectez le VPN pour voir et autoriser l’adresse de votre réseau.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS a besoin d’une adresse IPv4, et ce réseau n’en fournit pas.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Ce réseau n’a pas d’adresse publique qui lui soit propre : elle ne peut pas être autorisée.';
+
+  @override
+  String get smartDns_taken =>
+      'Cette adresse est déjà autorisée par un autre compte.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Vous avez atteint la limite de changements d’adresse. Réessayez plus tard.';
+
+  @override
+  String get smartDns_setup =>
+      'Une fois votre adresse autorisée, saisissez ces adresses DNS dans les réglages réseau de votre TV, console ou routeur.';
+
+  @override
+  String get smartDns_fallback =>
+      'Le serveur choisi est indisponible. Un autre répond pour le moment.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Ce serveur ne propose plus SmartDNS. Choisissez-en un autre.';
+
+  @override
+  String get smartDns_services => 'Services compatibles';
+
+  @override
   String get locations_changeTitle => 'Changer d’emplacement ?';
 
   @override

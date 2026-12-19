@@ -1815,6 +1815,74 @@ class AppLocalizationsOr extends AppLocalizations {
       'ଏହି ପସନ୍ଦ ସଞ୍ଚୟ କରାଯାଇପାରିଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'ଆପଣଙ୍କ ଘର ନେଟୱର୍କରୁ, VPN ଚଲାଇପାରୁନଥିବା ଟିଭି କିମ୍ବା କନ୍‌ସୋଲ୍‌ରେ ଆପଣଙ୍କ ଷ୍ଟ୍ରିମିଂ ସେବାଗୁଡ଼ିକ ଦେଖନ୍ତୁ।';
+
+  @override
+  String get smartDns_authorized => 'ଅନୁମୋଦିତ ଠିକଣା';
+
+  @override
+  String get smartDns_noIp => 'ଏପର୍ଯ୍ୟନ୍ତ କୌଣସି ଠିକଣା ଅନୁମୋଦିତ ହୋଇନାହିଁ।';
+
+  @override
+  String get smartDns_current => 'ଏହି ନେଟୱର୍କର ଠିକଣା';
+
+  @override
+  String get smartDns_matches => 'ଏହି ନେଟୱର୍କ ଅନୁମୋଦିତ ହୋଇଛି।';
+
+  @override
+  String get smartDns_allow => 'ଏହି ଠିକଣା ଅନୁମୋଦନ କରନ୍ତୁ';
+
+  @override
+  String get smartDns_replace => 'ଏହି ଠିକଣା ସହ ବଦଳାନ୍ତୁ';
+
+  @override
+  String get smartDns_homeHint =>
+      'ଏହା ଆପଣଙ୍କ ଘରର Wi-Fiରେ କରନ୍ତୁ। ମୋବାଇଲ୍ ଡାଟାରେ ଠିକଣାଟି ଆପଣଙ୍କ ଘରର ନୁହେଁ, ଆପଣଙ୍କ ମୋବାଇଲ୍ ଅପରେଟରର ହେବ।';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'ଅନୁମୋଦିତ ଠିକଣା ହଟାଇବେ କି? ଆପଣଙ୍କ ଘରର ଡିଭାଇସ୍‌ଗୁଡ଼ିକରେ SmartDNS କାମ କରିବା ବନ୍ଦ କରିଦେବ।';
+
+  @override
+  String get smartDns_vpnOn =>
+      'ଆପଣଙ୍କ ନେଟୱର୍କର ଠିକଣା ଦେଖିବା ଏବଂ ଅନୁମୋଦନ କରିବା ପାଇଁ VPN ସଂଯୋଗ ବିଚ୍ଛିନ୍ନ କରନ୍ତୁ।';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS ପାଇଁ ଏକ IPv4 ଠିକଣା ଆବଶ୍ୟକ, କିନ୍ତୁ ଏହି ନେଟୱର୍କ ତାହା ଦେଉନାହିଁ।';
+
+  @override
+  String get smartDns_notPublic =>
+      'ଏହି ନେଟୱର୍କର ନିଜସ୍ୱ ସାର୍ବଜନୀନ ଠିକଣା ନାହିଁ, ତେଣୁ ଏହାକୁ ଅନୁମୋଦନ କରାଯାଇପାରିବ ନାହିଁ।';
+
+  @override
+  String get smartDns_taken =>
+      'ଏହି ଠିକଣା ପୂର୍ବରୁ ଅନ୍ୟ ଏକ ଆକାଉଣ୍ଟ ଦ୍ୱାରା ଅନୁମୋଦିତ ହୋଇଛି।';
+
+  @override
+  String get smartDns_changeLimited =>
+      'ଆପଣ ଠିକଣା ପରିବର୍ତ୍ତନର ସୀମାରେ ପହଞ୍ଚିଛନ୍ତି। ପରେ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।';
+
+  @override
+  String get smartDns_setup =>
+      'ଆପଣଙ୍କ ଠିକଣା ଅନୁମୋଦିତ ହେବା ପରେ, ଆପଣଙ୍କ ଟିଭି, କନ୍‌ସୋଲ୍ କିମ୍ବା ରାଉଟରର ନେଟୱର୍କ ସେଟିଂସ୍‌ରେ ଏହି DNS ଠିକଣାଗୁଡ଼ିକ ଲେଖନ୍ତୁ।';
+
+  @override
+  String get smartDns_fallback =>
+      'ବଛାଯାଇଥିବା ସର୍ଭର ଉପଲବ୍ଧ ନାହିଁ। ବର୍ତ୍ତମାନ ପାଇଁ ଅନ୍ୟ ଏକ ସର୍ଭର ସାଡ଼ା ଦେଉଛି।';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'ଏହି ସର୍ଭର ଆଉ SmartDNS ପ୍ରଦାନ କରୁନାହିଁ। ଅନ୍ୟ ଏକ ସର୍ଭର ବାଛନ୍ତୁ।';
+
+  @override
+  String get smartDns_services => 'ସମର୍ଥିତ ସେବାଗୁଡ଼ିକ';
+
+  @override
   String get locations_changeTitle => 'ଅବସ୍ଥାନ ବଦଳାଇବେ କି?';
 
   @override

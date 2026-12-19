@@ -1806,6 +1806,73 @@ class AppLocalizationsLt extends AppLocalizations {
       'Šio pasirinkimo nepavyko išsaugoti. Bandykite dar kartą.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Savo namų tinkle žiūrėkite srautinio perdavimo paslaugas per televizorių ar žaidimų konsolę, kuriuose VPN naudoti negalima.';
+
+  @override
+  String get smartDns_authorized => 'Autorizuotas adresas';
+
+  @override
+  String get smartDns_noIp => 'Dar nėra autorizuoto adreso.';
+
+  @override
+  String get smartDns_current => 'Šio tinklo adresas';
+
+  @override
+  String get smartDns_matches => 'Šis tinklas autorizuotas.';
+
+  @override
+  String get smartDns_allow => 'Autorizuoti šį adresą';
+
+  @override
+  String get smartDns_replace => 'Pakeisti šiuo adresu';
+
+  @override
+  String get smartDns_homeHint =>
+      'Tai darykite prisijungę prie namų „Wi-Fi“. Naudojant mobiliuosius duomenis, adresas būtų jūsų operatoriaus, o ne jūsų namų.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Pašalinti autorizuotą adresą? SmartDNS nebeveiks jūsų namų įrenginiuose.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Atjunkite VPN, kad pamatytumėte ir autorizuotumėte savo tinklo adresą.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS reikia IPv4 adreso, o šis tinklas jo neteikia.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Šis tinklas neturi savo viešojo adreso, todėl jo autorizuoti negalima.';
+
+  @override
+  String get smartDns_taken => 'Šis adresas jau autorizuotas kitoje paskyroje.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Pasiekėte adreso keitimų ribą. Bandykite vėliau.';
+
+  @override
+  String get smartDns_setup =>
+      'Kai jūsų adresas bus autorizuotas, įveskite šiuos DNS adresus savo televizoriaus, konsolės ar maršrutizatoriaus tinklo nustatymuose.';
+
+  @override
+  String get smartDns_fallback =>
+      'Pasirinktas serveris nepasiekiamas. Kol kas atsako kitas.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Šis serveris nebeteikia SmartDNS. Pasirinkite kitą.';
+
+  @override
+  String get smartDns_services => 'Palaikomos paslaugos';
+
+  @override
   String get locations_changeTitle => 'Keisti vietą?';
 
   @override

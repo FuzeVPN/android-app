@@ -57,6 +57,8 @@ and GitHub builds use different signing keys, so one cannot update the other.
 - Apps outside the VPN (split tunneling): chosen apps use the usual network,
   while FuzeVPN itself always stays in the VPN.
 - Ad blocker run by the FuzeVPN servers, switched on in Account > Protection.
+- SmartDNS for the home devices that cannot run a VPN (TV, console, router),
+  set up in Account > Protection.
 - Android TV, Google TV and Fire TV, driven with the remote.
 - Seventy languages, light/dark themes and right-to-left layouts.
 - Explicit diagnostic consent and encrypted local session/device storage.

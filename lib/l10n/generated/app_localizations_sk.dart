@@ -1816,6 +1816,73 @@ class AppLocalizationsSk extends AppLocalizations {
       'Túto voľbu sa nepodarilo uložiť. Skúste to znova.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Sledujte svoje streamovacie služby z domácej siete na televízore alebo konzole, na ktorých nemožno používať VPN.';
+
+  @override
+  String get smartDns_authorized => 'Povolená adresa';
+
+  @override
+  String get smartDns_noIp => 'Zatiaľ nie je povolená žiadna adresa.';
+
+  @override
+  String get smartDns_current => 'Adresa tejto siete';
+
+  @override
+  String get smartDns_matches => 'Táto sieť je povolená.';
+
+  @override
+  String get smartDns_allow => 'Povoliť túto adresu';
+
+  @override
+  String get smartDns_replace => 'Nahradiť touto adresou';
+
+  @override
+  String get smartDns_homeHint =>
+      'Urobte to na domácej Wi-Fi. Pri mobilných dátach by to bola adresa vášho operátora, nie vašej domácnosti.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Odstrániť povolenú adresu? SmartDNS prestane fungovať na zariadeniach vo vašej domácnosti.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Ak chcete zobraziť a povoliť adresu svojej siete, odpojte VPN.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS potrebuje adresu IPv4 a táto sieť ju neposkytuje.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Táto sieť nemá vlastnú verejnú adresu, preto ju nemožno povoliť.';
+
+  @override
+  String get smartDns_taken => 'Túto adresu už povolil iný účet.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Dosiahli ste limit zmien adresy. Skúste to neskôr.';
+
+  @override
+  String get smartDns_setup =>
+      'Po povolení adresy zadajte tieto adresy DNS v sieťových nastaveniach televízora, konzoly alebo routera.';
+
+  @override
+  String get smartDns_fallback =>
+      'Vybraný server je nedostupný. Zatiaľ odpovedá iný.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Tento server už neponúka SmartDNS. Vyberte iný.';
+
+  @override
+  String get smartDns_services => 'Podporované služby';
+
+  @override
   String get locations_changeTitle => 'Zmeniť lokalitu?';
 
   @override

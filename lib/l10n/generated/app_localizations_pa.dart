@@ -1798,6 +1798,74 @@ class AppLocalizationsPa extends AppLocalizations {
       'ਇਹ ਚੋਣ ਸੁਰੱਖਿਅਤ ਨਹੀਂ ਹੋ ਸਕੀ। ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'ਆਪਣੇ ਘਰ ਦੇ ਨੈੱਟਵਰਕ ਤੋਂ ਉਸ ਟੀਵੀ ਜਾਂ ਕੰਸੋਲ ’ਤੇ ਆਪਣੀਆਂ ਸਟ੍ਰੀਮਿੰਗ ਸੇਵਾਵਾਂ ਦੇਖੋ ਜਿਸ ’ਤੇ VPN ਨਹੀਂ ਚੱਲ ਸਕਦਾ।';
+
+  @override
+  String get smartDns_authorized => 'ਮਨਜ਼ੂਰ ਪਤਾ';
+
+  @override
+  String get smartDns_noIp => 'ਅਜੇ ਤੱਕ ਕੋਈ ਪਤਾ ਮਨਜ਼ੂਰ ਨਹੀਂ ਹੋਇਆ।';
+
+  @override
+  String get smartDns_current => 'ਇਸ ਨੈੱਟਵਰਕ ਦਾ ਪਤਾ';
+
+  @override
+  String get smartDns_matches => 'ਇਹ ਨੈੱਟਵਰਕ ਮਨਜ਼ੂਰ ਹੈ।';
+
+  @override
+  String get smartDns_allow => 'ਇਹ ਪਤਾ ਮਨਜ਼ੂਰ ਕਰੋ';
+
+  @override
+  String get smartDns_replace => 'ਇਸ ਪਤੇ ਨਾਲ ਬਦਲੋ';
+
+  @override
+  String get smartDns_homeHint =>
+      'ਇਹ ਆਪਣੇ ਘਰ ਦੇ Wi-Fi ’ਤੇ ਕਰੋ। ਮੋਬਾਈਲ ਡਾਟਾ ’ਤੇ ਪਤਾ ਤੁਹਾਡੇ ਘਰ ਦਾ ਨਹੀਂ, ਸਗੋਂ ਤੁਹਾਡੇ ਮੋਬਾਈਲ ਆਪਰੇਟਰ ਦਾ ਹੋਵੇਗਾ।';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'ਕੀ ਮਨਜ਼ੂਰ ਪਤਾ ਹਟਾਉਣਾ ਹੈ? ਤੁਹਾਡੇ ਘਰ ਦੇ ਡੀਵਾਈਸਾਂ ’ਤੇ SmartDNS ਕੰਮ ਕਰਨਾ ਬੰਦ ਕਰ ਦੇਵੇਗਾ।';
+
+  @override
+  String get smartDns_vpnOn =>
+      'ਆਪਣੇ ਨੈੱਟਵਰਕ ਦਾ ਪਤਾ ਦੇਖਣ ਅਤੇ ਮਨਜ਼ੂਰ ਕਰਨ ਲਈ VPN ਡਿਸਕਨੈਕਟ ਕਰੋ।';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS ਨੂੰ IPv4 ਪਤੇ ਦੀ ਲੋੜ ਹੈ, ਅਤੇ ਇਹ ਨੈੱਟਵਰਕ ਇਹ ਨਹੀਂ ਦਿੰਦਾ।';
+
+  @override
+  String get smartDns_notPublic =>
+      'ਇਸ ਨੈੱਟਵਰਕ ਦਾ ਆਪਣਾ ਕੋਈ ਜਨਤਕ ਪਤਾ ਨਹੀਂ ਹੈ, ਇਸ ਲਈ ਇਸ ਨੂੰ ਮਨਜ਼ੂਰ ਨਹੀਂ ਕੀਤਾ ਜਾ ਸਕਦਾ।';
+
+  @override
+  String get smartDns_taken =>
+      'ਇਹ ਪਤਾ ਪਹਿਲਾਂ ਹੀ ਕਿਸੇ ਹੋਰ ਖਾਤੇ ਵੱਲੋਂ ਮਨਜ਼ੂਰ ਕੀਤਾ ਹੋਇਆ ਹੈ।';
+
+  @override
+  String get smartDns_changeLimited =>
+      'ਤੁਸੀਂ ਪਤਾ ਬਦਲਣ ਦੀ ਹੱਦ ਤੱਕ ਪਹੁੰਚ ਗਏ ਹੋ। ਬਾਅਦ ਵਿੱਚ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।';
+
+  @override
+  String get smartDns_setup =>
+      'ਤੁਹਾਡਾ ਪਤਾ ਮਨਜ਼ੂਰ ਹੋ ਜਾਣ ਤੋਂ ਬਾਅਦ, ਇਹ DNS ਪਤੇ ਆਪਣੇ ਟੀਵੀ, ਕੰਸੋਲ ਜਾਂ ਰਾਊਟਰ ਦੀਆਂ ਨੈੱਟਵਰਕ ਸੈਟਿੰਗਾਂ ਵਿੱਚ ਦਰਜ ਕਰੋ।';
+
+  @override
+  String get smartDns_fallback =>
+      'ਚੁਣਿਆ ਗਿਆ ਸਰਵਰ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਫ਼ਿਲਹਾਲ ਕੋਈ ਹੋਰ ਸਰਵਰ ਜਵਾਬ ਦੇ ਰਿਹਾ ਹੈ।';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'ਇਹ ਸਰਵਰ ਹੁਣ SmartDNS ਨਹੀਂ ਦਿੰਦਾ। ਕੋਈ ਹੋਰ ਚੁਣੋ।';
+
+  @override
+  String get smartDns_services => 'ਸਮਰਥਿਤ ਸੇਵਾਵਾਂ';
+
+  @override
   String get locations_changeTitle => 'ਕੀ ਟਿਕਾਣਾ ਬਦਲਣਾ ਹੈ?';
 
   @override

@@ -1791,6 +1791,74 @@ class AppLocalizationsGu extends AppLocalizations {
   String get adBlocker_saveFailed => 'આ પસંદગી સાચવી શકાઈ નથી. ફરી પ્રયાસ કરો.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'VPN ન ચલાવી શકતા ટીવી અથવા કન્સોલ પર, તમારા ઘરના નેટવર્ક પરથી તમારી સ્ટ્રીમિંગ સેવાઓ જુઓ.';
+
+  @override
+  String get smartDns_authorized => 'અધિકૃત સરનામું';
+
+  @override
+  String get smartDns_noIp => 'હજી સુધી કોઈ સરનામું અધિકૃત કરાયું નથી.';
+
+  @override
+  String get smartDns_current => 'આ નેટવર્કનું સરનામું';
+
+  @override
+  String get smartDns_matches => 'આ નેટવર્ક અધિકૃત છે.';
+
+  @override
+  String get smartDns_allow => 'આ સરનામું અધિકૃત કરો';
+
+  @override
+  String get smartDns_replace => 'આ સરનામાથી બદલો';
+
+  @override
+  String get smartDns_homeHint =>
+      'આ તમારા ઘરના Wi-Fi પર કરો. મોબાઇલ ડેટા પર સરનામું તમારા ઘરનું નહીં, પણ તમારા મોબાઇલ ઑપરેટરનું હશે.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'અધિકૃત સરનામું દૂર કરીએ? તમારા ઘરના ડિવાઇસો પર SmartDNS કામ કરતું બંધ થઈ જશે.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'તમારા નેટવર્કનું સરનામું જોવા અને અધિકૃત કરવા માટે VPN ડિસ્કનેક્ટ કરો.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNSને IPv4 સરનામું જોઈએ છે, અને આ નેટવર્ક તે આપતું નથી.';
+
+  @override
+  String get smartDns_notPublic =>
+      'આ નેટવર્ક પાસે પોતાનું જાહેર સરનામું નથી, તેથી તેને અધિકૃત કરી શકાતું નથી.';
+
+  @override
+  String get smartDns_taken =>
+      'આ સરનામું પહેલેથી બીજા એકાઉન્ટ દ્વારા અધિકૃત કરાયેલું છે.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'તમે સરનામું બદલવાની મર્યાદા સુધી પહોંચી ગયા છો. પછીથી ફરી પ્રયાસ કરો.';
+
+  @override
+  String get smartDns_setup =>
+      'તમારું સરનામું અધિકૃત થઈ જાય પછી, આ DNS સરનામાં તમારા ટીવી, કન્સોલ અથવા રાઉટરના નેટવર્ક સેટિંગ્સમાં દાખલ કરો.';
+
+  @override
+  String get smartDns_fallback =>
+      'પસંદ કરેલું સર્વર ઉપલબ્ધ નથી. હાલ પૂરતું બીજું સર્વર જવાબ આપી રહ્યું છે.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'આ સર્વર હવે SmartDNS આપતું નથી. બીજું પસંદ કરો.';
+
+  @override
+  String get smartDns_services => 'સમર્થિત સેવાઓ';
+
+  @override
   String get locations_changeTitle => 'સ્થાન બદલીએ?';
 
   @override

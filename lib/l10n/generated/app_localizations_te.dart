@@ -1820,6 +1820,73 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఈ ఎంపికను సేవ్ చేయలేకపోయాము. మళ్లీ ప్రయత్నించండి.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'VPNను ఉపయోగించలేని టీవీ లేదా కన్సోల్‌లో, మీ ఇంటి నెట్‌వర్క్ నుండి మీ స్ట్రీమింగ్ సేవలను చూడండి.';
+
+  @override
+  String get smartDns_authorized => 'అనుమతించబడిన చిరునామా';
+
+  @override
+  String get smartDns_noIp => 'ఇంకా ఏ చిరునామా అనుమతించబడలేదు.';
+
+  @override
+  String get smartDns_current => 'ఈ నెట్‌వర్క్ చిరునామా';
+
+  @override
+  String get smartDns_matches => 'ఈ నెట్‌వర్క్ అనుమతించబడింది.';
+
+  @override
+  String get smartDns_allow => 'ఈ చిరునామాను అనుమతించండి';
+
+  @override
+  String get smartDns_replace => 'ఈ చిరునామాతో భర్తీ చేయండి';
+
+  @override
+  String get smartDns_homeHint =>
+      'దీన్ని మీ ఇంటి Wi-Fiలో చేయండి. మొబైల్ డేటాలో అయితే, ఆ చిరునామా మీ ఇంటిది కాకుండా మీ మొబైల్ ఆపరేటర్‌ది అవుతుంది.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'అనుమతించబడిన చిరునామాను తీసివేయాలా? మీ ఇంట్లోని పరికరాల్లో SmartDNS పని చేయడం ఆగిపోతుంది.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'మీ నెట్‌వర్క్ చిరునామాను చూడటానికి, అనుమతించడానికి VPNను డిస్‌కనెక్ట్ చేయండి.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNSకు IPv4 చిరునామా అవసరం, కానీ ఈ నెట్‌వర్క్ దాన్ని అందించడం లేదు.';
+
+  @override
+  String get smartDns_notPublic =>
+      'ఈ నెట్‌వర్క్‌కు దాని సొంత పబ్లిక్ చిరునామా లేదు, కాబట్టి దీన్ని అనుమతించడం సాధ్యం కాదు.';
+
+  @override
+  String get smartDns_taken => 'ఈ చిరునామాను ఇప్పటికే మరో ఖాతా అనుమతించింది.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'మీరు చిరునామా మార్పుల పరిమితిని చేరుకున్నారు. తర్వాత మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get smartDns_setup =>
+      'మీ చిరునామా అనుమతించబడిన తర్వాత, మీ టీవీ, కన్సోల్ లేదా రౌటర్ నెట్‌వర్క్ సెట్టింగ్‌లలో ఈ DNS చిరునామాలను నమోదు చేయండి.';
+
+  @override
+  String get smartDns_fallback =>
+      'ఎంచుకున్న సర్వర్ అందుబాటులో లేదు. ప్రస్తుతానికి మరొకటి స్పందిస్తోంది.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'ఈ సర్వర్ ఇకపై SmartDNSను అందించదు. మరొకదాన్ని ఎంచుకోండి.';
+
+  @override
+  String get smartDns_services => 'మద్దతు ఉన్న సేవలు';
+
+  @override
   String get locations_changeTitle => 'స్థానాన్ని మార్చాలా?';
 
   @override

@@ -1782,6 +1782,73 @@ class AppLocalizationsFa extends AppLocalizations {
   String get adBlocker_saveFailed => 'این انتخاب ذخیره نشد. دوباره تلاش کنید.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'سرویس‌های استریم خود را از طریق شبکهٔ خانگی‌تان روی تلویزیون یا کنسولی که نمی‌تواند VPN اجرا کند تماشا کنید.';
+
+  @override
+  String get smartDns_authorized => 'نشانی مجاز';
+
+  @override
+  String get smartDns_noIp => 'هنوز هیچ نشانی‌ای مجاز نشده است.';
+
+  @override
+  String get smartDns_current => 'نشانی این شبکه';
+
+  @override
+  String get smartDns_matches => 'این شبکه مجاز است.';
+
+  @override
+  String get smartDns_allow => 'مجاز کردن این نشانی';
+
+  @override
+  String get smartDns_replace => 'جایگزینی با این نشانی';
+
+  @override
+  String get smartDns_homeHint =>
+      'این کار را با Wi-Fi خانه‌تان انجام دهید. با دادهٔ تلفن همراه، نشانی متعلق به اپراتورتان خواهد بود، نه خانه‌تان.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'نشانی مجاز حذف شود؟ SmartDNS دیگر روی دستگاه‌های خانه‌تان کار نخواهد کرد.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'برای دیدن و مجاز کردن نشانی شبکه‌تان، اتصال VPN را قطع کنید.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS به یک نشانی IPv4 نیاز دارد و این شبکه چنین نشانی‌ای ارائه نمی‌دهد.';
+
+  @override
+  String get smartDns_notPublic =>
+      'این شبکه نشانی عمومی مخصوص به خود ندارد، بنابراین نمی‌توان آن را مجاز کرد.';
+
+  @override
+  String get smartDns_taken => 'این نشانی را قبلاً حساب دیگری مجاز کرده است.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'به سقف دفعات تغییر نشانی رسیده‌اید. بعداً دوباره تلاش کنید.';
+
+  @override
+  String get smartDns_setup =>
+      'پس از مجاز شدن نشانی‌تان، این نشانی‌های DNS را در تنظیمات شبکهٔ تلویزیون، کنسول یا روتر خود وارد کنید.';
+
+  @override
+  String get smartDns_fallback =>
+      'سرور انتخاب‌شده در دسترس نیست. فعلاً سرور دیگری پاسخ می‌دهد.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'این سرور دیگر SmartDNS ارائه نمی‌دهد. سرور دیگری انتخاب کنید.';
+
+  @override
+  String get smartDns_services => 'سرویس‌های پشتیبانی‌شده';
+
+  @override
   String get locations_changeTitle => 'مکان تغییر کند؟';
 
   @override

@@ -1676,6 +1676,69 @@ class AppLocalizationsKo extends AppLocalizations {
   String get adBlocker_saveFailed => '이 선택을 저장하지 못했습니다. 다시 시도하세요.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'VPN을 사용할 수 없는 TV나 콘솔에서 집 네트워크를 통해 스트리밍 서비스를 시청하세요.';
+
+  @override
+  String get smartDns_authorized => '승인된 주소';
+
+  @override
+  String get smartDns_noIp => '아직 승인된 주소가 없습니다.';
+
+  @override
+  String get smartDns_current => '이 네트워크의 주소';
+
+  @override
+  String get smartDns_matches => '이 네트워크는 승인되었습니다.';
+
+  @override
+  String get smartDns_allow => '이 주소 승인';
+
+  @override
+  String get smartDns_replace => '이 주소로 교체';
+
+  @override
+  String get smartDns_homeHint =>
+      '집 Wi-Fi에 연결한 상태에서 진행하세요. 모바일 데이터를 사용하면 집이 아닌 통신사의 주소가 됩니다.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      '승인된 주소를 삭제하시겠습니까? 집에 있는 기기에서 SmartDNS가 더 이상 작동하지 않습니다.';
+
+  @override
+  String get smartDns_vpnOn => '네트워크 주소를 확인하고 승인하려면 VPN 연결을 해제하세요.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS에는 IPv4 주소가 필요하지만 이 네트워크는 IPv4 주소를 제공하지 않습니다.';
+
+  @override
+  String get smartDns_notPublic => '이 네트워크에는 고유한 공인 주소가 없어 승인할 수 없습니다.';
+
+  @override
+  String get smartDns_taken => '이 주소는 이미 다른 계정에서 승인되었습니다.';
+
+  @override
+  String get smartDns_changeLimited => '주소 변경 한도에 도달했습니다. 나중에 다시 시도하세요.';
+
+  @override
+  String get smartDns_setup =>
+      '주소가 승인되면 TV, 콘솔 또는 공유기의 네트워크 설정에 이 DNS 주소를 입력하세요.';
+
+  @override
+  String get smartDns_fallback => '선택한 서버를 사용할 수 없습니다. 지금은 다른 서버가 응답하고 있습니다.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      '이 서버는 더 이상 SmartDNS를 제공하지 않습니다. 다른 서버를 선택하세요.';
+
+  @override
+  String get smartDns_services => '지원되는 서비스';
+
+  @override
   String get locations_changeTitle => '위치를 변경하시겠습니까?';
 
   @override

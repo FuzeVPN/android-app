@@ -108,7 +108,9 @@ class AccountPage extends StatelessWidget {
         ),
       ),
       const SizedBox(height: 24),
-      if (!DeviceProfile.of(context).television || controller.supportsAdBlocker)
+      if (!DeviceProfile.of(context).television ||
+          controller.supportsAdBlocker ||
+          controller.supportsSmartDns)
         _AccountSectionLabel(
           label: context.copy('settings.safety'),
           icon: Icons.shield_outlined,
@@ -119,6 +121,12 @@ class AccountPage extends StatelessWidget {
       if (controller.supportsAdBlocker) ...<Widget>[
         if (!DeviceProfile.of(context).television) const SizedBox(height: 12),
         _AdBlockerCard(controller: controller),
+      ],
+      if (controller.supportsSmartDns) ...<Widget>[
+        if (!DeviceProfile.of(context).television ||
+            controller.supportsAdBlocker)
+          const SizedBox(height: 12),
+        _SmartDnsCard(controller: controller),
       ],
       const SizedBox(height: 24),
       _AccountSectionLabel(

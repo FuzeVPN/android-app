@@ -1833,6 +1833,74 @@ class AppLocalizationsUz extends AppLocalizations {
       'Bu tanlovni saqlab boʻlmadi. Qayta urinib koʻring.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'VPN ishlata olmaydigan televizor yoki oʻyin konsolida striming xizmatlaringizni uy tarmogʻingiz orqali tomosha qiling.';
+
+  @override
+  String get smartDns_authorized => 'Ruxsat etilgan manzil';
+
+  @override
+  String get smartDns_noIp => 'Hali hech qanday manzilga ruxsat berilmagan.';
+
+  @override
+  String get smartDns_current => 'Bu tarmoqning manzili';
+
+  @override
+  String get smartDns_matches => 'Bu tarmoqqa ruxsat berilgan.';
+
+  @override
+  String get smartDns_allow => 'Bu manzilga ruxsat berish';
+
+  @override
+  String get smartDns_replace => 'Shu manzil bilan almashtirish';
+
+  @override
+  String get smartDns_homeHint =>
+      'Buni uyingizdagi Wi-Fi orqali bajaring. Mobil internetda manzil uyingizniki emas, aloqa operatoringizniki boʻladi.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Ruxsat etilgan manzilni olib tashlaysizmi? SmartDNS uyingizdagi qurilmalarda ishlamay qoladi.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Tarmogʻingiz manzilini koʻrish va unga ruxsat berish uchun VPN’ni uzing.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS uchun IPv4 manzil kerak, bu tarmoq esa uni bermaydi.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Bu tarmoqning oʻz ommaviy manzili yoʻq, shuning uchun unga ruxsat berib boʻlmaydi.';
+
+  @override
+  String get smartDns_taken =>
+      'Bu manzilga boshqa hisob allaqachon ruxsat bergan.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Manzilni oʻzgartirish limitiga yetdingiz. Keyinroq qayta urinib koʻring.';
+
+  @override
+  String get smartDns_setup =>
+      'Manzilingizga ruxsat berilgach, ushbu DNS manzillarini televizor, oʻyin konsoli yoki routeringizning tarmoq sozlamalariga kiriting.';
+
+  @override
+  String get smartDns_fallback =>
+      'Tanlangan server mavjud emas. Hozircha boshqa server javob bermoqda.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Bu server endi SmartDNS’ni taqdim etmaydi. Boshqasini tanlang.';
+
+  @override
+  String get smartDns_services => 'Qoʻllab-quvvatlanadigan xizmatlar';
+
+  @override
   String get locations_changeTitle => 'Joylashuvni oʻzgartirasizmi?';
 
   @override

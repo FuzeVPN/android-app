@@ -1806,6 +1806,73 @@ class AppLocalizationsSr extends AppLocalizations {
       'Овај избор није могуће сачувати. Покушајте поново.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Гледајте своје стриминг услуге са кућне мреже на телевизору или конзоли који не могу да користе VPN.';
+
+  @override
+  String get smartDns_authorized => 'Одобрена адреса';
+
+  @override
+  String get smartDns_noIp => 'Још није одобрена ниједна адреса.';
+
+  @override
+  String get smartDns_current => 'Адреса ове мреже';
+
+  @override
+  String get smartDns_matches => 'Ова мрежа је одобрена.';
+
+  @override
+  String get smartDns_allow => 'Одобри ову адресу';
+
+  @override
+  String get smartDns_replace => 'Замени овом адресом';
+
+  @override
+  String get smartDns_homeHint =>
+      'Урадите ово на кућном Wi-Fi-ју. Преко мобилних података адреса би била адреса вашег оператера, а не вашег дома.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Уклонити одобрену адресу? SmartDNS ће престати да ради на уређајима у вашем дому.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Прекините VPN везу да бисте видели и одобрили адресу своје мреже.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS-у је потребна IPv4 адреса, а ова мрежа је не обезбеђује.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Ова мрежа нема сопствену јавну адресу, па не може да се одобри.';
+
+  @override
+  String get smartDns_taken => 'Ову адресу је већ одобрио други налог.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Достигли сте ограничење промена адресе. Покушајте поново касније.';
+
+  @override
+  String get smartDns_setup =>
+      'Када ваша адреса буде одобрена, унесите ове DNS адресе у мрежна подешавања телевизора, конзоле или рутера.';
+
+  @override
+  String get smartDns_fallback =>
+      'Изабрани сервер је недоступан. За сада одговара други.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Овај сервер више не нуди SmartDNS. Изаберите други.';
+
+  @override
+  String get smartDns_services => 'Подржане услуге';
+
+  @override
   String get locations_changeTitle => 'Променити локацију?';
 
   @override

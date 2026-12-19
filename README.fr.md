@@ -63,6 +63,8 @@ et empêchent la mise à jour d’une version par l’autre.
   habituel quel que soit le protocole. FuzeVPN reste toujours dans le VPN.
 - Bloqueur de publicité assuré par les serveurs FuzeVPN, à activer dans
   Compte > Protection.
+- SmartDNS pour les appareils du domicile qui ne peuvent pas utiliser de VPN
+  (TV, console, routeur), à régler dans Compte > Protection.
 - Android TV, Google TV et Fire TV, pilotés à la télécommande.
 - Soixante-dix langues, thèmes clair/sombre et interfaces de droite à gauche.
 - Diagnostics soumis au consentement et stockage local chiffré.

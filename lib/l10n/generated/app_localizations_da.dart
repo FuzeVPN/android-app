@@ -1812,6 +1812,74 @@ class AppLocalizationsDa extends AppLocalizations {
   String get adBlocker_saveFailed => 'Dette valg kunne ikke gemmes. Prøv igen.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Se dine streamingtjenester fra dit hjemmenetværk på et tv eller en konsol, der ikke kan køre VPN.';
+
+  @override
+  String get smartDns_authorized => 'Godkendt adresse';
+
+  @override
+  String get smartDns_noIp => 'Ingen adresse er godkendt endnu.';
+
+  @override
+  String get smartDns_current => 'Dette netværks adresse';
+
+  @override
+  String get smartDns_matches => 'Dette netværk er godkendt.';
+
+  @override
+  String get smartDns_allow => 'Godkend denne adresse';
+
+  @override
+  String get smartDns_replace => 'Erstat med denne adresse';
+
+  @override
+  String get smartDns_homeHint =>
+      'Gør dette på dit Wi-Fi derhjemme. På mobildata ville adressen tilhøre dit teleselskab, ikke dit hjem.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Fjern den godkendte adresse? SmartDNS holder op med at virke på enhederne i dit hjem.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Afbryd VPN-forbindelsen for at se og godkende dit netværks adresse.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS skal bruge en IPv4-adresse, og dette netværk stiller ikke en til rådighed.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Dette netværk har ikke sin egen offentlige adresse, så det kan ikke godkendes.';
+
+  @override
+  String get smartDns_taken =>
+      'Denne adresse er allerede godkendt af en anden konto.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Du har nået grænsen for adresseændringer. Prøv igen senere.';
+
+  @override
+  String get smartDns_setup =>
+      'Når din adresse er godkendt, skal du indtaste disse DNS-adresser i netværksindstillingerne på dit tv, din konsol eller din router.';
+
+  @override
+  String get smartDns_fallback =>
+      'Den valgte server er utilgængelig. En anden svarer indtil videre.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Denne server tilbyder ikke længere SmartDNS. Vælg en anden.';
+
+  @override
+  String get smartDns_services => 'Understøttede tjenester';
+
+  @override
   String get locations_changeTitle => 'Skift placering?';
 
   @override

@@ -1847,6 +1847,74 @@ class AppLocalizationsSo extends AppLocalizations {
       'Doorashadan lama kaydin karin. Isku day mar kale.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Adeegyadaada streaming-ka ka daawo TV ama console aan VPN isticmaali karin, adigoo jooga shabakadda gurigaaga.';
+
+  @override
+  String get smartDns_authorized => 'Cinwaanka la oggolaaday';
+
+  @override
+  String get smartDns_noIp => 'Weli cinwaan lama oggolaan.';
+
+  @override
+  String get smartDns_current => 'Cinwaanka shabakaddan';
+
+  @override
+  String get smartDns_matches => 'Shabakaddan waa la oggolaaday.';
+
+  @override
+  String get smartDns_allow => 'Oggolow cinwaankan';
+
+  @override
+  String get smartDns_replace => 'Ku beddel cinwaankan';
+
+  @override
+  String get smartDns_homeHint =>
+      'Tan ku samee Wi-Fi-ga gurigaaga. Haddii aad isticmaasho xogta moobaylka, cinwaanku wuxuu noqonayaa kan shirkaddaada isgaarsiinta, ee ma aha kan gurigaaga.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Ka saar cinwaanka la oggolaaday? SmartDNS kama sii shaqayn doono aaladaha gurigaaga.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Jooji VPN-ka si aad u aragto oo u oggolaato cinwaanka shabakaddaada.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS wuxuu u baahan yahay cinwaan IPv4 ah, shabakaddanina ma bixiso mid.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Shabakaddani ma laha cinwaan dadweyne oo u gaar ah, sidaas darteed lama oggolaan karo.';
+
+  @override
+  String get smartDns_taken =>
+      'Cinwaankan waxaa horeba u oggolaaday akoon kale.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Waxaad gaartay xadka beddelka cinwaanka. Mar dambe isku day.';
+
+  @override
+  String get smartDns_setup =>
+      'Marka cinwaankaaga la oggolaado, cinwaannadan DNS geli dejinta shabakadda ee TV-gaaga, console-kaaga ama router-kaaga.';
+
+  @override
+  String get smartDns_fallback =>
+      'Server-ka la doortay lama heli karo. Hadda mid kale ayaa jawaabaya.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Server-kani ma sii bixiyo SmartDNS. Dooro mid kale.';
+
+  @override
+  String get smartDns_services => 'Adeegyada la taageero';
+
+  @override
   String get locations_changeTitle => 'Ma beddelaysaa goobta?';
 
   @override

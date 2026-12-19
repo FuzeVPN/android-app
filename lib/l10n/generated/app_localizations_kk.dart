@@ -1806,6 +1806,74 @@ class AppLocalizationsKk extends AppLocalizations {
       'Бұл таңдауды сақтау мүмкін болмады. Қайталап көріңіз.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'VPN пайдалана алмайтын теледидарда немесе ойын консолінде стриминг қызметтерін үй желіңізден көріңіз.';
+
+  @override
+  String get smartDns_authorized => 'Рұқсат етілген мекенжай';
+
+  @override
+  String get smartDns_noIp => 'Әзірге ешбір мекенжайға рұқсат берілмеген.';
+
+  @override
+  String get smartDns_current => 'Осы желінің мекенжайы';
+
+  @override
+  String get smartDns_matches => 'Бұл желіге рұқсат берілген.';
+
+  @override
+  String get smartDns_allow => 'Осы мекенжайға рұқсат беру';
+
+  @override
+  String get smartDns_replace => 'Осы мекенжаймен алмастыру';
+
+  @override
+  String get smartDns_homeHint =>
+      'Мұны үйдегі Wi-Fi желісінде орындаңыз. Мобильді деректер арқылы қосылсаңыз, мекенжай үйіңіздікі емес, операторыңыздікі болады.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Рұқсат етілген мекенжайды алып тастайсыз ба? SmartDNS үйдегі құрылғыларыңызда жұмыс істемей қалады.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Желіңіздің мекенжайын көру және оған рұқсат беру үшін VPN-ді ажыратыңыз.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS үшін IPv4 мекенжайы қажет, ал бұл желі оны бермейді.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Бұл желінің өзіндік жария мекенжайы жоқ, сондықтан оған рұқсат беру мүмкін емес.';
+
+  @override
+  String get smartDns_taken =>
+      'Бұл мекенжайға басқа аккаунт бұрыннан рұқсат берген.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Мекенжайды өзгерту шегіне жеттіңіз. Кейінірек қайталап көріңіз.';
+
+  @override
+  String get smartDns_setup =>
+      'Мекенжайыңызға рұқсат берілген соң, осы DNS мекенжайларын теледидардың, ойын консолінің немесе роутердің желі параметрлеріне енгізіңіз.';
+
+  @override
+  String get smartDns_fallback =>
+      'Таңдалған сервер қолжетімсіз. Әзірге басқа сервер жауап беріп тұр.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Бұл сервер енді SmartDNS ұсынбайды. Басқасын таңдаңыз.';
+
+  @override
+  String get smartDns_services => 'Қолдау көрсетілетін қызметтер';
+
+  @override
   String get locations_changeTitle => 'Орынды өзгертесіз бе?';
 
   @override

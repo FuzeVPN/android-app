@@ -1838,6 +1838,74 @@ class AppLocalizationsTa extends AppLocalizations {
       'இந்தத் தேர்வைச் சேமிக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'VPN-ஐப் பயன்படுத்த முடியாத டிவி அல்லது கன்சோலில், உங்கள் வீட்டு நெட்வொர்க்கிலிருந்து உங்கள் ஸ்ட்ரீமிங் சேவைகளைப் பார்க்கவும்.';
+
+  @override
+  String get smartDns_authorized => 'அங்கீகரிக்கப்பட்ட முகவரி';
+
+  @override
+  String get smartDns_noIp => 'இன்னும் எந்த முகவரியும் அங்கீகரிக்கப்படவில்லை.';
+
+  @override
+  String get smartDns_current => 'இந்த நெட்வொர்க்கின் முகவரி';
+
+  @override
+  String get smartDns_matches => 'இந்த நெட்வொர்க் அங்கீகரிக்கப்பட்டுள்ளது.';
+
+  @override
+  String get smartDns_allow => 'இந்த முகவரியை அங்கீகரிக்கவும்';
+
+  @override
+  String get smartDns_replace => 'இந்த முகவரிக்கு மாற்றவும்';
+
+  @override
+  String get smartDns_homeHint =>
+      'இதை உங்கள் வீட்டு Wi-Fi-இல் செய்யவும். மொபைல் டேட்டாவில் இருந்தால், அந்த முகவரி உங்கள் வீட்டினுடையது அல்ல, உங்கள் மொபைல் சேவை வழங்குநருடையதாக இருக்கும்.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'அங்கீகரிக்கப்பட்ட முகவரியை அகற்றவா? உங்கள் வீட்டுச் சாதனங்களில் SmartDNS வேலை செய்வது நின்றுவிடும்.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'உங்கள் நெட்வொர்க்கின் முகவரியைப் பார்க்கவும் அங்கீகரிக்கவும் VPN-ஐ துண்டிக்கவும்.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS-க்கு IPv4 முகவரி தேவை, ஆனால் இந்த நெட்வொர்க் அதை வழங்கவில்லை.';
+
+  @override
+  String get smartDns_notPublic =>
+      'இந்த நெட்வொர்க்கிற்குத் தனக்கென ஒரு பொது முகவரி இல்லை, எனவே இதை அங்கீகரிக்க முடியாது.';
+
+  @override
+  String get smartDns_taken =>
+      'இந்த முகவரி ஏற்கனவே வேறொரு கணக்கால் அங்கீகரிக்கப்பட்டுள்ளது.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'முகவரி மாற்றங்களுக்கான வரம்பை எட்டிவிட்டீர்கள். பின்னர் மீண்டும் முயற்சிக்கவும்.';
+
+  @override
+  String get smartDns_setup =>
+      'உங்கள் முகவரி அங்கீகரிக்கப்பட்டதும், இந்த DNS முகவரிகளை உங்கள் டிவி, கன்சோல் அல்லது ரூட்டரின் நெட்வொர்க் அமைப்புகளில் உள்ளிடவும்.';
+
+  @override
+  String get smartDns_fallback =>
+      'தேர்ந்தெடுத்த சர்வர் கிடைக்கவில்லை. இப்போதைக்கு வேறொரு சர்வர் பதிலளிக்கிறது.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'இந்தச் சர்வர் இனி SmartDNS-ஐ வழங்குவதில்லை. வேறொன்றைத் தேர்ந்தெடுக்கவும்.';
+
+  @override
+  String get smartDns_services => 'ஆதரிக்கப்படும் சேவைகள்';
+
+  @override
   String get locations_changeTitle => 'இடத்தை மாற்றவா?';
 
   @override

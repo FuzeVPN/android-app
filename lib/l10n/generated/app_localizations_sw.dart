@@ -1825,6 +1825,74 @@ class AppLocalizationsSw extends AppLocalizations {
       'Chaguo hili halikuweza kuhifadhiwa. Jaribu tena.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Tazama huduma zako za utiririshaji kwenye TV au konsoli ya michezo isiyoweza kutumia VPN, ukiwa kwenye mtandao wa nyumbani kwako.';
+
+  @override
+  String get smartDns_authorized => 'Anwani iliyoidhinishwa';
+
+  @override
+  String get smartDns_noIp => 'Hakuna anwani iliyoidhinishwa bado.';
+
+  @override
+  String get smartDns_current => 'Anwani ya mtandao huu';
+
+  @override
+  String get smartDns_matches => 'Mtandao huu umeidhinishwa.';
+
+  @override
+  String get smartDns_allow => 'Idhinisha anwani hii';
+
+  @override
+  String get smartDns_replace => 'Weka anwani hii badala yake';
+
+  @override
+  String get smartDns_homeHint =>
+      'Fanya hivi ukiwa kwenye Wi-Fi ya nyumbani kwako. Ukitumia data ya simu, anwani itakuwa ya mtoa huduma wako wa simu, si ya nyumbani kwako.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Ondoa anwani iliyoidhinishwa? SmartDNS itaacha kufanya kazi kwenye vifaa vya nyumbani kwako.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Tenganisha VPN ili kuona na kuidhinisha anwani ya mtandao wako.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS inahitaji anwani ya IPv4, na mtandao huu hautoi anwani hiyo.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Mtandao huu hauna anwani yake yenyewe ya umma, kwa hivyo hauwezi kuidhinishwa.';
+
+  @override
+  String get smartDns_taken =>
+      'Anwani hii tayari imeidhinishwa na akaunti nyingine.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Umefikia kikomo cha mabadiliko ya anwani. Jaribu tena baadaye.';
+
+  @override
+  String get smartDns_setup =>
+      'Anwani yako ikishaidhinishwa, weka anwani hizi za DNS kwenye mipangilio ya mtandao ya TV, konsoli ya michezo au ruta yako.';
+
+  @override
+  String get smartDns_fallback =>
+      'Seva uliyochagua haipatikani. Seva nyingine inajibu kwa sasa.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Seva hii haitoi tena SmartDNS. Chagua nyingine.';
+
+  @override
+  String get smartDns_services => 'Huduma zinazooana';
+
+  @override
   String get locations_changeTitle => 'Badilisha eneo?';
 
   @override

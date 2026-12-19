@@ -25,6 +25,7 @@ import 'core/models.dart';
 import 'core/play_billing.dart';
 import 'core/repositories.dart';
 import 'core/review_prompt.dart';
+import 'core/smart_dns.dart';
 import 'core/stealth.dart';
 import 'google_auth_controller.dart';
 import 'l10n/app_languages.dart';
@@ -42,6 +43,7 @@ part 'app_controller_offline.dart';
 part 'app_controller_preferences.dart';
 part 'app_controller_preparation.dart';
 part 'app_controller_review.dart';
+part 'app_controller_smart_dns.dart';
 part 'app_controller_split_tunnel.dart';
 part 'app_controller_stealth.dart';
 
@@ -234,6 +236,11 @@ class VpnAppController extends ChangeNotifier {
 
   /// The account screen offers the ad blocker (app_controller_ad_blocker.dart).
   bool get supportsAdBlocker => _adBlockerSupported;
+  // SmartDNS (app_controller_smart_dns.dart), for one account session.
+  _SmartDnsState? _smartDnsState;
+
+  /// The account screen offers SmartDNS (app_controller_smart_dns.dart).
+  bool get supportsSmartDns => _smartDnsSupported;
   // Stealth mode (app_controller_stealth.dart), for one account session, and
   // the engine linked in this build, read once.
   _StealthState? _stealthState;

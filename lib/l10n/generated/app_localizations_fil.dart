@@ -1864,6 +1864,74 @@ class AppLocalizationsFil extends AppLocalizations {
       'Hindi ma-save ang pagpiling ito. Subukan muli.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Panoorin ang iyong mga streaming service mula sa network ng iyong bahay, sa TV o console na hindi kayang gumamit ng VPN.';
+
+  @override
+  String get smartDns_authorized => 'Awtorisadong address';
+
+  @override
+  String get smartDns_noIp => 'Wala pang awtorisadong address.';
+
+  @override
+  String get smartDns_current => 'Address ng network na ito';
+
+  @override
+  String get smartDns_matches => 'Awtorisado ang network na ito.';
+
+  @override
+  String get smartDns_allow => 'I-authorize ang address na ito';
+
+  @override
+  String get smartDns_replace => 'Palitan ng address na ito';
+
+  @override
+  String get smartDns_homeHint =>
+      'Gawin ito sa Wi-Fi ng iyong bahay. Kapag mobile data ang gamit, ang address ay sa iyong carrier at hindi sa iyong bahay.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Alisin ang awtorisadong address? Hihinto sa paggana ang SmartDNS sa mga device sa iyong bahay.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Idiskonekta ang VPN upang makita at ma-authorize ang address ng iyong network.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'Kailangan ng SmartDNS ng IPv4 address, at hindi ito ibinibigay ng network na ito.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Walang sariling pampublikong address ang network na ito, kaya hindi ito maaaring i-authorize.';
+
+  @override
+  String get smartDns_taken =>
+      'Na-authorize na ng ibang account ang address na ito.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Naabot mo na ang limitasyon sa pagpapalit ng address. Subukan muli mamaya.';
+
+  @override
+  String get smartDns_setup =>
+      'Kapag awtorisado na ang iyong address, ilagay ang mga DNS address na ito sa mga setting ng network ng iyong TV, console o router.';
+
+  @override
+  String get smartDns_fallback =>
+      'Hindi magagamit ang napiling server. Ibang server muna ang tumutugon.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Hindi na nag-aalok ng SmartDNS ang server na ito. Pumili ng iba.';
+
+  @override
+  String get smartDns_services => 'Mga sinusuportahang serbisyo';
+
+  @override
   String get locations_changeTitle => 'Magpalit ng lokasyon?';
 
   @override

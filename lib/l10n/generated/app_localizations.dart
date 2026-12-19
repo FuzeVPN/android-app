@@ -2334,6 +2334,120 @@ abstract class AppLocalizations {
   /// **'Ce choix n’a pas pu être enregistré. Réessayez.'**
   String get adBlocker_saveFailed;
 
+  /// No description provided for @smartDns_title.
+  ///
+  /// In fr, this message translates to:
+  /// **'SmartDNS'**
+  String get smartDns_title;
+
+  /// No description provided for @smartDns_description.
+  ///
+  /// In fr, this message translates to:
+  /// **'Regardez vos services de streaming sur une TV ou une console qui ne peut pas utiliser de VPN, depuis votre réseau domestique.'**
+  String get smartDns_description;
+
+  /// No description provided for @smartDns_authorized.
+  ///
+  /// In fr, this message translates to:
+  /// **'Adresse autorisée'**
+  String get smartDns_authorized;
+
+  /// No description provided for @smartDns_noIp.
+  ///
+  /// In fr, this message translates to:
+  /// **'Aucune adresse autorisée pour le moment.'**
+  String get smartDns_noIp;
+
+  /// No description provided for @smartDns_current.
+  ///
+  /// In fr, this message translates to:
+  /// **'Adresse de ce réseau'**
+  String get smartDns_current;
+
+  /// No description provided for @smartDns_matches.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce réseau est autorisé.'**
+  String get smartDns_matches;
+
+  /// No description provided for @smartDns_allow.
+  ///
+  /// In fr, this message translates to:
+  /// **'Autoriser cette adresse'**
+  String get smartDns_allow;
+
+  /// No description provided for @smartDns_replace.
+  ///
+  /// In fr, this message translates to:
+  /// **'Remplacer par cette adresse'**
+  String get smartDns_replace;
+
+  /// No description provided for @smartDns_homeHint.
+  ///
+  /// In fr, this message translates to:
+  /// **'À faire sur le Wi-Fi de votre domicile. En données mobiles, l’adresse serait celle de votre opérateur, pas celle de votre domicile.'**
+  String get smartDns_homeHint;
+
+  /// No description provided for @smartDns_removeConfirm.
+  ///
+  /// In fr, this message translates to:
+  /// **'Retirer l’adresse autorisée ? SmartDNS cessera de fonctionner sur les appareils de votre domicile.'**
+  String get smartDns_removeConfirm;
+
+  /// No description provided for @smartDns_vpnOn.
+  ///
+  /// In fr, this message translates to:
+  /// **'Déconnectez le VPN pour voir et autoriser l’adresse de votre réseau.'**
+  String get smartDns_vpnOn;
+
+  /// No description provided for @smartDns_ipv4Required.
+  ///
+  /// In fr, this message translates to:
+  /// **'SmartDNS a besoin d’une adresse IPv4, et ce réseau n’en fournit pas.'**
+  String get smartDns_ipv4Required;
+
+  /// No description provided for @smartDns_notPublic.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce réseau n’a pas d’adresse publique qui lui soit propre : elle ne peut pas être autorisée.'**
+  String get smartDns_notPublic;
+
+  /// No description provided for @smartDns_taken.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette adresse est déjà autorisée par un autre compte.'**
+  String get smartDns_taken;
+
+  /// No description provided for @smartDns_changeLimited.
+  ///
+  /// In fr, this message translates to:
+  /// **'Vous avez atteint la limite de changements d’adresse. Réessayez plus tard.'**
+  String get smartDns_changeLimited;
+
+  /// No description provided for @smartDns_setup.
+  ///
+  /// In fr, this message translates to:
+  /// **'Une fois votre adresse autorisée, saisissez ces adresses DNS dans les réglages réseau de votre TV, console ou routeur.'**
+  String get smartDns_setup;
+
+  /// No description provided for @smartDns_fallback.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le serveur choisi est indisponible. Un autre répond pour le moment.'**
+  String get smartDns_fallback;
+
+  /// No description provided for @smartDns_nodeUnavailable.
+  ///
+  /// In fr, this message translates to:
+  /// **'Ce serveur ne propose plus SmartDNS. Choisissez-en un autre.'**
+  String get smartDns_nodeUnavailable;
+
+  /// No description provided for @smartDns_services.
+  ///
+  /// In fr, this message translates to:
+  /// **'Services compatibles'**
+  String get smartDns_services;
+
   /// No description provided for @locations_changeTitle.
   ///
   /// In fr, this message translates to:

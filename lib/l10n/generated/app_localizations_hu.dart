@@ -1826,6 +1826,73 @@ class AppLocalizationsHu extends AppLocalizations {
       'Ezt a választást nem sikerült menteni. Próbálja újra.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Nézze streamingszolgáltatásait otthoni hálózatáról olyan tévén vagy konzolon, amelyen nem futtatható VPN.';
+
+  @override
+  String get smartDns_authorized => 'Engedélyezett cím';
+
+  @override
+  String get smartDns_noIp => 'Még nincs engedélyezett cím.';
+
+  @override
+  String get smartDns_current => 'Ennek a hálózatnak a címe';
+
+  @override
+  String get smartDns_matches => 'Ez a hálózat engedélyezve van.';
+
+  @override
+  String get smartDns_allow => 'Cím engedélyezése';
+
+  @override
+  String get smartDns_replace => 'Csere erre a címre';
+
+  @override
+  String get smartDns_homeHint =>
+      'Ezt az otthoni Wi-Fi-hálózatán végezze el. Mobiladat használatakor a cím a szolgáltatójáé lenne, nem az otthonáé.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Eltávolítja az engedélyezett címet? A SmartDNS nem működik tovább az otthoni eszközein.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'A hálózata címének megtekintéséhez és engedélyezéséhez válassza le a VPN-t.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'A SmartDNS-hez IPv4-cím szükséges, ez a hálózat viszont nem biztosít ilyet.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Ennek a hálózatnak nincs saját nyilvános címe, ezért nem engedélyezhető.';
+
+  @override
+  String get smartDns_taken => 'Ezt a címet már egy másik fiók engedélyezte.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Elérte a címmódosítások korlátját. Próbálja újra később.';
+
+  @override
+  String get smartDns_setup =>
+      'A cím engedélyezése után adja meg ezeket a DNS-címeket tévéje, konzolja vagy routere hálózati beállításaiban.';
+
+  @override
+  String get smartDns_fallback =>
+      'A kiválasztott szerver nem érhető el. Egyelőre egy másik válaszol.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Ez a szerver már nem kínál SmartDNS-t. Válasszon másikat.';
+
+  @override
+  String get smartDns_services => 'Támogatott szolgáltatások';
+
+  @override
   String get locations_changeTitle => 'Hely váltása?';
 
   @override

@@ -1,7 +1,7 @@
 import 'dart:async';
-import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 
 import '../../app_controller.dart';
 import '../../app_theme.dart';
@@ -13,6 +13,7 @@ import '../../core/location_presentation.dart';
 import '../../core/models.dart';
 import '../../core/public_links.dart';
 import '../../core/repositories.dart';
+import '../../core/smart_dns.dart';
 import '../../l10n/app_copy.dart';
 import '../../l10n/app_formats.dart';
 import '../../widgets/country_flag.dart';
@@ -35,6 +36,7 @@ part 'connection_page.dart';
 part 'diagnostics_page.dart';
 part 'home_components.dart';
 part 'locations_page.dart';
+part 'smart_dns_page.dart';
 part 'split_tunnel_page.dart';
 
 class HomeShell extends StatefulWidget {
@@ -70,9 +72,11 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   @override
   void didChangeAppLifecycleState(AppLifecycleState state) {
     // Back in the foreground on the account tab: the account's ad blocker
-    // choice may have changed meanwhile, on another device or by the service.
+    // choice may have changed meanwhile, on another device or by the service,
+    // and SmartDNS may now see another network.
     if (state == AppLifecycleState.resumed && _index == 2) {
       unawaited(widget.controller.refreshAdBlocker());
+      unawaited(widget.controller.refreshSmartDns());
     }
   }
 
@@ -88,6 +92,7 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
     if (index == 2) {
       unawaited(widget.controller.billing.refreshSubscriptionIfStale());
       unawaited(widget.controller.refreshAdBlocker());
+      unawaited(widget.controller.refreshSmartDns());
     }
   }
 

@@ -1843,6 +1843,74 @@ class AppLocalizationsMg extends AppLocalizations {
       'Tsy voatahiry ity safidy ity. Andramo indray.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Jereo amin’ny fahitalavitra na console tsy afaka mampiasa VPN ny serivisy streaming anareo, avy amin’ny tambajotra ao an-tranonareo.';
+
+  @override
+  String get smartDns_authorized => 'Adiresy nahazoan-dalana';
+
+  @override
+  String get smartDns_noIp => 'Tsy mbola misy adiresy nahazoan-dalana.';
+
+  @override
+  String get smartDns_current => 'Adiresin’ity tambajotra ity';
+
+  @override
+  String get smartDns_matches => 'Nahazo alalana ity tambajotra ity.';
+
+  @override
+  String get smartDns_allow => 'Omeo alalana ity adiresy ity';
+
+  @override
+  String get smartDns_replace => 'Soloy amin’ity adiresy ity';
+
+  @override
+  String get smartDns_homeHint =>
+      'Ataovy amin’ny Wi-Fi ao an-tranonareo izany. Raha amin’ny angona finday, ny adiresin’ny mpandraharaha findainareo no ho azo fa tsy ny an’ny tranonareo.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Hesorina ve ny adiresy nahazoan-dalana? Tsy handeha intsony amin’ny fitaovana ao an-tranonareo ny SmartDNS.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Ampiato ny VPN mba hahitana sy hanomezana alalana ny adiresin’ny tambajotranareo.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'Mila adiresy IPv4 ny SmartDNS, ary tsy manome izany ity tambajotra ity.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Tsy manana adiresy ho an’ny daholobe azy manokana ity tambajotra ity, ka tsy azo omena alalana.';
+
+  @override
+  String get smartDns_taken =>
+      'Efa nomen’ny kaonty hafa alalana ity adiresy ity.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Efa tratranareo ny fetran’ny fanovana adiresy. Andramo indray any aoriana.';
+
+  @override
+  String get smartDns_setup =>
+      'Rehefa nahazo alalana ny adiresinareo, ampidiro ao amin’ny fikirana tambajotran’ny fahitalavitra, console na routeur anareo ireto adiresy DNS ireto.';
+
+  @override
+  String get smartDns_fallback =>
+      'Tsy azo ampiasaina ny mpizara nofidina. Mpizara hafa no mamaly vonjimaika.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Tsy manolotra SmartDNS intsony ity mpizara ity. Misafidiana iray hafa.';
+
+  @override
+  String get smartDns_services => 'Serivisy tohanana';
+
+  @override
   String get locations_changeTitle => 'Hiova toerana ve?';
 
   @override

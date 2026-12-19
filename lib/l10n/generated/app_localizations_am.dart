@@ -1718,6 +1718,73 @@ class AppLocalizationsAm extends AppLocalizations {
   String get adBlocker_saveFailed => 'ይህ ምርጫ ሊቀመጥ አልቻለም። እንደገና ይሞክሩ።';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'VPNን መጠቀም በማይችል ቲቪ ወይም ኮንሶል ላይ የስትሪሚንግ አገልግሎቶችዎን ከቤትዎ አውታረ መረብ ይመልከቱ።';
+
+  @override
+  String get smartDns_authorized => 'የተፈቀደ አድራሻ';
+
+  @override
+  String get smartDns_noIp => 'እስካሁን የተፈቀደ አድራሻ የለም።';
+
+  @override
+  String get smartDns_current => 'የዚህ አውታረ መረብ አድራሻ';
+
+  @override
+  String get smartDns_matches => 'ይህ አውታረ መረብ ተፈቅዷል።';
+
+  @override
+  String get smartDns_allow => 'ይህን አድራሻ ይፍቀዱ';
+
+  @override
+  String get smartDns_replace => 'በዚህ አድራሻ ይተኩ';
+
+  @override
+  String get smartDns_homeHint =>
+      'ይህን በቤትዎ Wi-Fi ላይ ያድርጉ። በሞባይል ዳታ ከሆነ አድራሻው የቤትዎ ሳይሆን የቴሌኮም አቅራቢዎ ይሆናል።';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'የተፈቀደውን አድራሻ ማስወገድ ይፈልጋሉ? SmartDNS በቤትዎ መሣሪያዎች ላይ መሥራት ያቆማል።';
+
+  @override
+  String get smartDns_vpnOn =>
+      'የአውታረ መረብዎን አድራሻ ለማየት እና ለመፍቀድ የVPN ግንኙነቱን ያቋርጡ።';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS የIPv4 አድራሻ ያስፈልገዋል፤ ይህ አውታረ መረብ ግን አያቀርብም።';
+
+  @override
+  String get smartDns_notPublic =>
+      'ይህ አውታረ መረብ የራሱ የሆነ ይፋዊ አድራሻ ስለሌለው ሊፈቀድ አይችልም።';
+
+  @override
+  String get smartDns_taken => 'ይህ አድራሻ ቀድሞውኑ በሌላ መለያ ተፈቅዷል።';
+
+  @override
+  String get smartDns_changeLimited =>
+      'የአድራሻ ለውጥ ገደብ ላይ ደርሰዋል። ቆይተው እንደገና ይሞክሩ።';
+
+  @override
+  String get smartDns_setup =>
+      'አድራሻዎ ከተፈቀደ በኋላ እነዚህን የDNS አድራሻዎች በቲቪዎ፣ በኮንሶልዎ ወይም በራውተርዎ የአውታረ መረብ ቅንብሮች ውስጥ ያስገቡ።';
+
+  @override
+  String get smartDns_fallback =>
+      'የተመረጠው አገልጋይ አይገኝም። ለአሁኑ ሌላ አገልጋይ ምላሽ እየሰጠ ነው።';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'ይህ አገልጋይ ከአሁን በኋላ SmartDNS አያቀርብም። ሌላ ይምረጡ።';
+
+  @override
+  String get smartDns_services => 'የሚደገፉ አገልግሎቶች';
+
+  @override
   String get locations_changeTitle => 'አካባቢ ይቀይሩ?';
 
   @override

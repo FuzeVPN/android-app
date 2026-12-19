@@ -1795,6 +1795,74 @@ class AppLocalizationsVi extends AppLocalizations {
   String get adBlocker_saveFailed => 'Không thể lưu lựa chọn này. Hãy thử lại.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Xem các dịch vụ phát trực tuyến của bạn trên TV hoặc máy chơi game không thể chạy VPN, từ mạng nhà bạn.';
+
+  @override
+  String get smartDns_authorized => 'Địa chỉ được cấp quyền';
+
+  @override
+  String get smartDns_noIp => 'Chưa có địa chỉ nào được cấp quyền.';
+
+  @override
+  String get smartDns_current => 'Địa chỉ của mạng này';
+
+  @override
+  String get smartDns_matches => 'Mạng này đã được cấp quyền.';
+
+  @override
+  String get smartDns_allow => 'Cấp quyền cho địa chỉ này';
+
+  @override
+  String get smartDns_replace => 'Thay bằng địa chỉ này';
+
+  @override
+  String get smartDns_homeHint =>
+      'Hãy thực hiện khi dùng Wi-Fi ở nhà. Nếu dùng dữ liệu di động, địa chỉ sẽ là của nhà mạng chứ không phải của nhà bạn.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Xóa địa chỉ được cấp quyền? SmartDNS sẽ ngừng hoạt động trên các thiết bị ở nhà bạn.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Ngắt kết nối VPN để xem và cấp quyền cho địa chỉ mạng của bạn.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS cần địa chỉ IPv4, mà mạng này không cung cấp.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Mạng này không có địa chỉ công cộng riêng nên không thể được cấp quyền.';
+
+  @override
+  String get smartDns_taken =>
+      'Địa chỉ này đã được một tài khoản khác cấp quyền.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Bạn đã đạt giới hạn số lần đổi địa chỉ. Hãy thử lại sau.';
+
+  @override
+  String get smartDns_setup =>
+      'Sau khi địa chỉ của bạn được cấp quyền, hãy nhập các địa chỉ DNS này vào phần cài đặt mạng trên TV, máy chơi game hoặc bộ định tuyến.';
+
+  @override
+  String get smartDns_fallback =>
+      'Máy chủ đã chọn không khả dụng. Tạm thời một máy chủ khác đang phản hồi.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Máy chủ này không còn cung cấp SmartDNS. Hãy chọn máy chủ khác.';
+
+  @override
+  String get smartDns_services => 'Dịch vụ được hỗ trợ';
+
+  @override
   String get locations_changeTitle => 'Thay đổi vị trí?';
 
   @override

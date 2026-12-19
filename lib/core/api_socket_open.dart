@@ -137,10 +137,13 @@ Future<ConnectionTask<Socket>> openApiSocket(
 /// HTTPS routing for the owned transport. The SDK resolves its environment;
 /// this factory retains the raw socket across CONNECT and TLS so cancellation
 /// can close either phase. A direct fallback requires an explicit DIRECT item.
+/// With [ipv4Only], a direct route connects to the IPv4 addresses of the host
+/// only (its A records), each in turn.
 Future<ConnectionTask<Socket>> openApiSocketWithProxyConfiguration(
   Uri uri,
-  String configuration,
-) async {
+  String configuration, {
+  bool ipv4Only = false,
+}) async {
   if (uri.scheme != 'https') {
     throw ArgumentError('An HTTPS API socket is required.');
   }
@@ -182,12 +185,24 @@ Future<ConnectionTask<Socket>> openApiSocketWithProxyConfiguration(
           throw const SocketException('Invalid API proxy port');
         }
         resolving = true;
-        task = await RawSocket.startConnect(
-          route.host ?? uri.host,
-          route.port ?? uri.port,
-        );
-        if (cancelled) task!.cancel();
-        final value = raw = await task!.socket;
+        final RawSocket value;
+        if (ipv4Only && route.host == null) {
+          final addresses = await _ipv4Addresses(uri.host);
+          resolving = false;
+          value = raw = await _connectToFirst(
+            addresses,
+            uri.port,
+            checkCancelled,
+            (pending) => task = pending,
+          );
+        } else {
+          task = await RawSocket.startConnect(
+            route.host ?? uri.host,
+            route.port ?? uri.port,
+          );
+          if (cancelled) task!.cancel();
+          value = raw = await task!.socket;
+        }
         reached = 'connect';
         family = _remoteFamily(value);
         checkCancelled();
@@ -251,6 +266,48 @@ Future<ConnectionTask<Socket>> openApiSocketWithProxyConfiguration(
   // delivers the same error to the SDK once it attaches its own listener.
   socket.ignore();
   return ConnectionTask.fromSocket(socket, cancel);
+}
+
+/// The IPv4 addresses of [host]. A host without one fails like a lookup that
+/// found nothing: no IPv6 address is ever returned in its place.
+Future<List<InternetAddress>> _ipv4Addresses(String host) async {
+  final literal = InternetAddress.tryParse(host);
+  final addresses = literal != null
+      ? <InternetAddress>[literal]
+      : await InternetAddress.lookup(host, type: InternetAddressType.IPv4);
+  final ipv4 = addresses
+      .where((address) => address.type == InternetAddressType.IPv4)
+      .toList(growable: false);
+  if (ipv4.isEmpty) throw const SocketException('No IPv4 address');
+  return ipv4;
+}
+
+/// Connects to [addresses] in turn and returns the first socket; the failure
+/// of the last address is reported. [started] receives each pending task so
+/// that a cancellation reaches it.
+Future<RawSocket> _connectToFirst(
+  List<InternetAddress> addresses,
+  int port,
+  void Function() checkCancelled,
+  void Function(ConnectionTask<RawSocket> pending) started,
+) async {
+  for (var index = 0; ; index++) {
+    checkCancelled();
+    try {
+      final pending = await RawSocket.startConnect(addresses[index], port);
+      started(pending);
+      try {
+        checkCancelled();
+      } on SocketException {
+        pending.cancel();
+        rethrow;
+      }
+      return await pending.socket;
+    } on SocketException {
+      checkCancelled();
+      if (index == addresses.length - 1) rethrow;
+    }
+  }
 }
 
 /// The family of a connected socket, or `null` once it is closed.

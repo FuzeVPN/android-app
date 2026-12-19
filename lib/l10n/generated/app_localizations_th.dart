@@ -1789,6 +1789,73 @@ class AppLocalizationsTh extends AppLocalizations {
   String get adBlocker_saveFailed => 'บันทึกตัวเลือกนี้ไม่ได้ ลองอีกครั้ง';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'รับชมบริการสตรีมมิงของคุณบนทีวีหรือเครื่องเกมคอนโซลที่ใช้ VPN ไม่ได้ ผ่านเครือข่ายที่บ้านของคุณ';
+
+  @override
+  String get smartDns_authorized => 'ที่อยู่ที่ได้รับอนุญาต';
+
+  @override
+  String get smartDns_noIp => 'ยังไม่มีที่อยู่ที่ได้รับอนุญาต';
+
+  @override
+  String get smartDns_current => 'ที่อยู่ของเครือข่ายนี้';
+
+  @override
+  String get smartDns_matches => 'เครือข่ายนี้ได้รับอนุญาตแล้ว';
+
+  @override
+  String get smartDns_allow => 'อนุญาตที่อยู่นี้';
+
+  @override
+  String get smartDns_replace => 'แทนที่ด้วยที่อยู่นี้';
+
+  @override
+  String get smartDns_homeHint =>
+      'ทำขั้นตอนนี้ขณะใช้ Wi-Fi ที่บ้าน หากใช้ข้อมูลมือถือ ที่อยู่จะเป็นของผู้ให้บริการเครือข่าย ไม่ใช่ของบ้านคุณ';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'นำที่อยู่ที่ได้รับอนุญาตออกใช่ไหม SmartDNS จะหยุดทำงานบนอุปกรณ์ที่บ้านของคุณ';
+
+  @override
+  String get smartDns_vpnOn =>
+      'ตัดการเชื่อมต่อ VPN เพื่อดูและอนุญาตที่อยู่ของเครือข่ายคุณ';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS ต้องใช้ที่อยู่ IPv4 แต่เครือข่ายนี้ไม่มีให้';
+
+  @override
+  String get smartDns_notPublic =>
+      'เครือข่ายนี้ไม่มีที่อยู่สาธารณะเป็นของตัวเอง จึงไม่สามารถอนุญาตได้';
+
+  @override
+  String get smartDns_taken => 'บัญชีอื่นอนุญาตที่อยู่นี้ไปแล้ว';
+
+  @override
+  String get smartDns_changeLimited =>
+      'คุณเปลี่ยนที่อยู่ถึงขีดจำกัดแล้ว ลองใหม่ภายหลัง';
+
+  @override
+  String get smartDns_setup =>
+      'เมื่อที่อยู่ของคุณได้รับอนุญาตแล้ว ให้ป้อนที่อยู่ DNS เหล่านี้ในการตั้งค่าเครือข่ายของทีวี เครื่องเกมคอนโซล หรือเราเตอร์';
+
+  @override
+  String get smartDns_fallback =>
+      'เซิร์ฟเวอร์ที่เลือกไม่พร้อมใช้งาน ขณะนี้เซิร์ฟเวอร์อื่นกำลังตอบสนองแทน';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'เซิร์ฟเวอร์นี้ไม่มี SmartDNS ให้บริการแล้ว เลือกเซิร์ฟเวอร์อื่น';
+
+  @override
+  String get smartDns_services => 'บริการที่รองรับ';
+
+  @override
   String get locations_changeTitle => 'เปลี่ยนตำแหน่งใช่ไหม';
 
   @override

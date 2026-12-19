@@ -1770,6 +1770,74 @@ class AppLocalizationsPs extends AppLocalizations {
   String get adBlocker_saveFailed => 'دا انتخاب ونه ساتل شو. بیا هڅه وکړئ.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'خپل سټریمینګ خدمتونه د خپل کور له شبکې څخه په هغه تلویزیون یا کنسول کې وګورئ چې VPN نه شي چلولای.';
+
+  @override
+  String get smartDns_authorized => 'اجازه ورکړل شوې پته';
+
+  @override
+  String get smartDns_noIp => 'تر اوسه هېڅ پتې ته اجازه نه ده ورکړل شوې.';
+
+  @override
+  String get smartDns_current => 'د دې شبکې پته';
+
+  @override
+  String get smartDns_matches => 'دې شبکې ته اجازه ورکړل شوې ده.';
+
+  @override
+  String get smartDns_allow => 'دې پتې ته اجازه ورکړئ';
+
+  @override
+  String get smartDns_replace => 'په دې پته یې بدله کړئ';
+
+  @override
+  String get smartDns_homeHint =>
+      'دا کار د خپل کور په Wi-Fi کې وکړئ. په ګرځنده ډېټا کې به پته ستاسو د مخابراتي شرکت وي، نه ستاسو د کور.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'اجازه ورکړل شوې پته لرې کړئ؟ SmartDNS به نور ستاسو د کور په وسیلو کې کار ونه کړي.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'د خپلې شبکې د پتې د لیدلو او ورته د اجازې ورکولو لپاره VPN قطع کړئ.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS یوې IPv4 پتې ته اړتیا لري، او دا شبکه یې نه برابروي.';
+
+  @override
+  String get smartDns_notPublic =>
+      'دا شبکه خپله عامه پته نه لري، نو اجازه ورته نه شي ورکول کېدای.';
+
+  @override
+  String get smartDns_taken =>
+      'دې پتې ته لا دمخه د بل حساب له خوا اجازه ورکړل شوې ده.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'تاسو د پتې د بدلونونو حد ته رسېدلي یاست. وروسته بیا هڅه وکړئ.';
+
+  @override
+  String get smartDns_setup =>
+      'کله چې ستاسو پتې ته اجازه ورکړل شي، دا DNS پتې د خپل تلویزیون، کنسول یا روټر د شبکې په تنظیماتو کې ولیکئ.';
+
+  @override
+  String get smartDns_fallback =>
+      'ټاکل شوی سرور شتون نلري. د اوس لپاره بل سرور ځواب ورکوي.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'دا سرور نور SmartDNS نه وړاندې کوي. بل یو وټاکئ.';
+
+  @override
+  String get smartDns_services => 'ملاتړ شوي خدمتونه';
+
+  @override
   String get locations_changeTitle => 'ځای بدل کړئ؟';
 
   @override

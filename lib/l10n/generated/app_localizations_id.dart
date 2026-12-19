@@ -1807,6 +1807,73 @@ class AppLocalizationsId extends AppLocalizations {
       'Pilihan ini tidak dapat disimpan. Coba lagi.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Tonton layanan streaming Anda di TV atau konsol yang tidak bisa menjalankan VPN, dari jaringan rumah Anda.';
+
+  @override
+  String get smartDns_authorized => 'Alamat yang diizinkan';
+
+  @override
+  String get smartDns_noIp => 'Belum ada alamat yang diizinkan.';
+
+  @override
+  String get smartDns_current => 'Alamat jaringan ini';
+
+  @override
+  String get smartDns_matches => 'Jaringan ini sudah diizinkan.';
+
+  @override
+  String get smartDns_allow => 'Izinkan alamat ini';
+
+  @override
+  String get smartDns_replace => 'Ganti dengan alamat ini';
+
+  @override
+  String get smartDns_homeHint =>
+      'Lakukan ini di Wi-Fi rumah Anda. Dengan data seluler, alamatnya adalah milik operator Anda, bukan rumah Anda.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Hapus alamat yang diizinkan? SmartDNS akan berhenti berfungsi di perangkat rumah Anda.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Putuskan VPN untuk melihat dan mengizinkan alamat jaringan Anda.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS memerlukan alamat IPv4, dan jaringan ini tidak menyediakannya.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Jaringan ini tidak memiliki alamat publik sendiri, sehingga tidak dapat diizinkan.';
+
+  @override
+  String get smartDns_taken => 'Alamat ini sudah diizinkan oleh akun lain.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Anda telah mencapai batas perubahan alamat. Coba lagi nanti.';
+
+  @override
+  String get smartDns_setup =>
+      'Setelah alamat Anda diizinkan, masukkan alamat DNS ini di pengaturan jaringan TV, konsol, atau router Anda.';
+
+  @override
+  String get smartDns_fallback =>
+      'Server yang dipilih tidak tersedia. Untuk sementara, server lain yang merespons.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Server ini tidak lagi menyediakan SmartDNS. Pilih server lain.';
+
+  @override
+  String get smartDns_services => 'Layanan yang didukung';
+
+  @override
   String get locations_changeTitle => 'Ubah lokasi?';
 
   @override

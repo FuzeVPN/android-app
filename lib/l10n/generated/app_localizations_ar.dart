@@ -1769,6 +1769,72 @@ class AppLocalizationsAr extends AppLocalizations {
   String get adBlocker_saveFailed => 'تعذر حفظ هذا الاختيار. حاول مرة أخرى.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'شاهد خدمات البث الخاصة بك على تلفاز أو جهاز ألعاب لا يمكنه تشغيل VPN، من شبكتك المنزلية.';
+
+  @override
+  String get smartDns_authorized => 'العنوان المصرح به';
+
+  @override
+  String get smartDns_noIp => 'لا يوجد عنوان مصرح به بعد.';
+
+  @override
+  String get smartDns_current => 'عنوان هذه الشبكة';
+
+  @override
+  String get smartDns_matches => 'هذه الشبكة مصرح بها.';
+
+  @override
+  String get smartDns_allow => 'التصريح بهذا العنوان';
+
+  @override
+  String get smartDns_replace => 'الاستبدال بهذا العنوان';
+
+  @override
+  String get smartDns_homeHint =>
+      'نفّذ ذلك عبر شبكة Wi-Fi في منزلك. عند استخدام بيانات الجوال، سيكون العنوان عنوان شركة الاتصالات وليس عنوان منزلك.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'إزالة العنوان المصرح به؟ سيتوقف SmartDNS عن العمل على أجهزتك المنزلية.';
+
+  @override
+  String get smartDns_vpnOn => 'اقطع اتصال VPN لعرض عنوان شبكتك والتصريح به.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'يحتاج SmartDNS إلى عنوان IPv4، وهذه الشبكة لا توفر عنوانًا كهذا.';
+
+  @override
+  String get smartDns_notPublic =>
+      'ليس لهذه الشبكة عنوان عام خاص بها، لذا لا يمكن التصريح بها.';
+
+  @override
+  String get smartDns_taken => 'هذا العنوان مصرح به بالفعل من حساب آخر.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'لقد بلغت الحد الأقصى لتغييرات العنوان. حاول مرة أخرى لاحقًا.';
+
+  @override
+  String get smartDns_setup =>
+      'بعد التصريح بعنوانك، أدخل عناوين DNS هذه في إعدادات الشبكة على التلفاز أو جهاز الألعاب أو الراوتر.';
+
+  @override
+  String get smartDns_fallback =>
+      'الخادم المختار غير متاح. يستجيب خادم آخر حاليًا.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'لم يعد هذا الخادم يوفر SmartDNS. اختر خادمًا آخر.';
+
+  @override
+  String get smartDns_services => 'الخدمات المدعومة';
+
+  @override
   String get locations_changeTitle => 'هل تريد تغيير الموقع؟';
 
   @override

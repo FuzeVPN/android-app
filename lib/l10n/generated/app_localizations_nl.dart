@@ -1835,6 +1835,74 @@ class AppLocalizationsNl extends AppLocalizations {
       'Deze keuze kon niet worden opgeslagen. Probeer het opnieuw.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Bekijk je streamingdiensten op een tv of console die geen VPN kan gebruiken, vanaf je thuisnetwerk.';
+
+  @override
+  String get smartDns_authorized => 'Geautoriseerd adres';
+
+  @override
+  String get smartDns_noIp => 'Nog geen adres geautoriseerd.';
+
+  @override
+  String get smartDns_current => 'Adres van dit netwerk';
+
+  @override
+  String get smartDns_matches => 'Dit netwerk is geautoriseerd.';
+
+  @override
+  String get smartDns_allow => 'Dit adres autoriseren';
+
+  @override
+  String get smartDns_replace => 'Vervangen door dit adres';
+
+  @override
+  String get smartDns_homeHint =>
+      'Doe dit via je wifi thuis. Via mobiele data zou het adres dat van je provider zijn, niet dat van je huis.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Het geautoriseerde adres verwijderen? SmartDNS werkt dan niet meer op de apparaten bij je thuis.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Verbreek de VPN-verbinding om het adres van je netwerk te zien en te autoriseren.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS heeft een IPv4-adres nodig, en dit netwerk biedt er geen.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Dit netwerk heeft geen eigen openbaar adres en kan daarom niet worden geautoriseerd.';
+
+  @override
+  String get smartDns_taken =>
+      'Dit adres is al geautoriseerd door een ander account.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Je hebt de limiet voor adreswijzigingen bereikt. Probeer het later opnieuw.';
+
+  @override
+  String get smartDns_setup =>
+      'Zodra je adres is geautoriseerd, voer je deze DNS-adressen in bij de netwerkinstellingen van je tv, console of router.';
+
+  @override
+  String get smartDns_fallback =>
+      'De gekozen server is niet beschikbaar. Voorlopig antwoordt een andere.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Deze server biedt geen SmartDNS meer aan. Kies een andere.';
+
+  @override
+  String get smartDns_services => 'Ondersteunde diensten';
+
+  @override
   String get locations_changeTitle => 'Locatie wijzigen?';
 
   @override

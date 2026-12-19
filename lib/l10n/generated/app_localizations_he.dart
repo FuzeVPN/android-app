@@ -1744,6 +1744,72 @@ class AppLocalizationsHe extends AppLocalizations {
       'לא ניתן היה לשמור את הבחירה הזו. נסה שוב.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'צפה בשירותי הסטרימינג שלך מהרשת הביתית, בטלוויזיה או בקונסולה שאי אפשר להפעיל בהן VPN.';
+
+  @override
+  String get smartDns_authorized => 'כתובת מאושרת';
+
+  @override
+  String get smartDns_noIp => 'עדיין לא אושרה אף כתובת.';
+
+  @override
+  String get smartDns_current => 'הכתובת של הרשת הזו';
+
+  @override
+  String get smartDns_matches => 'הרשת הזו מאושרת.';
+
+  @override
+  String get smartDns_allow => 'אשר כתובת זו';
+
+  @override
+  String get smartDns_replace => 'החלף בכתובת זו';
+
+  @override
+  String get smartDns_homeHint =>
+      'בצע זאת ב-Wi-Fi הביתי שלך. בנתוני סלולר, הכתובת תהיה של המפעיל הסלולרי שלך ולא של הבית שלך.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'להסיר את הכתובת המאושרת? SmartDNS יפסיק לפעול במכשירים שבבית שלך.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'נתק את ה-VPN כדי לראות ולאשר את כתובת הרשת שלך.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS דורש כתובת IPv4, והרשת הזו אינה מספקת כתובת כזו.';
+
+  @override
+  String get smartDns_notPublic =>
+      'לרשת הזו אין כתובת ציבורית משלה, ולכן לא ניתן לאשר אותה.';
+
+  @override
+  String get smartDns_taken => 'חשבון אחר כבר אישר את הכתובת הזו.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'הגעת למגבלת שינויי הכתובת. נסה שוב מאוחר יותר.';
+
+  @override
+  String get smartDns_setup =>
+      'לאחר שהכתובת שלך תאושר, הזן את כתובות ה-DNS האלה בהגדרות הרשת של הטלוויזיה, הקונסולה או הנתב שלך.';
+
+  @override
+  String get smartDns_fallback => 'השרת שנבחר אינו זמין. שרת אחר עונה בינתיים.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'השרת הזה כבר לא מציע SmartDNS. בחר שרת אחר.';
+
+  @override
+  String get smartDns_services => 'שירותים נתמכים';
+
+  @override
   String get locations_changeTitle => 'לשנות מיקום?';
 
   @override

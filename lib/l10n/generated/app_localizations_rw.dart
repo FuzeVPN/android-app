@@ -1836,6 +1836,73 @@ class AppLocalizationsRw extends AppLocalizations {
       'Ntibyashobotse kubika iri hitamo. Mwongere mugerageze.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Murebe serivisi zanyu za streaming kuri televiziyo cyangwa konsole idashobora gukoresha VPN, muri ku rusobe rwo mu rugo rwanyu.';
+
+  @override
+  String get smartDns_authorized => 'Aderesi yemewe';
+
+  @override
+  String get smartDns_noIp => 'Nta aderesi iremerwa kugeza ubu.';
+
+  @override
+  String get smartDns_current => 'Aderesi y’uru rusobe';
+
+  @override
+  String get smartDns_matches => 'Uru rusobe ruremewe.';
+
+  @override
+  String get smartDns_allow => 'Kwemerera iyi aderesi';
+
+  @override
+  String get smartDns_replace => 'Kuyisimbuza iyi aderesi';
+
+  @override
+  String get smartDns_homeHint =>
+      'Ibi mubikore mukoresha Wi-Fi yo mu rugo rwanyu. Kuri data ya telefoni, aderesi yaba ari iy’ikigo cy’itumanaho mukoresha, atari iy’urugo rwanyu.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Gukuraho aderesi yemewe? SmartDNS ntizongera gukora ku bikoresho byo mu rugo rwanyu.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Muhagarike VPN kugira ngo mubone kandi mwemerere aderesi y’urusobe rwanyu.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS ikenera aderesi ya IPv4, kandi uru rusobe ntiruyitanga.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Uru rusobe nta aderesi rusange yarwo bwite rufite, bityo ntirushobora kwemererwa.';
+
+  @override
+  String get smartDns_taken => 'Iyi aderesi yamaze kwemerwa n’indi konti.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Mwageze ku mubare ntarengwa w’inshuro zo guhindura aderesi. Mwongere mugerageze nyuma.';
+
+  @override
+  String get smartDns_setup =>
+      'Aderesi yanyu nimara kwemerwa, mwinjize izi aderesi za DNS mu igenamiterere ry’urusobe rya televiziyo, konsole cyangwa router yanyu.';
+
+  @override
+  String get smartDns_fallback =>
+      'Seriveri yahiswemo ntiboneka. Kuri ubu indi ni yo isubiza.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Iyi seriveri ntigitanga SmartDNS. Muhitemo indi.';
+
+  @override
+  String get smartDns_services => 'Serivisi zishyigikiwe';
+
+  @override
   String get locations_changeTitle => 'Guhindura ahantu?';
 
   @override

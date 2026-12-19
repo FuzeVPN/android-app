@@ -1810,6 +1810,73 @@ class AppLocalizationsEt extends AppLocalizations {
       'Seda valikut ei õnnestunud salvestada. Proovi uuesti.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Vaata oma voogedastusteenuseid koduvõrgus teleris või mängukonsoolis, kus VPN-i kasutada ei saa.';
+
+  @override
+  String get smartDns_authorized => 'Lubatud aadress';
+
+  @override
+  String get smartDns_noIp => 'Ühtegi aadressi pole veel lubatud.';
+
+  @override
+  String get smartDns_current => 'Selle võrgu aadress';
+
+  @override
+  String get smartDns_matches => 'See võrk on lubatud.';
+
+  @override
+  String get smartDns_allow => 'Luba see aadress';
+
+  @override
+  String get smartDns_replace => 'Asenda selle aadressiga';
+
+  @override
+  String get smartDns_homeHint =>
+      'Tee seda oma kodu Wi-Fi-võrgus. Mobiilse andmeside korral oleks aadress sinu operaatori, mitte sinu kodu oma.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Kas eemaldada lubatud aadress? SmartDNS lakkab sinu koduseadmetes töötamast.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Oma võrgu aadressi nägemiseks ja lubamiseks katkesta VPN-i ühendus.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS vajab IPv4-aadressi, kuid see võrk seda ei paku.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Sellel võrgul pole oma avalikku aadressi, seega ei saa seda lubada.';
+
+  @override
+  String get smartDns_taken => 'Selle aadressi on juba lubanud teine konto.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Aadressi muutmiste limiit on täis. Proovi hiljem uuesti.';
+
+  @override
+  String get smartDns_setup =>
+      'Kui sinu aadress on lubatud, sisesta need DNS-aadressid oma teleri, mängukonsooli või ruuteri võrguseadetesse.';
+
+  @override
+  String get smartDns_fallback =>
+      'Valitud server pole saadaval. Praegu vastab teine server.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'See server ei paku enam SmartDNS-i. Vali mõni teine.';
+
+  @override
+  String get smartDns_services => 'Toetatud teenused';
+
+  @override
   String get locations_changeTitle => 'Kas muuta asukohta?';
 
   @override

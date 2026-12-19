@@ -1576,6 +1576,64 @@ class AppLocalizationsZh extends AppLocalizations {
   String get adBlocker_saveFailed => '无法保存此选择。请重试。';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description => '在无法运行 VPN 的电视或游戏机上，通过家庭网络观看您的流媒体服务。';
+
+  @override
+  String get smartDns_authorized => '已授权的地址';
+
+  @override
+  String get smartDns_noIp => '尚未授权任何地址。';
+
+  @override
+  String get smartDns_current => '此网络的地址';
+
+  @override
+  String get smartDns_matches => '此网络已授权。';
+
+  @override
+  String get smartDns_allow => '授权此地址';
+
+  @override
+  String get smartDns_replace => '替换为此地址';
+
+  @override
+  String get smartDns_homeHint =>
+      '请在家中的 Wi-Fi 下操作。使用移动数据时，地址将是运营商的地址，而不是您家的地址。';
+
+  @override
+  String get smartDns_removeConfirm => '要移除已授权的地址吗？SmartDNS 将无法在您家中的设备上使用。';
+
+  @override
+  String get smartDns_vpnOn => '请断开 VPN，以查看并授权您的网络地址。';
+
+  @override
+  String get smartDns_ipv4Required => 'SmartDNS 需要 IPv4 地址，而此网络未提供。';
+
+  @override
+  String get smartDns_notPublic => '此网络没有自己的公网地址，因此无法授权。';
+
+  @override
+  String get smartDns_taken => '此地址已被其他账户授权。';
+
+  @override
+  String get smartDns_changeLimited => '您已达到地址更改次数上限。请稍后重试。';
+
+  @override
+  String get smartDns_setup => '地址获得授权后，请在电视、游戏机或路由器的网络设置中输入这些 DNS 地址。';
+
+  @override
+  String get smartDns_fallback => '所选服务器不可用。目前由另一台服务器响应。';
+
+  @override
+  String get smartDns_nodeUnavailable => '此服务器不再提供 SmartDNS。请选择其他服务器。';
+
+  @override
+  String get smartDns_services => '支持的服务';
+
+  @override
   String get locations_changeTitle => '要更改位置吗？';
 
   @override
@@ -3709,6 +3767,64 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get adBlocker_saveFailed => '无法保存此选择。请重试。';
+
+  @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description => '在无法运行 VPN 的电视或游戏机上，通过家庭网络观看您的流媒体服务。';
+
+  @override
+  String get smartDns_authorized => '已授权的地址';
+
+  @override
+  String get smartDns_noIp => '尚未授权任何地址。';
+
+  @override
+  String get smartDns_current => '此网络的地址';
+
+  @override
+  String get smartDns_matches => '此网络已授权。';
+
+  @override
+  String get smartDns_allow => '授权此地址';
+
+  @override
+  String get smartDns_replace => '替换为此地址';
+
+  @override
+  String get smartDns_homeHint =>
+      '请在家中的 Wi-Fi 下操作。使用移动数据时，地址将是运营商的地址，而不是您家的地址。';
+
+  @override
+  String get smartDns_removeConfirm => '要移除已授权的地址吗？SmartDNS 将无法在您家中的设备上使用。';
+
+  @override
+  String get smartDns_vpnOn => '请断开 VPN，以查看并授权您的网络地址。';
+
+  @override
+  String get smartDns_ipv4Required => 'SmartDNS 需要 IPv4 地址，而此网络未提供。';
+
+  @override
+  String get smartDns_notPublic => '此网络没有自己的公网地址，因此无法授权。';
+
+  @override
+  String get smartDns_taken => '此地址已被其他账户授权。';
+
+  @override
+  String get smartDns_changeLimited => '您已达到地址更改次数上限。请稍后重试。';
+
+  @override
+  String get smartDns_setup => '地址获得授权后，请在电视、游戏机或路由器的网络设置中输入这些 DNS 地址。';
+
+  @override
+  String get smartDns_fallback => '所选服务器不可用。目前由另一台服务器响应。';
+
+  @override
+  String get smartDns_nodeUnavailable => '此服务器不再提供 SmartDNS。请选择其他服务器。';
+
+  @override
+  String get smartDns_services => '支持的服务';
 
   @override
   String get locations_changeTitle => '要更改位置吗？';
@@ -5852,6 +5968,64 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get adBlocker_saveFailed => '無法儲存此選擇。請再試一次。';
+
+  @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description => '透過家用網路，在無法使用 VPN 的電視或遊戲主機上觀看您的串流服務。';
+
+  @override
+  String get smartDns_authorized => '已授權的位址';
+
+  @override
+  String get smartDns_noIp => '尚未授權任何位址。';
+
+  @override
+  String get smartDns_current => '此網路的位址';
+
+  @override
+  String get smartDns_matches => '此網路已授權。';
+
+  @override
+  String get smartDns_allow => '授權此位址';
+
+  @override
+  String get smartDns_replace => '改用此位址';
+
+  @override
+  String get smartDns_homeHint =>
+      '請在家中的 Wi-Fi 上進行此操作。使用行動數據時，位址會是電信業者的，而非您家中的。';
+
+  @override
+  String get smartDns_removeConfirm => '要移除已授權的位址嗎？SmartDNS 將在您家中的裝置上停止運作。';
+
+  @override
+  String get smartDns_vpnOn => '請中斷 VPN 連線，以查看並授權您網路的位址。';
+
+  @override
+  String get smartDns_ipv4Required => 'SmartDNS 需要 IPv4 位址，但此網路並未提供。';
+
+  @override
+  String get smartDns_notPublic => '此網路沒有自己的公用位址，因此無法授權。';
+
+  @override
+  String get smartDns_taken => '此位址已由其他帳戶授權。';
+
+  @override
+  String get smartDns_changeLimited => '您已達位址變更次數上限。請稍後再試。';
+
+  @override
+  String get smartDns_setup => '位址獲得授權後，請在電視、遊戲主機或路由器的網路設定中輸入這些 DNS 位址。';
+
+  @override
+  String get smartDns_fallback => '所選的伺服器無法使用。目前暫由另一部伺服器回應。';
+
+  @override
+  String get smartDns_nodeUnavailable => '此伺服器已不再提供 SmartDNS。請選擇其他伺服器。';
+
+  @override
+  String get smartDns_services => '支援的服務';
 
   @override
   String get locations_changeTitle => '要變更位置嗎？';

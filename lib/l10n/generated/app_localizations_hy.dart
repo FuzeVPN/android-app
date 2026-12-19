@@ -1812,6 +1812,74 @@ class AppLocalizationsHy extends AppLocalizations {
       'Այս ընտրությունը չհաջողվեց պահպանել։ Նորից փորձեք։';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Ձեր տնային ցանցում դիտեք սթրիմինգային ծառայությունները հեռուստացույցով կամ խաղային կոնսոլով, որոնցում հնարավոր չէ օգտագործել VPN։';
+
+  @override
+  String get smartDns_authorized => 'Թույլատրված հասցե';
+
+  @override
+  String get smartDns_noIp => 'Դեռ ոչ մի հասցե թույլատրված չէ։';
+
+  @override
+  String get smartDns_current => 'Այս ցանցի հասցեն';
+
+  @override
+  String get smartDns_matches => 'Այս ցանցը թույլատրված է։';
+
+  @override
+  String get smartDns_allow => 'Թույլատրել այս հասցեն';
+
+  @override
+  String get smartDns_replace => 'Փոխարինել այս հասցեով';
+
+  @override
+  String get smartDns_homeHint =>
+      'Դա արեք ձեր տան Wi-Fi ցանցում։ Բջջային տվյալների դեպքում հասցեն կլինի ձեր օպերատորինը, ոչ թե ձեր տանը։';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Հեռացնե՞լ թույլատրված հասցեն։ SmartDNS-ը կդադարի աշխատել ձեր տան սարքերում։';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Անջատեք VPN-ը՝ ձեր ցանցի հասցեն տեսնելու և թույլատրելու համար։';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS-ին անհրաժեշտ է IPv4 հասցե, իսկ այս ցանցը այն չի տրամադրում։';
+
+  @override
+  String get smartDns_notPublic =>
+      'Այս ցանցը սեփական հանրային հասցե չունի, ուստի այն հնարավոր չէ թույլատրել։';
+
+  @override
+  String get smartDns_taken =>
+      'Այս հասցեն արդեն թույլատրված է մեկ այլ հաշվի կողմից։';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Դուք հասել եք հասցեի փոփոխությունների սահմանաչափին։ Նորից փորձեք ավելի ուշ։';
+
+  @override
+  String get smartDns_setup =>
+      'Երբ ձեր հասցեն թույլատրվի, մուտքագրեք այս DNS հասցեները ձեր հեռուստացույցի, կոնսոլի կամ երթուղիչի ցանցի կարգավորումներում։';
+
+  @override
+  String get smartDns_fallback =>
+      'Ընտրված սերվերն անհասանելի է։ Առայժմ պատասխանում է մեկ այլ սերվեր։';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Այս սերվերն այլևս չի առաջարկում SmartDNS։ Ընտրեք մեկ այլ սերվեր։';
+
+  @override
+  String get smartDns_services => 'Աջակցվող ծառայություններ';
+
+  @override
   String get locations_changeTitle => 'Փոխե՞լ վայրը';
 
   @override

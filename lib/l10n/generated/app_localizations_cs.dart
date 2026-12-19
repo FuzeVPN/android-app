@@ -1804,6 +1804,73 @@ class AppLocalizationsCs extends AppLocalizations {
       'Tuto volbu se nepodařilo uložit. Zkuste to znovu.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Sledujte své streamovací služby z domácí sítě na televizi nebo konzoli, kde nelze používat VPN.';
+
+  @override
+  String get smartDns_authorized => 'Povolená adresa';
+
+  @override
+  String get smartDns_noIp => 'Zatím není povolena žádná adresa.';
+
+  @override
+  String get smartDns_current => 'Adresa této sítě';
+
+  @override
+  String get smartDns_matches => 'Tato síť je povolena.';
+
+  @override
+  String get smartDns_allow => 'Povolit tuto adresu';
+
+  @override
+  String get smartDns_replace => 'Nahradit touto adresou';
+
+  @override
+  String get smartDns_homeHint =>
+      'Udělejte to na domácí Wi-Fi. Na mobilních datech by adresa patřila vašemu operátorovi, ne vaší domácnosti.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Odebrat povolenou adresu? SmartDNS přestane na vašich domácích zařízeních fungovat.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Chcete-li zobrazit a povolit adresu své sítě, odpojte VPN.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS potřebuje adresu IPv4 a tato síť žádnou neposkytuje.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Tato síť nemá vlastní veřejnou adresu, proto ji nelze povolit.';
+
+  @override
+  String get smartDns_taken => 'Tuto adresu už má povolenou jiný účet.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Dosáhli jste limitu změn adresy. Zkuste to později.';
+
+  @override
+  String get smartDns_setup =>
+      'Jakmile bude vaše adresa povolena, zadejte tyto adresy DNS v nastavení sítě na televizi, konzoli nebo routeru.';
+
+  @override
+  String get smartDns_fallback =>
+      'Vybraný server není dostupný. Prozatím odpovídá jiný.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Tento server už SmartDNS nenabízí. Vyberte jiný.';
+
+  @override
+  String get smartDns_services => 'Podporované služby';
+
+  @override
   String get locations_changeTitle => 'Změnit lokalitu?';
 
   @override

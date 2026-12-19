@@ -1822,6 +1822,74 @@ class AppLocalizationsUk extends AppLocalizations {
       'Не вдалося зберегти цей вибір. Спробуйте ще раз.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Дивіться свої стримінгові сервіси на телевізорі чи консолі, які не підтримують VPN, зі своєї домашньої мережі.';
+
+  @override
+  String get smartDns_authorized => 'Дозволена адреса';
+
+  @override
+  String get smartDns_noIp => 'Дозволеної адреси поки немає.';
+
+  @override
+  String get smartDns_current => 'Адреса цієї мережі';
+
+  @override
+  String get smartDns_matches => 'Цю мережу дозволено.';
+
+  @override
+  String get smartDns_allow => 'Дозволити цю адресу';
+
+  @override
+  String get smartDns_replace => 'Замінити цією адресою';
+
+  @override
+  String get smartDns_homeHint =>
+      'Робіть це через домашній Wi-Fi. У мобільному інтернеті це була б адреса вашого оператора, а не вашого дому.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Видалити дозволену адресу? SmartDNS перестане працювати на ваших домашніх пристроях.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Відключіть VPN, щоб побачити й дозволити адресу вашої мережі.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'Для SmartDNS потрібна адреса IPv4, а ця мережа її не надає.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Ця мережа не має власної публічної адреси, тому її не можна дозволити.';
+
+  @override
+  String get smartDns_taken =>
+      'Цю адресу вже дозволено в іншому обліковому записі.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Ви досягли обмеження на зміну адреси. Спробуйте пізніше.';
+
+  @override
+  String get smartDns_setup =>
+      'Коли вашу адресу буде дозволено, введіть ці адреси DNS у налаштуваннях мережі телевізора, консолі або роутера.';
+
+  @override
+  String get smartDns_fallback =>
+      'Вибраний сервер недоступний. Поки що відповідає інший.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Цей сервер більше не надає SmartDNS. Виберіть інший.';
+
+  @override
+  String get smartDns_services => 'Підтримувані сервіси';
+
+  @override
   String get locations_changeTitle => 'Змінити розташування?';
 
   @override

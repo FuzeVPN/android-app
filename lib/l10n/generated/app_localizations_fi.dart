@@ -1818,6 +1818,74 @@ class AppLocalizationsFi extends AppLocalizations {
       'Tätä valintaa ei voitu tallentaa. Yritä uudelleen.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Katso suoratoistopalveluitasi kotiverkostasi televisiolla tai konsolilla, jossa VPN:ää ei voi käyttää.';
+
+  @override
+  String get smartDns_authorized => 'Valtuutettu osoite';
+
+  @override
+  String get smartDns_noIp => 'Yhtään osoitetta ei ole vielä valtuutettu.';
+
+  @override
+  String get smartDns_current => 'Tämän verkon osoite';
+
+  @override
+  String get smartDns_matches => 'Tämä verkko on valtuutettu.';
+
+  @override
+  String get smartDns_allow => 'Valtuuta tämä osoite';
+
+  @override
+  String get smartDns_replace => 'Korvaa tällä osoitteella';
+
+  @override
+  String get smartDns_homeHint =>
+      'Tee tämä kotisi Wi-Fi-verkossa. Mobiilidatalla osoite olisi operaattorisi eikä kotisi.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Poistetaanko valtuutettu osoite? SmartDNS lakkaa toimimasta kotisi laitteissa.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Katkaise VPN-yhteys, jotta näet verkkosi osoitteen ja voit valtuuttaa sen.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS tarvitsee IPv4-osoitteen, eikä tämä verkko tarjoa sellaista.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Tällä verkolla ei ole omaa julkista osoitetta, joten sitä ei voi valtuuttaa.';
+
+  @override
+  String get smartDns_taken =>
+      'Toinen tili on jo valtuuttanut tämän osoitteen.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Olet saavuttanut osoitteenvaihtojen enimmäismäärän. Yritä myöhemmin uudelleen.';
+
+  @override
+  String get smartDns_setup =>
+      'Kun osoitteesi on valtuutettu, anna nämä DNS-osoitteet televisiosi, konsolisi tai reitittimesi verkkoasetuksiin.';
+
+  @override
+  String get smartDns_fallback =>
+      'Valittu palvelin ei ole käytettävissä. Toinen palvelin vastaa toistaiseksi.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Tämä palvelin ei enää tarjoa SmartDNS:ää. Valitse toinen.';
+
+  @override
+  String get smartDns_services => 'Tuetut palvelut';
+
+  @override
   String get locations_changeTitle => 'Vaihdetaanko sijaintia?';
 
   @override

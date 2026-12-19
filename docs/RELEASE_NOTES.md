@@ -1,3 +1,42 @@
+# Android — prochaine version / next release
+
+## Français
+
+- SmartDNS : dans Compte > Protection, sous le bloqueur de publicité, une
+  page sert aux appareils du domicile qui ne peuvent pas utiliser de VPN
+  (TV, console, routeur). Elle montre l’adresse que le compte a autorisée
+  et celle du réseau en cours, autorise ou remplace cette adresse, la
+  retire après confirmation, donne les adresses DNS à saisir sur ces
+  appareils, laisse choisir le serveur et liste les services compatibles.
+- L’adresse s’autorise sur le Wi-Fi du domicile, VPN déconnecté. Tant
+  qu’un tunnel est actif, la page le dit et ne propose rien à autoriser.
+  Elle indique aussi pourquoi une adresse est refusée : pas d’IPv4, adresse
+  non publique, adresse déjà autorisée par un autre compte, limite de
+  changements atteinte.
+- SmartDNS n’est pas proposé aux comptes invités. Sur Android TV, la page
+  se pilote à la télécommande. Les textes existent dans les soixante-dix
+  langues.
+
+SmartDNS reste à vérifier sur appareil et avec le service réel.
+
+## English
+
+- SmartDNS: in Account > Protection, under the ad blocker, a page serves
+  the home devices that cannot run a VPN (TV, console, router). It shows
+  the address the account has authorized and the one of the network in
+  use, authorizes or replaces that address, removes it after confirmation,
+  gives the DNS addresses to enter on those devices, lets you choose the
+  server and lists the supported services.
+- The address is authorized on the home Wi-Fi with the VPN disconnected.
+  While a tunnel is up, the page says so and offers nothing to authorize.
+  It also says why an address is refused: no IPv4, an address that is not
+  public, an address another account has authorized, or the limit of
+  changes reached.
+- SmartDNS is not offered to guest accounts. On Android TV, the page is
+  driven with the remote. The texts exist in all seventy languages.
+
+SmartDNS remains to be verified on a device and against the real service.
+
 # Android 1.3.1+80301 — 2026-12-15
 
 ## Français

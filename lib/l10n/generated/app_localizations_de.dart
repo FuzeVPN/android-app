@@ -1847,6 +1847,74 @@ class AppLocalizationsDe extends AppLocalizations {
       'Diese Auswahl konnte nicht gespeichert werden. Versuchen Sie es erneut.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Schauen Sie Ihre Streamingdienste über Ihr Heimnetzwerk auf einem Fernseher oder einer Konsole, die kein VPN nutzen können.';
+
+  @override
+  String get smartDns_authorized => 'Autorisierte Adresse';
+
+  @override
+  String get smartDns_noIp => 'Noch keine Adresse autorisiert.';
+
+  @override
+  String get smartDns_current => 'Adresse dieses Netzwerks';
+
+  @override
+  String get smartDns_matches => 'Dieses Netzwerk ist autorisiert.';
+
+  @override
+  String get smartDns_allow => 'Diese Adresse autorisieren';
+
+  @override
+  String get smartDns_replace => 'Durch diese Adresse ersetzen';
+
+  @override
+  String get smartDns_homeHint =>
+      'Machen Sie das in Ihrem WLAN zu Hause. Über mobile Daten wäre es die Adresse Ihres Mobilfunkanbieters, nicht die Ihres Zuhauses.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Autorisierte Adresse entfernen? SmartDNS funktioniert dann auf Ihren Geräten zu Hause nicht mehr.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Trennen Sie das VPN, um die Adresse Ihres Netzwerks zu sehen und zu autorisieren.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS benötigt eine IPv4-Adresse, und dieses Netzwerk stellt keine bereit.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Dieses Netzwerk hat keine eigene öffentliche Adresse und kann daher nicht autorisiert werden.';
+
+  @override
+  String get smartDns_taken =>
+      'Diese Adresse ist bereits von einem anderen Konto autorisiert.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Sie haben das Limit für Adressänderungen erreicht. Versuchen Sie es später erneut.';
+
+  @override
+  String get smartDns_setup =>
+      'Sobald Ihre Adresse autorisiert ist, geben Sie diese DNS-Adressen in den Netzwerkeinstellungen Ihres Fernsehers, Ihrer Konsole oder Ihres Routers ein.';
+
+  @override
+  String get smartDns_fallback =>
+      'Der gewählte Server ist nicht verfügbar. Vorerst antwortet ein anderer.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Dieser Server bietet SmartDNS nicht mehr an. Wählen Sie einen anderen.';
+
+  @override
+  String get smartDns_services => 'Unterstützte Dienste';
+
+  @override
   String get locations_changeTitle => 'Standort wechseln?';
 
   @override

@@ -1817,6 +1817,73 @@ class AppLocalizationsLv extends AppLocalizations {
       'Šo izvēli nevarēja saglabāt. Mēģiniet vēlreiz.';
 
   @override
+  String get smartDns_title => 'SmartDNS';
+
+  @override
+  String get smartDns_description =>
+      'Savā mājas tīklā skatieties straumēšanas pakalpojumus televizorā vai konsolē, kurā nevar izmantot VPN.';
+
+  @override
+  String get smartDns_authorized => 'Autorizētā adrese';
+
+  @override
+  String get smartDns_noIp => 'Vēl nav autorizēta neviena adrese.';
+
+  @override
+  String get smartDns_current => 'Šī tīkla adrese';
+
+  @override
+  String get smartDns_matches => 'Šis tīkls ir autorizēts.';
+
+  @override
+  String get smartDns_allow => 'Autorizēt šo adresi';
+
+  @override
+  String get smartDns_replace => 'Aizstāt ar šo adresi';
+
+  @override
+  String get smartDns_homeHint =>
+      'Dariet to savā mājas Wi-Fi tīklā. Izmantojot mobilos datus, adrese būtu jūsu operatora, nevis jūsu mājas adrese.';
+
+  @override
+  String get smartDns_removeConfirm =>
+      'Noņemt autorizēto adresi? SmartDNS vairs nedarbosies jūsu mājas ierīcēs.';
+
+  @override
+  String get smartDns_vpnOn =>
+      'Atvienojiet VPN, lai redzētu un autorizētu sava tīkla adresi.';
+
+  @override
+  String get smartDns_ipv4Required =>
+      'SmartDNS ir nepieciešama IPv4 adrese, bet šis tīkls to nenodrošina.';
+
+  @override
+  String get smartDns_notPublic =>
+      'Šim tīklam nav savas publiskās adreses, tāpēc to nevar autorizēt.';
+
+  @override
+  String get smartDns_taken => 'Šo adresi jau ir autorizējis cits konts.';
+
+  @override
+  String get smartDns_changeLimited =>
+      'Adreses maiņu limits ir sasniegts. Mēģiniet vēlāk.';
+
+  @override
+  String get smartDns_setup =>
+      'Kad jūsu adrese ir autorizēta, ievadiet šīs DNS adreses sava televizora, konsoles vai maršrutētāja tīkla iestatījumos.';
+
+  @override
+  String get smartDns_fallback =>
+      'Izvēlētais serveris nav pieejams. Pagaidām atbild cits serveris.';
+
+  @override
+  String get smartDns_nodeUnavailable =>
+      'Šis serveris vairs nepiedāvā SmartDNS. Izvēlieties citu.';
+
+  @override
+  String get smartDns_services => 'Atbalstītie pakalpojumi';
+
+  @override
   String get locations_changeTitle => 'Mainīt atrašanās vietu?';
 
   @override

@@ -16,6 +16,7 @@ import 'hedged_http_open.dart';
 import 'models.dart';
 import 'play_billing.dart';
 import 'repositories.dart';
+import 'smart_dns.dart';
 import 'stealth.dart';
 
 export 'amneziawg.dart';
@@ -25,6 +26,7 @@ export 'google_auth.dart';
 export 'guest_accounts.dart';
 export 'models.dart';
 export 'repositories.dart';
+export 'smart_dns.dart';
 export 'stealth.dart';
 
 /// A small injectable HTTP request type so API tests do not need a live server
@@ -35,12 +37,18 @@ class ApiHttpRequest {
     required this.uri,
     required Map<String, String> headers,
     this.body,
+    this.ipv4Only = false,
   }) : headers = Map<String, String>.unmodifiable(headers);
 
   final String method;
   final Uri uri;
   final Map<String, String> headers;
   final String? body;
+
+  /// The request must reach the API over IPv4: the service reads the public
+  /// IPv4 it comes from (SmartDNS). The owned HTTPS transport then uses only
+  /// the IPv4 addresses of the host, on connections of their own.
+  final bool ipv4Only;
 }
 
 /// A fully read HTTP response. Its body must only be used by [ApiClient] while
@@ -102,17 +110,24 @@ class IoApiHttpTransport extends ApiHttpTransport {
   final HedgedHttpOpen _opener;
   final Duration requestTimeout;
 
-  HttpClient _clientFor(Uri uri) {
+  HttpClient _clientFor(Uri uri, {required bool ipv4Only}) {
     if (_closed) throw const HttpException('API transport closed');
     if (!_ownsClient || uri.scheme != 'https') return _client;
     final configuration = HttpClient.findProxyFromEnvironment(uri);
-    return _ownedHttpsClients.putIfAbsent(configuration, () {
+    // IPv4-only requests have their own client: a kept-alive connection of
+    // the other one may be an IPv6 connection.
+    final key = ipv4Only ? 'ipv4 $configuration' : configuration;
+    return _ownedHttpsClients.putIfAbsent(key, () {
       // The raw factory performs the configured proxy route and CONNECT.
       // Disabling the SDK's second CONNECT does not bypass the network proxy.
       return HttpClient()
         ..findProxy = ((_) => 'DIRECT')
         ..connectionFactory = ((target, _, _) =>
-            openApiSocketWithProxyConfiguration(target, configuration))
+            openApiSocketWithProxyConfiguration(
+              target,
+              configuration,
+              ipv4Only: ipv4Only,
+            ))
         ..connectionTimeout = requestTimeout;
     });
   }
@@ -165,8 +180,10 @@ class IoApiHttpTransport extends ApiHttpTransport {
     Future<HttpClientRequest> open(ApiSocketOpenAttempt attempt) async {
       try {
         return await attempt.run(
-          () => (requestClient ??= _clientFor(request.uri))
-              .openUrl(request.method, request.uri),
+          () => (requestClient ??= _clientFor(
+            request.uri,
+            ipv4Only: request.ipv4Only,
+          )).openUrl(request.method, request.uri),
         );
       } finally {
         attempt.release();
@@ -345,6 +362,7 @@ class ApiClient
         GuestApiRepository,
         GoogleAuthApiRepository,
         DnsFilterApiRepository,
+        SmartDnsApiRepository,
         StealthApiRepository {
   ApiClient({Uri? baseUri, ApiHttpTransport? transport})
     : baseUri = _normalizedBaseUri(baseUri ?? productionBaseUri),
@@ -912,6 +930,60 @@ class ApiClient
   }
 
   @override
+  Future<SmartDnsStatus> smartDns(String token) =>
+      _smartDns('GET', 'v1/me/smartdns', token);
+
+  @override
+  Future<SmartDnsStatus> chooseSmartDnsNode({
+    required String token,
+    required String node,
+  }) {
+    // A request the API would refuse (400) is never sent.
+    if (node != SmartDnsStatus.defaultChoice &&
+        !SmartDnsStatus.validNodeId(node)) {
+      throw ArgumentError.value(node, 'node');
+    }
+    return _smartDns(
+      'PUT',
+      'v1/me/smartdns/node',
+      token,
+      body: <String, Object?>{'node': node},
+    );
+  }
+
+  @override
+  Future<SmartDnsStatus> authorizeSmartDnsIp(String token) => _smartDns(
+    'PUT',
+    'v1/me/smartdns/ip',
+    token,
+    body: const <String, Object?>{'confirm': true},
+  );
+
+  @override
+  Future<SmartDnsStatus> removeSmartDnsIp(String token) =>
+      _smartDns('DELETE', 'v1/me/smartdns/ip', token);
+
+  /// Every SmartDNS request leaves in IPv4: each answer carries the address
+  /// the request came from, which the service reads in IPv4 only.
+  Future<SmartDnsStatus> _smartDns(
+    String method,
+    String path,
+    String token, {
+    Map<String, Object?>? body,
+  }) async {
+    final ApiHttpResponse response = await _request(
+      method,
+      path,
+      token: token,
+      body: body,
+      expectedStatusCodes: const <int>{200},
+      requireNoStore: true,
+      ipv4Only: true,
+    );
+    return _parseObject(response, SmartDnsStatus.fromJson);
+  }
+
+  @override
   Future<StealthAvailability> stealthAvailability(String token) async {
     final ApiHttpResponse response = await _request(
       'GET',
@@ -1376,6 +1448,7 @@ class ApiClient
     Map<String, Object?>? body,
     required Set<int> expectedStatusCodes,
     bool requireNoStore = false,
+    bool ipv4Only = false,
   }) async {
     final Map<String, String> headers = <String, String>{
       'accept': 'application/json',
@@ -1400,6 +1473,7 @@ class ApiClient
           uri: baseUri.resolve(relativePath),
           headers: headers,
           body: encodedBody,
+          ipv4Only: ipv4Only,
         ),
       );
       response = timingStage == null
