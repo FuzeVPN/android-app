@@ -21,7 +21,8 @@ class VpnNotificationTextTest {
     }
 
     // A WireGuard tunnel through the stealth engine is named « Stealth », as the application names it; the
-    // tile names it so while the state says so, and its profile's protocol otherwise.
+    // tile names it so while the state says so, and otherwise its profile's protocol, « Stealth » for a profile
+    // that asks for the stealth engine (campaign 15/12).
     @Test fun aTunnelThroughTheStealthEngineIsNamedStealth() {
         assertEquals(words(R.string.vpn_notification_title, R.string.vpn_notification_connected, "Stealth"),
             VpnNotificationText.of(VpnProtocol.WIREGUARD, VpnStatus.CONNECTED, stealth = true))
@@ -38,6 +39,29 @@ class VpnNotificationTextTest {
         assertEquals("WireGuard", quickTileProtocolLabel(VpnState(VpnStatus.IDLE), VpnProtocol.WIREGUARD))
         assertEquals("OpenVPN", quickTileProtocolLabel(VpnState(VpnStatus.IDLE, stealth = true), VpnProtocol.OPENVPN))
         assertEquals(null, quickTileProtocolLabel(VpnState(VpnStatus.IDLE), null))
+    }
+
+    // Campaign 15/12: after a stealth session ended by a disconnection, the idle tile said « Prêt · WireGuard »
+    // while its click started stealth again. The idle tile names the transport its profile asks for: stealth
+    // for a stealth profile, « WireGuard » for an automatic or direct one; a state with a protocol says its own.
+    @Test fun theIdleTileNamesTheStealthTransportItsProfileAsksFor() {
+        val idle = VpnState(VpnStatus.IDLE)
+        assertEquals("Stealth", quickTileProtocolLabel(idle, VpnProtocol.WIREGUARD, profileStealth = true))
+        assertEquals("Furtif", quickTileProtocolLabel(idle, VpnProtocol.WIREGUARD, profileStealth = true,
+            stealthLabel = "Furtif"))
+        assertEquals("WireGuard", quickTileProtocolLabel(idle, VpnProtocol.WIREGUARD))
+        assertEquals("WireGuard", quickTileProtocolLabel(idle, VpnProtocol.WIREGUARD, profileStealth = false))
+        // A state with a protocol says its own transport, whatever the profile asks for.
+        val direct = VpnState(VpnStatus.CONNECTED, protocol = VpnProtocol.WIREGUARD)
+        assertEquals("WireGuard", quickTileProtocolLabel(direct, VpnProtocol.WIREGUARD, profileStealth = true))
+        assertEquals("OpenVPN", quickTileProtocolLabel(direct.copy(protocol = VpnProtocol.OPENVPN),
+            VpnProtocol.WIREGUARD, profileStealth = true))
+        assertEquals("Stealth", quickTileProtocolLabel(direct.copy(stealth = true), VpnProtocol.WIREGUARD))
+        // AmneziaWG keeps its own name, and OpenVPN is never stealth.
+        assertEquals("AmneziaWG", quickTileProtocolLabel(idle, VpnProtocol.WIREGUARD, profileAmnezia = true,
+            profileStealth = true))
+        assertEquals("OpenVPN", quickTileProtocolLabel(idle, VpnProtocol.OPENVPN, profileStealth = true))
+        assertEquals(null, quickTileProtocolLabel(idle, null, profileStealth = true))
     }
 
     @Test fun notificationAndQuickTileUseTheLocalizedStealthModeNameOnlyForStealth() {

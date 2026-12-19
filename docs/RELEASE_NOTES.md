@@ -27,6 +27,11 @@ atteinte), couverts par les tests automatisés seulement, et un appareil
 physique. Les textes autres que le français et l’anglais n’ont pas été
 relus par des locuteurs natifs.
 
+- Tuile des réglages rapides : après une session Furtif, la tuile au
+  repos affiche « Prêt · Furtif · … », le mode que son appui relance, et
+  non plus « Prêt · WireGuard · … ». Un profil Automatique reste annoncé
+  « WireGuard ».
+
 ## English
 
 - SmartDNS: in Account > Protection, under the ad blocker, a page serves
@@ -52,6 +57,11 @@ address that is not public, an address another account has authorized,
 the limit of changes reached), covered by automated tests only, and a
 physical device. The texts in languages other than French and English
 have not been reviewed by native speakers.
+
+- Quick settings tile: after a Stealth session, the idle tile shows
+  "Ready · Stealth · …", the mode its tap starts again, instead of
+  "Ready · WireGuard · …". An Automatic profile is still shown as
+  "WireGuard".
 
 # Android 1.3.1+80301 — 2026-12-15
 

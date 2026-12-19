@@ -9507,6 +9507,8 @@ class AndroidVpnBridgeHostTest {
 
     // The notification and the tile name the tunnel's transport as the application does: Â« Stealth Â»
     // through the engine, Â« WireGuard Â» again for the next direct tunnel.
+    // Once idle, the tile names the transport its profile asks for: Stealth after a stealth tunnel, WireGuard
+    // after a direct one (campaign 15/12).
     @Test fun aStealthTunnelIsNamedStealthByTheNotificationAndTheTile() {
         signIn()
         assertNull(stealthImport().await().error)
@@ -9515,11 +9517,12 @@ class AndroidVpnBridgeHostTest {
         assertEquals("string#1 / string#12[Stealth]", HarnessControl.shownNotifications.last())
         listeningTile("2:string#4[Stealth, Paris]")
         assertNull(call("disconnect").await().error)
-        eventually("tile shows ready") { TileService.updates.lastOrNull() == TILE_READY }
+        eventually("tile shows ready for stealth") { TileService.updates.lastOrNull() == TILE_READY_STEALTH }
         assertNull(call("connectWireGuard", wireGuardArguments() + ("transport" to "direct")).await().error)
         eventually("tile shows connected") { TileService.updates.lastOrNull() == TILE_CONNECTED }
         assertEquals("string#1 / string#12[WireGuard]", HarnessControl.shownNotifications.last())
         assertNull(call("disconnect").await().error)
+        eventually("tile shows ready for WireGuard") { TileService.updates.lastOrNull() == TILE_READY }
     }
 
     // An IPv6 default route on the physical network adds each transport's IPv6 address after its IPv4 one.
@@ -9699,10 +9702,12 @@ class AndroidVpnBridgeHostTest {
     }
 
     // The tile reconnects with the transport the profile keeps: stealth without entries opens the app
-    // and shows nothing; automatic without entries connects directly.
+    // and shows nothing; automatic without entries connects directly. Idle, it names that transport:
+    // Stealth for a stealth profile, WireGuard for an automatic one (campaign 15/12).
     @Test fun theTileFollowsTheProfilesTransport() {
         signIn()
         storeTileProfile(WireGuardTransport.STEALTH)
+        listeningTile(TILE_READY_STEALTH)
         await(clickTile(), "tile callback")
         assertEquals(listOf<String?>("stealth_entries_unavailable"), tileCallbacks.toList())
         assertTrue(quickTileFailureOpensApplication("stealth_entries_unavailable"))
@@ -9716,6 +9721,7 @@ class AndroidVpnBridgeHostTest {
         assertNotNull(HarnessControl.wireGuardStealthPlans.single())
         assertEquals("connected:stealth", sink.transports.last())
         assertNull(call("disconnect").await().error)
+        eventually("stealth profile ready") { TileService.updates.lastOrNull() == TILE_READY_STEALTH }
         assertNull(call("storageClearStealthEntries", mapOf("account_id" to ACCOUNT)).await().error)
         storeTileProfile(WireGuardTransport.AUTO)
         await(clickTile(), "third tile callback")
@@ -9723,6 +9729,8 @@ class AndroidVpnBridgeHostTest {
         assertEquals(WireGuardTransport.AUTO, HarnessControl.wireGuardRequests.last().transport)
         assertNull(HarnessControl.wireGuardStealthPlans.last())
         assertEquals("connected:null", sink.transports.last())
+        assertNull(call("disconnect").await().error)
+        eventually("automatic profile ready") { TileService.updates.lastOrNull() == TILE_READY }
     }
 
     // A restore of a stealth profile whose entries are gone cannot import them: it fails for good and its
@@ -10420,6 +10428,7 @@ class AndroidVpnBridgeHostTest {
         const val TILE_SETUP = "1:string#9"
         const val TILE_INTERRUPTED = "1:string#10[WireGuard]"
         const val TILE_READY = "1:string#11[WireGuard, Paris]"
+        const val TILE_READY_STEALTH = "1:string#11[Stealth, Paris]"
         /** Â« En attente de rÃ©seau Â· OpenVPN Â» and Â« Reconnexionâ€¦ Â· OpenVPN Â», clickable (campaign 28/11, E1 and E3). */
         const val TILE_WAITING_OPENVPN = "2:string#5[OpenVPN]"
         const val TILE_RECONNECTING_OPENVPN = "2:string#6[OpenVPN]"

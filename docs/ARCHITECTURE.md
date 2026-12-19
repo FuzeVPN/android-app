@@ -1429,6 +1429,11 @@ le même nœud, la tuile et la reprise le réintègrent à la séquence.
 Pour un profil Furtif sans accès utilisable, la tuile invite à ouvrir
 l’app et la reprise système signale `stealth_entries_unavailable`.
 La préparation en arrière-plan ne remplace jamais ce dernier succès.
+Sans tunnel, la tuile nomme le mode que son profil demande : « Prêt ·
+Furtif · … » pour un profil Furtif, comme ce que lance son clic ;
+« WireGuard » pour un profil Automatique, dont l’issue n’est connue
+qu’à la connexion, ou direct ; AmneziaWG garde son nom. Un état qui
+porte un protocole (connecté, en connexion, interrompu) nomme le sien.
 
 **Connexion sans API.** Depuis l’app, `connectPreparedProfile` peut
 démarrer un profil préparé avec une session locale utilisable et une

@@ -36,20 +36,24 @@ internal data class QuickTileSnapshot(
 
 /**
  * The protocol the tile names: the state's, else the profile's; the localized stealth mode name while the state's
- * WireGuard tunnel goes through the stealth engine, as the notification and the application say.
- * The state's AmneziaWG flag takes precedence over any older saved profile.
+ * WireGuard tunnel goes through the stealth engine, as the notification and the application say, and, while the
+ * state has no protocol, for a profile that asks for the stealth engine ([profileStealth]), which the tile's click
+ * starts (campaign 15/12: after a stealth session, the idle tile said « WireGuard »). An automatic profile stays
+ * « WireGuard »: which transport it ends with is not known before it connects.
+ * The state's AmneziaWG flag takes precedence over any older saved profile, and AmneziaWG over stealth.
  * Null without a protocol.
  */
 internal fun quickTileProtocolLabel(
     state: VpnState,
     profileProtocol: VpnProtocol?,
     profileAmnezia: Boolean = false,
+    profileStealth: Boolean = false,
     stealthLabel: String = VpnNotificationText.DEFAULT_STEALTH_LABEL,
 ): String? {
     val protocol = state.protocol ?: profileProtocol ?: return null
     return VpnNotificationText.protocolLabel(
         protocol,
-        stealth = state.stealth && state.protocol == VpnProtocol.WIREGUARD,
+        stealth = if (state.protocol == null) profileStealth else state.stealth && state.protocol == VpnProtocol.WIREGUARD,
         amnezia = if (state.protocol == null) profileAmnezia else state.amnezia,
         stealthLabel = stealthLabel,
     )
@@ -221,6 +225,7 @@ class VpnQuickTileService : TileService() {
         val location = state.locationName ?: profile?.locationName
         val protocolLabel = quickTileProtocolLabel(
             state, profile?.protocol, profile?.amnezia == true,
+            profileStealth = profile?.wireGuardRequest?.transport == WireGuardTransport.STEALTH,
             stealthLabel = localized.getString(R.string.vpn_protocol_stealth),
         ) ?: localized.getString(R.string.vpn_notification_title)
         val detail = if (snapshot.appBusy) localized.getString(R.string.vpn_tile_working) else when (state.status) {
