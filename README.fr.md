@@ -11,7 +11,15 @@ Ce dépôt contient le code source de l'application et ses entrées natives de
 compilation revues. Le backend et l'infrastructure VPN FuzeVPN sont des
 services distincts, absents de ce dépôt.
 
-## Version 1.3.1 (build 80301)
+## Version 1.4.0 (build 80400)
+
+La 1.4.0 ajoute **SmartDNS** dans Compte > Protection. Les appareils du
+domicile qui ne peuvent pas utiliser de VPN (TV, console, routeur)
+utilisent les adresses DNS de FuzeVPN une fois l’adresse du domicile
+autorisée depuis l’app, sur le Wi-Fi du domicile, VPN déconnecté. Sur
+Android TV, la page se pilote à la télécommande. Après une session Furtif,
+la tuile des réglages rapides nomme désormais Furtif, le mode que son
+appui relance.
 
 Dans **Connexion > Options avancées > Protocole**, le choix par défaut est
 **Automatique**. L’application essaie WireGuard direct, puis AmneziaWG 3.1
@@ -43,7 +51,7 @@ les contrôles de connexion et les essais à effectuer sur les nœuds.
 
 ## Télécharger
 
-Version actuelle : **1.3.1** (build 80301). Les APK signés figurent dans
+Version actuelle : **1.4.0** (build 80400). Les APK signés figurent dans
 les fichiers joints aux [versions GitHub](https://github.com/FuzeVPN/android-app/releases).
 Le [guide des APK](docs/APK.fr.md) explique quel fichier choisir et comment
 le vérifier avant installation.

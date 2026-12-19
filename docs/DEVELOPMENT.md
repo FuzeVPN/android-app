@@ -3,13 +3,13 @@
 Audit de qualification du 14 octobre 2026 : [Q001](VALIDATION.md#q001), [Q003](VALIDATION.md#q003), [Q004](VALIDATION.md#q004), [Q006](VALIDATION.md#q006), [Q008](VALIDATION.md#q008), [Q009](VALIDATION.md#q009), [Q010](VALIDATION.md#q010), [Q011](VALIDATION.md#q011), [Q012](VALIDATION.md#q012), [Q013](VALIDATION.md#q013), [Q014](VALIDATION.md#q014), [Q015](VALIDATION.md#q015), [Q016](VALIDATION.md#q016), [Q017](VALIDATION.md#q017), [Q026](VALIDATION.md#q026), [Q027](VALIDATION.md#q027), [Q028](VALIDATION.md#q028), [Q032](VALIDATION.md#q032).
 
 
-Version source **1.3.1+80301**. Le dépôt public contient
+Version source **1.4.0+80400**. Le dépôt public contient
 le code et les dépendances natives nécessaires à la compilation. Le
 [guide des APK](APK.fr.md) décrit les fichiers distribués sur GitHub.
 
 Les commandes de ce guide partent de la racine du dépôt, sauf
-indication contraire. Le 15 décembre 2026, la version 1.3.1 a passé
-4 617 tests Flutter, 770 tests JVM, 326 tests Python et 464 tests du pont
+indication contraire. Le 19 décembre 2026, la version 1.4.0 a passé
+4 692 tests Flutter, 771 tests JVM, 326 tests Python et 464 tests du pont
 `bridge-host`. Android Lint ne signale aucune erreur ni aucun avertissement.
 L’APK universel et l’AAB de contrôle, tous deux non signés, contiennent
 les mêmes bibliothèques `libwg-go.so` pour ARMv7, ARM64 et x86_64.
@@ -597,7 +597,7 @@ pour cet envoi.
 
 ## Revue de publication des sources
 
-- [ ] Version de `pubspec.yaml` (**1.3.1+80301**), matrice du poste, dépendances et provenance natives
+- [ ] Version de `pubspec.yaml` (**1.4.0+80400**), matrice du poste, dépendances et provenance natives
       décrites ; entrées verrouillées et fixtures amont conservées.
 - [ ] Sources, patches, assets, licences, notices et instructions présentes,
       liens du dépôt utilisables sans historique de rapports locaux.

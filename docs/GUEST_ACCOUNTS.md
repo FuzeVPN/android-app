@@ -3,7 +3,7 @@
 Audit de qualification du 14 octobre 2026 : [Q020](VALIDATION.md#q020), [Q022](VALIDATION.md#q022), [Q024](VALIDATION.md#q024), [Q025](VALIDATION.md#q025), [Q029](VALIDATION.md#q029).
 
 
-Version source **1.3.1+80301**. Les contrats ci-dessous sont ceux attendus
+Version source **1.4.0+80400**. Les contrats ci-dessous sont ceux attendus
 par le client ; le backend et son état en production ne sont pas inclus ni
 vérifiés par cette publication.
 

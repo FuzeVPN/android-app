@@ -4,7 +4,7 @@ Audit de qualification du 14 octobre 2026 : [Q002](VALIDATION.md#q002), [Q004](V
 
 
 Le dépôt public **FuzeVPN/android-app** contient les sources de la version
-**1.3.1+80301** et ses dépendances natives. L’intégration
+**1.4.0+80400** et ses dépendances natives. L’intégration
 des sources ne publie aucun binaire. Lors d’une distribution sur GitHub,
 joindre les APK signés et leur archive de sources (option `--apk`).
 L’AAB reste hors des fichiers publiés.

@@ -1,4 +1,4 @@
-# Android — prochaine version / next release
+# Android 1.4.0+80400 — 2026-12-19
 
 ## Français
 

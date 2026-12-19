@@ -11,7 +11,14 @@ This repository holds the app's source code and its reviewed native build
 inputs. The FuzeVPN backend and VPN infrastructure are separate services and
 are not included here.
 
-## Version 1.3.1 (build 80301)
+## Version 1.4.0 (build 80400)
+
+Version 1.4.0 adds **SmartDNS** under Account > Protection. Home devices
+that cannot run a VPN (TV, console, router) use the FuzeVPN DNS addresses
+once the home network’s address is authorized from the app, on the home
+Wi-Fi with the VPN disconnected. On Android TV, the page is driven with the
+remote. After a Stealth session, the Quick Settings tile now names Stealth,
+the mode its tap starts again.
 
 Under **Connection > Advanced options > Protocol**, the default is
 **Automatic**. The app tries direct WireGuard, then AmneziaWG 3.1 where
@@ -40,7 +47,7 @@ checks and pending tests on live nodes.
 
 ## Download
 
-Current version: **1.3.1** (build 80301). Find the signed APKs in the assets on
+Current version: **1.4.0** (build 80400). Find the signed APKs in the assets on
 [GitHub Releases](https://github.com/FuzeVPN/android-app/releases). The
 [APK guide](docs/APK.md) explains how to select and verify the right file.
 
