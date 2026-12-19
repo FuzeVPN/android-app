@@ -17,8 +17,6 @@
   se pilote à la télécommande. Les textes existent dans les soixante-dix
   langues.
 
-SmartDNS reste à vérifier sur appareil et avec le service réel.
-
 ## English
 
 - SmartDNS: in Account > Protection, under the ad blocker, a page serves
@@ -34,8 +32,6 @@ SmartDNS reste à vérifier sur appareil et avec le service réel.
   changes reached.
 - SmartDNS is not offered to guest accounts. On Android TV, the page is
   driven with the remote. The texts exist in all seventy languages.
-
-SmartDNS remains to be verified on a device and against the real service.
 
 # Android 1.3.1+80301 — 2026-12-15
 
