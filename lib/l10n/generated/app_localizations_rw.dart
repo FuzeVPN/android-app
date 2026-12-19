@@ -1846,7 +1846,7 @@ class AppLocalizationsRw extends AppLocalizations {
   String get smartDns_authorized => 'Aderesi yemewe';
 
   @override
-  String get smartDns_noIp => 'Nta aderesi iremerwa kugeza ubu.';
+  String get smartDns_noIp => 'Nta aderesi iremewe kugeza ubu.';
 
   @override
   String get smartDns_current => 'Aderesi y’uru rusobe';

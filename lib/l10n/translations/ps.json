@@ -528,7 +528,7 @@
     "smartDns_changeLimited": "تاسو د پتې د بدلونونو حد ته رسېدلي یاست. وروسته بیا هڅه وکړئ.",
     "smartDns_setup": "کله چې ستاسو پتې ته اجازه ورکړل شي، دا DNS پتې د خپل تلویزیون، کنسول یا روټر د شبکې په تنظیماتو کې ولیکئ.",
     "smartDns_fallback": "ټاکل شوی سرور شتون نلري. د اوس لپاره بل سرور ځواب ورکوي.",
-    "smartDns_nodeUnavailable": "دا سرور نور SmartDNS نه وړاندې کوي. بل یو وټاکئ.",
+    "smartDns_nodeUnavailable": "دا سرور نور SmartDNS وړاندې نه کوي. بل یو وټاکئ.",
     "smartDns_services": "ملاتړ شوي خدمتونه",
     "locations_changeTitle": "ځای بدل کړئ؟",
     "locations_changeActive": "VPN به قطع شي، بیا به د {name} سره د وصلېدو هڅه وکړي.",

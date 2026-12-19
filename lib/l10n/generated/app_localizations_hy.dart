@@ -1838,7 +1838,7 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get smartDns_homeHint =>
-      'Դա արեք ձեր տան Wi-Fi ցանցում։ Բջջային տվյալների դեպքում հասցեն կլինի ձեր օպերատորինը, ոչ թե ձեր տանը։';
+      'Դա արեք ձեր տան Wi-Fi ցանցում։ Բջջային տվյալների դեպքում դա կլինի ձեր օպերատորի հասցեն, ոչ թե ձեր տան հասցեն։';
 
   @override
   String get smartDns_removeConfirm =>
@@ -1850,7 +1850,7 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get smartDns_ipv4Required =>
-      'SmartDNS-ին անհրաժեշտ է IPv4 հասցե, իսկ այս ցանցը այն չի տրամադրում։';
+      'SmartDNS-ին անհրաժեշտ է IPv4 հասցե, իսկ այս ցանցն այն չի տրամադրում։';
 
   @override
   String get smartDns_notPublic =>

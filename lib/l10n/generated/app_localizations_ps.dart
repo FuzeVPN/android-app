@@ -1832,7 +1832,7 @@ class AppLocalizationsPs extends AppLocalizations {
 
   @override
   String get smartDns_nodeUnavailable =>
-      'دا سرور نور SmartDNS نه وړاندې کوي. بل یو وټاکئ.';
+      'دا سرور نور SmartDNS وړاندې نه کوي. بل یو وټاکئ.';
 
   @override
   String get smartDns_services => 'ملاتړ شوي خدمتونه';

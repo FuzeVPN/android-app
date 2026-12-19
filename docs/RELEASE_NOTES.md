@@ -17,6 +17,16 @@
   se pilote à la télécommande. Les textes existent dans les soixante-dix
   langues.
 
+Vérifié avec le service réel sur un téléphone Android 14 et sur Android
+TV 16 émulés : autorisation de l’adresse, retrait confirmé, échec hors
+ligne sans changement, rien à autoriser VPN connecté, télécommande. Restent
+à vérifier : le remplacement d’une adresse autorisée par une autre, les
+refus que seul le service provoque (pas d’IPv4, adresse non publique,
+adresse déjà autorisée par un autre compte, limite de changements
+atteinte), couverts par les tests automatisés seulement, et un appareil
+physique. Les textes autres que le français et l’anglais n’ont pas été
+relus par des locuteurs natifs.
+
 ## English
 
 - SmartDNS: in Account > Protection, under the ad blocker, a page serves
@@ -32,6 +42,16 @@
   changes reached.
 - SmartDNS is not offered to guest accounts. On Android TV, the page is
   driven with the remote. The texts exist in all seventy languages.
+
+Verified against the real service on an emulated Android 14 phone and
+Android TV 16: authorizing the address, removing it after confirmation, an
+offline failure that changes nothing, nothing to authorize with the VPN
+connected, the remote. Still to verify: replacing an authorized address
+with another one, the refusals only the service produces (no IPv4, an
+address that is not public, an address another account has authorized,
+the limit of changes reached), covered by automated tests only, and a
+physical device. The texts in languages other than French and English
+have not been reviewed by native speakers.
 
 # Android 1.3.1+80301 — 2026-12-15
 

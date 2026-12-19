@@ -512,7 +512,7 @@
   "smartDns_title": "SmartDNS",
   "smartDns_description": "Murebe serivisi zanyu za streaming kuri televiziyo cyangwa konsole idashobora gukoresha VPN, muri ku rusobe rwo mu rugo rwanyu.",
   "smartDns_authorized": "Aderesi yemewe",
-  "smartDns_noIp": "Nta aderesi iremerwa kugeza ubu.",
+  "smartDns_noIp": "Nta aderesi iremewe kugeza ubu.",
   "smartDns_current": "Aderesi y’uru rusobe",
   "smartDns_matches": "Uru rusobe ruremewe.",
   "smartDns_allow": "Kwemerera iyi aderesi",

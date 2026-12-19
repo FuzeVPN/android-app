@@ -1872,7 +1872,7 @@ class AppLocalizationsMl extends AppLocalizations {
 
   @override
   String get smartDns_changeLimited =>
-      'വിലാസം മാറ്റാനുള്ള പരിധി നിങ്ങൾ എത്തിക്കഴിഞ്ഞു. പിന്നീട് വീണ്ടും ശ്രമിക്കുക.';
+      'വിലാസം മാറ്റാനുള്ള പരിധിയിൽ നിങ്ങൾ എത്തിക്കഴിഞ്ഞു. പിന്നീട് വീണ്ടും ശ്രമിക്കുക.';
 
   @override
   String get smartDns_setup =>
