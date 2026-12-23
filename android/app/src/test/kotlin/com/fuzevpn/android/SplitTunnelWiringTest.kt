@@ -1,8 +1,10 @@
 package com.fuzevpn.android
 
+import android.content.pm.PackageManager
 import java.io.File
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
+import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
 import org.junit.Test
 
@@ -40,27 +42,48 @@ class SplitTunnelWiringTest {
         val establish = block(kotlin("OpenVpnService.kt"), "internal fun establishFromPlan(")
         val plan = establish.indexOf(".copy(excludedApplications = excludedApplications)")
         val reuse = establish.indexOf("reuseRetainedTun(validated, service)")
-        val excluded = establish.indexOf("validated.excludedApplications.forEach")
+        val excluded = establish.indexOf("val accepted = acceptedExclusions(validated.excludedApplications) {")
         val disallowed = establish.indexOf("builder.addDisallowedApplication(it)")
         val established = establish.indexOf("builder.establish()")
+        val noted = establish.indexOf("establishedExclusions = accepted")
         assertTrue(establish, plan in 0 until reuse)
         assertTrue(establish, excluded in 0 until disallowed)
         assertTrue(establish, disallowed in 0 until established)
+        // Noted once Android created it: a refused or a reused interface keeps the list of the one in place.
+        assertTrue(establish, established in 0 until noted)
+        assertEquals("noted elsewhere", 1, Regex("""establishedExclusions = accepted""").findAll(kotlin("OpenVpnService.kt")).count())
         assertFalse(establish, establish.contains("addAllowedApplication"))
+    }
+
+    // An app removed since the bridge checked it does not fail the tunnel, and is not named as excluded.
+    @Test fun onlyTheAppsAndroidAcceptsAreNamedAsExcluded() {
+        val asked = mutableListOf<String>()
+        val accepted = OpenVpnService.acceptedExclusions(listOf("a.one", "a.gone", "a.two")) {
+            asked += it
+            if (it == "a.gone") throw PackageManager.NameNotFoundException()
+        }
+        assertEquals(listOf("a.one", "a.gone", "a.two"), asked)
+        assertEquals(listOf("a.one", "a.two"), accepted)
+        // Any other refusal still fails the interface, never a tunnel with fewer exclusions than it says.
+        assertThrows(UnsupportedOperationException::class.java) {
+            OpenVpnService.acceptedExclusions(listOf("a.one")) { throw UnsupportedOperationException() }
+        }
     }
 
     @Test fun theBridgeSetsTheListBeforeEachNewOpenVpnService() {
         val bridge = kotlin("AndroidVpnBridge.kt")
-        for (start in listOf("private suspend fun connectOpenVpn(", "private suspend fun reconnectOpenVpn(")) {
+        for ((start, byAndroid) in listOf("private suspend fun connectOpenVpn(" to "false",
+            "private suspend fun reconnectOpenVpn(" to "restoring")) {
             val body = block(bridge, start)
-            val excluded = body.indexOf("OpenVpnService.excludeApplications(beginTunnelExclusions())")
+            val excluded = body.indexOf(
+                "OpenVpnService.excludeApplications(beginTunnelExclusions(startedByAndroid = $byAndroid))")
             val service = body.indexOf("OpenVpnService.start(appContext)")
             assertTrue(start, excluded in 0 until service)
         }
         val command = block(bridge, "private suspend fun connectWireGuard(")
         assertTrue(command.contains("startWireGuardLocked(round, connectionSession, restoring, timing)"))
         val wireGuard = block(bridge, "private fun startWireGuardLocked(")
-        assertTrue(wireGuard.indexOf("val excludedApps = beginTunnelExclusions()") in 0 until
+        assertTrue(wireGuard.indexOf("val excludedApps = beginTunnelExclusions(startedByAndroid = restoring)") in 0 until
             wireGuard.indexOf("tryWireGuardStages(round, excludedApps, timing)"))
         val attempts = block(bridge, "private fun tryWireGuardStages(")
         assertTrue(attempts.contains("wireGuard.connect(attempt, excludedApps,"))

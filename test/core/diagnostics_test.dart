@@ -420,6 +420,95 @@ void main() {
     expect(service.pendingCount, 0);
   });
 
+  for (final (name, headers) in [
+    // The phone runs two hours ahead: only the response's own date counts.
+    (
+      'a date, whatever the phone clock',
+      {
+        'Date': 'Wed, 23 Sep 2026 00:00:00 GMT',
+        'Retry-After': 'Wed, 23 Sep 2026 01:00:00 GMT',
+      },
+    ),
+    ('the longest of repeated values', {'Retry-After': '30,3600'}),
+  ]) {
+    test('a 503 holds the report for $name', () async {
+      final transport = _Transport()
+        ..respond = (_) => ApiHttpResponse(
+          statusCode: 503,
+          headers: headers,
+          body: '{"error":"diagnostics_unavailable"}',
+        );
+      final clock = _Clock()..advance(const Duration(hours: 2));
+      final service = _service(transport, clock);
+      final report = _full(service);
+      await service.sendManual(report);
+      expect(service.lastFailure?.retryAfterSeconds, 3600);
+      transport.respond = _received;
+      clock.advance(const Duration(seconds: 3599));
+      await service.retryPending();
+      expect(transport.requests, hasLength(1));
+      clock.advance(const Duration(seconds: 1));
+      await service.retryPending();
+      expect(transport.requests, hasLength(2));
+      expect(service.lastReceipt?.clientReportId, report.reportId);
+    });
+  }
+
+  test('a 503 that ends a report also holds the next one', () async {
+    final transport = _Transport()
+      ..respond = (_) =>
+          _failure(503, 'diagnostic_content_unavailable', retryAfter: '3600');
+    final clock = _Clock();
+    final service = _service(transport, clock);
+    await service.sendManual(_full(service));
+    expect(service.status, DiagnosticStatus.failed);
+    expect(service.pendingCount, 0);
+
+    transport.respond = _received;
+    final next = _full(service);
+    await service.sendManual(next);
+    clock.advance(const Duration(seconds: 3599));
+    await service.retryPending();
+    expect(transport.requests, hasLength(1));
+    clock.advance(const Duration(seconds: 1));
+    await service.retryPending();
+    expect(transport.requests, hasLength(2));
+    expect(service.lastReceipt?.clientReportId, next.reportId);
+  });
+
+  for (final denied in [401, 403]) {
+    test('a $denied on the last attempt ends the delivery and frees the '
+        'queue', () async {
+      final transport = _Transport()
+        ..respond = (_) => _failure(503, 'diagnostics_unavailable');
+      final clock = _Clock();
+      final service = _service(transport, clock);
+      final report = _full(service);
+      await service.sendManual(report);
+      for (final last in [false, true]) {
+        clock.advance(const Duration(minutes: 3));
+        if (last) transport.respond = (_) => _failure(denied, 'unauthorized');
+        await service.retryPending();
+      }
+      expect(transport.requests, hasLength(3));
+      expect(service.pendingCount, 0);
+      expect(service.pendingBytes, 0);
+      expect(service.canRetry, isFalse);
+      // Signing in again could not send it: the local copy remains.
+      expect(service.status, DiagnosticStatus.failed);
+      expect(service.lastFailure?.httpStatus, denied);
+      expect(service.preparedReport, same(report));
+
+      transport.respond = _received;
+      service.setSession(accountId: 'private-account-a', token: 'new-token-a');
+      await service.retryPending();
+      expect(transport.requests, hasLength(3));
+      final next = _full(service);
+      await service.sendManual(next);
+      expect(service.lastReceipt?.clientReportId, next.reportId);
+    });
+  }
+
   for (final automatic in [false, true]) {
     final action = automatic ? 'consent withdrawal' : 'manual cancellation';
     test('a late 429 after $action still delays the queue', () async {

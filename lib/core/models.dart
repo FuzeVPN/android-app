@@ -2,6 +2,7 @@
 // and session types deliberately redact secrets in `toString`; they must not
 // be sent to analytics, crash reporting, or application logs.
 
+import 'api_date.dart';
 import 'api_exception.dart' show ApiRetryAfter;
 import 'network_configuration.dart';
 export 'network_configuration.dart';
@@ -424,6 +425,11 @@ class DeviceList {
       }
       devices.add(VpnDevice.fromJson(item));
     }
+    // Two rows for one device: nothing tells which one is true.
+    if (devices.map((VpnDevice device) => device.deviceId).toSet().length !=
+        devices.length) {
+      throw const FormatException('Liste des appareils invalide.');
+    }
     return DeviceList(
       limit: limit,
       devices: List<VpnDevice>.unmodifiable(devices),
@@ -639,7 +645,10 @@ class OpenVpnActivation {
       'server_name',
       'Profil OpenVPN invalide.',
     );
-    if (!RegExp(r'^[A-Za-z0-9][A-Za-z0-9._-]{0,252}$').hasMatch(serverName)) {
+    // Neither a leading nor a final dot: the native validator refuses both.
+    if (!RegExp(
+      r'^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,251}[A-Za-z0-9_-])?$',
+    ).hasMatch(serverName)) {
       throw const FormatException('Profil OpenVPN invalide.');
     }
     if (json['remote_cert_tls_server'] != true) {
@@ -1054,7 +1063,7 @@ DateTime? _optionalDateTime(Object? value, String message) {
   if (value is! String || !RegExp(r'^\d{4}-\d{2}-\d{2}T').hasMatch(value)) {
     throw FormatException(message);
   }
-  final DateTime? parsed = DateTime.tryParse(value);
+  final DateTime? parsed = tryParseApiDate(value);
   if (parsed == null) throw FormatException(message);
   return parsed.toUtc();
 }

@@ -109,7 +109,7 @@ index 4735b6f..0584c6b 100644
          tunnel.onStateChange(State.DOWN);
      }
 diff --git a/tunnel/tools/libwg-go/api-android.go b/tunnel/tools/libwg-go/api-android.go
-index f2f9975..8e78ac1 100644
+index f2f9975..5146558 100644
 --- a/tunnel/tools/libwg-go/api-android.go
 +++ b/tunnel/tools/libwg-go/api-android.go
 @@ -1,6 +1,7 @@
@@ -120,7 +120,13 @@ index f2f9975..8e78ac1 100644
   */
  
  package main
-@@ -17,6 +18,7 @@ import (
+@@ -12,11 +13,13 @@ import "C"
+ import (
+ 	"math"
+ 	"net"
++	"runtime"
+ 	"runtime/debug"
+ 	"strings"
  	"sync"
  	"unsafe"
  
@@ -128,7 +134,7 @@ index f2f9975..8e78ac1 100644
  	"golang.org/x/sys/unix"
  	"golang.zx2c4.com/wireguard/conn"
  	"golang.zx2c4.com/wireguard/device"
-@@ -69,11 +71,56 @@ func wireGuardLogger(report func(string)) *device.Logger {
+@@ -69,11 +72,73 @@ func wireGuardLogger(report func(string)) *device.Logger {
  }
  
  type TunnelHandle struct {
@@ -172,11 +178,28 @@ index f2f9975..8e78ac1 100644
  }
  
 -var tunnelHandles = make(map[int32]TunnelHandle)
++// openTun hands the interface descriptor, which GoBackend detached, over to create. From then on
++// create's os.File owns it, even if create fails because Android has withdrawn the interface:
++// closing the number here as well would later close whatever file or socket had received it.
++func openTun[D any](fd int, create func(int) (D, string, error)) (D, string, error) {
++	if err := unix.SetNonblock(fd, true); err != nil {
++		unix.Close(fd)
++		var none D
++		return none, "", err
++	}
++	opened, name, err := create(fd)
++	if err != nil {
++		// Nothing refers to that os.File any more: collect it now, so that a failed start does not
++		// keep the interface until some later collection.
++		runtime.GC()
++	}
++	return opened, name, err
++}
++
 +//export awgTurnOn
 +func awgTurnOn(interfaceName string, tunFd int32, settings string) int32 {
-+	t, _, err := awgtun.CreateUnmonitoredTUNFromFD(int(tunFd))
++	t, _, err := openTun(int(tunFd), awgtun.CreateUnmonitoredTUNFromFD)
 +	if err != nil {
-+		unix.Close(int(tunFd))
 +		return -1
 +	}
 +	dev := startAmnezia(t, settings)
@@ -188,7 +211,18 @@ index f2f9975..8e78ac1 100644
  
  //export wgTurnOn
  func wgTurnOn(interfaceName string, tunFd int32, settings string) int32 {
-@@ -92,7 +139,7 @@ func wgTurnOn(interfaceName string, tunFd int32, settings string) int32 {
+@@ -81,9 +146,8 @@ func wgTurnOn(interfaceName string, tunFd int32, settings string) int32 {
+ 		C.__android_log_write(C.ANDROID_LOG_ERROR, cstring("FuzeVPN/WireGuard"), cstring(code))
+ 	})
+ 
+-	tun, name, err := tun.CreateUnmonitoredTUNFromFD(int(tunFd))
++	tun, name, err := openTun(int(tunFd), tun.CreateUnmonitoredTUNFromFD)
+ 	if err != nil {
+-		unix.Close(int(tunFd))
+ 		logger.Errorf("CreateUnmonitoredTUNFromFD: %v", err)
+ 		return -1
+ 	}
+@@ -92,7 +156,7 @@ func wgTurnOn(interfaceName string, tunFd int32, settings string) int32 {
  
  	err = device.IpcSet(settings)
  	if err != nil {
@@ -197,7 +231,7 @@ index f2f9975..8e78ac1 100644
  		logger.Errorf("IpcSet: %v", err)
  		return -1
  	}
-@@ -121,45 +168,32 @@ func wgTurnOn(interfaceName string, tunFd int32, settings string) int32 {
+@@ -121,45 +185,32 @@ func wgTurnOn(interfaceName string, tunFd int32, settings string) int32 {
  		}
  	}
  
@@ -208,8 +242,9 @@ index f2f9975..8e78ac1 100644
  		logger.Errorf("Unable to bring up device: %v", err)
 -		uapiFile.Close()
 -		device.Close()
--		return -1
--	}
++		handle.close()
+ 		return -1
+ 	}
 -
 -	var i int32
 -	for i = 0; i < math.MaxInt32; i++ {
@@ -221,9 +256,8 @@ index f2f9975..8e78ac1 100644
 -		logger.Errorf("Unable to find empty handle")
 -		uapiFile.Close()
 -		device.Close()
-+		handle.close()
- 		return -1
- 	}
+-		return -1
+-	}
 -	tunnelHandles[i] = TunnelHandle{device: device, uapi: uapi}
 -	return i
 +	return registerTunnel(handle)
@@ -253,7 +287,7 @@ index f2f9975..8e78ac1 100644
  	handle, ok := tunnelHandles[tunnelHandle]
  	if !ok {
  		return -1
-@@ -188,11 +222,13 @@ func isPeerOnlyConfig(settings string) bool {
+@@ -188,11 +239,13 @@ func isPeerOnlyConfig(settings string) bool {
  
  //export wgGetSocketV4
  func wgGetSocketV4(tunnelHandle int32) int32 {
@@ -268,7 +302,7 @@ index f2f9975..8e78ac1 100644
  	if bind == nil {
  		return -1
  	}
-@@ -205,11 +241,13 @@ func wgGetSocketV4(tunnelHandle int32) int32 {
+@@ -205,11 +258,13 @@ func wgGetSocketV4(tunnelHandle int32) int32 {
  
  //export wgGetSocketV6
  func wgGetSocketV6(tunnelHandle int32) int32 {
@@ -283,7 +317,7 @@ index f2f9975..8e78ac1 100644
  	if bind == nil {
  		return -1
  	}
-@@ -222,6 +260,8 @@ func wgGetSocketV6(tunnelHandle int32) int32 {
+@@ -222,6 +277,8 @@ func wgGetSocketV6(tunnelHandle int32) int32 {
  
  //export wgGetConfig
  func wgGetConfig(tunnelHandle int32) *C.char {

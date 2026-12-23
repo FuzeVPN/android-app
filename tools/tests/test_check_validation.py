@@ -23,9 +23,10 @@ class QualificationEvidenceTest(unittest.TestCase):
         (self.root/'docs/SBOM.spdx.json').write_text(json.dumps({'packages':[package]}), encoding='utf-8')
         (self.root/'docs/validation-evidence/licenses.json').write_text(json.dumps({'packages':[{'id':'SPDXRef-Test','licenseDeclared':'MIT','licenseConcluded':'NOASSERTION','reason':'Aggregate conclusion unavailable','remaining_unknown_fields':{'licenseConcluded':'Mixed components'}}]}), encoding='utf-8')
         self.payload = {'id':'E1','kind':'instrumentation','artifacts':['apk-74016'],'artifact_sha256':{'apk-74016':'a'*64},
+                        'observations':{'version':'0.2.10+74016'},
                         'test_counts':{'total':2,'passed':1,'failures':0,'errors':0,'skipped':1},
                         'skipped_tests':{'physical_device':'VM only'}}
-        self.registry = {'schema':1,'artifacts':{'apk-74016':{'version':'0.2.10+74016','sha256':'a'*64},'apk-old':{'version':'74008','sha256':'b'*64}},'evidence':[], 'items':[{'id':'Q001','claim':'Test claim','verdict':'validated','date':'2026-10-14','environment':'isolated VM','method':'instrumentation','result':'One executed test passed; another was skipped','scope':'VM only','artifacts':['apk-74016'],'evidence':['E1'],'documents':['README.md']}], 'inventory':[{'path':'README.md','line':1,'original_text':'not attested','items':['Q001']}]}
+        self.registry = {'schema':1,'reference_version':'0.2.10+74016','artifacts':{'apk-74016':{'version':'0.2.10+74016','sha256':'a'*64},'apk-old':{'version':'74008','sha256':'b'*64}},'evidence':[], 'items':[{'id':'Q001','claim':'Test claim','verdict':'validated','date':'2026-10-14','environment':'isolated VM','method':'instrumentation','result':'One executed test passed; another was skipped','scope':'VM only','artifacts':['apk-74016'],'evidence':['E1'],'documents':['README.md']}], 'inventory':[{'path':'README.md','line':1,'original_text':'not attested','items':['Q001']}]}
         self.write_evidence()
 
     def write_evidence(self):
@@ -62,6 +63,33 @@ class QualificationEvidenceTest(unittest.TestCase):
     def test_rejects_validated_claim_without_evidence(self):
         self.registry['items'][0]['evidence'] = []
         self.assertTrue(any('without evidence' in e for e in self.errors()))
+
+    def test_declared_version_is_the_one_its_evidence_observed(self):
+        for observed in ('1.3.0+80300', '0.2.10+74017', '74017', 80300, '', None):
+            with self.subTest(observed=observed):
+                self.payload['observations'] = {'version': observed}
+                self.write_evidence()
+                self.assertTrue(any('E1: observed version' in e for e in self.errors()), self.errors())
+        # Declaring the other version everywhere in the registry does not change the evidence.
+        self.payload['observations'] = {'version': '0.2.10+74016'}
+        self.write_evidence()
+        self.registry['reference_version'] = self.registry['artifacts']['apk-74016']['version'] = '1.3.0+80300'
+        self.assertTrue(any('E1: observed version' in e for e in self.errors()), self.errors())
+
+    def test_reference_version_is_that_of_the_reference_apk_and_was_observed(self):
+        self.registry['reference_version'] = '1.3.0+80300'
+        self.assertTrue(any('reference_version differs' in e for e in self.errors()), self.errors())
+        self.registry['reference_version'] = '0.2.10+74016'
+        for observations in ({}, {'version': '74016'}):  # A build number alone does not establish the version name.
+            with self.subTest(observations=observations):
+                self.payload['observations'] = observations
+                self.write_evidence()
+                self.assertTrue(any('no evidence observed the reference version' in e for e in self.errors()), self.errors())
+
+    def test_report_title_follows_the_reference_version(self):
+        self.registry['reference_version'] = '9.9.9+99999'
+        self.registry.update(base_commit='b'*40, source_snapshot_commit='c'*40)
+        self.assertEqual('# Qualification documentée — 9.9.9+99999', qualification.render(self.registry).splitlines()[0])
 
     def test_rejects_historical_apk_evidence_for_current_apk(self):
         self.payload['artifacts'] = ['apk-old']
@@ -163,6 +191,30 @@ class QualificationEvidenceTest(unittest.TestCase):
             self.assertEqual([], self.errors())
             self.registry['artifacts']['apk-old']['version'] = '74009'
             self.assertTrue(any('apk-old: missing or invalid artifact hash' in e for e in self.errors()))
+
+    def test_committed_versions_and_commits_cannot_drift_from_their_evidence(self):
+        root = Path(__file__).resolve().parents[2]
+        committed = qualification.read(root/'docs/validation.json')
+        def drift(change):
+            registry = copy.deepcopy(committed)
+            change(registry)
+            return qualification.validate(root, registry)
+        def artifact(name, version):
+            return lambda registry: registry['artifacts'][name].update(version=version)
+        for key, change in [
+            ('E74016APK', lambda registry: (registry.update(reference_version='1.3.0+80300'),
+                                            artifact('apk-74016', '1.3.0+80300')(registry))),
+            ('EREBUILD', artifact('source-74016', '1.3.0+80300')),
+            ('E74008PLAY', artifact('apk-74008-qa', '0.2.2+74009')),
+            ('E74002NETWORK', artifact('client-74002', '74003 historical x86_64 probes')),
+            ('EJDK', artifact('toolchain', 'Flutter3.44.7/Temurin21.0.1+1/NDK28.2')),
+            ('E74016TRACE', lambda registry: registry.update(base_commit='d'*40)),
+            ('E74016TRACE', lambda registry: registry.update(source_snapshot_commit='d'*40)),
+            ('EREBUILD', lambda registry: registry['artifacts']['source-74016'].update(source_commit='d'*40))]:
+            errors = drift(change)
+            with self.subTest(evidence=key, errors=errors):
+                self.assertTrue(any(error.startswith(f'{key}: observed ') for error in errors))
+        self.assertEqual([], drift(lambda registry: None))
 
     def test_committed_registry_passes_and_names_each_legacy_entry_exactly(self):
         root = Path(__file__).resolve().parents[2]

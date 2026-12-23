@@ -56,6 +56,7 @@ struct Control {
   std::atomic<int> starts{0}, stops{0};
   bool throw_start = false, throw_stop = false, throw_stats = false, throw_connected = false;
   bool block_stop = false, stop_entered = false, release_stop = false;
+  bool stop_interrupted = false; // what the last Stop was told
 } control;
 
 class TestCore final : public CoreSession {
@@ -67,8 +68,9 @@ class TestCore final : public CoreSession {
     connected_ = true;
     return true;
   }
-  void Stop() override {
+  void Stop(bool interrupted) override {
     ++control.stops;
+    control.stop_interrupted = interrupted;
     if (control.throw_stop) throw std::runtime_error("injected stop failure");
     std::unique_lock<std::mutex> lock(control.mutex);
     control.stop_entered = true;
@@ -262,11 +264,13 @@ int main() {
     CHECK(!Start(handle)); CHECK(control.starts == starts);
     CHECK(mock.java_calls == 1); // session_busy; the running session is untouched
     CHECK(NativeIsConnected(&environment, nullptr, handle) == JNI_TRUE);
-    CHECK(NativeStop(&environment, nullptr, handle) == JNI_TRUE);
-    CHECK(mock.java_calls == 3); // disconnecting, idle
+    CHECK(NativeStop(&environment, nullptr, handle, JNI_FALSE) == JNI_TRUE);
+    CHECK(mock.java_calls == 3 && !control.stop_interrupted); // disconnecting, idle
     CHECK(NativeIsConnected(&environment, nullptr, handle) == JNI_FALSE);
     CHECK(Start(handle)); CHECK(control.starts == starts + 1);
-    Destroy(handle); ++cases;
+    // The stop after an interruption Android reported says so to the core.
+    CHECK(NativeStop(&environment, nullptr, handle, JNI_TRUE) == JNI_TRUE && control.stop_interrupted);
+    Destroy(handle); CHECK(!control.stop_interrupted); ++cases;
   }
   {
     // A Destroy whose Stop throws on a started session: the core still answers
@@ -277,15 +281,15 @@ int main() {
     CHECK(NativeDestroy(&environment, nullptr, handle) == JNI_FALSE);
     CHECK(mock.java_calls == 1); // disconnecting; no idle while the core runs
     CHECK(NativeIsConnected(&environment, nullptr, handle) == JNI_TRUE);
-    CHECK(NativeStop(&environment, nullptr, handle) == JNI_FALSE);
+    CHECK(NativeStop(&environment, nullptr, handle, JNI_FALSE) == JNI_FALSE);
     CHECK(mock.java_calls == 2 && FindSession(handle));
     control.throw_stop = false;
     const int starts = control.starts, stops = control.stops;
-    CHECK(NativeStop(&environment, nullptr, handle) == JNI_TRUE);
+    CHECK(NativeStop(&environment, nullptr, handle, JNI_FALSE) == JNI_TRUE);
     CHECK(control.stops == stops + 1 && mock.java_calls == 4); // disconnecting, idle
     CHECK(NativeIsConnected(&environment, nullptr, handle) == JNI_FALSE);
     CHECK(!Start(handle)); CHECK(control.starts == starts && mock.java_calls == 4);
-    CHECK(NativeStop(&environment, nullptr, handle) == JNI_TRUE);
+    CHECK(NativeStop(&environment, nullptr, handle, JNI_FALSE) == JNI_TRUE);
     CHECK(control.stops == stops + 2 && mock.java_calls == 4);
     Destroy(handle);
     CHECK(control.stops == stops + 3 && mock.java_calls == 4); ++cases;
@@ -333,7 +337,7 @@ int main() {
     { std::lock_guard<std::mutex> lock(control.mutex);
       control.block_stop = true; control.stop_entered = control.release_stop = false;
     }
-    auto stopped = std::async(std::launch::async, [&] { return NativeStop(&environment, nullptr, handle); });
+    auto stopped = std::async(std::launch::async, [&] { return NativeStop(&environment, nullptr, handle, JNI_FALSE); });
     { std::unique_lock<std::mutex> lock(control.mutex);
       CHECK(control.changed.wait_for(lock, 2s, [] { return control.stop_entered; }));
     }

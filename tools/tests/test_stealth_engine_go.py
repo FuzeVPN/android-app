@@ -6,7 +6,9 @@ source filter (only 127.0.0.1:<WireGuard port> is carried), the dialer
 controller (closed by default, the current candidate only, protected sockets),
 the entry port that is never WireGuard's, Stop/Switch, which leave no
 session, pending dial or pooled XHTTP connection towards the previous
-candidate, and the count of datagrams handed to WireGuard since Start or
+candidate, refused REALITY negotiations, whose connections close at once
+without costing XHTTP its pool or a real site its browser-like visit, the log
+limit, which a civil clock set back cannot mute, and the count of datagrams handed to WireGuard since Start or
 Switch, by which the application tells a reply of the candidate from a late
 reply to a direct handshake initiation.
 
@@ -20,6 +22,9 @@ the stealth_infraconf build tag and does not run here.
 GoBackendPeerUpdateTests check the endpoint and keepalive update of the running
 peer (GoBackend.updatePeerEndpoint) against wgSetConfig's filter and the pinned
 wireguard-go, from the same offline module source.
+
+TunDescriptorTests check that awgTurnOn and wgTurnOn (WireGuard and stealth) close the
+interface descriptor exactly once when a start fails, and never while a tunnel runs.
 
 AmneziaEngineGoTests runs the v3.1 startup and bidirectional UDP loopback
 tests against that archive, using the same Go bridge as the Android build.
@@ -37,6 +42,7 @@ import subprocess
 import sys
 import tempfile
 import unittest
+import zipfile
 
 TOOLS = Path(__file__).resolve().parents[1]
 REPOSITORY = TOOLS.parent
@@ -57,6 +63,10 @@ OFFLINE_TESTS = (
     "TestEntryPortIsNeverTheWireGuardPort",
     "TestStopAndSwitchCloseXHTTPConnections",
     "TestXHTTPPoolsFollowOutboundLifetime",
+    "TestRefusedNegotiationsLeaveNoConnection",
+    "TestXHTTPConnectionIsReusedByTheNextSession",
+    "TestRealSiteKeepsItsBrowserLikeConnection",
+    "TestLogLimitIgnoresTheCivilClock",
     "TestVersion",
     "TestDownlinkPacketsCountWhatReachesWireGuardSinceStartOrSwitch",
     "TestDownlinkCountsEachDatagramBeforeItIsWritten",
@@ -372,6 +382,184 @@ class GoBackendPeerUpdateTests(unittest.TestCase):
         self.assertEqual(0, code, output)
         self.assertIn("--- PASS: TestUpdateOnlyEndpointAndKeepaliveKeepTheSockets", output)
         self.assertIn("--- PASS: TestWireGuardLogOnlyReportsFixedCategories", output)
+
+
+TUN_DESCRIPTOR_TEST = r"""package tundescriptor
+
+import (
+	"errors"
+	"os"
+	"runtime"
+	"syscall"
+	"testing"
+	"time"
+)
+
+// This computer's descriptors, whose type is int in syscall, or Handle on Windows.
+var openNull, isOpen = descriptors(syscall.Open, syscall.Write)
+
+func descriptors[D ~int | ~uintptr](open func(string, int, uint32) (D, error), write func(D, []byte) (int, error)) (func() (int, error), func(int) bool) {
+	return func() (int, error) {
+			fd, err := open(os.DevNull, syscall.O_RDWR, 0)
+			return int(fd), err
+		}, func(fd int) bool {
+			_, err := write(D(fd), []byte{0})
+			return err == nil
+		}
+}
+
+// What api-android.go names outside the lines under test. Close only counts: closing a number that
+// an os.File still owns would hit whatever this process opens next.
+type system struct {
+	refused error
+	closed  int
+}
+
+func (s *system) SetNonblock(int, bool) error { return s.refused }
+func (s *system) Close(int) error             { s.closed++; return nil }
+
+type engine struct {
+	CreateUnmonitoredTUNFromFD func(int) (*os.File, string, error)
+}
+
+type logcat struct{ ANDROID_LOG_ERROR int }
+
+func (logcat) __android_log_write(int, string, string) {}
+
+type silent struct{}
+
+func (silent) Errorf(string, ...any) {}
+
+var (
+	unix        system
+	awgtun, tun engine
+	C           logcat
+	running     *os.File
+)
+
+func cstring(s string) string             { return s }
+func wireGuardLogger(func(string)) silent { return silent{} }
+func started(file *os.File) int32         { running = file; return 7 }
+
+// CreateUnmonitoredTUNFromFD of both engines: the os.File owns the descriptor and, when TUNGETIFF
+// fails because Android has withdrawn the interface, is left to the garbage collector.
+func create(withdrawn bool) func(int) (*os.File, string, error) {
+	return func(fd int) (*os.File, string, error) {
+		if err := unix.SetNonblock(fd, true); err != nil {
+			return nil, "", err
+		}
+		file := os.NewFile(uintptr(fd), "/dev/tun")
+		if withdrawn {
+			return nil, "", errors.New("TUNGETIFF")
+		}
+		return file, "tun0", nil
+	}
+}
+
+func closes(fd int) int {
+	if isOpen(fd) {
+		return unix.closed
+	}
+	return unix.closed + 1
+}
+
+func collect() {
+	for range 3 {
+		runtime.GC()
+		time.Sleep(20 * time.Millisecond)
+	}
+}
+
+func TestInterfaceDescriptorIsClosedOnce(t *testing.T) {
+	for name, turnOn := range map[string]func(string, int32, string) int32{"AmneziaWG": awgTurnOn, "WireGuard": wgTurnOn} {
+		for _, c := range []struct {
+			name      string
+			refused   error
+			withdrawn bool
+		}{
+			{name: "descriptor refused", refused: errors.New("EBADF")},
+			{name: "interface withdrawn", withdrawn: true},
+			{name: "started"},
+		} {
+			t.Run(name+"/"+c.name, func(t *testing.T) {
+				fd, err := openNull()
+				if err != nil {
+					t.Fatal(err)
+				}
+				unix, running = system{refused: c.refused}, nil
+				awgtun = engine{create(c.withdrawn)}
+				tun = awgtun
+				handle := turnOn("fuzevpn", int32(fd), "")
+				if c.refused == nil && !c.withdrawn {
+					collect()
+					if handle != 7 || closes(fd) != 0 {
+						t.Fatalf("handle %d, descriptor of a running tunnel closed %d times", handle, closes(fd))
+					}
+					running.Close()
+				} else if handle != -1 {
+					t.Fatalf("handle %d after a failed start", handle)
+				}
+				// The start itself releases the interface: no later collection is needed.
+				for deadline := time.Now().Add(5 * time.Second); closes(fd) == 0; time.Sleep(time.Millisecond) {
+					if time.Now().After(deadline) {
+						t.Fatal("interface descriptor still open")
+					}
+				}
+				collect()
+				if n := closes(fd); n != 1 {
+					t.Fatalf("interface descriptor closed %d times", n)
+				}
+			})
+		}
+	}
+}
+"""
+
+
+class TunDescriptorTests(unittest.TestCase):
+    """GoBackend detaches the interface descriptor before awgTurnOn or wgTurnOn, which must close it
+    exactly once when the start fails. Closed twice, its number may belong by then to another file or
+    socket of the application."""
+
+    def test_a_start_closes_the_interface_descriptor_once_or_keeps_it(self):
+        api = (LIBWG_GO / "api-android.go").read_text(encoding="utf-8").replace("\r\n", "\n")
+        opener = re.search(r"(?ms)^func openTun\[.*?^\}\n", api)
+        source = opener[0] if opener else ""
+        for name, end in (("awgTurnOn", "\treturn started(t)\n}\n"), ("wgTurnOn", "\t_ = name\n\treturn started(tun)\n}\n")):
+            # Up to the end of the error branch; the rest starts the device, which then owns the interface.
+            function = re.search(rf"(?ms)^(func {name}\(.*?CreateUnmonitoredTUNFromFD.*?^\t\}}\n)(.*?)^\}}\n", api)
+            self.assertIsNotNone(function, f"api-android.go lacks {name}")
+            self.assertNotIn("tunFd", function[2])
+            source += "\n" + function[1] + end
+        module, run = offline_go_module(self)
+        (module / "go.sum").unlink()
+        for name, content in (("go.mod", "module fuzevpn.tests/tundescriptor\n\ngo 1.27\n"),
+                              ("start.go", 'package tundescriptor\n\nimport "runtime"\n\nvar _ = runtime.GC\n\n'
+                                           "// From libwg-go/api-android.go.\n" + source),
+                              ("start_test.go", TUN_DESCRIPTOR_TEST)):
+            (module / name).write_text(content, encoding="utf-8", newline="\n")
+        code, output = run("test", "-count=1", "-v", ".")
+        self.assertEqual(0, code, output)
+        for engine in ("AmneziaWG", "WireGuard"):
+            for case in ("descriptor_refused", "interface_withdrawn", "started"):
+                self.assertIn(f"--- PASS: TestInterfaceDescriptorIsClosedOnce/{engine}/{case} ", output)
+
+    def test_both_pinned_engines_leave_a_refused_descriptor_to_its_file(self):
+        # What openTun relies on: from SetNonblock on, an os.File owns the descriptor and no error closes it.
+        go_mod = (LIBWG_GO / "go.mod").read_text(encoding="utf-8")
+        for name in ("golang.zx2c4.com/wireguard", "github.com/amnezia-vpn/amneziawg-go/v3"):
+            with self.subTest(module=name):
+                version = re.search(rf"(?m)^\t{re.escape(name)} (\S+)$", go_mod)[1]
+                archive = PREPARE_PROXY.parent / "archives" / f"{name.replace('/', '_')}@{version}.zip"
+                with zipfile.ZipFile(archive) as sources:
+                    source = sources.read(f"{name}@{version}/tun/tun_linux.go").decode("utf-8")
+                create = re.search(r"(?ms)^func CreateUnmonitoredTUNFromFD\(fd int\) \(Device, string, error\) \{\n(.*?)^\}\n",
+                                   source)
+                self.assertIsNotNone(create)
+                self.assertTrue(create[1].startswith('\terr := unix.SetNonblock(fd, true)\n\tif err != nil {\n'
+                                                     '\t\treturn nil, "", err\n\t}\n\tfile := os.NewFile(uintptr(fd), '),
+                                create[1])
+                self.assertNotIn("Close(", create[1])
 
 
 if __name__ == "__main__":

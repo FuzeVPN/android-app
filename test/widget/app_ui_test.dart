@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:math' as math;
 import 'dart:ui' as ui;
 
 import 'package:flutter/foundation.dart';
@@ -20,6 +21,7 @@ import 'package:fuzevpn_android/core/models.dart';
 import 'package:fuzevpn_android/core/play_billing.dart';
 import 'package:fuzevpn_android/core/repositories.dart';
 import 'package:fuzevpn_android/features/auth/auth_page.dart';
+import 'package:fuzevpn_android/features/auth/guest_claim_page.dart';
 import 'package:fuzevpn_android/features/auth/welcome_page.dart';
 import 'package:fuzevpn_android/features/home/home_shell.dart';
 import 'package:fuzevpn_android/l10n/app_copy.dart';
@@ -28,7 +30,10 @@ import 'package:fuzevpn_android/l10n/app_localization_delegates.dart';
 import 'package:fuzevpn_android/l10n/generated/app_localizations.dart';
 import 'package:fuzevpn_android/native_vpn_bridge.dart';
 import 'package:fuzevpn_android/widgets/notice_card.dart';
+import 'package:fuzevpn_android/widgets/remote_focus.dart';
 import 'package:fuzevpn_android/widgets/vpn_disclosure_dialog.dart';
+
+import '../support/television_reading.dart';
 
 const Location _frankfurt = Location(
   id: 'frankfurt-01',
@@ -303,6 +308,61 @@ void main() {
     expect(copied, 'API-HTTP-503 · node_unavailable');
   });
 
+  testWidgets('the reference of a server error can be read and copied', (
+    tester,
+  ) async {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = const Size(320, 640);
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final h = _UiHarness();
+    addTearDown(h.close);
+    h.store.session = _session;
+    await h.controller.initialize();
+    // The longest reference the client keeps.
+    final reference = 'req_${'0123456789abcdef' * 7}0123456789ab';
+    expect(reference, hasLength(128));
+    h.controller.notice = AppNotice(
+      titleKey: 'notice.api.title',
+      messageKey: 'notice.api.message',
+      arguments: const {'code': 'server_error'},
+      diagnosticCode: 'API-HTTP-500 · server_error',
+      requestId: reference,
+    );
+    String? copied;
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(SystemChannels.platform, (call) async {
+          if (call.method == 'Clipboard.setData') {
+            copied = (call.arguments as Map)['text'] as String;
+          }
+          return null;
+        });
+    addTearDown(
+      () => TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+          .setMockMethodCallHandler(SystemChannels.platform, null),
+    );
+    await tester.pumpWidget(
+      FuzeVpnApp(controller: h.controller, autoInitialize: false),
+    );
+    await tester.pumpAndSettle();
+    final shown = 'API-HTTP-500 · server_error · $reference';
+    final copy = find.byKey(const ValueKey('notice-copy-reference'));
+    await tester.scrollUntilVisible(
+      copy,
+      120,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    expect(copied, isNull);
+    expect(find.textContaining(shown), findsOneWidget);
+    await tester.tap(copy);
+    await tester.pumpAndSettle();
+    expect(copied, shown);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets(
     'APP10 recovery controls remain reachable at 320dp and 200 percent',
     (tester) async {
@@ -555,6 +615,41 @@ void main() {
     },
   );
 
+  testWidgets('toucher à nouveau un protocole non enregistré l’enregistre', (
+    tester,
+  ) async {
+    final _UiHarness h = _UiHarness();
+    addTearDown(h.close);
+    h.store.session = _session;
+    await h.controller.initialize();
+    await h.controller.setLocale(const Locale('fr'));
+    await tester.pumpWidget(
+      FuzeVpnApp(controller: h.controller, autoInitialize: false),
+    );
+    await tester.pumpAndSettle();
+    await _scrollTo(tester, find.text('Options avancées'));
+    await tester.tap(find.text('Options avancées'));
+    await tester.pumpAndSettle();
+    final protocol = find.widgetWithText(ProtocolOptionTile, 'OpenVPN');
+    Future<void> choose() async {
+      await _scrollTo(tester, protocol);
+      await tester.tap(protocol);
+      await tester.pumpAndSettle();
+    }
+
+    h.preferences.failProtocolWrites = true;
+    await choose();
+    expect(h.controller.selectedProtocol, VpnProtocol.openVpn);
+    expect(h.preferences.protocolWrites, <String>['openvpn']);
+    h.controller.clearNotice();
+    h.preferences.failProtocolWrites = false;
+    await choose();
+    expect(h.preferences.selectedProtocol, 'openvpn');
+    // Saved: the same choice writes nothing more.
+    await choose();
+    expect(h.preferences.protocolWrites, <String>['openvpn', 'openvpn']);
+  });
+
   group('bloqueur de publicité', () {
     Future<_UiHarness> openAccount(
       WidgetTester tester, {
@@ -693,6 +788,43 @@ void main() {
       expect(find.byKey(const ValueKey('ad-blocker-status')), findsNothing);
     });
 
+    testWidgets('dit que le DNS privé d’Android peut empêcher le blocage, '
+        'tant que le VPN et le bloqueur sont actifs', (tester) async {
+      final _UiHarness h = await openAccount(
+        tester,
+        configure: (api) => api.dnsFilterResult = const DnsFilterSettings(
+          adBlocking: true,
+          available: true,
+        ),
+      );
+      final warning = find.byKey(const ValueKey('ad-blocker-private-dns'));
+      h.tunnel.privateDns = true;
+      h.tunnel.initialState = const VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: VpnProtocol.wireGuard,
+        locationId: 'de-fra-01',
+      );
+      h.tunnel._states.add(h.tunnel.initialState);
+      await tester.pumpAndSettle();
+      expect(warning, findsOneWidget);
+      expect(tester.widget<Text>(warning).data, contains('« Automatique »'));
+
+      await tester.tap(adSwitch);
+      await tester.pumpAndSettle();
+      expect(tile(tester).value, isFalse);
+      expect(warning, findsNothing);
+      await tester.tap(adSwitch);
+      await tester.pumpAndSettle();
+      expect(warning, findsOneWidget);
+
+      h.tunnel.initialState = const VpnRuntimeState(
+        phase: VpnRuntimePhase.idle,
+      );
+      h.tunnel._states.add(h.tunnel.initialState);
+      await tester.pumpAndSettle();
+      expect(warning, findsNothing);
+    });
+
     testWidgets('masque le bloqueur quand le serveur ne le propose pas', (
       tester,
     ) async {
@@ -748,6 +880,35 @@ void main() {
         findsOneWidget,
       );
       expect(find.byKey(const ValueKey('ad-blocker-retry')), findsNothing);
+    });
+
+    testWidgets('signale l’arrêt général même après un enregistrement '
+        'refusé', (tester) async {
+      final _UiHarness h = await openAccount(tester);
+      h.api
+        ..dnsFilterUpdateFailure = const ApiException(
+          statusCode: 429,
+          errorCode: 'rate_limited',
+        )
+        ..dnsFilterResult = const DnsFilterSettings(
+          adBlocking: false,
+          available: false,
+        );
+      await tester.tap(adSwitch);
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Connexion'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Compte'));
+      await tester.pumpAndSettle();
+      expect(tile(tester).value, isFalse);
+      expect(
+        find.text('Ce choix n’a pas pu être enregistré. Réessayez.'),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Momentanément indisponible. Votre choix est conservé.'),
+        findsOneWidget,
+      );
     });
 
     testWidgets('relit le choix pour une nouvelle session', (tester) async {
@@ -1166,6 +1327,22 @@ void main() {
           expect(h.controller.isSignedIn, isTrue);
           await _scrollTo(tester, find.text(locale.value[3]));
           expect(find.text(locale.value[3]), findsOneWidget);
+          // A success, not a failure: neither its icon nor its colours.
+          final card = find.byType(NoticeCard);
+          final icon = find.descendant(
+            of: card,
+            matching: find.byIcon(Icons.check_circle_outline),
+          );
+          expect(icon, findsOneWidget);
+          final scheme = Theme.of(tester.element(icon)).colorScheme;
+          expect(
+            tester
+                .widget<Card>(
+                  find.descendant(of: card, matching: find.byType(Card)),
+                )
+                .color,
+            scheme.secondaryContainer,
+          );
         },
       );
     }
@@ -1816,6 +1993,11 @@ void main() {
         l.connection_disconnecting,
       );
       expect(tester.widget<FilledButton>(stopping).onPressed, isNull);
+      // No settings open: nothing sends the user there (VM, 22/12/2026).
+      await h.controller.refreshSystemProtection();
+      await tester.pump();
+      expect(h.controller.systemProtection.alwaysOn, duringStop);
+      expect(find.text(l.connection_androidDisconnectHint), findsNothing);
       tunnel.release.complete();
       await tester.pumpAndSettle();
       expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
@@ -1883,8 +2065,11 @@ void main() {
       WidgetTester tester, {
       Set<String> saved = const <String>{},
       VpnRuntimeState? state,
+      NativeVpnException? readFailure,
     }) async {
-      final tunnel = _UiSplitTunnel()..saved = saved;
+      final tunnel = _UiSplitTunnel()
+        ..saved = saved
+        ..readFailure = readFailure;
       final h = _UiHarness(withTunnel: tunnel);
       addTearDown(h.close);
       h.store.session = _session;
@@ -1951,6 +2136,30 @@ void main() {
             .data,
         '1',
       );
+      expect(h.controller.excludedApps, <String>{'org.example.bank'});
+    });
+
+    testWidgets('opened after a failed read, the page reads the list again '
+        'without a rebuild during its own build', (tester) async {
+      final (h, tunnel) = await open(
+        tester,
+        readFailure: const NativeVpnException('secure_storage_read_failed'),
+      );
+      expect(h.controller.excludedAppsLoadFailed, isTrue);
+      // The framework reports a notification sent while the page is built.
+      await openPage(tester);
+      expect(tester.takeException(), isNull);
+      expect(tunnel.reads, 2);
+      final failed = find.byKey(const ValueKey('split-tunnel-load-failed'));
+      expect(failed, findsOneWidget);
+      tunnel
+        ..readFailure = null
+        ..saved = <String>{'org.example.bank'};
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      await openPage(tester);
+      expect(tester.takeException(), isNull);
+      expect(failed, findsNothing);
       expect(h.controller.excludedApps, <String>{'org.example.bank'});
     });
 
@@ -2023,6 +2232,66 @@ void main() {
         tunnel._states.add(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
         await tester.pumpAndSettle();
         expect(find.text(l.splitTunnel_allInVpn), findsNothing);
+      });
+    }
+
+    // Between the two tunnels every app, checked or not, leaves by the usual
+    // network: said before the tap, unless Android blocks that traffic.
+    for (final (bool? lockdown, bool warned) in [
+      (null, true),
+      (false, true),
+      (true, false),
+    ]) {
+      testWidgets('reconnecting for a new list warns that traffic may leave '
+          'the VPN (lockdown: $lockdown)', (tester) async {
+        await open(
+          tester,
+          saved: const {'org.example.bank'},
+          state: VpnRuntimeState(
+            phase: VpnRuntimePhase.connected,
+            protocol: VpnProtocol.wireGuard,
+            locationId: _frankfurt.id,
+            excludedApps: const [],
+            systemProtection: SystemVpnProtection(
+              alwaysOn: lockdown,
+              lockdown: lockdown,
+            ),
+          ),
+        );
+        final l = lookupAppLocalizations(const Locale('fr'));
+        await openPage(tester);
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await tester.pumpAndSettle();
+        final pending = find.byKey(const ValueKey('split-tunnel-pending'));
+        await tester.scrollUntilVisible(
+          pending,
+          120,
+          scrollable: find
+              .descendant(
+                of: find.byKey(const ValueKey('split-tunnel-page')),
+                matching: find.byType(Scrollable),
+              )
+              .first,
+        );
+        expect(
+          find.descendant(
+            of: pending,
+            matching: find.text(l.splitTunnel_reconnectMessage),
+          ),
+          findsOneWidget,
+        );
+        expect(
+          find.descendant(
+            of: pending,
+            matching: find.text(l.splitTunnel_reconnectExposure),
+          ),
+          warned ? findsOneWidget : findsNothing,
+        );
+        expect(tester.takeException(), isNull);
       });
     }
 
@@ -2139,44 +2408,69 @@ void main() {
       expect(tunnel.disconnectCalls, 0);
     });
 
-    testWidgets('a failed reconnection leaves the VPN status and its '
-        'failure visible on the exclusions page', (tester) async {
-      const connected = VpnRuntimeState(
-        phase: VpnRuntimePhase.connected,
-        protocol: VpnProtocol.wireGuard,
-        locationId: 'frankfurt-01',
-        excludedApps: [],
-        systemProtection: SystemVpnProtection(alwaysOn: false, lockdown: false),
-      );
-      final (h, tunnel) = await open(tester, state: connected);
-      tunnel
-        ..initialState = connected
-        ..completeConnections = true
-        ..prepareFailure = const NativeVpnException('native_operation_failed');
-      await openPage(tester);
-      await tester.tap(
-        find.byKey(const ValueKey('split-tunnel-app-org.example.bank')),
-      );
-      await tester.pumpAndSettle();
-      final button = find.byKey(const ValueKey('split-tunnel-reconnect'));
-      await tester.ensureVisible(button);
-      await tester.pumpAndSettle();
-      await tester.tap(button);
-      await tester.pumpAndSettle();
-      expect(tunnel.disconnectCalls, 1);
-      expect(h.controller.isConnected, isFalse);
-      final notice = h.controller.notice!;
-      expect(notice.arguments['code'], 'native_operation_failed');
-      final page = find.byKey(const ValueKey('split-tunnel-page'));
-      final title = tester
-          .element(page)
-          .copy(notice.titleKey, arguments: notice.arguments);
-      expect(
-        find.descendant(of: page, matching: find.text(title)),
-        findsOneWidget,
-      );
-      expect(find.byKey(const ValueKey('split-tunnel-status')), findsOneWidget);
-    });
+    // Android refuses either before the tunnel in place has to stop, which is
+    // then kept, or once the next one was asked for.
+    for (final bool kept in <bool>[true, false]) {
+      testWidgets('a failed reconnection leaves the VPN status and its '
+          'failure visible on the exclusions page (kept: $kept)', (
+        tester,
+      ) async {
+        const connected = VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+          locationId: 'frankfurt-01',
+          excludedApps: [],
+          systemProtection: SystemVpnProtection(
+            alwaysOn: false,
+            lockdown: false,
+          ),
+        );
+        final (h, tunnel) = await open(tester, state: connected);
+        tunnel
+          ..initialState = connected
+          ..completeConnections = true;
+        const failure = NativeVpnException('native_operation_failed');
+        if (kept) {
+          tunnel.prepareFailure = failure;
+        } else {
+          tunnel.startFailure = failure;
+        }
+        await openPage(tester);
+        await tester.tap(
+          find.byKey(const ValueKey('split-tunnel-app-org.example.bank')),
+        );
+        await tester.pumpAndSettle();
+        final button = find.byKey(const ValueKey('split-tunnel-reconnect'));
+        await tester.ensureVisible(button);
+        await tester.pumpAndSettle();
+        await tester.tap(button);
+        await tester.pumpAndSettle();
+        expect(tunnel.disconnectCalls, kept ? 0 : 1);
+        expect(h.controller.isConnected, kept);
+        final notice = h.controller.notice!;
+        expect(notice.arguments['code'], 'native_operation_failed');
+        final page = find.byKey(const ValueKey('split-tunnel-page'));
+        final title = tester
+            .element(page)
+            .copy(notice.titleKey, arguments: notice.arguments);
+        expect(
+          find.descendant(of: page, matching: find.text(title)),
+          findsOneWidget,
+        );
+        final l = lookupAppLocalizations(const Locale('fr'));
+        expect(
+          tester
+              .widget<Text>(find.byKey(const ValueKey('split-tunnel-status')))
+              .data,
+          kept ? l.status_connected : l.status_error,
+        );
+        // Still to be applied: offered again.
+        expect(button, kept ? findsOneWidget : findsNothing);
+        // The kept tunnel's metrics are read until it ends.
+        tunnel._states.add(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
+        await tester.pumpAndSettle();
+      });
+    }
 
     testWidgets(
       'a pending exclusion is not reported as blocked before reconnection',
@@ -3193,9 +3487,10 @@ void main() {
       final go = text('github.com/amnezia-vpn/amneziawg-go/v3');
       expect(go, contains('Copyright (C) 2017-2025 WireGuard LLC.'));
       expect(go, contains('Permission is hereby granted'));
-      // MPL-2.0: both modified Xray-core files and where their sources are published.
+      // MPL-2.0: the modified Xray-core files and where their sources are published.
       expect(text('github.com/xtls/xray-core'), contains('worker.go'));
       expect(text('github.com/xtls/xray-core'), contains('dialer.go'));
+      expect(text('github.com/xtls/xray-core'), contains('reality.go'));
       expect(
         text('github.com/xtls/xray-core'),
         contains('https://github.com/FuzeVPN/android-app'),
@@ -4622,11 +4917,12 @@ void main() {
       WidgetTester tester,
       DeviceProfile device, {
       VpnRuntimeState? state,
+      _UiTunnel? withTunnel,
     }) async {
       tester.view.physicalSize = const Size(1920, 1080);
       tester.view.devicePixelRatio = 2;
       addTearDown(tester.view.reset);
-      final _UiHarness h = _UiHarness();
+      final _UiHarness h = _UiHarness(withTunnel: withTunnel);
       addTearDown(h.close);
       h.store.session = _session;
       if (state != null) h.tunnel.initialState = state;
@@ -4718,6 +5014,256 @@ void main() {
       expect(find.byKey(const ValueKey('remote-focus-ring')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
+
+    for (final ThemeMode theme in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
+      testWidgets('l’anneau se voit autour de l’action principale, thème '
+          '${theme.name}', (tester) async {
+        final _UiHarness h = await showHome(
+          tester,
+          const DeviceProfile(television: true),
+        );
+        await h.controller.setThemeMode(theme);
+        await tester.pumpAndSettle();
+        expect(primaryActionFocused(), isTrue);
+        final Rect button = tester.getRect(primaryAction());
+        // The whole screen, in physical pixels: two per dp here.
+        final RenderView screen = tester.binding.renderViews.single;
+        final (int width, ByteData pixels) = (await tester
+            .runAsync<(int, ByteData)>(() async {
+              final ui.Image image = await (screen.debugLayer! as OffsetLayer)
+                  .toImage(screen.paintBounds);
+              final ByteData? data = await image.toByteData();
+              final int width = image.width;
+              image.dispose();
+              return (width, data!);
+            }))!;
+        double luminance(double outside) {
+          final int x = ((button.left - outside) * 2).round();
+          final int y = (button.center.dy * 2).round();
+          final int at = (y * width + x) * 4;
+          return Color.fromARGB(
+            255,
+            pixels.getUint8(at),
+            pixels.getUint8(at + 1),
+            pixels.getUint8(at + 2),
+          ).computeLuminance();
+        }
+
+        double contrast(double a, double b) =>
+            (math.max(a, b) + 0.05) / (math.min(a, b) + 0.05);
+        // The gap is the card itself; the ring starts past it.
+        final double card = luminance(RemoteFocusHighlight.gap / 2);
+        final double best = <double>[
+          for (double past = 0.5; past < 7; past += 0.5)
+            contrast(card, luminance(RemoteFocusHighlight.gap + past)),
+        ].reduce(math.max);
+        expect(best, greaterThanOrEqualTo(3));
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final (String name, String Function(AppLocalizations) label)
+        in <(String, String Function(AppLocalizations))>[
+          ('Connexion', (l) => l.nav_connection),
+          ('Emplacements', (l) => l.nav_locations),
+          ('Compte', (l) => l.nav_account),
+        ]) {
+      testWidgets('$name se lit en entier aux flèches, texte à 200 %', (
+        tester,
+      ) async {
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await showHome(tester, const DeviceProfile(television: true));
+        final l = lookupAppLocalizations(const Locale('fr'));
+        await _selectReviewDestination(tester, label(l));
+        final ScrollPosition page = pageToRead(
+          tester,
+          find.byType(HomeShell),
+          except: find.byType(NavigationRail),
+        );
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowRight);
+        await tester.pumpAndSettle();
+        await readWithArrow(tester, page, LogicalKeyboardKey.arrowDown);
+        await readWithArrow(tester, page, LogicalKeyboardKey.arrowUp);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    // Languages whose texts put the fields at the worst places: under a page
+    // that builds its main action again, or a whole page below a text.
+    for (final String language in <String>['fr', 'id', 'th']) {
+      for (final (String name, Widget Function(VpnAppController) build)
+          in <(String, Widget Function(VpnAppController))>[
+            ('bienvenue', (c) => WelcomePage(controller: c)),
+            ('compte', (c) => AuthenticationPage(controller: c)),
+            (
+              'connexion',
+              (c) => AuthenticationPage(controller: c, loginOnly: true),
+            ),
+            ('invité', (c) => GuestClaimPage(controller: c)),
+            ('exclusions', (c) => SplitTunnelPage(controller: c)),
+            ('diagnostic', (c) => DiagnosticsPage(controller: c)),
+          ]) {
+        testWidgets('page « $name » lue en entier aux flèches, texte à 200 % '
+            '($language)', (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = 2;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final _UiHarness h = await showHome(
+            tester,
+            const DeviceProfile(television: true),
+            withTunnel: _UiSplitTunnel(),
+          );
+          await h.controller.setLocale(Locale(language));
+          unawaited(
+            tester
+                .state<NavigatorState>(find.byType(Navigator).first)
+                .push<void>(
+                  MaterialPageRoute<void>(builder: (_) => build(h.controller)),
+                ),
+          );
+          await tester.pumpAndSettle();
+          final ScrollPosition page = pageToRead(
+            tester,
+            find.byType(Scaffold).last,
+          );
+          await readWithArrow(tester, page, LogicalKeyboardKey.arrowDown);
+          await readWithArrow(tester, page, LogicalKeyboardKey.arrowUp);
+          expect(tester.takeException(), isNull);
+        });
+      }
+    }
+
+    for (final double scale in <double>[1, 2]) {
+      for (final bool loginOnly in <bool>[false, true]) {
+        testWidgets('la page de ${loginOnly ? 'connexion' : 'compte'} n’a pas '
+            'de texte hors de portée des flèches, à ${(scale * 100).round()} %',
+            (tester) async {
+          tester.platformDispatcher.textScaleFactorTestValue = scale;
+          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+          final _UiHarness h = await showHome(
+            tester,
+            const DeviceProfile(television: true),
+          );
+          unawaited(
+            tester
+                .state<NavigatorState>(find.byType(Navigator).first)
+                .push<void>(
+                  MaterialPageRoute<void>(
+                    builder: (_) => AuthenticationPage(
+                      controller: h.controller,
+                      loginOnly: loginOnly,
+                    ),
+                  ),
+                ),
+          );
+          await tester.pumpAndSettle();
+          final l = lookupAppLocalizations(const Locale('fr'));
+          final RemoteReader remote = RemoteReader(tester, <Finder>[
+            find.text(l.auth_keysLocal),
+          ]);
+          for (var press = 0; press < 60; press++) {
+            await remote.press(LogicalKeyboardKey.arrowDown);
+          }
+          expect(remote.unread, isEmpty);
+          expect(tester.takeException(), isNull);
+        });
+      }
+
+      testWidgets('la liste des emplacements s’actualise à la télécommande, '
+          'texte à ${(scale * 100).round()} %', (tester) async {
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        final _UiHarness h = await showHome(
+          tester,
+          const DeviceProfile(television: true),
+        );
+        final l = lookupAppLocalizations(const Locale('fr'));
+        await _selectReviewDestination(tester, l.nav_locations);
+        final RemoteReader remote = RemoteReader(tester, const <Finder>[]);
+        await remote.press(LogicalKeyboardKey.arrowRight);
+        final Finder refresh = find.byKey(const ValueKey('locations-refresh'));
+        await remote.pressTo(find.byType(ChoiceChip), limit: 5);
+        // After the last filter, on the next line when the text is large.
+        for (final LogicalKeyboardKey arrow in <LogicalKeyboardKey>[
+          for (var i = 0; i < 3; i++) LogicalKeyboardKey.arrowRight,
+          LogicalKeyboardKey.arrowLeft,
+          LogicalKeyboardKey.arrowDown,
+          LogicalKeyboardKey.arrowRight,
+        ]) {
+          if (focusIsIn(refresh)) break;
+          await remote.press(arrow);
+        }
+        expect(focusIsIn(refresh), isTrue);
+        final int before = h.api.catalogueReads;
+        h.api.locationsFailure = const ApiNetworkException();
+        await remote.press(LogicalKeyboardKey.select);
+        expect(h.api.catalogueReads, before + 1);
+        expect(h.controller.notice, isNotNull);
+        expect(focusIsIn(refresh), isTrue);
+        h.api.locationsFailure = null;
+        await remote.press(LogicalKeyboardKey.select);
+        expect(h.api.catalogueReads, before + 2);
+        expect(h.controller.notice, isNull);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final double scale in <double>[1, 2]) {
+      testWidgets('les licences se lisent à la télécommande, texte à '
+          '${(scale * 100).round()} %', (tester) async {
+        final List<String> paragraphs = <String>[
+          for (var i = 0; i < 40; i++)
+            'Condition $i. ${'Texte de licence à lire en entier. ' * 4}'.trim(),
+        ];
+        LicenseRegistry.reset();
+        addTearDown(LicenseRegistry.reset);
+        LicenseRegistry.addLicense(
+          () => Stream<LicenseEntry>.fromIterable(<LicenseEntry>[
+            for (var i = 10; i < 30; i++)
+              LicenseEntryWithLineBreaks(<String>[
+                'composant_$i',
+              ], i == 20 ? paragraphs.join('\n\n') : 'Licence $i'),
+          ]),
+        );
+        tester.platformDispatcher.textScaleFactorTestValue = scale;
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        await showHome(tester, const DeviceProfile(television: true));
+        final l = lookupAppLocalizations(const Locale('fr'));
+        await _selectReviewDestination(tester, l.nav_account);
+        final Finder entry = find.byKey(const ValueKey('account-licenses'));
+        final RemoteReader menu = RemoteReader(tester, const <Finder>[]);
+        await menu.press(LogicalKeyboardKey.arrowRight);
+        await menu.pressTo(entry, limit: 150);
+        await menu.press(LogicalKeyboardKey.select);
+
+        final RemoteReader list = RemoteReader(tester, <Finder>[
+          find.textContaining('MPL-2.0'),
+        ]);
+        final Finder component = find.widgetWithText(ListTile, 'composant_20');
+        await list.pressTo(component, limit: 80);
+        expect(list.unread, isEmpty);
+        await list.press(LogicalKeyboardKey.select);
+
+        final RemoteReader text = RemoteReader(tester, <Finder>[
+          for (final String paragraph in paragraphs) find.text(paragraph),
+        ]);
+        for (var press = 0; press < 80 && text.unread.isNotEmpty; press++) {
+          await text.press(LogicalKeyboardKey.arrowDown);
+        }
+        expect(text.unread, isEmpty);
+        expect(tester.takeException(), isNull);
+
+        // Back leads to the list, on the same component, then to the account.
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(find.text(paragraphs.last), findsNothing);
+        expect(focusIsIn(component), isTrue);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(focusIsIn(entry), isTrue);
+        expect(tester.takeException(), isNull);
+      });
+    }
 
     testWidgets('un téléphone garde son écran plein et sans focus', (
       WidgetTester tester,
@@ -5265,6 +5811,8 @@ class _MemorySessionStore implements SecureSessionStore, GuestOnboardingStore {
 }
 
 class _MemoryPreferences implements AppPreferenceStore {
+  final List<String> protocolWrites = <String>[];
+  bool failProtocolWrites = false;
   String? themeMode;
   String? locale;
   String? selectedProtocol;
@@ -5299,6 +5847,8 @@ class _MemoryPreferences implements AppPreferenceStore {
 
   @override
   Future<void> writeSelectedProtocol(String value) async {
+    protocolWrites.add(value);
+    if (failProtocolWrites) throw StateError('storage_unavailable');
     selectedProtocol = value;
   }
 
@@ -5321,9 +5871,32 @@ class _UiSplitTunnel extends _UiProtectedTunnel implements SplitTunnelGateway {
   Set<String> saved = <String>{};
   final List<Set<String>> writes = <Set<String>>[];
   Object? appsFailure;
+  NativeVpnException? readFailure;
+  NativeVpnException? startFailure;
+  int reads = 0;
 
   @override
-  Future<Set<String>> readExcludedApps() async => saved;
+  Future<void> connectWireGuard({
+    required String accountId,
+    required DeviceConfiguration configuration,
+    required Location location,
+  }) async {
+    final NativeVpnException? failure = startFailure;
+    if (failure != null) throw failure;
+    return super.connectWireGuard(
+      accountId: accountId,
+      configuration: configuration,
+      location: location,
+    );
+  }
+
+  @override
+  Future<Set<String>> readExcludedApps() async {
+    reads++;
+    final NativeVpnException? failure = readFailure;
+    if (failure != null) throw failure;
+    return saved;
+  }
 
   @override
   Future<void> writeExcludedApps(Set<String> packageNames) async {
@@ -5412,7 +5985,13 @@ class _UiStoppingTunnel extends _UiProtectedTunnel {
   }
 }
 
-class _UiTunnel implements VpnTunnelGateway {
+class _UiTunnel implements VpnTunnelGateway, PrivateDnsProbe {
+  /// Android's Private DNS names a provider.
+  bool privateDns = false;
+
+  @override
+  Future<bool> privateDnsProviderOnVpn() async => privateDns;
+
   final List<String> lifecycle = [];
   bool completeConnections = false;
   OpenVpnRevocationResult? pendingRevocation;
@@ -5459,9 +6038,13 @@ class _UiTunnel implements VpnTunnelGateway {
   }) async {}
 
   @override
+  Future<int> getOpenVpnIdentityUse() async => 0;
+
+  @override
   Future<void> clearOpenVpnIdentity({
     required String accountId,
     required String deviceId,
+    required int identityUse,
   }) async {}
 
   Future<void> close() => _states.close();

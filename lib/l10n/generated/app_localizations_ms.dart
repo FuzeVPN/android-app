@@ -242,11 +242,12 @@ class AppLocalizationsMs extends AppLocalizations {
   String get splitTunnel_title => 'Aplikasi di luar VPN';
 
   @override
-  String get splitTunnel_allInVpn => 'Semua aplikasi menggunakan VPN.';
+  String get splitTunnel_allInVpn =>
+      'Tiada aplikasi dikecualikan daripada VPN.';
 
   @override
   String get splitTunnel_intro =>
-      'Aplikasi yang ditanda tidak menggunakan VPN: aplikasi ini bersambung melalui rangkaian biasa anda, dengan alamat IP sebenar anda. FuzeVPN sentiasa kekal dalam VPN.';
+      'Aplikasi yang ditanda tidak menggunakan VPN: aplikasi ini bersambung melalui rangkaian biasa anda, dengan alamat IP sebenar anda. FuzeVPN tidak boleh dikecualikan. Profil Android lain, seperti profil kerja, memerlukan VPN sendiri.';
 
   @override
   String get splitTunnel_search => 'Cari aplikasi';
@@ -268,6 +269,10 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Sambungan semasa mengekalkan senarai yang digunakan semasa ia dimulakan. Senarai baharu digunakan mulai sambungan seterusnya, atau serta-merta jika anda menyambung semula.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Semasa menyambung semula, semua aplikasi anda mungkin menggunakan rangkaian biasa anda buat seketika, dengan alamat IP sebenar anda.';
 
   @override
   String get splitTunnel_reconnect => 'Sambung semula';
@@ -328,11 +333,14 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Profil AmneziaWG lain telah dipautkan kepada peranti ini. Alih keluar profil lama sebelum mencipta profil baharu.';
+      'Profil AmneziaWG lama masih dipautkan kepada peranti ini. Untuk mencipta profil baharu, pilih lokasi lain atau alih keluar peranti ini di Akaun → Urus peranti saya, kemudian sambung semula.';
 
   @override
   String get connection_amneziaTimeout =>
       'AmneziaWG gagal disambungkan. Cuba protokol atau rangkaian lain.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG tidak memberi respons';
 
   @override
   String get connection_amneziaRemoved =>
@@ -383,7 +391,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Sahkan alamat e-mel anda untuk menggunakan VPN pada telefon ini.';
+      'Sahkan alamat e-mel anda untuk menggunakan VPN pada peranti ini.';
 
   @override
   String get verification_resend => 'Hantar semula e-mel';
@@ -517,11 +525,22 @@ class AppLocalizationsMs extends AppLocalizations {
   String get devices_empty => 'Tiada peranti VPN didaftarkan lagi.';
 
   @override
+  String get devices_outdated => 'Senarai ini mungkin bukan yang terkini.';
+
+  @override
   String get devices_firstConnection =>
-      'Telefon anda akan ditambah pada sambungan pertama.';
+      'Peranti ini akan ditambah pada sambungan pertama.';
 
   @override
   String get devices_thisDevice => 'Peranti ini';
+
+  @override
+  String get devices_removed =>
+      'Peranti ini telah dialih keluar daripada akaun anda. Sambungkan VPN untuk mendaftarkannya semula.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Peranti ini telah dialih keluar daripada akaun anda, jadi VPNnya tidak dapat berfungsi lagi. Hentikan VPN, kemudian sambung sekali lagi untuk mendaftarkan semula peranti ini.';
 
   @override
   String devices_added(Object date) {
@@ -592,7 +611,7 @@ class AppLocalizationsMs extends AppLocalizations {
   String get theme_dark => 'Gelap';
 
   @override
-  String get language_system => 'Bahasa telefon';
+  String get language_system => 'Bahasa peranti';
 
   @override
   String get language_fr => 'Bahasa Perancis';
@@ -611,7 +630,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Telefon ini akan diputuskan daripada VPN dan kehilangan akses. Data sambungan VPNnya akan dialih keluar selepas pelayan mengesahkannya.';
+      'Peranti ini akan diputuskan daripada VPN dan kehilangan akses. Data sambungan VPNnya akan dialih keluar selepas pelayan mengesahkannya.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -623,7 +642,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN akan dihentikan dan anda perlu log masuk semula. Kunci VPN anda yang disulitkan akan kekal pada telefon ini untuk sambungan anda yang seterusnya.';
+      'VPN akan dihentikan dan anda perlu log masuk semula. Kunci VPN anda yang disulitkan akan kekal pada peranti ini untuk sambungan anda yang seterusnya.';
 
   @override
   String get action_cancel => 'Batal';
@@ -1227,7 +1246,7 @@ class AppLocalizationsMs extends AppLocalizations {
       'openvpn_profile_rejected':
           'Profil yang diterima daripada pelayan tidak serasi. Cipta semula peranti ini dan cuba lagi.',
       'openvpn_identity_inconsistent':
-          'Sijil tidak sepadan dengan identiti selamat telefon ini. Tiada profil setempat diganti.',
+          'Sijil tidak sepadan dengan identiti selamat peranti ini. Tiada profil setempat diganti.',
       'tls_handshake_failed':
           'Pelayan menolak rundingan TLS. Cipta semula profil jika masalah berterusan.',
       'tls_alert_unknown_ca':
@@ -1502,7 +1521,7 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Simpan laporan ini pada telefon anda supaya kekal selepas aplikasi ditutup.';
+      'Simpan laporan ini pada peranti ini supaya kekal selepas aplikasi ditutup.';
 
   @override
   String get diagnostics_run => 'Jalankan diagnostik';
@@ -1528,6 +1547,10 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Penghantaran gagal. Laporan setempat anda masih tersedia.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Penghantaran gagal dan laporan ini tidak lagi tersedia. Jalankan diagnostik lagi.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1650,6 +1673,11 @@ class AppLocalizationsMs extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'P2P tidak dibenarkan pada mana-mana pelayan buat masa ini.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return 'P2P tidak lagi dibenarkan di $name.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1806,6 +1834,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Tidak tersedia buat sementara. Pilihan anda dikekalkan.';
 
   @override
+  String get adBlocker_privateDns =>
+      '“DNS Peribadi” yang ditetapkan dalam Android mungkin menghalang penyekatan iklan. Tetapkannya kepada “Automatik”.';
+
+  @override
   String get adBlocker_loadFailed =>
       'Tetapan ini tidak dapat dimuatkan. Cuba lagi.';
 
@@ -1851,6 +1883,10 @@ class AppLocalizationsMs extends AppLocalizations {
       'Putuskan VPN untuk melihat dan membenarkan alamat rangkaian anda.';
 
   @override
+  String get smartDns_otherVpn =>
+      'VPN lain sedang aktif: alamat ini mungkin milik VPN itu, bukan milik rumah anda.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS memerlukan alamat IPv4, dan rangkaian ini tidak menyediakannya.';
 
@@ -1866,8 +1902,26 @@ class AppLocalizationsMs extends AppLocalizations {
       'Anda telah mencapai had pertukaran alamat. Cuba lagi kemudian.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Boleh ditukar lagi pada: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Rangkaian telah berubah sementara itu: semak alamat yang dibenarkan.';
+
+  @override
   String get smartDns_setup =>
       'Setelah alamat anda dibenarkan, masukkan alamat DNS ini dalam tetapan rangkaian TV, konsol atau penghala anda.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Alamat disalin: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Alamat tidak dapat disalin. Taip alamat seperti yang dipaparkan.';
 
   @override
   String get smartDns_fallback =>

@@ -363,12 +363,96 @@ void locationChangeControllerTests() {
           reconnect: reconnect,
         );
 
-        // The tunnel it replaced was stopped first; nothing direct takes its
-        // place.
-        expect(h.tunnel.disconnectCalls, greaterThan(0));
-        expect(h.api.registerDeviceCalls, hasLength(1));
+        // Refused before its stop, the Stealth tunnel in place still protects
+        // the traffic; nothing direct takes its place.
+        expect(h.api.registerDeviceCalls, hasLength(reconnect ? 1 : 0));
         expect(h.api.entriesRequests, isEmpty);
-        _expectStealthUnavailable(h, updateRequired: updateRequired);
+        expect(h.controller.selectedLocation?.id, _frankfurt.id);
+        _expectStealthUnavailable(
+          h,
+          updateRequired: updateRequired,
+          tunnelKept: true,
+        );
+      });
+    }
+
+    // Entries outlive a mode withdrawn since: those of the destination still
+    // serve it, those of another location never do.
+    for (final kept in ['frankfurt-02', 'frankfurt-01']) {
+      test('once Stealth is withdrawn, a change follows the entries kept for '
+          '$kept', () async {
+        final h = await _stealthHarness(
+          preference: 'stealth',
+          prepare: (api, tunnel) {
+            api
+              ..locationsResult = const [_frankfurt, _frankfurt02]
+              ..availabilityAnswer = const StealthAvailability.unavailable();
+            tunnel.keepEntries('device-current', locationId: kept);
+          },
+        );
+        addTearDown(h.close);
+        h.tunnel.emitState(
+          VpnRuntimeState(
+            phase: VpnRuntimePhase.connected,
+            protocol: VpnProtocol.wireGuard,
+            transport: VpnTransport.direct,
+            locationId: _frankfurt.id,
+          ),
+        );
+        await pumpEventQueue();
+        await h.controller.changeLocationAndConnect(_frankfurt02);
+        final served = kept == _frankfurt02.id;
+        expect(h.tunnel.disconnectCalls, served ? 1 : 0);
+        expect(
+          h.tunnel.transportConnections,
+          served ? [WireGuardTransport.stealth] : isEmpty,
+        );
+        expect(h.tunnel.wireGuardConnections, isEmpty);
+        expect(h.controller.notice, served ? isNull : isNotNull);
+      });
+    }
+
+    // The tile replays a Stealth profile older than the saved choice.
+    for (final offered in [true, false]) {
+      test('a Stealth tunnel under a WireGuard choice is reconnected in '
+          'Stealth or left in place (offered: $offered)', () async {
+        final h = await _stealthHarness(
+          preference: 'wireguard',
+          prepare: (_, tunnel) {
+            if (offered) tunnel.keepEntries('device-current');
+          },
+        );
+        addTearDown(h.close);
+        h.tunnel.state = VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+          transport: VpnTransport.stealth,
+          locationId: _frankfurt.id,
+        );
+        h.controller.tunnelState = h.tunnel.state;
+        if (!offered) {
+          h.api.availabilityAnswer = const StealthAvailability.unavailable();
+          await h.controller.onAppResumed();
+          await pumpEventQueue();
+          expect(h.controller.stealthProposable, isFalse);
+        }
+        await h.controller.changeLocationAndConnect(
+          _frankfurt,
+          reconnect: true,
+        );
+        if (!offered) {
+          _expectStealthUnavailable(
+            h,
+            tunnelKept: true,
+            saved: ProtocolPreference.wireGuard,
+          );
+          return;
+        }
+        expect(h.tunnel.disconnectCalls, 1);
+        expect(h.tunnel.transportConnections, [WireGuardTransport.stealth]);
+        expect(h.tunnel.wireGuardConnections, isEmpty);
+        expect(h.controller.notice, isNull);
+        expect(h.controller.protocolPreference, ProtocolPreference.wireGuard);
       });
     }
   });
@@ -635,6 +719,48 @@ void locationChangeControllerTests() {
       await changing;
     });
 
+    testWidgets('a finished migration under verification is shown as neither '
+        'done nor refused', (tester) async {
+      final h = await _blockedMigrationHarness();
+      addTearDown(h.close);
+      h.api
+        ..migrationPollResults.add(
+          _locationMigration(status: LocationMigrationStatus.ready),
+        )
+        ..deviceListResult = _devices('device-current', location: _frankfurt02);
+      final entered = Completer<void>(), release = Completer<void>();
+      h.api.hooks['listDevices'] = () async {
+        if (!entered.isCompleted) entered.complete();
+        await release.future;
+      };
+      final following = h.controller.resumeLocationMigration();
+      await tester.pump();
+      await entered.future;
+      expect(
+        h.controller.locationMigration?.status,
+        LocationMigrationStatus.ready,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: FuzeVpnTheme.light(),
+          locale: const Locale('fr'),
+          localizationsDelegates: AppLocalizationDelegates.all,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: LocationMigrationBanner(controller: h.controller),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Changement non confirmé'), findsNothing);
+      expect(find.text('Emplacement mis à jour.'), findsNothing);
+      expect(find.text('Activation du nouveau serveur…'), findsOneWidget);
+      release.complete();
+      await following;
+      expect(h.controller.locationMigration, isNull);
+    });
+
     test('a retry shows its own progress, not the previous error', () async {
       final h = await _signedInHarness();
       addTearDown(h.close);
@@ -757,6 +883,120 @@ void locationChangeControllerTests() {
         );
       },
     );
+
+    // What this device already knows refuses the new connection: stopping the
+    // tunnel for it would only expose the traffic.
+    for (final refusal in [
+      'subscription',
+      'certificate delay',
+      'unreadable certificate',
+      'AmneziaWG delay',
+    ]) {
+      test('a change its known $refusal refuses stops nothing', () async {
+        final openVpn = refusal.contains('certificate');
+        final amnezia = refusal == 'AmneziaWG delay';
+        final _SignedInHarness h;
+        if (amnezia) {
+          final a = await _amneziaHarness(
+            profiles: {VpnProtocol.amneziaWg, VpnProtocol.wireGuard},
+          );
+          h = _SignedInHarness(
+            api: a.api,
+            store: a.store,
+            tunnel: a.tunnel,
+            controller: a.controller,
+          );
+          h.api.locationsResult = [
+            for (final location in h.controller.locations)
+              Location(
+                id: location.id,
+                city: location.city,
+                countryCode: location.countryCode,
+                displayName: location.displayName,
+                supportedProtocols: VpnProtocol.values.toSet(),
+              ),
+          ];
+          await h.controller.refreshLocations();
+          // The API's own delay, met by an earlier attempt.
+          a.api.enrolmentFailure = const ApiException(
+            statusCode: 429,
+            errorCode: 'rate_limited',
+            retryAfterSeconds: 1200,
+          );
+          await h.controller.connect();
+          expect(h.controller.notice?.messageKey, 'notice.retryAfter');
+          h.controller.clearNotice();
+          h.tunnel.state = VpnRuntimeState(
+            phase: VpnRuntimePhase.connected,
+            protocol: VpnProtocol.wireGuard,
+            locationId: _frankfurt.id,
+          );
+          h.controller.tunnelState = h.tunnel.state;
+        } else {
+          h = await _switchHarness(
+            active: openVpn ? VpnProtocol.openVpn : VpnProtocol.wireGuard,
+          );
+          addTearDown(h.close);
+        }
+        switch (refusal) {
+          case 'subscription':
+            h.api.profilesByToken[h.controller.token!] = UserProfile(
+              userId: h.controller.profile!.userId,
+              canUseVpn: false,
+            );
+            expect(await h.controller.refreshGuestAccount(), isTrue);
+          case 'certificate delay':
+            h.controller.currentDeviceId = 'device-android';
+            h.api.deviceListResult = _devices('device-android');
+            await h.controller.refreshDevices();
+            h.tunnel.openVpnRetryAfterSeconds = 1200;
+          case 'unreadable certificate':
+            h.controller.currentDeviceId = 'device-android';
+            h.api.deviceListResult = _devices('device-android');
+            await h.controller.refreshDevices();
+            h.tunnel.hooks['getOpenVpnCertificateStatus'] = () async =>
+                throw const NativeVpnException('secure_storage_read_failed');
+        }
+        final stopsBefore = h.tunnel.disconnectCalls;
+        final registered = h.api.registerDeviceCalls.length;
+        expect(h.controller.canChangeLocation, isTrue);
+        await h.controller.changeLocationAndConnect(_frankfurt02);
+        expect(h.tunnel.disconnectCalls, stopsBefore);
+        expect(h.controller.isConnected, isTrue);
+        expect(h.controller.tunnelState, same(h.tunnel.state));
+        expect(h.controller.isChangingLocation, isFalse);
+        expect(h.controller.isConnecting, isFalse);
+        // The refused destination replaces neither the choice nor the device.
+        expect(h.controller.selectedLocation?.id, _frankfurt.id);
+        expect(h.api.registerDeviceCalls, hasLength(registered));
+        expect(h.api.startMigrationCalls, isEmpty);
+        switch (refusal) {
+          case 'subscription':
+            expect(h.controller.notice?.messageKey, 'guest.premiumRequired');
+          case 'certificate delay':
+            expect(h.controller.notice?.messageKey, 'notice.retryAfter');
+            expect(h.controller.notice?.arguments['seconds'], 1200);
+          case 'unreadable certificate':
+            expect(
+              h.controller.notice?.arguments['code'],
+              'secure_storage_read_failed',
+            );
+          case 'AmneziaWG delay':
+            expect(h.controller.notice?.messageKey, 'notice.retryAfter');
+            expect(
+              h.controller.notice?.arguments['seconds'],
+              inInclusiveRange(1190, 1200),
+            );
+        }
+        // The user may still stop the VPN.
+        h.tunnel.systemProtection = const SystemVpnProtection(
+          alwaysOn: false,
+          lockdown: false,
+        );
+        await h.controller.requestUserDisconnect();
+        expect(h.tunnel.disconnectByUserCalls, 1);
+      });
+    }
 
     test(
       'double tap and competing connect cannot restart before stop completes',
@@ -1467,6 +1707,28 @@ void locationChangeControllerTests() {
       },
     );
 
+    test('a sample that also changes the transport notifies everyone', () async {
+      final h = await _signedInHarness();
+      addTearDown(h.close);
+      VpnRuntimeState through(VpnTransport transport, int received) =>
+          VpnRuntimeState(
+            phase: VpnRuntimePhase.connected,
+            protocol: VpnProtocol.wireGuard,
+            transport: transport,
+            receivedBytes: received,
+          );
+      h.tunnel.emitState(through(VpnTransport.stealth, 1));
+      await Future<void>.delayed(Duration.zero);
+      // The banner names the protocol from this value.
+      VpnTransport? shown = h.controller.tunnelState.transport;
+      h.controller.addListener(
+        () => shown = h.controller.tunnelState.transport,
+      );
+      h.tunnel.emitState(through(VpnTransport.direct, 2));
+      await Future<void>.delayed(Duration.zero);
+      expect(shown, VpnTransport.direct);
+    });
+
     testWidgets('unavailable counters stay distinct from measured zero', (
       tester,
     ) async {
@@ -1544,6 +1806,7 @@ void locationChangeControllerTests() {
       );
       await controller.connect();
       expect(controller.notice?.arguments['code'], 'location_migration_slow');
+      expect(controller.notice?.kind, AppNoticeKind.information);
       expect(controller.notice?.arguments['target'], _frankfurt02.displayName);
       expect(controller.locationMigration?.targetLocationId, _frankfurt02.id);
       expect(tunnel.openVpnConnections, isEmpty);

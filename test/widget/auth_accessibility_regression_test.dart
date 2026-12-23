@@ -620,6 +620,10 @@ class _UiController extends ChangeNotifier implements VpnAppController {
   @override
   bool get isGuestActionBusy => false;
   @override
+  bool get isIdentityBusy => false;
+  @override
+  bool get isConnecting => false;
+  @override
   String? get guestMessageKey => null;
   @override
   Locale? get locale => const Locale('fr');

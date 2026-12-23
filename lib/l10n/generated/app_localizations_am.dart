@@ -237,11 +237,11 @@ class AppLocalizationsAm extends AppLocalizations {
   String get splitTunnel_title => 'ከVPN ውጭ ያሉ መተግበሪያዎች';
 
   @override
-  String get splitTunnel_allInVpn => 'ሁሉም መተግበሪያዎች VPNን ይጠቀማሉ።';
+  String get splitTunnel_allInVpn => 'ከVPN ውጭ የተደረገ መተግበሪያ የለም።';
 
   @override
   String get splitTunnel_intro =>
-      'ምልክት የተደረገባቸው መተግበሪያዎች VPNን አይጠቀሙም። በተለመደው አውታረ መረብዎ እና በእውነተኛው የIP አድራሻዎ ይገናኛሉ። FuzeVPN ራሱ ሁልጊዜ በVPN ውስጥ ይቆያል።';
+      'ምልክት የተደረገባቸው መተግበሪያዎች VPNን አይጠቀሙም። በተለመደው አውታረ መረብዎ እና በእውነተኛው የIP አድራሻዎ ይገናኛሉ። FuzeVPNን ከVPN ውጭ ማድረግ አይቻልም። እንደ የሥራ መገለጫ ያለ ሌላ የAndroid መገለጫ የራሱ VPN ያስፈልገዋል።';
 
   @override
   String get splitTunnel_search => 'መተግበሪያ ይፈልጉ';
@@ -261,6 +261,10 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'አሁን ያለው ግንኙነት በተጀመረበት ዝርዝር ይቀጥላል። አዲሱ ዝርዝር ከቀጣዩ ግንኙነት ጀምሮ ወይም እንደገና ከተገናኙ ወዲያውኑ ተግባራዊ ይሆናል።';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'እንደገና በሚገናኙበት ጊዜ ሁሉም መተግበሪያዎችዎ ለአጭር ጊዜ በተለመደው አውታረ መረብዎ እና በእውነተኛው የIP አድራሻዎ ሊገናኙ ይችላሉ።';
 
   @override
   String get splitTunnel_reconnect => 'እንደገና ይገናኙ';
@@ -321,11 +325,14 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'ሌላ የAmneziaWG መገለጫ ከዚህ መሣሪያ ጋር ተያይዟል። አዲስ መገለጫ ከመፍጠርዎ በፊት የድሮውን ያስወግዱ።';
+      'የድሮ የAmneziaWG መገለጫ አሁንም ከዚህ መሣሪያ ጋር ተያይዟል። አዲስ ለመፍጠር ሌላ አካባቢ ይምረጡ ወይም በመለያ → መሣሪያዎቼን ያስተዳድሩ ስር ይህን መሣሪያ ያስወግዱ፣ ከዚያ እንደገና ይገናኙ።';
 
   @override
   String get connection_amneziaTimeout =>
       'በAmneziaWG መገናኘት አልተቻለም። ሌላ ፕሮቶኮል ወይም ሌላ አውታረ መረብ ይሞክሩ።';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG ምላሽ እየሰጠ አይደለም';
 
   @override
   String get connection_amneziaRemoved =>
@@ -375,7 +382,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get verification_title => 'የኢሜይል አድራሻዎን ያረጋግጡ';
 
   @override
-  String get verification_message => 'በዚህ ስልክ VPNን ለመጠቀም የኢሜይል አድራሻዎን ያረጋግጡ።';
+  String get verification_message => 'በዚህ መሣሪያ VPNን ለመጠቀም የኢሜይል አድራሻዎን ያረጋግጡ።';
 
   @override
   String get verification_resend => 'ኢሜይሉን እንደገና ይላኩ';
@@ -504,10 +511,21 @@ class AppLocalizationsAm extends AppLocalizations {
   String get devices_empty => 'እስካሁን የተመዘገበ VPN መሣሪያ የለም።';
 
   @override
-  String get devices_firstConnection => 'ስልክዎ በመጀመሪያው ግንኙነት ላይ ይታከላል።';
+  String get devices_outdated => 'ይህ ዝርዝር ወቅታዊ ላይሆን ይችላል።';
+
+  @override
+  String get devices_firstConnection => 'ይህ መሣሪያ በመጀመሪያው ግንኙነት ላይ ይታከላል።';
 
   @override
   String get devices_thisDevice => 'ይህ መሣሪያ';
+
+  @override
+  String get devices_removed =>
+      'ይህ መሣሪያ ከመለያዎ ተወግዷል። መሣሪያውን እንደገና ለመመዝገብ VPNን ያገናኙ።';
+
+  @override
+  String get devices_removedVpnOn =>
+      'ይህ መሣሪያ ከመለያዎ ተወግዷል፣ ስለዚህ VPN በእሱ ላይ ከእንግዲህ ሊሠራ አይችልም። VPNን ያቁሙ፣ ከዚያ መሣሪያውን ዳግም ለመመዝገብ እንደገና ይገናኙ።';
 
   @override
   String devices_added(Object date) {
@@ -575,7 +593,7 @@ class AppLocalizationsAm extends AppLocalizations {
   String get theme_dark => 'ጨለማ';
 
   @override
-  String get language_system => 'የስልክ ቋንቋ';
+  String get language_system => 'የመሣሪያ ቋንቋ';
 
   @override
   String get language_fr => 'Français';
@@ -594,7 +612,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'ይህ ስልክ ከVPN ይቋረጣል እና መዳረሻ ያጣል። የVPN ግንኙነት ውሂቡ አገልጋዩ ካረጋገጠ በኋላ ይወገዳል።';
+      'ይህ መሣሪያ ከVPN ይቋረጣል እና መዳረሻ ያጣል። የVPN ግንኙነት ውሂቡ አገልጋዩ ካረጋገጠ በኋላ ይወገዳል።';
 
   @override
   String dialog_removeOther(Object name) {
@@ -606,7 +624,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN ይቆማል እና እንደገና መግባት ይኖርብዎታል። የተመሰጠሩ የVPN ቁልፎችዎ ለሚቀጥለው ግንኙነት በዚህ ስልክ ላይ ይቆያሉ።';
+      'VPN ይቆማል እና እንደገና መግባት ይኖርብዎታል። የተመሰጠሩ የVPN ቁልፎችዎ ለሚቀጥለው ግንኙነት በዚህ መሣሪያ ላይ ይቆያሉ።';
 
   @override
   String get action_cancel => 'ይቅር';
@@ -1166,7 +1184,7 @@ class AppLocalizationsAm extends AppLocalizations {
       'openvpn_profile_rejected':
           'ከአገልጋዩ የተላከው መገለጫ ተኳሃኝ አይደለም። ይህን መሣሪያ እንደገና ይፍጠሩ እና ይሞክሩ።',
       'openvpn_identity_inconsistent':
-          'ሰርተፍኬቱ ከዚህ ስልክ ደህንነቱ የተጠበቀ ማንነት ጋር አይዛመድም። በስልኩ ላይ ያለ ምንም መገለጫ አልተተካም።',
+          'ሰርተፍኬቱ ከዚህ መሣሪያ ደህንነቱ የተጠበቀ ማንነት ጋር አይዛመድም። በመሣሪያው ላይ ያለ ምንም መገለጫ አልተተካም።',
       'tls_handshake_failed':
           'አገልጋዩ የTLS ድርድሩን ውድቅ አድርጓል። ችግሩ ከቀጠለ መገለጫውን እንደገና ይፍጠሩ።',
       'tls_alert_unknown_ca':
@@ -1415,7 +1433,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'መተግበሪያውን ከዘጉ በኋላ ይህንን ሪፖርት ለማቆየት በስልክዎ ላይ ያስቀምጡት።';
+      'መተግበሪያውን ከዘጉ በኋላ ይህንን ሪፖርት ለማቆየት በዚህ መሣሪያ ላይ ያስቀምጡት።';
 
   @override
   String get diagnostics_run => 'ምርመራ ያሂዱ';
@@ -1440,6 +1458,10 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get diagnostics_failed => 'መላክ አልተሳካም። በመሣሪያዎ ላይ ያለው ሪፖርት አሁንም ይገኛል።';
+
+  @override
+  String get diagnostics_reportGone =>
+      'መላክ አልተሳካም፣ ይህ ሪፖርትም ከእንግዲህ አይገኝም። ምርመራውን እንደገና ያሂዱ።';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1559,6 +1581,11 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get locations_noP2pHint => 'በአሁኑ ጊዜ በማንኛውም አገልጋይ ላይ P2P አይፈቀድም።';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name፦ P2P ከእንግዲህ አይፈቀድም።';
+  }
 
   @override
   String locations_results(int count) {
@@ -1712,6 +1739,10 @@ class AppLocalizationsAm extends AppLocalizations {
   String get adBlocker_unavailable => 'ለጊዜው አይገኝም። ምርጫዎ ይቀመጣል።';
 
   @override
+  String get adBlocker_privateDns =>
+      'በAndroid ውስጥ የተቀናበረው “የግል ዲኤንኤስ” ማስታወቂያዎች እንዳይታገዱ ሊያደርግ ይችላል። ወደ “ራስ-ሰር” ይቀይሩት።';
+
+  @override
   String get adBlocker_loadFailed => 'ይህ ቅንብር ሊጫን አልቻለም። እንደገና ይሞክሩ።';
 
   @override
@@ -1755,6 +1786,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'የአውታረ መረብዎን አድራሻ ለማየት እና ለመፍቀድ የVPN ግንኙነቱን ያቋርጡ።';
 
   @override
+  String get smartDns_otherVpn =>
+      'ሌላ VPN ንቁ ነው፦ ይህ አድራሻ የቤትዎ ሳይሆን የዚያ VPN ሊሆን ይችላል።';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS የIPv4 አድራሻ ያስፈልገዋል፤ ይህ አውታረ መረብ ግን አያቀርብም።';
 
@@ -1770,8 +1805,26 @@ class AppLocalizationsAm extends AppLocalizations {
       'የአድራሻ ለውጥ ገደብ ላይ ደርሰዋል። ቆይተው እንደገና ይሞክሩ።';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'ቀጣዩ ለውጥ የሚቻልበት ቀን፦ $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'በዚህ መሃል አውታረ መረቡ ተቀይሯል፦ የተፈቀደውን አድራሻ ያረጋግጡ።';
+
+  @override
   String get smartDns_setup =>
       'አድራሻዎ ከተፈቀደ በኋላ እነዚህን የDNS አድራሻዎች በቲቪዎ፣ በኮንሶልዎ ወይም በራውተርዎ የአውታረ መረብ ቅንብሮች ውስጥ ያስገቡ።';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'አድራሻው ተቀድቷል፦ $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'አድራሻውን መቅዳት አልተቻለም። ልክ እንደሚታየው አድርገው ይተይቡት።';
 
   @override
   String get smartDns_fallback =>

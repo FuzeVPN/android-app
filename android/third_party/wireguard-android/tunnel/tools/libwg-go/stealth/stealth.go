@@ -15,7 +15,8 @@
  *   again after Close.
  * - Every connection the dialer opens is tracked: stopping or switching
  *   closes those of the previous candidate, including the ones a transport
- *   keeps in a pool beyond its sessions (XHTTP's HTTP/2 connections).
+ *   keeps in a pool beyond its sessions (XHTTP's HTTP/2 connections). One whose
+ *   REALITY negotiation fails is closed at once (xray-udp-queue.patch).
  * - The datagrams handed to the WireGuard source are counted from the last
  *   Start or Switch (DownlinkPackets), each before it is written: a handshake
  *   WireGuard sees while the count is 0 did not come through the current
@@ -129,14 +130,21 @@ func init() {
 
 type quietLog struct{}
 
-var lastLog atomic.Int64
+var (
+	// logNow is replaced by tests.
+	logNow = time.Now
+	// The rate limit counts from logEpoch on the monotonic clock: a civil clock
+	// set back must not mute the log. The first code is never held back.
+	logEpoch = time.Now().Add(-logRateWindow)
+	lastLog  atomic.Int64
+)
 
 func (quietLog) Handle(message xlog.Message) {
 	general, ok := message.(*xlog.GeneralMessage)
 	if !ok || general.Severity > xlog.Severity_Warning {
 		return // access messages and anything below Warning
 	}
-	now := time.Now().UnixNano()
+	now := int64(logNow().Sub(logEpoch))
 	last := lastLog.Load()
 	if now-last < int64(logRateWindow) || !lastLog.CompareAndSwap(last, now) {
 		return
@@ -231,6 +239,16 @@ func isClosed(conn net.Conn) bool {
 	return err != nil || control.Control(func(uintptr) {}) != nil
 }
 
+// forgetClosed drops the connections their transport closed: the table holds
+// only live connections of the current candidate. The caller holds the lock.
+func forgetClosed() {
+	for conn := range connections.open {
+		if isClosed(conn) {
+			delete(connections.open, conn)
+		}
+	}
+}
+
 // track keeps conn until the next change of candidate, or closes it if that
 // change already happened while it was being dialled.
 func track(generation uint64, conn net.Conn) bool {
@@ -243,13 +261,7 @@ func track(generation uint64, conn net.Conn) bool {
 	if connections.open == nil {
 		connections.open = make(map[net.Conn]struct{})
 	}
-	// Connections their transport closed leave the table here: it holds only
-	// live connections of the current candidate.
-	for open := range connections.open {
-		if isClosed(open) {
-			delete(connections.open, open)
-		}
-	}
+	forgetClosed()
 	connections.open[conn] = struct{}{}
 	return true
 }
@@ -357,6 +369,11 @@ func (g *guard) Dispatch(ctx context.Context, link *transport.Link) {
 			g.cancel = nil
 		}
 		g.lock.Unlock()
+		// The session's own connections are closed by now; XHTTP's pooled ones
+		// stay open for the next session.
+		connections.lock.Lock()
+		forgetClosed()
+		connections.lock.Unlock()
 	}()
 	// All sessions of this candidate share its XHTTP pool and limits. A new
 	// guard never inherits the previous candidate's settings or clients.

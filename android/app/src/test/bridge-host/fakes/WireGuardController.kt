@@ -49,6 +49,7 @@ internal class WireGuardController(
 
     /** The backend reports the tunnel down on its own, as after a revocation or a crash of wireguard-go. */
     fun tunnelWentDown() {
+        engineInterfaceDown()
         HarnessControl.wireGuardUp = false
         proven = null
         onUnexpectedTunnelDown()
@@ -66,8 +67,10 @@ internal class WireGuardController(
         }
         return wireGuardPublicKeys.getOrPut(accountId) { publicKey(nextKey++) }
     }
+    private fun renderedByTile() = Thread.currentThread().stackTrace.any { it.methodName.startsWith("quickTileSnapshot") }
     fun existingIdentityFingerprint(accountId: String, amnezia: Boolean = false): String {
-        HarnessControl.identityGate?.let { gate -> HarnessControl.identityGate = null; gate.hold() }
+        // The gate holds a command. The tile's render makes the same check on its own thread: never held here.
+        HarnessControl.identityGate?.takeUnless { renderedByTile() }?.let { gate -> HarnessControl.identityGate = null; gate.hold() }
         HarnessControl.identityFailure?.let { throw VpnNativeException(it) }
         if (amnezia) {
             val slot = SecureStorageKeyPolicy.amneziaPrivateKey(accountId)
@@ -89,7 +92,7 @@ internal class WireGuardController(
         requireExistingIdentity: Boolean = false,
         timing: NativeConnectionTiming.TraceContext? = null,
         stealth: StealthPlan? = null,
-        stealthStartIndex: Int = 0,
+        stealthReady: Boolean = false,
     ): Boolean {
         if (request.amnezia != null) {
             if (request.transport != WireGuardTransport.DIRECT || stealth != null) {
@@ -100,31 +103,41 @@ internal class WireGuardController(
         // As the engine: STEALTH without usable entries is refused before anything starts.
         val plan = stealth?.takeIf { request.transport != WireGuardTransport.DIRECT }
         if (request.transport == WireGuardTransport.STEALTH && plan == null) throw VpnNativeException("stealth_entries_unavailable")
-        require(stealthStartIndex == 0 ||
-            (request.transport == WireGuardTransport.STEALTH && stealthStartIndex in plan!!.candidates.indices))
         if (!isCurrent()) throw VpnNativeException("session_operation_cancelled")
         HarnessControl.wireGuardExclusions += excludedApplications
         HarnessControl.wireGuardRequests += request
         HarnessControl.wireGuardStealthPlans += plan
-        HarnessControl.wireGuardStealthStarts += stealthStartIndex
         HarnessControl.wireGuardConnects++
         HarnessControl.wireGuardUp = true
+        HarnessControl.interfaceOwner = "engine"
         proven = null
         val identity = fingerprint(request.accountId, request.amnezia != null)
         stealthCandidates = plan?.candidates.orEmpty()
         stealthCandidate = null
         outboundGeneration = 0L
+        amnezia = request.amnezia != null
+        listenPortFixed = plan != null || stealthReady
         HarnessControl.wireGuardConnectGate?.let { gate -> HarnessControl.wireGuardConnectGate = null; gate.hold() }
         val connected = HarnessControl.wireGuardConnect(isCurrent)
         // STEALTH starts through the engine; AUTO reaches it only once its direct window failed.
         val throughEngine = plan != null &&
             (request.transport == WireGuardTransport.STEALTH || !HarnessControl.wireGuardAutoDirectWins)
         stealthAttempted = throughEngine
-        if (!connected) HarnessControl.wireGuardUp = false
-        else if (throughEngine) stealthCandidate = plan!!.candidates[maxOf(stealthStartIndex, HarnessControl.wireGuardStealthWinner)]
+        if (!connected) {
+            // As the controller: a failed attempt takes its own interface down.
+            engineInterfaceDown()
+            HarnessControl.wireGuardUp = false
+        }
+        else if (throughEngine) stealthCandidate = plan!!.candidates[HarnessControl.wireGuardStealthWinner]
         if (connected) proven = Triple(request.accountId, request.amnezia != null, identity)
         return connected
     }
+    /** GoBackend closes its TUN with its tunnel: nothing holds the traffic. */
+    private fun engineInterfaceDown() { HarnessControl.interfaceOwner = null }
+    @Volatile private var amnezia = false
+    @Volatile private var listenPortFixed = false
+    /** The path of the tunnel in place, as the tests name Automatique's stages. */
+    fun path(): String = if (amnezia) "amneziawg" else if (stealthCandidate != null) "stealth" else "wireguard"
     @Volatile private var stealthAttempted = false
     @Volatile private var stealthCandidate: StealthCandidate? = null
     @Volatile private var stealthCandidates: List<StealthCandidate> = emptyList()
@@ -136,6 +149,7 @@ internal class WireGuardController(
     /**
      * As the engine: RESTART goes back to the first candidate, NEXT to the one after, in a loop; a
      * list other than the tunnel's replaces it from its first candidate, an empty one does nothing.
+     * With [HarnessControl.stealthRestartsExpire], the change completes but the call expires.
      */
     fun restartStealthOutbound(next: Boolean, candidates: List<StealthCandidate>, keepalive: Int,
                                validUntil: Instant): StealthCandidate? {
@@ -150,7 +164,29 @@ internal class WireGuardController(
         beforeStealthSwitch()
         outboundGeneration++
         stealthCandidates = candidates
-        return candidates[index].also { stealthCandidate = it }
+        stealthCandidate = candidates[index]
+        if (HarnessControl.stealthRestartsExpire) throw java.util.concurrent.TimeoutException("stealth switch expired")
+        return candidates[index]
+    }
+    /**
+     * As the controller: the same tunnel, its interface untouched, through the first candidate; false
+     * without a port fixed at its start. With [HarnessControl.stealthMoveExpires], the move completes
+     * but the call expires.
+     */
+    fun moveToStealth(plan: StealthPlan, endpoint: String): Boolean {
+        if (!HarnessControl.wireGuardUp || amnezia || !listenPortFixed) return false
+        if (stealthCandidate != null) return true
+        if (!workerNow().isBefore(plan.entries.validUntil)) throw VpnNativeException("stealth_entries_unavailable")
+        HarnessControl.stealthMoveFailure?.let { throw VpnNativeException(it) }
+        HarnessControl.stealthMoves += endpoint
+        outboundGeneration++
+        stealthCandidates = plan.candidates
+        stealthCandidate = plan.candidates.first()
+        if (HarnessControl.stealthMoveExpires) {
+            HarnessControl.stealthMoveExpires = false
+            throw java.util.concurrent.TimeoutException("stealth move expired")
+        }
+        return true
     }
     /**
      * As the controller: the peer back on [endpoint], the engine stopped; false without an engine carrying
@@ -172,6 +208,7 @@ internal class WireGuardController(
         HarnessControl.wireGuardStopGate?.let { gate -> HarnessControl.wireGuardStopGate = null; gate.hold() }
         HarnessControl.wireGuardStops++
         if (!HarnessControl.wireGuardStopResult) return false
+        engineInterfaceDown()
         HarnessControl.wireGuardUp = false
         proven = null
         stealthCandidate = null
@@ -180,7 +217,8 @@ internal class WireGuardController(
     fun isConnected(): Boolean = HarnessControl.wireGuardUp
     fun probeTunnel() { HarnessControl.tunnelProbes++ }
     fun recoveryBaseline(): TunnelStatistics? = HarnessControl.wireGuardBaseline
-    fun statistics(): TunnelStatistics = HarnessControl.wireGuardStatistics().copy(outboundGeneration = outboundGeneration)
+    fun statistics(): TunnelStatistics = if (!HarnessControl.wireGuardUp) TunnelStatistics()
+        else HarnessControl.wireGuardStatistics().copy(outboundGeneration = outboundGeneration)
     fun requireIdleWireGuardIdentity(accountId: String, publicKey: String) {
         if (isConnected()) throw VpnNativeException("wireguard_identity_in_use")
         existingIdentityFingerprint(accountId)

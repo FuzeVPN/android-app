@@ -6,12 +6,15 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/app.dart';
 import 'package:fuzevpn_android/app_controller.dart';
 import 'package:fuzevpn_android/core/api_exception.dart';
+import 'package:fuzevpn_android/core/device_profile.dart';
 import 'package:fuzevpn_android/core/models.dart';
 import 'package:fuzevpn_android/core/repositories.dart';
 import 'package:fuzevpn_android/features/auth/welcome_page.dart';
 import 'package:fuzevpn_android/features/home/home_shell.dart';
 import 'package:fuzevpn_android/l10n/generated/app_localizations.dart';
 import 'package:fuzevpn_android/native_vpn_bridge.dart';
+
+import '../support/television_reading.dart';
 
 void main() {
   setUpAll(() async {
@@ -350,6 +353,249 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  _restorationTest('a TV remote stays on the retry it presses: pressed again, '
+      'it never cuts the VPN', (tester, h) async {
+    tester.view.physicalSize = const Size(960, 540);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await h.controller.initialize();
+    await tester.pumpWidget(
+      FuzeVpnApp(
+        controller: h.controller,
+        autoInitialize: false,
+        device: const DeviceProfile(television: true),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final Finder retry = find.byKey(
+      const ValueKey('retry-account-restoration'),
+    );
+    final RemoteReader remote = RemoteReader(tester, const <Finder>[]);
+    await remote.pressTo(
+      find.byKey(const ValueKey('restoration-disconnect-vpn')),
+      limit: 10,
+    );
+    await remote.pressTo(
+      retry,
+      arrow: LogicalKeyboardKey.arrowUp,
+      limit: 5,
+    );
+
+    h.api.failure = null;
+    final Completer<UserProfile> account = Completer<UserProfile>();
+    h.api.pendingProfile = account.future;
+    final int calls = h.api.meCalls;
+    for (var press = 0; press < 2; press++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+    }
+    expect(h.api.meCalls, calls + 1);
+    expect(h.tunnel.userStops, 0);
+    expect(h.controller.isConnected, isTrue);
+    expect(focusIsIn(retry), isTrue);
+    expect(tester.takeException(), isNull);
+    account.complete(_restoredProfile);
+    await tester.pumpAndSettle();
+    expect(find.byType(HomeShell), findsOneWidget);
+  });
+
+  group('startup page, before the API answers', () {
+    const stop = ValueKey('startup-disconnect-vpn');
+    const status = ValueKey('startup-vpn-status');
+
+    // Opens the app while neither the account nor the catalogue answers.
+    // Returns what makes both answer.
+    Future<VoidCallback> open(
+      WidgetTester tester,
+      _RestorationFixture h, {
+      DeviceProfile device = DeviceProfile.handheld,
+    }) async {
+      h.api.failure = null;
+      final account = Completer<UserProfile>();
+      final catalogue = Completer<void>();
+      h.api.pendingProfile = account.future;
+      h.api.locationsGate = catalogue.future;
+      await tester.pumpWidget(
+        FuzeVpnApp(controller: h.controller, device: device),
+      );
+      await tester.pump();
+      await tester.pump(h.tunnel.stateDelay);
+      expect(h.controller.isInitializing, isTrue);
+      expect(h.api.meCalls, 1);
+      return () {
+        account.complete(_restoredProfile);
+        catalogue.complete();
+      };
+    }
+
+    _restorationTest('a running tunnel is shown and can be stopped', (
+      tester,
+      h,
+    ) async {
+      final answer = await open(tester, h);
+      expect(find.byType(HomeShell), findsNothing);
+      expect(
+        tester.widget<Text>(find.byKey(status)).data,
+        AppLocalizations.of(
+          tester.element(find.byKey(status)),
+        ).status_connected,
+      );
+      await _tapVisible(tester, find.byKey(stop));
+      await tester.pump();
+      await tester.pump();
+      expect(h.tunnel.userStops, 1);
+      expect(h.controller.isInitializing, isTrue);
+      expect(h.controller.isConnected, isFalse);
+      expect(find.byKey(stop), findsNothing);
+      answer();
+      await tester.pumpAndSettle();
+      expect(find.byType(HomeShell), findsOneWidget);
+      expect(h.controller.isSignedIn, isTrue);
+      expect(h.controller.isConnected, isFalse);
+      expect(h.tunnel.userStops, 1);
+    });
+
+    _restorationTest('a tunnel told by getState alone is shown too', (
+      tester,
+      h,
+    ) async {
+      // It answers after the page was painted with the saved settings, and
+      // nothing else repaints that page.
+      h.tunnel
+        ..stateDelay = const Duration(milliseconds: 50)
+        ..state = const VpnRuntimeState(
+          phase: VpnRuntimePhase.connecting,
+          protocol: VpnProtocol.wireGuard,
+          messageCode: 'wireguard_recovering',
+        );
+      await open(tester, h);
+      expect(find.byKey(stop), findsOneWidget);
+    });
+
+    _restorationTest('a VPN host kept without a tunnel can be stopped', (
+      tester,
+      h,
+    ) async {
+      h.tunnel.state = const VpnRuntimeState(
+        phase: VpnRuntimePhase.error,
+        messageCode: 'system_vpn_resume_failed',
+        noTunnelLeft: true,
+        hostWithoutTunnel: true,
+      );
+      await open(tester, h);
+      await _tapVisible(tester, find.byKey(stop));
+      await tester.pump();
+      expect(h.tunnel.userStops, 1);
+    });
+
+    for (final state in const [
+      VpnRuntimeState(phase: VpnRuntimePhase.idle),
+      VpnRuntimeState(
+        phase: VpnRuntimePhase.error,
+        messageCode: 'wireguard_start_failed',
+        noTunnelLeft: true,
+      ),
+    ]) {
+      _restorationTest('nothing to stop, no control (${state.phase.name})', (
+        tester,
+        h,
+      ) async {
+        h.tunnel.state = state;
+        await open(tester, h);
+        expect(find.byKey(stop), findsNothing);
+        expect(find.byKey(status), findsNothing);
+      });
+    }
+
+    _restorationTest('a TV remote reaches the stop, never pressed by itself', (
+      tester,
+      h,
+    ) async {
+      tester.view.physicalSize = const Size(960, 540);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      await open(tester, h, device: const DeviceProfile(television: true));
+      // OK still held from the launcher must not cut the VPN.
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      expect(h.tunnel.userStops, 0);
+      for (var press = 0; press < 3; press++) {
+        await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 400));
+      }
+      expect(find.byKey(stop).hitTestable(), findsOneWidget);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      expect(h.tunnel.userStops, 1);
+      expect(tester.takeException(), isNull);
+    });
+
+    for (final locale in ['fr', 'de', 'ta', 'ar']) {
+      _restorationTest('the stop fits 320dp at 200% text ($locale)', (
+        tester,
+        h,
+      ) async {
+        tester.view.physicalSize = const Size(320, 640);
+        tester.view.devicePixelRatio = 1;
+        tester.platformDispatcher.textScaleFactorTestValue = 2;
+        addTearDown(tester.view.reset);
+        addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+        h.preferences.language = locale;
+        await open(tester, h);
+        await tester.ensureVisible(find.byKey(stop));
+        await tester.pump();
+        expect(find.byKey(stop).hitTestable(), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final connected in [false, true]) {
+      _restorationTest('follows the saved theme and language '
+          '(VPN connected: $connected)', (tester, h) async {
+        h.preferences
+          ..theme = 'dark'
+          ..language = 'de';
+        h.tunnel.state = VpnRuntimeState(
+          phase: connected ? VpnRuntimePhase.connected : VpnRuntimePhase.idle,
+          protocol: connected ? VpnProtocol.wireGuard : null,
+          systemProtection: const SystemVpnProtection(
+            alwaysOn: false,
+            lockdown: false,
+          ),
+        );
+        await open(tester, h);
+        final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+        expect(app.themeMode, ThemeMode.dark);
+        expect(app.locale, const Locale('de'));
+        expect(
+          find.text(lookupAppLocalizations(const Locale('de')).startup),
+          findsOneWidget,
+        );
+      });
+    }
+
+    _restorationTest(
+      'the saved theme and language do not wait for the tunnel',
+      (tester, h) async {
+        h.preferences
+          ..theme = 'dark'
+          ..language = 'de';
+        h.tunnel.stateDelay = const Duration(seconds: 1);
+        await tester.pumpWidget(FuzeVpnApp(controller: h.controller));
+        await tester.pump();
+        final app = tester.widget<MaterialApp>(find.byType(MaterialApp));
+        expect(app.themeMode, ThemeMode.dark);
+        expect(app.locale, const Locale('de'));
+        expect(h.api.meCalls, 0);
+        await tester.pump(h.tunnel.stateDelay);
+      },
+    );
+  });
+
   for (final locale in ['fr', 'en', 'es', 'de']) {
     for (final theme in [ThemeMode.light, ThemeMode.dark]) {
       _restorationTest(
@@ -464,6 +710,7 @@ class _RestorationApi implements VpnApiRepository {
   ApiFailure? failure = const ApiNetworkException();
   ApiFailure? locationsFailure;
   Future<UserProfile>? pendingProfile;
+  Future<void>? locationsGate;
   int meCalls = 0;
   int loginCalls = 0;
   int locationsCalls = 0;
@@ -477,6 +724,7 @@ class _RestorationApi implements VpnApiRepository {
   @override
   Future<List<Location>> locations() async {
     locationsCalls++;
+    await locationsGate;
     if (locationsFailure != null) throw locationsFailure!;
     return const [
       Location(
@@ -564,10 +812,15 @@ class _RestorationTunnel
     protocol: VpnProtocol.wireGuard,
   );
   int userStops = 0;
+  Duration stateDelay = Duration.zero;
   @override
   Stream<VpnRuntimeState> get states => events.stream;
   @override
-  Future<VpnRuntimeState> getState() async => state;
+  Future<VpnRuntimeState> getState() async {
+    if (stateDelay > Duration.zero) await Future<void>.delayed(stateDelay);
+    return state;
+  }
+
   @override
   Future<SystemVpnProtection> getSystemVpnProtection() async =>
       const SystemVpnProtection(alwaysOn: false, lockdown: false);

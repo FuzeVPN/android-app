@@ -6,6 +6,7 @@
 
 import 'dart:io';
 
+import 'api_date.dart';
 import 'network_configuration.dart';
 
 /// The transports this client knows, in the order an entry lists them. The
@@ -292,7 +293,7 @@ DateTime _instant(Object? value) {
       !RegExp(r'^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}Z$').hasMatch(value)) {
     _invalidEntries();
   }
-  final DateTime? parsed = DateTime.tryParse(value);
+  final DateTime? parsed = tryParseApiDate(value);
   if (parsed == null) _invalidEntries();
   return parsed.toUtc();
 }

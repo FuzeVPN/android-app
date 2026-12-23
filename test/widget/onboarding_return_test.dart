@@ -45,6 +45,15 @@ const _paidPurchase = PlayPurchase(
   acknowledged: false,
 );
 
+/// The receipt of the subscription another guest paid on this Play account.
+const _otherGuestPurchase = PlayPurchase(
+  productId: 'premium',
+  purchaseToken: 'other-guest-purchase',
+  state: 'purchased',
+  obfuscatedAccountId: 'paid-owner',
+  acknowledged: true,
+);
+
 void main() {
   testWidgets('Start then Back preserves the initial welcome and label', (
     tester,
@@ -224,6 +233,199 @@ void main() {
     },
   );
 
+  testWidgets('opening Premium while the purchases are being restored still '
+      'loads the plans', (tester) async {
+    final h = _Harness(gateway: _SessionGateway());
+    addTearDown(h.dispose);
+    h.store.session = AuthSession(
+      accessToken: 'onboarding-token',
+      expiresAt: DateTime.utc(2099),
+    );
+    final restoring = h.gateway.heldOwned = Completer<void>();
+    await h.mount(tester);
+    expect(h.controller.billing.isRestoring, isTrue);
+    await _tap(tester, 'welcome-start');
+    expect(find.text('Chargement des offres…'), findsOneWidget);
+    expect(find.textContaining('Aucune offre disponible'), findsNothing);
+    restoring.complete();
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('subscription-plan-monthly')),
+      findsOneWidget,
+    );
+    expect(find.textContaining('Aucune offre disponible'), findsNothing);
+    expect(find.textContaining('Aucun achat à restaurer'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('"Purchase cancelled" stays on screen after the return to the '
+      'app', (tester) async {
+    final h = _Harness();
+    addTearDown(h.dispose);
+    await h.mount(tester);
+    await _checkout(tester, h);
+    h.controller.onAppPaused();
+    h.gateway.emit(
+      const PlayBillingEvent(
+        type: 'cancelled',
+        obfuscatedAccountId: 'onboarding-owner',
+      ),
+    );
+    await tester.pump();
+    await h.controller.onAppResumed();
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Achat annulé'), findsOneWidget);
+    expect(find.textContaining('Aucun achat à restaurer'), findsNothing);
+  });
+
+  testWidgets('the activation page and its account creation survive a return '
+      'to the app', (tester) async {
+    final h = _Harness();
+    addTearDown(h.dispose);
+    await h.mount(tester);
+    await _checkout(tester, h);
+    h.api
+      ..subscription = _active
+      ..canUseVpn = true;
+    h.gateway.owned = const <PlayPurchase>[_paidPurchase];
+    h.gateway.emit(
+      const PlayBillingEvent(
+        type: 'purchases',
+        purchases: <PlayPurchase>[_paidPurchase],
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('guest-activation')), findsOneWidget);
+    h.controller.onAppPaused();
+    await h.controller.onAppResumed();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('guest-activation')), findsOneWidget);
+    expect(
+      find.byKey(const ValueKey('guest-activation-create-account')),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('a payment first seen by the return to the app also opens the '
+      'activation page', (tester) async {
+    final h = _Harness();
+    addTearDown(h.dispose);
+    await h.mount(tester);
+    await _checkout(tester, h);
+    h.controller.onAppPaused();
+    // The sheet closed without any result: Play lists the purchase later.
+    h.gateway.emit(
+      const PlayBillingEvent(
+        type: 'purchases',
+        obfuscatedAccountId: 'onboarding-owner',
+      ),
+    );
+    await tester.pump();
+    h.api
+      ..subscription = _active
+      ..canUseVpn = true;
+    h.gateway.owned = const <PlayPurchase>[_paidPurchase];
+    await h.controller.onAppResumed();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('guest-activation')), findsOneWidget);
+  });
+
+  for (final step in <String>['receipts', 'credential', 'guest', 'context']) {
+    testWidgets('leaving Premium during the preparation (held: $step) never '
+        'opens Play', (tester) async {
+      final h = _Harness();
+      addTearDown(h.dispose);
+      await h.mount(tester);
+      await _tap(tester, 'welcome-start');
+      await _tap(tester, 'subscription-plan-monthly');
+      final held = Completer<void>();
+      switch (step) {
+        case 'receipts':
+          h.gateway.heldOwned = held;
+        case 'credential':
+          h.store.heldCredential = held;
+        case 'guest':
+          h.api.heldCreate = held;
+        case 'context':
+          h.api.heldContext = held;
+      }
+      await _tap(tester, 'subscription-continue');
+      await tester.binding.handlePopRoute();
+      held.complete();
+      await tester.pumpAndSettle();
+      _expectWelcome(tester);
+      expect(h.gateway.openedOwners, isEmpty);
+      expect(h.controller.billing.isBusy, isFalse);
+      expect(h.controller.isGuestActionBusy, isFalse);
+      // No guest is created for a purchase given up before; one that the
+      // server has created is kept for the next purchase.
+      final requested = const {'guest', 'context'}.contains(step);
+      expect(h.controller.isSignedIn, requested);
+      expect(h.api.createdCredentials, hasLength(requested ? 1 : 0));
+      // Nor will the next start of the app ask for one.
+      expect(h.store.autoResume, requested);
+      if (step == 'receipts') expect(h.store.credential, isNull);
+
+      h.gateway.heldOwned = h.store.heldCredential = null;
+      h.api.heldCreate = h.api.heldContext = null;
+      await _checkout(tester, h);
+      expect(h.gateway.openedOwners, <String>['onboarding-owner']);
+      expect(h.api.createdCredentials, hasLength(1));
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  for (final fromPremiumPage in <bool>[false, true]) {
+    testWidgets('after an abandoned checkout, restoring purchases '
+        '(${fromPremiumPage ? 'Premium page' : 'welcome'}) recovers the guest '
+        'that paid on another device', (tester) async {
+      final h = _Harness();
+      addTearDown(h.dispose);
+      await h.mount(tester);
+      await _checkout(tester, h);
+      h.gateway.emit(
+        const PlayBillingEvent(
+          type: 'cancelled',
+          obfuscatedAccountId: 'onboarding-owner',
+        ),
+      );
+      await tester.pumpAndSettle();
+      await _back(tester);
+      _expectWelcome(tester);
+      h.gateway.owned = const <PlayPurchase>[_otherGuestPurchase];
+      if (fromPremiumPage) await _tap(tester, 'welcome-start');
+      await _tap(
+        tester,
+        fromPremiumPage ? 'subscription-selection-restore' : 'welcome-restore',
+      );
+      await tester.pumpAndSettle();
+      expect(h.api.restoredTokens, <String>['other-guest-purchase']);
+      expect(h.controller.profile?.userId, 'paid-guest');
+      expect(find.byType(HomeShell), findsOneWidget);
+      expect(find.byType(WelcomePage), findsNothing);
+      expect(find.byType(SubscriptionPaywallPage), findsNothing);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('the end of the page already left keeps the purchase started '
+      'since', (tester) async {
+    final h = _Harness();
+    addTearDown(h.dispose);
+    await h.mount(tester);
+    await _tap(tester, 'welcome-start');
+    await tester.binding.handlePopRoute();
+    await tester.pump(const Duration(milliseconds: 20));
+    expect(find.byType(SubscriptionPaywallPage), findsOneWidget);
+    final held = h.gateway.heldOwned = Completer<void>();
+    final buying = h.controller.beginGuestPurchase(_monthly);
+    await tester.pumpAndSettle();
+    expect(find.byType(SubscriptionPaywallPage), findsNothing);
+    held.complete();
+    expect(await buying, isTrue);
+    expect(h.gateway.openedOwners, <String>['onboarding-owner']);
+  });
+
   for (final status in <String>['pending', 'processing']) {
     testWidgets(
       '$status checkout stays at welcome after Back and restart, and cannot launch a second checkout',
@@ -356,12 +558,12 @@ Future<void> _checkout(WidgetTester tester, _Harness h) async {
 }
 
 class _Harness {
-  _Harness() {
+  _Harness({_Gateway? gateway}) : gateway = gateway ?? _Gateway() {
     controller = _newController();
   }
   final api = _Api();
   final store = _Store();
-  final gateway = _Gateway();
+  final _Gateway gateway;
   late VpnAppController controller;
   VpnAppController _newController() => VpnAppController(
     api: api,
@@ -395,18 +597,19 @@ class _Api extends Fake
   int loginCalls = 0;
   bool canUseVpn = false;
   String purchaseStatus = 'verified';
+  Completer<void>? heldCreate, heldContext;
   BillingSubscription subscription = _inactive;
   @override
   Future<List<Location>> locations() async => const <Location>[];
   @override
   Future<UserProfile> me(String token) async => UserProfile(
-    userId: 'onboarding-guest',
+    userId: token == 'paid-token' ? 'paid-guest' : 'onboarding-guest',
     identityKind: 'guest',
     hasSessionCapabilities: true,
     profileRedacted: true,
     canManageAccount: false,
     canClaimAccount: true,
-    canUseVpn: canUseVpn,
+    canUseVpn: canUseVpn || token == 'paid-token',
   );
   @override
   Future<DeviceList> listDevices(String token) async =>
@@ -427,6 +630,7 @@ class _Api extends Fake
     bool privacyAccepted = false,
   }) async {
     createdCredentials.add(guestCredential);
+    await heldCreate?.future;
     return GuestSessionResult(
       session: AuthSession(
         accessToken: 'onboarding-token',
@@ -436,15 +640,36 @@ class _Api extends Fake
     );
   }
 
+  final restoredTokens = <String>[];
+  @override
+  Future<GuestRestoreResult> restoreGuestSession({
+    required String purchaseToken,
+    required String guestCredential,
+  }) async {
+    restoredTokens.add(purchaseToken);
+    return GuestRestoreResult(
+      session: AuthSession(
+        accessToken: 'paid-token',
+        expiresAt: DateTime.utc(2099),
+      ),
+      userId: 'paid-guest',
+      purchaseStatus: 'verified',
+      subscription: _active,
+    );
+  }
+
   @override
   Future<BillingSubscription> getSubscription(String token) async =>
       subscription;
   @override
-  Future<BillingPurchaseContext> getPurchaseContext(String token) async =>
-      BillingPurchaseContext(
-        obfuscatedAccountId: 'onboarding-owner',
-        purchaseAllowed: !subscription.hasAccess,
-      );
+  Future<BillingPurchaseContext> getPurchaseContext(String token) async {
+    await heldContext?.future;
+    return BillingPurchaseContext(
+      obfuscatedAccountId: 'onboarding-owner',
+      purchaseAllowed: !subscription.hasAccess,
+    );
+  }
+
   @override
   Future<BillingVerification> verifyPurchase({
     required String token,
@@ -460,6 +685,7 @@ class _Store extends Fake
   AuthSession? session;
   String? credential, pendingCredential;
   bool autoResume = false;
+  Completer<void>? heldCredential;
   int clearCalls = 0;
   final admittedUsers = <String>{};
   @override
@@ -480,7 +706,11 @@ class _Store extends Fake
   @override
   Future<String?> readCurrentDeviceId({required String userId}) async => null;
   @override
-  Future<String?> readGuestCredential() async => credential;
+  Future<String?> readGuestCredential() async {
+    await heldCredential?.future;
+    return credential;
+  }
+
   @override
   Future<void> writeGuestCredential(String value) async {
     credential = value;
@@ -549,13 +779,18 @@ class _Gateway extends Fake implements PlayBillingGateway {
   final _events = StreamController<PlayBillingEvent>.broadcast();
   final openedOwners = <String>[];
   List<PlayPurchase> owned = const <PlayPurchase>[];
+  Completer<void>? heldOwned;
   @override
   Stream<PlayBillingEvent> get events => _events.stream;
   void emit(PlayBillingEvent event) => _events.add(event);
   @override
   Future<List<PlaySubscriptionPlan>> queryPlans() async => const [_monthly];
   @override
-  Future<List<PlayPurchase>> queryOwnedPurchases() async => owned;
+  Future<List<PlayPurchase>> queryOwnedPurchases() async {
+    await heldOwned?.future;
+    return owned;
+  }
+
   @override
   Future<void> launchSubscription({
     required PlaySubscriptionPlan plan,
@@ -563,4 +798,10 @@ class _Gateway extends Fake implements PlayBillingGateway {
   }) async => openedOwners.add(obfuscatedAccountId);
   @override
   void dispose() {}
+}
+
+/// As on a device, where opening an account restores its purchases.
+class _SessionGateway extends _Gateway implements BillingSessionGateway {
+  @override
+  Future<void> invalidateAccount() async {}
 }

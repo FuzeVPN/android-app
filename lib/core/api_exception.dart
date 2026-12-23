@@ -114,13 +114,17 @@ class ApiNetworkException extends ApiFailure {
   });
 
   /// Layer that failed, when known: `dns`, `connect`, `tls`, `http`, or
-  /// `client` for a defect of the client itself. Diagnostic only: it never
-  /// changes [code] or its localized text.
+  /// `client` for a defect of the client itself, which says nothing of the
+  /// network ([clientDefect]). It never changes [code].
   final String? stage;
 
   /// Address family of the failed connection when known: `ipv4` or `ipv6`.
   /// No host, address, port or message is ever kept.
   final String? family;
+
+  /// The client itself failed. The account stays, as after any failure
+  /// without an answer, but nothing is started without the API for it.
+  bool get clientDefect => stage == 'client';
 
   @override
   String toString() =>
@@ -139,6 +143,7 @@ class ApiErrorMessage {
     this.diagnosticCode,
     this.machineCode,
     this.httpStatus,
+    this.requestId,
   });
 
   final String titleKey;
@@ -148,6 +153,9 @@ class ApiErrorMessage {
   final String? diagnosticCode;
   final String? machineCode;
   final int? httpStatus;
+
+  /// [ApiException.requestId]: for the screen only.
+  final String? requestId;
 }
 
 /// Converts trusted API metadata into localization identifiers and parameters.
@@ -170,6 +178,8 @@ abstract final class ApiErrorMessages {
   }) {
     final int? retryAfter = failure.retryAfterSeconds;
     final bool retryMessage = _retryCodes.contains(failure.code);
+    final bool clientDefect =
+        failure is ApiNetworkException && failure.clientDefect;
     final String? networkCode = networkFailure(failure)
         ? switch (reachability) {
             NetworkReachability.offline => 'network_offline',
@@ -191,6 +201,8 @@ abstract final class ApiErrorMessages {
           'openvpn_signer_invalid_response' => 'openvpn_signer_unavailable',
           'invalid_or_expired_token' || 'invalid_reset' => 'invalid_token',
           'network_timeout' => 'network_unavailable',
+          // No text blames the network: "Service unavailable".
+          _ when clientDefect => 'client',
           _ => failure.code,
         };
     final String origin = failure.statusCode == null
@@ -208,7 +220,9 @@ abstract final class ApiErrorMessages {
         : '/${reachability!.wireValue}';
     return ApiErrorMessage(
       titleKey: 'notice.api.title',
-      messageKey: networkCode == null && retryMessage
+      messageKey: clientDefect
+          ? 'notice.generic.message'
+          : networkCode == null && retryMessage
           ? retryAfter == null
                 ? 'notice.retryLater'
                 : 'notice.retryAfter'
@@ -223,14 +237,16 @@ abstract final class ApiErrorMessages {
       diagnosticCode: 'API-$origin · ${failure.code}$layer$network',
       machineCode: failure.code,
       httpStatus: failure.statusCode,
+      requestId: failure is ApiException ? failure.requestId : null,
     );
   }
 
   /// A failure that may come from the phone's network rather than from the
   /// API: no trusted answer, a redirection or 511 (a captive portal), or a
-  /// response outside the contract without a success status.
+  /// response outside the contract without a success status. Never a defect
+  /// of the client: only a network failure may start a saved profile.
   static bool networkFailure(ApiFailure failure) => switch (failure) {
-    ApiNetworkException() => true,
+    ApiNetworkException(:final bool clientDefect) => !clientDefect,
     ApiException(:final int statusCode) =>
       (statusCode >= 300 && statusCode < 400) || statusCode == 511,
     ApiProtocolException(:final int? statusCode) =>
@@ -256,6 +272,9 @@ abstract final class ApiRetryAfter {
 
   static final RegExp _delaySeconds = RegExp(r'^\+?([0-9]+)$');
   static final RegExp _dayName = RegExp(r'^[A-Za-z]{3,9}$');
+  static final RegExp _dayAndTime = RegExp(
+    r'^\D*(\d{1,2})\D.*?(\d{1,2}):(\d{1,2}):(\d{1,2})',
+  );
 
   /// Parses a `Retry-After` field: delay-seconds or an HTTP-date. An HTTP-date
   /// is measured from the response [dateHeader] so that the device clock does
@@ -333,6 +352,7 @@ abstract final class ApiRetryAfter {
     } catch (_) {
       return null;
     }
+    if (!_exists(text, date)) return null;
     if (date.year >= 100) return date;
     // rfc850-date has a two-digit year: RFC 9110 §5.6.7 picks the most
     // recent matching year that is not more than 50 years in the future.
@@ -347,5 +367,23 @@ abstract final class ApiRetryAfter {
       date.minute,
       date.second,
     );
+  }
+
+  /// Whether [date] still has the day and time written in [text]: [HttpDate]
+  /// moves an impossible date to a possible one. The three formats write the
+  /// day first among their numbers.
+  static bool _exists(String text, DateTime date) {
+    final RegExpMatch? match = _dayAndTime.firstMatch(text);
+    if (match == null) return false;
+    int field(int group) => int.parse(match[group]!);
+    final int second = field(4);
+    // A leap second becomes the first second of the next minute.
+    final DateTime shown = second == 60
+        ? date.subtract(const Duration(seconds: 1))
+        : date;
+    return shown.day == field(1) &&
+        shown.hour == field(2) &&
+        shown.minute == field(3) &&
+        shown.second == (second == 60 ? 59 : second);
   }
 }

@@ -109,12 +109,12 @@
                 tools:replace="android:value" />
             <property
                 android:name="android.app.PROPERTY_SPECIAL_USE_FGS_SUBTYPE"
-                android:value="Hosts WireGuard or OpenVPN and restores a validated local VPN while Android's permanent VPN is enabled."
+                android:value="Hosts WireGuard or OpenVPN and restores the user's validated VPN after Android ends the app process or when Android starts its permanent VPN."
                 tools:replace="android:value" />
         </service>
 
         <!-- Restarted by Android after a process death; never bound, never in the
-             foreground. Started only while the permanent VPN would restore the tunnel. -->
+             foreground. Started only while a death would be followed by a restore of the tunnel. -->
         <service
             android:name="com.fuzevpn.android.SystemVpnResumeSentinel"
             android:exported="false"

@@ -63,6 +63,12 @@ class MaintainedReleaseTest(unittest.TestCase):
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_text(json.dumps(metadata), encoding='utf-8')
 
+    @staticmethod
+    def junit_console(count):
+        """What HostJUnit.java prints for that many cases, all passed."""
+        return ('JUnit version 4.13.2\n'+'.'*count+'\nTime: 0.01\n\nOK ('+str(count)+' tests)\n\n'
+                f'Host cases: run={count} failed=0 ignored=0 assumption-unmet=0\n')
+
     def canonical_fixture(self):
         (self.root/'tools').mkdir(exist_ok=True)
         shutil.copyfile(TOOLS/'validation_support.py', self.root/'tools/validation_support.py')
@@ -83,16 +89,17 @@ class MaintainedReleaseTest(unittest.TestCase):
         # Each suite at its floor (validation_support.SUITE_MINIMUMS).
         helper = load('validation_support')
         floors = helper.SUITE_MINIMUMS
-        events = [{'type': 'testDone', 'hidden': False, 'result': 'success', 'skipped': False}, {'type': 'done', 'success': True}]
-        (directory/'flutter-test.log').write_text('\n'.join(map(json.dumps, events[:1]*floors['flutter'] + events[1:])), encoding='utf-8')
+        def flutter_log(names):
+            events = []
+            for number, name in enumerate(names):
+                events += [{'type': 'testStart', 'test': {'id': number, 'name': name}},
+                           {'type': 'testDone', 'testID': number, 'hidden': False, 'result': 'success', 'skipped': False}]
+            return '\n'.join(map(json.dumps, [*events, {'type': 'done', 'success': True}]))
+        (directory/'flutter-test.log').write_text(flutter_log(['case']*floors['flutter']), encoding='utf-8')
         font_names = ['APP10 recovery controls remain reachable'] + [f'disconnected status keeps its word {i}' for i in range(6)]
-        fonts = []
-        for name in font_names:
-            fonts += [{'type': 'testStart', 'test': {'name': name}}, events[0]]
-        fonts.append(events[1])
-        (directory/'flutter-fonts.log').write_text('\n'.join(map(json.dumps, fonts)), encoding='utf-8')
+        (directory/'flutter-fonts.log').write_text(flutter_log(font_names), encoding='utf-8')
         (directory/'python-tests.log').write_text(f"Ran {floors['python']} tests in 0.01s\n\nOK\n", encoding='utf-8')
-        (directory/'buildsrc.log').write_text('AndroidManifestPolicy: 1 checks passed\nNativeBundlePolicy: 1 checks passed\nWireGuard AAR policy: 1 tests passed\n', encoding='utf-8')
+        (directory/'buildsrc.log').write_text('AndroidManifestPolicy: 1 checks passed\nNativeBundlePolicy: 1 checks passed\nDebugApiBaseUrl: 1 checks passed\nWireGuard AAR policy: 1 tests passed\n', encoding='utf-8')
         (directory/'java-version.txt').write_text('synthetic JDK metadata', encoding='utf-8')
         (directory/'lint-results-debug.xml').write_text('<issues/>', encoding='utf-8')
         (directory/'lint-vital-release.txt').write_text('No issues found.\n', encoding='utf-8')
@@ -116,7 +123,7 @@ class MaintainedReleaseTest(unittest.TestCase):
             folder.mkdir()
             (folder/'compile.log').write_text('synthetic compilation success', encoding='utf-8')
             log = 'junit.log' if name == 'turnstile-bridge' else 'result.log'
-            (folder/log).write_text('JUnit version 4.13.2\n'+'.'*count+'\nTime: 0.01\n\nOK ('+str(count)+' tests)\n', encoding='utf-8')
+            (folder/log).write_text(self.junit_console(count), encoding='utf-8')
             if name == 'turnstile-bridge':
                 record = {'startedAt': (now-timedelta(seconds=3)).isoformat(),
                           'finishedAt': (now-timedelta(seconds=1)).isoformat(),

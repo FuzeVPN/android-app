@@ -1,16 +1,21 @@
 # Inventaires release : résolution et contenu observé
 
-Génération du **19 octobre 2026** avec `tools/generate_release_sbom.py`, sans
-réseau, compilation, extraction sur disque ni exécution d'un binaire.
+Documents produits depuis le **19 octobre 2026** avec
+`tools/generate_release_sbom.py`, sans réseau, compilation, extraction sur
+disque ni exécution d'un binaire. Les deux plus récents sont ceux de la
+**1.4.2** et de la **1.4.0** ; les quatre autres décrivent la 0.2.10, avant Xray-core, AmneziaWG et la demande
+d'avis Google Play.
 
 Le [SBOM de sources limité](SBOM.spdx.json) conserve son périmètre et ses
-constats historiques du 14 octobre. Quatre documents SPDX 2.3 séparent les
+constats historiques du 14 octobre. Six documents SPDX 2.3 séparent les
 snapshots de préparation, les entrées finales et les octets d'AAB observés.
 Ils ne constituent pas une attestation de reconstruction ou une qualification
 complète des composants internes Flutter, des licences ou des vulnérabilités.
 
 | Document | Sujet et preuve |
 | --- | --- |
+| [SBOM.release.1.4.2.spdx.json](SBOM.release.1.4.2.spdx.json) | Entrées de la version **1.4.2+80402** lues le 23/12/2026 à 14:25:16 UTC dans l'arbre de travail, avant son commit, **et** AAB local non signé de cette version, compilé le 23/12, label `1.4.2-80402-unsigned-local-aab`, scope `unsigned-worktree`, SHA-256 `af8b00c3c1721b47ac0d648967a92b22bbcc4ad19e907ba3542e9cd785ed0feb` ; 174 paquets, 732 fichiers ; SHA-256 du document `97f82f16069919374a39d96b651c655846b771b74ef5ccd93f341b706cb19b8f`. L'AAB signé et les APK publiés sont d'autres fichiers, non inspectés ici. |
+| [SBOM.release.1.4.0.spdx.json](SBOM.release.1.4.0.spdx.json) | Entrées de la version **1.4.0+80400** lues le 22/12/2026 à 10:33:55 UTC, identiques à celles du commit `3c3b7be` (tag `v1.4.0`), **et** AAB local non signé de cette version, compilé le 19/12, label `1.4.0-80400-unsigned-local-aab`, scope `unsigned-worktree`, SHA-256 `f3b456c641a7fa4feeef7011bc4d49023072c5cb37682909b67ce531f72fee21` ; 174 paquets, 730 fichiers ; SHA-256 du document `69553388da07aaf2346d03b68d4eb309549d9c0c6a585a6bf926265a7ab9a542`. L'AAB signé et les APK publiés sont d'autres fichiers, non inspectés ici. |
 | [SBOM.release.sources.spdx.json](SBOM.release.sources.spdx.json) | **Snapshot préparatoire du 19/10 à 01:38:29 UTC, entrées exactes archivées** : classpaths release, résolution Pub, AAR WireGuard et informations Go lues dans ses ELF. Conservé inchangé ; la métadonnée AAR a été finalisée ensuite. Aucun AAB n'est déclaré produit par ce snapshot. |
 | [SBOM.release.74016.spdx.json](SBOM.release.74016.spdx.json) | Même snapshot préparatoire archivé **et**, comme sujet indépendant, l'AAB local historique `0.2.10+74016`. Conservé inchangé et reproductible avec ses entrées et son générateur archivés. Aucune relation affirmant qu'il a été construit avec les entrées corrigées n'est ajoutée. |
 | [SBOM.release.audit-corrected.spdx.json](SBOM.release.audit-corrected.spdx.json) | Entrées finales lues le 19/10 à 02:19:26 UTC **et** AAB local `workingtree-fix20261019`, scope `unsigned-worktree`, SHA-256 attendu vérifié. Le document observe un binaire construit dans l'arbre de travail ; il n'atteste ni commit propre, ni livraison, ni recette VPN. |
@@ -22,8 +27,8 @@ complète des composants internes Flutter, des licences ou des vulnérabilités.
 coordonnées Maven dans `releaseRuntimeClasspath`**. Les snapshots du 19 et du 28
 octobre en comptaient 74. Depuis le 19 novembre 2026 s'y ajoutent
 `com.google.android.play:review:2.0.2` et `com.google.android.play:core-common:2.0.4`,
-pour la demande d'avis Google Play. Les documents SPDX ci-dessus ne sont pas
-régénérés.
+pour la demande d'avis Google Play. Seuls les documents de la 1.4.0 et de la
+1.4.2 les contiennent ; les quatre documents d'octobre ne sont pas régénérés.
 
 L'union avec `releaseCompileClasspath` contient 85 coordonnées (83 en octobre),
 chacune avec une identité comprenant sa version et la liste exacte de ses
@@ -87,7 +92,7 @@ A17-supply-chain-05), un AAB n'en contient plus : `wireguardToolsLibraries`
 est vide et wireguard-tools reste seulement relié aux entrées de l'AAR. Le
 générateur refuse tout AAB qui en contient encore, quel que soit son périmètre,
 sauf les trois AAB inspectés avant l'exclusion (`PRE_EXCLUSION_AABS` :
-`f39d06bb…`, `f6ca8698…` et `7b19aff4…`, ceux des documents versionnés), décrits
+`f39d06bb…`, `f6ca8698…` et `7b19aff4…`, ceux des documents d'octobre), décrits
 tels qu'ils sont. En amont, le contrôle `native-libraries-approved` de
 `tools/test_wireguard_release_gate.ps1` refuse déjà une fusion qui les contient. Pour `libfuzevpn_openvpn.so`, les composants statiques sont listés
 dans l'annotation `observedBinary.openVpnLibraries` comme déclarés par la
@@ -97,15 +102,25 @@ dans le binaire.
 Contrôle du 29 octobre sur l'AAB du 28/10 (`7b19aff4…`, scope
 `unsigned-worktree`) : 146 paquets au lieu de 137, Dart **3.12.2** et la
 révision moteur `69c8c617…` relevés dans les deux `libflutter.so`, les quatre
-bibliothèques wireguard-tools identiques à celles de l'AAR. Les documents SPDX
-déjà versionnés ci-dessous ont été produits avant cette correction et ne
-contiennent pas ces paquets ; le SBOM de la prochaine livraison doit être
-régénéré avec le générateur courant.
+bibliothèques wireguard-tools identiques à celles de l'AAR. Les quatre documents
+SPDX d'octobre ont été produits avant cette correction et ne contiennent pas ces
+paquets ; ceux de la 1.4.0 et de la 1.4.2 les contiennent (Dart **3.13.7** et la révision moteur
+`cf636b1d…` relevés dans les trois `libflutter.so`).
+
+L'outil de livraison ne produit pas d'inventaire SPDX et n'en ajoute pas aux
+fichiers publiés : celui de la dernière version se trouve dans ce dossier. À
+chaque changement du moteur WireGuard, de Go ou d'une coordonnée Maven du
+runtime release, en générer un nouveau et mettre à jour le tableau ci-dessus et
+les deux README. `tools/tests/test_supply_chain_docs.py` échoue tant que
+l'inventaire lié par les README ne contient pas ces composants à leur version
+actuelle. Il ne compare pas l'empreinte de l'AAR : un AAR recompilé aux mêmes
+versions avec d'autres sources ne le fait pas échouer, et demande lui aussi un
+nouvel inventaire à la version suivante.
 
 ## Go : outil de compilation et runtime statique
 
 L'AAR courant porte le SHA-256
-`494eba785cc44b74e4195bbc087145eaf8a5d1bf67a1d0e1b9b0d4ef98631f60` (avec le
+`35c3e2932dbfda8cd093b05d61e8d21cdd58797ca8fec1e4f2ce2804c0979815` (avec le
 moteur AmneziaWG et Xray-core, assemblé à partir de l’AAR officiel, voir NATIVE_DEPENDENCIES.md).
 Le générateur vérifie son empreinte, celles des ABI et des entrées de sources Go
 énumérées par sa provenance. Les informations de chaque `libwg-go.so` sont
@@ -130,8 +145,9 @@ version trouvée dans un fichier n'est pas acceptée.
 
 ### Fichiers modifiés de Xray-core (générateur du 12 décembre 2026)
 
-Le build natif compile `app/proxyman/inbound/worker.go` et
-`transport/internet/splithttp/dialer.go` d'Xray-core avec le
+Le build natif compile `app/proxyman/inbound/worker.go`,
+`transport/internet/splithttp/dialer.go` et
+`transport/internet/reality/reality.go` d'Xray-core avec le
 correctif revu `xray-udp-queue.patch`, par un overlay qui ne laisse aucune trace
 dans les informations de build Go. Le générateur lit donc `xrayCore` dans les
 métadonnées de l'AAR : le correctif et son manifeste `xray-udp-queue.json`
@@ -146,7 +162,7 @@ les deux empreintes. L'inventaire couvre les éléments suivants.
   par `FILE_MODIFIED` (fichier modifié vers fichier amont) et annotés du
   module, du commit et de la licence déclarée **MPL-2.0** ;
 - le correctif, relié à chaque fichier amont par `PATCH_APPLIED`
-- chaque `libwg-go.so` de l'AAR relié aux deux fichiers modifiés par `GENERATED_FROM`
+- chaque `libwg-go.so` de l'AAR relié à chaque fichier modifié par `GENERATED_FROM`
 - le paquet du module Xray-core avec `licenseDeclared: MPL-2.0` et son
   emplacement `git+https://github.com/xtls/xray-core@<commit>` ;
 - l'entrée `coverage.modifiedUpstreamFiles` de l'annotation du document.
@@ -158,6 +174,8 @@ différent sont refusés. Le contrôle historique du 5 décembre 2026 relevait
 Le contrôle du 12 décembre 2026 sur les entrées du dépôt et l’AAR reconstruit
 relève 170 paquets et 21 fichiers. Le correctif XHTTP ajoute le fichier amont
 et le fichier modifié du cache.
+Le contrôle du 22 décembre 2026 relève 172 paquets et 23 fichiers. Le correctif
+REALITY ajoute le fichier amont et le fichier modifié de la négociation.
 - L'AAB historique conserve son runtime **Go 1.24.3** et sa version WireGuard
   `v0.0.0-20250521234502-f333402bd9cb`, lus directement dans les deux ABI livrées.
   Ils ne sont pas remplacés dans l'inventaire par les versions nouvellement
@@ -207,6 +225,35 @@ Play ou une version livrée.
 - Ce hash désigne l'AAB local, pas l'APK historique identifié par d'autres
   preuves, ni une signature/distribution Google Play, ni un futur binaire
   contenant les corrections du 19 octobre.
+
+## AAB local de la 1.4.2
+
+- Origine : `build/app/outputs/bundle/release/app-release.aab`, compilé le
+  23/12/2026 dans l'arbre de travail. Le manifeste porte 1.4.2 et 80402, et aucun
+  fichier de signature JAR n'est présent.
+- 709 entrées de l'AAB, avec `libwg-go.so` et `libflutter.so` pour les trois ABI
+  (ARM64, ARMv7 et x86_64). Les trois `libwg-go.so` sont ceux de l'AAR WireGuard
+  dont l'empreinte commence par `35c3e293`, refabriqué pour cette version : après
+  retrait des symboles (`llvm-strip --strip-unneeded` du NDK 28.2.13676358, comme
+  le fait Gradle), leurs octets sont identiques.
+- Les autres fichiers du document sont les entrées de l'AAR WireGuard et, pour
+  Xray-core, les fichiers amont, leurs versions modifiées et le correctif.
+- Le document ne relie pas cet AAB aux entrées par une relation de provenance,
+  comme pour les précédents.
+
+## AAB local de la 1.4.0
+
+- Origine : `build/app/outputs/bundle/release/app-release.aab`, conservé du
+  dossier de compilation du 19 décembre 2026. Le manifeste porte 1.4.0 et 80400,
+  et aucun fichier de signature JAR n'est présent.
+- 709 entrées de l'AAB, avec `libwg-go.so` et `libflutter.so` pour les trois ABI
+  (ARM64, ARMv7 et x86_64). Les trois `libwg-go.so` portent Go **1.27.4**,
+  WireGuard, Xray-core et AmneziaWG Go aux versions de l'AAR ; aucun
+  `libwg.so` ni `libwg-quick.so`.
+- Les 21 autres fichiers du document sont les 16 entrées de l'AAR WireGuard et,
+  pour Xray-core, les deux fichiers amont, leurs versions modifiées et le correctif.
+- Le document ne relie pas cet AAB aux entrées par une relation de provenance,
+  comme pour les précédents.
 
 ## Régénération déterministe
 

@@ -241,11 +241,12 @@ class AppLocalizationsKk extends AppLocalizations {
   String get splitTunnel_title => 'VPN-нен тыс қолданбалар';
 
   @override
-  String get splitTunnel_allInVpn => 'Барлық қолданба VPN пайдаланады.';
+  String get splitTunnel_allInVpn =>
+      'Ешбір қолданба VPN-нен тыс қалдырылмаған.';
 
   @override
   String get splitTunnel_intro =>
-      'Белгіленген қолданбалар VPN пайдаланбайды: олар әдеттегі желіңіз арқылы, нақты IP мекенжайыңызбен қосылады. FuzeVPN әрқашан VPN ішінде қалады.';
+      'Белгіленген қолданбалар VPN пайдаланбайды: олар әдеттегі желіңіз арқылы, нақты IP мекенжайыңызбен қосылады. FuzeVPN-ді VPN-нен тыс қалдыру мүмкін емес. Android жүйесіндегі басқа профильге, мысалы, жұмыс профиліне өз VPN-і қажет.';
 
   @override
   String get splitTunnel_search => 'Қолданбаны іздеу';
@@ -267,6 +268,10 @@ class AppLocalizationsKk extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Ағымдағы қосылым өзі басталған тізімді сақтайды. Жаңа тізім келесі қосылымнан бастап немесе қайта қосылсаңыз, бірден қолданылады.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Қайта қосылу кезінде барлық қолданбаңыз нақты IP мекенжайыңызбен әдеттегі желіңізді қысқа уақыт пайдалануы мүмкін.';
 
   @override
   String get splitTunnel_reconnect => 'Қайта қосылу';
@@ -328,11 +333,14 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Бұл құрылғыға басқа AmneziaWG профилі байланыстырылған. Жаңа профиль жасамас бұрын ескісін өшіріңіз.';
+      'Бұл құрылғыға әлі де ескі AmneziaWG профилі байланыстырылған. Жаңасын жасау үшін басқа орынды таңдаңыз немесе Аккаунт → Құрылғыларымды басқару бөлімінен осы құрылғыны алып тастаңыз, содан кейін қайта қосылыңыз.';
 
   @override
   String get connection_amneziaTimeout =>
       'AmneziaWG арқылы қосылу мүмкін болмады. Басқа протоколды немесе желіні қолданып көріңіз.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG жауап бермейді';
 
   @override
   String get connection_amneziaRemoved =>
@@ -383,7 +391,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Осы телефонда VPN-ді пайдалану үшін электрондық пошта мекенжайыңызды растаңыз.';
+      'Осы құрылғыда VPN-ді пайдалану үшін электрондық пошта мекенжайыңызды растаңыз.';
 
   @override
   String get verification_resend => 'Хатты қайта жіберу';
@@ -514,11 +522,22 @@ class AppLocalizationsKk extends AppLocalizations {
   String get devices_empty => 'Әлі VPN құрылғысы тіркелмеген.';
 
   @override
+  String get devices_outdated => 'Бұл тізім ескірген болуы мүмкін.';
+
+  @override
   String get devices_firstConnection =>
-      'Телефоныңыз алғашқы қосылым кезінде тізімге қосылады.';
+      'Бұл құрылғы алғашқы қосылым кезінде тізімге қосылады.';
 
   @override
   String get devices_thisDevice => 'Осы құрылғы';
+
+  @override
+  String get devices_removed =>
+      'Бұл құрылғы аккаунтыңыздан алып тасталды. Оны қайта тіркеу үшін VPN-ді қосыңыз.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Бұл құрылғы аккаунтыңыздан алып тасталды, сондықтан оның VPN-і енді жұмыс істей алмайды. VPN-ді тоқтатыңыз, содан кейін құрылғыны қайта тіркеу үшін қайтадан қосылыңыз.';
 
   @override
   String devices_added(Object date) {
@@ -588,7 +607,7 @@ class AppLocalizationsKk extends AppLocalizations {
   String get theme_dark => 'Қараңғы';
 
   @override
-  String get language_system => 'Телефон тілі';
+  String get language_system => 'Құрылғы тілі';
 
   @override
   String get language_fr => 'Français';
@@ -607,7 +626,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Бұл телефон VPN-нен ажырап, қолжетімділігін жоғалтады. Оның VPN қосылымының деректері сервер растағаннан кейін өшіріледі.';
+      'Бұл құрылғы VPN-нен ажырап, қолжетімділігін жоғалтады. Оның VPN қосылымының деректері сервер растағаннан кейін өшіріледі.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -619,7 +638,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN тоқтайды, ал аккаунтыңызға қайтадан кіру қажет болады. Шифрланған VPN кілттеріңіз келесі қосылым үшін осы телефонда сақталады.';
+      'VPN тоқтайды, ал аккаунтыңызға қайтадан кіру қажет болады. Шифрланған VPN кілттеріңіз келесі қосылым үшін осы құрылғыда сақталады.';
 
   @override
   String get action_cancel => 'Бас тарту';
@@ -1226,7 +1245,7 @@ class AppLocalizationsKk extends AppLocalizations {
       'openvpn_profile_rejected':
           'Серверден алынған профиль үйлеспейді. Осы құрылғыны қайта жасап, қайталап көріңіз.',
       'openvpn_identity_inconsistent':
-          'Сертификат осы телефонның қауіпсіз сәйкестендіруіне сәйкес келмейді. Жергілікті профиль ауыстырылмады.',
+          'Сертификат осы құрылғының қауіпсіз сәйкестендіруіне сәйкес келмейді. Жергілікті профиль ауыстырылмады.',
       'tls_handshake_failed':
           'Сервер TLS келіссөзін қабылдамады. Мәселе сақталса, профильді қайта жасаңыз.',
       'tls_alert_unknown_ca':
@@ -1495,7 +1514,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Есеп қолданбаны жапқаннан кейін де сақталуы үшін оны телефонға сақтаңыз.';
+      'Есеп қолданбаны жапқаннан кейін де сақталуы үшін оны құрылғыға сақтаңыз.';
 
   @override
   String get diagnostics_run => 'Диагностиканы іске қосу';
@@ -1521,6 +1540,10 @@ class AppLocalizationsKk extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Жіберу сәтсіз аяқталды. Жергілікті есеп әлі қолжетімді.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Жіберу мүмкін болмады және бұл есеп енді қолжетімсіз. Диагностиканы қайта іске қосыңыз.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1642,6 +1665,11 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get locations_noP2pHint => 'Қазір ешбір серверде P2P-ге рұқсат жоқ.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: P2P-ге енді рұқсат жоқ.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1798,6 +1826,10 @@ class AppLocalizationsKk extends AppLocalizations {
       'Уақытша қолжетімсіз. Таңдауыңыз сақталады.';
 
   @override
+  String get adBlocker_privateDns =>
+      'Android жүйесінде таңдалған «Жеке DNS» жарнаманы бұғаттауға кедергі келтіруі мүмкін. Оны «Автоматты» күйіне қойыңыз.';
+
+  @override
   String get adBlocker_loadFailed =>
       'Бұл параметрді жүктеу мүмкін болмады. Қайталап көріңіз.';
 
@@ -1843,6 +1875,10 @@ class AppLocalizationsKk extends AppLocalizations {
       'Желіңіздің мекенжайын көру және оған рұқсат беру үшін VPN-ді ажыратыңыз.';
 
   @override
+  String get smartDns_otherVpn =>
+      'Басқа VPN белсенді: бұл мекенжай үйіңіздікі емес, сол VPN-дікі болуы мүмкін.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS үшін IPv4 мекенжайы қажет, ал бұл желі оны бермейді.';
 
@@ -1859,8 +1895,26 @@ class AppLocalizationsKk extends AppLocalizations {
       'Мекенжайды өзгерту шегіне жеттіңіз. Кейінірек қайталап көріңіз.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Келесі өзгерту мүмкіндігі: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Осы аралықта желі өзгерді: рұқсат етілген мекенжайды тексеріңіз.';
+
+  @override
   String get smartDns_setup =>
       'Мекенжайыңызға рұқсат берілген соң, осы DNS мекенжайларын теледидардың, ойын консолінің немесе роутердің желі параметрлеріне енгізіңіз.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Мекенжай көшірілді: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Мекенжайды көшіру мүмкін болмады. Оны көрсетілгендей етіп қолмен енгізіңіз.';
 
   @override
   String get smartDns_fallback =>

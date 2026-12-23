@@ -37,12 +37,16 @@ internal class OpenVpnController(@Suppress("UNUSED_PARAMETER") context: Context)
             }
             return false
         }
-        if (events.generation > 0) { events.requestStop(); events.finish() }
+        if (events.generation > 0) {
+            events.requestStop()
+            HarnessControl.duringOpenVpnStop?.let { HarnessControl.duringOpenVpnStop = null; it() }
+            events.finish()
+        }
         return true
     }
     fun cancelPendingConnection() {}
     fun isRevocationBlocked(accountId: String, deviceId: String): Boolean = false
-    fun isConnected(): Boolean = events.snapshot.isConnected()
+    fun isConnected(): Boolean = events.snapshot.isConnected() && HarnessControl.openVpnCoreConnected
     fun hasUsableNetwork(): Boolean {
         HarnessControl.networkCheckGate?.let { gate -> HarnessControl.networkCheckGate = null; gate.hold() }
         val usable = synchronized(NETWORK_CHANGE) { network }
@@ -50,6 +54,8 @@ internal class OpenVpnController(@Suppress("UNUSED_PARAMETER") context: Context)
     }
     suspend fun certificateStatus(accountId: String, deviceId: String): OpenVpnCertificateStatus =
         OpenVpnCertificateStatus(HarnessControl.openVpnCertificate, null, HarnessControl.openVpnRenewalPending)
+    fun peekRenewalDue(accountId: String, deviceId: String): Boolean =
+        OpenVpnCertificateStatus(HarnessControl.openVpnCertificate, null, HarnessControl.openVpnRenewalPending).renewalDue
     suspend fun reconnectLocal(accountId: String, deviceId: String, expectedNetwork: TunnelNetworkSpec? = null,
         isCurrent: () -> Boolean = { true }): OpenVpnStartResult {
         HarnessControl.openVpnReconnects++
@@ -70,7 +76,11 @@ internal class OpenVpnController(@Suppress("UNUSED_PARAMETER") context: Context)
         events.interrupt("openvpn_reconnect_required")
     }
     /** Core's own transport failure (keepalive expiry, server restart). */
-    fun coreReconnectRequired() = events.publish(events.generation, OpenVpnNativeState.error("openvpn_reconnect_required"))
+    fun coreReconnectRequired() = coreFailure("openvpn_reconnect_required")
+    /** Any failure Core reports for the current session. */
+    fun coreFailure(code: String) = events.publish(events.generation, OpenVpnNativeState.error(code))
+    /** As the controller: the certificate this session started with is due for renewal by now. */
+    fun sessionCertificateDue(): Boolean = HarnessControl.openVpnCertificate in setOf("expiring", "expired")
     /**
      * As the real engine: one pending renewal CSR, kept and returned again until an activation uses
      * it; replacePending discards it for a new key, whose CSR differs.
@@ -92,19 +102,31 @@ internal class OpenVpnController(@Suppress("UNUSED_PARAMETER") context: Context)
     private var keys = 0
     fun existingIdentityFingerprint(accountId: String, deviceId: String): String = HarnessControl.openVpnIdentity
     suspend fun connect(accountId: String, deviceId: String, activation: Map<String, Any?>,
-        timing: NativeConnectionTiming.TraceContext? = null, isCurrent: () -> Boolean = { true }): OpenVpnStartResult {
+        timing: NativeConnectionTiming.TraceContext? = null, replacing: (String) -> Unit = {},
+        isCurrent: () -> Boolean = { true }): OpenVpnStartResult {
         HarnessControl.openVpnConnects++
+        val stored = HarnessControl.openVpnActivated.also { HarnessControl.openVpnActivated = null }
         if (activation["renewal"] == true) {
             if (!HarnessControl.openVpnRenewalPending) return OpenVpnStartResult(false, "openvpn_renewal_not_prepared")
             // The real engine publishes the new generation with the validated activation, before Core starts.
             HarnessControl.openVpnRenewalPending = false
             HarnessControl.openVpnCertificate = "valid"
-            HarnessControl.openVpnIdentity = HarnessControl.RENEWED_OPENVPN_IDENTITY
         }
+        // As the real engine: the caller hears of the identity to come before it replaces the stored one.
+        val identity = if (activation["renewal"] == true) HarnessControl.RENEWED_OPENVPN_IDENTITY
+            else stored ?: HarnessControl.openVpnIdentity
+        replacing(identity)
+        HarnessControl.openVpnIdentity = identity
         return start(HarnessControl.openVpnConnect())
     }
-    fun confirmConnected(publish: () -> Unit): Boolean = isConnected() && events.confirmConnected(events.generation, publish)
-    suspend fun clearIdentity(accountId: String, deviceId: String) {}
+    fun confirmConnected(publish: () -> Unit): Boolean {
+        HarnessControl.beforeOpenVpnProof?.let { HarnessControl.beforeOpenVpnProof = null; it() }
+        return isConnected() && events.confirmConnected(events.generation, publish)
+    }
+    suspend fun clearIdentity(accountId: String, deviceId: String) {
+        if (events.snapshot.isConnected()) throw com.fuzevpn.android.VpnNativeException("openvpn_identity_in_use")
+        HarnessControl.openVpnIdentityClears++
+    }
     suspend fun clearAccountIdentity(accountId: String) {}
     /**
      * As the controller: the real registry runs the cleanup (OpenVpnRevocation.clean) over this double's
@@ -126,6 +148,7 @@ internal class OpenVpnController(@Suppress("UNUSED_PARAMETER") context: Context)
         if (!reachesConnected) {
             // As Core: its transport error is published while the start still waits (the bridge
             // handles it meanwhile), and may be reported again after the start gave up.
+            // As the controller, the start answers with the first outcome Core published (messageCode).
             HarnessControl.openVpnFailedStartEvent?.let { code ->
                 events.publish(generation, OpenVpnNativeState.error(code))
                 Thread.sleep(100)
@@ -133,6 +156,7 @@ internal class OpenVpnController(@Suppress("UNUSED_PARAMETER") context: Context)
                     Thread.sleep(50)
                     events.publish(generation, OpenVpnNativeState.error(code))
                 }.start()
+                return OpenVpnStartResult(false, code)
             }
             return OpenVpnStartResult(false, "openvpn_connection_timeout")
         }

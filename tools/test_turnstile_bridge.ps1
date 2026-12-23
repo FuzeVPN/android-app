@@ -110,7 +110,7 @@ $testCompileCode = $testCompileRun.ExitCode
 Set-Content -LiteralPath (Join-Path $testOutput 'compile.log') -Value $testCompileRun.Output -Encoding UTF8
 if ($testCompileCode -ne 0) { $testCompileRun.Output; throw 'Turnstile host compilation failed.' }
 $testExecutionPath = @($testClasses,$testRuntimePath) -join [IO.Path]::PathSeparator
-$testJunitRun = Invoke-TestNative $Java @('-cp', $testExecutionPath, 'org.junit.runner.JUnitCore', 'com.fuzevpn.android.TurnstilePolicyTest', 'com.fuzevpn.android.NativeTurnstileBridgeHostTest')
+$testJunitRun = Invoke-TestNative $Java @('-cp', $testExecutionPath, (Join-Path $testRepository 'android/app/src/test/bridge-host/HostJUnit.java'), 'com.fuzevpn.android.TurnstilePolicyTest', 'com.fuzevpn.android.NativeTurnstileBridgeHostTest')
 $testJunitCode = $testJunitRun.ExitCode
 Set-Content -LiteralPath (Join-Path $testOutput 'junit.log') -Value $testJunitRun.Output -Encoding UTF8
 $testJunitRun.Output

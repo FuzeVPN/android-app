@@ -407,12 +407,16 @@ void wireGuardRoamingTests() {
         addTearDown(h.close);
         await h.controller.connect();
         await Future<void>.delayed(Duration.zero);
+        // Lost as the tunnel stopped, then each time it is sent again: the
+        // user has to ask once more.
+        var lost = 0;
         h.api.hooks['registerDevice'] = () async {
-          h.api.hooks.remove('registerDevice');
+          if (++lost == 3) h.api.hooks.remove('registerDevice');
           throw const ApiNetworkException();
         };
         await h.controller.selectLocation(_roamingLocations[1]);
         await h.controller.connect();
+        expect(lost, 3);
         expect(h.tunnel.wireGuardConnections, hasLength(1));
         await h.controller.connect();
         await Future<void>.delayed(Duration.zero);

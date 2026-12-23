@@ -242,11 +242,12 @@ class AppLocalizationsEt extends AppLocalizations {
   String get splitTunnel_title => 'VPN-ist väljas olevad rakendused';
 
   @override
-  String get splitTunnel_allInVpn => 'Kõik rakendused kasutavad VPN-i.';
+  String get splitTunnel_allInVpn =>
+      'Ühtegi rakendust pole VPN-ist välja jäetud.';
 
   @override
   String get splitTunnel_intro =>
-      'Märgitud rakendused ei kasuta VPN-i: need ühenduvad sinu tavapärase võrgu kaudu, sinu tegeliku IP-aadressiga. FuzeVPN jääb alati VPN-i.';
+      'Märgitud rakendused ei kasuta VPN-i: need ühenduvad sinu tavapärase võrgu kaudu, sinu tegeliku IP-aadressiga. FuzeVPN-i ei saa välja jätta. Teine Androidi profiil, näiteks tööprofiil, vajab oma VPN-i.';
 
   @override
   String get splitTunnel_search => 'Otsi rakendust';
@@ -268,6 +269,10 @@ class AppLocalizationsEt extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Praegune ühendus kasutab edasi loendit, millega see alustas. Uus loend kehtib järgmisest ühendusest või kohe, kui ühendad uuesti.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Uuesti ühendamise ajal võivad kõik sinu rakendused korraks kasutada sinu tavapärast võrku, sinu tegeliku IP-aadressiga.';
 
   @override
   String get splitTunnel_reconnect => 'Ühenda uuesti';
@@ -329,11 +334,14 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Selle seadmega on seotud teine AmneziaWG profiil. Enne uue profiili loomist eemalda vana.';
+      'Selle seadmega on endiselt seotud vana AmneziaWG profiil. Uue loomiseks vali teine asukoht või eemalda see seade menüüs Konto → Halda minu seadmeid. Seejärel ühenda uuesti.';
 
   @override
   String get connection_amneziaTimeout =>
       'AmneziaWG ei saanud ühendust luua. Proovi mõnda teist protokolli või võrku.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG ei vasta';
 
   @override
   String get connection_amneziaRemoved =>
@@ -384,7 +392,7 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Kinnita oma e-posti aadress, et kasutada VPN-i sellel telefonil.';
+      'Kinnita oma e-posti aadress, et kasutada VPN-i selles seadmes.';
 
   @override
   String get verification_resend => 'Saada e-kiri uuesti';
@@ -518,11 +526,22 @@ class AppLocalizationsEt extends AppLocalizations {
   String get devices_empty => 'Ühtegi VPN-seadet pole veel registreeritud.';
 
   @override
+  String get devices_outdated => 'See loend ei pruugi olla ajakohane.';
+
+  @override
   String get devices_firstConnection =>
-      'Sinu telefon lisatakse esimesel ühendamisel.';
+      'See seade lisatakse esimesel ühendamisel.';
 
   @override
   String get devices_thisDevice => 'See seade';
+
+  @override
+  String get devices_removed =>
+      'See seade on sinu kontolt eemaldatud. Selle uuesti registreerimiseks ühenda VPN.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'See seade on sinu kontolt eemaldatud, seega ei saa selle VPN enam töötada. Peata VPN ja ühenda siis uuesti, et seade taas registreerida.';
 
   @override
   String devices_added(Object date) {
@@ -591,7 +610,7 @@ class AppLocalizationsEt extends AppLocalizations {
   String get theme_dark => 'Tume';
 
   @override
-  String get language_system => 'Telefoni keel';
+  String get language_system => 'Seadme keel';
 
   @override
   String get language_fr => 'Français';
@@ -610,7 +629,7 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'See telefon katkestab VPN-ühenduse ja kaotab juurdepääsu. Selle VPN-ühenduse andmed eemaldatakse pärast serveri kinnitust.';
+      'See seade katkestab VPN-ühenduse ja kaotab juurdepääsu. Selle VPN-ühenduse andmed eemaldatakse pärast serveri kinnitust.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -622,7 +641,7 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN peatatakse ja pead uuesti sisse logima. Sinu krüpteeritud VPN-võtmed jäävad järgmiseks ühenduseks sellele telefonile.';
+      'VPN peatatakse ja pead uuesti sisse logima. Sinu krüpteeritud VPN-võtmed jäävad järgmiseks ühenduseks sellesse seadmesse.';
 
   @override
   String get action_cancel => 'Tühista';
@@ -1228,7 +1247,7 @@ class AppLocalizationsEt extends AppLocalizations {
       'openvpn_profile_rejected':
           'Serverist saadud profiil ei ühildu. Loo see seade uuesti ja proovi siis uuesti.',
       'openvpn_identity_inconsistent':
-          'Sertifikaat ei vasta selle telefoni turvalisele identiteedile. Ühtegi kohalikku profiili ei asendatud.',
+          'Sertifikaat ei vasta selle seadme turvalisele identiteedile. Ühtegi kohalikku profiili ei asendatud.',
       'tls_handshake_failed':
           'Server lükkas TLS-läbirääkimise tagasi. Kui probleem püsib, loo profiil uuesti.',
       'tls_alert_unknown_ca':
@@ -1499,7 +1518,7 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Et aruanne jääks alles ka pärast rakenduse sulgemist, salvesta see oma telefoni.';
+      'Et aruanne jääks alles ka pärast rakenduse sulgemist, salvesta see sellesse seadmesse.';
 
   @override
   String get diagnostics_run => 'Käivita diagnostika';
@@ -1525,6 +1544,10 @@ class AppLocalizationsEt extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Saatmine ebaõnnestus. Kohalik aruanne on endiselt saadaval.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Saatmine ebaõnnestus ja see aruanne pole enam saadaval. Käivita diagnostika uuesti.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1646,6 +1669,11 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get locations_noP2pHint => 'P2P pole praegu üheski serveris lubatud.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: P2P pole enam lubatud.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1802,6 +1830,10 @@ class AppLocalizationsEt extends AppLocalizations {
       'Ajutiselt kättesaamatu. Sinu valik jääb alles.';
 
   @override
+  String get adBlocker_privateDns =>
+      'Androidi säte „Privaatne DNS“ võib takistada reklaamide blokeerimist. Vali selle väärtuseks „Automaatne“.';
+
+  @override
   String get adBlocker_loadFailed =>
       'Seda seadet ei õnnestunud laadida. Proovi uuesti.';
 
@@ -1847,6 +1879,10 @@ class AppLocalizationsEt extends AppLocalizations {
       'Oma võrgu aadressi nägemiseks ja lubamiseks katkesta VPN-i ühendus.';
 
   @override
+  String get smartDns_otherVpn =>
+      'Teine VPN on aktiivne: see aadress võib olla selle VPN-i, mitte sinu kodu oma.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS vajab IPv4-aadressi, kuid see võrk seda ei paku.';
 
@@ -1862,8 +1898,26 @@ class AppLocalizationsEt extends AppLocalizations {
       'Aadressi muutmiste limiit on täis. Proovi hiljem uuesti.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Järgmine muutmine võimalik: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Võrk on vahepeal muutunud: kontrolli lubatud aadressi.';
+
+  @override
   String get smartDns_setup =>
       'Kui sinu aadress on lubatud, sisesta need DNS-aadressid oma teleri, mängukonsooli või ruuteri võrguseadetesse.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Aadress kopeeritud: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Aadressi ei õnnestunud kopeerida. Sisesta see nii, nagu seda kuvatakse.';
 
   @override
   String get smartDns_fallback =>

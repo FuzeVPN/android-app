@@ -5,6 +5,7 @@ Every value is read from the repository's pinned records (WireGuardAarPolicy,
 AAR metadata, go.mod/go.sum, the patch series), never copied into this test,
 so a later engine update fails here until the documents follow it.
 """
+import hashlib
 import importlib.util
 import json
 from pathlib import Path
@@ -117,6 +118,55 @@ class PinnedSupplyChainDocumentTests(unittest.TestCase):
                 self.assertEqual(1, len(release), release)
                 self.assertNotRegex(release[0], r"(?i)\b(current|courant)\b")
                 self.assertIn("(docs/SBOM.release.md)", release[0])
+
+    def test_readmes_link_a_release_inventory_of_the_pinned_components(self):
+        # The components a reader looks for in the inventory the readmes present as the latest one: a
+        # later change of engine or dependency fails here until a new inventory is generated and linked.
+        rows = {}
+        for name, label in (("README.md", "Latest release SPDX"), ("README.fr.md", "Dernier SPDX release")):
+            lines = [line for line in (ROOT / name).read_text(encoding="utf-8").splitlines() if line.startswith(f"| [{label}")]
+            self.assertEqual(1, len(lines), name)
+            self.assertIn("(docs/SBOM.release.md)", lines[0])
+            rows[name] = re.search(r"\]\((docs/SBOM\.release\.[^)]+\.spdx\.json)\)", lines[0])[1], re.findall(r"\((\d+\.\d+\.\d+)\)", lines[0])
+        self.assertEqual(rows["README.md"], rows["README.fr.md"])
+        path, version = rows["README.md"]
+        content = (ROOT / path).read_bytes()
+        document = json.loads(content)
+        packages = {(package["name"], package.get("versionInfo")) for package in document["packages"]}
+        inputs, = [v for name, v in packages if name == "FuzeVPN Android release source-input snapshot"]
+        self.assertEqual(version, [inputs.partition("+")[0]], f"version read in {path}")
+        metadata = json.loads((WIREGUARD / "dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json").read_text(encoding="utf-8"))
+        purls = {ref["referenceLocator"] for package in document["packages"] for ref in package.get("externalRefs", [])}
+        expected = {"pkg:maven/" + "/".join(coordinate.split(":")[:2]) + "@" + coordinate.split(":")[2]
+                    for line in (ROOT / "android/gradle/dependency-locks/app-patched.lockfile").read_text(encoding="utf-8").splitlines()
+                    if "releaseRuntimeClasspath" in line.partition("=")[2].split(",") for coordinate in [line.partition("=")[0]]}
+        expected |= {f"pkg:golang/{module}@{release}" for module, release in (
+            ("golang.zx2c4.com/wireguard", self.pins["wireguardGo"]),
+            (metadata["xrayCore"]["module"], metadata["xrayCore"]["version"]),
+            (metadata["amneziaWg"]["module"], metadata["amneziaWg"]["version"]))}
+        self.assertEqual(set(), expected - purls, f"{path} does not describe the pinned components")
+        go = {release for name, release in packages if name.startswith("Go ")}
+        self.assertEqual({self.pins["go"]}, go)
+        # Its fingerprint is published next to its scope, with the application version it describes.
+        guide = (ROOT / "docs/SBOM.release.md").read_text(encoding="utf-8")
+        row, = [line for line in guide.splitlines() if line.startswith(f"| [{path.removeprefix('docs/')}]")]
+        self.assertIn(hashlib.sha256(content).hexdigest(), row)
+        self.assertIn(inputs, row)
+
+    def test_public_documents_agree_that_signed_apks_are_published(self):
+        # SECURITY.md and docs/APK.md send readers to the signed APKs of the GitHub Releases.
+        texts = {name: " ".join((ROOT / name).read_text(encoding="utf-8").split())
+                 for name in ("SECURITY.md", "CONTRIBUTING.md", "README.md", "docs/APK.md", "docs/RELEASE_EVIDENCE.md")}
+        for name, text in texts.items():
+            with self.subTest(document=name):
+                self.assertNotRegex(text, r"(?i)publishes (?:the )?sources only|ne publie que (?:des|les) sources")
+        for name in ("SECURITY.md", "CONTRIBUTING.md", "README.md"):
+            with self.subTest(document=name):
+                self.assertRegex(texts[name], r"(?i)signed APKs\b")
+                self.assertIn("(docs/APK.md)", texts[name])
+        # The kit's APK signer has gone through whole campaigns since 1.2.1.
+        self.assertNotRegex(texts["docs/RELEASE_EVIDENCE.md"], r"n’a pas été vérifié sur le kit réel")
+        self.assertRegex(texts["docs/RELEASE_EVIDENCE.md"], r"le contrat du signataire .{0,80}12 décembre 2026 \(1\.2\.1\)")
 
     def test_documents_follow_the_wireguard_tools_packaging_decision(self):
         # A17-supply-chain-05 (lot N): android/app/build.gradle.kts decides whether the

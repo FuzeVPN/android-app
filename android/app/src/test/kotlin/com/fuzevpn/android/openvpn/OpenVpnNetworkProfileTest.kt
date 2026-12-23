@@ -42,6 +42,20 @@ class OpenVpnNetworkProfileTest {
         assertThrows(Exception::class.java) { OpenVpnController.OpenVpnActivation.from(activation(true), "account", "other") }
         assertThrows(Exception::class.java) { OpenVpnController.OpenVpnActivation.from(activation(true).apply { put("remote_cert_tls_server", false) }, "account", "device") }
     }
+    // The name the C++ validator then puts in verify-x509-name, with the vectors of openvpn_profile_host_test.cpp
+    // and models_test.dart: one it refuses is refused here, before it replaces the stored profile.
+    @Test fun aServerNameTheNativeProfileRefusesIsRefusedBeforeItIsStored() {
+        fun named(name: String) = OpenVpnController.OpenVpnActivation.from(
+            activation(false).apply { put("server_name", name) }, "account", "device").toCanonicalProfile()
+        for (name in listOf("a", "9", "vpn.example.test", "VPN-1_a.example", "a..b", "node_", "node-", "a".repeat(253))) {
+            assertTrue(name, named(name).canonical.contains("verify-x509-name $name name\n"))
+        }
+        for (name in listOf("vpn.example.test.", "a.", "a..", ".vpn.example.test", ".", "vpn example.test", "vpn.example.test\n",
+            " vpn.example.test", "vpn.example.test ", "vpn/example", "vpn\u00e9.test", "a".repeat(254), "a".repeat(252) + ".")) {
+            val error = assertThrows(name, VpnNativeException::class.java) { named(name) }
+            assertEquals(name, "openvpn_activation_invalid", error.code)
+        }
+    }
     // C5-05 (root decisions): endpoint, DNS and address are read as sent and take
     // only the canonical form of TunnelNetworkSpec.numericAddress, with the Dart
     // vectors of test/core/corrections_20261029_models_test.dart: never trimmed or normalized.

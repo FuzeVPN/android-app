@@ -10,6 +10,7 @@ import 'package:fuzevpn_android/app_theme.dart';
 import 'package:fuzevpn_android/core/api_client.dart'
     show ApiClient, ApiHttpRequest, ApiHttpResponse, ApiHttpTransport;
 import 'package:fuzevpn_android/core/api_exception.dart';
+import 'package:fuzevpn_android/core/device_profile.dart';
 import 'package:fuzevpn_android/core/models.dart';
 import 'package:fuzevpn_android/core/repositories.dart';
 import 'package:fuzevpn_android/features/home/home_shell.dart';
@@ -19,6 +20,9 @@ import 'package:fuzevpn_android/l10n/generated/app_localizations.dart';
 import 'package:fuzevpn_android/native_vpn_bridge.dart';
 import 'package:fuzevpn_android/widgets/country_flag.dart';
 import 'package:fuzevpn_android/widgets/notice_card.dart';
+import 'package:fuzevpn_android/widgets/television_remote.dart';
+
+import '../support/television_reading.dart';
 
 const _paris = Location(
   id: 'paris-01',
@@ -540,7 +544,7 @@ void main() {
 
   for (final nativeProtocol in VpnProtocol.values) {
     _locationsTest(
-      'group and server compatibility follow the native protocol (${nativeProtocol.name})',
+      'group and server compatibility follow the saved choice, not the native protocol (${nativeProtocol.name})',
       (tester, h) async {
         h.controller.protocolPreference =
             nativeProtocol == VpnProtocol.wireGuard
@@ -552,7 +556,8 @@ void main() {
           locationId: _paris.id,
         );
         await h.mount(tester, searchAll: false);
-        final compatible = nativeProtocol == VpnProtocol.wireGuard;
+        // São Paulo only offers WireGuard.
+        final compatible = nativeProtocol != VpnProtocol.wireGuard;
         expect(
           tester
                   .widget<InkWell>(
@@ -1368,6 +1373,272 @@ void main() {
     });
   }
 
+  // A change follows the saved choice, whatever protocol the running tunnel
+  // has: a tile replays an older profile, and Automatic falls back.
+  for (final (running, choice, open, refused) in const [
+    (
+      VpnProtocol.amneziaWg,
+      ProtocolPreference.automatic,
+      'sao-paulo-01',
+      'frankfurt-02',
+    ),
+    (
+      VpnProtocol.openVpn,
+      ProtocolPreference.wireGuard,
+      'sao-paulo-01',
+      'frankfurt-02',
+    ),
+    (
+      VpnProtocol.wireGuard,
+      ProtocolPreference.openVpn,
+      'frankfurt-02',
+      'sao-paulo-01',
+    ),
+  ]) {
+    _locationsTest(
+      'under a ${running.name} tunnel, the servers offered are those of the '
+      'saved choice (${choice.name})',
+      (tester, h) async {
+        h.controller
+          ..protocolPreference = choice
+          ..tunnelState = VpnRuntimeState(
+            phase: VpnRuntimePhase.connected,
+            protocol: running,
+            locationId: 'paris-01',
+          );
+        await h.mount(tester);
+        InkWell row(String id) =>
+            tester.widget<InkWell>(find.byKey(ValueKey('select-location-$id')));
+        await _ensureVisible(
+          tester,
+          find.byKey(ValueKey('select-location-$refused')),
+        );
+        expect(row(refused).onTap, isNull);
+        expect(
+          find.descendant(
+            of: find.byKey(ValueKey('location-$refused')),
+            matching: find.text('Aucun serveur compatible disponible.'),
+          ),
+          findsOneWidget,
+        );
+        await _ensureVisible(
+          tester,
+          find.byKey(ValueKey('select-location-$open')),
+        );
+        expect(row(open).onTap, isNotNull);
+        await _tap(tester, 'select-location-$open');
+        await tester.pumpAndSettle();
+        await _tap(tester, 'location-change-confirm');
+        await tester.pumpAndSettle();
+        expect(h.controller.selectedLocation?.id, open);
+        expect(
+          h.controller.notice?.arguments['code'],
+          isNot('protocol_unavailable_at_location'),
+        );
+        expect(h.tunnel.actions.first, 'disconnect');
+      },
+    );
+  }
+
+  _locationsTest('a country shortcut picks the server its change can use', (
+    tester,
+    h,
+  ) async {
+    h.controller
+      ..protocolPreference = ProtocolPreference.wireGuard
+      ..tunnelState = const VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: VpnProtocol.openVpn,
+        locationId: 'paris-01',
+      );
+    await h.mount(tester, searchAll: false);
+    // Frankfurt 02 only offers the OpenVPN of the running tunnel.
+    await _tap(tester, 'select-country-DE');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Frankfurt 01'), findsOneWidget);
+    await _tap(tester, 'location-change-cancel');
+    await tester.pumpAndSettle();
+    expect(
+      tester
+          .widget<InkWell>(find.byKey(const ValueKey('select-country-BR')))
+          .onTap,
+      isNotNull,
+    );
+  });
+
+  _locationsTest('the server a tunnel runs on is never shown as incompatible', (
+    tester,
+    h,
+  ) async {
+    h.controller
+      ..protocolPreference = ProtocolPreference.wireGuard
+      ..tunnelState = const VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: VpnProtocol.openVpn,
+        locationId: 'frankfurt-02',
+      );
+    await h.mount(tester);
+    final row = find.byKey(const ValueKey('location-frankfurt-02'));
+    await _ensureVisible(tester, row);
+    expect(
+      find.descendant(of: row, matching: find.text('Emplacement sélectionné')),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(
+        of: row,
+        matching: find.text('Aucun serveur compatible disponible.'),
+      ),
+      findsNothing,
+    );
+  });
+
+  // The tile, Android or another screen acted while the question was open:
+  // what was agreed to is no longer what would happen.
+  for (final (what, before, after, asked) in [
+    ('appeared', null, ('paris-01', VpnProtocol.wireGuard, 1), true),
+    (
+      'was replaced',
+      ('paris-01', VpnProtocol.wireGuard, 1),
+      ('paris-01', VpnProtocol.wireGuard, 2),
+      true,
+    ),
+    (
+      'changed protocol',
+      ('paris-01', VpnProtocol.wireGuard, 1),
+      ('paris-01', VpnProtocol.openVpn, 1),
+      true,
+    ),
+    (
+      'moved',
+      ('paris-01', VpnProtocol.wireGuard, 1),
+      ('frankfurt-01', VpnProtocol.wireGuard, 1),
+      true,
+    ),
+    ('stopped', ('paris-01', VpnProtocol.wireGuard, 1), null, true),
+    (
+      'stayed the same',
+      ('paris-01', VpnProtocol.wireGuard, 1),
+      ('paris-01', VpnProtocol.wireGuard, 1),
+      false,
+    ),
+  ]) {
+    VpnRuntimeState state((String, VpnProtocol, int)? tunnel) => tunnel == null
+        ? const VpnRuntimeState(phase: VpnRuntimePhase.idle)
+        : VpnRuntimeState(
+            phase: VpnRuntimePhase.connected,
+            protocol: tunnel.$2,
+            locationId: tunnel.$1,
+            connectedAt: DateTime.utc(2026, 12, 22, tunnel.$3),
+          );
+    _locationsTest('a confirmation is asked again when the tunnel $what '
+        'meanwhile: $asked', (tester, h) async {
+      const idle = 'Le VPN va tenter une connexion à São Paulo.';
+      const active =
+          'Le VPN va se déconnecter, puis tenter une connexion à São Paulo.';
+      final dialog = find.byKey(const ValueKey('location-change-dialog'));
+      void run((String, VpnProtocol, int)? tunnel) {
+        h.tunnel.observed = state(tunnel);
+        h.tunnel.events.add(h.tunnel.observed);
+      }
+
+      run(before);
+      await h.mount(tester);
+      await _tap(tester, 'select-location-sao-paulo-01');
+      await tester.pumpAndSettle();
+      expect(find.text(before == null ? idle : active), findsOneWidget);
+      run(after);
+      await tester.pumpAndSettle();
+      await _tap(tester, 'location-change-confirm');
+      await tester.pumpAndSettle();
+      final change = [
+        if (after != null) 'disconnect',
+        'permission',
+        'connect:sao-paulo-01',
+      ];
+      if (!asked) {
+        expect(dialog, findsNothing);
+        expect(h.tunnel.actions, change);
+        return;
+      }
+      expect(h.tunnel.actions, isEmpty);
+      expect(h.selectedCalls, 0);
+      expect(dialog, findsOneWidget);
+      expect(find.text(after == null ? idle : active), findsOneWidget);
+      // Answered for the tunnel it now names.
+      await _tap(tester, 'location-change-confirm');
+      await tester.pumpAndSettle();
+      expect(h.tunnel.actions, change);
+      expect(h.selectedCalls, 1);
+    });
+  }
+
+  _locationsTest('a tunnel that reached the chosen server meanwhile leaves '
+      'nothing to confirm', (tester, h) async {
+    await h.mount(tester);
+    await _tap(tester, 'select-location-sao-paulo-01');
+    await tester.pumpAndSettle();
+    h.tunnel.observed = const VpnRuntimeState(
+      phase: VpnRuntimePhase.connected,
+      protocol: VpnProtocol.wireGuard,
+      locationId: 'sao-paulo-01',
+    );
+    h.tunnel.events.add(h.tunnel.observed);
+    await tester.pumpAndSettle();
+    await _tap(tester, 'location-change-confirm');
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('location-change-dialog')), findsNothing);
+    expect(h.tunnel.actions, isEmpty);
+  });
+
+  for (final accepted in [false, true]) {
+    _locationsTest('a server that lost P2P while its choice was confirmed says '
+        'so before it connects (accepted=$accepted)', (tester, h) async {
+      const withdrawn = 'Le P2P n’est plus autorisé sur Chisinau 01.';
+      await h.mount(tester, searchAll: false);
+      await _tap(tester, 'locations-filter-p2p');
+      await tester.pumpAndSettle();
+      await _tap(tester, 'select-country-MD');
+      await tester.pumpAndSettle();
+      expect(find.textContaining(withdrawn), findsNothing);
+      h.api.catalog = const [
+        _paris,
+        Location(
+          id: 'chisinau-01',
+          city: 'Chisinau',
+          countryCode: 'MD',
+          displayName: 'Chisinau 01',
+          supportedProtocols: {VpnProtocol.wireGuard, VpnProtocol.openVpn},
+        ),
+      ];
+      await h.controller.refreshLocations();
+      await tester.pumpAndSettle();
+      await _tap(tester, 'location-change-confirm');
+      await tester.pumpAndSettle();
+      expect(h.tunnel.actions, isEmpty);
+      expect(h.api.registeredLocations, isEmpty);
+      expect(h.controller.selectedLocation?.id, 'paris-01');
+      expect(find.textContaining(withdrawn), findsOneWidget);
+      await _tap(
+        tester,
+        accepted ? 'location-change-confirm' : 'location-change-cancel',
+      );
+      await tester.pumpAndSettle();
+      expect(
+        find.byKey(const ValueKey('location-change-dialog')),
+        findsNothing,
+      );
+      expect(
+        h.controller.selectedLocation?.id,
+        accepted ? 'chisinau-01' : 'paris-01',
+      );
+      expect(
+        h.tunnel.actions,
+        accepted ? ['permission', 'connect:chisinau-01'] : isEmpty,
+      );
+    }, setup: (h) => h.api.catalog = _p2pCatalog);
+  }
+
   _locationsTest(
     'old dialog cannot use a replacement session even for the same account and token',
     (tester, h) async {
@@ -1548,6 +1819,155 @@ void main() {
       expect(find.byKey(const ValueKey('location-paris-01')), findsNothing);
     },
   );
+
+  for (final (String place, List<String> path, String shown)
+      in <(String, List<String>, String)>[
+        ('countries', <String>[], 'browse-country-DE'),
+        ('cities', <String>['browse-country-DE'], 'browse-city-DE-frankfurt'),
+        (
+          'servers',
+          <String>['browse-country-DE', 'browse-city-DE-frankfurt'],
+          'location-frankfurt-01',
+        ),
+        // Nothing to show under this filter: the catalogue is still there.
+        (
+          'no favorite',
+          <String>['locations-filter-favorites'],
+          'locations-empty',
+        ),
+      ]) {
+    _locationsTest('a remote refreshes a loaded catalogue in place, from the '
+        '$place', (tester, h) async {
+      final semantics = tester.ensureSemantics();
+      await h.mount(tester, searchAll: false, television: true);
+      for (final String key in path) {
+        await _tap(tester, key);
+        await tester.pumpAndSettle();
+      }
+      final Finder refresh = find.byKey(const ValueKey('locations-refresh'));
+      await _ensureVisible(tester, refresh);
+      expect(tester.getSize(refresh).shortestSide, greaterThanOrEqualTo(48));
+      // One button named for a screen reader.
+      expect(
+        tester.getSemantics(refresh),
+        isSemantics(
+          tooltip: 'Actualiser',
+          isButton: true,
+          isEnabled: true,
+          hasTapAction: true,
+        ),
+      );
+
+      final RemoteReader remote = RemoteReader(tester, const <Finder>[]);
+      Focus.of(
+        tester.element(
+          find.descendant(
+            of: find.byKey(const ValueKey('locations-filter-all')),
+            matching: find.byType(Text),
+          ),
+        ),
+      ).requestFocus();
+      await tester.pump();
+      await remote.pressTo(
+        refresh,
+        arrow: LogicalKeyboardKey.arrowRight,
+        limit: 3,
+      );
+
+      final Completer<List<Location>> answer = Completer<List<Location>>();
+      h.api.next = answer.future;
+      final int before = h.api.reads;
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(h.api.reads, before + 1);
+      expect(find.byKey(const ValueKey('locations-loading')), findsOneWidget);
+      // The remote keeps its place, and a second press asks nothing more.
+      expect(focusIsIn(refresh), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      expect(h.api.reads, before + 1);
+
+      answer.complete(_catalog);
+      await tester.pumpAndSettle();
+      expect(focusIsIn(refresh), isTrue);
+      expect(find.byKey(ValueKey(shown)), findsOneWidget);
+      expect(h.controller.notice, isNull);
+      expect(tester.takeException(), isNull);
+      semantics.dispose();
+    });
+  }
+
+  _locationsTest('a remote keeps its place on the star it presses', (
+    tester,
+    h,
+  ) async {
+    await h.mount(tester, television: true);
+    final Finder row = find.byKey(
+      const ValueKey('select-location-sao-paulo-01'),
+    );
+    final Finder star = find.byKey(
+      const ValueKey('favorite-location-sao-paulo-01'),
+    );
+    await _ensureVisible(tester, star);
+    Focus.of(
+      tester.element(
+        find.descendant(of: row, matching: find.byType(Text)).first,
+      ),
+    ).requestFocus();
+    await tester.pump();
+    final RemoteReader remote = RemoteReader(tester, const <Finder>[]);
+    await remote.pressTo(star, arrow: LogicalKeyboardKey.arrowRight, limit: 1);
+
+    final Completer<void> gate = Completer<void>();
+    h.preferences.writeGate = gate.future;
+    // Pressed again while the choice is stored: nothing, and never the row
+    // beside it, which would change the server.
+    for (var press = 0; press < 2; press++) {
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pumpAndSettle();
+      expect(focusIsIn(star), isTrue);
+      expect(
+        find.byKey(const ValueKey('location-change-dialog')),
+        findsNothing,
+      );
+      expect(h.controller.isFavoriteLocation('sao-paulo-01'), isTrue);
+    }
+
+    gate.complete();
+    await tester.pumpAndSettle();
+    expect(h.preferences.favorites, <String>{'sao-paulo-01'});
+    await tester.sendKeyEvent(LogicalKeyboardKey.select);
+    await tester.pumpAndSettle();
+    expect(h.preferences.favorites, isEmpty);
+    expect(focusIsIn(star), isTrue);
+    expect(tester.takeException(), isNull);
+  });
+
+  _locationsTest('an empty catalogue has a single refresh action', (
+    tester,
+    h,
+  ) async {
+    await h.mount(tester, television: true);
+    expect(find.byKey(const ValueKey('locations-refresh')), findsNothing);
+    expect(find.text('Actualiser'), findsOneWidget);
+  }, setup: (h) => h.api.catalog = []);
+
+  _locationsTest('a phone pulls the page instead of a refresh button', (
+    tester,
+    h,
+  ) async {
+    await h.mount(tester, searchAll: false);
+    expect(find.byKey(const ValueKey('locations-refresh')), findsNothing);
+    final int before = h.api.reads;
+    await tester.fling(
+      find.byKey(const ValueKey('locations-filter-all')),
+      const Offset(0, 400),
+      1000,
+    );
+    await tester.pumpAndSettle();
+    expect(h.api.reads, before + 1);
+  });
 
   _locationsTest(
     'an empty catalogue can retry and loading never displays a false empty state',
@@ -1746,6 +2166,7 @@ class _LocationsHarness {
     bool primaryOnly = false,
     bool searchAll = true,
     bool isActive = true,
+    bool television = false,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -1755,6 +2176,10 @@ class _LocationsHarness {
         themeMode: theme,
         localizationsDelegates: AppLocalizationDelegates.all,
         supportedLocales: AppLocalizations.supportedLocales,
+        // As the application does around its navigator.
+        builder: television
+            ? (_, child) => TelevisionRemote(child: child!)
+            : null,
         home: Scaffold(
           body: primaryOnly
               ? AnimatedBuilder(
@@ -1762,10 +2187,13 @@ class _LocationsHarness {
                   builder: (context, _) =>
                       PrimaryVpnAction(controller: controller),
                 )
-              : LocationsPage(
-                  controller: controller,
-                  isActive: isActive,
-                  onLocationSelected: () => selectedCalls++,
+              : DeviceProfileScope(
+                  profile: DeviceProfile(television: television),
+                  child: LocationsPage(
+                    controller: controller,
+                    isActive: isActive,
+                    onLocationSelected: () => selectedCalls++,
+                  ),
                 ),
         ),
       ),

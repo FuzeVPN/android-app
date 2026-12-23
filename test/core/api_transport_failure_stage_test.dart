@@ -413,6 +413,16 @@ void main() {
       expect(error.toString(), isNot(contains('token-secret')));
     });
 
+    test('a closed HTTP client is no network failure', () async {
+      final api = ApiClient(
+        baseUri: Uri.parse('https://127.0.0.1:1/'),
+        transport: IoApiHttpTransport(client: HttpClient()..close()),
+      );
+      final error = await _failureOf(() => api.me('token-secret'));
+      expect(_diagnostic(error), 'API-NETWORK · network_unavailable/client');
+      expect(ApiErrorMessages.networkFailure(error! as ApiFailure), isFalse);
+    });
+
     test('debug output names the failing layer without identifiers', () async {
       // Printed synchronously like the FuzeVpnTiming lines, never through the
       // throttled debugPrint, so both keep their relative order in logcat.

@@ -168,6 +168,26 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // The same texts serve a phone, a tablet and a television.
+  test('the texts about this device never call it a phone', () {
+    for (final (Locale locale, Pattern phone) in <(Locale, Pattern)>[
+      (const Locale('fr'), RegExp('téléphone', caseSensitive: false)),
+      (const Locale('en'), RegExp('phone', caseSensitive: false)),
+    ]) {
+      final AppLocalizations copy = lookupAppLocalizations(locale);
+      for (final String text in <String>[
+        copy.dialog_removeCurrent,
+        copy.dialog_signOutMessage,
+        copy.verification_message,
+        copy.devices_firstConnection,
+        copy.language_system,
+        copy.diagnostics_localLifetime,
+      ]) {
+        expect(text, isNot(contains(phone)));
+      }
+    }
+  });
+
   testWidgets(
     'simplified device list stays readable at 320dp and 200%',
     (WidgetTester tester) async {
@@ -238,6 +258,57 @@ void main() {
       );
     },
     tags: <String>['golden'],
+  );
+
+  testWidgets(
+    'a list that could not be read again says so, at 320dp and 200%',
+    (WidgetTester tester) async {
+      tester.view.physicalSize = const Size(320, 915);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final VpnAppController controller = VpnAppController(
+        api: _UnusedApi(),
+        sessionStore: _UnusedStore(),
+        preferences: _UnusedPreferences(),
+        tunnel: _IdleTunnel(),
+      );
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('fr'),
+          supportedLocales: AppLocalizations.supportedLocales,
+          localizationsDelegates: AppLocalizationDelegates.all,
+          theme: FuzeVpnTheme.light(),
+          home: Scaffold(
+            body: ListenableBuilder(
+              listenable: controller,
+              builder: (_, _) => AccountPage(controller: controller),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.scrollUntilVisible(
+        find.text('Gérer mes appareils'),
+        240,
+        scrollable: find.byType(Scrollable).first,
+      );
+      await tester.ensureVisible(find.text('Gérer mes appareils'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Gérer mes appareils'));
+      await tester.pumpAndSettle();
+      final Finder line = find.text('Cette liste n’est peut-être pas à jour.');
+      expect(line, findsNothing);
+      controller
+        ..deviceListMayBeOutdated = true
+        ..notifyListeners();
+      await tester.pumpAndSettle();
+      expect(line, findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
   );
 }
 

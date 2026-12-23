@@ -7,6 +7,7 @@ Map<String, dynamic> openVpnActivation({
   Object? dns = const <String>['10.20.0.1'],
   Object? ciphers = const <String>['AES-256-GCM'],
   String address = '10.20.0.2/32',
+  String serverName = 'frankfurt-01.openvpn.fuzevpn.internal',
 }) => <String, dynamic>{
   'device_id': 'device-123',
   'protocol': 'openvpn',
@@ -16,7 +17,7 @@ Map<String, dynamic> openVpnActivation({
   'endpoint': endpoint,
   'dns': dns,
   'address': address,
-  'server_name': 'frankfurt-01.openvpn.fuzevpn.internal',
+  'server_name': serverName,
   'remote_cert_tls_server': remoteCertTlsServer,
   'ciphers': ciphers,
   'not_after': '2027-01-01T12:00:00Z',
@@ -139,6 +140,44 @@ void main() {
         isNot(contains('certificate-response-only')),
       );
       expect(activation.toString(), isNot(contains('ca-response-only')));
+    });
+
+    // Le nom que le moteur C++ met dans verify-x509-name, avec les vecteurs
+    // de OpenVpnNetworkProfileTest.kt et openvpn_profile_host_test.cpp.
+    test('le nom du serveur a le format que le moteur OpenVPN accepte', () {
+      OpenVpnActivation named(String name) => OpenVpnActivation.fromJson(
+        openVpnActivation(serverName: name),
+        expectedDeviceId: 'device-123',
+      );
+      for (final String name in <String>[
+        'a',
+        '9',
+        'vpn.example.test',
+        'VPN-1_a.example',
+        'a..b',
+        'node_',
+        'node-',
+        'a' * 253,
+      ]) {
+        expect(named(name).serverName, name);
+      }
+      for (final String name in <String>[
+        'vpn.example.test.',
+        'a.',
+        'a..',
+        '.vpn.example.test',
+        '.',
+        'vpn example.test',
+        'vpn.example.test\n',
+        ' vpn.example.test',
+        'vpn.example.test ',
+        'vpn/example',
+        'vpn\u00e9.test',
+        'a' * 254,
+        '${'a' * 252}.',
+      ]) {
+        expect(() => named(name), throwsFormatException, reason: name);
+      }
     });
 
     test('refuse les réponses OpenVPN incomplètes ou dangereuses', () {
@@ -471,6 +510,74 @@ void main() {
       devices.devices.single.profiles.single.expiresAt,
       DateTime.utc(2027, 8, 10, 12),
     );
+  });
+
+  Map<String, dynamic> deviceNamed(
+    String id, {
+    String name = 'Téléphone Android',
+    String createdAt = '2026-08-10T12:00:00Z',
+  }) => <String, dynamic>{
+    'device_id': id,
+    'name': name,
+    'location': null,
+    'created_at': createdAt,
+    'profiles': <Object>[],
+  };
+
+  test('refuse deux lignes pour un même appareil', () {
+    for (final String name in <String>['Téléphone Android', 'Tablette']) {
+      expect(
+        () => DeviceList.fromJson(<String, dynamic>{
+          'limit': 5,
+          'devices': <Object>[
+            deviceNamed('device-123'),
+            deviceNamed('device-456'),
+            deviceNamed('device-123', name: name),
+          ],
+        }),
+        throwsFormatException,
+      );
+    }
+    // Two devices may share a name, and a lowered quota keeps its devices.
+    expect(
+      DeviceList.fromJson(<String, dynamic>{
+        'limit': 1,
+        'devices': <Object>[
+          deviceNamed('device-123'),
+          deviceNamed('device-456'),
+        ],
+      }).devices,
+      hasLength(2),
+    );
+  });
+
+  test('refuse une date qui n’existe pas', () {
+    DeviceList created(String date) => DeviceList.fromJson(<String, dynamic>{
+      'limit': 2,
+      'devices': <Object>[deviceNamed('device-123', createdAt: date)],
+    });
+    for (final String date in <String>[
+      '2027-02-31T08:00:00Z',
+      '2027-02-29T08:00:00Z',
+      '2027-13-01T08:00:00Z',
+      '2027-00-10T08:00:00Z',
+      '2027-01-00T08:00:00Z',
+      '2027-01-01T24:00:00Z',
+      '2027-01-01T08:60:00Z',
+      '2027-01-01T08:00:61Z',
+    ]) {
+      expect(() => created(date), throwsFormatException, reason: date);
+    }
+    for (final (String date, DateTime expected) in <(String, DateTime)>[
+      ('2028-02-29T08:00:00Z', DateTime.utc(2028, 2, 29, 8)),
+      ('2026-12-31T23:30:00-02:00', DateTime.utc(2027, 1, 1, 1, 30)),
+      (
+        '2026-08-10T12:00:00.123456789Z',
+        DateTime.utc(2026, 8, 10, 12, 0, 0, 123, 456),
+      ),
+    ]) {
+      expect(created(date).devices.single.createdAt, expected, reason: date);
+    }
   });
 
   test('lit une liste mixte VPN et navigateur sans fausse localisation', () {

@@ -5,6 +5,7 @@ import importlib.util
 import io
 import json
 from pathlib import Path
+import re
 import tempfile
 import unittest
 from unittest import mock
@@ -441,14 +442,18 @@ class ReleaseSbomTest(unittest.TestCase):
                          [item["path"] for item in annotation(result)["observedBinary"]["wireguardToolsLibraries"]])
 
     def test_bundles_inspected_before_the_exclusion_are_the_versioned_observations(self):
-        observed = set()
-        for document in sorted((ROOT / "docs").glob("SBOM.release.*.spdx.json")):
-            for item in json.loads(document.read_text(encoding="utf-8")).get("annotations", []):
+        observed = {True: set(), False: set()}
+        for path in sorted((ROOT / "docs").glob("SBOM.release.*.spdx.json")):
+            document = json.loads(path.read_text(encoding="utf-8"))
+            ships_tools = any(re.fullmatch(r"base/lib/[^/]+/libwg(?:-quick)?\.so", item["fileName"]) for item in document["files"])
+            for item in document.get("annotations", []):
                 binary = json.loads(item["comment"]).get("observedBinary") if item.get("comment", "").startswith("{") else None
                 if binary:
-                    observed.add(binary["sha256"])
-        self.assertEqual(3, len(observed))
-        self.assertEqual(observed, set(sbom.PRE_EXCLUSION_AABS))
+                    observed[ships_tools].add(binary["sha256"])
+        self.assertEqual(3, len(observed[True]))
+        self.assertEqual(observed[True], set(sbom.PRE_EXCLUSION_AABS))
+        # A bundle inspected since then carries no wireguard-tools library.
+        self.assertTrue(observed[False])
 
     def test_worktree_bundle_without_wireguard_tools_keeps_them_declared_by_the_aar(self):
         self.use_aar_with_wireguard_tools()
@@ -486,10 +491,11 @@ class ReleaseSbomTest(unittest.TestCase):
         aar_tools = [f for f in result["files"] if f["fileName"].endswith(("/libwg.so", "/libwg-quick.so"))]
         self.assertTrue(aar_tools)
         self.assertTrue(all(self.related(result, f["SPDXID"], "GENERATED_FROM", names["wireguard-tools"]["SPDXID"]) for f in aar_tools))
-        # Both overlaid files must be attributed to every libwg-go.so in the AAR.
+        # Every overlaid file must be attributed to every libwg-go.so in the AAR.
         modified = annotation(result)["coverage"]["modifiedUpstreamFiles"]
         self.assertEqual([("github.com/xtls/xray-core", "app/proxyman/inbound/worker.go", "MPL-2.0"),
-                          ("github.com/xtls/xray-core", "transport/internet/splithttp/dialer.go", "MPL-2.0")],
+                          ("github.com/xtls/xray-core", "transport/internet/splithttp/dialer.go", "MPL-2.0"),
+                          ("github.com/xtls/xray-core", "transport/internet/reality/reality.go", "MPL-2.0")],
                          [(item["module"], item["file"], item["declaredLicense"]) for item in modified])
         files = {f["fileName"]: f["SPDXID"] for f in result["files"]}
         libraries = [name for name in files if name.endswith("/libwg-go.so")]

@@ -17,7 +17,7 @@ param(
 Set-StrictMode -Version Latest
 $ErrorActionPreference = 'Stop'
 $projectRoot = [IO.Path]::GetFullPath((Join-Path $PSScriptRoot '..'))
-$expectedFlutter = (Get-Content -LiteralPath (Join-Path $projectRoot '.flutter-version') -Raw).Trim()
+function Get-PinnedFlutter { (Get-Content -LiteralPath (Join-Path $projectRoot '.flutter-version') -Raw).Trim() }
 if (-not $AndroidSdk) { $AndroidSdk = $env:ANDROID_HOME }
 if (-not $OutputDirectory) {
     $OutputDirectory = Join-Path $projectRoot ('build/reports/validation/' + [DateTime]::UtcNow.ToString('yyyyMMdd-HHmmss-fff'))
@@ -27,46 +27,58 @@ $stepNames = @('toolchain', 'pub-offline', 'translations', 'google-sdk-notices',
     'python-tests', 'buildsrc', 'android-test-lint', 'turnstile-bridge', 'command-epochs', 'bridge-host', 'wireguard-gate', 'dependency-integrity', 'build-provenance',
     'wireguard-protected-start', 'openvpn-state', 'openvpn-network', 'openvpn-boundaries', 'source-export', 'evidence-registry', 'isolated-configuration')
 if ($PlanOnly) {
-    [ordered]@{status='planned'; flutter=$expectedFlutter; javaMajor=17; androidPlatform=36; ndk='28.2.13676358'; cmake='3.22.1';
+    [ordered]@{status='planned'; flutter=(Get-PinnedFlutter); javaMajor=17; androidPlatform=36; ndk='28.2.13676358'; cmake='3.22.1';
         offlineValidation=$true; onlinePreparation=[bool]$PrepareDependencies; steps=$stepNames; outputDirectory=$OutputDirectory;
         instrumentation='not executed'; buildsProductionApkOrBundle=$false; nodeRequired=$true; goRequired=$true} | ConvertTo-Json -Depth 4
     exit 0
 }
-if (-not $FlutterRoot -or -not $JavaHome -or -not $AndroidSdk) {
-    throw 'Set FLUTTER_ROOT, JAVA_HOME and ANDROID_SDK_ROOT (or pass their parameters). No SDK is installed by this script.'
-}
-[void](Get-Command $PythonExecutable -ErrorAction Stop)
 if ((Test-Path -LiteralPath $OutputDirectory) -and @(Get-ChildItem -LiteralPath $OutputDirectory -Force).Count) {
     throw 'Choose a new empty validation output directory; failed or completed receipts must not be overwritten.'
 }
-$flutter = Join-Path $FlutterRoot 'bin/flutter.bat'
-$java = Join-Path $JavaHome 'bin/java.exe'
-foreach ($tool in @($flutter, $java, (Join-Path $AndroidSdk 'platforms/android-36/android.jar'),
-    (Join-Path $AndroidSdk 'build-tools/36.0.0/aapt2.exe'), (Join-Path $AndroidSdk 'ndk/28.2.13676358/source.properties'),
-    (Join-Path $AndroidSdk 'cmake/3.22.1/bin/cmake.exe'))) {
-    if (-not (Test-Path -LiteralPath $tool)) { throw "Required pinned toolchain input is missing: $tool" }
-}
-if (-not $PubCache) { $PubCache = Join-Path $projectRoot '.dart_tool/isolated-pub-cache' }
-if (-not $GradleUserHome) { $GradleUserHome = Join-Path $projectRoot '.gradle' }
-$env:JAVA_HOME = [IO.Path]::GetFullPath($JavaHome)
-$env:ANDROID_SDK_ROOT = [IO.Path]::GetFullPath($AndroidSdk)
-$env:ANDROID_HOME = $env:ANDROID_SDK_ROOT
-$env:PUB_CACHE = [IO.Path]::GetFullPath($PubCache)
-$env:GRADLE_USER_HOME = [IO.Path]::GetFullPath($GradleUserHome)
-$env:Path = (Join-Path $JavaHome 'bin') + ';' + (Join-Path $FlutterRoot 'bin') + ';' + $env:Path
-if (-not $NodeExecutable) { $NodeExecutable = (Get-Command node -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source }
-$NodeExecutable = (Get-Command $NodeExecutable -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
-$moduleCache = Join-Path $env:GRADLE_USER_HOME 'caches/modules-2/files-2.1'
-$shell = (Get-Process -Id $PID).Path
-$wrapper = Join-Path $projectRoot 'android/gradlew.bat'
-$supportScript = Join-Path $PSScriptRoot 'validation_support.py'
-$generatedDirectory = Join-Path $projectRoot 'lib/l10n/generated'
-$generatedLocalizations = Join-Path $OutputDirectory 'l10n-generated-before.json'
 $steps = [Collections.Generic.List[object]]::new()
 New-Item -ItemType Directory -Force -Path $OutputDirectory | Out-Null
-$lockInputs = @('pubspec.lock', 'android/gradle/verification-metadata.xml') + @(Get-ChildItem (Join-Path $projectRoot 'android/gradle/dependency-locks') -File | ForEach-Object { 'android/gradle/dependency-locks/' + $_.Name })
-$beforeHashes = @{}
-foreach ($relative in $lockInputs) { $beforeHashes[$relative] = (Get-FileHash -LiteralPath (Join-Path $projectRoot $relative) -Algorithm SHA256).Hash }
+function Save-Failure([string]$Stage, [string]$Message) {
+    [ordered]@{status='failed'; scope='local automated checks'; stage=$Stage; error=$Message; finishedAt=[DateTime]::UtcNow.ToString('o');
+        steps=@($steps.ToArray()); instrumentation='not executed'} |
+        ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $OutputDirectory 'summary.json') -Encoding utf8
+}
+# A run that stops before its first step leaves its receipt too: only a used output directory is refused without one.
+try {
+    $expectedFlutter = Get-PinnedFlutter
+    if (-not $FlutterRoot -or -not $JavaHome -or -not $AndroidSdk) {
+        throw 'Set FLUTTER_ROOT, JAVA_HOME and ANDROID_SDK_ROOT (or pass their parameters). No SDK is installed by this script.'
+    }
+    [void](Get-Command $PythonExecutable -ErrorAction Stop)
+    $flutter = Join-Path $FlutterRoot 'bin/flutter.bat'
+    $java = Join-Path $JavaHome 'bin/java.exe'
+    foreach ($tool in @($flutter, $java, (Join-Path $AndroidSdk 'platforms/android-36/android.jar'),
+        (Join-Path $AndroidSdk 'build-tools/36.0.0/aapt2.exe'), (Join-Path $AndroidSdk 'ndk/28.2.13676358/source.properties'),
+        (Join-Path $AndroidSdk 'cmake/3.22.1/bin/cmake.exe'))) {
+        if (-not (Test-Path -LiteralPath $tool)) { throw "Required pinned toolchain input is missing: $tool" }
+    }
+    if (-not $PubCache) { $PubCache = Join-Path $projectRoot '.dart_tool/isolated-pub-cache' }
+    if (-not $GradleUserHome) { $GradleUserHome = Join-Path $projectRoot '.gradle' }
+    $env:JAVA_HOME = [IO.Path]::GetFullPath($JavaHome)
+    $env:ANDROID_SDK_ROOT = [IO.Path]::GetFullPath($AndroidSdk)
+    $env:ANDROID_HOME = $env:ANDROID_SDK_ROOT
+    $env:PUB_CACHE = [IO.Path]::GetFullPath($PubCache)
+    $env:GRADLE_USER_HOME = [IO.Path]::GetFullPath($GradleUserHome)
+    $env:Path = (Join-Path $JavaHome 'bin') + ';' + (Join-Path $FlutterRoot 'bin') + ';' + $env:Path
+    if (-not $NodeExecutable) { $NodeExecutable = (Get-Command node -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source }
+    $NodeExecutable = (Get-Command $NodeExecutable -CommandType Application -ErrorAction Stop | Select-Object -First 1).Source
+    $moduleCache = Join-Path $env:GRADLE_USER_HOME 'caches/modules-2/files-2.1'
+    $shell = (Get-Process -Id $PID).Path
+    $wrapper = Join-Path $projectRoot 'android/gradlew.bat'
+    $supportScript = Join-Path $PSScriptRoot 'validation_support.py'
+    $generatedDirectory = Join-Path $projectRoot 'lib/l10n/generated'
+    $generatedLocalizations = Join-Path $OutputDirectory 'l10n-generated-before.json'
+    $lockInputs = @('pubspec.lock', 'android/gradle/verification-metadata.xml') + @(Get-ChildItem (Join-Path $projectRoot 'android/gradle/dependency-locks') -File | ForEach-Object { 'android/gradle/dependency-locks/' + $_.Name })
+    $beforeHashes = @{}
+    foreach ($relative in $lockInputs) { $beforeHashes[$relative] = (Get-FileHash -LiteralPath (Join-Path $projectRoot $relative) -Algorithm SHA256).Hash }
+} catch {
+    Save-Failure 'preparation' $_.Exception.Message
+    throw
+}
 
 function Save-Steps { ConvertTo-Json -InputObject @($steps.ToArray()) -Depth 5 | Set-Content -LiteralPath (Join-Path $OutputDirectory 'steps.json') -Encoding utf8 }
 function Invoke-ValidationStep {
@@ -184,7 +196,6 @@ try {
     Invoke-ValidationStep 'summarize' $PythonExecutable @('tools/validation_support.py', 'summarize', '--directory', $OutputDirectory)
     Write-Output "PASS local automated validation; receipt: $(Join-Path $OutputDirectory 'summary.json'). Instrumentation was not executed."
 } catch {
-    [ordered]@{status='failed'; scope='local automated checks'; error=$_.Exception.Message; finishedAt=[DateTime]::UtcNow.ToString('o'); steps=@($steps.ToArray()); instrumentation='not executed'} |
-        ConvertTo-Json -Depth 6 | Set-Content -LiteralPath (Join-Path $OutputDirectory 'summary.json') -Encoding utf8
+    Save-Failure 'steps' $_.Exception.Message
     throw
 } finally { Pop-Location }

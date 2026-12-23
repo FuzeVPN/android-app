@@ -55,7 +55,10 @@ internal object WireGuardForegroundNotifier {
         }
     }
     fun stop(context: Context) { HarnessControl.notifications += "stop" }
-    fun relocalize() { HarnessControl.notifications += "relocalize" }
+    fun relocalize() {
+        HarnessControl.notifications += "relocalize"
+        HarnessControl.relocalizeFailure?.let { throw VpnNativeException(it) }
+    }
 }
 
 internal object SharedVpnHost {
@@ -138,10 +141,16 @@ class SystemVpnResumeSentinel {
 }
 
 internal object OpenVpnService {
+    @Volatile private var accepted: List<String> = emptyList()
     internal fun excludeApplications(packages: List<String>) {
         HarnessControl.openVpnExclusions += packages.toList()
     }
+    internal fun establishedExclusions(): List<String> = accepted
+    /** Creates the interface at once (the real one, when Core asks), or keeps the retained one of a recovery. */
     internal fun start(context: Context, reconnecting: Boolean = false) {
+        if (!reconnecting || !HarnessControl.openVpnHoldsInterface) {
+            accepted = HarnessControl.openVpnExclusions.lastOrNull().orEmpty() - HarnessControl.appsGoneAtEstablish
+        }
         HarnessControl.openVpnService += "start(reconnecting=$reconnecting)"
         WireGuardForegroundNotifier.showOpenVpn(context, VpnStatus.CONNECTING, reconnecting && HarnessControl.openVpnHoldsInterface)
     }
@@ -149,6 +158,7 @@ internal object OpenVpnService {
     internal fun update(context: Context, status: VpnStatus, reconnecting: Boolean = false) {
         WireGuardForegroundNotifier.refuseConnected(status)
         WireGuardForegroundNotifier.showOpenVpn(context, status, reconnecting && HarnessControl.openVpnHoldsInterface)
+        HarnessControl.onOpenVpnServiceUpdate?.let { HarnessControl.onOpenVpnServiceUpdate = null; it() }
     }
     internal fun stop(context: Context) { HarnessControl.openVpnService += "stop" }
     internal fun awaitReady(timeoutMillis: Long): Boolean = true
@@ -166,6 +176,7 @@ class VpnForegroundService {
             HarnessControl.locales += languageCode
             VpnQuickTileService.requestUpdate(context)
         }
+        internal fun relocalize(context: Context) { HarnessControl.serviceRelocalizations++ }
         internal fun localizedContext(context: Context): Context = context
     }
 }

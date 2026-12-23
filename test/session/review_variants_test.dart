@@ -24,6 +24,7 @@ const _startFailed = VpnRuntimeState(
 Future<SessionHarness> _signedInGuest({VpnRuntimeState tunnel = _idle}) async {
   final h = SessionHarness.guest(session('guest-token'), tunnel: tunnel);
   h.store.deviceIds['guest-a'] = 'device-a';
+  h.api.onDevices = storedDeviceListed;
   await h.controller.initialize();
   expect(h.controller.isSignedIn, isTrue, reason: observe(h));
   return h;

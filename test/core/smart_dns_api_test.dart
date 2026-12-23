@@ -297,6 +297,9 @@ void main() {
       _answer(const <String, Object?>{'changes_left': -1}),
       _answer(const <String, Object?>{'next_change_at': 1764583200}),
       _answer(const <String, Object?>{'next_change_at': 'tomorrow'}),
+      _answer(const <String, Object?>{
+        'next_change_at': '2027-02-31T10:00:00Z',
+      }),
       _answer(const <String, Object?>{'choice': null}),
       _answer(const <String, Object?>{'choice': ''}),
       _answer(const <String, Object?>{'fallback': null}),

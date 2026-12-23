@@ -244,17 +244,17 @@ bool _locationServesPreference(
     ? controller.isStealthLocation(location)
     : location.supports(preference.engine);
 
-/// [location] can serve the protocol in effect (see [_effectiveProtocol]).
-bool _locationServesEffectiveProtocol(
+/// [location] can serve a change to it: the change follows the saved choice
+/// even while a tunnel of another protocol runs (a fallback of Automatic, or
+/// an older profile started from the tile).
+bool _locationServesSavedChoice(
   VpnAppController controller,
   Location location,
-) {
-  final VpnProtocol protocol = _effectiveProtocol(controller);
-  final ProtocolPreference preference = controller.effectiveProtocolPreference;
-  return protocol == preference.engine
-      ? _locationServesPreference(controller, location, preference)
-      : location.supports(protocol);
-}
+) => _locationServesPreference(
+  controller,
+  location,
+  controller.effectiveProtocolPreference,
+);
 
 String _themeLabel(BuildContext context, ThemeMode mode) => switch (mode) {
   ThemeMode.system => context.copy('theme.system'),

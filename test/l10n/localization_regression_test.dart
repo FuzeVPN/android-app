@@ -81,6 +81,50 @@ void main() {
     });
   }
 
+  testWidgets('a time follows the clock of the language, or the 24-hour one '
+      'asked for in the device settings', (tester) async {
+    Future<String> shown(Locale locale, {required bool always24}) async {
+      late String text;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: locale,
+          supportedLocales: AppLanguages.supportedLocales,
+          localizationsDelegates: AppLocalizationDelegates.all,
+          builder: (context, child) => MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(alwaysUse24HourFormat: always24),
+            child: child!,
+          ),
+          home: Builder(
+            builder: (context) {
+              text = AppFormats.dayAndTime(
+                context,
+                DateTime(2026, 11, 2, 16, 5),
+              );
+              return const SizedBox();
+            },
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      return text;
+    }
+
+    tester.platformDispatcher.localesTestValue = const [Locale('en', 'US')];
+    addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+    const en = Locale('en');
+    // The space before PM depends on the date data.
+    expect(
+      await shown(en, always24: false),
+      matches(RegExp(r'^November 2 4:05\sPM$')),
+    );
+    expect(await shown(en, always24: true), 'November 2 16:05');
+    const fr = Locale('fr');
+    expect(await shown(fr, always24: false), '2 novembre 16:05');
+    expect(await shown(fr, always24: true), '2 novembre 16:05');
+  });
+
   testWidgets('every language formats dates; those without Flutter date data '
       'use day-first English', (tester) async {
     addTearDown(tester.platformDispatcher.clearLocalesTestValue);
@@ -94,7 +138,8 @@ void main() {
           home: Builder(
             builder: (context) => Text(
               '${AppFormats.date(context, DateTime(2026, 11, 2))}\n'
-              '${AppFormats.longDate(context, DateTime(2026, 11, 2))}',
+              '${AppFormats.longDate(context, DateTime(2026, 11, 2))}\n'
+              '${AppFormats.dayAndTime(context, DateTime(2026, 11, 2, 16, 5))}',
             ),
           ),
         ),
@@ -103,7 +148,7 @@ void main() {
       expect(tester.takeException(), isNull, reason: language.tag);
       if (const {'ha', 'mg', 'so', 'yo', 'ig', 'rw'}.contains(language.tag)) {
         expect(
-          find.text('02/11/2026\n2 November 2026'),
+          find.text('02/11/2026\n2 November 2026\n2 November 16:05'),
           findsOneWidget,
           reason: language.tag,
         );
@@ -154,6 +199,23 @@ void main() {
       },
     );
   }
+
+  // Android's VPN covers one profile only, and some of this app's own requests
+  // leave outside the tunnel: neither "all apps" nor "always" is true.
+  test('the exclusions promise nothing a VPN cannot do', () {
+    for (final (tag, promises, profile) in const [
+      ('fr', ['toutes les apps', 'toujours'], 'profil professionnel'),
+      ('en', ['all apps', 'always'], 'work profile'),
+    ]) {
+      final l = lookupAppLocalizations(Locale(tag));
+      for (final text in [l.splitTunnel_allInVpn, l.splitTunnel_intro]) {
+        for (final promise in promises) {
+          expect(text.toLowerCase(), isNot(contains(promise)));
+        }
+      }
+      expect(l.splitTunnel_intro, contains(profile));
+    }
+  });
 
   test('Filipino diagnostic summaries retain every nonzero event count', () {
     final l = lookupAppLocalizations(const Locale('fil'));

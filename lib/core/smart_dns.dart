@@ -4,6 +4,8 @@
 /// chosen server. Nothing of it touches this device's tunnel.
 library;
 
+import 'api_date.dart';
+
 /// A server that can relay the listed services.
 class SmartDnsNode {
   const SmartDnsNode({
@@ -96,7 +98,7 @@ class SmartDnsStatus {
         changesLeft < 0 ||
         (nextChangeAt != null &&
             (nextChangeAt is! String ||
-                DateTime.tryParse(nextChangeAt) == null)) ||
+                tryParseApiDate(nextChangeAt) == null)) ||
         choice is! String ||
         (choice != defaultChoice && !validNodeId(choice)) ||
         fallback is! bool ||

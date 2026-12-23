@@ -34,13 +34,22 @@ extension VpnAdBlocker on VpnAppController {
   /// False while the service has turned the blocker off for everyone.
   bool get adBlockerAvailable => _adBlocker?.settings?.available ?? true;
 
+  /// Android's Private DNS names a provider: with the VPN connected, the
+  /// names may go to it and never reach the VPN servers, which filter them.
+  /// Read at each connection and each display of the account screen.
+  bool get adBlockerMayBeBypassed =>
+      _privateDnsOnVpn &&
+      isConnected &&
+      adBlocking == true &&
+      adBlockerAvailable;
+
   bool get adBlockerBusy {
     final _AdBlockerState? state = _adBlocker;
     return state != null && (state.loading || state.pending != null);
   }
 
   bool get adBlockerLoadFailed => _adBlocker?.loadFailed ?? false;
-  bool get adBlockerSaveFailed => _adBlocker?.saveFailed ?? false;
+  bool get adBlockerSaveFailed => _adBlocker?.unsaved != null;
 
   /// Nothing was read yet for the current session.
   bool get adBlockerNeedsLoad => supportsAdBlocker && _adBlocker == null;
@@ -53,6 +62,21 @@ extension VpnAdBlocker on VpnAppController {
     await loadAdBlocker();
   }
 
+  Future<void> _readPrivateDns() async {
+    final Object tunnel = _tunnel;
+    if (_disposed || tunnel is! PrivateDnsProbe) return;
+    bool provider;
+    try {
+      provider = await tunnel.privateDnsProviderOnVpn();
+    } catch (_) {
+      // Unknown: nothing is said.
+      provider = false;
+    }
+    if (_disposed || provider == _privateDnsOnVpn) return;
+    _privateDnsOnVpn = provider;
+    notifyListeners();
+  }
+
   /// Reads the account's choice; a failed read can be retried.
   Future<void> loadAdBlocker() async {
     final DnsFilterApiRepository? api = _dnsFilterApi;
@@ -60,6 +84,7 @@ extension VpnAdBlocker on VpnAppController {
     if (_disposed || api == null || token == null || !operation.isCurrent) {
       return;
     }
+    unawaited(_readPrivateDns());
     final _AdBlockerState state =
         _adBlocker ?? (_adBlockerState = _AdBlockerState(operation.lineage));
     if (state.absent || state.loading || state.pending != null) return;
@@ -71,6 +96,8 @@ extension VpnAdBlocker on VpnAppController {
           await _accountSettingRequest(operation, api.dnsFilter);
       if (answer.value case final DnsFilterSettings settings) {
         state.settings = settings;
+        // The account now holds the choice that could not be saved.
+        if (settings.adBlocking == state.unsaved) state.unsaved = null;
       } else if (answer.absent) {
         state.absent = true;
       } else {
@@ -83,8 +110,9 @@ extension VpnAdBlocker on VpnAppController {
   }
 
   /// Saves [enabled] for the account. The switch shows it at once; a refusal
-  /// puts back the account's choice and says so. When the answer is lost,
-  /// the server may hold the new choice: it is read again instead.
+  /// puts back the account's choice and says so, as does an answer holding
+  /// the other choice. When the answer is lost, the server may hold the new
+  /// choice: it is read again instead.
   Future<void> setAdBlocking(bool enabled) async {
     final DnsFilterApiRepository? api = _dnsFilterApi;
     final SessionOperation operation = _sessionOperation;
@@ -100,7 +128,7 @@ extension VpnAdBlocker on VpnAppController {
       return;
     }
     state.pending = enabled;
-    state.saveFailed = false;
+    state.unsaved = null;
     notifyListeners();
     try {
       final _AccountSettingAnswer<DnsFilterSettings> answer =
@@ -112,13 +140,14 @@ extension VpnAdBlocker on VpnAppController {
       if (answer.value case final DnsFilterSettings settings) {
         state
           ..settings = settings
-          ..loadFailed = false;
+          ..loadFailed = false
+          ..unsaved = settings.adBlocking == enabled ? null : enabled;
       } else if (answer.absent) {
         state.absent = true;
       } else if (answer.unconfirmed) {
         await _readAfterUnconfirmedSave(state, api, enabled);
       } else {
-        state.saveFailed = true;
+        state.unsaved = enabled;
       }
     } finally {
       state.pending = null;
@@ -144,7 +173,7 @@ extension VpnAdBlocker on VpnAppController {
       state
         ..settings = settings
         ..loadFailed = false
-        ..saveFailed = settings.adBlocking != requested;
+        ..unsaved = settings.adBlocking == requested ? null : requested;
     } else if (answer.absent) {
       state.absent = true;
     } else {
@@ -170,7 +199,7 @@ extension VpnAdBlocker on VpnAppController {
         return const _AccountSettingAnswer.failed(null);
       }
       operation.check();
-      final T value = await _authorized(request);
+      final T value = await _authorized(request, check: operation.check);
       // A guest token renewed meanwhile keeps the account: the answer holds.
       if (_settingRenewal(operation) == null) operation.check();
       return _AccountSettingAnswer.value(value);
@@ -249,7 +278,9 @@ class _AdBlockerState {
   bool? pending;
   bool loading = false;
   bool loadFailed = false;
-  bool saveFailed = false;
+
+  /// The last choice, when the account did not keep it.
+  bool? unsaved;
 
   /// The server has no such route: nothing is offered for this session.
   bool absent = false;

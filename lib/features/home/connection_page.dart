@@ -133,8 +133,10 @@ class ConnectionPage extends StatelessWidget {
           controller: controller,
           showAlternatives:
               _manualSelectionUnavailable(controller) ||
-              (controller.selectedProtocol == VpnProtocol.amneziaWg &&
-                  controller.tunnelState.phase == VpnRuntimePhase.error),
+              (controller.tunnelState.phase == VpnRuntimePhase.error &&
+                  (controller.selectedProtocol == VpnProtocol.amneziaWg ||
+                      controller.protocolPreference ==
+                          ProtocolPreference.stealth)),
         ),
         const SizedBox(height: 12),
         const TunnelTrustNote(),

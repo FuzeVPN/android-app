@@ -237,11 +237,11 @@ class AppLocalizationsKm extends AppLocalizations {
   String get splitTunnel_title => 'កម្មវិធីនៅក្រៅ VPN';
 
   @override
-  String get splitTunnel_allInVpn => 'កម្មវិធីទាំងអស់ប្រើ VPN។';
+  String get splitTunnel_allInVpn => 'គ្មានកម្មវិធីណាត្រូវបានលើកលែងពី VPN ទេ។';
 
   @override
   String get splitTunnel_intro =>
-      'កម្មវិធីដែលបានធីកមិនប្រើ VPN ទេ៖ ពួកវាតភ្ជាប់តាមបណ្តាញធម្មតារបស់អ្នក ជាមួយអាសយដ្ឋាន IP ពិតរបស់អ្នក។ FuzeVPN តែងតែស្ថិតនៅក្នុង VPN។';
+      'កម្មវិធីដែលបានធីកមិនប្រើ VPN ទេ៖ ពួកវាតភ្ជាប់តាមបណ្តាញធម្មតារបស់អ្នក ជាមួយអាសយដ្ឋាន IP ពិតរបស់អ្នក។ មិនអាចលើកលែង FuzeVPN បានទេ។ ប្រវត្តិរូប Android ផ្សេងទៀត ដូចជាប្រវត្តិរូបការងារ ត្រូវការ VPN ផ្ទាល់ខ្លួនរបស់វា។';
 
   @override
   String get splitTunnel_search => 'ស្វែងរកកម្មវិធី';
@@ -263,6 +263,10 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'ការតភ្ជាប់បច្ចុប្បន្ននៅតែប្រើបញ្ជីដែលមាននៅពេលវាចាប់ផ្តើម។ បញ្ជីថ្មីនឹងត្រូវបានអនុវត្តចាប់ពីការតភ្ជាប់លើកក្រោយ ឬភ្លាមៗ ប្រសិនបើអ្នកភ្ជាប់ឡើងវិញ។';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'នៅពេលកំពុងភ្ជាប់ឡើងវិញ កម្មវិធីទាំងអស់របស់អ្នកអាចនឹងប្រើបណ្តាញធម្មតារបស់អ្នកមួយភ្លែត ជាមួយអាសយដ្ឋាន IP ពិតរបស់អ្នក។';
 
   @override
   String get splitTunnel_reconnect => 'ភ្ជាប់ឡើងវិញ';
@@ -324,11 +328,14 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'ប្រវត្តិរូប AmneziaWG មួយទៀតត្រូវបានភ្ជាប់ទៅឧបករណ៍នេះរួចហើយ។ សូមដកប្រវត្តិរូបចាស់ចេញ មុននឹងបង្កើតប្រវត្តិរូបថ្មី។';
+      'ប្រវត្តិរូប AmneziaWG ចាស់មួយនៅតែភ្ជាប់ទៅឧបករណ៍នេះ។ ដើម្បីបង្កើតប្រវត្តិរូបថ្មី សូមជ្រើសរើសទីតាំងផ្សេង ឬដកឧបករណ៍នេះចេញនៅក្នុង គណនី → គ្រប់គ្រងឧបករណ៍របស់ខ្ញុំ រួចភ្ជាប់ម្តងទៀត។';
 
   @override
   String get connection_amneziaTimeout =>
       'មិនអាចភ្ជាប់ AmneziaWG បានទេ។ សូមសាកល្បងប្រើប្រូតូកូល ឬបណ្តាញផ្សេង។';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG មិនឆ្លើយតប';
 
   @override
   String get connection_amneziaRemoved =>
@@ -379,7 +386,7 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'សូមបញ្ជាក់អាសយដ្ឋានអ៊ីមែលរបស់អ្នក ដើម្បីប្រើ VPN នៅលើទូរស័ព្ទនេះ។';
+      'សូមបញ្ជាក់អាសយដ្ឋានអ៊ីមែលរបស់អ្នក ដើម្បីប្រើ VPN នៅលើឧបករណ៍នេះ។';
 
   @override
   String get verification_resend => 'ផ្ញើអ៊ីមែលឡើងវិញ';
@@ -514,11 +521,23 @@ class AppLocalizationsKm extends AppLocalizations {
   String get devices_empty => 'មិនទាន់មានឧបករណ៍ VPN ដែលបានចុះឈ្មោះនៅឡើយទេ។';
 
   @override
+  String get devices_outdated =>
+      'បញ្ជីនេះប្រហែលជាមិនទាន់ត្រូវបានធ្វើបច្ចុប្បន្នភាពទេ។';
+
+  @override
   String get devices_firstConnection =>
-      'ទូរស័ព្ទរបស់អ្នកនឹងត្រូវបានបន្ថែមនៅពេលភ្ជាប់លើកដំបូង។';
+      'ឧបករណ៍នេះនឹងត្រូវបានបន្ថែមនៅពេលភ្ជាប់លើកដំបូង។';
 
   @override
   String get devices_thisDevice => 'ឧបករណ៍នេះ';
+
+  @override
+  String get devices_removed =>
+      'ឧបករណ៍នេះត្រូវបានដកចេញពីគណនីរបស់អ្នក។ សូមភ្ជាប់ VPN ដើម្បីចុះឈ្មោះវាម្តងទៀត។';
+
+  @override
+  String get devices_removedVpnOn =>
+      'ឧបករណ៍នេះត្រូវបានដកចេញពីគណនីរបស់អ្នក ដូច្នេះ VPN របស់វាលែងអាចដំណើរការទៀតហើយ។ សូមបញ្ឈប់ VPN រួចភ្ជាប់ម្តងទៀត ដើម្បីចុះឈ្មោះឧបករណ៍នេះឡើងវិញ។';
 
   @override
   String devices_added(Object date) {
@@ -588,7 +607,7 @@ class AppLocalizationsKm extends AppLocalizations {
   String get theme_dark => 'ងងឹត';
 
   @override
-  String get language_system => 'ភាសាទូរស័ព្ទ';
+  String get language_system => 'ភាសាឧបករណ៍';
 
   @override
   String get language_fr => 'Français';
@@ -607,7 +626,7 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'ទូរស័ព្ទនេះនឹងផ្តាច់ពី VPN ហើយបាត់បង់ការចូលប្រើ។ ទិន្នន័យការតភ្ជាប់ VPN របស់វានឹងត្រូវបានលុប បន្ទាប់ពីម៉ាស៊ីនមេបានបញ្ជាក់។';
+      'ឧបករណ៍នេះនឹងផ្តាច់ពី VPN ហើយបាត់បង់ការចូលប្រើ។ ទិន្នន័យការតភ្ជាប់ VPN របស់វានឹងត្រូវបានលុប បន្ទាប់ពីម៉ាស៊ីនមេបានបញ្ជាក់។';
 
   @override
   String dialog_removeOther(Object name) {
@@ -619,7 +638,7 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN នឹងឈប់ដំណើរការ ហើយអ្នកនឹងត្រូវចូលគណនីម្តងទៀត។ កូនសោ VPN ដែលបានអ៊ិនគ្រីបរបស់អ្នកនឹងនៅតែស្ថិតនៅលើទូរស័ព្ទនេះ សម្រាប់ការតភ្ជាប់បន្ទាប់។';
+      'VPN នឹងឈប់ដំណើរការ ហើយអ្នកនឹងត្រូវចូលគណនីម្តងទៀត។ កូនសោ VPN ដែលបានអ៊ិនគ្រីបរបស់អ្នកនឹងនៅតែស្ថិតនៅលើឧបករណ៍នេះ សម្រាប់ការតភ្ជាប់បន្ទាប់។';
 
   @override
   String get action_cancel => 'បោះបង់';
@@ -1218,7 +1237,7 @@ class AppLocalizationsKm extends AppLocalizations {
       'openvpn_profile_rejected':
           'ប្រវត្តិរូបដែលទទួលពីម៉ាស៊ីនមេមិនឆបគ្នា។ សូមបង្កើតឧបករណ៍នេះឡើងវិញ ហើយព្យាយាមម្តងទៀត។',
       'openvpn_identity_inconsistent':
-          'វិញ្ញាបនបត្រមិនត្រូវនឹងអត្តសញ្ញាណសុវត្ថិភាពរបស់ទូរស័ព្ទនេះទេ។ គ្មានប្រវត្តិរូបក្នុងឧបករណ៍ណាត្រូវបានជំនួសឡើយ។',
+          'វិញ្ញាបនបត្រមិនត្រូវនឹងអត្តសញ្ញាណសុវត្ថិភាពរបស់ឧបករណ៍នេះទេ។ គ្មានប្រវត្តិរូបក្នុងឧបករណ៍ណាត្រូវបានជំនួសឡើយ។',
       'tls_handshake_failed':
           'ម៉ាស៊ីនមេបានបដិសេធការចរចា TLS។ បើបញ្ហានៅតែមាន សូមបង្កើតប្រវត្តិរូបឡើងវិញ។',
       'tls_alert_unknown_ca':
@@ -1487,7 +1506,7 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'ដើម្បីរក្សាទុករបាយការណ៍នេះបន្ទាប់ពីបិទកម្មវិធី សូមរក្សាទុកវានៅលើទូរស័ព្ទរបស់អ្នក។';
+      'ដើម្បីរក្សាទុករបាយការណ៍នេះបន្ទាប់ពីបិទកម្មវិធី សូមរក្សាទុកវានៅលើឧបករណ៍នេះ។';
 
   @override
   String get diagnostics_run => 'ធ្វើរោគវិនិច្ឆ័យ';
@@ -1513,6 +1532,10 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'ការផ្ញើបានបរាជ័យ។ របាយការណ៍ក្នុងឧបករណ៍របស់អ្នកនៅតែអាចប្រើបាន។';
+
+  @override
+  String get diagnostics_reportGone =>
+      'ការផ្ញើបានបរាជ័យ ហើយរបាយការណ៍នេះលែងមានទៀតហើយ។ សូមធ្វើរោគវិនិច្ឆ័យម្តងទៀត។';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1636,6 +1659,11 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'បច្ចុប្បន្ន P2P មិនត្រូវបានអនុញ្ញាតនៅលើម៉ាស៊ីនមេណាមួយទេ។';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name៖ P2P លែងត្រូវបានអនុញ្ញាតទៀតហើយ។';
+  }
 
   @override
   String locations_results(int count) {
@@ -1793,6 +1821,10 @@ class AppLocalizationsKm extends AppLocalizations {
       'មិនអាចប្រើបានជាបណ្តោះអាសន្នទេ។ ជម្រើសរបស់អ្នកត្រូវបានរក្សាទុក។';
 
   @override
+  String get adBlocker_privateDns =>
+      '“DNS ឯកជន” ដែលបានកំណត់នៅក្នុង Android អាចរារាំងការទប់ស្កាត់ពាណិជ្ជកម្ម។ សូមកំណត់វាជា “ស្វ័យប្រវត្តិ”។';
+
+  @override
   String get adBlocker_loadFailed =>
       'មិនអាចផ្ទុកការកំណត់នេះបានទេ។ សូមព្យាយាមម្តងទៀត។';
 
@@ -1838,6 +1870,10 @@ class AppLocalizationsKm extends AppLocalizations {
       'សូមផ្តាច់ VPN ដើម្បីមើល និងអនុញ្ញាតអាសយដ្ឋានបណ្តាញរបស់អ្នក។';
 
   @override
+  String get smartDns_otherVpn =>
+      'VPN ផ្សេងទៀតកំពុងដំណើរការ៖ អាសយដ្ឋាននេះប្រហែលជារបស់ VPN នោះ មិនមែនរបស់ផ្ទះអ្នកទេ។';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS ត្រូវការអាសយដ្ឋាន IPv4 ហើយបណ្តាញនេះមិនផ្តល់ឱ្យទេ។';
 
@@ -1854,8 +1890,26 @@ class AppLocalizationsKm extends AppLocalizations {
       'អ្នកបានឈានដល់ដែនកំណត់នៃការប្តូរអាសយដ្ឋានហើយ។ សូមព្យាយាមម្តងទៀតនៅពេលក្រោយ។';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'ការប្តូរលើកក្រោយអាចធ្វើបាន៖ $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'បណ្តាញបានផ្លាស់ប្តូរក្នុងពេលនោះ៖ សូមពិនិត្យអាសយដ្ឋានដែលបានអនុញ្ញាត។';
+
+  @override
   String get smartDns_setup =>
       'នៅពេលអាសយដ្ឋានរបស់អ្នកត្រូវបានអនុញ្ញាតហើយ សូមបញ្ចូលអាសយដ្ឋាន DNS ទាំងនេះទៅក្នុងការកំណត់បណ្តាញនៃទូរទស្សន៍ ម៉ាស៊ីនហ្គេម ឬរ៉ោតទ័ររបស់អ្នក។';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'បានចម្លងអាសយដ្ឋាន៖ $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'មិនអាចចម្លងអាសយដ្ឋានបានទេ។ សូមវាយបញ្ចូលវាដូចដែលបានបង្ហាញ។';
 
   @override
   String get smartDns_fallback =>

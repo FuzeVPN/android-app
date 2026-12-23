@@ -14,5 +14,8 @@ internal class InstalledApps(@Suppress("UNUSED_PARAMETER") context: Context) {
         return if (packageName in HarnessControl.installedApps) byteArrayOf(sizePx.toByte()) else null
     }
 
-    fun isInstalled(packageName: String): Boolean = packageName in HarnessControl.installedApps
+    fun isInstalled(packageName: String): Boolean {
+        HarnessControl.onInstalledCheck?.invoke()
+        return packageName in HarnessControl.installedApps
+    }
 }

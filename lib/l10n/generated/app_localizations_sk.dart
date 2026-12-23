@@ -242,11 +242,11 @@ class AppLocalizationsSk extends AppLocalizations {
   String get splitTunnel_title => 'Aplikácie mimo VPN';
 
   @override
-  String get splitTunnel_allInVpn => 'Všetky aplikácie používajú VPN.';
+  String get splitTunnel_allInVpn => 'Žiadna aplikácia nie je vylúčená z VPN.';
 
   @override
   String get splitTunnel_intro =>
-      'Zaškrtnuté aplikácie nepoužívajú VPN: pripájajú sa cez vašu bežnú sieť s vašou skutočnou IP adresou. FuzeVPN vždy zostáva vo VPN.';
+      'Zaškrtnuté aplikácie nepoužívajú VPN: pripájajú sa cez vašu bežnú sieť s vašou skutočnou IP adresou. FuzeVPN nemožno vylúčiť. Iný profil v Androide, napríklad pracovný, potrebuje vlastnú VPN.';
 
   @override
   String get splitTunnel_search => 'Hľadať aplikáciu';
@@ -268,6 +268,10 @@ class AppLocalizationsSk extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Aktuálne pripojenie si ponechá zoznam, s ktorým sa začalo. Nový zoznam platí od ďalšieho pripojenia alebo hneď, ak sa znova pripojíte.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Počas opätovného pripájania môžu všetky vaše aplikácie nakrátko používať vašu bežnú sieť s vašou skutočnou IP adresou.';
 
   @override
   String get splitTunnel_reconnect => 'Znova pripojiť';
@@ -328,11 +332,14 @@ class AppLocalizationsSk extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'S týmto zariadením je prepojený iný profil AmneziaWG. Pred vytvorením nového profilu odstráňte ten starý.';
+      'S týmto zariadením je stále prepojený starý profil AmneziaWG. Ak chcete vytvoriť nový, vyberte inú lokalitu alebo odstráňte toto zariadenie v časti Účet → Spravovať moje zariadenia a potom sa znova pripojte.';
 
   @override
   String get connection_amneziaTimeout =>
       'Pripojenie cez AmneziaWG zlyhalo. Skúste iný protokol alebo inú sieť.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG neodpovedá';
 
   @override
   String get connection_amneziaRemoved =>
@@ -383,7 +390,7 @@ class AppLocalizationsSk extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Potvrďte svoju e-mailovú adresu, aby ste mohli používať VPN v tomto telefóne.';
+      'Potvrďte svoju e-mailovú adresu, aby ste mohli používať VPN v tomto zariadení.';
 
   @override
   String get verification_resend => 'Znova odoslať e-mail';
@@ -520,11 +527,22 @@ class AppLocalizationsSk extends AppLocalizations {
       'Zatiaľ nie je zaregistrované žiadne zariadenie VPN.';
 
   @override
+  String get devices_outdated => 'Tento zoznam nemusí byť aktuálny.';
+
+  @override
   String get devices_firstConnection =>
-      'Váš telefón sa pridá pri prvom pripojení.';
+      'Toto zariadenie sa pridá pri prvom pripojení.';
 
   @override
   String get devices_thisDevice => 'Toto zariadenie';
+
+  @override
+  String get devices_removed =>
+      'Toto zariadenie bolo odstránené z vášho účtu. Pripojte VPN, aby sa znova zaregistrovalo.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Toto zariadenie bolo odstránené z vášho účtu, takže jeho VPN už nemôže fungovať. Zastavte ju a potom sa znova pripojte, aby sa zariadenie opäť zaregistrovalo.';
 
   @override
   String devices_added(Object date) {
@@ -593,7 +611,7 @@ class AppLocalizationsSk extends AppLocalizations {
   String get theme_dark => 'Tmavý';
 
   @override
-  String get language_system => 'Jazyk telefónu';
+  String get language_system => 'Jazyk zariadenia';
 
   @override
   String get language_fr => 'Français';
@@ -612,7 +630,7 @@ class AppLocalizationsSk extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Tento telefón sa odpojí od VPN a stratí prístup. Údaje o jeho pripojení k VPN sa odstránia po potvrdení zo strany servera.';
+      'Toto zariadenie sa odpojí od VPN a stratí prístup. Údaje o jeho pripojení k VPN sa odstránia po potvrdení zo strany servera.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -624,7 +642,7 @@ class AppLocalizationsSk extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN sa zastaví a budete sa musieť znova prihlásiť. Vaše šifrované kľúče VPN zostanú v tomto telefóne na ďalšie pripojenie.';
+      'VPN sa zastaví a budete sa musieť znova prihlásiť. Vaše šifrované kľúče VPN zostanú v tomto zariadení na ďalšie pripojenie.';
 
   @override
   String get action_cancel => 'Zrušiť';
@@ -1232,7 +1250,7 @@ class AppLocalizationsSk extends AppLocalizations {
       'openvpn_profile_rejected':
           'Profil prijatý od servera je nekompatibilný. Vytvorte toto zariadenie nanovo a skúste to znova.',
       'openvpn_identity_inconsistent':
-          'Certifikát nezodpovedá bezpečnej identite tohto telefónu. Nebol nahradený žiadny lokálny profil.',
+          'Certifikát nezodpovedá bezpečnej identite tohto zariadenia. Nebol nahradený žiadny lokálny profil.',
       'tls_handshake_failed':
           'Server odmietol vyjednávanie TLS. Ak problém pretrváva, znova vytvorte profil.',
       'tls_alert_unknown_ca':
@@ -1500,7 +1518,7 @@ class AppLocalizationsSk extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Uložte toto hlásenie do telefónu, aby vám zostalo aj po zatvorení aplikácie.';
+      'Uložte toto hlásenie do zariadenia, aby vám zostalo aj po zatvorení aplikácie.';
 
   @override
   String get diagnostics_run => 'Spustiť diagnostiku';
@@ -1526,6 +1544,10 @@ class AppLocalizationsSk extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Odoslanie zlyhalo. Hlásenie uložené v zariadení je stále k dispozícii.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Odoslanie zlyhalo a toto hlásenie už nie je k dispozícii. Spustite diagnostiku znova.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1650,6 +1672,11 @@ class AppLocalizationsSk extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'P2P momentálne nie je povolené na žiadnom serveri.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: P2P už nie je povolené.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1808,6 +1835,10 @@ class AppLocalizationsSk extends AppLocalizations {
       'Dočasne nedostupné. Vaša voľba zostáva zachovaná.';
 
   @override
+  String get adBlocker_privateDns =>
+      '„Súkromné DNS“ nastavené v Androide môže zabrániť blokovaniu reklám. Nastavte ho na „Automaticky“.';
+
+  @override
   String get adBlocker_loadFailed =>
       'Toto nastavenie sa nepodarilo načítať. Skúste to znova.';
 
@@ -1853,6 +1884,10 @@ class AppLocalizationsSk extends AppLocalizations {
       'Ak chcete zobraziť a povoliť adresu svojej siete, odpojte VPN.';
 
   @override
+  String get smartDns_otherVpn =>
+      'Je aktívna iná VPN: táto adresa môže patriť jej, nie vašej domácnosti.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS potrebuje adresu IPv4 a táto sieť ju neposkytuje.';
 
@@ -1868,8 +1903,26 @@ class AppLocalizationsSk extends AppLocalizations {
       'Dosiahli ste limit zmien adresy. Skúste to neskôr.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Ďalšia možná zmena: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Sieť sa medzitým zmenila: skontrolujte povolenú adresu.';
+
+  @override
   String get smartDns_setup =>
       'Po povolení adresy zadajte tieto adresy DNS v sieťových nastaveniach televízora, konzoly alebo routera.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Adresa bola skopírovaná: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Adresu sa nepodarilo skopírovať. Zadajte ju ručne tak, ako je zobrazená.';
 
   @override
   String get smartDns_fallback =>

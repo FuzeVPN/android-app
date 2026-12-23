@@ -21,8 +21,8 @@ If the page is unavailable, do not post details publicly; wait for the private
 channel to be available. No unverified security email address or response-time
 commitment is listed here.
 
-The source tree targets **1.4.0+80400**. The previous
-source tag is `v1.3.1` (build 80301). The dated
+The source tree targets **1.4.2+80402**. The previous
+source tag is `v1.4.0` (build 80400). The dated
 [qualification registry](docs/VALIDATION.md) identifies tested versions and
 open prerequisites. Signed APKs are published as GitHub Releases (see
 [docs/APK.md](docs/APK.md)); no formal support lifecycle is declared. Older code

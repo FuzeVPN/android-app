@@ -117,6 +117,11 @@ class VpnForegroundService : Service() {
             context.getSharedPreferences(LOCALE_PREFERENCES, Context.MODE_PRIVATE)
                 .edit { putString(LOCALE_PREFERENCE, valid) }
             VpnQuickTileService.requestUpdate(context)
+            relocalize(context)
+        }
+
+        /** Draws this service's notification again, in the language it now has to show. */
+        internal fun relocalize(context: Context) {
             if (running) {
                 context.startService(Intent(context, VpnForegroundService::class.java).setAction(ACTION_RELOCALIZE))
             }

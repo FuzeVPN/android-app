@@ -245,11 +245,11 @@ class AppLocalizationsFil extends AppLocalizations {
   String get splitTunnel_title => 'Mga app sa labas ng VPN';
 
   @override
-  String get splitTunnel_allInVpn => 'Gumagamit ng VPN ang lahat ng app.';
+  String get splitTunnel_allInVpn => 'Walang app na naka-exclude sa VPN.';
 
   @override
   String get splitTunnel_intro =>
-      'Hindi gumagamit ng VPN ang mga naka-check na app: kumokonekta ang mga ito sa iyong karaniwang network, gamit ang iyong totoong IP address. Laging nananatili sa VPN ang FuzeVPN.';
+      'Hindi gumagamit ng VPN ang mga naka-check na app: kumokonekta ang mga ito sa iyong karaniwang network, gamit ang iyong totoong IP address. Hindi maaaring i-exclude ang FuzeVPN. Kailangan ng ibang profile sa Android, gaya ng profile sa trabaho, ang sarili nitong VPN.';
 
   @override
   String get splitTunnel_search => 'Maghanap ng app';
@@ -271,6 +271,10 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Pinapanatili ng kasalukuyang koneksyon ang listahang ginamit nito sa pagsisimula. Ilalapat ang bagong listahan sa susunod na koneksyon, o ngayon din kung muli kang kumonekta.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Habang kumokonekta muli, maaaring sandaling dumaan ang lahat ng iyong app sa iyong karaniwang network, gamit ang iyong totoong IP address.';
 
   @override
   String get splitTunnel_reconnect => 'Kumonekta muli';
@@ -332,11 +336,14 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'May ibang profile ng AmneziaWG na naka-link sa device na ito. Alisin muna ang lumang profile bago gumawa ng bago.';
+      'May lumang profile ng AmneziaWG na naka-link pa rin sa device na ito. Para gumawa ng bago, pumili ng ibang lokasyon o alisin ang device na ito sa Account → Pamahalaan ang aking mga device, pagkatapos ay kumonekta muli.';
 
   @override
   String get connection_amneziaTimeout =>
       'Hindi makakonekta ang AmneziaWG. Sumubok ng ibang protocol o network.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'Hindi tumutugon ang AmneziaWG';
 
   @override
   String get connection_amneziaRemoved =>
@@ -387,7 +394,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Kumpirmahin ang iyong email address upang magamit ang VPN sa teleponong ito.';
+      'Kumpirmahin ang iyong email address upang magamit ang VPN sa device na ito.';
 
   @override
   String get verification_resend => 'Ipadala muli ang email';
@@ -524,11 +531,22 @@ class AppLocalizationsFil extends AppLocalizations {
   String get devices_empty => 'Wala pang nakarehistrong VPN device.';
 
   @override
+  String get devices_outdated => 'Maaaring luma na ang listahang ito.';
+
+  @override
   String get devices_firstConnection =>
-      'Idaragdag ang iyong telepono sa unang koneksyon.';
+      'Idaragdag ang device na ito sa unang koneksyon.';
 
   @override
   String get devices_thisDevice => 'Device na ito';
+
+  @override
+  String get devices_removed =>
+      'Inalis sa iyong account ang device na ito. Ikonekta ang VPN upang irehistro itong muli.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Inalis sa iyong account ang device na ito kaya hindi na gagana ang VPN nito. Ihinto ang VPN, pagkatapos ay kumonekta muli upang irehistro ulit ang device.';
 
   @override
   String devices_added(Object date) {
@@ -598,7 +616,7 @@ class AppLocalizationsFil extends AppLocalizations {
   String get theme_dark => 'Madilim';
 
   @override
-  String get language_system => 'Wika ng telepono';
+  String get language_system => 'Wika ng device';
 
   @override
   String get language_fr => 'Français';
@@ -617,7 +635,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Mawawala sa VPN ang koneksyon ng teleponong ito at ang access nito. Aalisin ang datos ng koneksyon ng VPN kapag nakumpirma ng server.';
+      'Mawawala sa VPN ang koneksyon ng device na ito at ang access nito. Aalisin ang datos ng koneksyon ng VPN kapag nakumpirma ng server.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -629,7 +647,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'Ihihinto ang VPN at kakailanganin mong mag-sign in muli. Mananatili sa teleponong ito ang iyong mga naka-encrypt na VPN key para sa susunod mong koneksyon.';
+      'Ihihinto ang VPN at kakailanganin mong mag-sign in muli. Mananatili sa device na ito ang iyong mga naka-encrypt na VPN key para sa susunod mong koneksyon.';
 
   @override
   String get action_cancel => 'Kanselahin';
@@ -1273,7 +1291,7 @@ class AppLocalizationsFil extends AppLocalizations {
       'openvpn_profile_rejected':
           'Hindi compatible ang profile na natanggap mula sa server. Gawin muli ang device na ito at subukan muli.',
       'openvpn_identity_inconsistent':
-          'Hindi tumutugma ang certificate sa secure identity ng teleponong ito. Walang lokal na profile na pinalitan.',
+          'Hindi tumutugma ang certificate sa secure identity ng device na ito. Walang lokal na profile na pinalitan.',
       'tls_handshake_failed':
           'Tinanggihan ng server ang TLS negotiation. Gawin muli ang profile kung magpatuloy ang problema.',
       'tls_alert_unknown_ca':
@@ -1549,7 +1567,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'I-save ang ulat na ito sa iyong telepono upang manatili ito kahit isara ang app.';
+      'I-save ang ulat na ito sa device na ito upang manatili ito kahit isara ang app.';
 
   @override
   String get diagnostics_run => 'Magpatakbo ng diagnostics';
@@ -1575,6 +1593,10 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Nabigo ang pagpapadala. Magagamit pa rin ang iyong lokal na ulat.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Nabigo ang pagpapadala at hindi na magagamit ang ulat na ito. Magpatakbo muli ng diagnostics.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1697,6 +1719,11 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'Hindi pinapayagan ang P2P sa alinmang server sa ngayon.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return 'Hindi na pinapayagan ang P2P sa $name.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1856,6 +1883,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'Pansamantalang hindi magagamit. Nananatili ang iyong pinili.';
 
   @override
+  String get adBlocker_privateDns =>
+      'Maaaring pigilan ng “Pribadong DNS” na nakatakda sa Android ang pag-block ng mga ad. Itakda ito sa “Awtomatiko”.';
+
+  @override
   String get adBlocker_loadFailed =>
       'Hindi ma-load ang setting na ito. Subukan muli.';
 
@@ -1901,6 +1932,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'Idiskonekta ang VPN upang makita at ma-authorize ang address ng iyong network.';
 
   @override
+  String get smartDns_otherVpn =>
+      'May ibang VPN na aktibo: maaaring sa VPN na iyon ang address na ito, hindi sa iyong bahay.';
+
+  @override
   String get smartDns_ipv4Required =>
       'Kailangan ng SmartDNS ng IPv4 address, at hindi ito ibinibigay ng network na ito.';
 
@@ -1917,8 +1952,26 @@ class AppLocalizationsFil extends AppLocalizations {
       'Naabot mo na ang limitasyon sa pagpapalit ng address. Subukan muli mamaya.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Susunod na posibleng pagpapalit: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Nagbago ang network habang isinasagawa ito: tingnan ang awtorisadong address.';
+
+  @override
   String get smartDns_setup =>
       'Kapag awtorisado na ang iyong address, ilagay ang mga DNS address na ito sa mga setting ng network ng iyong TV, console o router.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Nakopya ang address: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Hindi makopya ang address. I-type ito ayon sa ipinapakita.';
 
   @override
   String get smartDns_fallback =>

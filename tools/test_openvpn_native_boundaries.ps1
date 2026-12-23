@@ -50,6 +50,9 @@ $boundaryJniTest = Join-Path $boundaryRoot 'android/app/src/test/cpp/openvpn_jni
 # OptionList parser and KUParse (header-only; asio and fmt from the audited deps).
 $boundaryProfileTest = Join-Path $boundaryRoot 'android/app/src/test/cpp/openvpn_profile_host_test.cpp'
 $boundaryDeps = Join-Path $boundaryRoot 'android/app/src/main/cpp/third_party/deps/include'
+# The event types of the pinned Core, for the adapter test. Compiled apart: its
+# real headers cannot share a translation unit with the fake client.
+$boundaryCoreEvents = Join-Path $boundaryRoot 'android/app/src/test/cpp/openvpn_core_events_host.cpp'
 $boundaryRunner = Join-Path $boundaryOutput 'run-host.cmd'
 # Every step must exit with exactly 0. "if errorlevel 1" holds only for codes of
 # 1 or more, while a crash or abort() ends a Windows program with a negative
@@ -109,7 +112,9 @@ $boundaryCommands = @(
     '@echo off',
     "call `"$boundaryVcVars`" >nul",
     $boundaryStepPassed,
-    "cl /nologo /std:c++20 /EHsc /W4 /WX /DWIN32_LEAN_AND_MEAN /I`"$boundaryHost`" /I`"$boundaryCore`" `"$boundaryAdapterTest`" `"$boundaryProfile`" /Fe:`"$boundaryOutput/adapter-host.exe`" /Fo:`"$boundaryOutput/`" /link ws2_32.lib",
+    "cl /nologo /c /std:c++20 /EHsc /W4 /WX /utf-8 /DWIN32_LEAN_AND_MEAN /DNOMINMAX /D_WIN32_WINNT=0x0A00 /DUSE_ASIO /DASIO_STANDALONE /DFMT_HEADER_ONLY /D_CRT_SECURE_NO_WARNINGS /external:anglebrackets /external:W0 /I`"$boundaryCore`" /I`"$boundaryDeps`" `"$boundaryCoreEvents`" /Fo:`"$boundaryOutput/core-events.obj`"",
+    $boundaryStepPassed,
+    "cl /nologo /std:c++20 /EHsc /W4 /WX /DWIN32_LEAN_AND_MEAN /I`"$boundaryHost`" /I`"$boundaryCore`" `"$boundaryAdapterTest`" `"$boundaryProfile`" `"$boundaryOutput/core-events.obj`" /Fe:`"$boundaryOutput/adapter-host.exe`" /Fo:`"$boundaryOutput/`" /link ws2_32.lib",
     $boundaryStepPassed,
     "`"$boundaryOutput/adapter-host.exe`"",
     $boundaryStepPassed,

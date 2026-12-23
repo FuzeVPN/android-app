@@ -9,6 +9,7 @@ import 'package:fuzevpn_android/core/api_exception.dart';
 import 'package:fuzevpn_android/core/dns_filter.dart';
 import 'package:fuzevpn_android/core/models.dart';
 import 'package:fuzevpn_android/core/repositories.dart';
+import 'package:fuzevpn_android/native_vpn_bridge.dart';
 
 import 'support/session_harness.dart';
 
@@ -18,6 +19,7 @@ const _lost = ApiNetworkException();
 Future<SessionHarness> _signedInGuest() async {
   final h = SessionHarness.guest(session('guest-token'), tunnel: _idle);
   h.store.deviceIds['guest-a'] = 'device-a';
+  h.api.onDevices = storedDeviceListed;
   await h.controller.initialize();
   expect(h.controller.isSignedIn, isTrue, reason: observe(h));
   return h;
@@ -40,7 +42,7 @@ List<String> _requests(SessionHarness h) =>
 /// Another account request, refused with the first guest token: it renews.
 Future<DeviceList> _refusingGuestToken(String token) async {
   if (token == 'guest-token') throw unauthorized;
-  return const DeviceList(limit: 2, devices: <VpnDevice>[]);
+  return storedDeviceListed(token);
 }
 
 void main() {
@@ -286,6 +288,57 @@ void main() {
     });
   });
 
+  group('a failed save, once the choice is read again', () {
+    Future<SessionHarness> refused() async {
+      final h = await _signedInAccount();
+      addTearDown(h.close);
+      await h.controller.loadAdBlocker();
+      h.api.onUpdateDnsFilter = (String _, bool _) async =>
+          throw const ApiException(statusCode: 429, errorCode: 'rate_limited');
+      await h.controller.setAdBlocking(true);
+      expect(h.controller.adBlockerSaveFailed, isTrue);
+      return h;
+    }
+
+    test('is over when the account now holds that choice', () async {
+      final h = await refused();
+      h.api.dnsFilterSettings = const DnsFilterSettings(
+        adBlocking: true,
+        available: false,
+      );
+      await h.controller.refreshAdBlocker();
+      expect(h.controller.adBlocking, isTrue);
+      expect(h.controller.adBlockerSaveFailed, isFalse);
+      expect(h.controller.adBlockerAvailable, isFalse);
+    });
+
+    test('still stands while the account keeps the other choice', () async {
+      final h = await refused();
+      await h.controller.refreshAdBlocker();
+      expect(h.controller.adBlocking, isFalse);
+      expect(h.controller.adBlockerSaveFailed, isTrue);
+      // A failed read proves nothing.
+      h.api.onDnsFilter = (String _) async => throw _lost;
+      await h.controller.refreshAdBlocker();
+      expect(h.controller.adBlockerSaveFailed, isTrue);
+      expect(h.controller.adBlockerLoadFailed, isTrue);
+    });
+  });
+
+  test('an answer that contradicts the saved choice says it was not '
+      'saved', () async {
+    final h = await _signedInAccount();
+    addTearDown(h.close);
+    await h.controller.loadAdBlocker();
+    h.api.onUpdateDnsFilter = (String _, bool _) async =>
+        h.api.dnsFilterSettings;
+    await h.controller.setAdBlocking(true);
+    expect(_requests(h), <String>['GET', 'PUT true']);
+    expect(h.controller.adBlocking, isFalse);
+    expect(h.controller.adBlockerSaveFailed, isTrue);
+    expect(h.controller.adBlockerLoadFailed, isFalse);
+  });
+
   test('a server without the route offers no ad blocker', () async {
     final h = await _signedInAccount();
     addTearDown(h.close);
@@ -299,6 +352,63 @@ void main() {
     await h.controller.refreshAdBlocker();
     await h.controller.loadAdBlocker();
     expect(_requests(h), <String>['GET']);
+  });
+
+  // Android then sends the names to that provider, not to the VPN servers.
+  group('a provider set in Android\'s Private DNS', () {
+    Future<SessionHarness> connected({required bool adBlocking}) async {
+      final h = await _signedInAccount();
+      addTearDown(h.close);
+      h.api.dnsFilterSettings = DnsFilterSettings(
+        adBlocking: adBlocking,
+        available: true,
+      );
+      h.tunnel.privateDns = true;
+      h.tunnel.emit(connectedAt(frankfurt));
+      await h.controller.loadAdBlocker();
+      await pumpEventQueue();
+      return h;
+    }
+
+    test('is told while the blocker is on and the VPN connected', () async {
+      final h = await connected(adBlocking: true);
+      expect(h.controller.adBlockerMayBeBypassed, isTrue, reason: observe(h));
+      h.tunnel.emit(const VpnRuntimeState(phase: VpnRuntimePhase.connecting));
+      await pumpEventQueue();
+      expect(h.controller.adBlockerMayBeBypassed, isFalse);
+      h.tunnel.emit(connectedAt(frankfurt));
+      await pumpEventQueue();
+      expect(h.controller.adBlockerMayBeBypassed, isTrue);
+      // The service turned the blocker off for everyone: the card says that.
+      h.api.dnsFilterSettings = const DnsFilterSettings(
+        adBlocking: true,
+        available: false,
+      );
+      await h.controller.refreshAdBlocker();
+      expect(h.controller.adBlockerMayBeBypassed, isFalse);
+    });
+
+    test('says nothing while the blocker is off', () async {
+      final h = await connected(adBlocking: false);
+      expect(h.controller.adBlockerMayBeBypassed, isFalse);
+    });
+
+    test('is asked again at each return to the screen', () async {
+      final h = await connected(adBlocking: true);
+      h.tunnel.privateDns = false;
+      await h.controller.refreshAdBlocker();
+      await pumpEventQueue();
+      expect(h.controller.adBlockerMayBeBypassed, isFalse);
+      h.tunnel.privateDns = true;
+      await h.controller.refreshAdBlocker();
+      await pumpEventQueue();
+      expect(h.controller.adBlockerMayBeBypassed, isTrue);
+      // An answer that fails says nothing.
+      h.tunnel.privateDnsFailure = const NativeVpnException('rpc_failed');
+      await h.controller.refreshAdBlocker();
+      await pumpEventQueue();
+      expect(h.controller.adBlockerMayBeBypassed, isFalse);
+    });
   });
 
   test('a return to the screen reads the choice again', () async {

@@ -40,7 +40,7 @@
   },
   "stealthEnginePatch": {
     "path": "patches/fuzevpn/0004-stealth-engine-xray-core.patch",
-    "sha256": "0591920aa28293dd0954df3912f6ec223474987588831c8da686764b8014b843",
+    "sha256": "74ac14262ff305bf427c51957664c7671270f190b579d315d90d39812e8b3be7",
     "purpose": "Link the Xray-core stealth engine into libwg-go with its JNI glue, and move the running peer to another endpoint without restarting the tunnel."
   },
   "stealthEngine": {
@@ -50,15 +50,15 @@
     "engineVersion": "26.11.9",
     "license": "MPL-2.0",
     "patch": "tunnel/tools/libwg-go/xray-udp-queue.patch",
-    "patchSha256": "95a36b5c99100f9e9eadd2448eb79950936919c134e0796cd25cc28a94aee229",
+    "patchSha256": "b00c0aa2f4a3a328a6c7dea4e150791ccf00b9cfd010a997701c37c8d96ebabf",
     "patchManifest": "tunnel/tools/libwg-go/xray-udp-queue.json",
-    "patchManifestSha256": "fefc1af1ad07fe383669cb812b81a669c4c1b34a1f8cd57004fa7de4261b7287",
-    "purpose": "VLESS + REALITY envelope of WireGuard (raw TCP or XHTTP), with larger UDP queues for the local tunnel inbound and an XHTTP cache scoped to the outbound."
+    "patchManifestSha256": "08d43e5302bce1ae7326df82df18b0951a7378da43a76719f403f23de0d5798a",
+    "purpose": "VLESS + REALITY envelope of WireGuard (raw TCP or XHTTP), with larger UDP queues for the local tunnel inbound, an XHTTP cache scoped to the outbound and failed REALITY negotiations closed at once."
   },
   "amneziaWgPatch": {
     "path": "patches/fuzevpn/0005-amneziawg.patch",
-    "sha256": "b48f7d9f0bb59fa2a44abbc04ca79039502baf896cd7fc31b8d216e03fe98971",
-    "purpose": "Build the AmneziaWG 3.1 user-space engine in the shared libwg-go, with its own keys and protected UDP sockets before peer activation."
+    "sha256": "0ae0faa4f428425df4641e46c9e3c1880bf7815edc5ac24ab00b0f7a219ac350",
+    "purpose": "Build the AmneziaWG 3.1 user-space engine in the shared libwg-go, with its own keys and protected UDP sockets before peer activation, and close the TUN descriptor only once when a start fails."
   },
   "amneziaWg": {
     "module": "github.com/amnezia-vpn/amneziawg-go/v3",

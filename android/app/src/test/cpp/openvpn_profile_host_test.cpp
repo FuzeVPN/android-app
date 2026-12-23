@@ -693,6 +693,26 @@ void DivergenceForms() {
   ExpectRejected("LF CR line ends", Replace(honest, "\n", "\n\r"), false, ProfileFailure::kInvalidEncoding);
 }
 
+// The server name of the activation. OpenVpnNetworkProfileTest.kt and
+// models_test.dart hold the same names: what they accept is accepted here, and
+// a name refused here never reaches the stored profile.
+void ServerNames() {
+  for (const std::string& name :
+       {std::string("a"), std::string("9"), std::string("vpn.example.test"), std::string("VPN-1_a.example"),
+        std::string("a..b"), std::string("node_"), std::string("node-"), std::string(253, 'a')}) {
+    Spec spec;
+    spec.server_name = name;
+    ExpectLegitimate("server name '" + Printable(name, 40) + "'", spec, Build(spec));
+  }
+  for (const std::string& name :
+       {std::string("vpn.example.test."), std::string("a."), std::string("a.."), std::string(".vpn.example.test"),
+        std::string("."), std::string("vpn/example"), std::string(254, 'a'), std::string(252, 'a') + "."}) {
+    Spec spec;
+    spec.server_name = name;
+    ExpectRejected("server name '" + Printable(name, 40) + "'", Build(spec));
+  }
+}
+
 void Bounds() {
   Spec nine;
   nine.dns = {"192.0.2.53", "192.0.2.54", "192.0.2.55", "192.0.2.56", "198.51.100.1",
@@ -1061,6 +1081,7 @@ int main() {
   LegitimateProfiles();
   AuditCounterExamples();
   DivergenceForms();
+  ServerNames();
   Bounds();
   MutationCorpus();
   AdapterDirectives();

@@ -246,11 +246,12 @@ class AppLocalizationsEl extends AppLocalizations {
   String get splitTunnel_title => 'Εφαρμογές εκτός VPN';
 
   @override
-  String get splitTunnel_allInVpn => 'Όλες οι εφαρμογές χρησιμοποιούν το VPN.';
+  String get splitTunnel_allInVpn =>
+      'Καμία εφαρμογή δεν εξαιρείται από το VPN.';
 
   @override
   String get splitTunnel_intro =>
-      'Οι επιλεγμένες εφαρμογές δεν χρησιμοποιούν το VPN: συνδέονται μέσω του συνηθισμένου δικτύου σας, με την πραγματική σας διεύθυνση IP. Το FuzeVPN παραμένει πάντα στο VPN.';
+      'Οι επιλεγμένες εφαρμογές δεν χρησιμοποιούν το VPN: συνδέονται μέσω του συνηθισμένου δικτύου σας, με την πραγματική σας διεύθυνση IP. Το FuzeVPN δεν μπορεί να εξαιρεθεί. Ένα άλλο προφίλ Android, όπως το προφίλ εργασίας, χρειάζεται το δικό του VPN.';
 
   @override
   String get splitTunnel_search => 'Αναζήτηση εφαρμογής';
@@ -272,6 +273,10 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Η τρέχουσα σύνδεση διατηρεί τη λίστα με την οποία ξεκίνησε. Η νέα λίστα ισχύει από την επόμενη σύνδεση ή αμέσως, αν συνδεθείτε ξανά.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Κατά την επανασύνδεση, όλες οι εφαρμογές σας ενδέχεται να χρησιμοποιήσουν για λίγο το συνηθισμένο σας δίκτυο, με την πραγματική σας διεύθυνση IP.';
 
   @override
   String get splitTunnel_reconnect => 'Επανασύνδεση';
@@ -333,11 +338,14 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Αυτή η συσκευή είναι συνδεδεμένη με άλλο προφίλ AmneziaWG. Αφαιρέστε το παλιό προφίλ πριν δημιουργήσετε νέο.';
+      'Ένα παλιό προφίλ AmneziaWG είναι ακόμη συνδεδεμένο με αυτή τη συσκευή. Για να δημιουργήσετε νέο, επιλέξτε άλλη τοποθεσία ή αφαιρέστε αυτή τη συσκευή στο μενού Λογαριασμός → Διαχείριση των συσκευών μου. Μετά συνδεθείτε ξανά.';
 
   @override
   String get connection_amneziaTimeout =>
       'Η σύνδεση με το AmneziaWG απέτυχε. Δοκιμάστε άλλο πρωτόκολλο ή δίκτυο.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'Το AmneziaWG δεν ανταποκρίνεται';
 
   @override
   String get connection_amneziaRemoved =>
@@ -389,7 +397,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Επιβεβαιώστε τη διεύθυνση ηλεκτρονικού ταχυδρομείου σας για να χρησιμοποιήσετε το VPN σε αυτό το τηλέφωνο.';
+      'Επιβεβαιώστε τη διεύθυνση ηλεκτρονικού ταχυδρομείου σας για να χρησιμοποιήσετε το VPN σε αυτή τη συσκευή.';
 
   @override
   String get verification_resend =>
@@ -527,11 +535,23 @@ class AppLocalizationsEl extends AppLocalizations {
   String get devices_empty => 'Δεν έχει καταχωριστεί ακόμη συσκευή VPN.';
 
   @override
+  String get devices_outdated =>
+      'Αυτή η λίστα ενδέχεται να μην είναι ενημερωμένη.';
+
+  @override
   String get devices_firstConnection =>
-      'Το τηλέφωνό σας θα προστεθεί κατά την πρώτη σύνδεση.';
+      'Αυτή η συσκευή θα προστεθεί κατά την πρώτη σύνδεση.';
 
   @override
   String get devices_thisDevice => 'Αυτή η συσκευή';
+
+  @override
+  String get devices_removed =>
+      'Αυτή η συσκευή αφαιρέθηκε από τον λογαριασμό σας. Συνδέστε το VPN για να την καταχωρίσετε ξανά.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Αυτή η συσκευή αφαιρέθηκε από τον λογαριασμό σας, επομένως το VPN της δεν μπορεί πλέον να λειτουργήσει. Σταματήστε το και συνδεθείτε ξανά για να καταχωρίσετε πάλι τη συσκευή.';
 
   @override
   String devices_added(Object date) {
@@ -602,7 +622,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get theme_dark => 'Σκοτεινό';
 
   @override
-  String get language_system => 'Γλώσσα τηλεφώνου';
+  String get language_system => 'Γλώσσα συσκευής';
 
   @override
   String get language_fr => 'Français';
@@ -621,7 +641,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Αυτό το τηλέφωνο θα αποσυνδεθεί από το VPN και θα χάσει την πρόσβαση. Τα δεδομένα σύνδεσης VPN θα αφαιρεθούν αφού το επιβεβαιώσει ο διακομιστής.';
+      'Αυτή η συσκευή θα αποσυνδεθεί από το VPN και θα χάσει την πρόσβαση. Τα δεδομένα σύνδεσης VPN θα αφαιρεθούν αφού το επιβεβαιώσει ο διακομιστής.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -633,7 +653,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'Το VPN θα σταματήσει και θα χρειαστεί να συνδεθείτε ξανά. Τα κρυπτογραφημένα κλειδιά VPN σας θα παραμείνουν σε αυτό το τηλέφωνο για την επόμενη σύνδεσή σας.';
+      'Το VPN θα σταματήσει και θα χρειαστεί να συνδεθείτε ξανά. Τα κρυπτογραφημένα κλειδιά VPN σας θα παραμείνουν σε αυτή τη συσκευή για την επόμενη σύνδεσή σας.';
 
   @override
   String get action_cancel => 'Ακύρωση';
@@ -1273,7 +1293,7 @@ class AppLocalizationsEl extends AppLocalizations {
       'openvpn_profile_rejected':
           'Το προφίλ που ελήφθη από τον διακομιστή δεν είναι συμβατό. Δημιουργήστε ξανά αυτή τη συσκευή και δοκιμάστε ξανά.',
       'openvpn_identity_inconsistent':
-          'Το πιστοποιητικό δεν αντιστοιχεί στην ασφαλή ταυτότητα αυτού του τηλεφώνου. Κανένα τοπικό προφίλ δεν αντικαταστάθηκε.',
+          'Το πιστοποιητικό δεν αντιστοιχεί στην ασφαλή ταυτότητα αυτής της συσκευής. Κανένα τοπικό προφίλ δεν αντικαταστάθηκε.',
       'tls_handshake_failed':
           'Ο διακομιστής απέρριψε τη διαπραγμάτευση TLS. Δημιουργήστε ξανά το προφίλ αν το πρόβλημα συνεχιστεί.',
       'tls_alert_unknown_ca':
@@ -1548,7 +1568,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Αποθηκεύστε αυτή την αναφορά στο τηλέφωνό σας για να τη διατηρήσετε μετά το κλείσιμο της εφαρμογής.';
+      'Αποθηκεύστε αυτή την αναφορά σε αυτή τη συσκευή για να τη διατηρήσετε μετά το κλείσιμο της εφαρμογής.';
 
   @override
   String get diagnostics_run => 'Εκτέλεση διαγνωστικού ελέγχου';
@@ -1575,6 +1595,10 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Η αποστολή απέτυχε. Η τοπική αναφορά σας είναι ακόμη διαθέσιμη.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Η αποστολή απέτυχε και αυτή η αναφορά δεν είναι πλέον διαθέσιμη. Εκτελέστε ξανά τον διαγνωστικό έλεγχο.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1698,6 +1722,11 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'Το P2P δεν επιτρέπεται σε κανέναν διακομιστή αυτή τη στιγμή.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: το P2P δεν επιτρέπεται πλέον.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1856,6 +1885,10 @@ class AppLocalizationsEl extends AppLocalizations {
       'Προσωρινά μη διαθέσιμο. Η επιλογή σας διατηρείται.';
 
   @override
+  String get adBlocker_privateDns =>
+      'Η ρύθμιση «Ιδιωτικό DNS» του Android ενδέχεται να εμποδίζει τον αποκλεισμό διαφημίσεων. Επιλέξτε «Αυτόματα».';
+
+  @override
   String get adBlocker_loadFailed =>
       'Δεν ήταν δυνατή η φόρτωση αυτής της ρύθμισης. Δοκιμάστε ξανά.';
 
@@ -1901,6 +1934,10 @@ class AppLocalizationsEl extends AppLocalizations {
       'Αποσυνδέστε το VPN για να δείτε και να εγκρίνετε τη διεύθυνση του δικτύου σας.';
 
   @override
+  String get smartDns_otherVpn =>
+      'Ένα άλλο VPN είναι ενεργό: αυτή η διεύθυνση ίσως είναι δική του, όχι του σπιτιού σας.';
+
+  @override
   String get smartDns_ipv4Required =>
       'Το SmartDNS χρειάζεται διεύθυνση IPv4, την οποία αυτό το δίκτυο δεν παρέχει.';
 
@@ -1917,8 +1954,26 @@ class AppLocalizationsEl extends AppLocalizations {
       'Έχετε φτάσει το όριο αλλαγών διεύθυνσης. Δοκιμάστε ξανά αργότερα.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Επόμενη δυνατή αλλαγή: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Το δίκτυο άλλαξε στο μεταξύ: ελέγξτε την εγκεκριμένη διεύθυνση.';
+
+  @override
   String get smartDns_setup =>
       'Μόλις εγκριθεί η διεύθυνσή σας, εισαγάγετε αυτές τις διευθύνσεις DNS στις ρυθμίσεις δικτύου της τηλεόρασης, της κονσόλας ή του router σας.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Η διεύθυνση αντιγράφηκε: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Δεν ήταν δυνατή η αντιγραφή της διεύθυνσης. Πληκτρολογήστε την όπως εμφανίζεται.';
 
   @override
   String get smartDns_fallback =>

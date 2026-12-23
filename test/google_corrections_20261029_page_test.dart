@@ -33,6 +33,7 @@ const _offline = ApiNetworkException(code: 'network_timeout');
 void main() {
   _retryAfterTests();
   _staleExitMessageTests();
+  _unfinishedAttemptTests();
   _countryOrderTests();
   _persistedTicketTests();
   _reviewFollowUpTests();
@@ -206,6 +207,89 @@ void _staleExitMessageTests() {
     await tester.pumpAndSettle();
     expect(f.auth.state.step, GoogleAuthStep.registrationRequired);
     expect(find.text(_fr.google_cancelFailed), findsNothing);
+  });
+}
+
+/// What the page offers once an attempt is neither finished nor cancelled.
+void _unfinishedAttemptTests() {
+  testWidgets('a refused cancellation gives the requested email code field '
+      'back', (tester) async {
+    final f = _Fixture(status: 'link_required');
+    addTearDown(f.app.dispose);
+    await f.open(tester, GoogleAuthPurpose.authenticate);
+    final request = find.byKey(const ValueKey('google-email-request'));
+    await tester.ensureVisible(request);
+    await tester.tap(request);
+    await tester.pumpAndSettle();
+    final code = find.byKey(const ValueKey('google-email-code'));
+    expect(code, findsOneWidget);
+    f.api.cancelFailure = _offline;
+    await tester.tap(find.byType(BackButton));
+    await tester.pumpAndSettle();
+    expect(code, findsNothing);
+    f.api.cancelFailure = null;
+    await tester.ensureVisible(find.byKey(const ValueKey('google-resume')));
+    await tester.tap(find.byKey(const ValueKey('google-resume')));
+    await tester.pumpAndSettle();
+    expect(code, findsOneWidget);
+    expect(find.byKey(const ValueKey('google-fuze-password')), findsNothing);
+  });
+
+  testWidgets('without a Google account to select, the page offers a new '
+      'choice, not a check', (tester) async {
+    final f = _Fixture(status: 'registration_required');
+    addTearDown(f.app.dispose);
+    f.gateway.failure = GoogleCredentialException('no_credential');
+    await f.open(tester, GoogleAuthPurpose.authenticate);
+    expect(f.gateway.selections, 1);
+    expect(find.text(_fr.google_unavailable), findsOneWidget);
+    expect(find.byKey(const ValueKey('google-resume')), findsNothing);
+    final restart = find.byKey(const ValueKey('google-restart'));
+    f.gateway.failure = null;
+    await tester.ensureVisible(restart);
+    await tester.tap(restart);
+    await tester.pumpAndSettle();
+    // The unfinished attempt is cancelled before another one starts.
+    expect(f.api.cancelledTickets, ['initial-ticket-fixture']);
+    expect(f.gateway.selections, 2);
+    expect(f.auth.state.step, GoogleAuthStep.registrationRequired);
+  });
+
+  testWidgets('an expired claim found committed on restart ends the page '
+      'without another choice', (tester) async {
+    var now = DateTime.utc(2026, 10, 29, 12);
+    final f = _Fixture(
+      status: 'guest_claim_required',
+      guest: true,
+      now: () => now,
+    );
+    addTearDown(f.app.dispose);
+    await f.open(tester, GoogleAuthPurpose.claim);
+    f.api.claimFailure = _offline;
+    f.claimReadFailure = _offline;
+    await f.auth.completeProfile(
+      countryCode: 'FR',
+      termsAccepted: true,
+      privacyAccepted: true,
+    );
+    await tester.pumpAndSettle();
+    now = DateTime.utc(2100);
+    await tester.ensureVisible(find.byKey(const ValueKey('google-resume')));
+    await tester.tap(find.byKey(const ValueKey('google-resume')));
+    await tester.pumpAndSettle();
+    expect(find.text(_fr.google_expired), findsOneWidget);
+    expect(find.byKey(const ValueKey('google-resume')), findsNothing);
+    f
+      ..claimReadFailure = null
+      ..claimed = true;
+    final restart = find.byKey(const ValueKey('google-restart'));
+    await tester.ensureVisible(restart);
+    await tester.tap(restart);
+    await tester.pumpAndSettle();
+    expect(find.byType(GoogleAuthenticationPage), findsNothing);
+    expect(f.auth.state.step, GoogleAuthStep.authenticated);
+    expect(f.api.cancelledTickets, isEmpty);
+    expect(f.gateway.selections, 1);
   });
 }
 
@@ -708,6 +792,7 @@ class _Store implements GooglePendingAuthStore {
 
 class _Gateway implements GoogleCredentialGateway {
   int selections = 0;
+  Object? failure;
   @override
   Future<GoogleCredentialCapabilities> getCapabilities() async =>
       const GoogleCredentialCapabilities(supported: true);
@@ -718,6 +803,7 @@ class _Gateway implements GoogleCredentialGateway {
     required String nonce,
   }) async {
     selections++;
+    if (failure case final Object error) throw error;
     return GoogleCredentialResult(
       requestId: requestId,
       idToken: 'google-jwt-fixture',

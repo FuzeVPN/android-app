@@ -22,7 +22,8 @@ object HarnessMain : MainCoroutineDispatcher() {
         Thread(runnable, "harness-main").apply { isDaemon = true; thread = this }
     }
     override val immediate: MainCoroutineDispatcher get() = this
-    override fun isDispatchNeeded(context: CoroutineContext): Boolean = Thread.currentThread() !== thread
+    val isCurrent: Boolean get() = Thread.currentThread() === thread
+    override fun isDispatchNeeded(context: CoroutineContext): Boolean = !isCurrent
     override fun dispatch(context: CoroutineContext, block: Runnable) { executor.execute(block) }
     fun post(block: Runnable) { executor.execute(block) }
     /** Runs one Android main-thread entry point and returns its value. */

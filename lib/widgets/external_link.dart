@@ -76,11 +76,21 @@ class _ExternalLinkFailureDialogState
     });
   }
 
+  /// The code of the address. The remote stops on it, so that a large text
+  /// around it never leaves it cut by the edge of the dialog.
+  Widget _code(BuildContext context) => DeviceProfile.of(context).television
+      ? Focus(
+          key: const ValueKey('external-link-qr-stop'),
+          // Nothing to announce: the address above says the same.
+          includeSemantics: false,
+          child: LinkQrCode(url: widget.url, size: 144),
+        )
+      : LinkQrCode(url: widget.url);
+
   @override
   Widget build(BuildContext context) => AlertDialog(
     scrollable: true,
-    // A remote cannot scroll text: on a TV the room goes to the code and its
-    // explanation, not to the icon.
+    // On a TV the room goes to the code and its explanation, not to the icon.
     icon: DeviceProfile.of(context).television
         ? null
         : Center(
@@ -121,12 +131,7 @@ class _ExternalLinkFailureDialogState
           ),
         ),
         const SizedBox(height: 16),
-        Center(
-          child: LinkQrCode(
-            url: widget.url,
-            size: DeviceProfile.of(context).television ? 144 : 168,
-          ),
-        ),
+        Center(child: _code(context)),
         const SizedBox(height: 8),
         Text(
           context.copy('externalLink.scan'),

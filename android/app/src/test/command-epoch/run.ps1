@@ -105,10 +105,14 @@ $started=(Get-Date).ToUniversalTime().ToString('o')
 $output=Invoke-Native $Java (@('-cp',$compilerCp,'org.jetbrains.kotlin.cli.jvm.K2JVMCompiler','-no-stdlib','-no-reflect','-jvm-target','17','-classpath',$runtimeCp,'-d',$classes)+$sources)
 [IO.File]::WriteAllLines("$OutputDirectory/compile.log", [string[]]@($output | ForEach-Object { $_.ToString() }), [Text.UTF8Encoding]::new($false))
 if ($LASTEXITCODE -ne 0) { $output; throw 'Kotlin compile failed' }
-$output=Invoke-Native $Java @('-cp',"$classes;$runtimeCp",'org.junit.runner.JUnitCore','com.fuzevpn.android.SystemVpnCommandEpochTest')
+$junitRunner=[IO.Path]::GetFullPath("$PSScriptRoot/../bridge-host/HostJUnit.java")
+$output=Invoke-Native $Java @('-cp',"$classes;$runtimeCp",$junitRunner,'com.fuzevpn.android.SystemVpnCommandEpochTest')
 $code=$LASTEXITCODE
 [IO.File]::WriteAllLines("$OutputDirectory/result.log", [string[]]@($output | ForEach-Object { $_.ToString() }), [Text.UTF8Encoding]::new($false))
-[ordered]@{started_utc=$started;ended_utc=(Get-Date).ToUniversalTime().ToString('o');bridge_source=$BridgeSource;bridge_sha256=(Get-FileHash -LiteralPath $BridgeSource -Algorithm SHA256).Hash.ToLowerInvariant();java=$Java;module_cache=$ModuleCache;runner_sha256=(Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash.ToLowerInvariant();template_sha256=(Get-FileHash -LiteralPath "$PSScriptRoot/SystemVpnCommandEpoch.template.kt" -Algorithm SHA256).Hash.ToLowerInvariant();junit_exit_code=$code;expect_failure=[bool]$ExpectFailure} | ConvertTo-Json | Set-Content -LiteralPath "$OutputDirectory/execution.json"
+$hashes=[ordered]@{}
+# The runner counts the cases and decides the exit code: it is part of what this receipt proves.
+foreach ($path in "$native/VpnState.kt","$native/QuickTileAction.kt","$native/SystemVpnNetworkWait.kt",$junitRunner) { $hashes[[IO.Path]::GetFileName($path)]=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
+[ordered]@{started_utc=$started;ended_utc=(Get-Date).ToUniversalTime().ToString('o');bridge_source=$BridgeSource;bridge_sha256=(Get-FileHash -LiteralPath $BridgeSource -Algorithm SHA256).Hash.ToLowerInvariant();java=$Java;module_cache=$ModuleCache;runner_sha256=(Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash.ToLowerInvariant();template_sha256=(Get-FileHash -LiteralPath "$PSScriptRoot/SystemVpnCommandEpoch.template.kt" -Algorithm SHA256).Hash.ToLowerInvariant();sources_sha256=$hashes;junit_exit_code=$code;expect_failure=[bool]$ExpectFailure} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$OutputDirectory/execution.json"
 $output
 if ($ExpectFailure) {
     if ($code -eq 0 -or ($output -join "`n") -notmatch "Tests run: $expectedTests,\s+Failures: [1-9]") { throw 'The uncorrected control must fail regression assertions.' }

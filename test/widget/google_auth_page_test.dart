@@ -131,6 +131,26 @@ void main() {
     },
   );
 
+  testWidgets('welcome offers a new Google choice for an attempt that cannot '
+      'be checked', (tester) async {
+    final auth = _GoogleUiFake(step: GoogleAuthStep.uncertain)
+      ..pending = true
+      ..checkable = false;
+    final app = WelcomeUiController(googleAuth: auth);
+    addTearDown(app.dispose);
+    await tester.pumpWidget(
+      welcomeUiTestApp(app, WelcomePage(controller: app)),
+    );
+    await tester.pumpAndSettle();
+    final recovery = find.byKey(const ValueKey('welcome-google-recovery'));
+    final fr = lookupAppLocalizations(const Locale('fr'));
+    expect(
+      find.descendant(of: recovery, matching: find.text(fr.google_continue)),
+      findsOneWidget,
+    );
+    expect(find.text(fr.google_resume), findsNothing);
+  });
+
   testWidgets(
     'failed welcome cancellation preserves explicit recovery until cancellation succeeds',
     (tester) async {
@@ -399,6 +419,55 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  for (final covered in <bool>[false, true]) {
+    testWidgets('a session admitted by Google, opened from the login and '
+        '${covered ? 'under another page' : 'shown'}, closes both', (
+      tester,
+    ) async {
+      final auth = _GoogleUiFake();
+      final app = WelcomeUiController(googleAuth: auth);
+      addTearDown(app.dispose);
+      await tester.pumpWidget(
+        welcomeUiTestApp(app, const Scaffold(body: Text('accueil'))),
+      );
+      final navigator = tester.state<NavigatorState>(find.byType(Navigator));
+      void push(Widget page) => unawaited(
+        navigator.push<void>(MaterialPageRoute<void>(builder: (_) => page)),
+      );
+      push(AuthenticationPage(controller: app, loginOnly: true));
+      await tester.pumpAndSettle();
+      push(
+        GoogleAuthenticationPage(
+          controller: app,
+          purpose: GoogleAuthPurpose.authenticate,
+        ),
+      );
+      await tester.pumpAndSettle();
+      if (covered) {
+        push(const Scaffold(body: Text('par-dessus')));
+        await tester.pumpAndSettle();
+      }
+      final google = find.byType(GoogleAuthenticationPage, skipOffstage: false);
+      final login = find.byType(AuthenticationPage, skipOffstage: false);
+      expect(google, findsOneWidget);
+      expect(login, findsOneWidget);
+
+      app.admit(const UserProfile(userId: 'registered'));
+      auth.admit();
+      await tester.pumpAndSettle();
+      expect(google, findsNothing);
+      expect(login, findsNothing);
+      if (covered) {
+        expect(find.text('par-dessus'), findsOneWidget);
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+      }
+      expect(find.text('accueil').hitTestable(), findsOneWidget);
+      expect(navigator.canPop(), isFalse);
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   for (final purpose in [
     GoogleAuthPurpose.authenticate,
@@ -1158,6 +1227,9 @@ class _GoogleUiFake extends GoogleAuthController {
   bool get isBusy => providerBusy;
   @override
   bool get hasPendingIntent => pending || isBusy;
+  bool checkable = true;
+  @override
+  bool get canResume => pending && checkable;
   @override
   Future<void> begin(GoogleAuthPurpose purpose) async {
     begins++;
@@ -1165,6 +1237,11 @@ class _GoogleUiFake extends GoogleAuthController {
     if (!pending) {
       pickerRequests++;
     }
+    notifyListeners();
+  }
+
+  void admit() {
+    current = const GoogleAuthState(step: GoogleAuthStep.authenticated);
     notifyListeners();
   }
 

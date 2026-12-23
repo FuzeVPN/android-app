@@ -1,3 +1,133 @@
+# Android 1.4.2+80402 — 2026-12-23
+
+## Français
+
+Cette version corrige des défauts et n’ajoute pas de fonction.
+
+- VPN plus stable : un tunnel connecté n’est plus arrêté parce qu’aucun
+  autre essai n’est possible, au réveil du téléphone ou quand un serveur
+  OpenVPN annonce son redémarrage. L’app tente de rétablir la connexion et
+  affiche « Reconnexion… » au lieu de rester sur « Connecté » quand plus
+  rien ne passe, par exemple après la perte du Wi-Fi.
+- App arrêtée par Android ou par un plantage pendant une connexion : sur
+  Android 11 et plus (et le plus souvent sur Android 10), le VPN se rétablit
+  de lui-même, même sans « VPN permanent ». La notification restait sur
+  « Connexion active » sans aucun VPN. Android 8 et 9 ne sont
+  pas concernés par cette correction.
+- Automatique : un échec de tous les essais ne fait plus écarter WireGuard
+  et AmneziaWG pendant 24 h. Quand le réseau bloque un tunnel WireGuard
+  déjà établi, l’app essaie Furtif d’elle-même, et inversement. Un tunnel
+  déjà établi ne passe pas seul à AmneziaWG, ni d’AmneziaWG à un autre
+  protocole : si « Reconnexion… » dure, touchez « Annuler », puis « Se
+  connecter ».
+- OpenVPN : un certificat qui expire pendant une longue connexion est
+  renouvelé. Un serveur qui ne répond pas est signalé comme tel.
+- Annuler et se déconnecter gagnent toujours sur les demandes en cours : une
+  réponse tardive ne relance plus rien. « Se déconnecter » arrête le VPN même
+  quand le téléphone n’a plus de place pour l’enregistrer.
+- Emplacements et apps hors VPN : l’app vérifie ce qu’elle sait déjà avant
+  d’arrêter le tunnel en place. « Reconnecter » garde le protocole en cours
+  (en Automatique, l’app peut en essayer un autre) et prévient que du trafic
+  peut sortir un instant avec votre adresse IP réelle.
+- Appareil retiré du compte depuis ailleurs : l’app le dit et explique
+  comment l’inscrire à nouveau. Un changement d’emplacement interrompu ne
+  laisse plus un profil inutilisable.
+- Au démarrage, un VPN déjà actif se voit et s’arrête sans attendre la
+  réponse du service. La connexion au serveur préparé reste proposée si le
+  service est injoignable, même après plusieurs heures.
+- Tuile des réglages rapides : elle ne propose plus un emplacement que
+  l’app a quitté, ni « Prêt » quand l’appui ne peut pas aboutir. Après une
+  extinction ou un redémarrage normal du téléphone, elle n’affiche plus
+  « Connecté » sans VPN et ne se fige plus sur un ancien état ; avec le VPN
+  permanent, elle se met à jour au bout d’une minute et demie environ. Si le
+  téléphone est éteint moins de deux minutes après son démarrage, elle peut
+  encore montrer l’ancien état au démarrage suivant, en général pendant une
+  minute et demie au plus.
+- Achats : un paiement en attente est repris au retour dans l’app. Un achat
+  annulé, suspendu ou refusé est annoncé comme tel. Un compte invité créé
+  par un paiement abandonné n’empêche plus de restaurer un abonnement.
+- SmartDNS : au retour dans l’app, la page montre l’adresse du réseau en
+  cours. Elle signale un réseau qui change pendant l’autorisation ou qui n’a
+  pas d’adresse IPv4, ainsi que le VPN d’une autre app, et donne la date du
+  prochain changement possible.
+- Bloqueur de publicité : l’app signale que le « DNS privé » choisi dans
+  Android peut empêcher ce blocage.
+- Android TV et accessibilité : un second appui sur OK n’agit plus sur un
+  autre bouton quand le premier se grise, focus visible en thème clair,
+  textes et codes QR lisibles à 200 %, adresse affichée pour gérer
+  l’abonnement, copie annoncée au lecteur d’écran.
+
+Ces corrections sont couvertes par des tests automatisés. Restent à vérifier
+sur un appareil physique : le retour du VPN après l’arrêt de l’app et la
+tuile après un redémarrage, essayés seulement sur des appareils émulés,
+ainsi que les bascules entre réseaux, les achats Google Play réels, le
+lecteur d’écran et la télécommande. Les textes autres que le français et
+l’anglais n’ont pas été relus par des locuteurs natifs.
+
+## English
+
+This version fixes defects and adds no feature.
+
+- Steadier VPN: a connected tunnel is no longer stopped because no other
+  attempt is possible, when the phone wakes up, or when an OpenVPN server
+  announces its restart. The app tries to restore the connection and shows
+  "Reconnecting…" instead of staying on "Connected" when nothing goes
+  through any more, for example after losing Wi-Fi.
+- App ended by Android or by a crash while connected: on Android 11 and later
+  (and most of the time on Android 10), the VPN comes back by itself, even
+  without "Always-on VPN". The notification used to keep saying that the
+  connection was active, with no VPN at all. This fix does not apply
+  to Android 8 and 9.
+- Automatic: a failure of every attempt no longer sets WireGuard and
+  AmneziaWG aside for 24 hours. When the network blocks a WireGuard tunnel
+  that is already up, the app tries Stealth by itself, and the other way
+  round. A tunnel that is already up does not move to AmneziaWG by itself,
+  nor from AmneziaWG to another protocol: if "Reconnecting…" lasts, tap
+  Cancel, then Connect.
+- OpenVPN: a certificate that expires during a long connection is renewed.
+  A server that does not respond is reported as such.
+- Cancel and Disconnect always win over the requests under way: a late
+  answer no longer starts anything again. Disconnect stops the VPN even when
+  the phone has no room left to record it.
+- Locations and apps outside the VPN: the app checks what it already knows
+  before it stops the current tunnel. "Reconnect" keeps the protocol in use
+  (in Automatic, the app may try another one) and warns that traffic may
+  briefly leave with your real IP address.
+- Device removed from the account elsewhere: the app says so and explains
+  how to register it again. An interrupted change of location no longer
+  leaves an unusable profile behind.
+- At startup, a VPN that is already on can be seen and stopped without
+  waiting for the service to answer. Connecting to the prepared server is
+  still offered when the service is unreachable, even after several hours.
+- Quick Settings tile: it no longer offers a location the app has left, nor
+  "Ready" when its tap cannot succeed.
+  After the phone is turned off or restarted normally, it no longer says
+  "Connected" without a VPN, nor freezes on an old state; with "Always-on
+  VPN", it updates after about a minute and a half. If the phone is turned
+  off less than two minutes after it started, the tile may still show the old
+  state at the next start, usually for a minute and a half at most.
+- Purchases: a pending payment is picked up when you return to the app. A
+  cancelled, suspended or refused purchase is reported as such. A guest
+  account created by an abandoned payment no longer prevents restoring a
+  subscription.
+- SmartDNS: when you return to the app, the page shows the address of the
+  network in use. It reports a network that changes during the authorization
+  or that has no IPv4 address, points out the VPN of another app and gives
+  the date of the next possible change.
+- Ad blocker: the app points out that the Private DNS set in Android may
+  stop ads from being blocked.
+- Android TV and accessibility: a second press on OK no longer acts on
+  another button when the first one goes grey, visible focus in the light
+  theme, texts and QR codes readable at 200%, address shown to manage the
+  subscription, copy announced to the screen reader.
+
+These fixes are covered by automated tests. Still to verify on a physical
+device: the return of the VPN after the app is ended and the tile after a
+restart, both tried on emulated devices only, as well as switching between
+networks, real Google Play purchases, the screen reader and the remote. The
+texts in languages other than French and English have not been reviewed by
+native speakers.
+
 # Android 1.4.0+80400 — 2026-12-19
 
 ## Français

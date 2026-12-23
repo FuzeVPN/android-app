@@ -14,7 +14,7 @@ class UnavailableCoreSession final : public CoreSession {
     if (callbacks != nullptr) callbacks->OnCoreState("error", "core_unavailable");
     return false;
   }
-  void Stop() override {}
+  void Stop(bool) override {}
   bool IsConnected() const override { return false; }
   CoreStatistics Statistics() const override { return {}; }
 };

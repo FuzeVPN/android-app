@@ -282,6 +282,56 @@ class SecureKeystoreStoreTest {
         assertEquals("saved", reopened.read(scope, "profile"))
     }
 
+    @Test fun aRefusedFavoriteChangeCannotReturnWithAnUnrelatedWrite() {
+        val fixture = Fixture()
+        val other = SecureKeystoreStore(fixture.encrypted, fixture.privacy, fixture.keys::get)
+        val slot = SecureStorageKeyPolicy.preference(SecureAppPreference.FAVORITE_LOCATIONS)
+        val theme = SecureStorageKeyPolicy.preference(SecureAppPreference.THEME_MODE)
+        val original = FavoriteLocations.encode(listOf("fr-01"))
+        val changed = FavoriteLocations.encode(listOf("fr-01", "us-02"))
+        fixture.store.write(slot.scope, slot.key, original)
+        fixture.encrypted.failNextCommit = true
+        assertCode("secure_storage_write_failed") { fixture.store.write(slot.scope, slot.key, changed) }
+        assertEquals(original, fixture.store.read(slot.scope, slot.key))
+        assertEquals(original, other.read(slot.scope, slot.key))
+
+        fixture.store.write(theme.scope, theme.key, "dark")
+        val reopened = fixture.reopen()
+        assertEquals("dark", reopened.read(theme.scope, theme.key))
+        assertEquals(original, reopened.read(slot.scope, slot.key))
+
+        fixture.store.write(slot.scope, slot.key, changed)
+        assertEquals(changed, fixture.reopen().read(slot.scope, slot.key))
+    }
+
+    @Test fun aRefusedFirstFavoriteLeavesNoneEvenIfItsRollbackFailedToo() {
+        val fixture = Fixture()
+        val slot = SecureStorageKeyPolicy.preference(SecureAppPreference.FAVORITE_LOCATIONS)
+        fixture.encrypted.failNextCommit = true
+        fixture.encrypted.failOnCommit = fixture.encrypted.commits + 2
+        assertCode("secure_storage_write_failed") {
+            fixture.store.write(slot.scope, slot.key, FavoriteLocations.encode(listOf("fr-01")))
+        }
+        assertEquals(null, fixture.store.read(slot.scope, slot.key))
+        fixture.store.write(scope, "another.preference", "saved")
+        val reopened = fixture.reopen()
+        assertEquals(null, reopened.read(slot.scope, slot.key))
+        assertEquals("saved", reopened.read(scope, "another.preference"))
+    }
+
+    // The app keeps such a choice applied and says it is not saved yet, unlike the favorites and exclusions
+    // it takes back: a later write may then save it.
+    @Test fun aRefusedChoiceTheAppKeepsApplyingIsSavedByTheNextWrite() {
+        val fixture = Fixture()
+        val theme = SecureStorageKeyPolicy.preference(SecureAppPreference.THEME_MODE)
+        fixture.store.write(theme.scope, theme.key, "light")
+        fixture.encrypted.failNextCommit = true
+        assertCode("secure_storage_write_failed") { fixture.store.write(theme.scope, theme.key, "dark") }
+        assertEquals("light", fixture.reopen().read(theme.scope, theme.key))
+        fixture.store.write(scope, "another.preference", "saved")
+        assertEquals("dark", fixture.reopen().read(theme.scope, theme.key))
+    }
+
     @Test fun failedEncryptionNeverPartiallyPublishesAnAtomicReplacement() {
         val fixture = Fixture()
         fixture.store.writeAtomically(scope, mapOf("profile" to "old-profile", "certificate" to "old-cert"))

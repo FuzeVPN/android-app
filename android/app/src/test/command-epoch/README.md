@@ -20,7 +20,9 @@ Exécution (31 tests JUnit) avec les dépendances déjà en cache :
 Le dossier de sortie doit être extérieur au dépôt ou dans son dossier racine
 `build/`. Les dossiers de sources sont refusés. La suite ne fait pas partie de
 la découverte automatique de `testDebugUnitTest` : ce runner direct est son
-point d'entrée. Il conserve les sources extraites, les journaux et le reçu JSON.
+point d'entrée. Il conserve les sources extraites, les journaux et le reçu JSON
+(empreintes du pont, du template, des autres sources lues et du lanceur
+`HostJUnit.java`, qui compte les cas).
 `-JavaHome` et `-ModuleCache` permettent de passer explicitement le JDK et le
 dossier `caches/modules-2/files-2.1` de Gradle. Par défaut, le runner utilise
 `JAVA_HOME` (ou Java dans PATH), puis `GRADLE_USER_HOME` (ou le dossier `.gradle`

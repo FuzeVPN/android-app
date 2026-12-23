@@ -1,7 +1,7 @@
 @file:Suppress("UnstableApiUsage")
 
 import com.android.build.api.artifact.SingleArtifact
-import java.util.Base64
+import com.android.build.api.variant.BuildConfigField
 
 plugins {
     id("com.android.application")
@@ -18,16 +18,10 @@ val patchedWireGuardAar = rootProject.file(
     "third_party/wireguard-android/dist/tunnel-1.0.20260102-fuzevpn-fgs.aar",
 )
 // Debug builds only: the Dart client's FUZEVPN_API_BASE_URL override must also reach the native
-// certificate renewal. Flutter passes each --dart-define base64-encoded in "dart-defines".
-val debugApiBaseUrl = providers.gradleProperty("dart-defines").map { defines ->
-    defines.split(",")
-        .mapNotNull { runCatching { String(Base64.getDecoder().decode(it), Charsets.UTF_8) }.getOrNull() }
-        .firstOrNull { it.startsWith("FUZEVPN_API_BASE_URL=") }
-        ?.substringAfter("=")
-        // Embedded in a Java string literal: nothing outside this URL shape is accepted.
-        ?.takeIf { Regex("https://[A-Za-z0-9.-]+(:[0-9]{1,5})?(/[A-Za-z0-9._~/-]*)?").matches(it) }
-        .orEmpty()
-}.orElse("")
+// requests. Flutter passes each --dart-define base64-encoded in "dart-defines". Read only when a
+// debug BuildConfig is generated: an address native code cannot follow stops that build.
+val debugApiBaseUrl = providers.gradleProperty("dart-defines").orElse("")
+    .map { defines -> com.fuzevpn.build.DebugApiBaseUrl.fromDartDefines(defines) }
 // The stealth engine (Xray-core) is linked into the patched AAR's libwg-go. Its version, read from
 // that AAR's metadata (xrayCore.engineVersion), is what Flutter offers and the API is told; an AAR
 // built before the engine has no such member: no engine, an empty version.
@@ -106,6 +100,11 @@ android {
                 cppFlags += "-std=c++20"
             }
         }
+    }
+
+    // Helpers of the instrumented tests which the JVM tests also exercise.
+    sourceSets {
+        for (name in listOf("test", "androidTest")) getByName(name).java.srcDir("src/sharedTest/kotlin")
     }
 
     buildTypes {
@@ -187,7 +186,7 @@ android.buildTypes.configureEach {
     val selected = usePatchedWireGuardAar.get()
     val needsPatchedRuntime = type != "debug" || selected
     buildConfigField("boolean", "USE_PATCHED_WIREGUARD_AAR", needsPatchedRuntime.toString())
-    buildConfigField("String", "DEBUG_API_BASE_URL", "\"${if (type == "debug") debugApiBaseUrl.get() else ""}\"")
+    buildConfigField("String", "DEBUG_API_BASE_URL", "\"\"")
     // Empty without the patched AAR: the Maven one has no stealth engine.
     buildConfigField("String", "STEALTH_ENGINE_VERSION", "\"${if (needsPatchedRuntime) stealthEngineVersion.get() else ""}\"")
     val verification = tasks.register("verify${type.replaceFirstChar { it.uppercaseChar() }}WireGuardAar") {
@@ -207,6 +206,11 @@ android.buildTypes.configureEach {
 }
 
 androidComponents.onVariants { variant ->
+    if (variant.buildType == "debug") {
+        requireNotNull(variant.buildConfigFields).put(
+            "DEBUG_API_BASE_URL", debugApiBaseUrl.map { BuildConfigField("String", "\"$it\"", null) },
+        )
+    }
     val verification = wireGuardChecks.getValue(requireNotNull(variant.buildType))
     val suffix = variant.name.replaceFirstChar { it.uppercaseChar() }
     tasks.matching { it.name == "pre${suffix}Build" || it.name == "generate${suffix}BuildConfig" }

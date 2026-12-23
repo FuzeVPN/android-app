@@ -95,6 +95,22 @@ class SystemVpnResumeTest {
         assertFalse(armed.recoveryConsumed)
     }
 
+    // A proof written for a tunnel that was stopped before it could be shown: the record it replaced is back,
+    // as it was, and what the proof had acknowledged is not.
+    @Test fun aRecordPutBackIsTheOneTheUnshownProofReplaced() {
+        val memory = Memory()
+        val registry = registry(memory)
+        registry.arm(profile(), session(), identity)
+        val reserved = notNull(registry.reserve(session(), identity))
+        val raw = memory.value
+        notNull(registry.complete(session(), identity))
+        assertEquals(SystemVpnResumeStatus.READY, registry.snapshot()!!.status)
+        registry.putBack(reserved)
+        assertEquals(raw, memory.value)
+        assertEquals(SystemVpnResumeStatus.RESERVED, registry.snapshot()!!.status)
+        assertNotNull(registry.complete(session(), identity))
+    }
+
     @Test fun openVpnRecoveryBudgetIsPersistedAndNeverResetByCompletion() {
         val registry = registry()
         registry.arm(openVpnProfile(), session(), identity)
@@ -442,23 +458,24 @@ class SystemVpnResumeTest {
 
     // Campaign 26/11 (D1): a process restart that waits for a network keeps the restart armed while
     // its host runs (isAlwaysOn() answers only for an established VPN), the record still READY.
+    // VM, 23/12/2026: a tunnel established without the permanent VPN is armed too.
     @Test fun processRestartArmedTruthTable() {
         var armed = 0
         var whileWaiting = 0
         for (sdk in listOf(28, 29, 36)) for (patched in listOf(false, true)) for (holds in listOf(0, 1, 2))
             for (resumable in listOf(false, true)) for (alwaysOn in listOf(null, false, true))
                 for (waiting in listOf(false, true)) {
-                    val expected = sdk >= 29 && patched && holds == 0 && resumable && (alwaysOn == true || waiting)
+                    val expected = sdk >= 29 && patched && holds == 0 && resumable && (alwaysOn != null || waiting)
                     assertEquals("$sdk $patched $holds $resumable $alwaysOn $waiting", expected,
                         processRestartArmed(sdk, patched, holds, resumable, alwaysOn, waiting))
                     if (expected) armed += 1
-                    if (expected && alwaysOn != true) whileWaiting += 1
+                    if (expected && alwaysOn == null) whileWaiting += 1
                 }
-        assertEquals(8, armed)
-        assertEquals("only a waiting restart arms without the permanent VPN seen on", 4, whileWaiting)
-        // Without the new argument, the arming is the one before the wait existed.
+        assertEquals(10, armed)
+        assertEquals("only a waiting restart arms before any tunnel of this process", 2, whileWaiting)
         assertFalse(processRestartArmed(36, true, 0, true, null))
         assertTrue(processRestartArmed(36, true, 0, true, true))
+        assertTrue(processRestartArmed(36, true, 0, true, false))
         // Never for a record that is not READY, a hold in progress, Android 8-9 or the debug runtime.
         assertFalse(processRestartArmed(36, true, 0, false, null, true))
         assertFalse(processRestartArmed(36, true, 1, true, null, true))

@@ -3,24 +3,42 @@
 package stealth
 
 import (
+	"bytes"
 	"context"
+	"crypto/ecdh"
+	"crypto/ecdsa"
+	"crypto/elliptic"
+	"crypto/rand"
+	"crypto/tls"
+	"crypto/x509"
+	"encoding/base64"
 	"errors"
 	"fmt"
 	"io"
+	"log"
+	"math/big"
 	"net"
+	"net/http"
+	"net/http/httptest"
+	"strings"
 	"sync"
 	"sync/atomic"
 	"syscall"
 	"testing"
 	"time"
+	"unsafe"
 
 	"github.com/xtls/xray-core/common"
 	"github.com/xtls/xray-core/common/buf"
+	xlog "github.com/xtls/xray-core/common/log"
 	xnet "github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/session"
 	"github.com/xtls/xray-core/features/outbound"
 	"github.com/xtls/xray-core/transport"
 	"github.com/xtls/xray-core/transport/internet"
+	"github.com/xtls/xray-core/transport/internet/reality"
+	"github.com/xtls/xray-core/transport/internet/splithttp"
+	"github.com/xtls/xray-core/transport/internet/stat"
 )
 
 // entry is a fake stealth entry: it accepts TCP connections and holds them.
@@ -596,6 +614,291 @@ func TestXHTTPPoolsFollowOutboundLifetime(t *testing.T) {
 		closed(t, client, 3*time.Second)
 		if active.Len() != 0 || tracked() != 0 {
 			t.Fatalf("cycle %d retained %d pools and %d connections", cycle, active.Len(), tracked())
+		}
+	}
+}
+
+// refusals counts the negotiations an entry refused, and those the engine closed.
+type refusals struct{ refused, closedByEngine atomic.Int32 }
+
+// refuse makes e refuse every negotiation once it read the ClientHello: it
+// closes the connection, or answers without TLS and leaves its side open.
+func (e *entry) refuse(t *testing.T, closes bool) *refusals {
+	t.Helper()
+	r := new(refusals)
+	one := func(conn net.Conn) {
+		defer conn.Close()
+		if _, err := conn.Read(make([]byte, 4096)); err != nil {
+			return
+		}
+		if closes {
+			conn.Close()
+			r.refused.Add(1)
+			return
+		}
+		conn.Write([]byte("HTTP/1.1 400 Bad Request\r\n\r\n"))
+		r.refused.Add(1)
+		conn.SetReadDeadline(time.Now().Add(10 * time.Second))
+		_, err := io.Copy(io.Discard, conn)
+		var timeout net.Error
+		if !errors.As(err, &timeout) || !timeout.Timeout() {
+			r.closedByEngine.Add(1)
+		}
+	}
+	go func() {
+		for {
+			select {
+			case conn := <-e.accepted:
+				go one(conn)
+			case <-t.Context().Done():
+				return
+			}
+		}
+	}()
+	return r
+}
+
+// eventually waits for done, at most within.
+func eventually(within time.Duration, done func() bool) bool {
+	for deadline := time.Now().Add(within); !done(); time.Sleep(10 * time.Millisecond) {
+		if time.Now().After(deadline) {
+			return false
+		}
+	}
+	return true
+}
+
+func TestRefusedNegotiationsLeaveNoConnection(t *testing.T) {
+	const negotiations = 5
+	for _, transport := range []string{TransportRaw, TransportXHTTP} {
+		for _, closes := range []bool{true, false} {
+			name, extra := transport+", closed by the entry", ""
+			if !closes {
+				name = transport + ", left open by the entry"
+			}
+			if transport == TransportXHTTP {
+				extra = `,"path":"/p"`
+			}
+			t.Run(name, func(t *testing.T) {
+				install(t)
+				e := newEntry(t)
+				r := e.refuse(t, closes)
+				wg := wireGuard(t)
+				_, local := start(t, wg, serverJSONText("127.0.0.1", e.port(), transport, "0123", extra))
+				opened := map[net.Conn]struct{}{}
+				if !eventually(15*time.Second, func() bool {
+					send(t, wg, local)
+					connections.lock.Lock()
+					for conn := range connections.open {
+						opened[conn] = struct{}{}
+					}
+					connections.lock.Unlock()
+					return r.refused.Load() >= negotiations
+				}) {
+					t.Fatalf("negotiations refused: %d", r.refused.Load())
+				}
+				// Neither Stop nor Switch: the failure alone releases them.
+				held := func() (n int) {
+					for conn := range opened {
+						if !isClosed(conn) {
+							n++
+						}
+					}
+					return n
+				}
+				if !eventually(5*time.Second, func() bool { return held() == 0 && tracked() == 0 }) {
+					t.Fatalf("after %d refused negotiations: %d connections open, %d tracked", r.refused.Load(), held(), tracked())
+				}
+				if !closes && !eventually(time.Second, func() bool { return r.closedByEngine.Load() == r.refused.Load() }) {
+					t.Fatalf("the entry saw %d of its %d connections closed", r.closedByEngine.Load(), r.refused.Load())
+				}
+			})
+		}
+	}
+}
+
+// siteCertificate is the self-signed certificate of www.exemple.test: one for
+// the whole process, since x509 accepts fallback roots only once.
+var siteCertificate = sync.OnceValue(func() tls.Certificate {
+	key := common.Must2(ecdsa.GenerateKey(elliptic.P256(), rand.Reader))
+	template := &x509.Certificate{
+		SerialNumber: big.NewInt(1), DNSNames: []string{"www.exemple.test"}, IsCA: true, BasicConstraintsValid: true,
+		NotBefore: time.Now().Add(-time.Hour), NotAfter: time.Now().Add(24 * time.Hour),
+	}
+	der := common.Must2(x509.CreateCertificate(rand.Reader, template, template, key.Public(), key))
+	return tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key, Leaf: common.Must2(x509.ParseCertificate(der))}
+})
+
+var trustSiteCertificate = sync.OnceFunc(func() {
+	roots := x509.NewCertPool()
+	roots.AddCert(siteCertificate().Leaf)
+	x509.SetFallbackRoots(roots)
+})
+
+// site is a local TLS site for www.exemple.test. closed counts the connections
+// that ended, all of them by the client's side until the test does.
+func site(t *testing.T) (server *httptest.Server, requests, closed *atomic.Int32) {
+	t.Helper()
+	requests, closed = new(atomic.Int32), new(atomic.Int32)
+	server = httptest.NewUnstartedServer(http.HandlerFunc(func(http.ResponseWriter, *http.Request) { requests.Add(1) }))
+	server.EnableHTTP2 = true
+	server.TLS = &tls.Config{MinVersion: tls.VersionTLS13, Certificates: []tls.Certificate{siteCertificate()}}
+	server.Config.ErrorLog = log.New(io.Discard, "", 0)
+	server.Config.ConnState = func(_ net.Conn, state http.ConnState) {
+		if state == http.StateClosed {
+			closed.Add(1)
+		}
+	}
+	server.StartTLS()
+	t.Cleanup(server.Close)
+	return server, requests, closed
+}
+
+func TestXHTTPConnectionIsReusedByTheNextSession(t *testing.T) {
+	r := install(t)
+	// Xray's own XHTTP server behind REALITY, which borrows a local site.
+	borrowed, _, _ := site(t)
+	key, err := ecdh.X25519().GenerateKey(rand.Reader)
+	if err != nil {
+		t.Fatal(err)
+	}
+	free, err := net.Listen("tcp4", "127.0.0.1:0")
+	if err != nil {
+		t.Fatal(err)
+	}
+	port := free.Addr().(*net.TCPAddr).Port
+	free.Close()
+	sessions := make(chan stat.Connection, 16)
+	listener, err := splithttp.ListenXH(t.Context(), xnet.LocalHostIP, xnet.Port(port), &internet.MemoryStreamConfig{
+		ProtocolName:     "splithttp",
+		ProtocolSettings: splitHTTPConfig(&Server{Path: "/p", MaxConnections: 1}),
+		SecuritySettings: &reality.Config{
+			Type: "tcp", Dest: borrowed.Listener.Addr().String(), ServerNames: []string{"www.exemple.test"},
+			PrivateKey: key.Bytes(), ShortIds: [][]byte{{0x01, 0x23, 0, 0, 0, 0, 0, 0}},
+		},
+	}, func(conn stat.Connection) { sessions <- conn })
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer listener.Close()
+	wg := wireGuard(t)
+	server := serverJSONText("127.0.0.1", port, TransportXHTTP, "0123", `,"path":"/p","max_parallel_connections":1`)
+	handle, local := start(t, wg, strings.Replace(server, testPublicKey, base64.RawURLEncoding.EncodeToString(key.PublicKey().Bytes()), 1))
+	// carried returns the next session once it carried WireGuard's datagram. Only
+	// one is sent: REALITY's server may hold its first negotiation for five
+	// seconds, and any datagram left over would open a session of its own.
+	carried := func() stat.Connection {
+		t.Helper()
+		send(t, wg, local)
+		var conn stat.Connection
+		select {
+		case conn = <-sessions:
+		case <-time.After(20 * time.Second):
+			t.Fatalf("no XHTTP session reached the entry: %v", r.codes())
+		}
+		var read []byte
+		buffer := make([]byte, 4096)
+		for !bytes.Contains(read, []byte("handshake initiation")) {
+			n, err := conn.Read(buffer)
+			if read = append(read, buffer[:n]...); err != nil {
+				t.Fatalf("the session ended after %q: %v", read, err)
+			}
+		}
+		return conn
+	}
+	first := carried()
+	first.Close()
+	guard := current.guard
+	if !eventually(5*time.Second, func() bool {
+		guard.lock.Lock()
+		defer guard.lock.Unlock()
+		return guard.cancel == nil
+	}) {
+		t.Fatal("the first session did not end")
+	}
+	if tracked() != 1 || r.protected() != 1 {
+		t.Fatalf("after the first session: %d connections tracked, %d opened", tracked(), r.protected())
+	}
+	second := carried()
+	if first.RemoteAddr().String() != second.RemoteAddr().String() || r.protected() != 1 {
+		t.Fatalf("the next session opened another connection: %d opened", r.protected())
+	}
+	Stop(handle)
+	if tracked() != 0 {
+		t.Fatalf("connections tracked after stop: %d", tracked())
+	}
+}
+
+// A valid certificate that is not REALITY's means that a real site answered:
+// Xray then browses it, as a web browser would. Closing that connection at once
+// would tell the two apart, so it lives until the site, a switch or a stop
+// closes it.
+func TestRealSiteKeepsItsBrowserLikeConnection(t *testing.T) {
+	r := install(t)
+	real, requests, closed := site(t)
+	t.Setenv("GODEBUG", "x509usefallbackroots=1")
+	trustSiteCertificate()
+	wg := wireGuard(t)
+	handle, local := start(t, wg, serverJSONText("127.0.0.1", real.Listener.Addr().(*net.TCPAddr).Port, TransportRaw, "0123", ""))
+	send(t, wg, local)
+	// The outbound dials five times, then gives the session up.
+	if !eventually(10*time.Second, func() bool { return requests.Load() == 5 }) {
+		t.Fatalf("the site was browsed %d times: %v", requests.Load(), r.codes())
+	}
+	time.Sleep(1500 * time.Millisecond)
+	if closed.Load() != 0 || tracked() != 5 {
+		t.Fatalf("%d browser-like connections closed, %d tracked", closed.Load(), tracked())
+	}
+	Stop(handle)
+	if !eventually(3*time.Second, func() bool { return closed.Load() == 5 }) || tracked() != 0 {
+		t.Fatalf("after stop: %d connections closed, %d tracked", closed.Load(), tracked())
+	}
+}
+
+// moveCivilClock is reading as time.Now gives it once the civil clock moved by
+// delta: the monotonic reading it also holds does not change.
+func moveCivilClock(t *testing.T, reading time.Time, delta time.Duration) time.Time {
+	t.Helper()
+	moved := reading
+	// Civil seconds sit above the 30 bits of the nanoseconds (package time).
+	wall := (*uint64)(unsafe.Pointer(&moved))
+	*wall += uint64(int64(delta/time.Second)) << 30
+	if moved.Round(0).Sub(reading.Round(0)) != delta || moved.Sub(reading) != 0 {
+		t.Fatalf("time.Time has another layout: civil %v, monotonic %v", moved.Round(0).Sub(reading.Round(0)), moved.Sub(reading))
+	}
+	return moved
+}
+
+func TestLogLimitIgnoresTheCivilClock(t *testing.T) {
+	r := install(t)
+	began := time.Now()
+	previousNow, previousLog := logNow, lastLog.Swap(0)
+	defer func() { logNow = previousNow; lastLog.Store(previousLog) }()
+	report := func(after, civil time.Duration) int {
+		reading := moveCivilClock(t, began.Add(after), civil)
+		logNow = func() time.Time { return reading }
+		var calls sync.WaitGroup
+		for range 32 {
+			calls.Go(func() { quietLog{}.Handle(&xlog.GeneralMessage{Severity: xlog.Severity_Error}) })
+		}
+		calls.Wait()
+		return r.count(LogXrayError)
+	}
+	for _, step := range []struct {
+		name         string
+		after, civil time.Duration
+		reported     int
+	}{
+		{"first message", 0, 0, 1},
+		{"within a second", 900 * time.Millisecond, 0, 1},
+		{"clock set back within the second", 950 * time.Millisecond, -time.Hour, 1},
+		{"a second later, clock set back", time.Second, -time.Hour, 2},
+		{"clock set forward within the second", 1500 * time.Millisecond, time.Hour, 2},
+		{"a second later, clock set forward", 2 * time.Second, time.Hour, 3},
+		{"a second later, clock right again", 3 * time.Second, 0, 4},
+	} {
+		if reported := report(step.after, step.civil); reported != step.reported {
+			t.Fatalf("%s: %d codes reported, %d expected", step.name, reported, step.reported)
 		}
 	}
 }

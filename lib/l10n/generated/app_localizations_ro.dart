@@ -242,11 +242,11 @@ class AppLocalizationsRo extends AppLocalizations {
   String get splitTunnel_title => 'Aplicații în afara VPN-ului';
 
   @override
-  String get splitTunnel_allInVpn => 'Toate aplicațiile folosesc VPN-ul.';
+  String get splitTunnel_allInVpn => 'Nicio aplicație nu este exclusă din VPN.';
 
   @override
   String get splitTunnel_intro =>
-      'Aplicațiile bifate nu folosesc VPN-ul: se conectează prin rețeaua ta obișnuită, cu adresa ta IP reală. FuzeVPN rămâne mereu în VPN.';
+      'Aplicațiile bifate nu folosesc VPN-ul: se conectează prin rețeaua ta obișnuită, cu adresa ta IP reală. FuzeVPN nu poate fi exclus. Un alt profil Android, cum ar fi profilul de serviciu, are nevoie de propriul VPN.';
 
   @override
   String get splitTunnel_search => 'Caută o aplicație';
@@ -268,6 +268,10 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Conexiunea curentă păstrează lista cu care a pornit. Noua listă se aplică de la următoarea conectare sau imediat, dacă te reconectezi.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'În timpul reconectării, este posibil ca toate aplicațiile tale să folosească pentru scurt timp rețeaua ta obișnuită, cu adresa ta IP reală.';
 
   @override
   String get splitTunnel_reconnect => 'Reconectează-te';
@@ -329,11 +333,14 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Un alt profil AmneziaWG este asociat acestui dispozitiv. Elimină profilul vechi înainte de a crea unul nou.';
+      'Un profil AmneziaWG vechi este încă asociat acestui dispozitiv. Pentru a crea unul nou, alege altă locație sau elimină acest dispozitiv din Cont → Gestionează dispozitivele mele, apoi reconectează-te.';
 
   @override
   String get connection_amneziaTimeout =>
       'Conectarea prin AmneziaWG a eșuat. Încearcă alt protocol sau altă rețea.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG nu răspunde';
 
   @override
   String get connection_amneziaRemoved =>
@@ -384,7 +391,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Confirmă-ți adresa de e-mail pentru a folosi VPN-ul pe acest telefon.';
+      'Confirmă-ți adresa de e-mail pentru a folosi VPN-ul pe acest dispozitiv.';
 
   @override
   String get verification_resend => 'Retrimite e-mailul';
@@ -483,7 +490,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get trust_note =>
-      'Închiderea aplicației nu oprește VPN-ul. Pentru a-l opri, folosește Deconectare.';
+      'Închiderea aplicației nu oprește VPN-ul. Pentru a-l opri, folosește „Deconectează-te”.';
 
   @override
   String get locations_none => 'Momentan nu există locații disponibile.';
@@ -520,11 +527,22 @@ class AppLocalizationsRo extends AppLocalizations {
   String get devices_empty => 'Încă nu este înregistrat niciun dispozitiv VPN.';
 
   @override
+  String get devices_outdated => 'Această listă ar putea să nu fie la zi.';
+
+  @override
   String get devices_firstConnection =>
-      'Telefonul tău va fi adăugat la prima conexiune.';
+      'Acest dispozitiv va fi adăugat la prima conexiune.';
 
   @override
   String get devices_thisDevice => 'Acest dispozitiv';
+
+  @override
+  String get devices_removed =>
+      'Acest dispozitiv a fost eliminat din contul tău. Conectează VPN-ul pentru a înregistra din nou dispozitivul.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Acest dispozitiv a fost eliminat din contul tău, așa că VPN-ul lui nu mai poate funcționa. Oprește VPN-ul, apoi reconectează-te pentru a înregistra din nou dispozitivul.';
 
   @override
   String devices_added(Object date) {
@@ -582,7 +600,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get settings_background =>
-      'VPN-ul rămâne pornit când părăsești aplicația. Pentru a-l opri, folosește Deconectare din fila Conexiune.';
+      'VPN-ul rămâne pornit când părăsești aplicația. Pentru a-l opri, folosește „Deconectează-te” din fila Conexiune.';
 
   @override
   String get theme_system => 'Sistem';
@@ -594,7 +612,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get theme_dark => 'Închis';
 
   @override
-  String get language_system => 'Limba telefonului';
+  String get language_system => 'Limba dispozitivului';
 
   @override
   String get language_fr => 'Franceză';
@@ -613,7 +631,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Acest telefon se va deconecta de la VPN și va pierde accesul. Datele conexiunii VPN vor fi eliminate după confirmarea serverului.';
+      'Acest dispozitiv se va deconecta de la VPN și va pierde accesul. Datele conexiunii VPN vor fi eliminate după confirmarea serverului.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -625,7 +643,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN-ul se va opri și va trebui să te autentifici din nou. Cheile tale VPN criptate vor rămâne pe acest telefon pentru următoarea conexiune.';
+      'VPN-ul se va opri și va trebui să te autentifici din nou. Cheile tale VPN criptate vor rămâne pe acest dispozitiv pentru următoarea conexiune.';
 
   @override
   String get action_cancel => 'Anulează';
@@ -1250,7 +1268,7 @@ class AppLocalizationsRo extends AppLocalizations {
       'openvpn_profile_rejected':
           'Profilul primit de la server este incompatibil. Recreează acest dispozitiv și încearcă din nou.',
       'openvpn_identity_inconsistent':
-          'Certificatul nu corespunde identității securizate a acestui telefon. Niciun profil local nu a fost înlocuit.',
+          'Certificatul nu corespunde identității securizate a acestui dispozitiv. Niciun profil local nu a fost înlocuit.',
       'tls_handshake_failed':
           'Serverul a respins negocierea TLS. Recreează profilul dacă problema persistă.',
       'tls_alert_unknown_ca':
@@ -1421,7 +1439,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get openvpnCleanup_complete =>
-      'Profilul OpenVPN revocat a fost eliminat. Apasă Conectare pentru a crea unul nou.';
+      'Profilul OpenVPN revocat a fost eliminat. Apasă „Conectează-te” pentru a crea unul nou.';
 
   @override
   String get network_title => 'Configurarea rețelei';
@@ -1525,7 +1543,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Salvează acest raport pe telefon pentru a-l păstra după închiderea aplicației.';
+      'Salvează acest raport pe acest dispozitiv pentru a-l păstra după închiderea aplicației.';
 
   @override
   String get diagnostics_run => 'Rulează diagnosticarea';
@@ -1551,6 +1569,10 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Trimiterea a eșuat. Raportul local este încă disponibil.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Trimiterea nu a reușit, iar acest raport nu mai este disponibil. Rulează din nou diagnosticarea.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1674,6 +1696,11 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'P2P nu este permis pe niciun server momentan.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: P2P nu mai este permis.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1832,6 +1859,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Indisponibil temporar. Alegerea ta este păstrată.';
 
   @override
+  String get adBlocker_privateDns =>
+      'Setarea „DNS privat” din Android poate împiedica blocarea reclamelor. Alege „Automat”.';
+
+  @override
   String get adBlocker_loadFailed =>
       'Această setare nu a putut fi încărcată. Încearcă din nou.';
 
@@ -1877,6 +1908,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Deconectează VPN-ul pentru a vedea și a autoriza adresa rețelei tale.';
 
   @override
+  String get smartDns_otherVpn =>
+      'Un alt VPN este activ: această adresă ar putea fi a lui, nu a locuinței tale.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS are nevoie de o adresă IPv4, iar această rețea nu oferă una.';
 
@@ -1893,8 +1928,26 @@ class AppLocalizationsRo extends AppLocalizations {
       'Ai atins limita de schimbări de adresă. Încearcă din nou mai târziu.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Următoarea schimbare posibilă: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Rețeaua s-a schimbat între timp: verifică adresa autorizată.';
+
+  @override
   String get smartDns_setup =>
       'După ce adresa ta este autorizată, introdu aceste adrese DNS în setările de rețea ale televizorului, consolei sau routerului.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Adresă copiată: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Adresa nu poate fi copiată. Introdu-o așa cum este afișată.';
 
   @override
   String get smartDns_fallback =>

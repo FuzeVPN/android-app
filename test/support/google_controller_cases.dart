@@ -223,6 +223,47 @@ void googleControllerTests() {
       );
     }
 
+    for (final emailSent in <bool>[true, false]) {
+      test('a claim says when its confirmation e-mail was not sent '
+          '(sent: $emailSent)', () async {
+        final h = await _googleHarness();
+        addTearDown(h.close);
+        final google = h.controller.googleAuth;
+        await google.begin(GoogleAuthPurpose.claim);
+        h.api.claimAction = () async {
+          h.api.profilesByToken['guest-google-token'] =
+              _googleRegisteredProfile(
+                'guest-google-user',
+                emailVerified: false,
+              );
+          // The profile cannot be read at first: the claim ends with a retry.
+          h.api.meAction = (_) async => throw const ApiNetworkException();
+          return GoogleGuestClaimResult(
+            userId: 'guest-google-user',
+            emailVerified: false,
+            verificationEmailSent: emailSent,
+          );
+        };
+        await google.completeProfile(
+          countryCode: 'BE',
+          termsAccepted: true,
+          privacyAccepted: true,
+        );
+        expect(h.controller.profile?.isGuest, isTrue);
+        h.api.meAction = null;
+        await google.resume();
+        expect(google.state.step, GoogleAuthStep.authenticated);
+        expect(h.controller.profile?.isGuest, isFalse);
+        expect(h.controller.mayNeedEmailVerification, isTrue);
+        expect(
+          h.controller.notice?.arguments['code'],
+          emailSent ? isNull : 'account_created_email_unavailable',
+        );
+        expect(h.api.claimCalls, 1);
+        expect(h.tunnel.disconnectCalls, 0);
+      });
+    }
+
     test(
       'a lost claim response is reconciled with the unchanged initiating bearer',
       () async {
@@ -539,6 +580,60 @@ void googleControllerTests() {
       },
     );
 
+    test('Back before a proven Google account replaces the guest keeps its '
+        'automatic resume', () async {
+      final h = await _googleHarness();
+      addTearDown(h.close);
+      h.api.profilesByToken['candidate-google-token'] =
+          _googleRegisteredProfile('candidate-google-user');
+      h.api.verification = GoogleAuthenticatedResult(
+        session: _session('candidate-google-token'),
+      );
+      final entered = Completer<void>();
+      final reply = Completer<UserProfile>();
+      h.api.meAction = (token) async {
+        if (token == 'candidate-google-token') {
+          entered.complete();
+          return reply.future;
+        }
+        return h.api.profilesByToken[token]!;
+      };
+      final beginning = h.controller.googleAuth.begin(
+        GoogleAuthPurpose.authenticate,
+      );
+      await entered.future;
+      final cancelling = h.controller.googleAuth.cancel();
+      reply.complete(_googleRegisteredProfile('candidate-google-user'));
+      await beginning;
+      expect(await cancelling, isTrue);
+      expect(h.controller.profile?.isGuest, isTrue);
+      expect(h.controller.token, 'guest-google-token');
+      expect(h.store.clearSessionCalls, 0);
+      expect(h.tunnel.disconnectCalls, 0);
+      expect(h.api.logoutTokens, isEmpty);
+      expect(h.store.autoResume, isTrue);
+    });
+
+    test('the guest a Google account replaces loses its automatic resume with '
+        'its session, not before', () async {
+      final h = await _googleHarness();
+      addTearDown(h.close);
+      h.api.profilesByToken['candidate-google-token'] =
+          _googleRegisteredProfile('candidate-google-user');
+      h.api.verification = GoogleAuthenticatedResult(
+        session: _session('candidate-google-token'),
+      );
+      final sessionsEnded = <int>[];
+      h.store.onAutoResumeWrite = (_) async {
+        sessionsEnded.add(h.store.clearSessionCalls);
+      };
+      await h.controller.googleAuth.begin(GoogleAuthPurpose.authenticate);
+      expect(h.controller.token, 'candidate-google-token');
+      expect(h.store.autoResume, isFalse);
+      expect(sessionsEnded, isNotEmpty);
+      expect(sessionsEnded, everyElement(1));
+    });
+
     test(
       'cancellation during a durable candidate write leaves no second native session',
       () async {
@@ -720,6 +815,292 @@ void googleControllerTests() {
 // Corrections 2026-10-29 (R2-google): the audit's real-controller variants
 // I1/I2 (repros/H-RA-A08-01) and C5-03 (repros/C5-...), assertions inverted.
 void _googleCorrections20261029() {
+  group('a Google conversion whose guest token the server refuses', () {
+    const refused = ApiException(statusCode: 401, errorCode: 'unauthorized');
+    Future<void> submit(_GoogleControllerHarness h) =>
+        h.controller.googleAuth.completeProfile(
+          countryCode: 'BE',
+          termsAccepted: true,
+          privacyAccepted: true,
+        );
+    void expectTunnelKept(_GoogleControllerHarness h) {
+      expect(h.controller.currentDeviceId, 'guest-google-device');
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.connected);
+      expect(h.tunnel.disconnectCalls, 0);
+      expect(h.store.clearSessionCalls, 0);
+    }
+
+    for (final step in ['context', 'challenge']) {
+      test('is opened again once, before Google is asked ($step)', () async {
+        final (h, api, store) = await _renewableGoogleHarness();
+        api.refusedAt = step;
+        final google = h.controller.googleAuth;
+        await google.begin(GoogleAuthPurpose.claim);
+        expect(google.state.step, GoogleAuthStep.guestClaimRequired);
+        expect(api.browserTokens, ['guest-google-token', 'renewed-token']);
+        expect(api.challengeTokens.last, 'renewed-token');
+        expect(api.renewals, 1);
+        expect(store.replacements, ['renewed-token']);
+        expect(h.gateway.signInCalls, 1);
+        // The intent still owns the guest: nothing else runs meanwhile.
+        expect(h.controller.isGuestActionBusy, isTrue);
+        await submit(h);
+        expect(google.state.step, GoogleAuthStep.authenticated);
+        expect(h.controller.profile?.isGuest, isFalse);
+        expect(h.controller.token, 'renewed-token');
+        expect(h.controller.isGuestActionBusy, isFalse);
+        expectTunnelKept(h);
+      });
+    }
+
+    test('is not opened a third time', () async {
+      final (h, api, _) = await _renewableGoogleHarness();
+      api.refusedAt = 'context';
+      api.refusedTokens.add('renewed-token');
+      api.meAction = (_) async => api.guest;
+      final google = h.controller.googleAuth;
+      await google.begin(GoogleAuthPurpose.claim);
+      expect(google.state.step, GoogleAuthStep.failure);
+      expect(api.browserTokens, ['guest-google-token', 'renewed-token']);
+      expect(api.renewals, 1);
+      expect(h.gateway.signInCalls, 0);
+      expect(google.hasPendingIntent, isFalse);
+      expect(h.controller.isGuestActionBusy, isFalse);
+      expectTunnelKept(h);
+    });
+
+    test('is sent again once, without asking Google again', () async {
+      final (h, api, store) = await _renewableGoogleHarness();
+      final google = h.controller.googleAuth;
+      await google.begin(GoogleAuthPurpose.claim);
+      api.refusedTokens.add('guest-google-token');
+      api.claimAction = () async {
+        if (api.claimCalls == 1) throw refused;
+        api.profilesByToken['renewed-token'] = _googleRegisteredProfile(
+          'guest-google-user',
+          emailVerified: false,
+        );
+        return const GoogleGuestClaimResult(
+          userId: 'guest-google-user',
+          emailVerified: false,
+          verificationEmailSent: false,
+        );
+      };
+      await submit(h);
+      expect(google.state.step, GoogleAuthStep.authenticated);
+      expect(api.claimCalls, 2);
+      expect(api.verifications, 1);
+      expect(h.gateway.signInCalls, 1);
+      expect(api.renewals, 1);
+      expect(store.replacements, ['renewed-token']);
+      expect(h.controller.token, 'renewed-token');
+      expect(h.controller.profile?.isGuest, isFalse);
+      expect(
+        h.controller.notice?.arguments['code'],
+        'account_created_email_unavailable',
+      );
+      expect(h.gateway.pending, isNull);
+      expect(h.controller.isGuestActionBusy, isFalse);
+      expectTunnelKept(h);
+    });
+
+    test('is not sent again once the server accepted it', () async {
+      final (h, api, _) = await _renewableGoogleHarness();
+      final google = h.controller.googleAuth;
+      await google.begin(GoogleAuthPurpose.claim);
+      api.refusedTokens.add('guest-google-token');
+      var reads = 0;
+      api.meAction = (token) async {
+        if (token != 'renewed-token') throw refused;
+        // The renewal checks its guest, then the conversion is shown.
+        return ++reads == 1
+            ? api.guest
+            : _googleRegisteredProfile('guest-google-user');
+      };
+      await submit(h);
+      expect(google.state.step, GoogleAuthStep.authenticated);
+      expect(api.claimCalls, 1);
+      expect(api.renewals, 1);
+      expect(h.controller.profile?.isGuest, isFalse);
+      expectTunnelKept(h);
+    });
+
+    test('is not sent again blindly after a lost answer', () async {
+      final (h, api, _) = await _renewableGoogleHarness();
+      final google = h.controller.googleAuth;
+      await google.begin(GoogleAuthPurpose.claim);
+      api.refusedTokens.add('guest-google-token');
+      api.claimAction = () async =>
+          throw const ApiNetworkException(code: 'network_timeout');
+      await submit(h);
+      expect(google.state.messageKey, 'google.uncertain');
+      expect(api.claimCalls, 1);
+      expect(api.renewals, 1);
+      expect(h.controller.token, 'renewed-token');
+      expect(h.controller.profile?.isGuest, isTrue);
+      // The attempt follows the renewed session: it can still be checked.
+      expect(google.canResume, isTrue);
+      await google.resume();
+      expect(google.state.step, GoogleAuthStep.guestClaimRequired);
+      expectTunnelKept(h);
+    });
+
+    test('keeps the access of the renewed guest shown, during the conversion '
+        'and after it', () async {
+      final billing = _GoogleGuestBilling();
+      final (h, api, _) = await _renewableGoogleHarness(billing: billing);
+      await pumpEventQueue();
+      expect(h.controller.billing.subscription?.hasAccess, isTrue);
+      final google = h.controller.googleAuth;
+      await google.begin(GoogleAuthPurpose.claim);
+      api.refusedTokens.add('guest-google-token');
+      api.claimAction = () async {
+        if (api.claimCalls == 1) throw refused;
+        api.profilesByToken['renewed-token'] = _googleRegisteredProfile(
+          'guest-google-user',
+        );
+        return _googleClaimResult;
+      };
+      await submit(h);
+      await pumpEventQueue();
+      expect(google.state.step, GoogleAuthStep.authenticated);
+      expect(h.controller.profile?.isGuest, isFalse);
+      // The renewed session is a new account for Billing: its access is read
+      // again without a visit of the account tab.
+      expect(billing.tokens.last, 'renewed-token');
+      expect(h.controller.billing.subscription?.hasAccess, isTrue);
+      expectTunnelKept(h);
+    });
+
+    test('never renews the guest twice', () async {
+      final (h, api, _) = await _renewableGoogleHarness();
+      final google = h.controller.googleAuth;
+      await google.begin(GoogleAuthPurpose.claim);
+      api.refusedTokens.add('guest-google-token');
+      var reads = 0;
+      api.meAction = (token) async =>
+          token == 'renewed-token' && ++reads == 1 ? api.guest : throw refused;
+      api.claimAction = () async => throw refused;
+      await submit(h);
+      expect(google.state.messageKey, 'google.uncertain');
+      expect(api.claimCalls, 1);
+      expect(api.renewals, 1);
+      expect(h.gateway.pending, isNotNull);
+      expectTunnelKept(h);
+    });
+
+    test('keeps the guest when the renewal cannot run now', () async {
+      final (h, api, _) = await _renewableGoogleHarness();
+      final google = h.controller.googleAuth;
+      await google.begin(GoogleAuthPurpose.claim);
+      api.refusedTokens.add('guest-google-token');
+      api.claimAction = () async => throw refused;
+      api.renewal = () async => throw const ApiNetworkException();
+      await submit(h);
+      expect(google.state.messageKey, 'google.uncertain');
+      expect(api.claimCalls, 1);
+      expect(h.controller.token, 'guest-google-token');
+      expect(h.controller.profile?.isGuest, isTrue);
+      expect(h.gateway.pending, isNotNull);
+      expectTunnelKept(h);
+      expect(await google.cancel(), isTrue);
+      expect(h.controller.isGuestActionBusy, isFalse);
+    });
+
+    test(
+      'leaves a guest it cannot renew to the next ordinary request',
+      () async {
+        final (h, api, store) = await _renewableGoogleHarness();
+        final google = h.controller.googleAuth;
+        await google.begin(GoogleAuthPurpose.claim);
+        api.refusedTokens.add('guest-google-token');
+        api.claimAction = () async => throw refused;
+        api.renewal = () async => throw refused;
+        await submit(h);
+        expect(google.state.messageKey, 'google.uncertain');
+        expect(api.claimCalls, 1);
+        expect(h.gateway.pending, isNotNull);
+        expectTunnelKept(h);
+        expect(await google.cancel(), isTrue);
+        expect(h.controller.isSignedIn, isTrue);
+        await h.controller.refreshGuestAccount();
+        await pumpEventQueue();
+        expect(h.controller.isSignedIn, isFalse);
+        expect(store.clearSessionCalls, 1);
+      },
+    );
+
+    test('Back during the renewal wins over the conversion', () async {
+      final (h, api, _) = await _renewableGoogleHarness();
+      final google = h.controller.googleAuth;
+      await google.begin(GoogleAuthPurpose.claim);
+      api.refusedTokens.add('guest-google-token');
+      api.claimAction = () async => throw refused;
+      final entered = Completer<void>(), release = Completer<void>();
+      api.renewal = () async {
+        entered.complete();
+        await release.future;
+        return api.renewed;
+      };
+      final claiming = submit(h);
+      await entered.future;
+      final leaving = google.cancel();
+      release.complete();
+      await claiming;
+      expect(await leaving, isTrue);
+      expect(google.state.step, GoogleAuthStep.idle);
+      expect(api.claimCalls, 1);
+      expect(api.cancelledTickets, ['gct-google-continuation']);
+      expect(h.controller.token, 'renewed-token');
+      expect(h.controller.profile?.isGuest, isTrue);
+      expect(h.controller.isGuestActionBusy, isFalse);
+      expectTunnelKept(h);
+    });
+
+    test('a ticket refused for itself renews nothing', () async {
+      final (h, api, _) = await _renewableGoogleHarness();
+      final google = h.controller.googleAuth;
+      await google.begin(GoogleAuthPurpose.claim);
+      api.claimAction = () async => throw refused;
+      await submit(h);
+      expect(google.state.messageKey, 'google.uncertain');
+      expect(api.claimCalls, 1);
+      expect(api.renewals, 0);
+      expect(h.controller.token, 'guest-google-token');
+    });
+
+    test('a Google proof is never presented twice', () async {
+      final (h, api, _) = await _renewableGoogleHarness();
+      api.verifyAction = () async => throw refused;
+      final google = h.controller.googleAuth;
+      await google.begin(GoogleAuthPurpose.claim);
+      expect(google.state.step, GoogleAuthStep.uncertain);
+      expect(api.verifications, 1);
+      expect(h.gateway.signInCalls, 1);
+      expect(api.renewals, 0);
+      expect(h.controller.token, 'guest-google-token');
+    });
+
+    test('is checked with the renewed session on resume', () async {
+      final (h, api, _) = await _renewableGoogleHarness();
+      final google = h.controller.googleAuth;
+      await google.begin(GoogleAuthPurpose.claim);
+      api.refusedTokens.add('guest-google-token');
+      var reads = 0;
+      api.meAction = (token) async {
+        if (token != 'renewed-token') throw refused;
+        return ++reads == 1
+            ? api.guest
+            : _googleRegisteredProfile('guest-google-user');
+      };
+      await google.resume();
+      expect(google.state.step, GoogleAuthStep.authenticated);
+      expect(api.claimCalls, 0);
+      expect(api.renewals, 1);
+      expectTunnelKept(h);
+    });
+  });
+
   group('Google corrections 2026-10-29 with the real VpnAppController', () {
     const limited = ApiException(
       statusCode: 429,
@@ -910,10 +1291,13 @@ const _googleClaimResult = GoogleGuestClaimResult(
   verificationEmailSent: false,
 );
 
-UserProfile _googleRegisteredProfile(String userId) => UserProfile(
+UserProfile _googleRegisteredProfile(
+  String userId, {
+  bool emailVerified = true,
+}) => UserProfile(
   userId: userId,
   email: 'google@example.test',
-  emailVerified: true,
+  emailVerified: emailVerified,
   authMethods: const ['google'],
   hasPassword: false,
   hasSessionCapabilities: true,
@@ -922,11 +1306,25 @@ UserProfile _googleRegisteredProfile(String userId) => UserProfile(
   canUseVpn: true,
 );
 
+/// A guest whose session its credential can renew.
+Future<(_GoogleControllerHarness, _RenewableGoogleApi, _RenewableGoogleStore)>
+_renewableGoogleHarness({_GoogleGuestBilling? billing}) async {
+  final api = _RenewableGoogleApi();
+  final store = _RenewableGoogleStore();
+  final h = await _googleHarness(api: api, store: store, billing: billing);
+  addTearDown(h.close);
+  return (h, api, store);
+}
+
 Future<_GoogleControllerHarness> _googleHarness({
   VpnProtocol protocol = VpnProtocol.wireGuard,
   bool nativeLogout = false,
+  _GoogleControllerApi? api,
+  _GoogleGuestSessionStore? store,
+  _GoogleGuestBilling? billing,
 }) async {
-  final api = _GoogleControllerApi()
+  api ??= _GoogleControllerApi();
+  api
     ..profilesByToken['guest-google-token'] = const UserProfile(
       userId: 'guest-google-user',
       identityKind: 'guest',
@@ -942,16 +1340,19 @@ Future<_GoogleControllerHarness> _googleHarness({
       phase: VpnRuntimePhase.connected,
       protocol: protocol,
     );
-  final store =
-      (nativeLogout ? _GoogleRenewalSessionStore() : _GoogleGuestSessionStore())
-        ..storedSession = _session('guest-google-token')
-        ..deviceIds['guest-google-user'] = 'guest-google-device'
-        ..tunnel = tunnel;
+  store ??= nativeLogout
+      ? _GoogleRenewalSessionStore()
+      : _GoogleGuestSessionStore();
+  store
+    ..storedSession = _session('guest-google-token')
+    ..deviceIds['guest-google-user'] = 'guest-google-device'
+    ..tunnel = tunnel;
   final h = _GoogleControllerHarness(
     api,
     store,
     tunnel,
     _GoogleControllerGateway(),
+    billing: billing,
   );
   h.controller = h.newController();
   await h.controller.initialize();
@@ -959,11 +1360,18 @@ Future<_GoogleControllerHarness> _googleHarness({
 }
 
 class _GoogleControllerHarness {
-  _GoogleControllerHarness(this.api, this.store, this.tunnel, this.gateway);
+  _GoogleControllerHarness(
+    this.api,
+    this.store,
+    this.tunnel,
+    this.gateway, {
+    this.billing,
+  });
   final _GoogleControllerApi api;
   final _GoogleGuestSessionStore store;
   final _AmneziaTunnel tunnel;
   final _GoogleControllerGateway gateway;
+  final _GoogleGuestBilling? billing;
   late VpnAppController controller;
 
   VpnAppController newController() => VpnAppController(
@@ -973,6 +1381,8 @@ class _GoogleControllerHarness {
     tunnel: tunnel,
     googleGateway: gateway,
     googlePendingStore: gateway,
+    billingGateway: billing,
+    billingApi: billing,
   );
 
   Future<void> close() async {
@@ -986,6 +1396,7 @@ class _GoogleGuestSessionStore extends _FakeSessionStore
   String? credential = 'AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA';
   String? pendingCredential;
   bool autoResume = true;
+  Future<void> Function(bool enabled)? onAutoResumeWrite;
   int guestClearCalls = 0;
 
   @override
@@ -1022,7 +1433,54 @@ class _GoogleGuestSessionStore extends _FakeSessionStore
   @override
   Future<void> writeGuestAutoResume(bool enabled) async {
     autoResume = enabled;
+    await onAutoResumeWrite?.call(enabled);
   }
+}
+
+class _RenewableGoogleStore extends _GoogleGuestSessionStore
+    implements GuestSessionRenewalStore {
+  final replacements = <String>[];
+
+  @override
+  Future<void> replaceGuestSession(
+    AuthSession session, {
+    required String userId,
+  }) async {
+    replacements.add(session.accessToken);
+    storedSession = session;
+  }
+}
+
+/// A subscribed guest: Google Play holds no other receipt.
+class _GoogleGuestBilling extends Fake
+    implements PlayBillingGateway, BillingSessionGateway, BillingApiRepository {
+  /// The token of each subscription read.
+  final tokens = <String>[];
+
+  @override
+  Stream<PlayBillingEvent> get events => const Stream.empty();
+  @override
+  Future<List<PlayPurchase>> queryOwnedPurchases() async => const [];
+  @override
+  Future<void> invalidateAccount() async {}
+  @override
+  Future<BillingSubscription> getSubscription(String token) async {
+    tokens.add(token);
+    return const BillingSubscription(
+      status: 'active',
+      hasAccess: true,
+      provider: 'google_play',
+    );
+  }
+
+  @override
+  Future<BillingPurchaseContext> getPurchaseContext(String token) async =>
+      const BillingPurchaseContext(
+        obfuscatedAccountId: 'guest-google-owner',
+        purchaseAllowed: false,
+      );
+  @override
+  void dispose() {}
 }
 
 /// Native code that writes each logout durably and never converts a session.
@@ -1111,6 +1569,134 @@ class _GoogleControllerGateway
   Future<void> clearPendingAuthentication() async {
     pending = null;
   }
+}
+
+/// Refuses the guest tokens in [refusedTokens] and renews that guest.
+class _RenewableGoogleApi extends _GoogleControllerApi
+    implements GuestApiRepository {
+  final refusedTokens = <String>{};
+
+  /// Where the initial token is refused while an intent is opened.
+  String? refusedAt;
+  int renewals = 0;
+  int verifications = 0;
+  Future<GuestSessionResult> Function()? renewal;
+
+  UserProfile get guest => const UserProfile(
+    userId: 'guest-google-user',
+    identityKind: 'guest',
+    profileRedacted: true,
+    hasSessionCapabilities: true,
+    canManageAccount: false,
+    canClaimAccount: true,
+    canUseVpn: true,
+  );
+  GuestSessionResult get renewed => GuestSessionResult(
+    session: _session('renewed-token'),
+    userId: 'guest-google-user',
+  );
+
+  void _open(String step, String? token) {
+    if (refusedAt == step && token == 'guest-google-token' ||
+        refusedTokens.contains(token)) {
+      throw const ApiException(statusCode: 401, errorCode: 'unauthorized');
+    }
+  }
+
+  @override
+  Future<UserProfile> me(String token) async {
+    if (meAction == null) _open('me', token);
+    return super.me(token);
+  }
+
+  @override
+  Future<GoogleBrowserContext> createGoogleBrowserContext({
+    String? token,
+    String? browserContextToken,
+  }) async {
+    final context = await super.createGoogleBrowserContext(token: token);
+    _open('context', token);
+    return context;
+  }
+
+  @override
+  Future<GoogleAuthChallenge> createGoogleChallenge({
+    required GoogleBrowserContext browserContext,
+    required String purpose,
+    String? token,
+  }) async {
+    final challenge = await super.createGoogleChallenge(
+      browserContext: browserContext,
+      purpose: purpose,
+      token: token,
+    );
+    _open('challenge', token);
+    return challenge;
+  }
+
+  @override
+  Future<GoogleAuthResult> verifyGoogleCredential({
+    required GoogleBrowserContext browserContext,
+    required String contextToken,
+    required String challengeId,
+    required String credential,
+  }) {
+    verifications++;
+    return super.verifyGoogleCredential(
+      browserContext: browserContext,
+      contextToken: contextToken,
+      challengeId: challengeId,
+      credential: credential,
+    );
+  }
+
+  @override
+  Future<GoogleGuestClaimResult> claimGuestWithGoogle({
+    required GoogleBrowserContext browserContext,
+    required String contextToken,
+    required String countryCode,
+    required bool termsAccepted,
+    required bool privacyAccepted,
+    String? turnstileToken,
+  }) async {
+    final result = await super.claimGuestWithGoogle(
+      browserContext: browserContext,
+      contextToken: contextToken,
+      countryCode: countryCode,
+      termsAccepted: termsAccepted,
+      privacyAccepted: privacyAccepted,
+      turnstileToken: turnstileToken,
+    );
+    if (claimAction == null) {
+      profilesByToken['renewed-token'] = _googleRegisteredProfile(
+        'guest-google-user',
+      );
+    }
+    return result;
+  }
+
+  @override
+  Future<GuestSessionResult> createGuestSession({
+    required String guestCredential,
+    bool termsAccepted = false,
+    bool privacyAccepted = false,
+  }) async {
+    renewals++;
+    profilesByToken.putIfAbsent('renewed-token', () => guest);
+    return renewal == null ? renewed : await renewal!();
+  }
+
+  @override
+  Future<GuestRestoreResult> restoreGuestSession({
+    required String purchaseToken,
+    required String guestCredential,
+  }) => throw UnimplementedError();
+  @override
+  Future<GuestClaimResult> claimGuestAccount({
+    required String token,
+    required String email,
+    required String password,
+  }) => throw UnimplementedError();
 }
 
 class _GoogleControllerApi extends _FakeApi implements GoogleAuthApiRepository {

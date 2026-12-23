@@ -144,8 +144,9 @@ def render(root: Path, cache: Path) -> str:
                           f"//     aar sha256 {digest} (verification-metadata.xml)\n"
                           f"//     third_party_licenses.txt sha256 {hashlib.sha256(notices).hexdigest()}")
         for component, span in index.items():
-            start, length = span["start"], span["length"]
-            if not (isinstance(start, int) and isinstance(length, int) and 0 <= start and start + length <= len(notices)):
+            start, length = (span.get("start"), span.get("length")) if isinstance(span, dict) else (None, None)
+            # A boolean is an int for Python, and a negative length would silently cut the text.
+            if not (type(start) is int and type(length) is int and 0 <= start < start + length <= len(notices)):
                 raise NoticeError(f"Invalid notice span for {component} in {coordinate}")
             texts.setdefault(notices[start:start + length].decode("utf-8"), set()).add(component)
     if not texts:

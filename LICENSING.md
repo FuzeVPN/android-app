@@ -23,7 +23,7 @@ third-party code or imply ownership of its copyrights.
 | WireGuard Java tunnel / wireguard-go | Apache-2.0 / MIT |
 | AmneziaWG Android (Java, JNI and Go bridge adapted for FuzeVPN) | Apache-2.0 |
 | `github.com/amnezia-vpn/amneziawg-go/v3` (userspace tunnel in `libwg-go.so`) | MIT |
-| Xray-core, REALITY and gopher-luar (Stealth mode engine, linked into `libwg-go.so`) | MPL-2.0. FuzeVPN publishes the two modified Xray-core files under `android/source-distribution/modified/` and their patch under `tunnel/tools/libwg-go/` in the WireGuard source tree. |
+| Xray-core, REALITY and gopher-luar (Stealth mode engine, linked into `libwg-go.so`) | MPL-2.0. FuzeVPN publishes the three modified Xray-core files under `android/source-distribution/modified/` and their patch under `tunnel/tools/libwg-go/` in the WireGuard source tree. |
 | `github.com/juju/ratelimit` (linked by Xray-core) | LGPL-3.0 with its static or dynamic linking exception; its notice and the LGPL-3.0 and GPL-3.0 texts are shown in the app |
 | Other Go modules linked into `libwg-go.so` | Their individual upstream licenses (BSD-2-Clause, BSD-3-Clause, MIT, Apache-2.0 with gRPC's NOTICE), listed in [THIRD_PARTY_NOTICES.md](THIRD_PARTY_NOTICES.md) |
 | wireguard-tools source and the AAR's `libwg.so`/`libwg-quick.so` (excluded from the APK and App Bundle) | GPL-2.0-only, per-file MIT alternatives and netlink LGPL-2.1-or-later; retain the complete upstream notices |
@@ -50,10 +50,10 @@ license: supplying an executable containing MPL-covered code requires making
 the applicable source available and informing recipients where to obtain it.
 `libwg-go.so` also contains MPL-2.0 code: Xray-core, REALITY and
 gopher-luar, linked for Stealth mode. Their complete module archives are in
-`android/source-distribution/`. The two modified Xray-core files,
-`app/proxyman/inbound/worker.go` and `transport/internet/splithttp/dialer.go`,
-are published there as compiled. The patch itself is
-`tunnel/tools/libwg-go/xray-udp-queue.patch`.
+`android/source-distribution/`. The three modified Xray-core files,
+`app/proxyman/inbound/worker.go`, `transport/internet/splithttp/dialer.go` and
+`transport/internet/reality/reality.go`, are published there as compiled. The
+patch itself is `tunnel/tools/libwg-go/xray-udp-queue.patch`.
 Preserve the corresponding source, patches, build instructions and notices
 when distributing your own binaries.
 
@@ -65,7 +65,7 @@ The in-app "Component licenses" page (Account, `showLicensePage`) shows:
   (OpenVPN 3 Core, OpenSSL, Asio, fmt, lz4, Go, wireguard-go, WireGuard
   Android, AmneziaWG Android, amneziawg-go/v3, Xray-core and every other
   Go module linked into `libwg-go.so`, Twemoji, Unicode). The Xray-core entry
-  names both files FuzeVPN modified and where their sources are published.
+  names the three files FuzeVPN modified and where their sources are published.
 - the third-party notices declared by the Google Android SDK AARs of the
   release classpath (`third_party_licenses.json`/`.txt`), reproduced verbatim
   because Android packaging drops them (`lib/widgets/google_sdk_notices.dart`);

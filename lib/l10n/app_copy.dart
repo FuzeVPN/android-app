@@ -251,6 +251,7 @@ abstract final class AppCopy {
       'adBlocker.title' => localizations.adBlocker_title,
       'adBlocker.description' => localizations.adBlocker_description,
       'adBlocker.unavailable' => localizations.adBlocker_unavailable,
+      'adBlocker.privateDns' => localizations.adBlocker_privateDns,
       'adBlocker.loadFailed' => localizations.adBlocker_loadFailed,
       'adBlocker.saveFailed' => localizations.adBlocker_saveFailed,
       'smartDns.title' => localizations.smartDns_title,
@@ -264,15 +265,27 @@ abstract final class AppCopy {
       'smartDns.homeHint' => localizations.smartDns_homeHint,
       'smartDns.removeConfirm' => localizations.smartDns_removeConfirm,
       'smartDns.vpnOn' => localizations.smartDns_vpnOn,
+      'smartDns.otherVpn' => localizations.smartDns_otherVpn,
       'smartDns.ipv4Required' => localizations.smartDns_ipv4Required,
       'smartDns.notPublic' => localizations.smartDns_notPublic,
       'smartDns.taken' => localizations.smartDns_taken,
       'smartDns.changeLimited' => localizations.smartDns_changeLimited,
+      'smartDns.nextChange' => localizations.smartDns_nextChange(
+        arguments['date'] ?? '',
+      ),
+      'smartDns.networkChanged' => localizations.smartDns_networkChanged,
       'smartDns.setup' => localizations.smartDns_setup,
+      'smartDns.copied' => localizations.smartDns_copied(
+        arguments['address'] ?? '',
+      ),
+      'smartDns.copyFailed' => localizations.smartDns_copyFailed,
       'smartDns.fallback' => localizations.smartDns_fallback,
       'smartDns.nodeUnavailable' => localizations.smartDns_nodeUnavailable,
       'smartDns.services' => localizations.smartDns_services,
       'locations.changeTitle' => localizations.locations_changeTitle,
+      'locations.p2pWithdrawn' => localizations.locations_p2pWithdrawn(
+        arguments['name'] as String? ?? '',
+      ),
       'locations.changeActive' => localizations.locations_changeActive(
         arguments['name'] as String? ?? '',
       ),
@@ -349,6 +362,7 @@ abstract final class AppCopy {
       'diagnostics.queued' => localizations.diagnostics_queued,
       'diagnostics.sent' => localizations.diagnostics_sent,
       'diagnostics.failed' => localizations.diagnostics_failed,
+      'diagnostics.reportGone' => localizations.diagnostics_reportGone,
       'diagnostics.preparationFailed' =>
         localizations.diagnostics_preparationFailed,
       'diagnostics.authenticationRequired' =>
@@ -470,6 +484,8 @@ abstract final class AppCopy {
       'splitTunnel.noApps' => localizations.splitTunnel_noApps,
       'splitTunnel.reconnectMessage' =>
         localizations.splitTunnel_reconnectMessage,
+      'splitTunnel.reconnectExposure' =>
+        localizations.splitTunnel_reconnectExposure,
       'splitTunnel.reconnect' => localizations.splitTunnel_reconnect,
       'splitTunnel.lockdownActive' => localizations.splitTunnel_lockdownActive,
       'splitTunnel.lockdownNote' => localizations.splitTunnel_lockdownNote,
@@ -497,6 +513,7 @@ abstract final class AppCopy {
         localizations.connection_amneziaActivating,
       'connection.amneziaConflict' => localizations.connection_amneziaConflict,
       'connection.amneziaTimeout' => localizations.connection_amneziaTimeout,
+      'connection.amneziaNoAnswer' => localizations.connection_amneziaNoAnswer,
       'connection.amneziaRemoved' => localizations.connection_amneziaRemoved,
       'connection.connect' => localizations.connection_connect,
       'connection.connecting' => localizations.connection_connecting,
@@ -571,8 +588,11 @@ abstract final class AppCopy {
       ),
       'devices.refresh' => localizations.devices_refresh,
       'devices.empty' => localizations.devices_empty,
+      'devices.outdated' => localizations.devices_outdated,
       'devices.firstConnection' => localizations.devices_firstConnection,
       'devices.thisDevice' => localizations.devices_thisDevice,
+      'devices.removed' => localizations.devices_removed,
+      'devices.removedVpnOn' => localizations.devices_removedVpnOn,
       'devices.added' => localizations.devices_added(arguments['date'] ?? ''),
       'devices.unnamed' => localizations.devices_unnamed,
       'action.remove' => localizations.action_remove,
@@ -736,6 +756,8 @@ abstract final class AppCopy {
     'tun_network_mismatch' ||
     'invalid_tunnel_network' => localizations.network_rejectedTitle,
     'openvpn_network_metadata_invalid' => localizations.network_unreadableTitle,
+    'openvpn_profile_revoked_cleaned' ||
+    'openvpn_identity_cleanup_pending' => localizations.openvpnCleanup_title,
     _ => localizations.notice_native_title(code, protocol),
   };
 
@@ -754,6 +776,9 @@ abstract final class AppCopy {
     'invalid_tunnel_network' => localizations.network_rejectedMessage,
     'openvpn_network_metadata_invalid' =>
       localizations.network_unreadableMessage,
+    'openvpn_profile_revoked_cleaned' => localizations.openvpnCleanup_complete,
+    'openvpn_identity_cleanup_pending' =>
+      localizations.openvpnCleanup_cleanupFailed,
     _ => localizations.notice_native_message(code, protocol),
   };
 }

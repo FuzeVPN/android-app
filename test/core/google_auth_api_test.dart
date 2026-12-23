@@ -576,6 +576,7 @@ void main() {
       {..._authenticated, 'verification_email_sent': null},
       {..._authenticated, 'identity_kind': 'guest'},
       {..._authenticated, 'expires_at': 'invalid'},
+      {..._authenticated, 'expires_at': '2099-02-31T00:00:00Z'},
     ]) {
       expect(
         () => GoogleAuthenticatedResult.fromJson(invalid),

@@ -26,4 +26,9 @@ val testAndroidManifestPolicy = tasks.register<JavaExec>("testAndroidManifestPol
     classpath = sourceSets.test.get().runtimeClasspath
     mainClass.set("com.fuzevpn.build.AndroidManifestPolicyTest")
 }
-tasks.check { dependsOn(testWireGuardPolicy, testNativeBundlePolicy, testAndroidManifestPolicy) }
+val testDebugApiBaseUrl = tasks.register<JavaExec>("testDebugApiBaseUrl") {
+    dependsOn(tasks.testClasses)
+    classpath = sourceSets.test.get().runtimeClasspath
+    mainClass.set("com.fuzevpn.build.DebugApiBaseUrlTest")
+}
+tasks.check { dependsOn(testWireGuardPolicy, testNativeBundlePolicy, testAndroidManifestPolicy, testDebugApiBaseUrl) }

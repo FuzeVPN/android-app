@@ -197,6 +197,8 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
                   text: context.copy(
                     controller.diagnosticsPreparationFailed
                         ? 'diagnostics.preparationFailed'
+                        : status == DiagnosticStatus.failed && report == null
+                        ? 'diagnostics.reportGone'
                         : _diagnosticStatusKey(status, busy),
                   ),
                   error:
@@ -299,7 +301,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
                     error: true,
                   ),
                 ],
-              ] else if (!busy) ...[
+              ] else if (!busy && status == DiagnosticStatus.idle) ...[
                 const SizedBox(height: 20),
                 FuzeEmptyState(
                   icon: Icons.fact_check_outlined,

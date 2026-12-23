@@ -51,7 +51,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get session_stopFailed =>
-      'VPN\'in kapatıldığı doğrulanamadı. Yeniden oturum açmadan önce tekrar deneyin.';
+      'VPN’in kapatıldığı doğrulanamadı. Yeniden oturum açmadan önce tekrar deneyin.';
 
   @override
   String get session_cleanupFailed =>
@@ -108,7 +108,7 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get auth_tagline => 'VPN\'inizi kullanmak artık çok kolay.';
+  String get auth_tagline => 'VPN’inizi kullanmak artık çok kolay.';
 
   @override
   String get auth_keysLocal => 'Özel VPN anahtarlarınız bu cihazda kalır.';
@@ -229,8 +229,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get connection_title => 'Bağlantınız';
 
   @override
-  String get connection_subtitle =>
-      'Bir konum seçin, ardından VPN\'inizi açın.';
+  String get connection_subtitle => 'Bir konum seçin, ardından VPN’inizi açın.';
 
   @override
   String get connection_prepare => 'Bağlanmaya hazır mısınız?';
@@ -242,11 +241,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get splitTunnel_title => 'VPN dışındaki uygulamalar';
 
   @override
-  String get splitTunnel_allInVpn => 'Tüm uygulamalar VPN\'i kullanıyor.';
+  String get splitTunnel_allInVpn => 'VPN dışında bırakılan uygulama yok.';
 
   @override
   String get splitTunnel_intro =>
-      'İşaretli uygulamalar VPN\'i kullanmaz: normal ağınız üzerinden, gerçek IP adresinizle bağlanır. FuzeVPN her zaman VPN içinde kalır.';
+      'İşaretli uygulamalar VPN’i kullanmaz: normal ağınız üzerinden, gerçek IP adresinizle bağlanır. FuzeVPN, VPN dışında bırakılamaz. İş profili gibi başka bir Android profilinin kendi VPN’ine ihtiyacı vardır.';
 
   @override
   String get splitTunnel_search => 'Uygulama arayın';
@@ -270,15 +269,19 @@ class AppLocalizationsTr extends AppLocalizations {
       'Mevcut bağlantı, başladığı listeyi korur. Yeni liste bir sonraki bağlantıda veya yeniden bağlanırsanız hemen uygulanır.';
 
   @override
+  String get splitTunnel_reconnectExposure =>
+      'Yeniden bağlanırken tüm uygulamalarınız kısa bir süre normal ağınızı, gerçek IP adresinizle kullanabilir.';
+
+  @override
   String get splitTunnel_reconnect => 'Yeniden bağlan';
 
   @override
   String get splitTunnel_lockdownActive =>
-      'Android\'de “VPN\'si olmayan bağlantıları engelle” açık: işaretli uygulamaların hiç internet erişimi yok.';
+      'Android’de “VPN’si olmayan bağlantıları engelle” açık: işaretli uygulamaların hiç internet erişimi yok.';
 
   @override
   String get splitTunnel_lockdownNote =>
-      'Android\'de “VPN\'si olmayan bağlantıları engelle” açıksa işaretli uygulamaların hiç internet erişimi olmaz.';
+      'Android’de “VPN’si olmayan bağlantıları engelle” açıksa işaretli uygulamaların hiç internet erişimi olmaz.';
 
   @override
   String get connection_location => 'Konum';
@@ -328,11 +331,14 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Bu cihaza başka bir AmneziaWG profili bağlı. Yeni bir profil oluşturmadan önce eskisini kaldırın.';
+      'Bu cihaza hâlâ eski bir AmneziaWG profili bağlı. Yeni bir profil oluşturmak için başka bir konum seçin veya Hesap → Cihazlarımı yönet bölümünden bu cihazı kaldırın, ardından yeniden bağlanın.';
 
   @override
   String get connection_amneziaTimeout =>
       'AmneziaWG bağlantısı kurulamadı. Başka bir protokol veya ağ deneyin.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG yanıt vermiyor';
 
   @override
   String get connection_amneziaRemoved =>
@@ -383,7 +389,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'VPN\'i bu telefonda kullanmak için e-posta adresinizi doğrulayın.';
+      'VPN’i bu cihazda kullanmak için e-posta adresinizi doğrulayın.';
 
   @override
   String get verification_resend => 'E-postayı yeniden gönder';
@@ -420,7 +426,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get status_authorizingDetail =>
-      'VPN\'e izin vermek için Android isteğini kabul edin.';
+      'VPN’e izin vermek için Android isteğini kabul edin.';
 
   @override
   String get status_preparing => 'Hazırlanıyor';
@@ -476,11 +482,11 @@ class AppLocalizationsTr extends AppLocalizations {
   String get status_idle => 'Bağlantı kesildi';
 
   @override
-  String get status_idleDetail => 'Bağlantınızı korumak için VPN\'e bağlanın.';
+  String get status_idleDetail => 'Bağlantınızı korumak için VPN’e bağlanın.';
 
   @override
   String get trust_note =>
-      'Uygulamayı kapatmak VPN\'i durdurmaz. Durdurmak için Bağlantıyı kes seçeneğini kullanın.';
+      'Uygulamayı kapatmak VPN’i durdurmaz. Durdurmak için Bağlantıyı kes seçeneğini kullanın.';
 
   @override
   String get locations_none => 'Şu anda kullanılabilir konum yok.';
@@ -517,10 +523,21 @@ class AppLocalizationsTr extends AppLocalizations {
   String get devices_empty => 'Henüz kayıtlı bir VPN cihazı yok.';
 
   @override
-  String get devices_firstConnection => 'Telefonunuz ilk bağlantıda eklenecek.';
+  String get devices_outdated => 'Bu liste güncel olmayabilir.';
+
+  @override
+  String get devices_firstConnection => 'Bu cihaz ilk bağlantıda eklenecek.';
 
   @override
   String get devices_thisDevice => 'Bu cihaz';
+
+  @override
+  String get devices_removed =>
+      'Bu cihaz hesabınızdan kaldırıldı. Cihazı yeniden kaydetmek için VPN’e bağlanın.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Bu cihaz hesabınızdan kaldırıldı, bu yüzden VPN’i artık çalışamaz. VPN’i durdurun, ardından cihazı yeniden kaydetmek için tekrar bağlanın.';
 
   @override
   String devices_added(Object date) {
@@ -589,7 +606,7 @@ class AppLocalizationsTr extends AppLocalizations {
   String get theme_dark => 'Koyu';
 
   @override
-  String get language_system => 'Telefon dili';
+  String get language_system => 'Cihaz dili';
 
   @override
   String get language_fr => 'Fransızca';
@@ -608,7 +625,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Bu telefonun VPN bağlantısı kesilecek ve erişimi kaldırılacak. VPN bağlantı verileri, sunucu onayladıktan sonra silinecek.';
+      'Bu cihazın VPN bağlantısı kesilecek ve erişimi kaldırılacak. VPN bağlantı verileri, sunucu onayladıktan sonra silinecek.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -620,7 +637,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN durdurulacak ve yeniden oturum açmanız gerekecek. Şifrelenmiş VPN anahtarlarınız bir sonraki bağlantınız için bu telefonda kalacak.';
+      'VPN durdurulacak ve yeniden oturum açmanız gerekecek. Şifrelenmiş VPN anahtarlarınız bir sonraki bağlantınız için bu cihazda kalacak.';
 
   @override
   String get action_cancel => 'İptal';
@@ -803,7 +820,7 @@ class AppLocalizationsTr extends AppLocalizations {
           'Yeni bir doğrulama e-postası az önce gönderildi.',
       'location_migration_pending':
           '$target konumuna geçiş hâlâ hazırlanıyor. Cihazı yeniden oluşturmadan devam edebilirsiniz.',
-      'vpn_sign_in_required': 'VPN\'i başlatmadan önce hesabınıza giriş yapın.',
+      'vpn_sign_in_required': 'VPN’i başlatmadan önce hesabınıza giriş yapın.',
       'protocol_unavailable_at_location':
           'Seçilen protokol bu konumda sunulmuyor. Konumları yenileyin veya başka bir protokol seçin.',
       'vpn_permission_denied':
@@ -815,7 +832,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'tunnel_start_unexpected':
           'Beklenmeyen bir hata tünel hazırlığını kesintiye uğrattı. Tanılama kodunu kontrol edin ve tekrar deneyin.',
       'flutter_disconnect_timeout':
-          'Android, VPN\'in zamanında durdurulduğunu doğrulamadı. Yeniden durdurmayı deneyin.',
+          'Android, VPN’in zamanında durdurulduğunu doğrulamadı. Yeniden durdurmayı deneyin.',
       'flutter_disconnect_unexpected':
           'Beklenmeyen bir hata tünelin durduğunun doğrulanmasını engelledi.',
       'device_revoked':
@@ -959,7 +976,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'invalid_api_response':
           'Sunucu beklenmeyen bir yanıt verdi. Daha sonra tekrar deneyin.',
       'ipv6_unavailable':
-          'Sunucu şu anda IPv6\'yı etkinleştiremiyor. Daha sonra tekrar deneyin.',
+          'Sunucu şu anda IPv6’yı etkinleştiremiyor. Daha sonra tekrar deneyin.',
       'invalid_ip_families':
           'Tünel yapılandırması eksik veya izin verilen adreslerle eşleşmiyor. Uygulamadan tekrar deneyin.',
       'openvpn_renewal_expired':
@@ -1020,8 +1037,8 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String notice_native_title(String code, String protocol) {
     String _temp0 = intl.Intl.selectLogic(code, {
-      'system_vpn_resume_unavailable': 'Sistem VPN\'i sürdürülemiyor',
-      'system_vpn_resume_corrupt': 'Geçersiz sistem VPN\'i sürdürme işlemi',
+      'system_vpn_resume_unavailable': 'Sistem VPN’i sürdürülemiyor',
+      'system_vpn_resume_corrupt': 'Geçersiz sistem VPN’i sürdürme işlemi',
       'system_vpn_resume_session_invalid': 'Geçersiz VPN sürdürme oturumu',
       'system_vpn_resume_identity_changed': 'VPN kimliği değişti',
       'system_vpn_resume_identity_invalid': 'Geçersiz VPN sürdürme kimliği',
@@ -1046,12 +1063,12 @@ class AppLocalizationsTr extends AppLocalizations {
       'wireguard_configuration_invalid': 'Geçersiz WireGuard yapılandırması',
       'wireguard_operation_pending': 'WireGuard işlemi hâlâ etkin',
       'wireguard_start_failed': 'WireGuard başlatılması reddedildi',
-      'wireguard_stop_timeout': 'WireGuard\'ın durduğu doğrulanamadı',
+      'wireguard_stop_timeout': 'WireGuard’ın durduğu doğrulanamadı',
       'wireguard_handshake_timeout': 'WireGuard yanıt vermedi',
       'openvpn_connection_timeout': 'OpenVPN yanıt vermedi',
       'openvpn_core_unavailable': 'OpenVPN altyapısı kullanılamıyor',
       'openvpn_operation_pending': 'OpenVPN oturumu hâlâ etkin',
-      'openvpn_stop_timeout': 'OpenVPN\'in durduğu doğrulanamadı',
+      'openvpn_stop_timeout': 'OpenVPN’in durduğu doğrulanamadı',
       'openvpn_profile_unavailable': 'Yerel OpenVPN profili eksik',
       'openvpn_native_failed': 'Yerel OpenVPN çağrısı kesintiye uğradı',
       'openvpn_key_generation_failed': 'OpenVPN P-256 anahtarı oluşturulamadı',
@@ -1084,7 +1101,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'tun_already_established': 'OpenVPN arayüzü zaten açık',
       'tun_addresses_missing': 'OpenVPN adresi eksik',
       'tun_routes_missing': 'OpenVPN rotaları eksik',
-      'tun_dns_missing': 'OpenVPN DNS\'i eksik',
+      'tun_dns_missing': 'OpenVPN DNS’i eksik',
       'tun_permission_revoked': 'VPN izni iptal edildi',
       'tun_establish_returned_null': 'Android VPN arayüzünü reddetti',
       'openvpn_service_start_failed': 'OpenVPN hizmeti kullanılamıyor',
@@ -1096,7 +1113,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'openvpn_auth_failed': 'OpenVPN kimlik doğrulaması reddedildi',
       'openvpn_client_setup_failed': 'OpenVPN istemcisi kurulamadı',
       'openvpn_client_halted': 'OpenVPN istemcisi kesintiye uğradı',
-      'openvpn_client_restart': 'OpenVPN\'in yeniden başlatılması istendi',
+      'openvpn_client_restart': 'OpenVPN’in yeniden başlatılması istendi',
       'openvpn_inactive_timeout': 'OpenVPN çok uzun süre etkin değildi',
       'openvpn_session_expired': 'OpenVPN oturumunun süresi doldu',
       'openvpn_credentials_required':
@@ -1147,7 +1164,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'system_vpn_resume_corrupt':
           'Kayıtlı VPN sürdürme verileri geçersiz ve kullanılmayacak. Yeni bir bağlantı başlatın.',
       'system_vpn_resume_session_invalid':
-          'Kayıtlı oturum artık VPN\'i sürdüremiyor. Uygulamada yeniden oturum açın.',
+          'Kayıtlı oturum artık VPN’i sürdüremiyor. Uygulamada yeniden oturum açın.',
       'system_vpn_resume_identity_changed':
           'Yerel VPN kimliği değişti. Sürdürme durduruldu; yeni bir bağlantı başlatın.',
       'system_vpn_resume_identity_invalid':
@@ -1155,7 +1172,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'system_vpn_resume_storage_failed':
           'Android şifrelenmiş sürdürme verilerini okuyamadı veya güncelleyemedi. Yeni bir bağlantı başlatın.',
       'system_vpn_resume_network_timeout':
-          'Android, VPN\'i sürdürmek için zamanında ağ bulamadı. Ağ kullanılabilir olduğunda tekrar deneyin.',
+          'Android, VPN’i sürdürmek için zamanında ağ bulamadı. Ağ kullanılabilir olduğunda tekrar deneyin.',
       'system_vpn_resume_blocked':
           'VPN sürdürme işlemi engellendi. Android ayarlarını kontrol edin, ardından yeni bağlantı başlatın.',
       'system_vpn_resume_failed':
@@ -1167,9 +1184,9 @@ class AppLocalizationsTr extends AppLocalizations {
       'wireguard_identity_unavailable':
           'Bu bağlantı için kullanılabilir bir WireGuard kimliği yok.',
       'vpn_host_destroyed':
-          'VPN\'i barındıran Android bileşeni durduruldu. Yeni bir bağlantı başlatın.',
+          'VPN’i barındıran Android bileşeni durduruldu. Yeni bir bağlantı başlatın.',
       'vpn_host_unavailable':
-          'Android VPN\'i barındıran bileşeni oluşturamıyor. VPN ayarlarını kontrol ettikten sonra tekrar deneyin.',
+          'Android VPN’i barındıran bileşeni oluşturamıyor. VPN ayarlarını kontrol ettikten sonra tekrar deneyin.',
       'openvpn_renewal_required':
           'OpenVPN sertifikası otomatik olarak yenilenemedi. Uygulamada yeni bir bağlantı başlatın.',
       'openvpn_recovery_failed':
@@ -1179,7 +1196,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'vpn_permission_required':
           'Tüneli başlatmadan önce Android yeni bir VPN yetkilendirmesi istiyor.',
       'vpn_permission_denied':
-          'Devam etmek için Android isteğinde FuzeVPN\'e izin verin.',
+          'Devam etmek için Android isteğinde FuzeVPN’e izin verin.',
       'vpn_permission_other_vpn':
           'Başka bir VPN uygulaması etkin olduğu için Android, FuzeVPN uygulamasına VPN izni vermedi. Her zaman açık VPN olarak ayarlıysa bu ayarı Android VPN ayarlarından kapatıp tekrar deneyin.',
       'vpn_permission_request_failed': 'Android VPN izin ekranını açamadı.',
@@ -1190,7 +1207,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'wireguard_identity_in_use':
           'Başka bir işlem hâlâ bu hesabın WireGuard anahtarını kullanıyor.',
       'wireguard_configuration_invalid':
-          'Alınan WireGuard adresi, DNS\'i, sunucu anahtarı veya rotaları geçersiz.',
+          'Alınan WireGuard adresi, DNS’i, sunucu anahtarı veya rotaları geçersiz.',
       'wireguard_operation_pending':
           'Önceki WireGuard işlemi yerel hizmetini henüz serbest bırakmadı.',
       'wireguard_start_failed':
@@ -1210,7 +1227,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'openvpn_profile_unavailable':
           'Bu bağlantı için doğrulanmış bir OpenVPN profili okunamıyor.',
       'openvpn_native_failed':
-          'Bir uygulama hatası OpenVPN\'i kesintiye uğrattı. Yeniden bağlanmayı deneyin. Sorun devam ederse tanılama çalıştırın.',
+          'Bir uygulama hatası OpenVPN’i kesintiye uğrattı. Yeniden bağlanmayı deneyin. Sorun devam ederse tanılama çalıştırın.',
       'openvpn_key_generation_failed':
           'Android Keystore dışa aktarılamayan P-256 özel anahtarını oluşturamadı veya okuyamadı.',
       'openvpn_csr_generation_failed':
@@ -1228,7 +1245,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'openvpn_profile_rejected':
           'Sunucudan alınan profil uyumsuz. Bu cihazı yeniden oluşturun ve tekrar deneyin.',
       'openvpn_identity_inconsistent':
-          'Sertifika bu telefonun güvenli kimliğiyle eşleşmiyor. Yerel profil değiştirilmedi.',
+          'Sertifika bu cihazın güvenli kimliğiyle eşleşmiyor. Yerel profil değiştirilmedi.',
       'tls_handshake_failed':
           'Sunucu TLS anlaşmasını reddetti. Sorun devam ederse profili yeniden oluşturun.',
       'tls_alert_unknown_ca':
@@ -1236,7 +1253,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'tls_alert_bad_certificate':
           'Sunucu bu cihaz sertifikasını reddetti. Tekrar denemeden önce cihazı yeniden oluşturun.',
       'tls_alert_unsupported_certificate':
-          'Sunucu Android\'in kullandığı güvenli sertifika türünü desteklemiyor.',
+          'Sunucu Android’in kullandığı güvenli sertifika türünü desteklemiyor.',
       'tls_client_certificate_required':
           'Sunucu istemci sertifikası istiyor ancak OpenVPN Core bunu sunamadı.',
       'tls_alert_misc':
@@ -1271,11 +1288,11 @@ class AppLocalizationsTr extends AppLocalizations {
       'tun_permission_revoked':
           'Android bağlantı sırasında VPN iznini iptal etti.',
       'tun_establish_returned_null':
-          'Android arayüzü oluşturmadı; bunun nedeni genellikle başka bir VPN\'in hâlâ etkin olmasıdır.',
+          'Android arayüzü oluşturmadı; bunun nedeni genellikle başka bir VPN’in hâlâ etkin olmasıdır.',
       'openvpn_service_start_failed':
           'Android OpenVPN ön plan hizmetini başlatamadı.',
       'openvpn_operation_timeout':
-          'OpenVPN Core\'a yapılan JNI çağrısı izin verilen süreyi aştı.',
+          'OpenVPN Core’a yapılan JNI çağrısı izin verilen süreyi aştı.',
       'openvpn_start_failed':
           'Android hizmeti hazır ancak OpenVPN Core profili başlatmayı kabul etmedi.',
       'openvpn_connection_failed':
@@ -1339,7 +1356,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'key_generation_failed':
           'Android, WireGuard anahtarını güvenli depolamada oluşturamadı veya okuyamadı.',
       'csr_generation_failed':
-          'Android Keystore OpenVPN P-256 CSR\'ını oluşturamadı veya imzalayamadı.',
+          'Android Keystore OpenVPN P-256 CSR’ını oluşturamadı veya imzalayamadı.',
       'openvpn_renewal_rate_limited': 'Tekrar denemeden önce lütfen bekleyin.',
       'stealth_entries_unavailable':
           'Stealth için etkin bir WireGuard profili gerekir. FuzeVPN’e erişilebildiğinde tekrar deneyin veya başka bir protokol seçin.',
@@ -1388,7 +1405,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get openvpnCleanup_stopFailed =>
-      'OpenVPN\'in kapatıldığı doğrulanamadı. Yeni profil oluşturmadan önce tekrar deneyin.';
+      'OpenVPN’in kapatıldığı doğrulanamadı. Yeni profil oluşturmadan önce tekrar deneyin.';
 
   @override
   String get openvpnCleanup_cleanupFailed =>
@@ -1396,7 +1413,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get openvpnCleanup_complete =>
-      'İptal edilen OpenVPN profili kaldırıldı. Yeni bir profil oluşturmak için Bağlan\'a dokunun.';
+      'İptal edilen OpenVPN profili kaldırıldı. Yeni bir profil oluşturmak için Bağlan’a dokunun.';
 
   @override
   String get network_title => 'Ağ yapılandırması';
@@ -1453,7 +1470,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android, her zaman açık VPN\'i ve VPN dışındaki bağlantıların engellenmesini yönetir. FuzeVPN\'in seçili olduğunu kontrol edin ve sistem ayarlarında engellemeyi etkinleştirin.';
+      'Android, her zaman açık VPN’i ve VPN dışındaki bağlantıların engellenmesini yönetir. FuzeVPN’in seçili olduğunu kontrol edin ve sistem ayarlarında engellemeyi etkinleştirin.';
 
   @override
   String get protection_dialogOpen => 'Ayarları aç';
@@ -1499,7 +1516,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Uygulamayı kapattıktan sonra da saklamak için bu raporu telefonunuza kaydedin.';
+      'Uygulamayı kapattıktan sonra da saklamak için bu raporu bu cihaza kaydedin.';
 
   @override
   String get diagnostics_run => 'Tanılama çalıştır';
@@ -1525,6 +1542,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Gönderme başarısız oldu. Yerel raporunuz hâlâ kullanılabilir.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Gönderme başarısız oldu ve bu rapor artık mevcut değil. Tanılamayı yeniden çalıştırın.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1615,7 +1636,7 @@ class AppLocalizationsTr extends AppLocalizations {
   }
 
   @override
-  String get auth_welcome => 'FuzeVPN\'e hoş geldiniz';
+  String get auth_welcome => 'FuzeVPN’e hoş geldiniz';
 
   @override
   String get connection_changeLocation => 'Konumu değiştir';
@@ -1647,6 +1668,11 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'Şu anda hiçbir sunucuda P2P’ye izin verilmiyor.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: P2P’ye artık izin verilmiyor.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1734,14 +1760,14 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get connection_androidDisconnectHint =>
-      'Android VPN\'i etkin tutmaya devam ederse açılan ayarlardan Her zaman açık VPN\'i kapatın.';
+      'Android VPN’i etkin tutmaya devam ederse açılan ayarlardan Her zaman açık VPN’i kapatın.';
 
   @override
   String get protection_learnMore => 'Android koruması hakkında bilgi alın';
 
   @override
   String get protection_guideWhy =>
-      'Bu koruma, VPN bağlantısı kesilirse uygulamaların doğrudan interneti kullanmasını önler. Android\'de yapılandırılır.';
+      'Bu koruma, VPN bağlantısı kesilirse uygulamaların doğrudan interneti kullanmasını önler. Android’de yapılandırılır.';
 
   @override
   String get protection_guideAlwaysOnTitle => 'Her zaman açık VPN';
@@ -1752,11 +1778,11 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get protection_guideBlockTitle =>
-      'VPN\'si olmayan bağlantıları engelle';
+      'VPN’si olmayan bağlantıları engelle';
 
   @override
   String get protection_guideBlock =>
-      'Bu ayar, bağlantı kesintiye uğradığında da dâhil olmak üzere trafiğin VPN\'i atlamasını önler.';
+      'Bu ayar, bağlantı kesintiye uğradığında da dâhil olmak üzere trafiğin VPN’i atlamasını önler.';
 
   @override
   String get protection_guideWarning =>
@@ -1771,26 +1797,26 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get protection_guideStep2 =>
-      'FuzeVPN\'in yanındaki dişli simgesini kullanarak seçenekleri açın.';
+      'FuzeVPN’in yanındaki dişli simgesini kullanarak seçenekleri açın.';
 
   @override
   String get protection_guideStep3 =>
-      'Varsa “Her zaman açık VPN” seçeneğini, ardından “VPN\'si olmayan bağlantıları engelle” seçeneğini etkinleştirin.';
+      'Varsa “Her zaman açık VPN” seçeneğini, ardından “VPN’si olmayan bağlantıları engelle” seçeneğini etkinleştirin.';
 
   @override
   String get protection_guideManufacturers =>
-      'Adlar telefona göre değişir. Gerekirse Ayarlar\'da, genellikle Ağ ve internet bölümünün altında VPN\'i arayın.';
+      'Adlar telefona göre değişir. Gerekirse Ayarlar’da, genellikle Ağ ve internet bölümünün altında VPN’i arayın.';
 
   @override
   String get protection_guideDisableTitle => 'Bu korumayı kapat';
 
   @override
   String get protection_guideDisable =>
-      'Aynı ayarlarda, VPN olmadan internet erişimine izin vermek için “VPN\'si olmayan bağlantıları engelle” seçeneğini kapatın. Android\'in artık yeniden başlatmasını istemiyorsanız “Her zaman açık VPN” seçeneğini de kapatın.';
+      'Aynı ayarlarda, VPN olmadan internet erişimine izin vermek için “VPN’si olmayan bağlantıları engelle” seçeneğini kapatın. Android’in artık yeniden başlatmasını istemiyorsanız “Her zaman açık VPN” seçeneğini de kapatın.';
 
   @override
   String get protection_guideManual =>
-      'Bu ayarları Android\'de siz seçersiniz. FuzeVPN bunları sizin için değiştirmez.';
+      'Bu ayarları Android’de siz seçersiniz. FuzeVPN bunları sizin için değiştirmez.';
 
   @override
   String get adBlocker_title => 'Reklam engelleyici';
@@ -1802,6 +1828,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get adBlocker_unavailable =>
       'Geçici olarak kullanılamıyor. Seçiminiz korunur.';
+
+  @override
+  String get adBlocker_privateDns =>
+      'Android’deki “Gizli DNS” ayarı reklamların engellenmesini önleyebilir. Bu ayarı “Otomatik” yapın.';
 
   @override
   String get adBlocker_loadFailed => 'Bu ayar yüklenemedi. Tekrar deneyin.';
@@ -1847,6 +1877,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Ağınızın adresini görmek ve ona izin vermek için VPN bağlantısını kesin.';
 
   @override
+  String get smartDns_otherVpn =>
+      'Başka bir VPN etkin: bu adres evinizin değil, o VPN’in adresi olabilir.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS için bir IPv4 adresi gerekir ve bu ağ böyle bir adres sağlamıyor.';
 
@@ -1863,8 +1897,26 @@ class AppLocalizationsTr extends AppLocalizations {
       'Adres değişikliği sınırına ulaştınız. Daha sonra tekrar deneyin.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Adres yeniden değiştirilebilir: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Bu sırada ağ değişti: izin verilen adresi kontrol edin.';
+
+  @override
   String get smartDns_setup =>
       'Adresinize izin verildikten sonra bu DNS adreslerini televizyonunuzun, konsolunuzun veya yönlendiricinizin ağ ayarlarına girin.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Adres kopyalandı: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Adres kopyalanamadı. Göründüğü gibi yazın.';
 
   @override
   String get smartDns_fallback =>
@@ -2031,7 +2083,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get billing_deleteAccountWarning =>
-      'Google Play aboneliğiniz varsa FuzeVPN hesabınızı silmek aboneliğin yenilenmesini iptal etmez. Yenilemeyi Google Play\'de ayrıca yönetin veya iptal edin.';
+      'Google Play aboneliğiniz varsa FuzeVPN hesabınızı silmek aboneliğin yenilenmesini iptal etmez. Yenilemeyi Google Play’de ayrıca yönetin veya iptal edin.';
 
   @override
   String get billing_deleteAccountContinue => 'Hesap silme talebine devam et';

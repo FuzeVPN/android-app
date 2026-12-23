@@ -3,6 +3,8 @@ import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart' show visibleForTesting;
+
 import 'api_exception.dart';
 
 final Object _attemptKey = Object();
@@ -138,7 +140,7 @@ Future<ConnectionTask<Socket>> openApiSocket(
 /// this factory retains the raw socket across CONNECT and TLS so cancellation
 /// can close either phase. A direct fallback requires an explicit DIRECT item.
 /// With [ipv4Only], a direct route connects to the IPv4 addresses of the host
-/// only (its A records), each in turn.
+/// only (its A records), the first that answers.
 Future<ConnectionTask<Socket>> openApiSocketWithProxyConfiguration(
   Uri uri,
   String configuration, {
@@ -149,7 +151,7 @@ Future<ConnectionTask<Socket>> openApiSocketWithProxyConfiguration(
   }
   final routes = _ApiProxyRoute.parse(configuration);
   final attempt = Zone.current[_attemptKey] as ApiSocketOpenAttempt?;
-  ConnectionTask<RawSocket>? task;
+  RawConnection? connection;
   RawSocket? raw;
   Socket? established;
   var cancelled = false;
@@ -159,7 +161,7 @@ Future<ConnectionTask<Socket>> openApiSocketWithProxyConfiguration(
   void cancel() {
     cancelled = true;
     if (!cancellation.isCompleted) cancellation.complete(null);
-    task?.cancel();
+    connection?.cancel();
     established?.destroy();
     final pending = raw;
     if (pending != null) {
@@ -185,24 +187,19 @@ Future<ConnectionTask<Socket>> openApiSocketWithProxyConfiguration(
           throw const SocketException('Invalid API proxy port');
         }
         resolving = true;
-        final RawSocket value;
         if (ipv4Only && route.host == null) {
           final addresses = await _ipv4Addresses(uri.host);
           resolving = false;
-          value = raw = await _connectToFirst(
-            addresses,
-            uri.port,
-            checkCancelled,
-            (pending) => task = pending,
-          );
+          checkCancelled();
+          connection = connectToFirstAddress(addresses, uri.port);
         } else {
-          task = await RawSocket.startConnect(
+          connection = await _startConnect(
             route.host ?? uri.host,
             route.port ?? uri.port,
           );
-          if (cancelled) task!.cancel();
-          value = raw = await task!.socket;
+          if (cancelled) connection!.cancel();
         }
+        final RawSocket value = raw = await connection!.socket;
         reached = 'connect';
         family = _remoteFamily(value);
         checkCancelled();
@@ -282,33 +279,91 @@ Future<List<InternetAddress>> _ipv4Addresses(String host) async {
   return ipv4;
 }
 
-/// Connects to [addresses] in turn and returns the first socket; the failure
-/// of the last address is reported. [started] receives each pending task so
-/// that a cancellation reaches it.
-Future<RawSocket> _connectToFirst(
+/// A raw connection being opened. Cancelling it ends [socket] with an error,
+/// as the SDK's `ConnectionTask` does (whose factory takes no raw socket).
+typedef RawConnection = ({Future<RawSocket> socket, void Function() cancel});
+
+Future<RawConnection> _startConnect(Object host, int port) async {
+  final task = await RawSocket.startConnect(host, port);
+  return (socket: task.socket, cancel: task.cancel);
+}
+
+/// Connects to the first of [addresses] that answers, the way the SDK does
+/// for a host name: an address still silent after [_nextAddressDelay] is
+/// joined by the next one, and a refusal starts the next one at once. The
+/// others are then cancelled. When all fail, the last failure is reported.
+RawConnection connectToFirstAddress(
   List<InternetAddress> addresses,
-  int port,
-  void Function() checkCancelled,
-  void Function(ConnectionTask<RawSocket> pending) started,
-) async {
-  for (var index = 0; ; index++) {
-    checkCancelled();
+  int port, {
+  @visibleForTesting
+  Future<RawConnection> Function(InternetAddress address, int port)
+      startConnect =
+      _startConnect,
+}) {
+  final result = Completer<RawSocket>();
+  final pending = <RawConnection>{};
+  Timer? nextTimer;
+  var started = 0;
+  var failed = 0;
+
+  void finish(void Function() complete) {
+    if (result.isCompleted) return;
+    nextTimer?.cancel();
+    complete();
+    for (final connection in pending.toList()) {
+      connection.cancel();
+    }
+    pending.clear();
+  }
+
+  Future<void> connectNext() async {
+    nextTimer?.cancel();
+    final address = addresses[started++];
+    if (started < addresses.length) {
+      nextTimer = Timer(_nextAddressDelay, connectNext);
+    }
+    RawConnection? connection;
     try {
-      final pending = await RawSocket.startConnect(addresses[index], port);
-      started(pending);
-      try {
-        checkCancelled();
-      } on SocketException {
-        pending.cancel();
-        rethrow;
+      connection = await startConnect(address, port);
+      if (result.isCompleted) {
+        connection.cancel();
+      } else {
+        pending.add(connection);
       }
-      return await pending.socket;
-    } on SocketException {
-      checkCancelled();
-      if (index == addresses.length - 1) rethrow;
+      final socket = await connection.socket;
+      if (result.isCompleted) {
+        // Another address won, or the opening was cancelled.
+        await socket.close();
+        return;
+      }
+      pending.remove(connection);
+      finish(() => result.complete(socket));
+    } on SocketException catch (error, stackTrace) {
+      if (result.isCompleted) return;
+      pending.remove(connection);
+      failed++;
+      if (started < addresses.length) {
+        unawaited(connectNext());
+      } else if (failed == started) {
+        finish(() => result.completeError(error, stackTrace));
+      }
+    } catch (error, stackTrace) {
+      finish(() => result.completeError(error, stackTrace));
     }
   }
+
+  unawaited(connectNext());
+  return (
+    socket: result.future,
+    cancel: () => finish(
+      () => result.completeError(
+        const SocketException('API socket opening cancelled'),
+      ),
+    ),
+  );
 }
+
+const Duration _nextAddressDelay = Duration(milliseconds: 250);
 
 /// The family of a connected socket, or `null` once it is closed.
 String? _remoteFamily(RawSocket socket) {

@@ -6,6 +6,13 @@ import 'session_lifecycle.dart';
 export 'openvpn_revocation.dart';
 export 'session_lifecycle.dart';
 
+/// An API client that keeps connections open between requests.
+abstract interface class ApiConnectionRenewal {
+  /// The route to the API changed: the next requests open new connections,
+  /// and those under way end on their own.
+  void renewConnections();
+}
+
 /// Dependency boundary for controllers. `ApiClient` implements this interface;
 /// tests and UI code can supply a deterministic repository without HTTP.
 abstract interface class VpnApiRepository {
@@ -127,6 +134,17 @@ abstract interface class SecureSessionStore {
   Future<void> clearLocationMigration({
     required String userId,
     required String deviceId,
+  });
+}
+
+/// Native storage that is told which AmneziaWG key a device was registered
+/// with. Replacing a device erases the key of the previous one, unless it is
+/// the key the new device has just been registered with.
+abstract interface class AmneziaDeviceStore {
+  Future<void> writeAmneziaDeviceId({
+    required String userId,
+    required String deviceId,
+    required String publicKey,
   });
 }
 
@@ -274,11 +292,18 @@ abstract interface class VpnTunnelGateway {
 
   Future<void> disconnect();
 
+  /// Counts, in native code, each preparation or start of a connection with
+  /// the stored OpenVPN keys. Read before asking for their revocation.
+  Future<int> getOpenVpnIdentityUse();
+
   /// Removes the revoked OpenVPN key, CSR and activation for one logical
   /// device without touching its WireGuard identity or account session.
+  /// [identityUse] is [getOpenVpnIdentityUse] before the revocation: keys used
+  /// since belong to a later connection, and native code leaves them alone.
   Future<void> clearOpenVpnIdentity({
     required String accountId,
     required String deviceId,
+    required int identityUse,
   });
 
   Future<OpenVpnRevocationResult?> getOpenVpnRevocation({
@@ -404,6 +429,28 @@ class OpenVpnCertificateStatus {
 /// place of offering the saved profile that request is replacing.
 abstract interface class VpnAppRequestGateway {
   Future<void> setAppRequest({required bool pending});
+}
+
+/// Optional native capability: the quick tile starts the last proven profile,
+/// also without the application. Around a request that may move the device,
+/// native code withdraws the profile of its former place, whose node may no
+/// longer know it.
+abstract interface class QuickTilePlaceGateway {
+  /// Before the request that may move the device to [locationId] leaves. The
+  /// tile offers its profile of another place no more, also if the answer or
+  /// this process is lost.
+  Future<void> leaveQuickTilePlace({
+    required String accountId,
+    required String deviceId,
+    required String locationId,
+  });
+
+  /// That request moved nothing: the withdrawn profile comes back, unless
+  /// something else changed the tile since.
+  Future<void> keepQuickTilePlace({
+    required String accountId,
+    required String deviceId,
+  });
 }
 
 /// Optional native capability used only for non-sensitive notification copy.

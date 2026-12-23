@@ -239,11 +239,11 @@ class AppLocalizationsTh extends AppLocalizations {
   String get splitTunnel_title => 'แอปที่อยู่นอก VPN';
 
   @override
-  String get splitTunnel_allInVpn => 'แอปทั้งหมดใช้ VPN';
+  String get splitTunnel_allInVpn => 'ไม่มีแอปใดถูกยกเว้นจาก VPN';
 
   @override
   String get splitTunnel_intro =>
-      'แอปที่เลือกไว้จะไม่ใช้ VPN แต่จะเชื่อมต่อผ่านเครือข่ายปกติของคุณด้วยที่อยู่ IP จริงของคุณ FuzeVPN จะอยู่ใน VPN เสมอ';
+      'แอปที่เลือกไว้จะไม่ใช้ VPN แต่จะเชื่อมต่อผ่านเครือข่ายปกติของคุณด้วยที่อยู่ IP จริงของคุณ ไม่สามารถยกเว้น FuzeVPN จาก VPN ได้ โปรไฟล์ Android อื่น เช่น โปรไฟล์งาน ต้องใช้ VPN ของตัวเอง';
 
   @override
   String get splitTunnel_search => 'ค้นหาแอป';
@@ -263,6 +263,10 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'การเชื่อมต่อปัจจุบันจะใช้รายการเดิมตั้งแต่ตอนเริ่มต้น รายการใหม่จะมีผลตั้งแต่การเชื่อมต่อครั้งถัดไป หรือทันทีหากคุณเชื่อมต่อใหม่';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'ระหว่างเชื่อมต่อใหม่ แอปทั้งหมดของคุณอาจเชื่อมต่อผ่านเครือข่ายปกติของคุณชั่วขณะ ด้วยที่อยู่ IP จริงของคุณ';
 
   @override
   String get splitTunnel_reconnect => 'เชื่อมต่อใหม่';
@@ -324,11 +328,14 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'อุปกรณ์นี้เชื่อมโยงกับโปรไฟล์ AmneziaWG อื่นอยู่แล้ว ให้นำโปรไฟล์เดิมออกก่อนสร้างโปรไฟล์ใหม่';
+      'โปรไฟล์ AmneziaWG เก่ายังเชื่อมโยงกับอุปกรณ์นี้อยู่ หากต้องการสร้างโปรไฟล์ใหม่ ให้เลือกตำแหน่งอื่น หรือนำอุปกรณ์นี้ออกที่ บัญชี → จัดการอุปกรณ์ของฉัน แล้วเชื่อมต่ออีกครั้ง';
 
   @override
   String get connection_amneziaTimeout =>
       'เชื่อมต่อ AmneziaWG ไม่สำเร็จ ลองใช้โปรโตคอลหรือเครือข่ายอื่น';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG ไม่ตอบสนอง';
 
   @override
   String get connection_amneziaRemoved =>
@@ -380,7 +387,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'ยืนยันที่อยู่อีเมลของคุณเพื่อใช้ VPN บนโทรศัพท์เครื่องนี้';
+      'ยืนยันที่อยู่อีเมลของคุณเพื่อใช้ VPN บนอุปกรณ์นี้';
 
   @override
   String get verification_resend => 'ส่งอีเมลอีกครั้ง';
@@ -514,11 +521,22 @@ class AppLocalizationsTh extends AppLocalizations {
   String get devices_empty => 'ยังไม่มีอุปกรณ์ VPN ที่ลงทะเบียน';
 
   @override
+  String get devices_outdated => 'รายการนี้อาจไม่เป็นปัจจุบัน';
+
+  @override
   String get devices_firstConnection =>
-      'โทรศัพท์ของคุณจะถูกเพิ่มเมื่อเชื่อมต่อครั้งแรก';
+      'อุปกรณ์นี้จะถูกเพิ่มเมื่อเชื่อมต่อครั้งแรก';
 
   @override
   String get devices_thisDevice => 'อุปกรณ์นี้';
+
+  @override
+  String get devices_removed =>
+      'อุปกรณ์นี้ถูกนำออกจากบัญชีของคุณแล้ว เชื่อมต่อ VPN เพื่อลงทะเบียนอุปกรณ์อีกครั้ง';
+
+  @override
+  String get devices_removedVpnOn =>
+      'อุปกรณ์นี้ถูกนำออกจากบัญชีของคุณแล้ว VPN บนอุปกรณ์จึงใช้งานไม่ได้อีกต่อไป ให้หยุด VPN แล้วเชื่อมต่อใหม่เพื่อลงทะเบียนอุปกรณ์นี้อีกครั้ง';
 
   @override
   String devices_added(Object date) {
@@ -587,7 +605,7 @@ class AppLocalizationsTh extends AppLocalizations {
   String get theme_dark => 'มืด';
 
   @override
-  String get language_system => 'ภาษาของโทรศัพท์';
+  String get language_system => 'ภาษาของอุปกรณ์';
 
   @override
   String get language_fr => 'Français';
@@ -606,7 +624,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'โทรศัพท์เครื่องนี้จะตัดการเชื่อมต่อจาก VPN และไม่สามารถเข้าถึงได้อีก ข้อมูลการเชื่อมต่อ VPN จะถูกลบหลังจากเซิร์ฟเวอร์ยืนยัน';
+      'อุปกรณ์นี้จะตัดการเชื่อมต่อจาก VPN และไม่สามารถเข้าถึงได้อีก ข้อมูลการเชื่อมต่อ VPN จะถูกลบหลังจากเซิร์ฟเวอร์ยืนยัน';
 
   @override
   String dialog_removeOther(Object name) {
@@ -618,7 +636,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN จะหยุดทำงาน และคุณจะต้องเข้าสู่ระบบอีกครั้ง คีย์ VPN ที่เข้ารหัสของคุณจะยังอยู่ในโทรศัพท์เครื่องนี้เพื่อใช้เชื่อมต่อครั้งถัดไป';
+      'VPN จะหยุดทำงาน และคุณจะต้องเข้าสู่ระบบอีกครั้ง คีย์ VPN ที่เข้ารหัสของคุณจะยังอยู่ในอุปกรณ์นี้เพื่อใช้เชื่อมต่อครั้งถัดไป';
 
   @override
   String get action_cancel => 'ยกเลิก';
@@ -1213,7 +1231,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'openvpn_profile_rejected':
           'โปรไฟล์ที่ได้รับจากเซิร์ฟเวอร์ใช้งานร่วมกันไม่ได้ สร้างอุปกรณ์นี้ใหม่แล้วลองอีกครั้ง',
       'openvpn_identity_inconsistent':
-          'ใบรับรองไม่ตรงกับข้อมูลระบุตัวตนที่ปลอดภัยของโทรศัพท์นี้ ไม่มีการแทนที่โปรไฟล์ภายในเครื่อง',
+          'ใบรับรองไม่ตรงกับข้อมูลระบุตัวตนที่ปลอดภัยของอุปกรณ์นี้ ไม่มีการแทนที่โปรไฟล์ภายในเครื่อง',
       'tls_handshake_failed':
           'เซิร์ฟเวอร์ปฏิเสธการเจรจา TLS สร้างโปรไฟล์ใหม่หากยังมีปัญหา',
       'tls_alert_unknown_ca':
@@ -1480,7 +1498,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'บันทึกรายงานนี้ไว้ในโทรศัพท์เพื่อเก็บไว้หลังปิดแอป';
+      'บันทึกรายงานนี้ไว้ในอุปกรณ์นี้เพื่อเก็บไว้หลังปิดแอป';
 
   @override
   String get diagnostics_run => 'เรียกใช้การวินิจฉัย';
@@ -1506,6 +1524,10 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'ส่งไม่สำเร็จ รายงานภายในเครื่องของคุณยังใช้งานได้';
+
+  @override
+  String get diagnostics_reportGone =>
+      'ส่งไม่สำเร็จ และรายงานนี้ไม่มีให้ใช้งานแล้ว เรียกใช้การวินิจฉัยอีกครั้ง';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1627,6 +1649,11 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get locations_noP2pHint => 'ขณะนี้ยังไม่มีเซิร์ฟเวอร์ใดอนุญาต P2P';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: ไม่อนุญาต P2P อีกต่อไป';
+  }
 
   @override
   String locations_results(int count) {
@@ -1783,6 +1810,10 @@ class AppLocalizationsTh extends AppLocalizations {
       'ไม่พร้อมใช้งานชั่วคราว ตัวเลือกของคุณยังคงอยู่';
 
   @override
+  String get adBlocker_privateDns =>
+      '“DNS ส่วนตัว” ที่ตั้งไว้ใน Android อาจทำให้บล็อกโฆษณาไม่ได้ ให้ตั้งค่าเป็น “อัตโนมัติ”';
+
+  @override
   String get adBlocker_loadFailed => 'โหลดการตั้งค่านี้ไม่ได้ โปรดลองอีกครั้ง';
 
   @override
@@ -1826,6 +1857,10 @@ class AppLocalizationsTh extends AppLocalizations {
       'ตัดการเชื่อมต่อ VPN เพื่อดูและอนุญาตที่อยู่ของเครือข่ายคุณ';
 
   @override
+  String get smartDns_otherVpn =>
+      'มี VPN อื่นทำงานอยู่ ที่อยู่นี้อาจเป็นของ VPN นั้น ไม่ใช่ของบ้านคุณ';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS ต้องใช้ที่อยู่ IPv4 แต่เครือข่ายนี้ไม่มีให้';
 
@@ -1841,8 +1876,26 @@ class AppLocalizationsTh extends AppLocalizations {
       'คุณเปลี่ยนที่อยู่ถึงขีดจำกัดแล้ว ลองใหม่ภายหลัง';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'เปลี่ยนได้อีกครั้ง: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'เครือข่ายเปลี่ยนไประหว่างนั้น โปรดตรวจสอบที่อยู่ที่ได้รับอนุญาต';
+
+  @override
   String get smartDns_setup =>
       'เมื่อที่อยู่ของคุณได้รับอนุญาตแล้ว ให้ป้อนที่อยู่ DNS เหล่านี้ในการตั้งค่าเครือข่ายของทีวี เครื่องเกมคอนโซล หรือเราเตอร์';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'คัดลอกที่อยู่แล้ว: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'ไม่สามารถคัดลอกที่อยู่ได้ โปรดพิมพ์ตามที่แสดง';
 
   @override
   String get smartDns_fallback =>

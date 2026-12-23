@@ -2,8 +2,11 @@ package com.fuzevpn.android
 
 import android.app.ActivityManager
 import android.app.Application
+import android.content.BroadcastReceiver
 import android.content.Context
 import android.content.Intent
+import android.content.IntentFilter
+import android.content.res.Configuration
 import android.net.VpnService
 import android.os.Build
 import android.os.Handler
@@ -250,8 +253,33 @@ class FuzeVpnApplication : Application() {
         SharedVpnHost.initialize(this)
         // Build the process-retained controller before Android can start the
         // permanent VPN service. Its constructor registers observers only.
-        AndroidVpnBridge.obtain(this)
+        AndroidVpnBridge.obtain(this).onSystemLanguages(resources.configuration.locales.toLanguageTags())
         // A process that a death while armed left to another component (the tile) restores too.
         SystemVpnResumeSentinel.restoreAfterDeath(this)
+        // The tile may still show the tunnel of a process that died, or of a device that stopped at once.
+        VpnQuickTileService.requestUpdate(this)
+        // Android sends it to registered receivers only, before the device stops or restarts, and waits 10 s at
+        // most for the answer: SystemUI binds the tile and saves it meanwhile, slowly on a busy device.
+        registerReceiver(object : BroadcastReceiver() {
+            override fun onReceive(context: Context, intent: Intent) {
+                val answer = goAsync()
+                val main = Handler(Looper.getMainLooper())
+                var answered = false
+                val finish = Runnable { if (!answered) { answered = true; answer.finish() } }
+                VpnQuickTileService.onDeviceStopping(applicationContext) { main.postDelayed(finish, TILE_SAVE_MS) }
+                main.postDelayed(finish, if (VpnQuickTileService.tileDrawn) TILE_DRAW_MS else TILE_SAVE_MS)
+            }
+        }, IntentFilter(Intent.ACTION_SHUTDOWN))
+    }
+
+    /** Also without any activity: a tunnel runs in the background, and its notification stays shown. */
+    override fun onConfigurationChanged(newConfig: Configuration) {
+        super.onConfigurationChanged(newConfig)
+        AndroidVpnBridge.obtain(this).onSystemLanguages(newConfig.locales.toLanguageTags())
+    }
+
+    private companion object {
+        const val TILE_SAVE_MS = 1_000L
+        const val TILE_DRAW_MS = 5_000L
     }
 }

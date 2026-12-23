@@ -9,6 +9,9 @@ import 'package:fuzevpn_android/l10n/app_languages.dart';
 import 'package:fuzevpn_android/l10n/app_localization_delegates.dart';
 import 'package:fuzevpn_android/l10n/generated/app_localizations.dart';
 import 'package:fuzevpn_android/widgets/external_link.dart';
+import 'package:fuzevpn_android/widgets/television_remote.dart';
+
+import '../support/television_reading.dart';
 
 const _launcher = MethodChannel('plugins.flutter.io/url_launcher');
 final _url = Uri.parse('https://fuzevpn.com/fr/privacy.html#rights-deletion');
@@ -180,6 +183,108 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  group('a TV remote', () {
+    final qr = find.byKey(const ValueKey('external-link-qr'));
+
+    /// Opens the dialog and presses down until its last action, noting whether
+    /// the whole code stood still on screen on the way.
+    Future<bool> readCode(
+      WidgetTester tester, {
+      required Locale locale,
+      required double scale,
+    }) async {
+      tester.view.physicalSize = const Size(1728, 972);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        _testApp(
+          locale: locale,
+          scale: scale,
+          device: const DeviceProfile(television: true),
+        ),
+      );
+      await tester.tap(find.byKey(const ValueKey('open-link')));
+      await tester.pumpAndSettle();
+      final copy = AppLocalizations.of(
+        tester.element(find.byType(AlertDialog)),
+      );
+      final reader = RemoteReader(tester, <Finder>[
+        find.text(copy.externalLink_elsewhere),
+        find.text(copy.externalLink_scan),
+      ]);
+      bool whole() {
+        final Rect shown = shownArea(tester, tester.element(qr));
+        final Rect code = tester.getRect(qr);
+        return code.top >= shown.top && code.bottom <= shown.bottom;
+      }
+
+      var seen = whole();
+      final action = find.byKey(const ValueKey('copy-external-link'));
+      final close = find.widgetWithText(TextButton, copy.action_close);
+      for (
+        var press = 0;
+        press < 20 && !focusIsIn(action) && !focusIsIn(close);
+        press++
+      ) {
+        await reader.press(LogicalKeyboardKey.arrowDown);
+        seen = seen || whole();
+      }
+      expect(focusIsIn(action) || focusIsIn(close), isTrue);
+      expect(reader.unread, isEmpty);
+      expect(tester.takeException(), isNull);
+      return seen;
+    }
+
+    for (final double scale in <double>[1, 1.5, 2]) {
+      testWidgets('stops on the whole code at ${scale * 100}%', (tester) async {
+        expect(
+          await readCode(tester, locale: const Locale('fr'), scale: scale),
+          isTrue,
+        );
+        // Back up from the actions, it stops there again.
+        final reader = RemoteReader(tester, const <Finder>[]);
+        await reader.pressTo(
+          find.byKey(const ValueKey('external-link-qr-stop')),
+          arrow: LogicalKeyboardKey.arrowUp,
+        );
+        final Rect shown = shownArea(tester, tester.element(qr));
+        final Rect code = tester.getRect(qr);
+        expect(code.top, greaterThanOrEqualTo(shown.top));
+        expect(code.bottom, lessThanOrEqualTo(shown.bottom));
+        expect(code.size, const Size.square(144));
+      });
+    }
+
+    for (final language in AppLanguages.all) {
+      testWidgets('shows the whole code at 200% in ${language.tag}', (
+        tester,
+      ) async {
+        expect(
+          await readCode(tester, locale: language.locale, scale: 2),
+          isTrue,
+        );
+      });
+    }
+
+    testWidgets('a phone does not stop on the code', (tester) async {
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        _launcher,
+        (_) async => false,
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          _launcher,
+          null,
+        ),
+      );
+      await tester.pumpWidget(_testApp());
+      await tester.tap(find.byKey(const ValueKey('open-link')));
+      await tester.pumpAndSettle();
+      expect(qr, findsOneWidget);
+      expect(find.byKey(const ValueKey('external-link-qr-stop')), findsNothing);
+    });
+  });
+
   testWidgets('successful launch needs no fallback', (tester) async {
     tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
       _launcher,
@@ -226,14 +331,24 @@ void main() {
 Widget _testApp({
   Locale locale = const Locale('fr'),
   DeviceProfile device = DeviceProfile.handheld,
+  double scale = 1,
 }) => MaterialApp(
   locale: locale,
   supportedLocales: AppLanguages.supportedLocales,
   localeListResolutionCallback: AppLanguages.resolve,
   localizationsDelegates: AppLocalizationDelegates.all,
   theme: FuzeVpnTheme.light(),
-  builder: (context, child) =>
-      DeviceProfileScope(profile: device, child: child!),
+  builder: (context, child) => DeviceProfileScope(
+    profile: device,
+    child: device.television
+        ? MediaQuery(
+            data: MediaQuery.of(
+              context,
+            ).copyWith(textScaler: TextScaler.linear(scale)),
+            child: TelevisionRemote(child: child!),
+          )
+        : child!,
+  ),
   home: Scaffold(
     body: Builder(
       builder: (context) => Center(

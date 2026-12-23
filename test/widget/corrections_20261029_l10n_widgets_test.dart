@@ -210,8 +210,8 @@ void main() {
       }
     });
 
-    testWidgets('garde indépendante du fuseau : date et longDate formatent '
-        'value.toLocal()', (tester) async {
+    testWidgets('garde indépendante du fuseau : date, longDate et dayAndTime '
+        'formatent value.toLocal()', (tester) async {
       final instant = _InstantWithLocalDay();
       final results = <String>[];
       await tester.pumpWidget(
@@ -221,14 +221,15 @@ void main() {
             builder: (context) {
               results
                 ..add(AppFormats.date(context, instant))
-                ..add(AppFormats.longDate(context, instant));
+                ..add(AppFormats.longDate(context, instant))
+                ..add(AppFormats.dayAndTime(context, instant));
               return const SizedBox();
             },
           ),
         ),
       );
       await tester.pumpAndSettle();
-      expect(results, ['03/11/2026', '3 novembre 2026']);
+      expect(results, ['03/11/2026', '3 novembre 2026', '3 novembre 00:30']);
     });
 
     testWidgets('garde indépendante du fuseau : DeviceRow affiche le jour '

@@ -23,6 +23,8 @@ class SessionOperation {
   }
 
   Future<void> wait(Future<void> pending) async {
+    // Refused below: nobody would listen to the failure of [pending].
+    if (_cancelled) pending.ignore();
     check();
     await Future.any<void>(<Future<void>>[pending, _cancellation.future]);
     check();

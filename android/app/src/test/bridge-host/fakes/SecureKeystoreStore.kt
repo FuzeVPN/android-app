@@ -27,6 +27,7 @@ internal class SecureKeystoreStore(@Suppress("UNUSED_PARAMETER") context: Contex
     }
     fun write(scope: String, key: String, value: String) {
         HarnessControl.writeFailure?.let { throw SecureStorageException(it) }
+        holdWrite(setOf(SecureStorageSlot(scope, key)))
         synchronized(VALUES) {
             if (SecureStorageKeyPolicy.isAmneziaPrivateKey(key) && VALUES.containsKey(scope to key)) {
                 throw SecureStorageException("secure_storage_write_failed")
@@ -35,7 +36,13 @@ internal class SecureKeystoreStore(@Suppress("UNUSED_PARAMETER") context: Contex
         }
         HarnessControl.corruptSlots -= SecureStorageSlot(scope, key)
     }
+    private fun holdWrite(slots: Set<SecureStorageSlot>) {
+        HarnessControl.slotWriteGate?.takeIf { it.first in slots }
+            ?.let { (_, gate) -> HarnessControl.slotWriteGate = null; gate.hold() }
+    }
     fun delete(scope: String, key: String) {
+        HarnessControl.deleteFailure?.let { throw SecureStorageException(it) }
+        holdWrite(setOf(SecureStorageSlot(scope, key)))
         synchronized(VALUES) { VALUES.remove(scope to key) }
         HarnessControl.corruptSlots -= SecureStorageSlot(scope, key)
     }
@@ -50,6 +57,8 @@ internal class SecureKeystoreStore(@Suppress("UNUSED_PARAMETER") context: Contex
         HarnessControl.corruptSlots.removeIf { it.scope == scope && it.key.startsWith(keyPrefix) }
     }
     fun updateSlotsAtomically(values: Map<SecureStorageSlot, String>, deletedSlots: Set<SecureStorageSlot> = emptySet()) {
+        HarnessControl.writeFailure?.let { throw SecureStorageException(it) }
+        holdWrite(values.keys + deletedSlots)
         synchronized(VALUES) {
             values.forEach { (slot, value) -> VALUES[slot.scope to slot.key] = value }
             deletedSlots.forEach { VALUES.remove(it.scope to it.key) }
@@ -58,6 +67,7 @@ internal class SecureKeystoreStore(@Suppress("UNUSED_PARAMETER") context: Contex
     }
     fun clearSessionMaterial(disableGuestAutoResume: Boolean = false) {
         HarnessControl.purges += disableGuestAutoResume
+        HarnessControl.deleteFailure?.let { throw SecureStorageException(it) }
         synchronized(VALUES) {
             VALUES.keys.removeAll { (scope, key) -> SecureStorageKeyPolicy.isSessionSlot(scope, key) }
         }

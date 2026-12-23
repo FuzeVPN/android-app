@@ -22,6 +22,13 @@ internal enum class WireGuardTransport(val wireValue: String) {
 
 internal enum class AutomaticStage { WIREGUARD, AMNEZIAWG, STEALTH }
 
+/** Automatique's stages that can be tried now, in its usual order. */
+internal fun automaticStages(hasAmnezia: Boolean, hasStealth: Boolean): List<AutomaticStage> = buildList {
+    add(AutomaticStage.WIREGUARD)
+    if (hasAmnezia) add(AutomaticStage.AMNEZIAWG)
+    if (hasStealth) add(AutomaticStage.STEALTH)
+}
+
 /**
  * Shortcuts for the next automatic connection, in memory for the current physical network only.
  * The tracker generation changes even if the set of physical networks changed between two attempts
@@ -35,6 +42,8 @@ internal class AutomaticRouteMemory<T : Any>(private val nowMillis: () -> Long) 
 
     private class Blockage(val since: Long) {
         val stages = mutableSetOf<AutomaticStage>()
+        /** The last one that got through where these did not. */
+        var proven: AutomaticStage? = null
     }
 
     private val blocked = linkedMapOf<Scope, Blockage>()
@@ -64,46 +73,67 @@ internal class AutomaticRouteMemory<T : Any>(private val nowMillis: () -> Long) 
             WireGuardTransport.STEALTH -> return listOf(AutomaticStage.STEALTH)
             WireGuardTransport.AUTO -> Unit
         }
-        val available = buildList {
-            add(AutomaticStage.WIREGUARD)
-            if (hasAmnezia) add(AutomaticStage.AMNEZIAWG)
-            if (hasStealth) add(AutomaticStage.STEALTH)
-        }
-        val skipped = current(request.scope(), physical, nowMillis())?.stages ?: return available
+        val available = automaticStages(hasAmnezia, hasStealth)
+        val record = current(request.scope(), physical, nowMillis()) ?: return available
+        // A stage not tried yet may freeze after its handshake, and its tunnel would not leave it.
         // A missing profile or expired entries must never turn a shortcut into a total lockout.
-        return available.filterNot { it in skipped }.ifEmpty { available }
+        return available.filterNot { it in record.stages }.sortedByDescending { it == record.proven }.ifEmpty { available }
     }
 
     /** [request] is the original preference, even when the attempted profile was AmneziaWG. */
     @Synchronized fun blocked(
         request: WireGuardRequest, stage: AutomaticStage, before: PhysicalNetworkSnapshot, after: PhysicalNetworkSnapshot,
     ) {
-        if (!canLearn(request, stage, before, after)) return
-        val now = nowMillis()
-        val scope = request.scope()
-        val record = current(scope, after, now) ?: Blockage(now).also {
-            if (blocked.size >= MAX_SCOPES) blocked.remove(blocked.keys.first())
-            blocked[scope] = it
-        }
-        record.stages.add(stage)
+        if (stage != AutomaticStage.STEALTH && canLearn(request, before, after)) record(request.scope(), after).stages += stage
+    }
+
+    /**
+     * A connection froze at once and tried, without an answer, every stage that its interface allows: [failed],
+     * with those that had no handshake. The next one starts with the rest of [allowed]. Stealth counts here:
+     * once every stage has failed, in one connection or several, nothing shows which one is blocked.
+     */
+    @Synchronized fun failedInPlace(
+        request: WireGuardRequest, failed: Set<AutomaticStage>, allowed: List<AutomaticStage>,
+        before: PhysicalNetworkSnapshot, after: PhysicalNetworkSnapshot,
+    ) {
+        if (!canLearn(request, before, after)) return
+        val stages = record(request.scope(), after).stages
+        stages += failed
+        if (stages.containsAll(allowed)) blocked.remove(request.scope())
     }
 
     @Synchronized fun succeeded(
         request: WireGuardRequest, stage: AutomaticStage, before: PhysicalNetworkSnapshot, after: PhysicalNetworkSnapshot,
     ) {
-        if (!canLearn(request, stage, before, after)) return
+        if (!canLearn(request, before, after)) return
         val scope = request.scope()
         val record = current(scope, after, nowMillis()) ?: return
         record.stages.remove(stage)
+        record.proven = stage
         if (record.stages.isEmpty()) blocked.remove(scope)
     }
 
-    private fun canLearn(
-        request: WireGuardRequest, stage: AutomaticStage, before: PhysicalNetworkSnapshot, after: PhysicalNetworkSnapshot,
-    ) = request.transport == WireGuardTransport.AUTO && stage != AutomaticStage.STEALTH &&
-        before.available && after.available && before.generation == after.generation
+    /**
+     * Every stage of [request] failed on this network: nothing shows that it blocks one of them. The
+     * node, or the network itself, may have been down, so the next connection starts in the usual order.
+     */
+    @Synchronized fun allFailed(request: WireGuardRequest, before: PhysicalNetworkSnapshot, after: PhysicalNetworkSnapshot) {
+        if (canLearn(request, before, after)) blocked.remove(request.scope())
+    }
+
+    private fun canLearn(request: WireGuardRequest, before: PhysicalNetworkSnapshot, after: PhysicalNetworkSnapshot) =
+        request.transport == WireGuardTransport.AUTO &&
+            before.available && after.available && before.generation == after.generation
 
     private fun WireGuardRequest.scope() = Scope(accountId, deviceId, locationId)
+
+    private fun record(scope: Scope, physical: PhysicalNetworkSnapshot): Blockage {
+        val now = nowMillis()
+        return current(scope, physical, now) ?: Blockage(now).also {
+            if (blocked.size >= MAX_SCOPES) blocked.remove(blocked.keys.first())
+            blocked[scope] = it
+        }
+    }
 
     private fun current(scope: Scope, physical: PhysicalNetworkSnapshot, now: Long): Blockage? {
         if (generation != physical.generation || !physical.available) {
@@ -157,32 +187,58 @@ internal class StealthOutboundRecovery(
     enum class Action { NONE, RESTART, NEXT }
 
     private var outageGeneration: Long? = null
+    private var networkGeneration: Long? = null
     private var recovering = false
     private var restartPending = false
     private var lastActionAt: Long? = null
     private var switchesThisRound = 0
     private var rounds = 0
 
+    /** Every candidate had its window without proof on this network, since the last RESTART or [follow]. */
+    var triedEveryCandidate = false
+        private set
+
     fun start(outageGeneration: Long) {
         this.outageGeneration = outageGeneration
+        networkGeneration = null
         recovering = false
         restartPending = false
         lastActionAt = null
         switchesThisRound = 0
         rounds = 0
+        triedEveryCandidate = false
+    }
+
+    /**
+     * As [start], for a tunnel that already recovers without a change of network: its candidate was just
+     * opened, or had [waitedMillis] without an answer. Nothing restarts it: its window ends as any other.
+     */
+    fun follow(outageGeneration: Long, waitedMillis: Long = 0L) {
+        start(outageGeneration)
+        recovering = true
+        lastActionAt = nowMillis() - waitedMillis
     }
 
     fun stop() {
         outageGeneration = null
     }
 
-    /** What to do now: [state] is the tunnel's recovery state, [candidates] how many the tunnel can try. */
-    fun next(state: WireGuardRecoveryPolicy.State, outage: Long, candidates: Int): Action {
+    /**
+     * What to do now: [state] is the tunnel's recovery state, [candidates] how many the tunnel can try,
+     * [networks] the generation of the physical networks.
+     */
+    fun next(state: WireGuardRecoveryPolicy.State, outage: Long, candidates: Int, networks: Long = 0L): Action {
         val known = outageGeneration ?: return Action.NONE
         val now = nowMillis()
         if (outage != known) {
             outageGeneration = outage
-            restartPending = true
+            awaitRestart()
+        }
+        if (networks != networkGeneration) {
+            networkGeneration = networks
+            // The pauses grew on other networks. Here the candidate in place has a plain window, as the next ones.
+            if (rounds > 0 && !restartPending) lastActionAt = now
+            rounds = 0
         }
         when (state) {
             WireGuardRecoveryPolicy.State.CONNECTED -> {
@@ -202,7 +258,7 @@ internal class StealthOutboundRecovery(
             }
             WireGuardRecoveryPolicy.State.RECOVERING -> if (!recovering) {
                 recovering = true
-                restartPending = true
+                awaitRestart()
             }
         }
         val since = lastActionAt?.let { now - it }
@@ -221,8 +277,14 @@ internal class StealthOutboundRecovery(
         if (++switchesThisRound >= candidates.coerceAtLeast(1)) {
             switchesThisRound = 0
             rounds++
+            triedEveryCandidate = true
         }
         return Action.NEXT
+    }
+
+    private fun awaitRestart() {
+        restartPending = true
+        triedEveryCandidate = false
     }
 
     private companion object {

@@ -60,11 +60,17 @@ class WelcomeUiController extends ChangeNotifier implements VpnAppController {
   @override
   bool get isSignedIn => profile != null;
   @override
+  bool get canShowHome => isSignedIn;
+  @override
   bool get supportsAdBlocker => false;
   @override
   bool get supportsSmartDns => false;
   @override
   bool get isAuthenticating => false;
+  @override
+  bool get isIdentityBusy => false;
+  @override
+  bool get isConnecting => false;
   // The welcome page offers the stop of a VPN host kept without a tunnel
   // (host_without_tunnel): none here.
   @override
@@ -101,9 +107,16 @@ class WelcomeUiController extends ChangeNotifier implements VpnAppController {
       hasAccess: true,
       provider: 'google_play',
     );
-    billing.messageKey = purchaseResultKey;
+    billing
+      ..messageKey = purchaseResultKey
+      ..purchaseActivated = purchaseResultKey == 'billing.success';
     notifyListeners();
     return true;
+  }
+
+  void admit(UserProfile account) {
+    profile = account;
+    notifyListeners();
   }
 
   void confirmVpnAccess() {

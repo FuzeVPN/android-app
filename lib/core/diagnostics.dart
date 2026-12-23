@@ -1,7 +1,6 @@
 import 'dart:async';
 import 'dart:collection';
 import 'dart:convert';
-import 'dart:io';
 import 'dart:math';
 
 import 'package:flutter/foundation.dart';
@@ -278,6 +277,9 @@ class DiagnosticService extends ChangeNotifier {
   /// access lasts one hour) and publish it through [setSession]. A failure
   /// leaves the current access.
   Future<void> Function()? sessionRefresher;
+
+  /// The route to the API changed: the next report opens a new connection.
+  void renewConnections() => _sender.transport.renewConnections();
 
   bool get automaticConsent =>
       _account != null && _account == _consentingAccount;
@@ -748,15 +750,17 @@ class DiagnosticService extends ChangeNotifier {
         // Retry-After covers this account's entire queue, even if the request
         // was cancelled in flight or exhausted its final attempt.
         final serverDelay = failure.retryAfterSeconds;
-        if (serverDelay != null &&
-            (failure.retryable || failure.httpStatus == 429)) {
+        final httpStatus = failure.httpStatus ?? 0;
+        if (serverDelay != null && (httpStatus == 429 || httpStatus >= 500)) {
           _blockedUntil = max(_blockedUntil, _tick() + serverDelay * 1000);
         }
         if (_queue.contains(report) &&
             delivery.revision == revision &&
             (!report.automatic || automaticConsent)) {
           delivery.failure = failure;
-          if (failure.httpStatus == 401 || failure.httpStatus == 403) {
+          // Another access may send the report, unless no attempt is left.
+          if ((httpStatus == 401 || httpStatus == 403) &&
+              delivery.attempts < maxAttempts) {
             delivery.rejectedToken = token;
             _showDelivery(
               report,
@@ -1060,23 +1064,13 @@ class _DiagnosticSender {
       httpStatus: response.statusCode,
       retryable: retryable,
       retryAfterSeconds:
-          _retryAfter(response.header('retry-after'), now) ??
+          ApiRetryAfter.parseHeader(
+            response.header('retry-after'),
+            dateHeader: response.header('date'),
+            now: now,
+          ) ??
           (response.statusCode == 429 ? 3600 : null),
     );
-  }
-}
-
-int? _retryAfter(String? value, DateTime now) {
-  if (value == null || value.length > 128) return null;
-  final seconds = int.tryParse(value.trim());
-  if (seconds != null) return seconds < 0 ? null : min(86400, seconds);
-  try {
-    return min(
-      86400,
-      max(0, HttpDate.parse(value).difference(now.toUtc()).inSeconds),
-    );
-  } catch (_) {
-    return null;
   }
 }
 

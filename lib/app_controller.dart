@@ -47,14 +47,22 @@ part 'app_controller_smart_dns.dart';
 part 'app_controller_split_tunnel.dart';
 part 'app_controller_stealth.dart';
 
+/// How a notice reads: the result of what the user asked, something under
+/// way or changed without harm, or a failure.
+enum AppNoticeKind { success, information, error }
+
 class AppNotice {
   const AppNotice({
     required this.titleKey,
     required this.messageKey,
+    this.kind = AppNoticeKind.error,
     this.arguments = const <String, Object?>{},
     this.diagnosticCode,
     this.requestId,
   });
+
+  /// Said by whoever creates the notice: a failure unless told otherwise.
+  final AppNoticeKind kind;
 
   /// Server support reference retained only while this notice is displayed.
   /// Never include it in diagnostics or persisted state.
@@ -65,6 +73,12 @@ class AppNotice {
 
   /// Safe, non-secret reference identifying the exact failing branch.
   final String? diagnosticCode;
+
+  /// What the user reads or copies for support: [diagnosticCode], then the
+  /// server's own reference when it gave one.
+  String? get supportReference => diagnosticCode == null || requestId == null
+      ? diagnosticCode
+      : '$diagnosticCode · $requestId';
 }
 
 class VpnAppController extends ChangeNotifier {
@@ -137,7 +151,12 @@ class VpnAppController extends ChangeNotifier {
               userId: profile!.userId,
               accessToken: token!,
               scope: _sessionOperation,
-              allowAutoRestore: _guestActionOwner == null,
+              // A guest action reads its own receipts. A Google conversion
+              // reads none: the access of the guest renewed under it is read
+              // here, as for any new session.
+              allowAutoRestore:
+                  _guestActionOwner == null ||
+                  identical(_guestActionOwner, _googleGuestOwner),
             ),
       networkMessage: _accountNetworkMessage,
     );
@@ -154,11 +173,13 @@ class VpnAppController extends ChangeNotifier {
           canBegin: _canBeginGoogle,
           admitSession: _admitGoogleSession,
           admitClaim: _admitGoogleClaim,
+          renewGuest: _renewGoogleGuest,
           networkMessage: _accountNetworkMessage,
         );
     _googleAuth.addListener(_googleChanged);
     _tunnelSubscription = _tunnel.states.listen(_onTunnelState);
     _billing.addListener(_guestBillingChanged);
+    _billing.addListener(_smartDnsBillingChanged);
     _diagnostics?.addListener(_diagnosticsChanged);
     if (_sessionStore is SessionRenewalStore) {
       _diagnostics?.sessionRefresher = _freshAccessForDiagnostics;
@@ -213,6 +234,8 @@ class VpnAppController extends ChangeNotifier {
   Future<void> _favoriteWrites = Future<void>.value();
   Future<void> _uiPreferenceWrites = Future<void>.value();
   final Map<String, int> _uiPreferenceEpochs = {};
+  // Choices applied here whose last write failed.
+  final Set<String> _unsavedUiPreferences = {};
   int _favoriteEpoch = 0;
   int _favoriteWritesPending = 0;
   bool favoritesSaveFailed = false;
@@ -228,11 +251,15 @@ class VpnAppController extends ChangeNotifier {
   int _excludedAppWritesPending = 0;
   // The packages of the launcher's last answer; null until read.
   Set<String>? _launcherApps;
+  // Numbers the launcher queries: only the latest one may say what is gone.
+  int _launcherInventory = 0;
   bool _excludedAppsLoaded = false;
   bool excludedAppsLoadFailed = false;
   bool excludedAppsSaveFailed = false;
   // Ad blocker (app_controller_ad_blocker.dart), for one account session.
   _AdBlockerState? _adBlockerState;
+  // Android's Private DNS names a provider for this app's VPN.
+  bool _privateDnsOnVpn = false;
 
   /// The account screen offers the ad blocker (app_controller_ad_blocker.dart).
   bool get supportsAdBlocker => _adBlockerSupported;
@@ -248,9 +275,25 @@ class VpnAppController extends ChangeNotifier {
   Timer? _preparationRetry;
   bool _preparationRetryRequired = false;
   bool _deviceListKnown = false;
+  // The list in memory may no longer be the server's (_DeviceDoubt), the time
+  // since it was last read again for that, and the starts in a row no node
+  // answered with the profiles of one device at one location.
+  _DeviceDoubt? _deviceDoubt;
+  int? _removedDeviceTold;
+  IpActivationAttempt? _deviceAnswerAwaitedBy;
+  bool _deviceRereading = false;
+  Stopwatch? _deviceReread;
+  ({String device, String location, int count})? _silentStarts;
+
+  /// The last read of [deviceList] failed: it shows what was known before.
+  bool deviceListMayBeOutdated = false;
   Object? _deviceRemovedIn;
   (Object, String)? _removedAmneziaAt;
+  // A revocation of the AmneziaWG key of this device that the API may have
+  // applied, while that key is still here. It outlives the session.
+  ({String account, String device})? _amneziaRevocation;
   StealthEngineStatus? _stealthEngineStatus;
+  bool? _amneziaEngine;
   // An API notice told again once native code described the networks: the
   // notice it replaces, which a later step may still be waiting to clear.
   final Expando<AppNotice> _refinedNotices = Expando<AppNotice>(
@@ -292,8 +335,18 @@ class VpnAppController extends ChangeNotifier {
   Object? _guestActionOwner;
   _GuestRetryDelay? _guestRetryDelay;
 
-  /// End of the guest Retry-After delay in force, if any.
-  DateTime? get guestRetryAfter => _guestRetryDelay?.deadline;
+  // The server's whole delay before the next automatic resume or renewal, when
+  // it is longer than the minute that also holds the other guest actions.
+  _GuestRetryDelay? _guestRenewalDelay;
+  bool get _guestRenewalHeld =>
+      _guestRenewalDelay?.deadline.isAfter(DateTime.now()) ?? false;
+
+  /// End of the Retry-After delay that holds guest actions, or the recovery of
+  /// the session awaiting its restoration, if any.
+  DateTime? get guestRetryAfter =>
+      _guestRenewalHeld && _guestRecoveryDeferredHere
+      ? _guestRenewalDelay!.deadline
+      : _guestRetryDelay?.deadline;
   bool _guestRefreshQueued = false;
   Future<bool>? _guestRefreshTask;
   // The guest token renewal in flight: a session end drops it, and an
@@ -316,8 +369,14 @@ class VpnAppController extends ChangeNotifier {
   // Set while that intent cannot durably revoke guest recovery: no automatic
   // guest admission may run behind it in this process.
   bool _guestRecoveryBlocked = false;
-  bool? _guestObservedAccess;
+  _GuestAccessRead? _guestAccessRead;
+  // The session whose claim the server accepted, until its personal profile is
+  // read. No credential is kept with it.
+  Object? _claimedIdentity;
   String? _guestMessage;
+  // What the last failed automatic recovery has shown: its success clears it.
+  String? _guestRecoveryMessage;
+  AppNotice? _guestRecoveryNotice;
   // What native code saw of the networks after the last guest failure.
   NetworkReachability? _guestReachability;
   // Presentation only: a checkout's technical guest session is not yet a home.
@@ -472,7 +531,18 @@ class VpnAppController extends ChangeNotifier {
 
   /// The first engine to try. The runtime reports which engine succeeded.
   VpnProtocol get selectedProtocol => protocolPreference.engine;
-  VpnRuntimeState tunnelState = const VpnRuntimeState(
+  VpnRuntimeState get tunnelState => _tunnelState;
+  set tunnelState(VpnRuntimeState state) {
+    _renewConnectionsFor(state);
+    _tunnelState = state;
+  }
+
+  VpnRuntimeState _tunnelState = const VpnRuntimeState(
+    phase: VpnRuntimePhase.idle,
+  );
+
+  /// The tunnel state the kept connections to the API were last renewed for.
+  VpnRuntimeState _connectionsState = const VpnRuntimeState(
     phase: VpnRuntimePhase.idle,
   );
   List<Location> locations = const <Location>[];
@@ -675,6 +745,7 @@ class VpnAppController extends ChangeNotifier {
             notice = const AppNotice(
               titleKey: 'openvpnCleanup.title',
               messageKey: 'openvpnCleanup.complete',
+              kind: AppNoticeKind.success,
             );
           }
         } else {
@@ -764,8 +835,15 @@ class VpnAppController extends ChangeNotifier {
         }
         attempt.requestIpv6 = offered.supportsAmneziaIpv6;
       } else {
-        attempt.requestIpv6 =
-            matching.isNotEmpty && matching.first.supportsIpv6;
+        final offered = matching.firstOrNull;
+        // The choice follows the row just published: the next refusal then
+        // comes at once, and the screens show what the location still offers.
+        if (generation == _locationsRefreshGeneration &&
+            offered != null &&
+            selectedLocation?.id == locationId) {
+          selectedLocation = offered;
+        }
+        attempt.requestIpv6 = offered?.supportsIpv6 ?? false;
       }
     } on ApiFailure {
       attempt.check();
@@ -782,14 +860,28 @@ class VpnAppController extends ChangeNotifier {
     }
   });
 
+  /// The latest catalogue published says [locationId] no longer offers
+  /// [protocol]: nothing is stopped, released or moved for it. A location it
+  /// only omits, for a moment, and a catalogue that could not be read refuse
+  /// nothing: the server decides.
+  void _checkProtocolOffered(String locationId, VpnProtocol protocol) {
+    if (locations.any(
+      (offered) => offered.id == locationId && !offered.supports(protocol),
+    )) {
+      throw const _ControllerFailure('protocol_unavailable_at_location');
+    }
+  }
+
   /// As a tunnel stops, Android destroys the sockets of the VPN's network,
   /// and for a moment a new connection still leaves by it: a request sent
   /// then dies before it reaches the API. For a few seconds after a stop,
   /// an idempotent request the network dropped is sent again once the
-  /// network has settled. A timeout is never waited for twice.
+  /// network has settled. A timeout is never waited for twice. A request
+  /// that is not [repeatable] is sent again only if it never left.
   Future<T> _resendAfterTunnelStop<T>(
     Future<T> Function() send, {
     required void Function() check,
+    bool repeatable = true,
   }) async {
     for (var sent = 0; ; sent++) {
       try {
@@ -801,7 +893,8 @@ class VpnAppController extends ChangeNotifier {
             stopped == null ||
             stopped.elapsed > const Duration(seconds: 5) ||
             error.code == 'network_timeout' ||
-            error.stage == 'client') {
+            error.clientDefect ||
+            !(repeatable || _neverSent(error))) {
           rethrow;
         }
         await _migrationDelay(_resendPauses[sent]);
@@ -824,6 +917,7 @@ class VpnAppController extends ChangeNotifier {
       notice = const AppNotice(
         titleKey: 'network.title',
         messageKey: 'network.ipv4Fallback',
+        kind: AppNoticeKind.information,
       );
     }
   }
@@ -883,7 +977,8 @@ class VpnAppController extends ChangeNotifier {
   /// The API's 429 on an OpenVPN profile request names the seconds left in
   /// its hour (six creations or renewals per device): native code keeps that
   /// deadline for Flutter and for its own renewals, and nothing is sent
-  /// before it.
+  /// before it. It holds the device whatever became of the attempt: a 429
+  /// that arrives after a cancellation is kept too.
   Future<OpenVpnActivation> _sendOpenVpnActivation({
     required _IdentityOperation context,
     required String accountId,
@@ -893,37 +988,58 @@ class VpnAppController extends ChangeNotifier {
     required IpActivationAttempt networkAttempt,
   }) async {
     context.check();
+    final Object lineage = _sessionOperation.lineage;
+    final int deviceEpoch = _deviceEpoch;
+    void check() {
+      networkAttempt.check();
+      context.check();
+    }
+
+    Future<OpenVpnActivation> send(bool ipv6) async {
+      try {
+        return await _authorized(
+          (access) => renewal
+              ? _api.renewOpenVpnProfile(
+                  token: access,
+                  deviceId: deviceId,
+                  csrPem: csr,
+                  requestIpv6: ipv6,
+                )
+              : _api.createOpenVpnProfile(
+                  token: access,
+                  deviceId: deviceId,
+                  csrPem: csr,
+                  requestIpv6: ipv6,
+                ),
+          check: check,
+        );
+      } on ApiFailure catch (error) {
+        final int seconds = error.retryAfterSeconds ?? 0;
+        if (error.statusCode == 429 &&
+            error.code == 'rate_limited' &&
+            seconds > 0 &&
+            _sessionOperation.isCurrent &&
+            identical(lineage, _sessionOperation.lineage) &&
+            profile?.userId == accountId &&
+            currentDeviceId == deviceId &&
+            _deviceEpoch == deviceEpoch) {
+          await _deferOpenVpnRequests(accountId, deviceId, seconds);
+        }
+        rethrow;
+      }
+    }
+
     try {
+      // The first request after the stop of a tunnel being reconnected
+      // ([_stopTunnelInPlace]): the same CSR obtains the same certificate.
       final activation = await networkAttempt.request(
-        (ipv6) async => renewal
-            ? await _authorized(
-                (access) => _api.renewOpenVpnProfile(
-                  token: access,
-                  deviceId: deviceId,
-                  csrPem: csr,
-                  requestIpv6: ipv6,
-                ),
-              )
-            : await _authorized(
-                (access) => _api.createOpenVpnProfile(
-                  token: access,
-                  deviceId: deviceId,
-                  csrPem: csr,
-                  requestIpv6: ipv6,
-                ),
-              ),
+        (ipv6) => _resendAfterTunnelStop(() => send(ipv6), check: check),
         checkIdentity: context.check,
       );
       context.check();
       return activation;
     } on ApiFailure catch (error) {
       context.check();
-      if (error.statusCode == 429 && error.code == 'rate_limited') {
-        if (error.retryAfterSeconds case final int seconds when seconds > 0) {
-          await _deferOpenVpnRequests(accountId, deviceId, seconds);
-        }
-        rethrow;
-      }
       if (error.statusCode != 409 || error.code != 'openvpn_profile_revoked') {
         rethrow;
       }
@@ -963,6 +1079,20 @@ class VpnAppController extends ChangeNotifier {
     errorCode: 'rate_limited',
     retryAfterSeconds: seconds,
   );
+
+  /// Refuses, as [_openVpnRequestsHeld], a connection this device already
+  /// knows it cannot make: read before anything is stopped, released or
+  /// moved for it.
+  Future<void> _checkOpenVpnRequestDelay(
+    String accountId,
+    String deviceId,
+  ) async {
+    final OpenVpnCertificateStatus status = await _tunnel
+        .getOpenVpnCertificateStatus(accountId: accountId, deviceId: deviceId);
+    if (status.retryAfterSeconds case final int wait) {
+      throw _openVpnRequestsHeld(wait);
+    }
+  }
 
   Object? _connectionOwner;
   _LocationChangeOperation? _locationChangeOperation;
@@ -1206,11 +1336,11 @@ class VpnAppController extends ChangeNotifier {
 
   /// An error native code published while one of its VPN hosts runs without
   /// a tunnel of this app ([VpnRuntimeState.hostWithoutTunnel]): « Se
-  /// déconnecter » is offered beside « Se connecter » (home), on the account
-  /// restoration page and on the welcome page without an account, and native
-  /// code decides that stop (requestUserDisconnect): in the app on Android
-  /// 10+, in Android's VPN settings on Android 8 and 9 (in the app where they
-  /// cannot open). Never for an error that left no host of this app.
+  /// déconnecter » is offered beside « Se connecter » (home), on the startup
+  /// and account restoration pages and on the welcome page without an account,
+  /// and native code decides that stop (requestUserDisconnect): in the app on
+  /// Android 10+, in Android's VPN settings on Android 8 and 9 (in the app
+  /// where they cannot open). Never for an error that left no host of this app.
   bool get canStopHostWithoutTunnel =>
       supportsSystemProtectionSettings &&
       tunnelState.phase == VpnRuntimePhase.error &&
@@ -1218,6 +1348,13 @@ class VpnAppController extends ChangeNotifier {
   SystemVpnProtection get systemProtection => tunnelState.systemProtection;
 
   Location? get activeDeviceLocation => currentDevice?.location;
+
+  /// The loaded catalogue does not list the selected location, kept as the
+  /// one of this device or of a refused attempt: shown as unavailable.
+  bool get selectedLocationUnlisted =>
+      _catalogueLoaded &&
+      selectedLocation != null &&
+      !locations.any((location) => location.id == selectedLocation!.id);
 
   VpnDevice? get currentDevice => currentDeviceId == null
       ? null
@@ -1249,6 +1386,9 @@ class VpnAppController extends ChangeNotifier {
       );
       operation.check();
       locale = _supportedLocale(savedLocale);
+      // The startup page lasts as long as the API stays silent: nothing else
+      // may tell it these choices before the end.
+      notifyListeners();
       await _syncNotificationLocale();
       operation.check();
       final String? savedProtocol = await _safe<String?>(
@@ -1266,6 +1406,10 @@ class VpnAppController extends ChangeNotifier {
       );
       operation.check();
       tunnelState = restoredState ?? tunnelState;
+      if (_tunnel is AmneziaNativeGateway) {
+        await _safe<bool>(_amneziaEngineLinked());
+        operation.check();
+      }
       await refreshSystemProtection(notify: false);
       operation.check();
       final SessionTerminationResult? pending = tunnelState.sessionTermination;
@@ -1283,6 +1427,8 @@ class VpnAppController extends ChangeNotifier {
         return;
       }
       _syncTunnelMetricsTimer();
+      // Nor the tunnel just read, which that page shows and can stop.
+      notifyListeners();
       // The public catalogue is requested before the stored account and
       // published after it: the startup page lasts the longer of the two
       // requests, not their sum.
@@ -1364,11 +1510,14 @@ class VpnAppController extends ChangeNotifier {
         _sessionIdentities[renewal.session] = identity;
         savedSession = renewal.session;
       }
-      if (outcome == _Freshness.unavailable &&
+      if (outcome.isTemporary &&
           !savedSession.expiresAt.isAfter(DateTime.now())) {
         // A temporary failure keeps the session pending, with a retry.
         _session = savedSession;
         _noticeRenewalUnavailable();
+        _beginOfflineStart(savedSession);
+        await _findTunnelWithoutRenewal(outcome);
+        operation.check();
         return true;
       }
       renewalRefused = outcome == _Freshness.refused;
@@ -1377,16 +1526,7 @@ class VpnAppController extends ChangeNotifier {
     // the server's dates prevail (_sessionLive).
     if (savedSession != null && !renewalRefused && _sessionLive(savedSession)) {
       _session = savedSession;
-      // Only a previously bound session may use a prepared tunnel before /me.
-      if (!identical(savedSession, _registeredSession) &&
-          _tunnel is OfflinePreparedGateway &&
-          _preparedGateway != null &&
-          protocolPreference != ProtocolPreference.openVpn) {
-        _offlineStart = _OfflineStart(
-          _identityOf(savedSession)!,
-          protocolPreference,
-        );
-      }
+      _beginOfflineStart(savedSession);
       await _restoreAccount(notify: false);
     } else if (savedSession != null &&
         identical(savedSession, _registeredSession)) {
@@ -1432,10 +1572,7 @@ class VpnAppController extends ChangeNotifier {
       case _GuestRecovery.deferred:
         operation.check();
         _session = previous;
-        notice = AppNotice(
-          titleKey: 'billing.title',
-          messageKey: _guestNetworkMessageKey ?? 'guest.serviceUnavailable',
-        );
+        _noticeGuestUnavailable();
         return false;
       case _GuestRecovery.busy || _GuestRecovery.refused:
         operation.check();
@@ -1522,8 +1659,26 @@ class VpnAppController extends ChangeNotifier {
     }
   }
 
-  /// A [quiet] reload leaves the shared notice slot alone: a native error or a
-  /// restoration notice shown there is never replaced by a background failure.
+  // What the last failed read of each list said. The next one that succeeds
+  // withdraws it, and no other notice.
+  AppNotice? _catalogueNotice;
+  AppNotice? _devicesNotice;
+
+  /// Clears the notice shown if it is [outdated], or what the state of the
+  /// networks made of it since.
+  void _withdrawNotice(AppNotice? outdated) {
+    final AppNotice? shown = notice;
+    if (outdated != null &&
+        shown != null &&
+        (identical(shown, outdated) ||
+            identical(_refinedNotices[shown], outdated))) {
+      notice = null;
+    }
+  }
+
+  /// A [quiet] reload never posts its failure in the shared notice slot: a
+  /// native error or a restoration notice shown there is not replaced by a
+  /// background failure.
   Future<void> refreshLocations({
     String? savedLocation,
     bool notify = true,
@@ -1552,7 +1707,10 @@ class VpnAppController extends ChangeNotifier {
       );
     } on ApiFailure catch (error) {
       if (!isCurrent()) return;
-      if (!quiet) _setApiFailureNotice(error);
+      if (!quiet) {
+        _setApiFailureNotice(error);
+        _catalogueNotice = notice;
+      }
     } finally {
       if (isCurrent()) {
         isLoadingLocations = false;
@@ -1576,11 +1734,25 @@ class VpnAppController extends ChangeNotifier {
     required bool keepSelection,
   }) {
     _setCatalogue(_filterCapacityRejections(received, capacityGeneration));
+    if (_catalogueLoaded) {
+      _withdrawNotice(_catalogueNotice);
+      _catalogueNotice = null;
+    }
     final bool selectionChanged =
         selectionGeneration != _locationSelectionGeneration;
     final String? preferredId = selectionChanged
         ? selectedLocation?.id
         : savedLocation ?? selectedLocation?.id ?? _preferredLocationId;
+    // The server an AmneziaWG profile ties this device to: connecting to
+    // another one would release that profile and move the device, for a server
+    // nobody chose. Kept, it is shown as unavailable
+    // ([selectedLocationUnlisted]).
+    final Location? registered =
+        hasAmneziaProfile && activeDeviceLocation?.id == preferredId
+        ? selectedLocation?.id == preferredId
+              ? selectedLocation
+              : activeDeviceLocation
+        : null;
     selectedLocation = locations.cast<Location?>().firstWhere(
       (Location? location) => location?.id == preferredId,
       // A catalogue cannot replace an explicit newer choice or the target of
@@ -1590,7 +1762,7 @@ class VpnAppController extends ChangeNotifier {
           ? selectedLocation
           : locations.isEmpty
           ? null
-          : locations.first,
+          : registered ?? locations.first,
     );
     _prepareProfilesInBackground();
   }
@@ -1618,7 +1790,6 @@ class VpnAppController extends ChangeNotifier {
       final int generation = ++_locationsRefreshGeneration;
       bool isCurrent() =>
           !_disposed && generation == _locationsRefreshGeneration;
-      AppNotice? failureNotice;
       isLoadingLocations = true;
       try {
         final List<Location> received = await request;
@@ -1637,7 +1808,7 @@ class VpnAppController extends ChangeNotifier {
             notice == null &&
             terminationGeneration == _terminationGeneration) {
           _setApiFailureNotice(error);
-          failureNotice = notice;
+          _catalogueNotice = notice;
         }
       } catch (_) {
         // Like a failure: a later restoration, resume or refresh loads it.
@@ -1649,7 +1820,7 @@ class VpnAppController extends ChangeNotifier {
           notifyListeners();
         }
       }
-      if (isSignedIn) _reloadCatalogueIfMissing(staleNotice: failureNotice);
+      if (isSignedIn) _reloadCatalogueIfMissing();
     };
   }
 
@@ -1657,9 +1828,8 @@ class VpnAppController extends ChangeNotifier {
   /// empty. A failure of any kind is never shown: the next restoration,
   /// resume or stopped tunnel tries again (OFFLINE-RESTORE-CATALOGUE-01).
   /// It never counts as a stage of the connection or disconnection traced
-  /// around its caller. A [staleNotice] (the startup failure notice) still
-  /// shown once this reload publishes a catalogue is cleared; no other is.
-  void _reloadCatalogueIfMissing({AppNotice? staleNotice}) {
+  /// around its caller.
+  void _reloadCatalogueIfMissing() {
     if (_disposed ||
         _catalogueLoaded ||
         isLoadingLocations ||
@@ -1669,25 +1839,7 @@ class VpnAppController extends ChangeNotifier {
     final Future<void> reload = ConnectionTiming.unobserved(
       () => refreshLocations(quiet: true),
     );
-    // Taken by the reload before its first await.
-    final int generation = _locationsRefreshGeneration;
-    unawaited(
-      reload.then<void>((_) {
-        // The notice may have been dismissed, or cleared by an attempt,
-        // while the reload ran.
-        final AppNotice? shown = notice;
-        if (staleNotice != null &&
-            shown != null &&
-            !_disposed &&
-            _catalogueLoaded &&
-            generation == _locationsRefreshGeneration &&
-            (identical(shown, staleNotice) ||
-                identical(_refinedNotices[shown], staleNotice))) {
-          notice = null;
-          notifyListeners();
-        }
-      }, onError: (Object _, StackTrace _) {}),
-    );
+    unawaited(reload.then<void>((_) {}, onError: (Object _, StackTrace _) {}));
   }
 
   /// [onCredentialsAccepted] runs once the server has accepted these
@@ -1841,7 +1993,30 @@ class VpnAppController extends ChangeNotifier {
     }
   }
 
+  // The session scope a resend is in flight for.
+  SessionOperation? _verificationResend;
+  bool get isResendingVerification =>
+      _sessionOperation.isCurrent &&
+      identical(_verificationResend, _sessionOperation);
+
+  /// One request at a time in a session: the answer of an earlier one never
+  /// replaces the result of the latest.
   Future<void> resendVerification() async {
+    final SessionOperation owner = _sessionOperation;
+    if (_disposed || token == null || isResendingVerification) return;
+    _verificationResend = owner;
+    notifyListeners();
+    try {
+      await _resendVerification();
+    } finally {
+      if (identical(_verificationResend, owner)) {
+        _verificationResend = null;
+        notifyListeners();
+      }
+    }
+  }
+
+  Future<void> _resendVerification() async {
     if (_accessDueForRenewal && !await _renewAccessForOperation()) return;
     final SessionOperation operation = _sessionOperation;
     if (!operation.isCurrent) return;
@@ -1850,7 +2025,7 @@ class VpnAppController extends ChangeNotifier {
       notice = null;
       notifyListeners();
       try {
-        await _authorized(_api.resendVerification);
+        await _authorized(_api.resendVerification, check: operation.check);
         operation.check();
         notice = _controllerNotice('verification_email_sent');
       } on ApiFailure catch (error) {
@@ -1865,7 +2040,10 @@ class VpnAppController extends ChangeNotifier {
     }
   }
 
-  Future<void> refreshDevices() async {
+  Future<void> refreshDevices() => _refreshDevices();
+
+  /// [quiet]: a read the user did not ask for, whose failure is not shown.
+  Future<void> _refreshDevices({bool quiet = false}) async {
     if (_accessDueForRenewal && !await _renewAccessForOperation()) return;
     final SessionOperation operation = _sessionOperation;
     if (_disposed || !operation.isCurrent) return;
@@ -1878,13 +2056,19 @@ class VpnAppController extends ChangeNotifier {
           generation == _devicesRefreshGeneration;
       isLoadingDevices = true;
       notifyListeners();
+      final doubt = _settleableDoubt;
       try {
-        final DeviceList received = await _authorized(_api.listDevices);
+        final DeviceList received = await _authorized(
+          _api.listDevices,
+          check: operation.check,
+        );
         operation.check();
         if (!isCurrent()) return;
         final previous = currentDevice;
-        deviceList = received;
-        _deviceListKnown = true;
+        _publishDevices(received, doubt);
+        _withdrawNotice(_devicesNotice);
+        _devicesNotice = null;
+        _tellDeviceRemoved();
         if (previous != null &&
             (previous.location?.id != currentDevice?.location?.id ||
                 (_activeWireGuard(previous) &&
@@ -1901,7 +2085,13 @@ class VpnAppController extends ChangeNotifier {
         await _handleSessionFailure(error, operation);
         operation.check();
         if (!isCurrent()) return;
+        deviceListMayBeOutdated = true;
+        if (quiet) {
+          _schedulePreparationRetry(error);
+          return;
+        }
         _setApiFailureNotice(error);
+        _devicesNotice = notice;
       } finally {
         if (isCurrent()) {
           isLoadingDevices = false;
@@ -1958,6 +2148,10 @@ class VpnAppController extends ChangeNotifier {
   Future<void> selectProtocol(VpnProtocol protocol) =>
       selectProtocolPreference(ProtocolPreference.ofEngine(protocol));
 
+  /// The protocol in use was not saved: choosing it again saves it.
+  bool get isProtocolPreferenceUnsaved =>
+      _unsavedUiPreferences.contains('protocol');
+
   Future<void> selectProtocolPreference(ProtocolPreference preference) async {
     if (!canSelectProtocol) return;
     await _selectProtocolPreference(preference);
@@ -1993,6 +2187,87 @@ class VpnAppController extends ChangeNotifier {
         DateTime.now().add(const Duration(minutes: 2)),
       );
 
+  /// The profile refuses the VPN and its address awaits a confirmation, which
+  /// happens outside this app: in a browser, on another device.
+  bool get _confirmationMayAllowVpn =>
+      mayNeedEmailVerification &&
+      _personalSession &&
+      profile?.canUseVpn == false;
+
+  // Why the last read of the profile failed, if it did.
+  ApiFailure? _profileReadFailure;
+
+  /// Reads the profile again before that refusal is repeated, as the
+  /// cancellable start of the connection the user asked for. False when it
+  /// was cancelled or replaced meanwhile, or when the profile could not be
+  /// read: that failure is shown, as nothing tells that a subscription is
+  /// missing.
+  Future<bool> _rereadProfileForConnection(
+    _LocationChangeOperation? locationChange,
+  ) async {
+    if (isConnecting ||
+        isIdentityBusy ||
+        isDisconnecting ||
+        isStartingLocationMigration ||
+        !identical(locationChange, _locationChangeOperation)) {
+      return false;
+    }
+    final SessionOperation operation = _sessionOperation;
+    final int epoch = ++_networkAttemptEpoch;
+    final Object owner = _beginConnectionWork();
+    _tunnelAttemptOwner = owner;
+    notifyListeners();
+    final bool read;
+    try {
+      read = await refreshGuestAccount();
+    } finally {
+      if (identical(owner, _connectionOwner)) {
+        _releaseConnectionWork();
+        notifyListeners();
+      }
+    }
+    if (_disposed || !operation.isCurrent || epoch != _networkAttemptEpoch) {
+      return false;
+    }
+    final ApiFailure? failure = _profileReadFailure;
+    if (read || failure == null) return true;
+    _setApiFailureNotice(failure);
+    notifyListeners();
+    return false;
+  }
+
+  /// What this controller already knows lets a connection to [location] start;
+  /// a refusal is shown, and nothing is asked, stopped or changed.
+  bool _connectionAdmitted(Location? location, VpnProtocol protocol) {
+    final UserProfile? account = profile;
+    if (!isSignedIn || account == null || _session == null) {
+      notice = _controllerNotice('vpn_sign_in_required');
+      notifyListeners();
+      return false;
+    }
+    if (!account.canUseVpn) {
+      if (_profileAwaited) {
+        unawaited(_readAwaitedProfile());
+        return false;
+      }
+      notice = const AppNotice(
+        titleKey: 'billing.title',
+        messageKey: 'guest.premiumRequired',
+      );
+      notifyListeners();
+      return false;
+    }
+    if (location == null ||
+        !location.supports(protocol) ||
+        (protocol == VpnProtocol.amneziaWg &&
+            !_amneziaProposableAt(location))) {
+      notice = _controllerNotice('protocol_unavailable_at_location');
+      notifyListeners();
+      return false;
+    }
+    return true;
+  }
+
   /// Returns true when a guest token rejected during this attempt was renewed
   /// by the attempt itself: the caller may then retry once with the new token.
   Future<bool> _connect({
@@ -2001,6 +2276,10 @@ class VpnAppController extends ChangeNotifier {
   }) => ConnectionTiming.run('connection', () async {
     if (_guestSessionNearExpiry &&
         !await _renewGuestForConnection(allowCache: true)) {
+      return false;
+    }
+    if (_confirmationMayAllowVpn &&
+        !await _rereadProfileForConnection(locationChange)) {
       return false;
     }
     if (_disconnectsInFlight > 0 ||
@@ -2016,30 +2295,16 @@ class VpnAppController extends ChangeNotifier {
     var guestRenewed = false;
     var attemptEpoch = -1;
     try {
-      final VpnProtocol connectionProtocol = selectedProtocol;
+      final VpnProtocol connectionProtocol = _connectionPreference.engine;
       final amnezia = connectionProtocol == VpnProtocol.amneziaWg;
       if (amnezia && _amneziaKeyRevoked) return false;
       final UserProfile? activeProfile = profile;
       final _SessionIdentity? activeSession = _identityOf(_session);
       final Location? location = selectedLocation;
-      if (!isSignedIn || activeProfile == null || activeSession == null) {
-        notice = _controllerNotice('vpn_sign_in_required');
-        notifyListeners();
-        return false;
-      }
-      if (!activeProfile.canUseVpn) {
-        notice = const AppNotice(
-          titleKey: 'billing.title',
-          messageKey: 'guest.premiumRequired',
-        );
-        notifyListeners();
-        return false;
-      }
-      if (location == null ||
-          !location.supports(connectionProtocol) ||
-          (amnezia && !amneziaProposable)) {
-        notice = _controllerNotice('protocol_unavailable_at_location');
-        notifyListeners();
+      if (!_connectionAdmitted(location, connectionProtocol) ||
+          activeProfile == null ||
+          activeSession == null ||
+          location == null) {
         return false;
       }
       if (isConnecting ||
@@ -2063,6 +2328,7 @@ class VpnAppController extends ChangeNotifier {
       _tunnelAttemptOwner = owner;
       final networkAttempt = _networkAttempt();
       attemptEpoch = _networkAttemptEpoch;
+      var silent = false;
       _MigrationContext? migrationContext;
       _clearNoticeForAttempt();
       notifyListeners();
@@ -2082,6 +2348,7 @@ class VpnAppController extends ChangeNotifier {
         await _prepareTunnelRequest(activeProfile.userId);
         operation.check();
         networkAttempt.check();
+        await _settleDevicesForConnection(networkAttempt);
         if (_preparedGateway != null &&
             await _connectPrepared(activeProfile, location, networkAttempt)) {
           return false;
@@ -2094,6 +2361,7 @@ class VpnAppController extends ChangeNotifier {
           amnezia: amnezia,
         );
         networkAttempt.check();
+        _checkProtocolOffered(location.id, connectionProtocol);
         final _LocationPreparation locationPreparation =
             await _prepareLocationForConnection(
               activeProfile: activeProfile,
@@ -2109,7 +2377,14 @@ class VpnAppController extends ChangeNotifier {
         migrationContext?.check();
         migrationContext?.connectionOwner = owner;
 
-        await _stopActiveTunnelBeforeChange();
+        // A reconnection where the device already is moves nothing: its
+        // tunnel protects the traffic until the next one can start
+        // ([_stopTunnelInPlace]). Anything else changes what the running
+        // tunnel relies on, or was already stopped.
+        final bool keepsTunnel =
+            (locationChange?.reconnect ?? false) &&
+            !locationPreparation.missingDevice;
+        if (!keepsTunnel) await _stopActiveTunnelBeforeChange();
         operation.check();
         networkAttempt.check();
         migrationContext?.check();
@@ -2176,7 +2451,6 @@ class VpnAppController extends ChangeNotifier {
             networkAttempt.check();
             migrationContext?.check();
             if (amnezia ||
-                _amneziaKeyRevoked ||
                 locationPreparation.amneziaDevice != null ||
                 hasAmneziaProfile) {
               // A profile lock is not permission to delete a sibling profile.
@@ -2194,6 +2468,7 @@ class VpnAppController extends ChangeNotifier {
                 // lock. Never infer permission to remove OpenVPN from a 409.
                 final latest = await _refreshDevicesForConnection(
                   migrationContext: migrationContext,
+                  networkAttempt: networkAttempt,
                 );
                 networkAttempt.check();
                 migrationContext?.check();
@@ -2210,8 +2485,10 @@ class VpnAppController extends ChangeNotifier {
                 }
               }
               releasedBlockingOpenVpnProfile = true;
+              await _stopTunnelInPlace();
               await _releaseOpenVpnForWireGuard(
                 activeProfile: activeProfile,
+                networkAttempt: networkAttempt,
                 migrationContext: migrationContext,
               );
               operation.check();
@@ -2224,11 +2501,23 @@ class VpnAppController extends ChangeNotifier {
               // The server has already revoked this identity, so no DELETE is
               // needed or allowed here. Remove the unusable account-scoped
               // material and retry exactly once with fresh native keys.
-              await _replaceRevokedLocalIdentity(
-                activeProfile.userId,
-                networkAttempt: networkAttempt,
-                migrationContext: migrationContext,
-              );
+              await _stopTunnelInPlace();
+              if (_amneziaKeyRevoked) {
+                // The AmneziaWG key was refused first, and its replacement
+                // still waits for the user: only the WireGuard key is renewed.
+                if (!await _renewRefusedWireGuard(
+                  activeProfile.userId,
+                  networkAttempt,
+                )) {
+                  rethrow;
+                }
+              } else {
+                await _replaceRevokedLocalIdentity(
+                  activeProfile.userId,
+                  networkAttempt: networkAttempt,
+                  migrationContext: migrationContext,
+                );
+              }
               operation.check();
               networkAttempt.check();
               migrationContext?.check();
@@ -2353,6 +2642,7 @@ class VpnAppController extends ChangeNotifier {
           error.code,
           _startFailureNotice(error.code, connectionProtocol),
         );
+        silent = _noteSilentStart(error.code, location.id);
         // Every stealth candidate failed: the entries are asked once more.
         if (error.code == 'stealth_handshake_timeout') {
           _requestStealthAfterFailure();
@@ -2373,7 +2663,13 @@ class VpnAppController extends ChangeNotifier {
           migrationContext?.connectionOwner = null;
           _releaseConnectionWork();
           _syncTunnelMetricsTimer();
+          // A list read during this start may have shown why it failed.
+          if (silent) _tellDeviceRemoved();
           notifyListeners();
+        }
+        // Also after a cancellation, whose request may have been applied.
+        if (operation.isCurrent && (silent || _deviceDoubt != null)) {
+          _prepareProfilesInBackground();
         }
       }
       return false;
@@ -2393,6 +2689,17 @@ class VpnAppController extends ChangeNotifier {
   /// protection (lockdown) decides what the error says, and so does the
   /// tunnel it replaces: one not yet stopped still runs.
   void _publishStartFailure(String messageCode, AppNotice shown) {
+    final _LocationChangeOperation? change = _locationChangeOperation;
+    if (change != null) {
+      // Refused before its tunnel was stopped: native code still reports that
+      // tunnel, and it still protects the traffic.
+      if (change.tunnelInPlace && isTunnelActive) {
+        notice = shown;
+        return;
+      }
+      // The stop itself already said, with its own code, that it failed.
+      if (messageCode == 'tunnel_stop_failed') return;
+    }
     notice = shown;
     tunnelState = VpnRuntimeState(
       phase: VpnRuntimePhase.error,
@@ -2423,6 +2730,7 @@ class VpnAppController extends ChangeNotifier {
           return;
         }
         final VpnProtocol? stoppingProtocol = tunnelState.protocol;
+        _locationChangeOperation?.tunnelInPlace = false;
         notice = null;
         tunnelState = VpnRuntimeState(
           phase: VpnRuntimePhase.disconnecting,
@@ -2442,6 +2750,7 @@ class VpnAppController extends ChangeNotifier {
             );
           }
           _tunnelStopped = Stopwatch()..start();
+          _renewConnections();
           operation.check();
           if (systemGateway == null) {
             tunnelState = const VpnRuntimeState(phase: VpnRuntimePhase.idle);
@@ -2454,8 +2763,9 @@ class VpnAppController extends ChangeNotifier {
           }
         } on TimeoutException {
           operation.check();
-          tunnelState = const VpnRuntimeState(
+          tunnelState = VpnRuntimeState(
             phase: VpnRuntimePhase.error,
+            protocol: stoppingProtocol,
             messageCode: 'tunnel_stop_timeout',
           );
           notice = _controllerNotice(
@@ -2465,13 +2775,21 @@ class VpnAppController extends ChangeNotifier {
         } on NativeVpnException catch (error) {
           operation.check();
           // A stop refused before it began (a newer command, a failed resume
-          // write) leaves the tunnel running: only a reported stop ends it.
-          tunnelState = VpnRuntimeState(
-            phase: VpnRuntimePhase.error,
-            protocol: stoppingProtocol,
-            messageCode: error.code,
-            noTunnelLeft: _leavesNoTunnel(tunnelState),
-          );
+          // write before a change of tunnel) leaves the tunnel running: only
+          // a reported stop ends it. The user's own stop ends it even when its
+          // record could not be written: native code published that error once
+          // the tunnel was gone, with the host and the lockdown it knows.
+          final VpnRuntimeState shown = tunnelState;
+          if (shown.phase != VpnRuntimePhase.error ||
+              shown.messageCode != error.code ||
+              !shown.noTunnelLeft) {
+            tunnelState = VpnRuntimeState(
+              phase: VpnRuntimePhase.error,
+              protocol: stoppingProtocol,
+              messageCode: error.code,
+              noTunnelLeft: _leavesNoTunnel(shown),
+            );
+          }
           notice = _nativeNotice(error.code, protocol: stoppingProtocol);
         } catch (_) {
           operation.check();
@@ -2695,6 +3013,8 @@ class VpnAppController extends ChangeNotifier {
     if (_disposed) return;
     final lifecycleRevision = ++_lifecycleRevision;
     _appInBackground = false;
+    // The device may have changed network while the app was away.
+    _renewConnections();
     _syncTunnelMetricsTimer();
     final resumedOperation = _sessionOperation;
     final authenticationGeneration = _authenticationGeneration;
@@ -2716,13 +3036,21 @@ class VpnAppController extends ChangeNotifier {
         } else {
           await refreshGuestAccount();
         }
-      } else if (isSignedIn && _personalSession && _renewalStore != null) {
-        await _refreshPersonalSessionOnResume();
+      } else if (isSignedIn && _personalSession) {
+        if (_renewalStore != null) await _refreshPersonalSessionOnResume();
+        // The user may be back from confirming the address: that changes the
+        // profile, and the access to the VPN, without any change of
+        // subscription to announce it.
+        if (!_disposed && _profileAwaited) {
+          await refreshGuestAccount();
+        } else if (mayNeedEmailVerification) {
+          unawaited(refreshGuestAccount());
+        }
       } else if (_guestRecoveryDeferredHere &&
           profile == null &&
           !isInitializing &&
           !isGuestActionBusy) {
-        await _resumeGuestSession(_sessionOperation, previous: _session);
+        await _retryGuestRecovery(asked: false);
         notifyListeners();
       } else if (_session == null && !isInitializing && !isGuestActionBusy) {
         await _resumeGuestSession(_sessionOperation);
@@ -2731,6 +3059,7 @@ class VpnAppController extends ChangeNotifier {
     // Started before the slower work below, which cannot hold or skip it.
     if (isSignedIn) _reloadCatalogueIfMissing();
     _refreshStealthInBackground();
+    if (tunnelState.isReconnecting) _doubtDevices();
     if (_preparedGateway != null && isSignedIn && !_deviceListKnown) {
       unawaited(refreshDevices());
     } else {
@@ -2833,7 +3162,9 @@ class VpnAppController extends ChangeNotifier {
           _checkAmneziaRetry();
           // The confirmation distinguished a profile-only removal from
           // releasing the last slot. Recheck that distinction at the API.
-          final devices = await _refreshDevicesForConnection();
+          final devices = await _refreshDevicesForConnection(
+            identityContext: target,
+          );
           target!.check();
           final device = _deviceFromSnapshot(devices, deviceId);
           if (!_hasAmnezia(device) ||
@@ -2843,24 +3174,37 @@ class VpnAppController extends ChangeNotifier {
             return false;
           }
         }
-        await _authorized((access) {
-          operation.check();
-          target?.check();
-          if (amneziaOnly) {
-            if (!hasAmneziaProfile ||
-                lastProfile != amneziaOnlyProfile ||
-                tunnelState.phase != VpnRuntimePhase.idle) {
+        Future<void> revoke(String access) => amneziaOnly
+            ? (_api as AmneziaApiRepository).revokeAmneziaProfile(
+                token: access,
+                deviceId: deviceId,
+              )
+            : _api.revokeDevice(token: access, deviceId: deviceId);
+        await _authorized(
+          (access) => revokingCurrent && _tunnel is AmneziaNativeGateway
+              ? _sendAmneziaRevocation(
+                  activeProfile.userId,
+                  deviceId,
+                  () => revoke(access),
+                )
+              : _sendDeviceChange(() => revoke(access)),
+          check: () {
+            operation.check();
+            target?.check();
+            if (amneziaOnly &&
+                (!hasAmneziaProfile ||
+                    lastProfile != amneziaOnlyProfile ||
+                    tunnelState.phase != VpnRuntimePhase.idle)) {
               throw const SessionOperationCancelled();
             }
-            return (_api as AmneziaApiRepository).revokeAmneziaProfile(
-              token: access,
-              deviceId: deviceId,
-            );
-          }
-          return _api.revokeDevice(token: access, deviceId: deviceId);
-        });
+          },
+        );
         operation.check();
         target?.check();
+        if (!amneziaOnly || lastProfile) {
+          _removeFromDevices(deviceId);
+          notifyListeners();
+        }
         if (revokingCurrent) {
           if (amneziaOnly && !lastProfile) {
             _removedAmneziaAt = (
@@ -2876,6 +3220,7 @@ class VpnAppController extends ChangeNotifier {
             accountId: activeProfile.userId,
             deviceId: deviceId,
           );
+          _amneziaRevocation = null;
           target!.check();
           _removeAmneziaMetadata(deviceId);
         } else if (revokingCurrent) {
@@ -2911,7 +3256,10 @@ class VpnAppController extends ChangeNotifier {
         await refreshDevices();
         operation.check();
         notice = amneziaOnly
-            ? _amneziaNotice('connection.amneziaRemoved')
+            ? _amneziaNotice(
+                'connection.amneziaRemoved',
+                kind: AppNoticeKind.success,
+              )
             : _controllerNotice('device_revoked');
         return true;
       } on SessionOperationCancelled {
@@ -2943,6 +3291,8 @@ class VpnAppController extends ChangeNotifier {
         }
         if (operation.isCurrent) {
           notifyListeners();
+          // The answer was lost: the list tells whether the device is gone.
+          if (_deviceDoubt != null) _prepareProfilesInBackground();
         }
       }
     } on SessionOperationCancelled {
@@ -3076,7 +3426,11 @@ class VpnAppController extends ChangeNotifier {
       operation.check();
       networkAttempt.check();
       migrationContext?.check();
+      _removeFromDevices(deviceId);
     }
+    // This connection goes on with a new identity: it keeps its owner, that
+    // the end of the previous identity's migration would release.
+    migrationContext?.connectionOwner = null;
     currentDeviceId = null;
     networkAttempt.deviceId = null;
     networkAttempt.deviceEpoch = _deviceEpoch;
@@ -3137,7 +3491,10 @@ class VpnAppController extends ChangeNotifier {
           // Check the binding before stopping a tunnel or preparing a new key.
           final DeviceList devices;
           try {
-            devices = await _refreshDevicesForConnection();
+            devices = await _refreshDevicesForConnection(
+              identityContext: context,
+              networkAttempt: networkAttempt,
+            );
           } on ApiNetworkException {
             operation.check();
             networkAttempt.check();
@@ -3161,13 +3518,7 @@ class VpnAppController extends ChangeNotifier {
           networkAttempt.check();
           await _refreshIpCapability(networkAttempt, location.id);
           networkAttempt.check();
-          if (locations.any(
-            (offered) =>
-                offered.id == location.id &&
-                !offered.supports(VpnProtocol.openVpn),
-          )) {
-            throw const _ControllerFailure('protocol_unavailable_at_location');
-          }
+          _checkProtocolOffered(location.id, VpnProtocol.openVpn);
           await _stopActiveTunnelBeforeChange();
           operation.check();
           networkAttempt.check();
@@ -3403,7 +3754,8 @@ class VpnAppController extends ChangeNotifier {
     _sessionOperation.invalidate();
     _invalidateGuestResume();
     _guestActionOwner = null;
-    _guestObservedAccess = null;
+    _guestAccessRead = null;
+    _claimedIdentity = null;
     _guestHomeUserId = null;
     if (!abandoned) _forgetGuestRecovery();
     _storedSessionUnreadable = false;
@@ -3426,6 +3778,10 @@ class VpnAppController extends ChangeNotifier {
     _resetMigration();
     _cancelProfilePreparation();
     _deviceListKnown = false;
+    _deviceDoubt = null;
+    deviceListMayBeOutdated = false;
+    _deviceReread = null;
+    _silentStarts = null;
     _removedAmneziaAt = null;
     _deviceRemovedIn = null;
     deviceList = const DeviceList(limit: 2, devices: <VpnDevice>[]);
@@ -3558,9 +3914,13 @@ class VpnAppController extends ChangeNotifier {
 
   void _forgetGuestRecovery() {
     _guestMessage = null;
+    _guestRecoveryMessage = null;
+    _guestRecoveryNotice = null;
     _guestRecoveryDeferral = null;
     _guestRetryDelay?.timer.cancel();
     _guestRetryDelay = null;
+    _guestRenewalDelay?.timer.cancel();
+    _guestRenewalDelay = null;
   }
 
   void _applySessionTermination(SessionTerminationResult result) {
@@ -3657,6 +4017,7 @@ class VpnAppController extends ChangeNotifier {
         isConnecting ||
         isRestoringAccount ||
         isGuestActionBusy ||
+        guestRetryAfter != null ||
         !_sessionOperation.isCurrent) {
       return;
     }
@@ -3677,7 +4038,7 @@ class VpnAppController extends ChangeNotifier {
         return;
       }
       if (_guestRecoveryDeferredHere) {
-        await _resumeGuestSession(_sessionOperation, previous: _session);
+        await _retryGuestRecovery(asked: true);
         _reloadCatalogueIfMissing();
         notifyListeners();
         return;
@@ -3698,15 +4059,27 @@ class VpnAppController extends ChangeNotifier {
     operation.check();
     final AuthSession? expiring = _session;
     if (expiring == null || _accountRestorationOwner != null) return false;
-    if (!_sessionLive(expiring) &&
-        !await _renewExpiredAccess(expiring, operation)) {
-      return false;
+    final Object owner = Object();
+    if (!_sessionLive(expiring)) {
+      // The renewal is part of the restoration: up to its whole wait on a
+      // silent network, the retry shows it and is not sent twice.
+      _accountRestorationOwner = owner;
+      if (notify) notifyListeners();
+      bool renewed = false;
+      try {
+        renewed = await _renewExpiredAccess(expiring, operation);
+      } finally {
+        if (identical(_accountRestorationOwner, owner)) {
+          _accountRestorationOwner = null;
+          if (!renewed && operation.isCurrent && notify) notifyListeners();
+        }
+      }
+      if (!renewed) return false;
     }
     // The same session, with the access native code may have renewed.
     final AuthSession? session = _session;
     if (session == null || _accountRestorationOwner != null) return false;
     final _SessionIdentity identity = _identityOf(session)!;
-    final Object owner = Object();
     final int deviceEpoch = _deviceEpoch;
     _accountRestorationOwner = owner;
     _cancelProfilePreparation();
@@ -3810,28 +4183,26 @@ class VpnAppController extends ChangeNotifier {
       if (verificationNeeded != null ||
           profileUnconfirmed ||
           reminderRequested != restoredVerification) {
-        final write = _sessionWrite(operation, () {
-          check();
-          return _preferences.writeVerificationNeeded(
-            userId: restoredProfile.userId,
-            value: restoredVerification,
-          );
-        });
-        if (verificationNeeded == null && restoredProfile.hasVerifiedEmail) {
-          // A stale local hint must not prevent a verified user's return.
-          // A later restoration retries the cleanup if the write failed.
-          await _safe<void>(write);
-        } else {
-          await write;
-        }
+        // A local hint must prevent neither a sign-in nor a user's return.
+        // A later restoration writes it again if this write failed.
+        await _safe<void>(
+          _sessionWrite(operation, () {
+            check();
+            return _preferences.writeVerificationNeeded(
+              userId: restoredProfile.userId,
+              value: restoredVerification,
+            );
+          }),
+        );
         check();
       }
       DeviceList restoredDevices = const DeviceList(limit: 2, devices: []);
       var listed = false;
       final int devicesGeneration = ++_devicesRefreshGeneration;
       isLoadingDevices = true;
+      final doubt = _settleableDoubt;
       try {
-        restoredDevices = await _authorized(_api.listDevices);
+        restoredDevices = await _authorized(_api.listDevices, check: check);
         check();
         listed = true;
       } on ApiFailure catch (error) {
@@ -3915,8 +4286,13 @@ class VpnAppController extends ChangeNotifier {
       if (previouslyActivated) _guestHomeUserId = restoredProfile.userId;
       currentDeviceId = restoredDevice;
       if (devicesGeneration == _devicesRefreshGeneration) {
-        deviceList = restoredDevices;
-        _deviceListKnown = listed;
+        if (listed) {
+          _publishDevices(restoredDevices, doubt);
+        } else {
+          deviceList = restoredDevices;
+          _deviceListKnown = false;
+          deviceListMayBeOutdated = true;
+        }
       }
       mayNeedEmailVerification = restoredVerification;
       _pendingVerificationNeeded = null;
@@ -3938,13 +4314,14 @@ class VpnAppController extends ChangeNotifier {
       if (migration?.status.isPending == true &&
           !isConnecting &&
           !isIdentityBusy) {
-        if (_noTunnelRunning) {
+        if (_leavesNoTunnel(tunnelState)) {
           unawaited(_followLocationMigration(context, refreshFirst: false));
         } else {
           _holdMigrationFollow(context);
         }
       }
       _noticeClockAhead(session);
+      _tellDeviceRemoved();
       // Every account publication ends here: a catalogue missed before it
       // (offline start, failed reload) is loaded now, in the background.
       _reloadCatalogueIfMissing();
@@ -4064,7 +4441,10 @@ class VpnAppController extends ChangeNotifier {
         // may have retired it already and no running tunnel needs to stop.
         final ready = saved.status == LocationMigrationStatus.ready;
         if (!ready) {
-          await _stopActiveTunnelBeforeChange();
+          // An unconfirmed stop may have left its tunnel running: asked again.
+          await _stopActiveTunnelBeforeChange(
+            uncertain: !_leavesNoTunnel(tunnelState),
+          );
           context.check();
         }
         final DeviceLocationMigration current = refreshFirst && !ready
@@ -4105,6 +4485,7 @@ class VpnAppController extends ChangeNotifier {
           identical(owner, _connectionOwner)) {
         _releaseConnectionWork();
         context.connectionOwner = null;
+        if (context.value == null) _tellDeviceRemoved();
         _syncTunnelMetricsTimer();
         notifyListeners();
       }
@@ -4124,9 +4505,11 @@ class VpnAppController extends ChangeNotifier {
 
   /// The follow of a pending migration that the account's restoration or a
   /// guest renewal held while a tunnel ran (B1) starts by itself, once, as
-  /// soon as no tunnel of this app runs ([_noTunnelRunning], as for that
-  /// hold): that tunnel failed (the quick tile's attempt the app was opened
-  /// during, for one), or a stop or a cancellation ended it. Left alone, the
+  /// soon as no tunnel of this app is known to be left ([_leavesNoTunnel], as
+  /// for that hold): that tunnel failed (the quick tile's attempt the app was
+  /// opened during, for one), or a stop or a cancellation ended it. A stop
+  /// refused or not confirmed proves nothing: its tunnel may still run, and
+  /// its own notice stays. Left alone, the
   /// migration kept the main button inert. Work under way (a connection, an
   /// identity change, a stop) keeps it held until the next tunnel state or
   /// the end of a stop. It is dropped once its account, device or session
@@ -4145,7 +4528,7 @@ class VpnAppController extends ChangeNotifier {
       _heldMigrationFollow = null;
       return;
     }
-    if (!_noTunnelRunning ||
+    if (!_leavesNoTunnel(tunnelState) ||
         isStartingLocationMigration ||
         isConnecting ||
         isChangingLocation ||
@@ -4174,10 +4557,18 @@ class VpnAppController extends ChangeNotifier {
     try {
       final DeviceList snapshot = await _refreshDevicesForConnection(
         migrationContext: context,
+        networkAttempt: networkAttempt,
       );
       context.check();
       if (context.deviceId == null) return const _LocationPreparation.ready();
       VpnDevice? device = _deviceFromSnapshot(snapshot, context.deviceId);
+      // Known here, that delay refuses the connection before its tunnel is
+      // stopped or its device moved; [_connectOpenVpn] reads it again.
+      if (device != null && protocol == VpnProtocol.openVpn) {
+        await _checkOpenVpnRequestDelay(activeProfile.userId, device.deviceId);
+        context.check();
+        networkAttempt.check();
+      }
       if (device != null &&
           _hasAmnezia(device) &&
           device.location?.id != location.id &&
@@ -4195,15 +4586,22 @@ class VpnAppController extends ChangeNotifier {
         }
         final DeviceList released = await _refreshDevicesForConnection(
           migrationContext: context,
+          networkAttempt: networkAttempt,
         );
         context.check();
         device = _deviceFromSnapshot(released, context.deviceId);
       }
       final amneziaDevice = _hasAmnezia(device) ? device : null;
-      final DeviceLocationMigration? saved =
+      DeviceLocationMigration? saved =
           context.value ?? await _readLocationMigration(context);
       context.check();
       context.value = saved;
+      if (saved != null && device == null) {
+        // Removed elsewhere, this device has nothing left to move: this
+        // connection registers it again.
+        await _clearStoredMigration(context);
+        saved = null;
+      }
       if (saved != null) {
         _validateMigration(context, saved);
         if (saved.targetLocationId != location.id &&
@@ -4214,8 +4612,12 @@ class VpnAppController extends ChangeNotifier {
           );
         }
         if (saved.targetLocationId == location.id) {
-          await _stopActiveTunnelBeforeChange();
-          context.check();
+          // Once ready, only the device list is read: a failure there stops
+          // nothing.
+          if (saved.status != LocationMigrationStatus.ready) {
+            await _stopActiveTunnelBeforeChange();
+            context.check();
+          }
           final DeviceLocationMigration current =
               saved.status == LocationMigrationStatus.blocked
               ? await _pollLocationMigration(context, saved)
@@ -4269,8 +4671,12 @@ class VpnAppController extends ChangeNotifier {
     }
   });
 
+  /// The contexts given are those of the command that needs the list: once
+  /// one of them ends, the request is not sent (again).
   Future<DeviceList> _refreshDevicesForConnection({
     _MigrationContext? migrationContext,
+    _IdentityOperation? identityContext,
+    IpActivationAttempt? networkAttempt,
   }) async {
     final SessionOperation operation = _sessionOperation;
     operation.check();
@@ -4278,17 +4684,32 @@ class VpnAppController extends ChangeNotifier {
     final int generation = ++_devicesRefreshGeneration;
     isLoadingDevices = true;
     notifyListeners();
+    final doubt = _settleableDoubt;
     try {
-      final DeviceList received = await _authorized(_api.listDevices);
+      final DeviceList received = await _authorized(
+        _api.listDevices,
+        check: () {
+          operation.check();
+          migrationContext?.check();
+          identityContext?.check();
+          networkAttempt?.check();
+        },
+      );
       operation.check();
       migrationContext?.check();
       if (generation == _devicesRefreshGeneration) {
-        deviceList = received;
-        _deviceListKnown = true;
+        _publishDevices(received, doubt);
       }
       // Connection admission uses its own checked snapshot; a newer UI refresh
       // may own publication without changing this operation's input mid-flight.
       return received;
+    } on ApiFailure {
+      if (!_disposed &&
+          operation.isCurrent &&
+          generation == _devicesRefreshGeneration) {
+        deviceListMayBeOutdated = true;
+      }
+      rethrow;
     } finally {
       if (!_disposed &&
           operation.isCurrent &&
@@ -4343,11 +4764,16 @@ class VpnAppController extends ChangeNotifier {
       notifyListeners();
       try {
         migration = await _authorized(
-          (access) => _api.startLocationMigration(
-            token: access,
-            deviceId: deviceId,
-            locationId: location.id,
+          (access) => _sendDeviceMove(
+            location,
+            () => _api.startLocationMigration(
+              token: access,
+              deviceId: deviceId,
+              locationId: location.id,
+            ),
+            check: context.check,
           ),
+          check: context.check,
         );
         await _retainAcceptedMigration(context, migration, location.id);
         recordStored = true;
@@ -4373,6 +4799,7 @@ class VpnAppController extends ChangeNotifier {
   /// key, logical device id and account session are deliberately untouched.
   Future<void> _releaseOpenVpnForWireGuard({
     required UserProfile activeProfile,
+    required IpActivationAttempt networkAttempt,
     _MigrationContext? migrationContext,
   }) async {
     final SessionOperation operation = _sessionOperation;
@@ -4382,14 +4809,26 @@ class VpnAppController extends ChangeNotifier {
     if (deviceId == null) {
       throw const _ControllerFailure('invalid_device');
     }
+    // The answer can come after the user cancelled and connected again: the
+    // cleanup names the keys as they are now, not those used by then.
+    final int identityUse = await _tunnel.getOpenVpnIdentityUse();
+    operation.check();
+    networkAttempt.check();
+    migrationContext?.check();
     await _authorized(
       (access) => _api.revokeOpenVpnProfile(token: access, deviceId: deviceId),
+      check: () {
+        operation.check();
+        networkAttempt.check();
+        migrationContext?.check();
+      },
     );
     operation.check();
     migrationContext?.check();
     await _tunnel.clearOpenVpnIdentity(
       accountId: activeProfile.userId,
       deviceId: deviceId,
+      identityUse: identityUse,
     );
     operation.check();
     migrationContext?.check();
@@ -4456,6 +4895,7 @@ class VpnAppController extends ChangeNotifier {
         deviceId: previous.deviceId,
         migrationId: previous.migrationId,
       ),
+      check: context.check,
     );
     context.check();
     _validateMigration(context, received, expected: previous);
@@ -4504,6 +4944,11 @@ class VpnAppController extends ChangeNotifier {
         _noteLocationChangeActivation();
       }
       if (current.status == LocationMigrationStatus.blocked) {
+        if (_deviceGone) {
+          // Removed elsewhere: the API blocks its migration for good.
+          await _clearStoredMigration(context);
+          return false;
+        }
         await _storeLocationMigration(context, current);
         context.check();
         notice = _controllerNotice('location_migration_blocked');
@@ -4511,11 +4956,25 @@ class VpnAppController extends ChangeNotifier {
         return false;
       }
       if (current.status == LocationMigrationStatus.ready) {
+        // Kept before it is verified: after a failed read of the devices, or
+        // the end of the process, its follow only reads them again
+        // ([_followLocationMigration]). The API may have retired its address,
+        // and nothing is left to stop. A failed write changes nothing for
+        // this session, which holds it in memory: the check goes on.
+        if (!identical(context.value, current)) {
+          context.value = current;
+          await _safe<void>(_storeLocationMigration(context, current));
+          context.check();
+        }
         final DeviceList snapshot = await _refreshDevicesForConnection(
           migrationContext: context,
         );
         context.check();
         if (!_confirmsMigration(snapshot, current)) {
+          if (_deviceFromSnapshot(snapshot, current.deviceId) == null) {
+            // Removed elsewhere, it has nothing left to move.
+            await _clearStoredMigration(context);
+          }
           throw const _ControllerFailure(
             'location_migration_verification_failed',
           );
@@ -4631,18 +5090,7 @@ class VpnAppController extends ChangeNotifier {
     operation.check();
     networkAttempt.check();
     migrationContext?.check();
-    mayNeedEmailVerification = false;
-    await _sessionWrite(operation, () {
-      networkAttempt.check();
-      return _preferences.writeVerificationNeeded(
-        userId: activeProfile.userId,
-        value: false,
-      );
-    }, migrationContext: migrationContext);
-    operation.check();
-    networkAttempt.check();
-    migrationContext?.check();
-    networkAttempt.check();
+    _settleVerificationReminder(operation);
     _showIpv4Fallback(networkAttempt, configuration.network);
     void check() {
       operation.check();
@@ -4657,20 +5105,24 @@ class VpnAppController extends ChangeNotifier {
       _prepareProfilesInBackground(afterRegistration: true);
       await _joinProfilePreparation(networkAttempt, location);
       check();
-      if (protocolPreference == ProtocolPreference.stealth) {
+      if (_connectionPreference == ProtocolPreference.stealth) {
         await _stealthTransport(target: target, check: check);
         check();
       }
+      await _stopTunnelInPlace();
+      check();
       await prepared.connectPreparedProfile(
         accountId: activeProfile.userId,
         deviceId: target.deviceId,
         locationId: location.id,
-        preference: protocolPreference,
+        preference: _connectionPreference,
       );
       check();
       return;
     }
     final transport = await _stealthTransport(target: target, check: check);
+    check();
+    await _stopTunnelInPlace();
     check();
     if (transport == null) {
       await _tunnel.connectWireGuard(
@@ -4733,6 +5185,13 @@ class VpnAppController extends ChangeNotifier {
       if (certificateStatus.retryAfterSeconds case final int wait) {
         throw _openVpnRequestsHeld(wait);
       }
+      // Native code refuses a CSR while the engine that uses its key runs:
+      // the certificate request is the one that waits for the stop.
+      await _stopTunnelInPlace();
+      operation.check();
+      networkAttempt.check();
+      migrationContext?.check();
+      context.check();
       final String csr = await _tunnel.getOrCreateOpenVpnCsr(
         accountId: activeProfile.userId,
         deviceId: deviceId,
@@ -4756,24 +5215,7 @@ class VpnAppController extends ChangeNotifier {
       context.check();
       networkAttempt.check();
       _showIpv4Fallback(networkAttempt, activation.network);
-      mayNeedEmailVerification = false;
-      await _sessionWrite(
-        operation,
-        () {
-          networkAttempt.check();
-          return _preferences.writeVerificationNeeded(
-            userId: activeProfile.userId,
-            value: false,
-          );
-        },
-        migrationContext: migrationContext,
-        identityContext: context,
-      );
-      operation.check();
-      networkAttempt.check();
-      migrationContext?.check();
-      context.check();
-      networkAttempt.check();
+      _settleVerificationReminder(operation);
       await _tunnel.connectOpenVpn(
         accountId: activeProfile.userId,
         activation: activation,
@@ -4858,6 +5300,7 @@ class VpnAppController extends ChangeNotifier {
       destination: configuration.endpoint,
     );
     _stealthStateForSession()?.target = target;
+    final String? replaced = currentDeviceId;
     currentDeviceId = target.deviceId;
     networkAttempt.deviceId = currentDeviceId;
     networkAttempt.deviceEpoch = _deviceEpoch;
@@ -4868,6 +5311,10 @@ class VpnAppController extends ChangeNotifier {
         deviceId: target.deviceId,
       );
     }, migrationContext: migrationContext);
+    // The AmneziaWG key of a replaced device leaves with it.
+    if (replaced != null && replaced != target.deviceId) {
+      _amneziaRenewalLineage = null;
+    }
     operation.check();
     migrationContext?.check();
     networkAttempt.check();
@@ -4924,11 +5371,21 @@ class VpnAppController extends ChangeNotifier {
       _tunnelAlreadyStopped ||
       (tunnelState.phase == VpnRuntimePhase.error && tunnelState.noTunnelLeft);
 
-  Future<void> _stopActiveTunnelBeforeChange() =>
+  /// [uncertain]: the tunnel may still run behind an error, whatever its
+  /// protocol, and its stop is asked again.
+  Future<void> _stopActiveTunnelBeforeChange({bool uncertain = false}) =>
       ConnectionTiming.measure('tunnel.stop_previous', () async {
         final SessionOperation operation = _sessionOperation;
         operation.check();
-        if (_tunnelAlreadyStopped) return;
+        // A tunnel can fail while its reconnection prepares: unless native
+        // code says that nothing is left of it, it may still run.
+        final change = _locationChangeOperation;
+        final failedInPlace =
+            (change?.tunnelInPlace ?? false) && !_leavesNoTunnel(tunnelState);
+        if (_tunnelAlreadyStopped && !uncertain && !failedInPlace) {
+          change?.tunnelInPlace = false;
+          return;
+        }
         await disconnect(cancelPendingConnection: false);
         operation.check();
         if (tunnelState.phase != VpnRuntimePhase.idle) {
@@ -4936,8 +5393,40 @@ class VpnAppController extends ChangeNotifier {
         }
       });
 
+  /// Stops the tunnel a reconnection kept until now ([_connect]): called just
+  /// before what cannot be done beside it.
+  Future<void> _stopTunnelInPlace() async {
+    if (_locationChangeOperation?.tunnelInPlace ?? false) {
+      await _stopActiveTunnelBeforeChange();
+    }
+  }
+
+  /// After a tunnel change, Android sends the packets of the connections the
+  /// API client kept open another way, and the VPN server drops them: the
+  /// next request opens its own. The counters of a steady tunnel change
+  /// nothing.
+  void _renewConnectionsFor(VpnRuntimeState state) {
+    final VpnRuntimeState previous = _connectionsState;
+    _connectionsState = state;
+    if (previous.phase != state.phase ||
+        previous.protocol != state.protocol ||
+        previous.transport != state.transport ||
+        previous.locationId != state.locationId ||
+        previous.connectedAt != state.connectedAt ||
+        previous.isWireGuardRecovery != state.isWireGuardRecovery) {
+      _renewConnections();
+    }
+  }
+
+  void _renewConnections() {
+    if (_api case final ApiConnectionRenewal api) api.renewConnections();
+    _diagnostics?.renewConnections();
+  }
+
   void _onTunnelState(VpnRuntimeState state) {
     if (_disposed) return;
+    // Also for a state a session end keeps from the screens below.
+    _renewConnectionsFor(state);
     _tunnelStateRevision++;
     final VpnRuntimeState? attemptBase = _attemptBaseState;
     if (attemptBase != null && !_sameRuntimeStep(attemptBase, state)) {
@@ -4981,15 +5470,16 @@ class VpnAppController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    // A post-handshake stall may exhaust the final stealth candidate
-    // after the start Future already completed. While a start is in flight,
-    // its exception owns this refresh. Ignore repeated error snapshots.
-    final exhausted =
+    // The tile or Android may have started the connection whose stealth
+    // candidates all failed. While a start of this app is in flight, its
+    // exception owns this refresh. Ignore repeated error snapshots.
+    final failed =
         !isConnecting &&
         state.phase == VpnRuntimePhase.error &&
-        state.messageCode == 'stealth_handshake_timeout' &&
         (tunnelState.phase != VpnRuntimePhase.error ||
             tunnelState.messageCode != state.messageCode);
+    final exhausted =
+        failed && state.messageCode == 'stealth_handshake_timeout';
     final bool countersOnly = _differsOnlyInCounters(tunnelState, state);
     final bool proven =
         state.phase == VpnRuntimePhase.connected &&
@@ -5003,8 +5493,13 @@ class VpnAppController extends ChangeNotifier {
               state.skippedExclusions,
               tunnelState.skippedExclusions,
             ))) {
-      _launcherApps = null;
+      _onExclusionsSkipped();
+    } else if (proven) {
+      // A start that failed before it may have forgotten some, and only a
+      // connected tunnel names them.
+      unawaited(_rereadExcludedApps());
     }
+    if (proven) unawaited(_readPrivateDns());
     _noteTunnelForReview(tunnelState, state);
     tunnelState = state;
     _tunnelSamples.value = state;
@@ -5020,8 +5515,28 @@ class VpnAppController extends ChangeNotifier {
       unawaited(_refreshOpenVpnCertificate());
     }
     // Entries past their refresh date are asked again, through the tunnel.
-    if (proven) _refreshStealthAfterConnection();
+    if (proven) {
+      _silentStarts = null;
+      _refreshStealthAfterConnection();
+    }
     if (exhausted) _requestStealthAfterFailure();
+    // The tunnel being replaced was stopped elsewhere (the tile, the
+    // notification, Android's settings, another VPN) before this controller
+    // stopped it: that stop wins, and nothing is started after it.
+    if ((_locationChangeOperation?.tunnelInPlace ?? false) &&
+        (state.phase == VpnRuntimePhase.idle ||
+            state.phase == VpnRuntimePhase.disconnecting ||
+            (state.phase == VpnRuntimePhase.error &&
+                state.messageCode == 'tun_permission_revoked'))) {
+      _cancelLocationChange();
+    }
+    if (failed &&
+        _noteSilentStart(
+          state.messageCode,
+          state.locationId ?? selectedLocation?.id,
+        )) {
+      _prepareProfilesInBackground();
+    }
     if (!countersOnly) notifyListeners();
     // A tunnel that held a migration's follow may have just ended.
     _followMigrationHeldByTunnel();
@@ -5037,6 +5552,7 @@ class VpnAppController extends ChangeNotifier {
       a.phase == VpnRuntimePhase.connected &&
       b.phase == VpnRuntimePhase.connected &&
       a.protocol == b.protocol &&
+      a.transport == b.transport &&
       a.messageCode == b.messageCode &&
       a.connectedAt == b.connectedAt &&
       a.locationId == b.locationId &&
@@ -5092,8 +5608,10 @@ class VpnAppController extends ChangeNotifier {
     // by a connection or a disconnection, counts as shown.
     final AppNotice? current = notice;
     if (current != null &&
-        !(current.titleKey == 'notice.native.title' &&
-            current.arguments['code'] == _nativeLocalizationCode(code))) {
+        !(_isNativeNotice(current) &&
+            (current.arguments['code'] == _nativeLocalizationCode(code) ||
+                current.arguments['code'] ==
+                    _nativeLocalizationCode(code, state.protocol)))) {
       return;
     }
     _shownNativeError = code;
@@ -5154,7 +5672,7 @@ class VpnAppController extends ChangeNotifier {
   /// not start. An outdated engine requires an app update.
   AppNotice _startFailureNotice(String code, VpnProtocol protocol) {
     if (code != 'stealth_entries_unavailable' ||
-        protocolPreference != ProtocolPreference.stealth ||
+        _connectionPreference != ProtocolPreference.stealth ||
         stealthProposable) {
       return _nativeNotice(code, protocol: protocol);
     }
@@ -5166,8 +5684,14 @@ class VpnAppController extends ChangeNotifier {
     );
   }
 
+  bool _isNativeNotice(AppNotice shown) =>
+      shown.titleKey == 'notice.native.title' ||
+      shown.titleKey == 'connection.amneziaNoAnswer';
+
   /// [retryAt] (openvpn_renewal_rate_limited) says when the API accepts the
-  /// renewal again: the message then names the time left.
+  /// renewal again: the message then names the time left. AmneziaWG shares
+  /// the codes of WireGuard: its own name replaces that one, and only a start
+  /// that nothing answered advises another protocol.
   AppNotice _nativeNotice(
     String code, {
     VpnProtocol? protocol,
@@ -5175,7 +5699,11 @@ class VpnAppController extends ChangeNotifier {
     DateTime? retryAt,
   }) {
     if (record) _recordDiagnosticError(code, protocol: protocol);
-    final String localizationCode = _nativeLocalizationCode(code);
+    final String localizationCode = _nativeLocalizationCode(code, protocol);
+    final bool amneziaSilent =
+        protocol == VpnProtocol.amneziaWg &&
+        code.contains('timeout') &&
+        !code.contains('stop');
     final int milliseconds = retryAt == null
         ? 0
         : retryAt.difference(DateTime.now()).inMilliseconds;
@@ -5183,8 +5711,10 @@ class VpnAppController extends ChangeNotifier {
         ? ((milliseconds + 999) ~/ 1000).clamp(1, ApiRetryAfter.maximumSeconds)
         : null;
     return AppNotice(
-      titleKey: 'notice.native.title',
-      messageKey: protocol == VpnProtocol.amneziaWg && code.contains('timeout')
+      titleKey: amneziaSilent
+          ? 'connection.amneziaNoAnswer'
+          : 'notice.native.title',
+      messageKey: amneziaSilent
           ? 'connection.amneziaTimeout'
           : wait == null
           ? 'notice.native.message'
@@ -5198,48 +5728,65 @@ class VpnAppController extends ChangeNotifier {
     );
   }
 
-  String _nativeLocalizationCode(String code) => switch (code) {
-    'openvpn_activation_invalid' ||
-    'profile_rejected' ||
-    'profile_too_large' ||
-    'profile_invalid_encoding' ||
-    'profile_forbidden_directive' ||
-    'profile_missing_required_directive' ||
-    'profile_invalid' ||
-    'profile_invalid_remote' ||
-    'profile_invalid_address' ||
-    'profile_invalid_dns' ||
-    'profile_invalid_cipher' ||
-    'profile_invalid_ciphers' ||
-    'profile_invalid_verification_name' ||
-    'profile_invalid_server_name' ||
-    'profile_invalid_certificate' ||
-    'profile_invalid_ca' ||
-    'profile_invalid_tls_crypt_v2' ||
-    'profile_invalid_identity_alias' => 'openvpn_profile_rejected',
-    'openvpn_certificate_identity_mismatch' ||
-    'openvpn_certificate_expiry_mismatch' ||
-    'openvpn_migration_certificate_mismatch' ||
-    'openvpn_identity_unavailable' ||
-    'openvpn_csr_required' ||
-    'openvpn_renewal_not_prepared' ||
-    'openvpn_renewal_state_invalid' ||
-    'openvpn_external_pki_failed' => 'openvpn_identity_inconsistent',
-    'openvpn_renewal_required' => 'openvpn_certificate_expired',
-    'tun_failed' ||
-    'tun_establish_failed' ||
-    'tun_plan_rejected' ||
-    'tun_establish_exception' => 'tun_configuration_rejected',
-    'connection_failed' => 'openvpn_connection_failed',
-    'openvpn_dynamic_challenge_required' ||
-    'openvpn_proxy_credentials_required' => 'openvpn_credentials_required',
-    'openvpn_relay_failed' => 'openvpn_proxy_failed',
-    'account_id_required' => 'invalid_account_id',
-    'activity_destroyed' => 'vpn_permission_request_interrupted',
-    'stealth_entries_invalid' ||
-    VpnRuntimeState.stealthRecoveryStalledCode => 'stealth_entries_unavailable',
-    _ => code,
-  };
+  String _nativeLocalizationCode(String code, [VpnProtocol? protocol]) =>
+      switch (code) {
+        'wireguard_stop_timeout' when protocol == VpnProtocol.amneziaWg =>
+          'tunnel_stop_timeout',
+        'openvpn_activation_invalid' ||
+        'profile_rejected' ||
+        'profile_too_large' ||
+        'profile_invalid_encoding' ||
+        'profile_forbidden_directive' ||
+        'profile_missing_required_directive' ||
+        'profile_invalid' ||
+        'profile_invalid_remote' ||
+        'profile_invalid_address' ||
+        'profile_invalid_dns' ||
+        'profile_invalid_cipher' ||
+        'profile_invalid_ciphers' ||
+        'profile_invalid_verification_name' ||
+        'profile_invalid_server_name' ||
+        'profile_invalid_certificate' ||
+        'profile_invalid_ca' ||
+        'profile_invalid_tls_crypt_v2' ||
+        'profile_invalid_identity_alias' ||
+        'invalid_identity_alias' => 'openvpn_profile_rejected',
+        'openvpn_certificate_identity_mismatch' ||
+        'openvpn_certificate_expiry_mismatch' ||
+        'openvpn_migration_certificate_mismatch' ||
+        'openvpn_identity_unavailable' ||
+        'openvpn_csr_required' ||
+        'openvpn_renewal_not_prepared' ||
+        'openvpn_renewal_state_invalid' ||
+        'openvpn_external_pki_failed' => 'openvpn_identity_inconsistent',
+        'openvpn_renewal_required' => 'openvpn_certificate_expired',
+        'tun_failed' ||
+        'tun_establish_failed' ||
+        'tun_plan_rejected' ||
+        'tun_establish_exception' => 'tun_configuration_rejected',
+        'connection_failed' => 'openvpn_connection_failed',
+        // The server pushed an option this client refuses: nothing restarts.
+        'openvpn_client_restart' => 'openvpn_feature_unsupported',
+        // A server that does not answer, before the first connection.
+        'openvpn_reconnect_required' => 'transport_failed',
+        'core_unavailable' => 'openvpn_core_unavailable',
+        'session_busy' => 'openvpn_operation_pending',
+        'openvpn_dynamic_challenge_required' ||
+        'openvpn_proxy_credentials_required' => 'openvpn_credentials_required',
+        'openvpn_relay_failed' => 'openvpn_proxy_failed',
+        'account_id_required' => 'invalid_account_id',
+        'activity_destroyed' => 'vpn_permission_request_interrupted',
+        'vpn_disclosure_required' => 'vpn_permission_required',
+        'secure_storage_corrupt' => 'secure_storage_read_failed',
+        'quick_tile_operation_failed' => 'native_operation_failed',
+        'quick_tile_profile_unavailable' ||
+        'invalid_guest_credential' ||
+        'invalid_api_response' => 'invalid_arguments',
+        'stealth_entries_invalid' ||
+        VpnRuntimeState.stealthRecoveryStalledCode =>
+          'stealth_entries_unavailable',
+        _ => code,
+      };
   String _protocolName(VpnProtocol? protocol) => switch (protocol) {
     VpnProtocol.wireGuard => 'WireGuard',
     VpnProtocol.openVpn => 'OpenVPN',
@@ -5248,24 +5795,19 @@ class VpnAppController extends ChangeNotifier {
   };
 
   String _diagnosticStage(String code, VpnProtocol? protocol) {
-    if (code.startsWith('amneziawg_')) {
-      if (code.contains('stop')) return 'AWG-STOP';
-      if (code.contains('handshake')) return 'AWG-HANDSHAKE';
+    final bool amnezia = code.startsWith('amneziawg_');
+    if (amnezia || code.startsWith('wireguard_')) {
+      final String engine = amnezia || protocol == VpnProtocol.amneziaWg
+          ? 'AWG'
+          : 'WG';
+      if (code.contains('stop')) return '$engine-STOP';
+      if (code.contains('handshake')) return '$engine-HANDSHAKE';
       if (code.contains('identity') || code.contains('key')) {
-        return 'AWG-IDENTITY';
+        return '$engine-IDENTITY';
       }
-      if (code.contains('configuration')) return 'AWG-CONFIG';
-      return 'AWG-START';
-    }
-    if (code.startsWith('wireguard_')) {
-      if (code.contains('stop')) return 'WG-STOP';
-      if (code.contains('handshake')) return 'WG-HANDSHAKE';
-      if (code.contains('identity') || code.contains('key')) {
-        return 'WG-IDENTITY';
-      }
-      if (code.contains('configuration')) return 'WG-CONFIG';
-      if (code.contains('service')) return 'WG-SERVICE';
-      return 'WG-START';
+      if (code.contains('configuration')) return '$engine-CONFIG';
+      if (code.contains('service')) return '$engine-SERVICE';
+      return '$engine-START';
     }
     if (code.startsWith('stealth_')) return 'WG-STEALTH';
     if (code == 'cached_profile_unavailable') return 'WG-CACHE';
@@ -5329,10 +5871,7 @@ class VpnAppController extends ChangeNotifier {
         case _GuestRecovery.deferred || _GuestRecovery.busy:
           // Busy: a reset, purchase or another connection owns this moment.
           operation.check();
-          notice = AppNotice(
-            titleKey: 'billing.title',
-            messageKey: _guestNetworkMessageKey ?? 'guest.serviceUnavailable',
-          );
+          _noticeGuestUnavailable();
           notifyListeners();
           throw const SessionOperationCancelled();
         case _GuestRecovery.pending || _GuestRecovery.refused:
@@ -5398,8 +5937,12 @@ class VpnAppController extends ChangeNotifier {
             // logs without any value: it is not asked again.
             identity.upgradeSettled = true;
             return (_Freshness.unsupported, null);
+          // Native code keeps a conversion owed, or its renewal state. It
+          // names a delay before the next request once the service answered.
+          case SessionRenewalError.unavailable
+              when failure.retryAfterSeconds == null:
+            return (_Freshness.unreachable, null);
           case SessionRenewalError.unavailable || SessionRenewalError.invalid:
-            // Native code keeps a conversion owed, or its renewal state.
             return (_Freshness.unavailable, null);
         }
       } on NativeVpnException catch (error) {
@@ -5410,8 +5953,9 @@ class VpnAppController extends ChangeNotifier {
           return (_Freshness.unsupported, null);
         }
         return (_Freshness.unavailable, null);
+      } on TimeoutException {
+        return (_Freshness.unreachable, null);
       } catch (_) {
-        // A timeout or an unexpected failure.
         return (_Freshness.unavailable, null);
       }
     });
@@ -5562,8 +6106,10 @@ class VpnAppController extends ChangeNotifier {
       throw const SessionOperationCancelled();
     }
     if (outcome == _Freshness.fresh && _sessionLive(current)) return true;
-    if (outcome == _Freshness.unavailable) {
+    if (outcome.isTemporary) {
       _noticeRenewalUnavailable();
+      await _findTunnelWithoutRenewal(outcome);
+      operation.check();
       return false;
     }
     await _terminateSession(expired: true);
@@ -5576,15 +6122,24 @@ class VpnAppController extends ChangeNotifier {
   /// request is sent again only with a different token. Otherwise the 401
   /// ends the session as before. A temporary renewal failure keeps the
   /// session: the request then fails like the network.
-  Future<T> _authorized<T>(Future<T> Function(String token) request) async {
+  ///
+  /// [check] throws once the command that needs [request] is no longer
+  /// wanted. It runs before each sending: the renewal can last, and what was
+  /// cancelled meanwhile is never sent again.
+  Future<T> _authorized<T>(
+    Future<T> Function(String token) request, {
+    required void Function() check,
+  }) async {
     final AuthSession? session = _session;
     if (session == null) throw const SessionOperationCancelled();
     try {
+      check();
       return await request(session.accessToken);
     } on ApiFailure catch (error) {
       if (error.code != 'unauthorized' && error.statusCode != 401) rethrow;
       final String? renewed = await _accessAfterUnauthorized(session);
       if (renewed == null) rethrow;
+      check();
       return request(renewed);
     }
   }
@@ -5644,7 +6199,7 @@ class VpnAppController extends ChangeNotifier {
       );
     }
     final _Freshness outcome = await renewal;
-    if (outcome == _Freshness.unavailable) throw const ApiNetworkException();
+    if (outcome.isTemporary) throw const ApiNetworkException();
     final String? renewed = _session?.accessToken;
     return outcome == _Freshness.fresh &&
             _renewalOwner(identity) &&
@@ -5675,9 +6230,10 @@ class VpnAppController extends ChangeNotifier {
       return request(token);
     }
     final _SessionIdentity identity = _identityOf(session)!;
+    final SessionOperation operation = _sessionOperation;
     if (_accessDueForRenewal) await _refreshAccess(identity);
     if (!identical(_identityOf(_session), identity)) return request(token);
-    return _authorized(request);
+    return _authorized(request, check: operation.check);
   }
 
   /// The access could not be renewed for now: the session stays, and the
@@ -5720,6 +6276,7 @@ class VpnAppController extends ChangeNotifier {
       messageKey: message.messageKey,
       arguments: message.arguments,
       diagnosticCode: message.diagnosticCode,
+      requestId: message.requestId,
     );
   }
 
@@ -5847,11 +6404,38 @@ class VpnAppController extends ChangeNotifier {
       return;
     }
     mayNeedEmailVerification = true;
+    _storeVerificationReminder(_sessionOperation, account.userId);
+  }
+
+  /// The server accepted this account's device, so it no longer refuses an
+  /// address whose status its profile does not tell. An address reported
+  /// unconfirmed next to explicit permissions keeps its reminder: a guest
+  /// turned personal uses the VPN before confirming it.
+  void _settleVerificationReminder(SessionOperation operation) {
+    final UserProfile? account = profile;
+    if (!mayNeedEmailVerification ||
+        account == null ||
+        (account.hasSessionCapabilities && _unconfirmedAddress(account))) {
+      return;
+    }
+    mayNeedEmailVerification = false;
+    _storeVerificationReminder(operation, account.userId);
+  }
+
+  /// Stores the reminder as it stands when its turn comes, behind the work
+  /// that changed it: a hint neither delays nor fails a connection, and a
+  /// restoration corrects one that could not be written.
+  void _storeVerificationReminder(SessionOperation operation, String userId) {
     unawaited(
-      _safe<void>(
-        _preferences.writeVerificationNeeded(
-          userId: account.userId,
-          value: true,
+      ConnectionTiming.unobserved(
+        () => _safe<void>(
+          _sessionWrite(operation, () async {
+            if (profile?.userId != userId) return;
+            await _preferences.writeVerificationNeeded(
+              userId: userId,
+              value: mayNeedEmailVerification,
+            );
+          }),
         ),
       ),
     );
@@ -5866,6 +6450,14 @@ class VpnAppController extends ChangeNotifier {
     return AppNotice(
       titleKey: 'notice.controller.title',
       messageKey: 'notice.controller.message',
+      kind: switch (code) {
+        'device_revoked' ||
+        'password_reset_sent' ||
+        'verification_email_sent' => AppNoticeKind.success,
+        'location_migration_pending' ||
+        'location_migration_slow' => AppNoticeKind.information,
+        _ => AppNoticeKind.error,
+      },
       arguments: <String, Object?>{'code': code, ...arguments},
       diagnosticCode: diagnosticCode,
     );
@@ -5874,16 +6466,20 @@ class VpnAppController extends ChangeNotifier {
   /// Android refuses the VPN permission without asking anything while another
   /// app is the permanent VPN (VM Android 17, 20/11/2026): the refusal is then
   /// not the user's. The reason only chooses the message; the refusal stands.
-  Future<String> _vpnPermissionRefusal() async {
+  Future<String> _vpnPermissionRefusal() async => await _anotherVpnActive()
+      ? 'vpn_permission_other_vpn'
+      : 'vpn_permission_denied';
+
+  /// Whether another app's VPN carries this app. Unknown is false: it only
+  /// adds to what is said.
+  Future<bool> _anotherVpnActive() async {
     final Object tunnel = _tunnel;
-    if (tunnel is ForeignVpnProbe) {
-      try {
-        if (await tunnel.anotherVpnActive()) return 'vpn_permission_other_vpn';
-      } catch (_) {
-        // Unknown: shown as the usual refusal.
-      }
+    if (tunnel is! ForeignVpnProbe) return false;
+    try {
+      return await tunnel.anotherVpnActive();
+    } catch (_) {
+      return false;
     }
-    return 'vpn_permission_denied';
   }
 
   AppNotice _controllerFailureNotice(_ControllerFailure failure) {
@@ -5947,7 +6543,9 @@ class VpnAppController extends ChangeNotifier {
     _googleAuth.removeListener(_googleChanged);
     _googleAuth.dispose();
     _guestRetryDelay?.timer.cancel();
+    _guestRenewalDelay?.timer.cancel();
     _billing.removeListener(_guestBillingChanged);
+    _billing.removeListener(_smartDnsBillingChanged);
     _billing.dispose();
     if (_timingObserver != null) {
       ConnectionTiming.observerFactories.remove(_timingObserver);
@@ -6030,12 +6628,18 @@ enum _Freshness {
   /// A temporary failure: the local session is kept.
   unavailable,
 
+  /// The same without any answer of the service: a prepared tunnel may start
+  /// without it ([OfflineTunnel]).
+  unreachable,
+
   /// The session can no longer be renewed: it ends as an expiry.
   refused,
 
   /// Nothing renews it here (no native owner, a stale request, a defect):
   /// the historical behaviour applies.
-  unsupported,
+  unsupported;
+
+  bool get isTemporary => this == unavailable || this == unreachable;
 }
 
 /// The renewal asked after a 401 to [refused], in [identity]'s session.

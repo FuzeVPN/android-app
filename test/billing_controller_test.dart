@@ -377,6 +377,106 @@ void main() {
     },
   );
 
+  group('two reads of the purchase context overlap', () {
+    const approval = BillingPurchaseContext(
+      obfuscatedAccountId: _ownerA,
+      purchaseAllowed: true,
+    );
+    const refusal = BillingPurchaseContext(
+      obfuscatedAccountId: _ownerA,
+      purchaseAllowed: false,
+    );
+
+    // The purchase starts the older read; an event of Play starts the newer.
+    Future<
+      (
+        _Fixture,
+        Future<void>,
+        Completer<BillingPurchaseContext>,
+        Completer<BillingPurchaseContext>,
+      )
+    >
+    overlap() async {
+      final f = _Fixture();
+      addTearDown(f.dispose);
+      await f.controller.loadPlans();
+      final older = Completer<BillingPurchaseContext>();
+      final newer = Completer<BillingPurchaseContext>();
+      var reads = 0;
+      f.api.onContext = (_) => ++reads == 1 ? older.future : newer.future;
+      final buying = f.controller.purchase(_monthly);
+      await _until(() => reads == 1);
+      f.gateway.emit(const PlayBillingEvent(type: 'purchases'));
+      await _until(() => reads == 2);
+      return (f, buying, older, newer);
+    }
+
+    for (final newerFirst in <bool>[true, false]) {
+      test('only the newest answer may authorise the launch '
+          '(newer first=$newerFirst)', () async {
+        final (f, buying, older, newer) = await overlap();
+        if (newerFirst) {
+          newer.complete(refusal);
+          await _drainEvents();
+          expect(f.controller.purchaseAllowed, isFalse);
+          older.complete(approval);
+        } else {
+          older.complete(approval);
+          await _drainEvents();
+          expect(f.gateway.launchRequests, isEmpty);
+          newer.complete(refusal);
+        }
+        await buying;
+        expect(f.gateway.launchRequests, isEmpty);
+        expect(f.controller.purchaseAllowed, isFalse);
+        expect(f.controller.messageKey, 'billing.comingSoon');
+        expect(f.controller.isBusy, isFalse);
+      });
+
+      test('witness: a newest approval launches once '
+          '(newer first=$newerFirst)', () async {
+        final (f, buying, older, newer) = await overlap();
+        for (final (reply, context)
+            in newerFirst
+                ? [(newer, approval), (older, refusal)]
+                : [(older, refusal), (newer, approval)]) {
+          reply.complete(context);
+          await _drainEvents();
+        }
+        await buying;
+        expect(f.gateway.launchRequests, <String>[_ownerA]);
+      });
+    }
+
+    test('a newest read that fails leaves the last valid answer', () async {
+      final (f, buying, older, newer) = await overlap();
+      older.complete(approval);
+      newer.completeError(
+        const ApiException(statusCode: 503, errorCode: 'server_error'),
+      );
+      await buying;
+      expect(f.gateway.launchRequests, <String>[_ownerA]);
+    });
+
+    test('an answer older than a receipt verified since authorises '
+        'nothing', () async {
+      final (f, buying, older, newer) = await overlap();
+      older.complete(approval);
+      await _drainEvents();
+      f.controller.acceptRecoveredSubscription(
+        recovered: _inactive,
+        purchaseStatus: 'verified',
+        purchase: _purchase(),
+      );
+      newer.completeError(
+        const ApiException(statusCode: 503, errorCode: 'server_error'),
+      );
+      await buying;
+      expect(f.gateway.launchRequests, isEmpty);
+      expect(f.controller.isBusy, isFalse);
+    });
+  });
+
   test(
     'web access blocks checkout even when a context incorrectly allows it',
     () async {
@@ -697,6 +797,17 @@ void main() {
         expect(fixture.controller.purchaseAllowed, isFalse);
         expect(fixture.controller.isBusy, isFalse);
         await fixture.controller.refreshSubscription();
+        expect(fixture.controller.subscription, same(currentSubscription));
+        // Play has just reported this receipt: it would refuse the checkout.
+        expect(fixture.controller.purchaseAllowed, isFalse);
+        expect(
+          fixture.controller.playCheckoutBlock,
+          verifiedAccess
+              ? PlayCheckoutBlock.none
+              : PlayCheckoutBlock.existingReceipt,
+        );
+        // Once Play no longer holds it, the server's answer decides alone.
+        await fixture.controller.restorePurchases();
         expect(fixture.controller.subscription, same(currentSubscription));
         expect(fixture.controller.purchaseAllowed, !verifiedAccess);
 
@@ -1272,6 +1383,107 @@ void main() {
     },
   );
 
+  for (final (int status, String code) in const <(int, String)>[
+    (400, 'google_play_purchase_invalid'),
+    (409, 'google_play_purchase_unsupported'),
+    (409, 'google_play_account_mismatch'),
+    (409, 'google_play_test_purchase_not_allowed'),
+  ]) {
+    test('a purchase refused for good ($code) is neither a passing failure '
+        'nor a payment that waits', () async {
+      final f = _Fixture();
+      addTearDown(f.dispose);
+      await f.controller.loadPlans();
+      f.gateway.owned = <PlayPurchase>[_purchase()];
+      f.api.onVerify = (_, _) async =>
+          throw ApiException(statusCode: status, errorCode: code);
+      await f.controller.restorePurchases();
+      expect(
+        f.controller.messageKey,
+        BillingController.playExistingReceiptMessageKey,
+      );
+      expect(f.controller.hasUnsettledPurchase, isFalse);
+      // Play still holds the receipt: no second purchase, but its management.
+      expect(f.controller.purchaseAllowed, isFalse);
+      expect(f.controller.playCheckoutBlock, PlayCheckoutBlock.existingReceipt);
+      expect(f.controller.canManagePlaySubscription, isTrue);
+      // The next visit of Premium still says it, whatever the entitlement.
+      f.api.subscriptions['session-a'] = const BillingSubscription(
+        status: 'expired',
+        hasAccess: false,
+        provider: 'google_play',
+      );
+      await f.controller.loadPlans();
+      expect(f.controller.messageKey, isNull);
+      expect(
+        f.controller.playCheckoutBlockedMessageKey,
+        BillingController.playExistingReceiptMessageKey,
+      );
+      expect(f.controller.purchaseAllowed, isFalse);
+      // The server may accept it later: a restore submits it again.
+      f.api.onVerify = null;
+      await f.controller.restorePurchases();
+      expect(f.api.verifications, hasLength(2));
+      expect(f.controller.messageKey, 'billing.restored');
+      expect(f.controller.subscription?.hasAccess, isTrue);
+      expect(f.controller.playCheckoutBlock, PlayCheckoutBlock.none);
+    });
+  }
+
+  test('a processing purchase that the server ends up refusing stops '
+      'waiting', () async {
+    final f = _Fixture(
+      processingRetryDelays: const <Duration>[Duration(milliseconds: 1)],
+    );
+    addTearDown(f.dispose);
+    await f.controller.loadPlans();
+    f.gateway.owned = <PlayPurchase>[_purchase()];
+    // The entitlement read after the refusal differs: Play still holds the
+    // receipt all the same.
+    f.api.subscriptions['session-a'] = const BillingSubscription(
+      status: 'expired',
+      hasAccess: false,
+      provider: 'google_play',
+    );
+    f.api.onVerify = (_, _) async => f.api.verifications.length == 1
+        ? _processing
+        : throw const ApiException(
+            statusCode: 409,
+            errorCode: 'google_play_purchase_unsupported',
+          );
+    await f.controller.restorePurchases();
+    expect(f.controller.hasUnsettledPurchase, isTrue);
+    await Future<void>.delayed(const Duration(milliseconds: 20));
+    expect(f.api.verifications, hasLength(2));
+    expect(f.controller.hasUnsettledPurchase, isFalse);
+    expect(
+      f.controller.messageKey,
+      BillingController.playExistingReceiptMessageKey,
+    );
+    await f.controller.refreshSubscription();
+    expect(f.controller.subscription?.status, 'expired');
+    expect(f.controller.playCheckoutBlock, PlayCheckoutBlock.existingReceipt);
+  });
+
+  test('witness: a server that is unavailable, or an unknown refusal, still '
+      'asks to restore again', () async {
+    for (final failure in const <ApiFailure>[
+      ApiException(statusCode: 503, errorCode: 'google_play_unavailable'),
+      ApiException(statusCode: 409, errorCode: 'something_new'),
+      ApiNetworkException(),
+    ]) {
+      final f = _Fixture();
+      await f.controller.loadPlans();
+      f.gateway.owned = <PlayPurchase>[_purchase()];
+      f.api.onVerify = (_, _) async => throw failure;
+      await f.controller.restorePurchases();
+      expect(f.controller.messageKey, 'billing.verificationError');
+      expect(f.controller.hasUnsettledPurchase, isTrue);
+      expect(f.controller.purchaseAllowed, isFalse);
+      f.dispose();
+    }
+  });
+
   testWidgets(
     'processing retries use the default delays and stop after five attempts',
     (tester) async {
@@ -1358,6 +1570,86 @@ void main() {
       },
     );
   }
+
+  testWidgets('each processing purchase keeps its own delay', (tester) async {
+    final f = _Fixture();
+    addTearDown(f.dispose);
+    f.gateway.owned = <PlayPurchase>[
+      _purchase(token: 'long'),
+      _purchase(token: 'short'),
+    ];
+    f.api.onVerify = (_, token) async => BillingVerification(
+      purchaseStatus: 'processing',
+      subscription: _inactive,
+      retryAfter: Duration(seconds: token == 'long' ? 12 : 5),
+    );
+    List<String> order() =>
+        f.api.verifications.map((r) => r.purchaseToken).toList();
+    await f.controller.restorePurchases();
+    expect(order(), <String>['long', 'short']);
+    await tester.pump(const Duration(seconds: 5));
+    expect(order(), <String>['long', 'short', 'short']);
+    await tester.pump(const Duration(seconds: 5));
+    expect(order(), <String>['long', 'short', 'short', 'short']);
+    await tester.pump(const Duration(seconds: 2));
+    expect(order(), <String>['long', 'short', 'short', 'short', 'long']);
+    f.dispose();
+  });
+
+  testWidgets('each processing purchase keeps its own five retries', (
+    tester,
+  ) async {
+    final f = _Fixture();
+    addTearDown(f.dispose);
+    f.gateway.owned = <PlayPurchase>[
+      _purchase(token: 'long'),
+      _purchase(token: 'short'),
+    ];
+    f.api.onVerify = (_, token) async => BillingVerification(
+      purchaseStatus: 'processing',
+      subscription: _inactive,
+      retryAfter: Duration(seconds: token == 'long' ? 30 : 1),
+    );
+    int count(String token) =>
+        f.api.verifications.where((r) => r.purchaseToken == token).length;
+    await f.controller.restorePurchases();
+    await tester.pump(const Duration(seconds: 29));
+    expect((count('long'), count('short')), (1, 6));
+    await tester.pump(const Duration(seconds: 1));
+    expect((count('long'), count('short')), (2, 6));
+
+    // Back in the app, only the purchase without retries left is verified
+    // again: the other one still waits for the delay its server asked.
+    f.controller.onAppPaused();
+    await f.controller.onAppResumed();
+    expect(f.gateway.ownedQueries, 2);
+    expect((count('long'), count('short')), (2, 7));
+    await tester.pump(const Duration(seconds: 29));
+    expect(count('long'), 2);
+    await tester.pump(const Duration(seconds: 1));
+    expect(count('long'), 3);
+    f.dispose();
+  });
+
+  testWidgets('a retry due during another operation runs right after it', (
+    tester,
+  ) async {
+    final f = _Fixture();
+    addTearDown(f.dispose);
+    f.api.verification = _processing;
+    f.gateway.owned = <PlayPurchase>[_purchase()];
+    await f.controller.restorePurchases();
+    final catalog = Completer<List<PlaySubscriptionPlan>>();
+    f.gateway.onQueryPlans = () => catalog.future;
+    final loading = f.controller.loadPlans();
+    await tester.pump(const Duration(seconds: 3));
+    expect(f.api.verifications, hasLength(1));
+    catalog.complete(const <PlaySubscriptionPlan>[_monthly]);
+    await loading;
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(f.api.verifications, hasLength(2));
+    f.dispose();
+  });
 
   for (final status in ['pending', 'processing']) {
     for (final eventFirst in [true, false]) {
@@ -1740,6 +2032,279 @@ void main() {
       fixture.dispose();
     },
   );
+
+  group('a return to the app', () {
+    testWidgets('during a catalogue load reconciles the purchases once it '
+        'ends', (tester) async {
+      final f = _Fixture();
+      addTearDown(f.dispose);
+      f.gateway.owned = <PlayPurchase>[_purchase(state: 'pending')];
+      f.api.verification = const BillingVerification(
+        purchaseStatus: 'pending',
+        subscription: _inactive,
+      );
+      await f.controller.restorePurchases();
+      expect(f.controller.hasUnsettledPurchase, isTrue);
+      final catalog = Completer<List<PlaySubscriptionPlan>>();
+      f.gateway.onQueryPlans = () => catalog.future;
+      final loading = f.controller.loadPlans();
+      f.controller.onAppPaused();
+      // Paid outside the app; no event of Play reports it.
+      f.gateway.owned = <PlayPurchase>[_purchase()];
+      f.api.verification = BillingVerification(
+        purchaseStatus: 'verified',
+        subscription: _active(),
+      );
+      await f.controller.onAppResumed();
+      expect(f.gateway.ownedQueries, 1);
+      catalog.complete(const <PlaySubscriptionPlan>[_monthly]);
+      await loading;
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(f.gateway.ownedQueries, 2);
+      expect(f.api.verifications, hasLength(2));
+      expect(f.controller.hasUnsettledPurchase, isFalse);
+      expect(f.controller.subscription?.hasAccess, isTrue);
+      expect(f.controller.messageKey, 'billing.restored');
+      // Once for one return.
+      await tester.pump(const Duration(minutes: 2));
+      expect(f.gateway.ownedQueries, 2);
+      f.dispose();
+    });
+
+    testWidgets('that is over before the load ends waits for the next one', (
+      tester,
+    ) async {
+      final f = _Fixture();
+      addTearDown(f.dispose);
+      final catalog = Completer<List<PlaySubscriptionPlan>>();
+      f.gateway.onQueryPlans = () => catalog.future;
+      final loading = f.controller.loadPlans();
+      await f.controller.onAppResumed();
+      f.controller.onAppPaused();
+      catalog.complete(const <PlaySubscriptionPlan>[_monthly]);
+      await loading;
+      await tester.pump(const Duration(seconds: 1));
+      expect(f.gateway.ownedQueries, 0);
+      await f.controller.onAppResumed();
+      await tester.pump(const Duration(seconds: 1));
+      expect(f.gateway.ownedQueries, 1);
+      f.dispose();
+    });
+
+    testWidgets('lets whoever asked for the plans start the purchase first', (
+      tester,
+    ) async {
+      final f = _Fixture();
+      addTearDown(f.dispose);
+      await f.controller.loadPlans();
+      final restoring = Completer<void>();
+      f.gateway.onQueryOwned = () => restoring.future;
+      final returned = f.controller.onAppResumed();
+      // As a guest purchase does: the plans, then at once the purchase.
+      final buying = f.controller.loadPlans().then(
+        (_) => f.controller.purchase(_monthly),
+      );
+      await f.controller.onAppResumed();
+      restoring.complete();
+      await returned;
+      await tester.pump(const Duration(seconds: 1));
+      await buying;
+      expect(f.gateway.launchRequests, <String>[_ownerA]);
+      expect(f.gateway.ownedQueries, 1);
+      f.gateway.emit(
+        const PlayBillingEvent(type: 'cancelled', obfuscatedAccountId: _ownerA),
+      );
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(f.gateway.ownedQueries, 2);
+      f.dispose();
+    });
+
+    testWidgets('never reconciles for the account that replaced it', (
+      tester,
+    ) async {
+      final f = _Fixture();
+      addTearDown(f.dispose);
+      final catalog = Completer<List<PlaySubscriptionPlan>>();
+      f.gateway.onQueryPlans = () => catalog.future;
+      unawaited(f.controller.loadPlans());
+      await f.controller.onAppResumed();
+      f.switchToB();
+      f.gateway.onQueryPlans = null;
+      catalog.complete(const <PlaySubscriptionPlan>[_monthly]);
+      await tester.pump(const Duration(seconds: 1));
+      expect(f.gateway.ownedQueries, 0);
+      f.dispose();
+    });
+
+    testWidgets('while the Play sheet is open waits for its result', (
+      tester,
+    ) async {
+      final f = _Fixture();
+      addTearDown(f.dispose);
+      await f.controller.loadPlans();
+      await f.controller.purchase(_monthly);
+      f.controller.onAppPaused();
+      await f.controller.onAppResumed();
+      await tester.pump(const Duration(seconds: 1));
+      expect(f.gateway.ownedQueries, 0);
+      f.gateway.emit(
+        const PlayBillingEvent(type: 'cancelled', obfuscatedAccountId: _ownerA),
+      );
+      await tester.pump(const Duration(milliseconds: 1));
+      expect(f.gateway.ownedQueries, 1);
+      expect(f.controller.messageKey, 'billing.cancelled');
+      f.dispose();
+    });
+
+    for (final (String type, String? code, String message)
+        in const <(String, String?, String)>[
+          ('cancelled', 'cancelled', 'billing.cancelled'),
+          ('error', 'unavailable', 'billing.purchaseError'),
+        ]) {
+      test('leaves "$message" on screen', () async {
+        final f = _Fixture();
+        addTearDown(f.dispose);
+        await f.controller.loadPlans();
+        await f.controller.purchase(_monthly);
+        f.controller.onAppPaused();
+        f.gateway.emit(
+          PlayBillingEvent(
+            type: type,
+            code: code,
+            obfuscatedAccountId: _ownerA,
+          ),
+        );
+        await _until(() => !f.controller.isBusy);
+        final shown = <String?>{};
+        f.controller.addListener(() => shown.add(f.controller.messageKey));
+        await f.controller.onAppResumed();
+        expect(f.gateway.ownedQueries, 1);
+        expect(shown, <String?>{message});
+        expect(f.controller.purchaseAllowed, isTrue);
+        // The user's own restore still answers.
+        await f.controller.restorePurchases();
+        expect(f.controller.messageKey, 'billing.restoreEmpty');
+      });
+    }
+
+    test('says nothing when it finds nothing, and drops what is no longer '
+        'true', () async {
+      final f = _Fixture();
+      addTearDown(f.dispose);
+      await f.controller.loadPlans();
+      await f.controller.onAppResumed();
+      expect(f.gateway.ownedQueries, 1);
+      expect(f.controller.messageKey, isNull);
+
+      // A pending payment that Play has given up.
+      f.gateway.owned = <PlayPurchase>[_purchase(state: 'pending')];
+      f.api.verification = const BillingVerification(
+        purchaseStatus: 'pending',
+        subscription: _inactive,
+      );
+      await f.controller.onAppResumed();
+      expect(f.controller.messageKey, 'billing.pending');
+      f.gateway.owned = <PlayPurchase>[];
+      await f.controller.onAppResumed();
+      expect(f.controller.messageKey, isNull);
+      expect(f.controller.purchaseAllowed, isTrue);
+
+      // An access that ended meanwhile.
+      f.controller
+        ..messageKey = 'billing.success'
+        ..subscription = _active();
+      await f.controller.onAppResumed();
+      expect(f.controller.subscription?.hasAccess, isFalse);
+      expect(f.controller.messageKey, isNull);
+    });
+
+    test('keeps the activation of a purchase it only verifies again', () async {
+      final f = _Fixture();
+      addTearDown(f.dispose);
+      await f.controller.loadPlans();
+      await f.controller.purchase(_monthly);
+      f.api.subscriptions['session-a'] = _active();
+      f.gateway.owned = <PlayPurchase>[_purchase()];
+      f.gateway.emitPurchase(_purchase());
+      await _until(() => !f.controller.isBusy);
+      expect(f.controller.messageKey, 'billing.success');
+      await f.controller.onAppResumed();
+      expect(f.api.verifications, hasLength(2));
+      expect(f.controller.messageKey, 'billing.success');
+    });
+
+    test('that cannot reach the API keeps the outcome of the purchase, and '
+        'explains itself otherwise', () async {
+      final f = _Fixture(
+        networkMessage: (_) => Future<String?>.value('network.offline'),
+      );
+      addTearDown(f.dispose);
+      await f.controller.loadPlans();
+      f.api.onContext = (_) async => throw const ApiNetworkException();
+      f.controller.messageKey = 'billing.cancelled';
+      await f.controller.onAppResumed();
+      expect(f.controller.messageKey, 'billing.cancelled');
+      f.controller.messageKey = null;
+      await f.controller.onAppResumed();
+      expect(f.controller.messageKey, 'network.offline');
+      f.api.onContext = null;
+      await f.controller.onAppResumed();
+      expect(f.controller.messageKey, isNull);
+    });
+  });
+
+  for (final (String label, bool paused, bool resumedFirst)
+      in const <(String, bool, bool)>[
+        ('in the foreground', false, false),
+        ('before the return to the app', true, false),
+        ('after the return to the app', true, true),
+      ]) {
+    testWidgets('"already owned" reported by an event $label restores the '
+        'purchase once', (tester) async {
+      final f = _Fixture();
+      addTearDown(f.dispose);
+      await f.controller.loadPlans();
+      await f.controller.purchase(_monthly);
+      f.gateway.owned = <PlayPurchase>[_purchase()];
+      if (paused) f.controller.onAppPaused();
+      if (resumedFirst) await f.controller.onAppResumed();
+      f.gateway.emit(
+        const PlayBillingEvent(
+          type: 'error',
+          code: 'already_owned',
+          obfuscatedAccountId: _ownerA,
+        ),
+      );
+      await tester.pump(const Duration(milliseconds: 1));
+      if (paused && !resumedFirst) await f.controller.onAppResumed();
+      await tester.pump(const Duration(seconds: 21));
+      expect(f.gateway.ownedQueries, 1);
+      expect(f.api.verifications, hasLength(1));
+      expect(f.controller.messageKey, 'billing.restored');
+      expect(f.controller.subscription?.hasAccess, isTrue);
+      expect(f.controller.isBusy, isFalse);
+      f.dispose();
+    });
+  }
+
+  testWidgets('"already owned" for a purchase that Play does not list says '
+      'there is nothing to restore', (tester) async {
+    final f = _Fixture();
+    addTearDown(f.dispose);
+    await f.controller.loadPlans();
+    await f.controller.purchase(_monthly);
+    f.gateway.emit(
+      const PlayBillingEvent(
+        type: 'error',
+        code: 'already_owned',
+        obfuscatedAccountId: _ownerA,
+      ),
+    );
+    await tester.pump(const Duration(milliseconds: 1));
+    expect(f.gateway.ownedQueries, 1);
+    expect(f.controller.messageKey, 'billing.restoreEmpty');
+    f.dispose();
+  });
 
   testWidgets(
     'processing resume preserves Retry-After and the five-retry budget despite SDK callbacks',

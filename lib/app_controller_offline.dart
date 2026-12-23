@@ -11,6 +11,17 @@ class _OfflineStart {
 }
 
 extension OfflineTunnel on VpnAppController {
+  /// Only a session read back at startup, already bound to its account, may
+  /// use a prepared tunnel before /me.
+  void _beginOfflineStart(AuthSession session) {
+    if (!identical(session, _registeredSession) &&
+        _tunnel is OfflinePreparedGateway &&
+        _preparedGateway != null &&
+        protocolPreference != ProtocolPreference.openVpn) {
+      _offlineStart = _OfflineStart(_identityOf(session)!, protocolPreference);
+    }
+  }
+
   bool _ownsOfflineStart(_OfflineStart start) {
     final session = _session;
     return !_disposed &&
@@ -19,10 +30,17 @@ extension OfflineTunnel on VpnAppController {
         sessionTermination == null &&
         session != null &&
         identical(_identityOf(session), start.identity) &&
-        session.expiresAt.isAfter(DateTime.now()) &&
+        (session.expiresAt.isAfter(DateTime.now()) ||
+            _mayOutliveItsAccess(start.identity)) &&
         protocolPreference == start.preference &&
         profile == null;
   }
+
+  /// A renewable session outlives its one-hour access. Before the first
+  /// answer to a renewal, only native code knows whether this one is
+  /// renewable: it refuses the prepared target of a session that ended.
+  bool _mayOutliveItsAccess(_SessionIdentity identity) =>
+      _renewalStore != null && identity.renewal != _AccessRenewal.classic;
 
   PreparedTarget? get offlinePreparedTarget {
     final start = _offlineStart;
@@ -39,37 +57,53 @@ extension OfflineTunnel on VpnAppController {
   }
 
   /// Distinguish a transport failure of /me itself from an explicit refusal
-  /// followed by a failed session renewal. Only the former offers this path.
+  /// followed by a failed session renewal, or from a defect of the client.
+  /// Only the first offers this path.
   Future<UserProfile> _restoreProfileOrFindTunnel(void Function() check) async {
     final start = _offlineStart;
-    if (start == null) return _authorized(_api.me);
+    if (start == null) return _authorized(_api.me, check: check);
     final expectedAccount = start.target?.accountId;
     start.target = null;
     final result = await _authorized((token) async {
       try {
         return await _api.me(token);
-      } on ApiNetworkException {
+      } on ApiNetworkException catch (error) {
         check();
-        if (_ownsOfflineStart(start)) {
-          // A system restore can hold the native tunnel lock for a whole
-          // round. Keep the retry and disconnect actions reachable.
-          start.target = await _readOfflineTarget(
-            start,
-          ).timeout(const Duration(seconds: 3), onTimeout: () => null);
-        }
+        if (!error.clientDefect) await _findOfflineTarget(start);
         rethrow;
       } on ApiFailure {
         check();
         _offlineStart = null;
         rethrow;
       }
-    });
+    }, check: check);
     check();
     _offlineStart = null;
     if (expectedAccount != null && result.userId != expectedAccount) {
       throw const NativeVpnException('invalid_arguments');
     }
     return result;
+  }
+
+  /// The same when /me could not even be asked: the access expired and its
+  /// renewal, which ended as [outcome], failed.
+  Future<void> _findTunnelWithoutRenewal(_Freshness outcome) async {
+    final start = _offlineStart;
+    if (start == null) return;
+    if (outcome == _Freshness.unreachable) {
+      await _findOfflineTarget(start);
+    } else {
+      start.target = null;
+    }
+  }
+
+  /// A system restore can hold the native tunnel lock for a whole round: the
+  /// wait is bounded to keep the retry and disconnect actions reachable.
+  Future<void> _findOfflineTarget(_OfflineStart start) async {
+    if (!_ownsOfflineStart(start)) return;
+    start.target = await _readOfflineTarget(
+      start,
+    ).timeout(const Duration(seconds: 3), onTimeout: () => null);
   }
 
   Future<PreparedTarget?> _readOfflineTarget(_OfflineStart start) async {

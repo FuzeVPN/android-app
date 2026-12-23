@@ -28,7 +28,7 @@ graphe de modules élagué lit sans leurs sources (`chzyer/logex`,
 | Go, runtime et bibliothèque standard | `1.27.4` | BSD-3-Clause |
 | WireGuard Go | `v0.0.0-20261024220952-b3bc704ef0ee` | MIT |
 | AmneziaWG Go (`github.com/amnezia-vpn/amneziawg-go/v3`) | `v3.1.20260814`, `1b86b2ae0e493e7ea93f8c1a0f0cb6735b1551f1` | MIT |
-| Xray-core | `v1.260327.1-0.20261109052709-676eaf66f8f0` (commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, `core.Version()` 26.11.9) | MPL-2.0, deux fichiers modifiés, voir plus bas |
+| Xray-core | `v1.260327.1-0.20261109052709-676eaf66f8f0` (commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, `core.Version()` 26.11.9) | MPL-2.0, trois fichiers modifiés, voir plus bas |
 | REALITY (`github.com/xtls/reality`) | `v0.0.0-20261108101329-4bb46b2afd8b` | MPL-2.0, code dérivé de Go sous BSD-3-Clause (`LICENSE-Go`) |
 | uTLS (`github.com/refraction-networking/utls`) | `v1.8.3-0.20261108164504-a13c59ffe98b` | BSD-3-Clause |
 | quic-go (`github.com/apernet/quic-go`) / qpack | `v0.61.1-0.20260806010916-184d081eef3e` / `v0.6.0` | MIT ; les logos de `assets/` sont exclus de la licence de quic-go |
@@ -150,7 +150,9 @@ Le cinquième patch, `0005-amneziawg.patch`, intègre AmneziaWG 3.1 dans
 Apache-2.0) et relie `GoBackend.java` au moteur Go par JNI. La liaison Go
 se trouve dans `tunnel/tools/libwg-go/amnezia-android.go`. Le moteur
 AmneziaWG Go sous licence MIT est fourni dans son ZIP amont intact. Les
-versions et sommes du module figurent dans `go.mod` et `go.sum`.
+versions et sommes du module figurent dans `go.mod` et `go.sum`. Le patch corrige
+aussi `api-android.go`, dont les deux moteurs partagent l’ouverture du TUN : un
+démarrage qui échoue ne ferme plus deux fois le descripteur de l’interface.
 
 Archives historiques : Go 1.24.3 et 1.26.9, WireGuard `f333402bd9cb` et
 `2631ce99a06f`, `golang.org/x/crypto` v0.38.0, `x/net` v0.40.0 et `x/sys`
@@ -169,7 +171,7 @@ figurent dans `tunnel/tools/libwg-go`. Le script de construction
 `tools/build_wireguard_native.ps1` applique les modifications par un overlay Go
 et enregistre leurs empreintes dans `xrayCore.patch.files` de l’AAR. La cible
 `libwg-go.so` du `Makefile` amont renvoie à ce script pour éviter de compiler
-le module sans le correctif. Les deux fichiers compilés, sous MPL-2.0,
+le module sans le correctif. Les trois fichiers compilés, sous MPL-2.0,
 sont publiés sous
 `modified/github.com/xtls/xray-core@v1.260327.1-0.20261109052709-676eaf66f8f0/`.
 
@@ -177,6 +179,7 @@ sont publiés sous
 |---|---|---|
 | `app/proxyman/inbound/worker.go`, file UDP de 16 Kio à 1 Mio et capacité du hub de 256 à 2048 | `670e88f15842e56b9b6cfd681618d2c737c34c4f9debf850935fb52fb6e196e6` | `111c19dfda5e299a091f0c66380a5d84a250c2cee1849a5636ae1795f016ca44` |
 | `transport/internet/splithttp/dialer.go`, cache XHTTP propre à chaque sortie | `ed4ec0d02b7f4bed517f1326c534186e7648af81fe0c974f601a1e933666d0cd` | `3a7e02b5664e8662b0996772d6021fb94a096bfad5e367e9645297fe56c838fc` |
+| `transport/internet/reality/reality.go`, fermeture de la connexion TCP dont la négociation REALITY échoue | `57f294441278261976787f05a03aa3864691c1a076326909beb6c396ea3ce700` | `f02b86bc379e427d95a6d46605d4efb83f39316ec6a5f5546e159a743a747955` |
 
 `modified_files` du manifeste les associe au module, au
 correctif et à son manifeste. `tools/package_android_sources.py` refuse un

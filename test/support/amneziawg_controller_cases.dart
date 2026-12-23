@@ -5,12 +5,13 @@ AmneziaProfile _amneziaProfile({
   bool activating = false,
   int? retryAfterSeconds,
   String deviceId = 'device-current',
+  String locationId = 'frankfurt-01',
 }) => AmneziaProfile.fromJson({
   'schema_version': 1,
   'protocol': 'amneziawg',
   'protocol_version': '3.1',
   'device_id': deviceId,
-  'location_id': _frankfurt.id,
+  'location_id': locationId,
   'state': activating ? 'activating' : 'ready',
   if (!activating) ...{
     'endpoint': '192.0.2.10:51821',
@@ -166,6 +167,14 @@ mixin _AmneziaTunnelSupport on _FakeTunnel implements AmneziaNativeGateway {
   final amneziaKeyAccounts = <String>[];
   final renewedWireGuard = <(String, String, String)>[];
 
+  /// Null: the native answer cannot be read.
+  bool? amneziaEngine = true;
+
+  @override
+  Future<bool> amneziaEngineLinked() async =>
+      amneziaEngine ??
+      (throw const NativeVpnException('native_operation_failed'));
+
   @override
   Future<String> renewRevokedWireGuardKey({
     required String accountId,
@@ -182,12 +191,21 @@ mixin _AmneziaTunnelSupport on _FakeTunnel implements AmneziaNativeGateway {
   final clearedAmnezia = <(String, String?)>[];
   String amneziaKey = base64Encode(List<int>.filled(32, 9));
 
+  /// Whether that key exists yet. Null: the native storage cannot be read.
+  bool? amneziaKeyStored = false;
+
+  @override
+  Future<bool> hasAmneziaIdentity({required String accountId}) async =>
+      amneziaKeyStored ??
+      (throw const NativeVpnException('wireguard_identity_store_failed'));
+
   @override
   Future<String> getOrCreateAmneziaPublicKey({
     required String accountId,
   }) async {
     amneziaKeyAccounts.add(accountId);
     await pause('getOrCreateAmneziaPublicKey');
+    amneziaKeyStored = true;
     return amneziaKey;
   }
 
@@ -207,7 +225,24 @@ mixin _AmneziaTunnelSupport on _FakeTunnel implements AmneziaNativeGateway {
     required String? deviceId,
   }) async {
     clearedAmnezia.add((accountId, deviceId));
+    await pause('clearAmneziaIdentity');
+    amneziaKeyStored = false;
     amneziaKey = base64Encode(List<int>.filled(32, 11));
+  }
+}
+
+/// Native storage that keeps the AmneziaWG key a device was registered with.
+class _AmneziaStore extends _FakeSessionStore implements AmneziaDeviceStore {
+  final registeredWith = <(String, String, String)>[];
+
+  @override
+  Future<void> writeAmneziaDeviceId({
+    required String userId,
+    required String deviceId,
+    required String publicKey,
+  }) {
+    registeredWith.add((userId, deviceId, publicKey));
+    return writeCurrentDeviceId(userId: userId, deviceId: deviceId);
   }
 }
 
@@ -244,7 +279,9 @@ Future<_AmneziaHarness> _amneziaHarness({
   bool dualStack = false,
   bool compatible = true,
   bool guest = false,
+  bool? engine = true,
   Future<void> Function(Duration)? delay,
+  _FakeSessionStore? sessionStore,
 }) async {
   final location = _amneziaLocation(
     dualStack: dualStack,
@@ -257,12 +294,13 @@ Future<_AmneziaHarness> _amneziaHarness({
     ..locationsResult = [location, _frankfurt02]
     ..profiles.addAll(profiles)
     ..updateDevices();
-  final store = _FakeSessionStore()..storedSession = _session('session-a');
+  final store = sessionStore ?? _FakeSessionStore();
+  store.storedSession = _session('session-a');
   if (profiles.isNotEmpty) store.deviceIds['user-a'] = 'device-current';
   final preferences = _FakePreferences()
     ..selectedLocation = location.id
     ..selectedProtocol = preference.storageValue;
-  final tunnel = _AmneziaTunnel();
+  final tunnel = _AmneziaTunnel()..amneziaEngine = engine;
   final controller = _controller(
     api: api,
     store: store,
@@ -290,6 +328,289 @@ void amneziaControllerTests() {
   const binding = ('session-a', 'device-current');
 
   group('AmneziaWG controller', () {
+    // The catalogue no longer lists the server an AmneziaWG profile ties this
+    // device to. Another one taken in its place released that profile and
+    // moved the device, for a country nobody had chosen.
+    for (final profiles in [
+      {awg, wg},
+      {awg},
+    ]) {
+      test('a catalogue without this device\'s server selects no other one '
+          '($profiles)', () async {
+        final h = await _amneziaHarness(
+          profiles: profiles,
+          preference: ProtocolPreference.wireGuard,
+        );
+        final bound = h.controller.selectedLocation;
+        expect(h.controller.selectedLocationUnlisted, isFalse);
+        h.api.locationsResult = [_frankfurt02];
+        await h.controller.refreshLocations();
+        expect(h.controller.selectedLocation, same(bound));
+        expect(h.controller.selectedLocationUnlisted, isTrue);
+        expect(h.controller.canChangeLocation, isTrue);
+
+        await h.controller.connect();
+        expect(h.api.revokedAmnezia, isEmpty);
+        expect(h.api.startMigrationCalls, isEmpty);
+        expect(
+          h.api.registerDeviceCalls.map((call) => call.locationId),
+          isNot(contains(_frankfurt02.id)),
+        );
+        await h.controller.disconnect();
+
+        // Listed again: its row replaces the one kept.
+        h.api.locationsResult = [_frankfurt02, _amneziaLocation()];
+        await h.controller.refreshLocations();
+        expect(
+          h.controller.selectedLocation,
+          same(h.controller.locations.last),
+        );
+        expect(h.controller.selectedLocationUnlisted, isFalse);
+      });
+    }
+
+    test('at startup too, the server of this device is not replaced', () async {
+      final api = _AmneziaApi()
+        ..profilesByToken['session-a'] = _profile('user-a')
+        ..profiles.addAll({awg, wg})
+        ..updateDevices()
+        ..locationsResult = [_frankfurt02];
+      final tunnel = _AmneziaTunnel();
+      final controller = _controller(
+        api: api,
+        store: _FakeSessionStore()
+          ..storedSession = _session('session-a')
+          ..deviceIds['user-a'] = 'device-current',
+        preferences: _FakePreferences()..selectedLocation = _frankfurt.id,
+        tunnel: tunnel,
+      );
+      addTearDown(() async {
+        controller.dispose();
+        await tunnel.close();
+      });
+      await controller.initialize();
+      expect(controller.currentDevice?.location?.id, _frankfurt.id);
+      expect(controller.selectedLocation?.id, _frankfurt.id);
+      expect(controller.selectedLocationUnlisted, isTrue);
+    });
+
+    // Applying a list of excluded apps, on a build without prepared profiles.
+    for (final refused in [false, true]) {
+      test('a reconnection keeps the AmneziaWG tunnel until its profile is '
+          'read (refused=$refused)', () async {
+        final h = await _amneziaHarness(profiles: {awg});
+        h.tunnel.state = VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: awg,
+          locationId: _frankfurt.id,
+        );
+        h.controller.tunnelState = h.tunnel.state;
+        if (refused) {
+          h.api.enrolmentFailure = const ApiException(
+            statusCode: 503,
+            errorCode: 'server_error',
+          );
+        }
+        final stopsAtRequest = <int>[];
+        h.api.hooks['attachAmneziaProfile'] = () async =>
+            stopsAtRequest.add(h.tunnel.disconnectCalls);
+        await h.controller.changeLocationAndConnect(
+          h.controller.selectedLocation!,
+          reconnect: true,
+        );
+        expect(stopsAtRequest, [0]);
+        expect(h.tunnel.disconnectCalls, refused ? 0 : 1);
+        expect(h.tunnel.amneziaConnections, hasLength(refused ? 0 : 1));
+        expect(h.controller.isConnected, refused);
+        expect(h.controller.notice, refused ? isNotNull : isNull);
+      });
+    }
+
+    // Erasing the key stops its own tunnel natively. Unless the controller
+    // stopped it first, the reconnection would believe that it was stopped
+    // elsewhere, and end with no tunnel at all.
+    test('a reconnection stops its AmneziaWG tunnel before it erases the key '
+        'the API revoked', () async {
+      final h = await _amneziaHarness(profiles: {awg, wg});
+      h.api.revokeAnswerLost = true;
+      await h.controller.revokeAmneziaProfile();
+      await h.controller.refreshDevices();
+      expect(h.controller.hasAmneziaProfile, isFalse);
+      expect(h.tunnel.clearedAmnezia, isEmpty);
+      h.tunnel.emitState(
+        VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: awg,
+          locationId: _frankfurt.id,
+        ),
+      );
+      await pumpEventQueue();
+      final erasedOver = <VpnRuntimePhase>[];
+      h.tunnel.hooks['clearAmneziaIdentity'] = () async {
+        erasedOver.add(h.tunnel.state.phase);
+        if (h.tunnel.state.phase == VpnRuntimePhase.connected) {
+          h.tunnel.emitState(
+            const VpnRuntimeState(phase: VpnRuntimePhase.idle),
+          );
+          await pumpEventQueue();
+        }
+      };
+      await h.controller.changeLocationAndConnect(
+        h.controller.selectedLocation!,
+        reconnect: true,
+      );
+      expect(erasedOver, [VpnRuntimePhase.idle]);
+      expect(h.tunnel.disconnectCalls, 1);
+      expect(h.tunnel.amneziaConnections, hasLength(1));
+      expect(h.controller.notice, isNull);
+    });
+
+    // The request that follows the stop can die with the sockets of the VPN.
+    // A profile is attached by the identifier of its device. That the API
+    // gives back the device of an AmneziaWG key it already knows is proven
+    // nowhere: a creation that may have arrived is not repeated.
+    for (final (request, stage) in [
+      ('attachAmneziaProfile', 'http'),
+      ('createAmneziaDevice', 'connect'),
+      ('createAmneziaDevice', 'http'),
+    ]) {
+      test('$request lost as the tunnel stopped is sent again only without '
+          'the risk of a second device ($stage)', () async {
+        final creates = request == 'createAmneziaDevice';
+        final pauses = <Duration>[];
+        final h = await _amneziaHarness(
+          profiles: creates ? {awg} : {awg, wg},
+          delay: (pause) async => pauses.add(pause),
+        );
+        if (creates) {
+          h.api.profiles.clear();
+          h.api.updateDevices();
+        } else {
+          h.api.revokeAnswerLost = true;
+          await h.controller.revokeAmneziaProfile();
+          await h.controller.refreshDevices();
+        }
+        h.tunnel.emitState(
+          VpnRuntimeState(
+            phase: VpnRuntimePhase.connected,
+            protocol: awg,
+            locationId: _frankfurt.id,
+          ),
+        );
+        await pumpEventQueue();
+        final stopsAtRequest = <int>[];
+        h.api.hooks[request] = () async {
+          stopsAtRequest.add(h.tunnel.disconnectCalls);
+          if (stopsAtRequest.length == 1) {
+            throw ApiNetworkException(stage: stage, family: 'ipv4');
+          }
+        };
+        await h.controller.changeLocationAndConnect(
+          h.controller.selectedLocation!,
+          reconnect: true,
+        );
+        final again = !creates || stage == 'connect';
+        expect(stopsAtRequest, again ? [1, 1] : [1]);
+        expect(pauses, again ? [const Duration(milliseconds: 400)] : isEmpty);
+        final keys = creates
+            ? {for (final call in h.api.createdAmnezia) call.$3}
+            : {for (final call in h.api.attachedAmnezia) call.$3};
+        expect(keys, hasLength(1));
+        expect(h.tunnel.amneziaConnections, hasLength(again ? 1 : 0));
+        expect(h.controller.notice, again ? isNull : isNotNull);
+      });
+    }
+
+    test('a reconnection whose AmneziaWG key was refused follows the saved '
+        'choice, as that key can start nothing', () async {
+      final h = await _amneziaHarness(profiles: {awg, wg});
+      h.api.enrolmentFailure = const ApiException(
+        statusCode: 409,
+        errorCode: 'device_identity_revoked',
+      );
+      await h.controller.connect();
+      expect(h.controller.amneziaRenewalRequired, isTrue);
+      await h.controller.selectProtocol(wg);
+      h.tunnel.emitState(
+        VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: awg,
+          locationId: _frankfurt.id,
+        ),
+      );
+      await pumpEventQueue();
+      await h.controller.changeLocationAndConnect(
+        h.controller.selectedLocation!,
+        reconnect: true,
+      );
+      expect(h.tunnel.disconnectCalls, 1);
+      expect(h.tunnel.wireGuardConnections, hasLength(1));
+      expect(h.controller.notice, isNull);
+    });
+
+    for (final gone in ['profile', 'device']) {
+      test('once its $gone is gone, the catalogue selects again', () async {
+        final h = await _amneziaHarness(
+          profiles: {awg, wg},
+          preference: ProtocolPreference.wireGuard,
+        );
+        final listed = h.api.locationsResult;
+        h.api.locationsResult = [_frankfurt02];
+        await h.controller.refreshLocations();
+        expect(h.controller.selectedLocation?.id, _frankfurt.id);
+        if (gone == 'profile') {
+          h.api
+            ..locationsResult = listed
+            ..profiles.remove(awg)
+            ..updateDevices()
+            ..locationsResult = [_frankfurt02];
+          await h.controller.refreshDevices();
+          expect(h.controller.currentDevice?.location?.id, _frankfurt.id);
+        } else {
+          h.controller.currentDeviceId = null;
+        }
+        await h.controller.refreshLocations();
+        expect(h.controller.selectedLocation?.id, _frankfurt02.id);
+        expect(h.controller.selectedLocationUnlisted, isFalse);
+      });
+    }
+
+    testWidgets('the connection page says that the selected server is not '
+        'available', (tester) async {
+      final h = await _amneziaHarness(
+        profiles: {awg, wg},
+        preference: ProtocolPreference.wireGuard,
+      );
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: FuzeVpnTheme.light(),
+          locale: const Locale('fr'),
+          localizationsDelegates: AppLocalizationDelegates.all,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ListenableBuilder(
+                listenable: h.controller,
+                builder: (_, _) => ConnectionLocationSelector(
+                  controller: h.controller,
+                  onPressed: () {},
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(find.text('Emplacement indisponible'), findsNothing);
+      h.api.locationsResult = [_frankfurt02];
+      await h.controller.refreshLocations();
+      await tester.pumpAndSettle();
+      expect(find.text('Emplacement indisponible'), findsOneWidget);
+      expect(
+        tester.widget<InkWell>(find.byType(InkWell).first).onTap,
+        isNotNull,
+      );
+    });
+
     test(
       'Automatic can start on a gateway without profile preparation',
       () async {
@@ -315,6 +636,36 @@ void amneziaControllerTests() {
       expect(h.tunnel.openVpnConnections, isEmpty);
     });
 
+    test('a build without the engine never enrols a profile', () async {
+      final h = await _amneziaHarness(engine: false);
+      expect(h.controller.amneziaProposable, isFalse);
+      await h.controller.connect();
+      expect(h.controller.notice, isNotNull);
+      expect(h.preferences.selectedProtocol, 'amneziawg');
+      expect(h.tunnel.amneziaKeyAccounts, isEmpty);
+      expect(h.api.createdAmnezia, isEmpty);
+      expect(h.tunnel.amneziaConnections, isEmpty);
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      await h.controller.selectProtocol(wg);
+      await h.controller.connect();
+      expect(h.tunnel.wireGuardConnections, hasLength(1));
+      expect(h.tunnel.amneziaKeyAccounts, isEmpty);
+      expect(h.api.attachedAmnezia, isEmpty);
+    });
+
+    test('an unreadable engine is asked again before any enrolment', () async {
+      final h = await _amneziaHarness(engine: null);
+      await h.controller.connect();
+      expect(h.controller.notice, isNotNull);
+      expect(h.tunnel.amneziaKeyAccounts, isEmpty);
+      expect(h.api.createdAmnezia, isEmpty);
+      h.tunnel.amneziaEngine = true;
+      await h.controller.connect();
+      expect(h.api.createdAmnezia, hasLength(1));
+      expect(h.tunnel.amneziaConnections, hasLength(1));
+      expect(h.controller.notice, isNull);
+    });
+
     test('a node withdrawn at connection time cannot be enrolled', () async {
       final h = await _amneziaHarness();
       expect(h.controller.amneziaProposable, isTrue);
@@ -324,6 +675,29 @@ void amneziaControllerTests() {
       expect(h.api.createdAmnezia, isEmpty);
       expect(h.tunnel.amneziaConnections, isEmpty);
       expect(h.tunnel.wireGuardConnections, isEmpty);
+    });
+
+    test('the reminder of an unconfirmed address outlives a connection and '
+        'never holds it', () async {
+      final h = await _amneziaHarness();
+      h.api.profilesByToken['session-a'] = const UserProfile(
+        userId: 'user-a',
+        email: 'user-a@example.test',
+        emailVerified: false,
+        hasSessionCapabilities: true,
+        canManageAccount: true,
+        canUseVpn: true,
+      );
+      await h.controller.refreshGuestAccount();
+      h.controller.mayNeedEmailVerification = true;
+      h.preferences
+        ..verificationWrites = 0
+        ..failVerificationWrite = true;
+      await h.controller.connect();
+      expect(h.tunnel.amneziaConnections, hasLength(1));
+      expect(h.controller.notice, isNull);
+      expect(h.controller.mayNeedEmailVerification, isTrue);
+      expect(h.preferences.verificationWrites, 0);
     });
 
     test('explicit selection creates a first dual-stack device', () async {
@@ -449,6 +823,121 @@ void amneziaControllerTests() {
         expect(h.tunnel.clearedAmnezia, isEmpty);
       });
     }
+
+    for (final (engine, activating) in [
+      (awg, true),
+      (awg, false),
+      (wg, false),
+    ]) {
+      for (final waits in [false, true]) {
+        test('a device created for a cancelled connection is kept, and the '
+            'next one uses it (${engine.name}, activating=$activating, '
+            'during the answer=$waits)', () async {
+          final h = await _amneziaHarness(
+            preference: engine == awg
+                ? ProtocolPreference.amneziaWg
+                : ProtocolPreference.wireGuard,
+          );
+          h.api.deviceConfiguration = _wireGuardConfigurationFor(
+            'device-current',
+          );
+          final entered = Completer<void>(), release = Completer<void>();
+          final request = engine == awg
+              ? 'createAmneziaDevice'
+              : 'registerDevice';
+          h.api.enrolmentResult = _amneziaProfile(activating: activating);
+          h.api.hooks[request] = () async {
+            entered.complete();
+            await release.future;
+          };
+          final cancelled = h.controller.connect();
+          await entered.future;
+          await h.controller.cancelConnectionAttempt();
+          h.api.hooks.remove(request);
+          Future<void>? next;
+          if (waits) {
+            next = h.controller.connect();
+            await pumpEventQueue();
+          }
+          if (!waits) {
+            release.complete();
+            await cancelled;
+            expect(h.controller.currentDeviceId, 'device-current');
+            expect(h.store.deviceIds['user-a'], 'device-current');
+            expect(
+              h.controller.currentDevice?.profiles.single.protocol,
+              engine,
+            );
+            expect(h.controller.isConnecting, isFalse);
+            expect(h.controller.notice, isNull);
+            expect(h.tunnel.amneziaConnections, isEmpty);
+            expect(h.tunnel.wireGuardConnections, isEmpty);
+          }
+          h.api.enrolmentResult = null;
+          if (engine == wg) {
+            h.api
+              ..profiles.add(wg)
+              ..updateDevices();
+          }
+          if (waits) {
+            release.complete();
+            await cancelled;
+          } else {
+            next = h.controller.connect();
+          }
+          await next;
+          expect(h.controller.currentDeviceId, 'device-current');
+          if (engine == awg) {
+            expect(h.api.createdAmnezia, hasLength(1));
+            expect(h.api.attachedAmnezia, hasLength(1));
+            expect(h.tunnel.amneziaConnections, hasLength(1));
+          } else {
+            expect(h.tunnel.wireGuardConnections, hasLength(1));
+          }
+        });
+      }
+    }
+
+    for (final cancelled in [false, true]) {
+      test('a device registered in place of a removed one is bound with its '
+          'key (cancelled=$cancelled)', () async {
+        final store = _AmneziaStore()..deviceIds['user-a'] = 'device-old';
+        final h = await _amneziaHarness(sessionStore: store);
+        expect(h.controller.currentDeviceId, 'device-old');
+        final entered = Completer<void>(), release = Completer<void>();
+        h.api.hooks['createAmneziaDevice'] = () async {
+          entered.complete();
+          await release.future;
+        };
+        final connecting = h.controller.connect();
+        await entered.future;
+        if (cancelled) await h.controller.cancelConnectionAttempt();
+        release.complete();
+        await connecting;
+        expect(store.registeredWith, [
+          ('user-a', 'device-current', h.tunnel.amneziaKey),
+        ]);
+        expect(h.controller.currentDeviceId, 'device-current');
+        expect(h.tunnel.amneziaConnections, hasLength(cancelled ? 0 : 1));
+      });
+    }
+
+    test('a device created for a session that ended is never bound', () async {
+      final h = await _amneziaHarness();
+      final entered = Completer<void>(), release = Completer<void>();
+      h.api.hooks['createAmneziaDevice'] = () async {
+        entered.complete();
+        await release.future;
+      };
+      final connecting = h.controller.connect();
+      await entered.future;
+      await h.controller.signOut();
+      release.complete();
+      await connecting;
+      expect(h.controller.currentDeviceId, isNull);
+      expect(h.store.deviceIds['user-a'], isNull);
+      expect(h.controller.deviceList.devices, isEmpty);
+    });
 
     test(
       'activation timeout keeps the slot and the next tap reuses it',
@@ -643,6 +1132,34 @@ void amneziaControllerTests() {
       expect(h.tunnel.amneziaConnections, isEmpty);
     });
 
+    test('a 429 that arrives after Cancel still delays the next '
+        'enrolment', () async {
+      final h = await _amneziaHarness();
+      final answer = Completer<void>();
+      h.api.hooks['createAmneziaDevice'] = () => answer.future;
+      h.api.enrolmentFailure = const ApiException(
+        statusCode: 429,
+        errorCode: 'rate_limited',
+        retryAfterSeconds: 1200,
+      );
+      final cancelled = h.controller.connect();
+      await pumpEventQueue();
+      expect(h.api.createdAmnezia, hasLength(1));
+      await h.controller.cancelConnectionAttempt();
+      answer.complete();
+      await cancelled;
+      expect(h.controller.notice, isNull);
+
+      await h.controller.connect();
+      expect(h.api.createdAmnezia, hasLength(1));
+      expect(h.controller.notice?.messageKey, 'notice.retryAfter');
+      expect(
+        h.controller.notice?.arguments['seconds'],
+        inInclusiveRange(1190, 1200),
+      );
+      expect(h.tunnel.amneziaConnections, isEmpty);
+    });
+
     test('WireGuard attaches to an AmneziaWG-only device at quota', () async {
       final h = await _amneziaHarness(profiles: {awg}, dualStack: true);
       expect(h.controller.amneziaOnlyProfile, isTrue);
@@ -727,6 +1244,50 @@ void amneziaControllerTests() {
         expect(h.controller.amneziaOnlyProfile, isTrue);
       },
     );
+
+    // Native code replaces no key while a tunnel runs: the one a
+    // reconnection keeps until the end is stopped before this too.
+    for (final (running, choice) in [
+      (wg, ProtocolPreference.wireGuard),
+      (VpnProtocol.openVpn, ProtocolPreference.openVpn),
+    ]) {
+      test('a ${running.name} reconnection stops its tunnel before the '
+          'rejected WG key is renewed', () async {
+        final h = await _amneziaHarness(
+          profiles: {awg, VpnProtocol.openVpn},
+          preference: choice,
+        );
+        h.tunnel.emitState(
+          VpnRuntimeState(
+            phase: VpnRuntimePhase.connected,
+            protocol: running,
+            locationId: _frankfurt.id,
+          ),
+        );
+        await pumpEventQueue();
+        final renewedOver = <VpnRuntimePhase>[];
+        h.tunnel.hooks['renewRevokedWireGuardKey'] = () async {
+          renewedOver.add(h.tunnel.state.phase);
+          if (h.tunnel.state.phase != VpnRuntimePhase.idle) {
+            throw const NativeVpnException('wireguard_identity_in_use');
+          }
+        };
+        h.api.attachWireGuardFailures.add(revokedWireGuard);
+        await h.controller.changeLocationAndConnect(
+          h.controller.selectedLocation!,
+          reconnect: true,
+        );
+        expect(renewedOver, [VpnRuntimePhase.idle]);
+        expect(h.api.attachedWireGuard, hasLength(2));
+        expect(h.tunnel.disconnectCalls, 1);
+        expect(
+          h.tunnel.wireGuardConnections.length +
+              h.tunnel.openVpnConnections.length,
+          1,
+        );
+        expect(h.controller.notice, isNull);
+      });
+    }
 
     for (final beforeRenewal in [false, true]) {
       test(
@@ -1015,6 +1576,145 @@ void amneziaControllerTests() {
       expect(h.tunnel.wireGuardConnections, hasLength(1));
     });
 
+    test('with both keys revoked, WireGuard renews its own alone and '
+        'connects', () async {
+      const revoked = ApiException(
+        statusCode: 409,
+        errorCode: 'device_identity_revoked',
+      );
+      final h = await _amneziaHarness(profiles: {awg, wg});
+      h.api.profiles.clear();
+      h.api.updateDevices();
+      h.api.enrolmentFailure = revoked;
+      await h.controller.connect();
+      expect(h.controller.amneziaRenewalRequired, isTrue);
+      await h.controller.selectProtocol(wg);
+      h.api.deviceConfiguration = _wireGuardConfigurationFor('device-new');
+      final refused = h.tunnel.wireGuardPublicKey;
+      h.api.registerDeviceFailures.add(revoked);
+      await h.controller.connect();
+      expect(h.tunnel.renewedWireGuard, [
+        ('user-a', 'device-current', refused),
+      ]);
+      expect(
+        [for (final call in h.api.registerDeviceCalls) call.publicKey],
+        [refused, h.tunnel.wireGuardPublicKey],
+      );
+      expect(h.tunnel.wireGuardConnections, hasLength(1));
+      expect(h.controller.currentDeviceId, 'device-new');
+      expect(h.controller.notice, isNull);
+      // Nothing was replaced for the AmneziaWG key without a confirmation;
+      // Android erases it with the device it belonged to.
+      expect(h.tunnel.clearedAccountIds, isEmpty);
+      expect(h.tunnel.clearedAmnezia, isEmpty);
+      await h.controller.selectProtocol(awg);
+      expect(h.controller.amneziaRenewalRequired, isFalse);
+    });
+
+    test(
+      'a WireGuard key refused twice is reported, not renewed forever',
+      () async {
+        const revoked = ApiException(
+          statusCode: 409,
+          errorCode: 'device_identity_revoked',
+        );
+        final h = await _amneziaHarness(profiles: {awg, wg});
+        h.api.profiles.clear();
+        h.api.updateDevices();
+        h.api.enrolmentFailure = revoked;
+        await h.controller.connect();
+        await h.controller.selectProtocol(wg);
+        h.api.registerDeviceFailure = revoked;
+        await h.controller.connect();
+        expect(h.api.registerDeviceCalls, hasLength(2));
+        expect(h.tunnel.renewedWireGuard, hasLength(1));
+        expect(h.tunnel.wireGuardConnections, isEmpty);
+        expect(
+          h.controller.notice?.arguments['code'],
+          'device_identity_revoked',
+        );
+        await h.controller.selectProtocol(awg);
+        expect(h.controller.amneziaRenewalRequired, isTrue);
+      },
+    );
+
+    test('a revoked AmneziaWG key no longer locks the location of a device '
+        'that carries OpenVPN', () async {
+      const ovpn = VpnProtocol.openVpn;
+      final h = await _amneziaHarness(profiles: {wg, ovpn});
+      h.api.enrolmentFailure = const ApiException(
+        statusCode: 409,
+        errorCode: 'device_identity_revoked',
+      );
+      await h.controller.connect();
+      expect(h.controller.amneziaRenewalRequired, isTrue);
+      await h.controller.selectProtocol(wg);
+      h.api.registerDeviceFailures.add(
+        const ApiException(
+          statusCode: 409,
+          errorCode: 'device_location_locked',
+        ),
+      );
+      await h.controller.changeLocationAndConnect(_frankfurt02);
+      expect(h.api.revokeOpenVpnProfileIds, ['device-current']);
+      expect(h.tunnel.wireGuardConnections, hasLength(1));
+      expect(h.tunnel.clearedAmnezia, isEmpty);
+      expect(h.tunnel.clearedAccountIds, isEmpty);
+    });
+
+    for (final (code, title, message, reference) in [
+      (
+        'wireguard_stop_timeout',
+        'Arrêt AmneziaWG non confirmé',
+        'Le moteur AmneziaWG n’a pas confirmé la libération de l’interface '
+            'VPN dans le délai imparti.',
+        'AWG-STOP · wireguard_stop_timeout',
+      ),
+      (
+        'wireguard_handshake_timeout',
+        'AmneziaWG ne répond pas',
+        'Échec de la connexion AmneziaWG. Essayez un autre protocole ou un '
+            'autre réseau.',
+        'AWG-HANDSHAKE · wireguard_handshake_timeout',
+      ),
+    ]) {
+      test('$code under AmneziaWG names its engine and what failed', () async {
+        final h = await _amneziaHarness(profiles: {awg});
+        final stops = code.contains('stop');
+        if (stops) {
+          h.tunnel.emitConnected(awg);
+          await pumpEventQueue();
+          h.tunnel.disconnectFailure = NativeVpnException(code);
+          await h.controller.disconnect();
+          expect(h.controller.tunnelState.noTunnelLeft, isFalse);
+        } else {
+          h.tunnel.hooks['connectAmneziaWg'] = () async =>
+              throw NativeVpnException(code);
+          await h.controller.connect();
+        }
+        final notice = h.controller.notice!;
+        final strings = lookupAppLocalizations(const Locale('fr'));
+        String text(String key) =>
+            AppCopy.resolve(strings, key, arguments: notice.arguments);
+        expect(text(notice.titleKey), title);
+        expect(text(notice.messageKey), message);
+        expect(notice.diagnosticCode, reference);
+        // The same error reported again by native code is not a second one.
+        final reported = VpnRuntimeState(
+          phase: VpnRuntimePhase.error,
+          protocol: awg,
+          messageCode: code,
+        );
+        h.tunnel.emitState(reported);
+        await pumpEventQueue();
+        expect(h.controller.notice, same(notice));
+        h.controller.clearNotice();
+        h.tunnel.emitState(reported);
+        await pumpEventQueue();
+        expect(h.controller.notice, isNull);
+      });
+    }
+
     test('profile removal is refused until the tunnel has stopped', () async {
       final h = await _amneziaHarness(profiles: {awg});
       h.tunnel.emitConnected(awg);
@@ -1047,6 +1747,30 @@ void amneziaControllerTests() {
           ]);
           expect(h.controller.currentDeviceId, last ? null : 'device-current');
           expect(h.store.deviceIds['user-a'], last ? null : 'device-current');
+          expect(h.controller.notice?.messageKey, 'connection.amneziaRemoved');
+          expect(h.controller.notice?.kind, AppNoticeKind.success);
+        },
+      );
+    }
+
+    for (final whole in [false, true]) {
+      test(
+        'an earlier profile stays removable without the engine (device=$whole)',
+        () async {
+          final h = await _amneziaHarness(profiles: {awg, wg}, engine: false);
+          expect(h.controller.hasAmneziaProfile, isTrue);
+          expect(h.controller.canRevokeAmneziaProfile, isTrue);
+          if (whole) {
+            final device = h.controller.currentDevice!;
+            expect(await h.controller.revokeDevice(device), isTrue);
+            expect(h.api.revokeDeviceIds, ['device-current']);
+            expect(h.tunnel.clearedAccountIds, ['user-a']);
+          } else {
+            expect(await h.controller.revokeAmneziaProfile(), isTrue);
+            expect(h.api.revokedAmnezia, [binding]);
+            expect(h.tunnel.clearedAmnezia, [('user-a', 'device-current')]);
+          }
+          expect(h.controller.hasAmneziaProfile, isFalse);
         },
       );
     }

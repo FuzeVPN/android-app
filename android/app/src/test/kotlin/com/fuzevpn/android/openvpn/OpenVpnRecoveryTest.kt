@@ -17,6 +17,7 @@ import kotlinx.coroutines.test.runTest
 import org.junit.Assert.*
 import org.junit.Test
 import java.time.Instant
+import java.util.concurrent.CompletableFuture
 import java.util.concurrent.CountDownLatch
 import java.util.concurrent.TimeUnit
 
@@ -54,6 +55,67 @@ class OpenVpnRecoveryTest {
         val fresh = events.begin()
         assertFalse(events.firstOutcome(fresh).isCompleted)
         assertEquals(7, events.callback(fresh, -1) { 7 })
+    }
+
+    // Android reports a revoked permission or a lost network on the main thread, a stop comes from another one:
+    // none waits for the Keystore, and what it signed meanwhile no longer reaches Core.
+    @Test fun whatEndsASessionNeverWaitsForAKeystoreCallbackInFlight() {
+        val endings = listOf<Pair<String, (OpenVpnSessionEvents) -> Unit>>(
+            "revoked" to { it.interrupt("tun_permission_revoked", requireProof = false) },
+            "stopped" to { it.requestStop() },
+            "cancelled" to { it.cancelPendingConnection() },
+            "replaced" to { it.requestStop(); it.finish(); it.begin() },
+        )
+        for ((name, end) in endings) {
+            val events = OpenVpnSessionEvents()
+            val generation = events.begin()
+            assertEquals("signature", events.slowCallback(generation, null) { "signature" })
+            val signing = CountDownLatch(1)
+            val releaseSigning = CountDownLatch(1)
+            val answer = CompletableFuture<String?>()
+            Thread {
+                answer.complete(events.slowCallback(generation, null) {
+                    signing.countDown()
+                    releaseSigning.await(10, TimeUnit.SECONDS)
+                    "signature"
+                })
+            }.apply { isDaemon = true; start() }
+            try {
+                assertTrue(name, signing.await(2, TimeUnit.SECONDS))
+                val ending = Thread { end(events) }.apply { isDaemon = true; start() }
+                ending.join(2_000)
+                assertFalse("$name: waits for the signature", ending.isAlive)
+            } finally {
+                releaseSigning.countDown()
+            }
+            assertNull("$name: a late signature", answer.get(2, TimeUnit.SECONDS))
+            assertNull(events.slowCallback(generation, null) { fail("$name: signed for an ended session"); "" })
+        }
+    }
+
+    // From its interruption to its stop, a session gets neither certificate nor signature: Core then reports
+    // our own refusal, which must not end the recovery of a tunnel whose network was merely lost.
+    @Test fun anIdentityRefusedToAnInterruptedSessionNeverEndsItsRecovery() {
+        fun identityRefused() = OpenVpnNativeState.fromNative("error", "openvpn_external_pki_failed")
+        val events = OpenVpnSessionEvents()
+        val generation = events.begin()
+        events.publish(generation, OpenVpnNativeState.fromNative("connected", ""))
+        // Core renegotiates TLS as the network goes: the signature in flight comes too late.
+        assertNull(events.slowCallback(generation, null) { events.interrupt("openvpn_reconnect_required"); "signature" })
+        events.publish(generation, identityRefused())
+        assertEquals("openvpn_reconnect_required", events.failureCode)
+        assertTrue("The stop belongs to the recovery", events.requestStop())
+        events.publish(generation, identityRefused()) // Core's worker ends with the same cause.
+        assertEquals("openvpn_reconnect_required", events.failureCode)
+        // The server's own refusal still ends it.
+        events.publish(generation, OpenVpnNativeState.fromNative("error", "tls_certificate_revoked"))
+        assertEquals("tls_certificate_revoked", events.failureCode)
+        events.finish()
+
+        // An identity that fails a session in progress is its definitive cause.
+        val next = events.begin()
+        events.publish(next, identityRefused())
+        assertEquals("openvpn_external_pki_failed", events.failureCode)
     }
 
     @Test fun permissionRevocationDuringStartupCannotPublishConnected() {
@@ -220,6 +282,25 @@ class OpenVpnRecoveryTest {
         events.publish(id, OpenVpnNativeState.error("openvpn_reconnect_required"))
         events.finish()
         assertEquals("tls_certificate_revoked", events.failureCode)
+    }
+
+    // Android sees the network go before Core does. The stop of the recovery must tell Core, or Core takes
+    // it for the user's and drops the server's refusal it receives meanwhile (openvpn_connection_state.h).
+    // Whatever the order of the loss and of the refusal, the refusal is what the recovery then reads.
+    @Test fun aRefusalReceivedAfterANetworkLossEndsTheRecoveryWhateverTheOrder() {
+        val lost = "openvpn_reconnect_required"
+        val refused = "tls_certificate_revoked"
+        fun session(events: OpenVpnSessionEvents = OpenVpnSessionEvents()) = events.apply {
+            publish(begin(), OpenVpnNativeState.fromNative("connected", ""))
+        }
+        fun OpenVpnSessionEvents.core(code: String) = publish(generation, OpenVpnNativeState.error(code))
+        // Lost, stopped, then refused: only this stop has something to tell Core.
+        session().run { interrupt(lost); assertTrue(requestStop()); core(refused); finish(); assertEquals(refused, failureCode) }
+        session().run { interrupt(lost); core(refused); assertFalse(requestStop()); finish(); assertEquals(refused, failureCode) }
+        session().run { core(refused); interrupt(lost); assertFalse(requestStop()); finish(); assertEquals(refused, failureCode) }
+        session().run { interrupt(lost); assertTrue(requestStop()); core(lost); finish(); assertEquals(lost, failureCode) }
+        // A user's stop of a healthy session has no interruption, nor does the one after it.
+        session().run { assertFalse(requestStop()); finish(); assertFalse(requestStop()); assertNull(failureCode) }
     }
 
     // A recovery stops the interrupted session, then restarts. A restart refused before it began a

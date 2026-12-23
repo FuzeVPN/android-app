@@ -669,13 +669,13 @@ abstract class AppLocalizations {
   /// No description provided for @splitTunnel_allInVpn.
   ///
   /// In fr, this message translates to:
-  /// **'Toutes les apps passent par le VPN.'**
+  /// **'Aucune app n’est exclue du VPN.'**
   String get splitTunnel_allInVpn;
 
   /// No description provided for @splitTunnel_intro.
   ///
   /// In fr, this message translates to:
-  /// **'Les apps cochées n’utilisent pas le VPN : elles passent par votre réseau habituel, avec votre adresse IP réelle. FuzeVPN reste toujours dans le VPN.'**
+  /// **'Les apps cochées n’utilisent pas le VPN : elles passent par votre réseau habituel, avec votre adresse IP réelle. FuzeVPN ne peut pas être exclu. Un autre profil Android, comme le profil professionnel, a besoin de son propre VPN.'**
   String get splitTunnel_intro;
 
   /// No description provided for @splitTunnel_search.
@@ -713,6 +713,12 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'La connexion en cours garde la liste de son démarrage. La nouvelle liste s’applique à la prochaine connexion, ou dès maintenant si vous reconnectez.'**
   String get splitTunnel_reconnectMessage;
+
+  /// No description provided for @splitTunnel_reconnectExposure.
+  ///
+  /// In fr, this message translates to:
+  /// **'Pendant la reconnexion, toutes vos apps peuvent passer un instant par votre réseau habituel, avec votre adresse IP réelle.'**
+  String get splitTunnel_reconnectExposure;
 
   /// No description provided for @splitTunnel_reconnect.
   ///
@@ -813,7 +819,7 @@ abstract class AppLocalizations {
   /// No description provided for @connection_amneziaConflict.
   ///
   /// In fr, this message translates to:
-  /// **'Un autre profil AmneziaWG est associé à cet appareil. Pour créer un nouveau profil, retirez d’abord l’ancien.'**
+  /// **'Un ancien profil AmneziaWG est encore associé à cet appareil. Pour en créer un nouveau, choisissez un autre emplacement ou retirez cet appareil dans Compte → Gérer mes appareils, puis reconnectez-vous.'**
   String get connection_amneziaConflict;
 
   /// No description provided for @connection_amneziaTimeout.
@@ -821,6 +827,12 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Échec de la connexion AmneziaWG. Essayez un autre protocole ou un autre réseau.'**
   String get connection_amneziaTimeout;
+
+  /// No description provided for @connection_amneziaNoAnswer.
+  ///
+  /// In fr, this message translates to:
+  /// **'AmneziaWG ne répond pas'**
+  String get connection_amneziaNoAnswer;
 
   /// No description provided for @connection_amneziaRemoved.
   ///
@@ -909,7 +921,7 @@ abstract class AppLocalizations {
   /// No description provided for @verification_message.
   ///
   /// In fr, this message translates to:
-  /// **'Confirmez votre adresse e-mail pour activer le VPN sur ce téléphone.'**
+  /// **'Confirmez votre adresse e-mail pour activer le VPN sur cet appareil.'**
   String get verification_message;
 
   /// No description provided for @verification_resend.
@@ -1146,10 +1158,16 @@ abstract class AppLocalizations {
   /// **'Aucun appareil VPN n’est encore enregistré.'**
   String get devices_empty;
 
+  /// No description provided for @devices_outdated.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cette liste n’est peut-être pas à jour.'**
+  String get devices_outdated;
+
   /// No description provided for @devices_firstConnection.
   ///
   /// In fr, this message translates to:
-  /// **'Votre téléphone sera ajouté lors de la première connexion.'**
+  /// **'Cet appareil sera ajouté lors de la première connexion.'**
   String get devices_firstConnection;
 
   /// No description provided for @devices_thisDevice.
@@ -1157,6 +1175,18 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Cet appareil'**
   String get devices_thisDevice;
+
+  /// No description provided for @devices_removed.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cet appareil a été retiré de votre compte. Connectez le VPN pour l’inscrire à nouveau.'**
+  String get devices_removed;
+
+  /// No description provided for @devices_removedVpnOn.
+  ///
+  /// In fr, this message translates to:
+  /// **'Cet appareil a été retiré de votre compte : son VPN ne peut plus fonctionner. Arrêtez-le, puis relancez la connexion pour inscrire l’appareil à nouveau.'**
+  String get devices_removedVpnOn;
 
   /// No description provided for @devices_added.
   ///
@@ -1281,7 +1311,7 @@ abstract class AppLocalizations {
   /// No description provided for @language_system.
   ///
   /// In fr, this message translates to:
-  /// **'Langue du téléphone'**
+  /// **'Langue de l’appareil'**
   String get language_system;
 
   /// No description provided for @language_fr.
@@ -1317,7 +1347,7 @@ abstract class AppLocalizations {
   /// No description provided for @dialog_removeCurrent.
   ///
   /// In fr, this message translates to:
-  /// **'Ce téléphone sera déconnecté du VPN et perdra son accès. Ses données de connexion VPN seront effacées après confirmation du serveur.'**
+  /// **'Cet appareil sera déconnecté du VPN et perdra son accès. Ses données de connexion VPN seront effacées après confirmation du serveur.'**
   String get dialog_removeCurrent;
 
   /// No description provided for @dialog_removeOther.
@@ -1335,7 +1365,7 @@ abstract class AppLocalizations {
   /// No description provided for @dialog_signOutMessage.
   ///
   /// In fr, this message translates to:
-  /// **'Le VPN sera arrêté et vous devrez vous reconnecter à votre compte. Les clés VPN chiffrées resteront sur ce téléphone pour votre prochaine connexion.'**
+  /// **'Le VPN sera arrêté et vous devrez vous reconnecter à votre compte. Les clés VPN chiffrées resteront sur cet appareil pour votre prochaine connexion.'**
   String get dialog_signOutMessage;
 
   /// No description provided for @action_cancel.
@@ -1629,7 +1659,7 @@ abstract class AppLocalizations {
   /// No description provided for @notice_native_message.
   ///
   /// In fr, this message translates to:
-  /// **'{code, select, system_vpn_resume_unavailable{Android ne trouve aucune reprise VPN utilisable. Démarrez une nouvelle connexion dans l’application.} system_vpn_resume_corrupt{Les données de reprise VPN enregistrées sont invalides et ne seront pas utilisées. Démarrez une nouvelle connexion.} system_vpn_resume_session_invalid{La session enregistrée ne permet plus de reprendre le VPN. Connectez-vous à nouveau dans l’application.} system_vpn_resume_identity_changed{L’identité VPN locale a changé. La reprise a été arrêtée; démarrez une nouvelle connexion.} system_vpn_resume_identity_invalid{L’identité prévue pour la reprise n’est pas valide. Démarrez une nouvelle connexion.} system_vpn_resume_storage_failed{Android n’a pas pu lire ou mettre à jour les données de reprise chiffrées. Démarrez une nouvelle connexion.} system_vpn_resume_network_timeout{Android n’a pas trouvé de réseau à temps pour reprendre le VPN. Réessayez lorsque le réseau est disponible.} system_vpn_resume_blocked{La reprise VPN est bloquée. Vérifiez les réglages Android puis démarrez une nouvelle connexion.} system_vpn_resume_failed{La reprise VPN par Android a échoué. Démarrez une nouvelle connexion dans l’application.} system_vpn_resume_error_invalid{Android a renvoyé une erreur de reprise non utilisable. Démarrez une nouvelle connexion.} wireguard_identity_store_failed{Android n’a pas pu enregistrer l’identité WireGuard chiffrée de ce compte.} wireguard_identity_unavailable{Aucune identité WireGuard utilisable n’est disponible pour cette connexion.} vpn_host_destroyed{Le composant Android qui hébergeait le VPN a été arrêté. Démarrez une nouvelle connexion.} vpn_host_unavailable{Android ne peut pas créer le composant qui héberge le VPN. Réessayez après avoir vérifié les réglages VPN.} openvpn_renewal_required{Le certificat OpenVPN n’a pas pu être renouvelé automatiquement. Relancez la connexion dans l’application.} openvpn_recovery_failed{La reprise automatique a échoué. Relancez la connexion dans l’application.} openvpn_recovery_exhausted{La reprise automatique a déjà été utilisée. Relancez la connexion dans l’application.} vpn_permission_required{Android exige une nouvelle autorisation VPN avant le démarrage du tunnel.} vpn_permission_denied{Autorisez FuzeVPN dans la demande Android pour continuer.} vpn_permission_other_vpn{Android n’a pas accordé l’autorisation VPN à FuzeVPN, car une autre app de VPN est active. Si elle est réglée comme « VPN permanent », désactivez ce réglage dans les réglages VPN d’Android, puis réessayez.} vpn_permission_request_failed{Android n’a pas pu ouvrir l’écran d’autorisation VPN.} wireguard_foreground_service_unavailable{Android n’a pas pu maintenir le service WireGuard au premier plan.} wireguard_identity_invalid{La clé WireGuard chiffrée de ce compte est illisible ou invalide.} wireguard_identity_in_use{Une autre opération utilise encore la clé WireGuard de ce compte.} wireguard_configuration_invalid{L’adresse, le DNS, la clé serveur ou les routes WireGuard reçues sont invalides.} wireguard_operation_pending{La précédente opération WireGuard n’a pas encore libéré son service natif.} wireguard_start_failed{Le moteur WireGuard a refusé la mise en ligne de la configuration.} wireguard_stop_timeout{Le service WireGuard n’a pas confirmé la libération de l’interface VPN dans le délai imparti.} wireguard_handshake_timeout{Le tunnel n’a pas confirmé de handshake avec le serveur à temps.} openvpn_connection_timeout{OpenVPN n’a pas confirmé la connexion avec le serveur à temps.} openvpn_core_unavailable{Cette version de l’application ne contient pas un moteur OpenVPN utilisable.} openvpn_operation_pending{Le moteur natif conserve la session OpenVPN précédente et refuse d’en créer une seconde.} openvpn_stop_timeout{OpenVPN Core n’a pas confirmé l’arrêt et la destruction de sa session native dans le délai imparti.} openvpn_profile_unavailable{Aucun profil OpenVPN validé ne peut être relu pour cette connexion.} openvpn_native_failed{Une erreur de l’application a interrompu OpenVPN. Réessayez la connexion. Si le problème persiste, lancez un diagnostic.} openvpn_key_generation_failed{Android Keystore n’a pas pu créer ou relire la clé privée P-256 non exportable.} openvpn_csr_generation_failed{La clé Android Keystore n’a pas pu signer la demande de certificat OpenVPN.} openvpn_identity_store_failed{Le certificat ou le profil OpenVPN n’a pas pu être enregistré dans le stockage chiffré.} openvpn_identity_clear_failed{Android n’a pas pu supprimer toute l’identité OpenVPN locale de ce compte.} openvpn_identity_in_use{Une session OpenVPN native utilise encore la clé ou le certificat de cet appareil.} openvpn_tls_verification_required{Le profil ne demande pas explicitement la vérification du certificat serveur.} openvpn_cipher_invalid{Le serveur a fourni un algorithme de chiffrement absent de la liste autorisée.} openvpn_profile_rejected{Le profil reçu du serveur n’est pas compatible. Recréez cet appareil puis réessayez.} openvpn_identity_inconsistent{Le certificat ne correspond pas à l’identité sécurisée de ce téléphone. Aucun profil local n’a été remplacé.} tls_handshake_failed{Le serveur a refusé la négociation TLS. Recréez le profil si le problème persiste.} tls_alert_unknown_ca{Le serveur ne reconnaît pas l’autorité du certificat de cet appareil. Le serveur OpenVPN doit être vérifié.} tls_alert_bad_certificate{Le serveur a refusé le certificat de cet appareil. Recréez l’appareil avant un nouvel essai.} tls_alert_unsupported_certificate{Le serveur ne prend pas en charge le type de certificat sécurisé utilisé par Android.} tls_client_certificate_required{Le serveur exige un certificat client, mais OpenVPN Core n’a pas pu en présenter un.} tls_alert_misc{Le serveur a renvoyé une alerte TLS qui ne correspond pas aux catégories certificat ou version.} tls_signature_algorithm_rejected{Le serveur a refusé l’algorithme ECDSA P-256 de la clé Android Keystore.} tls_handshake_rejected{Le serveur a interrompu la négociation TLS avant la connexion.} tls_version_rejected{Le client et le serveur n’ont pas trouvé de version TLS commune.} tls_certificate_expired{Le certificat présenté pendant la connexion a expiré.} tls_certificate_revoked{Le certificat présenté pendant la connexion a été révoqué.} transport_failed{Le serveur OpenVPN ne répond pas sur le réseau actuel. Réessayez dans un instant.} tun_configuration_rejected{Android a refusé la configuration réseau demandée par OpenVPN.} tun_setup_failed{OpenVPN Core a refusé le plan réseau avant la création de l’interface Android.} tun_interface_create_failed{OpenVPN Core n’a pas pu obtenir l’interface TUN auprès du VpnService Android.} tun_interface_disabled{Android ou OpenVPN Core a désactivé l’interface TUN pendant la connexion.} tun_halted{OpenVPN Core a reçu une demande d’arrêt de l’interface TUN.} tun_already_established{OpenVPN a demandé une seconde interface dans la même connexion. Le tunnel a été arrêté par sécurité.} tun_addresses_missing{Le serveur n’a fourni aucune adresse utilisable pour le tunnel.} tun_routes_missing{Le serveur n’a fourni aucune route utilisable pour le tunnel.} tun_dns_missing{Le serveur n’a fourni aucun serveur DNS utilisable.} tun_permission_revoked{Android a retiré l’autorisation VPN pendant la connexion.} tun_establish_returned_null{Android n’a pas créé l’interface, généralement parce qu’un autre VPN est encore actif.} openvpn_service_start_failed{Android n’a pas pu démarrer le service OpenVPN au premier plan.} openvpn_operation_timeout{Un appel JNI vers OpenVPN Core a dépassé son délai maximal.} openvpn_start_failed{Le service Android est prêt, mais OpenVPN Core n’a pas accepté le démarrage du profil.} openvpn_connection_failed{OpenVPN Core s’est arrêté avant d’émettre l’événement CONNECTED.} openvpn_core_status_error{La boucle native OpenVPN s’est terminée en erreur sans événement terminal plus précis.} openvpn_stopped_before_connected{La boucle native OpenVPN s’est arrêtée avant l’événement CONNECTED, sans erreur Core explicite.} openvpn_auth_failed{Le serveur OpenVPN a refusé l’authentification du profil.} openvpn_client_setup_failed{OpenVPN Core n’a pas pu initialiser le client avant la connexion réseau.} openvpn_client_halted{OpenVPN Core a reçu un arrêt terminal du client.} openvpn_client_restart{OpenVPN Core a demandé le redémarrage de sa session de transport.} openvpn_inactive_timeout{OpenVPN Core a fermé la session après le délai d’inactivité.} openvpn_session_expired{Le serveur a signalé l’expiration de la session OpenVPN.} openvpn_credentials_required{Le serveur ou un proxy demande des identifiants interactifs absents de ce profil certificat.} openvpn_proxy_failed{OpenVPN Core a signalé un échec du proxy ou du relais configuré.} openvpn_compression_failed{OpenVPN Core a rejeté le mode de compression annoncé par le profil ou le serveur.} openvpn_ntlm_crypto_unavailable{Le profil demande un chiffrement NTLM qui n’est pas disponible dans cette version.} openvpn_feature_unsupported{Le profil ou le serveur demande une fonction absente de ce client Android.} network_unavailable{Aucun réseau physique utilisable n’est disponible.} network_lost{Le tunnel a été arrêté après la perte du réseau.} certificate_validation_failed{L’identité du serveur OpenVPN n’a pas pu être vérifiée.} openvpn_certificate_expired{Le certificat OpenVPN a expiré. Relancez la connexion dans l’application pour le renouveler.} tunnel_active_for_another_account{Un tunnel appartenant à un autre compte doit être arrêté avant cette connexion.} tunnel_already_active{Android signale qu’une session VPN précédente utilise encore l’interface.} tunnel_stop_timeout{Le moteur {protocol} n’a pas confirmé la libération de l’interface VPN dans le délai imparti.} tunnel_disconnected{Le moteur natif a signalé la fin inattendue du tunnel après son démarrage.} native_bridge_unavailable{L’application ne peut pas accéder au service VPN Android. Fermez puis rouvrez l’application et réessayez.} native_operation_failed{Une erreur de l’application a interrompu l’opération VPN. Réessayez. Si le problème persiste, lancez un diagnostic.} invalid_arguments{Les informations nécessaires à cette opération VPN sont incomplètes. Réessayez. Si le problème persiste, lancez un diagnostic.} invalid_account_id{L’opération native n’est pas associée à un identifiant de compte valide.} invalid_device_id{L’identifiant d’appareil transmis au moteur natif est absent ou invalide.} storage_key_not_allowed{Le bridge Android a bloqué une clé qui n’appartient pas à la liste de stockage autorisée.} secure_storage_read_failed{Android Keystore n’a pas pu déchiffrer les données locales de ce compte.} secure_storage_write_failed{Android Keystore n’a pas pu chiffrer ou enregistrer les données locales.} key_generation_failed{Android n’a pas pu créer ou relire la clé WireGuard dans le stockage sécurisé.} csr_generation_failed{Android Keystore n’a pas pu créer ou signer le CSR P-256 OpenVPN.} openvpn_renewal_rate_limited{Veuillez patienter avant de réessayer.} stealth_entries_unavailable{Le mode Furtif nécessite un profil WireGuard actif. Réessayez quand FuzeVPN sera joignable ou choisissez un autre protocole.} stealth_engine_unavailable{Le mode Furtif ne peut pas démarrer sur cet appareil. Choisissez un autre protocole.} stealth_handshake_timeout{Le serveur n’a pas répondu en mode Furtif. Réessayez plus tard ou choisissez un autre protocole.} cached_profile_unavailable{FuzeVPN est injoignable et aucune connexion enregistrée ne correspond à cet emplacement. Réessayez plus tard.} other{Une branche native non documentée a échoué. Transmettez le code diagnostic affiché ci-dessous.}}'**
+  /// **'{code, select, system_vpn_resume_unavailable{Android ne trouve aucune reprise VPN utilisable. Démarrez une nouvelle connexion dans l’application.} system_vpn_resume_corrupt{Les données de reprise VPN enregistrées sont invalides et ne seront pas utilisées. Démarrez une nouvelle connexion.} system_vpn_resume_session_invalid{La session enregistrée ne permet plus de reprendre le VPN. Connectez-vous à nouveau dans l’application.} system_vpn_resume_identity_changed{L’identité VPN locale a changé. La reprise a été arrêtée; démarrez une nouvelle connexion.} system_vpn_resume_identity_invalid{L’identité prévue pour la reprise n’est pas valide. Démarrez une nouvelle connexion.} system_vpn_resume_storage_failed{Android n’a pas pu lire ou mettre à jour les données de reprise chiffrées. Démarrez une nouvelle connexion.} system_vpn_resume_network_timeout{Android n’a pas trouvé de réseau à temps pour reprendre le VPN. Réessayez lorsque le réseau est disponible.} system_vpn_resume_blocked{La reprise VPN est bloquée. Vérifiez les réglages Android puis démarrez une nouvelle connexion.} system_vpn_resume_failed{La reprise VPN par Android a échoué. Démarrez une nouvelle connexion dans l’application.} system_vpn_resume_error_invalid{Android a renvoyé une erreur de reprise non utilisable. Démarrez une nouvelle connexion.} wireguard_identity_store_failed{Android n’a pas pu enregistrer l’identité WireGuard chiffrée de ce compte.} wireguard_identity_unavailable{Aucune identité WireGuard utilisable n’est disponible pour cette connexion.} vpn_host_destroyed{Le composant Android qui hébergeait le VPN a été arrêté. Démarrez une nouvelle connexion.} vpn_host_unavailable{Android ne peut pas créer le composant qui héberge le VPN. Réessayez après avoir vérifié les réglages VPN.} openvpn_renewal_required{Le certificat OpenVPN n’a pas pu être renouvelé automatiquement. Relancez la connexion dans l’application.} openvpn_recovery_failed{La reprise automatique a échoué. Relancez la connexion dans l’application.} openvpn_recovery_exhausted{La reprise automatique a déjà été utilisée. Relancez la connexion dans l’application.} vpn_permission_required{Android exige une nouvelle autorisation VPN avant le démarrage du tunnel.} vpn_permission_denied{Autorisez FuzeVPN dans la demande Android pour continuer.} vpn_permission_other_vpn{Android n’a pas accordé l’autorisation VPN à FuzeVPN, car une autre app de VPN est active. Si elle est réglée comme « VPN permanent », désactivez ce réglage dans les réglages VPN d’Android, puis réessayez.} vpn_permission_request_failed{Android n’a pas pu ouvrir l’écran d’autorisation VPN.} wireguard_foreground_service_unavailable{Android n’a pas pu maintenir le service WireGuard au premier plan.} wireguard_identity_invalid{La clé WireGuard chiffrée de ce compte est illisible ou invalide.} wireguard_identity_in_use{Une autre opération utilise encore la clé WireGuard de ce compte.} wireguard_configuration_invalid{L’adresse, le DNS, la clé serveur ou les routes WireGuard reçues sont invalides.} wireguard_operation_pending{La précédente opération WireGuard n’a pas encore libéré son service natif.} wireguard_start_failed{Le moteur WireGuard a refusé la mise en ligne de la configuration.} wireguard_stop_timeout{Le service WireGuard n’a pas confirmé la libération de l’interface VPN dans le délai imparti.} wireguard_handshake_timeout{Le tunnel n’a pas confirmé de handshake avec le serveur à temps.} openvpn_connection_timeout{OpenVPN n’a pas confirmé la connexion avec le serveur à temps.} openvpn_core_unavailable{Cette version de l’application ne contient pas un moteur OpenVPN utilisable.} openvpn_operation_pending{Le moteur natif conserve la session OpenVPN précédente et refuse d’en créer une seconde.} openvpn_stop_timeout{OpenVPN Core n’a pas confirmé l’arrêt et la destruction de sa session native dans le délai imparti.} openvpn_profile_unavailable{Aucun profil OpenVPN validé ne peut être relu pour cette connexion.} openvpn_native_failed{Une erreur de l’application a interrompu OpenVPN. Réessayez la connexion. Si le problème persiste, lancez un diagnostic.} openvpn_key_generation_failed{Android Keystore n’a pas pu créer ou relire la clé privée P-256 non exportable.} openvpn_csr_generation_failed{La clé Android Keystore n’a pas pu signer la demande de certificat OpenVPN.} openvpn_identity_store_failed{Le certificat ou le profil OpenVPN n’a pas pu être enregistré dans le stockage chiffré.} openvpn_identity_clear_failed{Android n’a pas pu supprimer toute l’identité OpenVPN locale de ce compte.} openvpn_identity_in_use{Une session OpenVPN native utilise encore la clé ou le certificat de cet appareil.} openvpn_tls_verification_required{Le profil ne demande pas explicitement la vérification du certificat serveur.} openvpn_cipher_invalid{Le serveur a fourni un algorithme de chiffrement absent de la liste autorisée.} openvpn_profile_rejected{Le profil reçu du serveur n’est pas compatible. Recréez cet appareil puis réessayez.} openvpn_identity_inconsistent{Le certificat ne correspond pas à l’identité sécurisée de cet appareil. Aucun profil local n’a été remplacé.} tls_handshake_failed{Le serveur a refusé la négociation TLS. Recréez le profil si le problème persiste.} tls_alert_unknown_ca{Le serveur ne reconnaît pas l’autorité du certificat de cet appareil. Le serveur OpenVPN doit être vérifié.} tls_alert_bad_certificate{Le serveur a refusé le certificat de cet appareil. Recréez l’appareil avant un nouvel essai.} tls_alert_unsupported_certificate{Le serveur ne prend pas en charge le type de certificat sécurisé utilisé par Android.} tls_client_certificate_required{Le serveur exige un certificat client, mais OpenVPN Core n’a pas pu en présenter un.} tls_alert_misc{Le serveur a renvoyé une alerte TLS qui ne correspond pas aux catégories certificat ou version.} tls_signature_algorithm_rejected{Le serveur a refusé l’algorithme ECDSA P-256 de la clé Android Keystore.} tls_handshake_rejected{Le serveur a interrompu la négociation TLS avant la connexion.} tls_version_rejected{Le client et le serveur n’ont pas trouvé de version TLS commune.} tls_certificate_expired{Le certificat présenté pendant la connexion a expiré.} tls_certificate_revoked{Le certificat présenté pendant la connexion a été révoqué.} transport_failed{Le serveur OpenVPN ne répond pas sur le réseau actuel. Réessayez dans un instant.} tun_configuration_rejected{Android a refusé la configuration réseau demandée par OpenVPN.} tun_setup_failed{OpenVPN Core a refusé le plan réseau avant la création de l’interface Android.} tun_interface_create_failed{OpenVPN Core n’a pas pu obtenir l’interface TUN auprès du VpnService Android.} tun_interface_disabled{Android ou OpenVPN Core a désactivé l’interface TUN pendant la connexion.} tun_halted{OpenVPN Core a reçu une demande d’arrêt de l’interface TUN.} tun_already_established{OpenVPN a demandé une seconde interface dans la même connexion. Le tunnel a été arrêté par sécurité.} tun_addresses_missing{Le serveur n’a fourni aucune adresse utilisable pour le tunnel.} tun_routes_missing{Le serveur n’a fourni aucune route utilisable pour le tunnel.} tun_dns_missing{Le serveur n’a fourni aucun serveur DNS utilisable.} tun_permission_revoked{Android a retiré l’autorisation VPN pendant la connexion.} tun_establish_returned_null{Android n’a pas créé l’interface, généralement parce qu’un autre VPN est encore actif.} openvpn_service_start_failed{Android n’a pas pu démarrer le service OpenVPN au premier plan.} openvpn_operation_timeout{Un appel JNI vers OpenVPN Core a dépassé son délai maximal.} openvpn_start_failed{Le service Android est prêt, mais OpenVPN Core n’a pas accepté le démarrage du profil.} openvpn_connection_failed{OpenVPN Core s’est arrêté avant d’émettre l’événement CONNECTED.} openvpn_core_status_error{La boucle native OpenVPN s’est terminée en erreur sans événement terminal plus précis.} openvpn_stopped_before_connected{La boucle native OpenVPN s’est arrêtée avant l’événement CONNECTED, sans erreur Core explicite.} openvpn_auth_failed{Le serveur OpenVPN a refusé l’authentification du profil.} openvpn_client_setup_failed{OpenVPN Core n’a pas pu initialiser le client avant la connexion réseau.} openvpn_client_halted{OpenVPN Core a reçu un arrêt terminal du client.} openvpn_client_restart{OpenVPN Core a demandé le redémarrage de sa session de transport.} openvpn_inactive_timeout{OpenVPN Core a fermé la session après le délai d’inactivité.} openvpn_session_expired{Le serveur a signalé l’expiration de la session OpenVPN.} openvpn_credentials_required{Le serveur ou un proxy demande des identifiants interactifs absents de ce profil certificat.} openvpn_proxy_failed{OpenVPN Core a signalé un échec du proxy ou du relais configuré.} openvpn_compression_failed{OpenVPN Core a rejeté le mode de compression annoncé par le profil ou le serveur.} openvpn_ntlm_crypto_unavailable{Le profil demande un chiffrement NTLM qui n’est pas disponible dans cette version.} openvpn_feature_unsupported{Le profil ou le serveur demande une fonction absente de ce client Android.} network_unavailable{Aucun réseau physique utilisable n’est disponible.} network_lost{Le tunnel a été arrêté après la perte du réseau.} certificate_validation_failed{L’identité du serveur OpenVPN n’a pas pu être vérifiée.} openvpn_certificate_expired{Le certificat OpenVPN a expiré. Relancez la connexion dans l’application pour le renouveler.} tunnel_active_for_another_account{Un tunnel appartenant à un autre compte doit être arrêté avant cette connexion.} tunnel_already_active{Android signale qu’une session VPN précédente utilise encore l’interface.} tunnel_stop_timeout{Le moteur {protocol} n’a pas confirmé la libération de l’interface VPN dans le délai imparti.} tunnel_disconnected{Le moteur natif a signalé la fin inattendue du tunnel après son démarrage.} native_bridge_unavailable{L’application ne peut pas accéder au service VPN Android. Fermez puis rouvrez l’application et réessayez.} native_operation_failed{Une erreur de l’application a interrompu l’opération VPN. Réessayez. Si le problème persiste, lancez un diagnostic.} invalid_arguments{Les informations nécessaires à cette opération VPN sont incomplètes. Réessayez. Si le problème persiste, lancez un diagnostic.} invalid_account_id{L’opération native n’est pas associée à un identifiant de compte valide.} invalid_device_id{L’identifiant d’appareil transmis au moteur natif est absent ou invalide.} storage_key_not_allowed{Le bridge Android a bloqué une clé qui n’appartient pas à la liste de stockage autorisée.} secure_storage_read_failed{Android Keystore n’a pas pu déchiffrer les données locales de ce compte.} secure_storage_write_failed{Android Keystore n’a pas pu chiffrer ou enregistrer les données locales.} key_generation_failed{Android n’a pas pu créer ou relire la clé WireGuard dans le stockage sécurisé.} csr_generation_failed{Android Keystore n’a pas pu créer ou signer le CSR P-256 OpenVPN.} openvpn_renewal_rate_limited{Veuillez patienter avant de réessayer.} stealth_entries_unavailable{Le mode Furtif nécessite un profil WireGuard actif. Réessayez quand FuzeVPN sera joignable ou choisissez un autre protocole.} stealth_engine_unavailable{Le mode Furtif ne peut pas démarrer sur cet appareil. Choisissez un autre protocole.} stealth_handshake_timeout{Le serveur n’a pas répondu en mode Furtif. Réessayez plus tard ou choisissez un autre protocole.} cached_profile_unavailable{FuzeVPN est injoignable et aucune connexion enregistrée ne correspond à cet emplacement. Réessayez plus tard.} other{Une branche native non documentée a échoué. Transmettez le code diagnostic affiché ci-dessous.}}'**
   String notice_native_message(String code, String protocol);
 
   /// No description provided for @notice_permissionRequestInProgress_title.
@@ -1875,7 +1905,7 @@ abstract class AppLocalizations {
   /// No description provided for @diagnostics_localLifetime.
   ///
   /// In fr, this message translates to:
-  /// **'Pour conserver ce rapport après la fermeture de l’application, enregistrez-le sur votre téléphone.'**
+  /// **'Pour conserver ce rapport après la fermeture de l’application, enregistrez-le sur cet appareil.'**
   String get diagnostics_localLifetime;
 
   /// No description provided for @diagnostics_run.
@@ -1925,6 +1955,12 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'L’envoi a échoué. Votre rapport local reste disponible.'**
   String get diagnostics_failed;
+
+  /// No description provided for @diagnostics_reportGone.
+  ///
+  /// In fr, this message translates to:
+  /// **'L’envoi a échoué et ce rapport n’est plus disponible. Refaites un diagnostic.'**
+  String get diagnostics_reportGone;
 
   /// No description provided for @diagnostics_preparationFailed.
   ///
@@ -2087,6 +2123,12 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Le P2P n’est autorisé sur aucun serveur pour le moment.'**
   String get locations_noP2pHint;
+
+  /// No description provided for @locations_p2pWithdrawn.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le P2P n’est plus autorisé sur {name}.'**
+  String locations_p2pWithdrawn(Object name);
 
   /// No description provided for @locations_results.
   ///
@@ -2322,6 +2364,12 @@ abstract class AppLocalizations {
   /// **'Momentanément indisponible. Votre choix est conservé.'**
   String get adBlocker_unavailable;
 
+  /// No description provided for @adBlocker_privateDns.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le « DNS privé » choisi dans Android peut empêcher ce blocage. Réglez-le sur « Automatique ».'**
+  String get adBlocker_privateDns;
+
   /// No description provided for @adBlocker_loadFailed.
   ///
   /// In fr, this message translates to:
@@ -2400,6 +2448,12 @@ abstract class AppLocalizations {
   /// **'Déconnectez le VPN pour voir et autoriser l’adresse de votre réseau.'**
   String get smartDns_vpnOn;
 
+  /// No description provided for @smartDns_otherVpn.
+  ///
+  /// In fr, this message translates to:
+  /// **'Un autre VPN est actif : cette adresse est peut-être la sienne, pas celle de votre domicile.'**
+  String get smartDns_otherVpn;
+
   /// No description provided for @smartDns_ipv4Required.
   ///
   /// In fr, this message translates to:
@@ -2424,11 +2478,35 @@ abstract class AppLocalizations {
   /// **'Vous avez atteint la limite de changements d’adresse. Réessayez plus tard.'**
   String get smartDns_changeLimited;
 
+  /// No description provided for @smartDns_nextChange.
+  ///
+  /// In fr, this message translates to:
+  /// **'Prochain changement possible : {date}'**
+  String smartDns_nextChange(Object date);
+
+  /// No description provided for @smartDns_networkChanged.
+  ///
+  /// In fr, this message translates to:
+  /// **'Le réseau a changé entre-temps : vérifiez l’adresse autorisée.'**
+  String get smartDns_networkChanged;
+
   /// No description provided for @smartDns_setup.
   ///
   /// In fr, this message translates to:
   /// **'Une fois votre adresse autorisée, saisissez ces adresses DNS dans les réglages réseau de votre TV, console ou routeur.'**
   String get smartDns_setup;
+
+  /// No description provided for @smartDns_copied.
+  ///
+  /// In fr, this message translates to:
+  /// **'Adresse copiée : {address}'**
+  String smartDns_copied(Object address);
+
+  /// No description provided for @smartDns_copyFailed.
+  ///
+  /// In fr, this message translates to:
+  /// **'Impossible de copier l’adresse. Saisissez-la telle qu’elle est affichée.'**
+  String get smartDns_copyFailed;
 
   /// No description provided for @smartDns_fallback.
   ///
@@ -2667,7 +2745,7 @@ abstract class AppLocalizations {
   /// No description provided for @billing_deleteAccountWarning.
   ///
   /// In fr, this message translates to:
-  /// **'Si vous avez un abonnement Google Play, supprimer votre compte FuzeVPN n\'annule pas son renouvellement. Gérez ou annulez ce renouvellement séparément dans Google Play.'**
+  /// **'Si vous avez un abonnement Google Play, supprimer votre compte FuzeVPN n’annule pas son renouvellement. Gérez ou annulez ce renouvellement séparément dans Google Play.'**
   String get billing_deleteAccountWarning;
 
   /// No description provided for @billing_deleteAccountContinue.

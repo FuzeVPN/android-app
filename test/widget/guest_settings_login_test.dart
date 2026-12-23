@@ -439,6 +439,8 @@ class _SettingsLoginController extends WelcomeUiController {
   @override
   bool get isLoadingDevices => false;
   @override
+  bool get deviceListMayBeOutdated => false;
+  @override
   bool get isRevoking => false;
   @override
   DeviceList get deviceList => const DeviceList(limit: 2, devices: []);

@@ -244,17 +244,18 @@ void main() {
       }
     });
 
-    test('actual active protocol overrides a different UI protocol', () {
+    // A change follows the saved choice: a server that only offers the
+    // running tunnel's protocol would be refused after the confirmation.
+    test('an active server without the saved protocol is not kept', () {
       final wireguard = server('a', protocols: {VpnProtocol.wireGuard});
       final openvpn = server('b', protocols: {VpnProtocol.openVpn});
       expect(
         chooseLocationServer(
           [wireguard, openvpn],
           selectedProtocol: VpnProtocol.wireGuard,
-          activeProtocol: VpnProtocol.openVpn,
-          selectedLocationId: wireguard.id,
+          activeLocationId: openvpn.id,
         ),
-        same(openvpn),
+        same(wireguard),
       );
     });
 

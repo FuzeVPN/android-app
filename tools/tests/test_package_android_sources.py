@@ -7,6 +7,7 @@ import io
 import json
 import os
 from pathlib import Path
+import re
 import subprocess
 import sys
 import tarfile
@@ -142,17 +143,22 @@ class SourcePackageTests(unittest.TestCase):
         package.package_sources(self.root, output)
         contents = self.members(output)
         manifest = json.loads(contents["SOURCE_MANIFEST.json"])
-        self.assertEqual(6, len(package.BUILD_POLICY_INPUTS))
+        self.assertEqual(8, len(package.BUILD_POLICY_INPUTS))
         for name in package.BUILD_POLICY_INPUTS:
             self.assertEqual((self.root / name).read_bytes(), contents[name])
             self.assertEqual(hashlib.sha256(contents[name]).hexdigest(), manifest["files"][name]["sha256"])
         self.assertTrue(set(excluded).isdisjoint(contents))
 
-    def test_completeness_requires_all_six_build_policy_sources(self):
+    def test_completeness_requires_every_build_policy_source(self):
+        # Those the build scripts name: without one of them, no variant builds.
+        scripts = "".join((TOOL.parents[1] / f"android/{name}/build.gradle.kts").read_text(encoding="utf-8") for name in ("app", "buildSrc"))
+        named = set(re.findall(r"\bcom\.fuzevpn\.build\.(\w+)", scripts))
+        self.assertEqual(named, {Path(name).stem for name in package.BUILD_POLICY_INPUTS})
         versions = dict(self.versions, wireguard_aar_sha256="0" * 64)
         aar = f"{package.WIREGUARD_ROOT}/dist/tunnel-1.0.20260102-fuzevpn-fgs.aar"
         entries = {aar: {"sha256": "0" * 64}}
-        with patch.object(package, "verify_native_lock"), patch.object(package, "verify_application_inputs", return_value=[]):
+        with patch.object(package, "verify_native_lock"), patch.object(package, "verify_application_inputs", return_value=[]), \
+                patch.object(package, "verify_wireguard_build", return_value=[]):
             missing = VERIFY_INPUTS(self.root, entries, versions)
             for name in package.BUILD_POLICY_INPUTS:
                 self.assertIn(f"Missing required input: {name}", missing)
@@ -501,7 +507,7 @@ flutter:
         self.write_json(f"{package.WIREGUARD_ROOT}/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json", {"sha256": package.sha256_file(aar), "nativeBuild": {"go": "go version go1.27.4 windows/amd64"}})
         for name in ("wireguard-tools/COPYING", "elf-cleaner/COPYING", "libwg-go/api-android.go", "libwg-go/go.mod", "libwg-go/go.sum"):
             self.write(f"{package.WIREGUARD_ROOT}/tunnel/tools/{name}", "" if name.endswith("go.sum") else "public source")
-        self.write(f"{package.WIREGUARD_ROOT}/patches/fuzevpn/series", "0001-fixture.patch\n0002-fixture.patch\n")
+        self.record_wireguard({"patch": "0001-fixture.patch", "protectedStartPatch": "0002-fixture.patch"})
         for name in ("android/gradle/verification-metadata.xml", "android/gradle/dependency-locks/app-maven.lockfile", "android/gradle/dependency-locks/app-patched.lockfile", "android/gradle/dependency-locks/url_launcher_android.lockfile", "docs/SOURCE_DISTRIBUTION.md", "tools/package_android_sources.py", "tools/tests/test_package_android_sources.py"):
             self.write(name, "# public fixture input" if name.endswith(".py") else "public fixture input")
         self.inventory(package.NATIVE_ROOT, package.NATIVE_LOCK)
@@ -516,6 +522,26 @@ flutter:
 
     def write_json(self, name, content):
         return self.write(name, json.dumps(content) + "\n")
+
+    def record_wireguard(self, patches=None):
+        """What the import and the AAR build record: both copies of each patch, then every compiled source."""
+        imported = package.read_json(self.root, package.WIREGUARD_IMPORT)
+        aar = package.read_json(self.root, package.WIREGUARD_AAR_METADATA)
+        reviewed = f"{package.WIREGUARD_ROOT}/patches/fuzevpn"
+        for key, name in (patches or {}).items():
+            digest = package.sha256_file(self.write(f"{reviewed}/{name}", f"fixture {name}\n"))
+            self.write(f"patches/wireguard-android/{name}", f"fixture {name}\n")
+            imported[key], aar[key + "Sha256"] = {"path": f"patches/fuzevpn/{name}", "sha256": digest}, digest
+        if patches:
+            self.write(f"{reviewed}/series", "".join(name + "\n" for name in patches.values()))
+        libwg = self.root / package.LIBWG_GO
+        aar["nativeBuild"]["sourceHashes"] = {path.relative_to(libwg).as_posix(): package.sha256_file(path)
+                                              for path in sorted(libwg.rglob("*")) if path.is_file()}
+        tunnel = self.root / package.WIREGUARD_ROOT
+        aar["tunnelSourceHashes"] = {name: package.sha256_file(tunnel / name) for name in package.TUNNEL_SOURCES
+                                     if (tunnel / name).is_file()}
+        self.write_json(package.WIREGUARD_IMPORT, imported)
+        self.write_json(package.WIREGUARD_AAR_METADATA, aar)
 
     def archive(self, name):
         path = self.root / name
@@ -557,7 +583,7 @@ flutter:
                 ("unreviewed toolchain", "go1.27.5", "1.27.5", package.GO_SOURCE_SHA256["1.27.4"]),
                 ("another archive", "go1.27.4", "1.27.4", "0" * 64)):
             with self.subTest(case=label):
-                self.write_json(aar, dict(metadata, nativeBuild={"go": f"go version {go} windows/amd64"}))
+                self.write_json(aar, dict(metadata, nativeBuild={**metadata["nativeBuild"], "go": f"go version {go} windows/amd64"}))
                 component = dict(manifest["components"][0], version=version, sha256=digest)
                 self.write_json(package.EXTRA_MANIFEST, dict(manifest, components=[component]))
                 self.inventory("android/source-distribution", "android/source-distribution/SHA256SUMS")
@@ -1171,12 +1197,16 @@ flutter:
                                             "manifestSha256": package.sha256_file(patch_manifest),
                                             "originalSha256": record["files"][0]["original_sha256"],
                                             "patchedSha256": record["files"][0]["patched_sha256"], "substitutions": 2}}))
+        self.record_wireguard()
         self.inventory("android/source-distribution", "android/source-distribution/SHA256SUMS")
         return manifest
 
     def rewrite_manifest(self, manifest):
         self.write_json(package.EXTRA_MANIFEST, manifest)
         self.inventory("android/source-distribution", "android/source-distribution/SHA256SUMS")
+
+    PATCHES = {"patch": "0001-fixture.patch", "protectedStartPatch": "0002-fixture.patch", "nativeRuntimePatch": "0003-fixture.patch",
+               "stealthEnginePatch": "0004-stealth-engine-xray-core.patch", "amneziaWgPatch": "0005-amneziawg.patch"}
 
     def add_amneziawg(self):
         manifest = self.add_stealth_engine()
@@ -1209,27 +1239,18 @@ flutter:
             "contents_inventory_sha256": package.sha256_file(inventory)})
         self.rewrite_manifest(manifest)
 
-        patches = f"{package.WIREGUARD_ROOT}/patches/fuzevpn"
-        self.write(f"{patches}/series", "0001-fixture.patch\n0002-fixture.patch\n0003-fixture.patch\n"
-                   "0004-stealth-engine-xray-core.patch\n0005-amneziawg.patch\n")
-        reviewed = self.write("patches/wireguard-android/0005-amneziawg.patch", "fixture patch\n")
-        self.write(f"{patches}/0005-amneziawg.patch", reviewed.read_bytes())
         self.write(f"{package.LIBWG_GO}/go.mod", f"module fixture\nrequire (\n\t{module} {version}\n)\n")
         self.write(f"{package.LIBWG_GO}/jni.c", "/* fixture */\n")
         self.write(f"{package.LIBWG_GO}/amnezia-android.go", "package main\n")
-        backend = "tunnel/src/main/java/com/wireguard/android/backend/GoBackend.java"
-        java = self.write(f"{package.WIREGUARD_ROOT}/{backend}", "class GoBackend {}\n")
-        imported = package.read_json(self.root, package.WIREGUARD_IMPORT)
-        imported.update(amneziaWg=package.AMNEZIAWG, amneziaWgPatch={
-            "path": "patches/fuzevpn/0005-amneziawg.patch", "sha256": package.sha256_file(reviewed)})
-        self.write_json(package.WIREGUARD_IMPORT, imported)
+        self.write(f"{package.LIBWG_GO}/stealth/config.go", "package stealth\n")
+        for name in package.TUNNEL_SOURCES:
+            self.write(f"{package.WIREGUARD_ROOT}/{name}", "<!-- fixture -->\n" if name.endswith(".xml") else "class GoBackend {}\n")
+        for path in (package.WIREGUARD_IMPORT, package.WIREGUARD_AAR_METADATA):
+            self.write_json(path, dict(package.read_json(self.root, path), amneziaWg=package.AMNEZIAWG))
         aar = package.read_json(self.root, package.WIREGUARD_AAR_METADATA)
-        aar.update(amneziaWg=package.AMNEZIAWG, amneziaWgPatchSha256=package.sha256_file(reviewed),
-                   tunnelSourceHashes={backend: package.sha256_file(java)})
-        aar["nativeBuild"].update(amneziaWg=package.AMNEZIAWG, sourceHashes={
-            name: package.sha256_file(self.root / package.LIBWG_GO / name)
-            for name in ("api-android.go", "amnezia-android.go", "jni.c", "go.mod", "go.sum")})
+        aar["nativeBuild"]["amneziaWg"] = package.AMNEZIAWG
         self.write_json(package.WIREGUARD_AAR_METADATA, aar)
+        self.record_wireguard(self.PATCHES)
         return manifest
 
     def test_amneziawg_and_stealth_ship_in_one_source_export(self):
@@ -1247,28 +1268,91 @@ flutter:
                      package.AMNEZIAWG["commit"], package.AMNEZIAWG["androidCommit"]):
             self.assertIn(item, readme)
 
-    def test_amneziawg_build_inputs_are_required_and_bound_to_the_aar(self):
+    def wireguard_build_inputs(self):
+        copies = ("patches/wireguard-android", f"{package.WIREGUARD_ROOT}/patches/fuzevpn")
+        sources = ("api-android.go", "amnezia-android.go", "stealth/config.go", "jni.c", "go.mod", "go.sum",
+                   "xray-udp-queue.json", "xray-udp-queue.patch")
+        return ([f"{copy}/{name}" for copy in copies for name in self.PATCHES.values()]
+                + [f"{package.LIBWG_GO}/{name}" for name in sources]
+                + [f"{package.WIREGUARD_ROOT}/tunnel/src/main/{name}"
+                   for name in ("java/com/wireguard/android/backend/GoBackend.java", "AndroidManifest.xml")])
+
+    def test_wireguard_build_inputs_are_required_and_bound_to_the_aar(self):
         self.add_amneziawg()
-        for name in ("patches/wireguard-android/0005-amneziawg.patch",
-                     f"{package.WIREGUARD_ROOT}/patches/fuzevpn/0005-amneziawg.patch",
-                     f"{package.LIBWG_GO}/amnezia-android.go", f"{package.LIBWG_GO}/jni.c",
-                     f"{package.WIREGUARD_ROOT}/tunnel/src/main/java/com/wireguard/android/backend/GoBackend.java"):
+        for name in self.wireguard_build_inputs():
             with self.subTest(path=name):
                 path = self.root / name
                 original = path.read_bytes()
                 path.unlink()
-                self.assert_missing("Missing AmneziaWG build input: " + name)
+                # Without its go.mod or go.sum, the export stops before the inventory of missing inputs.
+                if name != package.GO_SUM:
+                    self.assert_missing("Missing WireGuard build input: " + name)
                 path.write_bytes(original + b"\n")
-                with self.assertRaisesRegex(package.PackageError, "AmneziaWG source differs from AAR"):
+                with self.assertRaisesRegex(package.PackageError, "WireGuard source differs from AAR provenance: " + name):
                     package.package_sources(self.root, check_only=True, allow_incomplete=True)
                 path.write_bytes(original)
+        self.assertEqual([], package.package_sources(self.root, check_only=True)["missing_sources"])
         self.write(f"{package.WIREGUARD_ROOT}/patches/fuzevpn/series", "0005-amneziawg.patch\n")
         with self.assertRaisesRegex(package.PackageError, "AmneziaWG patch must appear once"):
             package.package_sources(self.root, check_only=True)
 
+    def test_the_source_archive_holds_each_wireguard_build_input_or_says_which_one_is_missing(self):
+        self.add_amneziawg()
+        names = self.wireguard_build_inputs()
+
+        def export(output):
+            result = package.package_sources(self.root, self.root.parent / output, allow_incomplete=True)
+            with tarfile.open(self.root.parent / output) as archive:
+                contents = {item.name.split("/", 1)[1]: archive.extractfile(item).read() for item in archive}
+            return result["missing_sources"], contents, " ".join(contents["README-SOURCE.md"].decode("utf-8").split())
+
+        missing, contents, readme = export("complete.tar.gz")
+        self.assertEqual([], missing)
+        self.assertEqual({name: (self.root / name).read_bytes() for name in names}, {name: contents.get(name) for name in names})
+        self.assertIn("Both copies of each WireGuard patch and all build scripts are included.", readme)
+        absent = f"{package.WIREGUARD_ROOT}/patches/fuzevpn/0001-fixture.patch"
+        (self.root / absent).unlink()
+        missing, contents, readme = export("partial.tar.gz")
+        self.assertEqual(["Missing WireGuard build input: " + absent], missing)
+        self.assertNotIn(absent, contents)
+        self.assertNotIn("Both copies of each WireGuard patch and all build scripts are included.", readme)
+        self.assertIn(f"- Missing WireGuard build input: {absent}", readme)
+
+    def test_wireguard_provenance_covers_the_whole_series_and_every_compiled_source(self):
+        early = package.read_json(self.root, package.WIREGUARD_AAR_METADATA)  # A release before AmneziaWG.
+        self.write_json(package.WIREGUARD_AAR_METADATA, dict(early, nativeBuild={"go": early["nativeBuild"]["go"]}))
+        with self.assertRaisesRegex(package.PackageError, "WireGuard native sources are absent from the AAR provenance"):
+            package.package_sources(self.root, check_only=True)
+        self.add_amneziawg()
+        compiled = self.write(f"{package.LIBWG_GO}/stealth/added.go", "package stealth\n")
+        with self.assertRaisesRegex(package.PackageError, "absent from the AAR provenance: .*stealth/added.go"):
+            package.package_sources(self.root, check_only=True)
+        compiled.rename(compiled.with_name("added_test.go"))  # A Go test is never linked.
+        self.assertEqual([], package.package_sources(self.root, check_only=True)["missing_sources"])
+        series = self.root / package.WIREGUARD_ROOT / "patches/fuzevpn/series"
+        names = list(self.PATCHES.values())
+        for listed in (names + ["0006-unrecorded.patch"], [names[1], names[0], *names[2:]]):
+            series.write_text("".join(name + "\n" for name in listed), encoding="utf-8")
+            with self.assertRaisesRegex(package.PackageError, "WireGuard patch series differs"):
+                package.package_sources(self.root, check_only=True)
+        series.write_text("".join(name + "\n" for name in names), encoding="utf-8")
+        original = package.read_json(self.root, package.WIREGUARD_AAR_METADATA)
+        native = original["nativeBuild"]
+        for changed, error in [
+                (dict(original, nativeRuntimePatchSha256="0" * 64), "WireGuard patch differs between the import and the AAR"),
+                ({key: value for key, value in original.items() if key != "patchSha256"}, "WireGuard patch differs between"),
+                (dict(original, tunnelSourceHashes={}), "AmneziaWG provenance does not record"),
+                (dict(original, nativeBuild={**native, "sourceHashes": {}}), "AmneziaWG provenance does not record"),
+                (dict(original, nativeBuild={**native, "sourceHashes": {**native["sourceHashes"], "../jni.c": "0" * 64}}),
+                 "Unsafe relative path")]:
+            with self.subTest(error=error):
+                self.write_json(package.WIREGUARD_AAR_METADATA, changed)
+                with self.assertRaisesRegex(package.PackageError, error):
+                    package.package_sources(self.root, check_only=True)
+
     def test_amneziawg_provenance_cannot_be_removed_or_reassigned(self):
         project = (self.root / "pubspec.yaml").read_text(encoding="utf-8")
-        for version in ("1.4.0+80400", "1.3.1+80301", "1.3.0+80300"):
+        for version in ("1.4.2+80402", "1.4.0+80400", "1.3.1+80301", "1.3.0+80300"):
             self.write("pubspec.yaml", project.replace("1.0.0+1", version))
             with self.assertRaisesRegex(package.PackageError, "AmneziaWG provenance"):
                 package.package_sources(self.root, check_only=True)

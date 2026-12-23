@@ -17,7 +17,8 @@ internal class PreparedProfiles(
     private val store: SecureKeystoreStore,
     private val wireGuard: WireGuardController,
 ) {
-    fun save(request: WireGuardRequest, publicKey: String) {
+    /** [superseded]: slots this profile makes unusable, erased by the same write. */
+    fun save(request: WireGuardRequest, publicKey: String, superseded: Set<SecureStorageSlot> = emptySet()) {
         require(request.transport == WireGuardTransport.DIRECT)
         AmneziaParameters.requireServerPublicKey(request.serverPublicKey)
         val profile = QuickTileProfile(
@@ -36,7 +37,7 @@ internal class PreparedProfiles(
             if (wireGuard.existingIdentityFingerprint(request.accountId, profile.amnezia) != fingerprint) {
                 throw VpnNativeException("session_operation_cancelled")
             }
-            store.write(slot.scope, slot.key, payload)
+            store.updateSlotsAtomically(mapOf(slot to payload), superseded)
         }
     }
 

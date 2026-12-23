@@ -3,6 +3,7 @@ import 'package:flutter/services.dart';
 
 import '../../app_controller.dart';
 import '../../app_theme.dart';
+import '../../core/device_profile.dart';
 import '../../core/models.dart';
 import '../../core/password_policy.dart';
 import '../../core/public_links.dart';
@@ -16,6 +17,7 @@ import '../../widgets/language_settings.dart';
 import '../../widgets/notice_card.dart';
 import '../../widgets/validation_error.dart';
 import '../home/home_shell.dart' show DiagnosticsPage;
+import 'finished_sign_in.dart';
 import 'google_auth_page.dart';
 import 'welcome_page.dart' show GuestActionMessage;
 
@@ -55,8 +57,13 @@ class _AuthenticationDialogState extends State<AuthenticationDialog> {
       if (!mounted) return;
       _dismissScheduled = false;
       // Account cleanup may already have replaced the app's navigator.
-      if (ModalRoute.of(context)?.isCurrent == true) {
+      final ModalRoute<Object?>? route = ModalRoute.of(context);
+      if (route == null || !route.isActive) return;
+      if (route.isCurrent) {
         Navigator.of(context).pop();
+      } else {
+        // Under a page opened meanwhile, which stays.
+        Navigator.of(context).removeRoute(route);
       }
     });
   }
@@ -224,9 +231,7 @@ class _AuthenticationPageState extends State<AuthenticationPage>
       return;
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-        Navigator.of(context).popUntil((route) => route.isFirst);
-      }
+      if (mounted) closeFinishedSignIn(context);
     });
   }
 
@@ -244,6 +249,14 @@ class _AuthenticationPageState extends State<AuthenticationPage>
     // would refuse these actions: disable them and say why, without trapping
     // the user on this page.
     final bool guestBusy = widget.controller.isGuestActionBusy;
+    // So would identity or connection work for the separate login of a guest
+    // or masked profile, the only sessions this page is opened over.
+    final bool blocked =
+        guestBusy ||
+        (!busy &&
+            widget.controller.isSignedIn &&
+            (widget.controller.isIdentityBusy ||
+                widget.controller.isConnecting));
     return PopScope(
       canPop: !busy,
       child: Scaffold(
@@ -267,16 +280,22 @@ class _AuthenticationPageState extends State<AuthenticationPage>
         body: SafeArea(
           child: LayoutBuilder(
             builder: (BuildContext context, BoxConstraints constraints) {
-              final bool wide = constraints.maxWidth >= 840;
+              // The arrows of a remote only scroll the panel: a TV shows no
+              // text beside it, where large letters would be cut off.
+              final bool wide =
+                  constraints.maxWidth >= 840 &&
+                  !DeviceProfile.of(context).television;
               final Widget authPanel = _AuthPanel(
                 key: _authPanelKey,
                 controller: widget.controller,
                 tabs: _tabs,
-                busy: busy || guestBusy,
+                busy: busy || blocked,
                 // Disabled actions are always explained, even before the
                 // background guest work has a message of its own.
                 guestMessageKey: guestBusy
                     ? widget.controller.guestMessageKey ?? 'notice.retryLater'
+                    : blocked
+                    ? 'notice.retryLater'
                     : null,
                 showCompactBrand: !wide,
                 loginOnly: widget.loginOnly,

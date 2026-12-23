@@ -68,6 +68,16 @@ class AccountPage extends StatelessWidget {
                 ),
               ),
             ),
+            if (controller.deviceListMayBeOutdated)
+              Padding(
+                padding: const EdgeInsets.fromLTRB(8, 0, 8, 12),
+                child: Text(
+                  context.copy('devices.outdated'),
+                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  ),
+                ),
+              ),
             if (controller.isLoadingDevices)
               const Padding(
                 padding: EdgeInsets.all(24),
@@ -302,14 +312,21 @@ class _AccountProfileCard extends StatelessWidget {
                 const SizedBox(height: 20),
                 FilledButton(
                   key: const ValueKey('redacted-sign-in'),
-                  onPressed: () => Navigator.of(context).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) => AuthenticationPage(
-                        controller: controller,
-                        loginOnly: true,
-                      ),
-                    ),
-                  ),
+                  // As above: that work would refuse the login.
+                  onPressed:
+                      controller.isGuestActionBusy ||
+                          controller.isAuthenticating ||
+                          controller.isIdentityBusy ||
+                          controller.isConnecting
+                      ? null
+                      : () => Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(
+                            builder: (_) => AuthenticationPage(
+                              controller: controller,
+                              loginOnly: true,
+                            ),
+                          ),
+                        ),
                   child: Text(
                     context.copy('action.login'),
                     textAlign: TextAlign.center,
@@ -647,15 +664,14 @@ class _AdBlockerCard extends StatelessWidget {
     }
     final ThemeData theme = Theme.of(context);
     final bool? enabled = controller.adBlocking;
-    final bool failed =
-        controller.adBlockerLoadFailed || controller.adBlockerSaveFailed;
-    final String? status = controller.adBlockerLoadFailed
-        ? context.copy('adBlocker.loadFailed')
+    final String? failure = controller.adBlockerLoadFailed
+        ? 'adBlocker.loadFailed'
         : controller.adBlockerSaveFailed
-        ? context.copy('adBlocker.saveFailed')
-        : !controller.adBlockerAvailable
-        ? context.copy('adBlocker.unavailable')
+        ? 'adBlocker.saveFailed'
         : null;
+    // A choice that was not saved does not hide that the service is off.
+    final bool unavailable =
+        !controller.adBlockerLoadFailed && !controller.adBlockerAvailable;
     return Card(
       key: const ValueKey('ad-blocker'),
       clipBehavior: Clip.antiAlias,
@@ -676,21 +692,39 @@ class _AdBlockerCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(context.copy('adBlocker.description')),
-                if (status != null)
+                if (failure != null)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
-                      status,
+                      context.copy(failure),
                       key: const ValueKey('ad-blocker-status'),
-                      style: failed
-                          ? TextStyle(color: theme.colorScheme.error)
-                          : null,
+                      style: TextStyle(color: theme.colorScheme.error),
+                    ),
+                  ),
+                if (unavailable)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      context.copy('adBlocker.unavailable'),
+                      key: const ValueKey('ad-blocker-unavailable'),
+                    ),
+                  ),
+                if (controller.adBlockerMayBeBypassed)
+                  Padding(
+                    padding: const EdgeInsets.only(top: 6),
+                    child: Text(
+                      context.copy('adBlocker.privateDns'),
+                      key: const ValueKey('ad-blocker-private-dns'),
                     ),
                   ),
               ],
             ),
             value: enabled ?? false,
-            onChanged: enabled == null || controller.adBlockerBusy
+            // On a TV it stays enabled meanwhile, and a press is ignored.
+            onChanged:
+                enabled == null ||
+                    (controller.adBlockerBusy &&
+                        !DeviceProfile.of(context).television)
                 ? null
                 : controller.setAdBlocking,
           ),
@@ -1022,32 +1056,57 @@ class _LegalCard extends StatelessWidget {
 /// MPL-2.0 components require telling recipients where the corresponding
 /// source is available: the `v<version>` tag of the installed version when it
 /// is known, otherwise the repository itself.
-Future<void> _showLicenses(
-  BuildContext context,
-  VpnAppController controller,
-) async {
-  final String? version = await controller.installedVersionLabel();
-  if (!context.mounted) return;
-  // The label is `<version> (<build>)` or `<version>`: a version never
-  // contains a space.
-  final String source = version == null
-      ? sourceCodeRepository
-      : '$sourceCodeRepository/tree/v${version.split(' ').first}';
+void _showLicenses(BuildContext context, VpnAppController controller) {
+  // Read once, for the page opened at once: waiting for it here would let a
+  // second press open a second page.
+  final Future<String?> installed = controller.installedVersionLabel();
   unawaited(
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        // Read in the page's own context: a language change while it is open
-        // updates the title and the legalese with the rest of the page.
-        builder: (pageContext) => LicensesTitle(
-          title: pageContext.copy('settings.licenses'),
-          child: LicensePage(
-            applicationName: 'FuzeVPN',
-            applicationVersion: version,
-            applicationLegalese: pageContext.copy(
-              'settings.licensesLegalese',
-              arguments: <String, Object?>{'url': source},
-            ),
-          ),
+        builder: (_) => FutureBuilder<String?>(
+          future: installed,
+          // Read in the page's own context: a language change while it is open
+          // updates the title and the legalese with the rest of the page.
+          builder: (pageContext, snapshot) {
+            final String title = pageContext.copy('settings.licenses');
+            // The licence page keeps the version it opens with.
+            if (snapshot.connectionState != ConnectionState.done) {
+              return Scaffold(
+                appBar: AppBar(title: Text(title)),
+                body: const Center(child: CircularProgressIndicator()),
+              );
+            }
+            final String? version = snapshot.data;
+            // The label is `<version> (<build>)` or `<version>`: a version
+            // never contains a space.
+            final String source = version == null
+                ? sourceCodeRepository
+                : '$sourceCodeRepository/tree/v${version.split(' ').first}';
+            final Widget page = LicensesTitle(
+              title: title,
+              child: LicensePage(
+                applicationName: 'FuzeVPN',
+                applicationVersion: version,
+                applicationLegalese: pageContext.copy(
+                  'settings.licensesLegalese',
+                  arguments: <String, Object?>{'url': source},
+                ),
+              ),
+            );
+            if (!DeviceProfile.of(pageContext).television) return page;
+            // From 840 points, Flutter puts the text beside the list, where a
+            // remote can neither reach nor scroll it. Narrower, the text opens
+            // on its own page.
+            return ColoredBox(
+              color: Theme.of(pageContext).scaffoldBackgroundColor,
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 839),
+                  child: page,
+                ),
+              ),
+            );
+          },
         ),
       ),
     ),

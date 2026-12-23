@@ -181,6 +181,30 @@ def suite_timestamp(value: str, label: str, *, naive_offset: str | None, earlies
     raise ValidationError(f"{label} is outside the supplied instrumentation run window")
 
 
+def pair_flutter_cases(events: list, name: str) -> None:
+    """A lost or repeated end changes the count while the run still reports success: each start,
+    hidden cases included, has exactly one end, after it and before the end of the run."""
+    started, running, over = set(), set(), False
+    for event in events:
+        kind = event.get("type")
+        if kind == "testStart":
+            test = event.get("test")
+            number = test.get("id") if type(test) is dict else None
+            paired = type(number) is int and not over and number not in started
+        elif kind == "testDone":
+            number = event.get("testID")
+            paired = type(number) is int and not over and number in running
+        else:
+            over = over or kind == "done"
+            continue
+        if not paired:
+            raise ValidationError(f"Flutter case start and end events do not match in {name}: {kind} {number!r}")
+        started.add(number)
+        running ^= {number}
+    if running:
+        raise ValidationError(f"Flutter case start and end events do not match in {name}: no end for {sorted(running)[:5]}")
+
+
 def flutter_counts(path: Path, *, font_subset: bool = False) -> dict:
     events = []
     for line in path.read_text(encoding="utf-8-sig").splitlines():
@@ -192,6 +216,7 @@ def flutter_counts(path: Path, *, font_subset: bool = False) -> dict:
     done = [event for event in events if event.get("type") == "done"]
     if len(done) != 1 or done[0].get("success") is not True:
         raise ValidationError(f"Flutter run incomplete or failed: {path.name}")
+    pair_flutter_cases(events, path.name)
     tests = [event for event in events if event.get("type") == "testDone" and not event.get("hidden")]
     counts = {"total": len(tests), "passed": 0, "failed": 0, "skipped": 0}
     for test in tests:
@@ -215,6 +240,20 @@ def flutter_counts(path: Path, *, font_subset: bool = False) -> dict:
 def fresh_file(path: Path, started_at: float) -> None:
     if not path.is_file() or path.stat().st_mtime + 2 < started_at:
         raise ValidationError(f"Missing or stale result: {path}")
+
+
+def finished_duration(element: ET.Element, label: str, *, required: bool) -> None:
+    """ddmlib writes a case its run never ended without any failure child: only its duration tells,
+    computed from an end instant left at zero, hence negative."""
+    value = element.get("time")
+    if value is None and not required:
+        return
+    try:
+        duration = float(value)
+    except (TypeError, ValueError):
+        duration = math.nan
+    if not math.isfinite(duration) or duration < 0:
+        raise ValidationError(f"{label} did not finish: its duration is {value!r}")
 
 
 def junit_counts(directory: Path, started_at: float, *, isolated: bool = False,
@@ -242,6 +281,9 @@ def junit_counts(directory: Path, started_at: float, *, isolated: bool = False,
         suites = [root] if root.tag == "testsuite" else list(root.iter("testsuite"))
         if not suites:
             raise ValidationError(f"No test suites in {path}")
+        for element in (root, *suites):
+            finished_duration(element, f"JUnit {element.tag} {element.get('name', '')!r} in {path.name}",
+                              required=isolated and element.tag == "testsuite")
         for suite in suites:
             if isolated:
                 _, reading = suite_timestamp(suite.get("timestamp", ""), f"JUnit suite timestamp in {path.name}",
@@ -266,6 +308,7 @@ def junit_counts(directory: Path, started_at: float, *, isolated: bool = False,
             for case in cases:
                 name = case.get("classname", suite.get("name", ""))
                 identity = (name, case.get("name"))
+                finished_duration(case, f"JUnit case {identity}", required=isolated)
                 if identity in identities:
                     raise ValidationError(f"Duplicate JUnit case counted twice: {identity}")
                 identities.add(identity)
@@ -338,7 +381,7 @@ HOST_BOUNDARY_FILES = {
 # cannot open, VM campaign of 11/12), then on 12/12 for tile permission, diagnostics,
 # guest renewal, system resume and stealth recovery, and on 13/12 for prepared
 # profiles and automatic selection. tools/tests pins each floor to its @Test count.
-HOST_JUNIT_MINIMUMS = {"turnstile-bridge": 44, "command-epochs": 31, "bridge-host": 464}
+HOST_JUNIT_MINIMUMS = {"turnstile-bridge": 44, "command-epochs": 31, "bridge-host": 619}
 TURNSTILE_JAVASCRIPT_MINIMUM = 20
 # Cases the complete local validation of 1.0.0+80000 executed in its Flutter, Gradle
 # JVM and Python suites: a run with fewer has lost tests or ran a subset. tools/tests
@@ -374,18 +417,28 @@ def wireguard_gate_counts(path: Path) -> dict:
     return {"passed": len(results)}
 
 
+# Last line of android/app/src/test/bridge-host/HostJUnit.java, which runs every host suite.
+HOST_JUNIT_CASES = re.compile(r"(?m)^Host cases: (run=([0-9]+) failed=([0-9]+) ignored=([0-9]+) assumption-unmet=([0-9]+))\s*$")
+
+
 def host_junit_counts(path: Path, minimum: int) -> dict:
-    """Count JUnitCore's actual progress, rejecting ignores and repeated summaries."""
+    """Count JUnitCore's actual progress, rejecting ignores and repeated summaries. A case given up
+    by an unmet assumption is one of its dots and "OK" tests: only HostJUnit's own counts tell."""
     text = path.read_text(encoding="utf-8-sig")
     totals = re.findall(r"(?m)^OK \((\d+) tests?\)\s*$", text)
     progress = re.findall(r"(?ms)^JUnit version [^\r\n]+\r?\n(.*?)^Time: ", text)
-    if len(totals) != 1 or len(progress) != 1:
+    cases = HOST_JUNIT_CASES.findall(text)
+    if len(totals) != 1 or len(progress) != 1 or len(cases) != 1:
         raise ValidationError(f"Missing or repeated successful JUnitCore run: {path.name}")
+    summary, *numbers = cases[0]
+    run, failed, ignored, unmet = map(int, numbers)
+    if failed or ignored or unmet:
+        raise ValidationError(f"Host JUnit cases failed, were ignored or were given up by an unmet assumption: {path.name} ({summary})")
     dots = re.sub(r"\s", "", progress[0])
     count = int(totals[0])
-    if count < minimum or dots != "." * count:
+    if count < minimum or dots != "." * count or run != count:
         raise ValidationError(f"JUnitCore has missing cases, skips, errors or inconsistent counts: {path.name}")
-    return {"total": count, "passed": count, "skipped": 0}
+    return {"total": count, "passed": count, "skipped": ignored, "assumptionUnmet": unmet}
 
 
 def host_boundary_counts(directory: Path, name: str, step: dict) -> dict:
@@ -515,9 +568,9 @@ def summarize(directory: Path) -> dict:
         if checks[name]["passed"] < minimum:
             raise ValidationError(f"The {name} suite executed {checks[name]['passed']} cases; at least {minimum} are required")
     buildsrc = (directory / "buildsrc.log").read_text(encoding="utf-8-sig")
-    assertions = [int(value) for value in re.findall(r"(?:AndroidManifestPolicy: |NativeBundlePolicy: |WireGuard AAR policy: )(\d+) (?:checks|tests) passed", buildsrc)]
-    if len(assertions) != 3 or min(assertions) < 1:
-        raise ValidationError("The three executable buildSrc policy suites did not all execute")
+    assertions = [int(value) for value in re.findall(r"(?:AndroidManifestPolicy: |NativeBundlePolicy: |DebugApiBaseUrl: |WireGuard AAR policy: )(\d+) (?:checks|tests) passed", buildsrc)]
+    if len(assertions) != 4 or min(assertions) < 1:
+        raise ValidationError("The four executable buildSrc policy suites did not all execute")
     checks["buildSrc"] = {"assertions": sum(assertions), "suites": len(assertions)}
     checks["wireguard-gate"] = wireguard_gate_counts(directory / "wireguard-gate" / "results.json")
     for name, minimum in (("dependency-integrity", 4),):
@@ -581,7 +634,8 @@ def main() -> int:
                           "timezone": "suite Z/offset or explicit producer offset required; compared as UTC instants",
                           "producerLocale": "native digits, Buddhist and Japanese era years are read, never rewritten; every reading must fall inside the window",
                           "declaredNaiveSuiteUtcOffset": args.suite_utc_offset},
-                      "note": "Only supplied XML is checked. This command does not execute instrumentation or authenticate locally supplied results."}
+                      "note": "Only supplied XML is checked. This command does not execute instrumentation or authenticate locally supplied results. "
+                              "A run that fails after its last case writes the same XML as a complete one: keep the launcher's own exit status with it."}
         print(json.dumps(result, indent=2))
         return 0
     except (OSError, ValueError, KeyError, ET.ParseError) as error:

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/core/api_exception.dart';
+import 'package:fuzevpn_android/core/stealth.dart' show NetworkReachability;
 
 void main() {
   group('ApiException', () {
@@ -99,22 +100,53 @@ void main() {
       final ApiErrorMessage message = ApiErrorMessages.fromFailure(
         const ApiNetworkException(stage: 'tls', family: 'ipv6'),
       );
-      final ApiErrorMessage defect = ApiErrorMessages.fromFailure(
-        const ApiNetworkException(stage: 'client'),
-      );
-
       expect(plain.diagnosticCode, 'API-NETWORK · network_unavailable');
       expect(
         message.diagnosticCode,
         'API-NETWORK · network_unavailable/tls/ipv6',
       );
-      expect(defect.diagnosticCode, 'API-NETWORK · network_unavailable/client');
-      for (final ApiErrorMessage staged in <ApiErrorMessage>[message, defect]) {
-        expect(staged.titleKey, plain.titleKey);
-        expect(staged.messageKey, plain.messageKey);
-        expect(staged.arguments, plain.arguments);
-        expect(staged.machineCode, 'network_unavailable');
-        expect(staged.httpStatus, isNull);
+      expect(message.titleKey, plain.titleKey);
+      expect(message.messageKey, plain.messageKey);
+      expect(message.arguments, plain.arguments);
+      expect(message.machineCode, 'network_unavailable');
+      expect(message.httpStatus, isNull);
+    });
+
+    test('ne met pas une erreur du client sur le compte du réseau', () {
+      const ApiNetworkException defect = ApiNetworkException(stage: 'client');
+      for (final NetworkReachability? reachability in <NetworkReachability?>[
+        null,
+        ...NetworkReachability.values,
+      ]) {
+        final ApiErrorMessage message = ApiErrorMessages.fromFailure(
+          defect,
+          reachability: reachability,
+          suggestStealth: true,
+        );
+        expect(message.titleKey, 'notice.api.title');
+        expect(message.messageKey, 'notice.generic.message');
+        expect(message.arguments['code'], isNot(contains('network')));
+        // Support still reads what failed.
+        expect(
+          message.diagnosticCode,
+          'API-NETWORK · network_unavailable/client',
+        );
+        expect(message.machineCode, 'network_unavailable');
+        expect(message.httpStatus, isNull);
+      }
+      expect(ApiErrorMessages.networkFailure(defect), isFalse);
+      for (final String? stage in <String?>[
+        null,
+        'dns',
+        'connect',
+        'tls',
+        'http',
+      ]) {
+        expect(
+          ApiErrorMessages.networkFailure(ApiNetworkException(stage: stage)),
+          isTrue,
+          reason: '$stage',
+        );
       }
     });
   });

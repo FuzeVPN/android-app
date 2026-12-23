@@ -6,16 +6,20 @@ import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.os.Build
+import android.os.Process
+import android.os.SystemClock
 import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.util.Log
 import java.lang.ref.WeakReference
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
+import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
 
 internal data class QuickTileSnapshot(
@@ -59,6 +63,13 @@ internal fun quickTileProtocolLabel(
     )
 }
 
+/**
+ * When SystemUI is taken as settled after the device started (elapsed realtime, milliseconds): 90 s, or 60 s after
+ * [processStart] for a process Android started meanwhile, on a device whose start lasts longer.
+ */
+internal fun systemUiSettledAt(processStart: Long): Long =
+    if (processStart < 180_000L) maxOf(90_000L, processStart + 60_000L) else 90_000L
+
 /** Debug builds only: tile states and revisions, never account or location data. */
 private inline fun tileDebug(message: () -> String) {
     if (BuildConfig.DEBUG) Log.d("FuzeVpnTile", message())
@@ -68,6 +79,7 @@ private inline fun tileDebug(message: () -> String) {
 class VpnQuickTileService : TileService() {
     private val tileScope = CoroutineScope(SupervisorJob() + Dispatchers.Main.immediate)
     private var destroyed = false
+    init { if (SystemClock.elapsedRealtime() < settledAt) startingInstance = WeakReference(this) }
     // Main thread only. SystemUI drops a START while this active tile listens
     // and stops it after each updateTile, so a publication can miss every read
     // (QT-REVOKE-OVPN-01): each STOP compares the rendered and requested revisions.
@@ -83,9 +95,9 @@ class VpnQuickTileService : TileService() {
                 val requested = requestedRevision.get()
                 val runtime = AndroidVpnBridge.obtain(applicationContext)
                 val snapshot = try {
-                    runtime.quickTileSnapshot()
+                    runtime.quickTileSnapshot(deviceStopping)
                 } catch (_: Exception) {
-                    QuickTileSnapshot(runtime.quickTileState(), null, false)
+                    QuickTileSnapshot(if (deviceStopping) VpnState() else runtime.quickTileState(), null, false)
                 }
                 snapshot.copy(revision = requested)
             },
@@ -100,8 +112,14 @@ class VpnQuickTileService : TileService() {
         snapshotLoader.startListening()
     }
 
+    override fun onTileRemoved() {
+        super.onTileRemoved()
+        tileDrawn = false
+    }
+
     override fun onStopListening() {
-        snapshotLoader.stopListening()
+        // It still draws until SystemUI lets it go: a read under way must reach the tile.
+        if (!isStartingInstance(this)) snapshotLoader.stopListening()
         if (listeningInstance?.get() === this) listeningInstance = null
         tileDebug { "stop listening rendered=$renderedRevision requested=${requestedRevision.get()}" }
         if (!destroyed) reconcile()
@@ -112,7 +130,11 @@ class VpnQuickTileService : TileService() {
         destroyed = true
         snapshotLoader.stopListening()
         if (listeningInstance?.get() === this) listeningInstance = null
-        reconcile()
+        if (startingInstance?.get() === this) {
+            startingInstance = null
+            // What it drew may have gone to a tile left behind: a new instance draws on the visible one.
+            requestListening(applicationContext)
+        } else reconcile()
         tileScope.cancel()
         super.onDestroy()
     }
@@ -125,73 +147,80 @@ class VpnQuickTileService : TileService() {
         if (renderedRevision < requestedRevision.get()) requestListening(applicationContext)
     }
 
-    /** Any thread: reloads on the main thread, never on a destroyed or stopped instance. */
+    /** Any thread: reloads on the main thread, never on a destroyed instance, nor on a stopped one but the starting one. */
     private fun refreshWhileListening() {
         tileScope.launch(Dispatchers.Main) {
-            if (!destroyed && listeningInstance?.get() === this@VpnQuickTileService &&
+            if (!destroyed && (listeningInstance?.get() === this@VpnQuickTileService || isStartingInstance(this@VpnQuickTileService)) &&
                 renderedRevision < requestedRevision.get()) updateTile()
         }
     }
 
     override fun onClick() {
         super.onClick()
-        unlockAndRun {
-            if (destroyed) return@unlockAndRun
-            val runtime = AndroidVpnBridge.obtain(applicationContext)
-            val state = runtime.quickTileState()
-            val stopping = state.status in setOf(
-                VpnStatus.CONNECTED,
-                VpnStatus.AUTHORIZING,
-                VpnStatus.PREPARING,
-                VpnStatus.CONNECTING,
-                VpnStatus.DISCONNECTING,
-            )
-            // What a system start without a tunnel shows (its wait, its attempts, until the state
-            // that replaces it, also once its waiting host is gone) has nothing the settings could
-            // stop: the click ends that start in the app, as the app's own stop does.
-            // The app's own request is under way with no tunnel yet: nothing to stop, and connecting
-            // the saved profile would start what that request is replacing (A7).
-            if (!stopping && runtime.appRequestPending()) {
-                updateTile()
-                return@unlockAndRun
+        onSystemUiInUse(applicationContext)
+        // unlockAndRun goes through the tile this instance was first bound to: one left behind while the
+        // device started answers nothing, and the click would be lost. Unlocked, nothing is to be asked.
+        if (isLocked) unlockAndRun(::runClick) else runClick()
+    }
+
+    private fun runClick() {
+        if (destroyed) return
+        val runtime = AndroidVpnBridge.obtain(applicationContext)
+        val state = runtime.quickTileState()
+        val stopping = state.status in setOf(
+            VpnStatus.CONNECTED,
+            VpnStatus.AUTHORIZING,
+            VpnStatus.PREPARING,
+            VpnStatus.CONNECTING,
+            VpnStatus.DISCONNECTING,
+        )
+        // What a system start without a tunnel shows (its wait, its attempts, until the state
+        // that replaces it, also once its waiting host is gone) has nothing the settings could
+        // stop: the click ends that start in the app, as the app's own stop does.
+        // The app's own request is under way with no tunnel yet: nothing to stop, and connecting
+        // the saved profile would start what that request is replacing (A7).
+        if (!stopping && runtime.appRequestPending()) {
+            updateTile()
+            return
+        }
+        val stopsRestore = stopping && runtime.userStopEndsSystemRestore()
+        // An active (or Android 8–9 unverifiable) permanent VPN cannot be stopped by
+        // the app. Check before the transition guard so the user can cancel an in-flight
+        // connection through Android's own VPN settings. An OpenVPN recovery with no VPN
+        // established reads the permanent VPN as the app knows it (userStopPermanentVpn).
+        if (stopping && !stopsRestore && runtime.userStopOpensSettings()) {
+            openVpnSettings(runtime)
+            return
+        }
+        val transitional = state.status in setOf(
+            VpnStatus.AUTHORIZING,
+            VpnStatus.PREPARING,
+            VpnStatus.CONNECTING,
+            VpnStatus.DISCONNECTING,
+        )
+        // A tunnel recovery (WireGuard's or OpenVPN's) is stopped as the app's « Annuler » stops it
+        // (campaign 28/11, E3): an active tile that did nothing would mislead.
+        if (transitional && !state.isWireGuardRecovery && !state.isOpenVpnRecovery && !stopsRestore) {
+            updateTile()
+            return
+        }
+        markBusy()
+        // The bridge captures this click's request epoch before dispatching
+        // its storage checks; those checks must never block the UI thread.
+        // A stop stays a stop: what it was to stop (a connected tunnel, a
+        // tunnel recovery) may end for good while this click reads the
+        // permanent VPN, and the bridge then connects nothing (review of E1-E3).
+        runtime.toggleFromQuickTile(stopRestore = stopsRestore, stopping = stopping) { failureCode ->
+            if (!destroyed) when {
+                failureCode == QUICK_TILE_OPEN_SETTINGS -> openVpnSettings(runtime)
+                // Published as an error too: the app says until when the API holds that renewal.
+                quickTileFailureOpensApplication(failureCode) ||
+                    failureCode == AndroidVpnBridge.OPENVPN_RENEWAL_RATE_LIMITED -> openApplication()
             }
-            val stopsRestore = stopping && runtime.userStopEndsSystemRestore()
-            // An active (or Android 8–9 unverifiable) permanent VPN cannot be stopped by
-            // the app. Check before the transition guard so the user can cancel an in-flight
-            // connection through Android's own VPN settings. An OpenVPN recovery with no VPN
-            // established reads the permanent VPN as the app knows it (userStopPermanentVpn).
-            if (stopping && !stopsRestore && runtime.userStopOpensSettings()) {
-                openVpnSettings(runtime)
-                return@unlockAndRun
-            }
-            val transitional = state.status in setOf(
-                VpnStatus.AUTHORIZING,
-                VpnStatus.PREPARING,
-                VpnStatus.CONNECTING,
-                VpnStatus.DISCONNECTING,
-            )
-            // A tunnel recovery (WireGuard's or OpenVPN's) is stopped as the app's « Annuler » stops it
-            // (campaign 28/11, E3): an active tile that did nothing would mislead.
-            if (transitional && !state.isWireGuardRecovery && !state.isOpenVpnRecovery && !stopsRestore) {
-                updateTile()
-                return@unlockAndRun
-            }
-            markBusy()
-            // The bridge captures this click's request epoch before dispatching
-            // its storage checks; those checks must never block the UI thread.
-            // A stop stays a stop: what it was to stop (a connected tunnel, a
-            // tunnel recovery) may end for good while this click reads the
-            // permanent VPN, and the bridge then connects nothing (review of E1-E3).
-            runtime.toggleFromQuickTile(stopRestore = stopsRestore, stopping = stopping) { failureCode ->
-                if (!destroyed) when {
-                    failureCode == QUICK_TILE_OPEN_SETTINGS -> openVpnSettings(runtime)
-                    quickTileFailureOpensApplication(failureCode) -> openApplication()
-                }
-                // SystemUI stopped the tile after the busy render, so updateTile()
-                // would do nothing: every outcome, also a refusal that published
-                // nothing, requests the bridge state in place of the busy render.
-                requestUpdate(applicationContext)
-            }
+            // SystemUI stopped the tile after the busy render, so updateTile()
+            // would do nothing: every outcome, also a refusal that published
+            // nothing, requests the bridge state in place of the busy render.
+            requestUpdate(applicationContext)
         }
     }
 
@@ -203,10 +232,13 @@ class VpnQuickTileService : TileService() {
         renderedRevision = busyRevision
         val localized = VpnForegroundService.localizedContext(this)
         qsTile?.apply {
+            // As renderTile draws an unavailable tile: nothing of the previous render stays, not even
+            // what a screen reader says.
+            val working = localized.getString(R.string.vpn_tile_working)
+            label = localized.getString(R.string.vpn_tile_label)
             state = Tile.STATE_UNAVAILABLE
-            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-                subtitle = localized.getString(R.string.vpn_tile_working)
-            }
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) subtitle = working
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) stateDescription = working
             updateTile()
         }
     }
@@ -218,7 +250,11 @@ class VpnQuickTileService : TileService() {
         // and the rendered revision never moves back to it, even without a tile.
         if (snapshot.revision <= busyRevision) return
         // Without a tile nothing can be drawn, and another START would not change that.
-        val tile = qsTile ?: run { renderedRevision = snapshot.revision; return }
+        val tile = qsTile ?: run {
+            renderedRevision = snapshot.revision
+            answerDeviceStopping(snapshot.revision)
+            return
+        }
         val state = snapshot.state
         val profile = snapshot.profile
         val localized = VpnForegroundService.localizedContext(this)
@@ -278,6 +314,8 @@ class VpnQuickTileService : TileService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) tile.stateDescription = detail
         tile.updateTile()
         renderedRevision = snapshot.revision
+        tileDrawn = true
+        answerDeviceStopping(snapshot.revision)
         tileDebug { "render status=${state.status} revision=${snapshot.revision}" }
     }
 
@@ -307,7 +345,11 @@ class VpnQuickTileService : TileService() {
     /** Sends the user to Android's VPN settings to stop the tunnel; settings that cannot open note no stop. */
     @SuppressLint("StartActivityAndCollapseDeprecated")
     private fun openVpnSettings(runtime: AndroidVpnBridge) {
-        val noted = runtime.noteStopSentToSettings()
+        // For a tile left behind while the device started, Android 14+ opens nothing and reports nothing, and
+        // nothing tells that tile from the visible one. The visit is noted briefly then: long enough to stop
+        // the VPN in settings that did open, too short to pass a later loss of the tunnel off as that stop.
+        val noted = runtime.noteStopSentToSettings(
+            unsure = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isStartingInstance(this))
         val settings = Intent(Settings.ACTION_VPN_SETTINGS)
             .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
         // Some devices have no VPN settings activity (Settings.ACTION_VPN_SETTINGS).
@@ -335,6 +377,58 @@ class VpnQuickTileService : TileService() {
         // Set and cleared on the main thread; weak, a service must not leak.
         @Volatile private var listeningInstance: WeakReference<VpnQuickTileService>? = null
 
+        // While the device starts, SystemUI can build this tile several times and leave the earlier ones
+        // behind. It binds the first by itself, and a service keeps the token of its first binding: as long as
+        // that instance lives, it draws on the tile left behind. SystemUI lets it go 30 s after its last use,
+        // unless a request binds the visible tile to it as well: that tile then keeps an old state until this
+        // process ends or the panel closes again (Android 15 VM, 23/12/2026: 3 starts out of 5, with Android's
+        // permanent VPN). So no request is made until SystemUI has settled, nor while an instance born before
+        // then lives: that one draws by itself, right if its tile is the visible one, and asks once destroyed.
+        private val settledAt = systemUiSettledAt(Process.getStartElapsedRealtime())
+        // A SystemUI that keeps it bound this long afterwards is asked again as usual.
+        private const val STARTING_INSTANCE_MS = 60_000L
+        @Volatile private var startingInstance: WeakReference<VpnQuickTileService>? = null
+        private fun isStartingInstance(instance: VpnQuickTileService) =
+            startingInstance?.get() === instance && SystemClock.elapsedRealtime() < settledAt + STARTING_INSTANCE_MS
+
+        private val afterDeviceStart = CoroutineScope(SupervisorJob() + Dispatchers.Main)
+        private val waitingForSystemUi = AtomicBoolean()
+        @Volatile private var systemUiSettled = false
+        @Volatile private var deviceStopping = false
+        // Main thread only.
+        private var stoppingRevision = Long.MAX_VALUE
+        private var onStoppingTileDrawn: (() -> Unit)? = null
+
+        /** This process has drawn the tile, which the user has not removed since: SystemUI may have saved it. */
+        internal var tileDrawn = false
+            private set
+
+        private fun answerDeviceStopping(revision: Long) {
+            if (revision >= stoppingRevision) onStoppingTileDrawn?.let { onStoppingTileDrawn = null; it() }
+        }
+
+        /** The user has the app on screen or touches the tile, so SystemUI has settled: the tile follows at once. */
+        internal fun onSystemUiInUse(context: Context) {
+            // The stop of a secondary user can be called off, its process kept: its tunnel shows again.
+            val calledOff = deviceStopping
+            deviceStopping = false
+            if (systemUiSettled && !calledOff) return
+            systemUiSettled = true
+            if (calledOff) requestUpdate(context) else if (waitingForSystemUi.get()) requestListening(context)
+        }
+
+        /**
+         * The device is stopping, and the tunnel with it. SystemUI saves the tile and shows it again after the
+         * next start, before any process of this app: it must not say then that a tunnel is connected.
+         * Main thread; [drawn] runs there once the tile says so, or never when SystemUI does not bind it.
+         */
+        internal fun onDeviceStopping(context: Context, drawn: () -> Unit) {
+            deviceStopping = true
+            stoppingRevision = requestedRevision.get() + 1
+            onStoppingTileDrawn = drawn
+            requestUpdate(context)
+        }
+
         /** Never throws: a tile refresh must not break a VPN state publication. */
         internal fun requestUpdate(context: Context) {
             // Every caller changed its state first, so a load that captures
@@ -345,10 +439,22 @@ class VpnQuickTileService : TileService() {
             // SystemUI drops this START while the tile listens, and some
             // SystemUIs (Android 17 Compose QS, OEMs) never send the STOP that
             // reconciles it: the listening instance reads the update itself.
-            listeningInstance?.get()?.refreshWhileListening()
+            (startingInstance ?: listeningInstance)?.get()?.refreshWhileListening()
         }
 
         private fun requestListening(context: Context) {
+            if (!deviceStopping && startingInstance?.get()?.let(::isStartingInstance) == true) return
+            val wait = settledAt - SystemClock.elapsedRealtime()
+            if (wait > 0 && !systemUiSettled && !deviceStopping) {
+                // One later request stands for them all: the tile then reads the latest state.
+                if (waitingForSystemUi.compareAndSet(false, true)) afterDeviceStart.launch {
+                    delay(wait)
+                    waitingForSystemUi.set(false)
+                    requestListening(context)
+                }
+                // Read again: the user may have come meanwhile, before there was a wait to end.
+                if (!systemUiSettled) return
+            }
             try {
                 requestListeningState(
                     context.applicationContext,

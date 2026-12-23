@@ -243,11 +243,11 @@ class AppLocalizationsHa extends AppLocalizations {
   String get splitTunnel_title => 'Manhajoji a wajen VPN';
 
   @override
-  String get splitTunnel_allInVpn => 'Duk manhajoji suna amfani da VPN.';
+  String get splitTunnel_allInVpn => 'Babu manhajar da aka ware daga VPN.';
 
   @override
   String get splitTunnel_intro =>
-      'Manhajojin da aka yi wa alama ba sa amfani da VPN: suna haɗuwa ta hanyar sadarwarku ta yau da kullum, da ainihin adireshin IP ɗinku. FuzeVPN kansa yana zama cikin VPN koyaushe.';
+      'Manhajojin da aka yi wa alama ba sa amfani da VPN: suna haɗuwa ta hanyar sadarwarku ta yau da kullum, da ainihin adireshin IP ɗinku. Ba za a iya ware FuzeVPN ba. Wani bayanin martabar Android, kamar na aiki, yana buƙatar VPN nasa.';
 
   @override
   String get splitTunnel_search => 'Bincika manhaja';
@@ -269,6 +269,10 @@ class AppLocalizationsHa extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Haɗin da ke gudana yana riƙe jerin da ya fara da shi. Sabon jerin zai fara aiki daga haɗi na gaba, ko nan take idan kun sake haɗawa.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Yayin sake haɗawa, duk manhajojinku na iya amfani da hanyar sadarwarku ta yau da kullum na ɗan lokaci, da ainihin adireshin IP ɗinku.';
 
   @override
   String get splitTunnel_reconnect => 'Sake haɗawa';
@@ -329,11 +333,14 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'An haɗa wani bayanin martabar AmneziaWG da wannan na’ura. Ku cire tsohon kafin ku ƙirƙiri sabo.';
+      'Har yanzu akwai tsohon bayanin martabar AmneziaWG da ke haɗe da wannan na’ura. Don ƙirƙirar sabo, ku zaɓi wani wuri ko ku cire wannan na’ura a Asusu → Sarrafa na’urorina, sannan ku sake haɗawa.';
 
   @override
   String get connection_amneziaTimeout =>
       'An kasa haɗawa ta AmneziaWG. Ku gwada wata ƙa’ida ko wata hanyar sadarwa.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG ba ya amsawa';
 
   @override
   String get connection_amneziaRemoved =>
@@ -384,7 +391,7 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Ku tabbatar da adireshin imel ɗinku don amfani da VPN a wannan waya.';
+      'Ku tabbatar da adireshin imel ɗinku don amfani da VPN a wannan na’ura.';
 
   @override
   String get verification_resend => 'Sake aika imel';
@@ -516,10 +523,22 @@ class AppLocalizationsHa extends AppLocalizations {
   String get devices_empty => 'Babu na’urar VPN da aka yi wa rajista tukuna.';
 
   @override
-  String get devices_firstConnection => 'Za a ƙara wayarku a haɗin farko.';
+  String get devices_outdated => 'Wataƙila ba a sabunta wannan jerin ba.';
+
+  @override
+  String get devices_firstConnection =>
+      'Za a ƙara wannan na’ura a haɗin farko.';
 
   @override
   String get devices_thisDevice => 'Wannan na’ura';
+
+  @override
+  String get devices_removed =>
+      'An cire wannan na’ura daga asusunku. Ku haɗa VPN don sake yi mata rajista.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'An cire wannan na’ura daga asusunku, don haka VPN ɗinta ba zai iya ci gaba da aiki ba. Ku dakatar da shi, sannan ku sake haɗawa don sake yi wa na’urar rajista.';
 
   @override
   String devices_added(Object date) {
@@ -589,7 +608,7 @@ class AppLocalizationsHa extends AppLocalizations {
   String get theme_dark => 'Duhu';
 
   @override
-  String get language_system => 'Harshen waya';
+  String get language_system => 'Harshen na’ura';
 
   @override
   String get language_fr => 'Français';
@@ -608,7 +627,7 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Wannan waya za ta katse haɗi da VPN kuma ta rasa damar shiga. Za a share bayanan haɗin VPN ɗinta bayan sabar ta tabbatar.';
+      'Wannan na’ura za ta katse haɗi da VPN kuma ta rasa damar shiga. Za a share bayanan haɗin VPN ɗinta bayan sabar ta tabbatar.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -620,7 +639,7 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN zai tsaya, kuma sai kun sake shiga asusu. Maɓallan VPN ɗinku da aka ɓoye za su kasance a wannan waya don haɗinku na gaba.';
+      'VPN zai tsaya, kuma sai kun sake shiga asusu. Maɓallan VPN ɗinku da aka ɓoye za su kasance a wannan na’ura don haɗinku na gaba.';
 
   @override
   String get action_cancel => 'Soke';
@@ -1232,7 +1251,7 @@ class AppLocalizationsHa extends AppLocalizations {
       'openvpn_profile_rejected':
           'Bayanin martaba da aka karɓa daga sabar bai dace ba. Ku sake ƙirƙirar wannan na’ura, sannan ku sake gwadawa.',
       'openvpn_identity_inconsistent':
-          'Takardar shaidar ba ta dace da shaidar tsaro ta wannan waya ba. Ba a maye gurbin wani bayanin martaba na gida ba.',
+          'Takardar shaidar ba ta dace da shaidar tsaro ta wannan na’ura ba. Ba a maye gurbin wani bayanin martaba na gida ba.',
       'tls_handshake_failed':
           'Sabar ta ƙi tattaunawar TLS. Ku sake ƙirƙirar bayanin martaba idan matsalar ta ci gaba.',
       'tls_alert_unknown_ca':
@@ -1502,7 +1521,7 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Ku ajiye wannan rahoto a wayarku don ci gaba da samunsa bayan kun rufe manhajar.';
+      'Ku ajiye wannan rahoto a wannan na’ura don ci gaba da samunsa bayan kun rufe manhajar.';
 
   @override
   String get diagnostics_run => 'Fara bincike';
@@ -1528,6 +1547,10 @@ class AppLocalizationsHa extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Aika bai yi nasara ba. Rahotonku na gida yana nan.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Ba a iya aika wannan rahoto ba, kuma ya daina samuwa. Ku sake fara bincike.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1650,6 +1673,11 @@ class AppLocalizationsHa extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'Ba a yarda da P2P a kowace sabar a yanzu ba.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return 'An daina yarda da P2P a $name.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1806,6 +1834,10 @@ class AppLocalizationsHa extends AppLocalizations {
       'Ba ya samuwa na ɗan lokaci. An kiyaye zaɓinku.';
 
   @override
+  String get adBlocker_privateDns =>
+      '“DNS na sirri” (Private DNS) da aka saita a Android na iya hana toshe tallace-tallace. Ku saita shi zuwa “Atomatik” (Automatic).';
+
+  @override
   String get adBlocker_loadFailed =>
       'Ba a iya ɗora wannan saitin ba. Ku sake gwadawa.';
 
@@ -1851,6 +1883,10 @@ class AppLocalizationsHa extends AppLocalizations {
       'Ku katse VPN don ganin adireshin hanyar sadarwarku da kuma ba shi izini.';
 
   @override
+  String get smartDns_otherVpn =>
+      'Wani VPN yana aiki: wataƙila wannan adireshi nasa ne, ba na gidanku ba.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS yana buƙatar adireshin IPv4, kuma wannan hanyar sadarwa ba ta samar da shi.';
 
@@ -1867,8 +1903,26 @@ class AppLocalizationsHa extends AppLocalizations {
       'Kun kai iyakar sauya adireshi. Ku sake gwadawa daga baya.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Lokacin da za a iya sake canzawa: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Hanyar sadarwa ta canza yayin da ake aikin: ku duba adireshin da aka ba da izini.';
+
+  @override
   String get smartDns_setup =>
       'Da zarar an ba adireshinku izini, ku shigar da waɗannan adiresoshin DNS a saitunan hanyar sadarwa na talabijin, na’urar wasa ko router ɗinku.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'An kwafi adireshi: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Ba a iya kwafa adireshin ba. Ku rubuta shi kamar yadda aka nuna.';
 
   @override
   String get smartDns_fallback =>

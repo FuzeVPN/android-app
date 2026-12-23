@@ -17,7 +17,7 @@ import java.util.zip.ZipInputStream;
 /** Distribution policy. The approved digest is code, never read from mutable artifact metadata. */
 public final class WireGuardAarPolicy {
     public static final String APPROVED_SHA256 =
-            "494eba785cc44b74e4195bbc087145eaf8a5d1bf67a1d0e1b9b0d4ef98631f60";
+            "35c3e2932dbfda8cd093b05d61e8d21cdd58797ca8fec1e4f2ce2804c0979815";
     private static final String BACKEND = "com/wireguard/android/backend/GoBackend";
     private static final String AMNEZIA_START_SYMBOL = "Java_com_wireguard_android_backend_GoBackend_awgTurnOn";
     private static final String PROTECTED_START_SYMBOL = "Java_com_wireguard_android_backend_GoBackend_wgSetConfig";

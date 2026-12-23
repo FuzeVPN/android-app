@@ -241,11 +241,12 @@ class AppLocalizationsVi extends AppLocalizations {
   String get splitTunnel_title => 'Ứng dụng ngoài VPN';
 
   @override
-  String get splitTunnel_allInVpn => 'Tất cả ứng dụng đều dùng VPN.';
+  String get splitTunnel_allInVpn =>
+      'Không có ứng dụng nào được loại trừ khỏi VPN.';
 
   @override
   String get splitTunnel_intro =>
-      'Các ứng dụng được chọn không dùng VPN: chúng kết nối qua mạng thông thường của bạn, với địa chỉ IP thật của bạn. FuzeVPN luôn ở trong VPN.';
+      'Các ứng dụng được chọn không dùng VPN: chúng kết nối qua mạng thông thường của bạn, với địa chỉ IP thật của bạn. Không thể loại trừ FuzeVPN. Một hồ sơ Android khác, chẳng hạn như hồ sơ công việc, cần có VPN riêng.';
 
   @override
   String get splitTunnel_search => 'Tìm kiếm ứng dụng';
@@ -267,6 +268,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Kết nối hiện tại giữ nguyên danh sách lúc bắt đầu. Danh sách mới sẽ áp dụng từ lần kết nối tiếp theo, hoặc ngay lập tức nếu bạn kết nối lại.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Trong khi kết nối lại, tất cả ứng dụng của bạn có thể tạm thời dùng mạng thông thường, với địa chỉ IP thật của bạn.';
 
   @override
   String get splitTunnel_reconnect => 'Kết nối lại';
@@ -327,11 +332,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Một hồ sơ AmneziaWG khác đã được liên kết với thiết bị này. Hãy xóa hồ sơ cũ trước khi tạo hồ sơ mới.';
+      'Một hồ sơ AmneziaWG cũ vẫn còn liên kết với thiết bị này. Để tạo hồ sơ mới, hãy chọn một vị trí khác hoặc xóa thiết bị này trong Tài khoản → Quản lý thiết bị của tôi, sau đó kết nối lại.';
 
   @override
   String get connection_amneziaTimeout =>
       'Không thể kết nối AmneziaWG. Hãy thử dùng giao thức hoặc mạng khác.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG không phản hồi';
 
   @override
   String get connection_amneziaRemoved =>
@@ -382,7 +390,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Xác nhận địa chỉ email của bạn để sử dụng VPN trên điện thoại này.';
+      'Xác nhận địa chỉ email của bạn để sử dụng VPN trên thiết bị này.';
 
   @override
   String get verification_resend => 'Gửi lại email';
@@ -514,11 +522,22 @@ class AppLocalizationsVi extends AppLocalizations {
   String get devices_empty => 'Chưa có thiết bị VPN nào được đăng ký.';
 
   @override
+  String get devices_outdated => 'Danh sách này có thể chưa được cập nhật.';
+
+  @override
   String get devices_firstConnection =>
-      'Điện thoại của bạn sẽ được thêm vào lần kết nối đầu tiên.';
+      'Thiết bị này sẽ được thêm vào lần kết nối đầu tiên.';
 
   @override
   String get devices_thisDevice => 'Thiết bị này';
+
+  @override
+  String get devices_removed =>
+      'Thiết bị này đã bị xóa khỏi tài khoản của bạn. Hãy kết nối VPN để đăng ký lại thiết bị.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Thiết bị này đã bị xóa khỏi tài khoản của bạn nên VPN trên thiết bị không thể hoạt động nữa. Hãy dừng VPN, sau đó kết nối lại để đăng ký lại thiết bị.';
 
   @override
   String devices_added(Object date) {
@@ -588,7 +607,7 @@ class AppLocalizationsVi extends AppLocalizations {
   String get theme_dark => 'Tối';
 
   @override
-  String get language_system => 'Ngôn ngữ điện thoại';
+  String get language_system => 'Ngôn ngữ thiết bị';
 
   @override
   String get language_fr => 'Tiếng Pháp';
@@ -607,7 +626,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Điện thoại này sẽ ngắt kết nối khỏi VPN và mất quyền truy cập. Dữ liệu kết nối VPN của điện thoại sẽ được xóa sau khi máy chủ xác nhận.';
+      'Thiết bị này sẽ ngắt kết nối khỏi VPN và mất quyền truy cập. Dữ liệu kết nối VPN của thiết bị sẽ được xóa sau khi máy chủ xác nhận.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -619,7 +638,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN sẽ dừng và bạn sẽ phải đăng nhập lại. Các khóa VPN đã mã hóa của bạn vẫn được giữ trên điện thoại này để sử dụng cho lần kết nối tiếp theo.';
+      'VPN sẽ dừng và bạn sẽ phải đăng nhập lại. Các khóa VPN đã mã hóa của bạn vẫn được giữ trên thiết bị này để sử dụng cho lần kết nối tiếp theo.';
 
   @override
   String get action_cancel => 'Hủy';
@@ -1215,7 +1234,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'openvpn_profile_rejected':
           'Hồ sơ nhận từ máy chủ không tương thích. Hãy tạo lại thiết bị rồi thử lại.',
       'openvpn_identity_inconsistent':
-          'Chứng chỉ không khớp với danh tính bảo mật của điện thoại này. Không thay thế hồ sơ cục bộ.',
+          'Chứng chỉ không khớp với danh tính bảo mật của thiết bị này. Không thay thế hồ sơ cục bộ.',
       'tls_handshake_failed':
           'Máy chủ từ chối đàm phán TLS. Hãy tạo lại hồ sơ nếu sự cố vẫn tiếp diễn.',
       'tls_alert_unknown_ca':
@@ -1483,7 +1502,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Lưu báo cáo này trên điện thoại để giữ lại sau khi đóng ứng dụng.';
+      'Lưu báo cáo này trên thiết bị này để giữ lại sau khi đóng ứng dụng.';
 
   @override
   String get diagnostics_run => 'Chạy chẩn đoán';
@@ -1509,6 +1528,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Gửi thất bại. Báo cáo cục bộ của bạn vẫn khả dụng.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Gửi thất bại và báo cáo này không còn khả dụng. Hãy chạy lại chẩn đoán.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1631,6 +1654,11 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get locations_noP2pHint => 'Hiện chưa có máy chủ nào cho phép P2P.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name không còn cho phép P2P.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1789,6 +1817,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Tạm thời không khả dụng. Lựa chọn của bạn được giữ nguyên.';
 
   @override
+  String get adBlocker_privateDns =>
+      '“DNS riêng tư” đã đặt trong Android có thể khiến quảng cáo không bị chặn. Hãy đặt thành “Tự động”.';
+
+  @override
   String get adBlocker_loadFailed => 'Không thể tải cài đặt này. Hãy thử lại.';
 
   @override
@@ -1832,6 +1864,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Ngắt kết nối VPN để xem và cấp quyền cho địa chỉ mạng của bạn.';
 
   @override
+  String get smartDns_otherVpn =>
+      'Một VPN khác đang hoạt động: địa chỉ này có thể là của VPN đó, không phải của nhà bạn.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS cần địa chỉ IPv4, mà mạng này không cung cấp.';
 
@@ -1848,8 +1884,26 @@ class AppLocalizationsVi extends AppLocalizations {
       'Bạn đã đạt giới hạn số lần đổi địa chỉ. Hãy thử lại sau.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Lần đổi tiếp theo sớm nhất: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Mạng đã thay đổi trong lúc đó: hãy kiểm tra địa chỉ được cấp quyền.';
+
+  @override
   String get smartDns_setup =>
       'Sau khi địa chỉ của bạn được cấp quyền, hãy nhập các địa chỉ DNS này vào phần cài đặt mạng trên TV, máy chơi game hoặc bộ định tuyến.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Đã sao chép địa chỉ: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Không thể sao chép địa chỉ. Hãy nhập địa chỉ đúng như hiển thị.';
 
   @override
   String get smartDns_fallback =>

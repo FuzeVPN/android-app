@@ -30,6 +30,8 @@ inline bool hold_send = false;
 // Connected Core whose worker calls clock_tick() at Config::clockTickMS.
 inline bool tick = false;
 inline unsigned int clock_tick_ms = 0;
+// With tick: a fatal event Core reports once the stop reached it, before connect() returns.
+inline std::string fatal_while_stopping;
 // A slow handshake: CONNECTED comes this late, without any clock tick before.
 inline int connect_delay_ms = 0;
 // The transport is opened twice (a replaced remote): only the second is current.
@@ -49,6 +51,7 @@ inline void Reset(bool hold_setup = false) {
   setup_entered = stop_observed = stop_requested = throw_connect = throw_eval = reject_eval = stopped_before_run = false;
   hold_send = tick = transport_shutdown = false;
   clock_tick_ms = 0;
+  fatal_while_stopping.clear();
   connect_delay_ms = 0;
   fail_duplicate_for = -1;
   duplicates_open = 0;
@@ -75,7 +78,7 @@ struct DnsServer {
 };
 struct DnsOptions { std::map<int, DnsServer> servers; std::vector<DnsDomain> search_domains; };
 namespace ClientAPI {
-struct Event { std::string name; bool error = false; bool fatal = false; };
+struct Event { std::string name; bool error = false; bool fatal = false; std::string info; };
 struct AppCustomControlMessageEvent {};
 struct LogInfo {};
 struct ExternalPKICertRequest { std::string alias, errorText, cert; bool error = false; };
@@ -188,6 +191,9 @@ class OpenVPNClient {
       clock_tick();
       lock.lock();
     }
+    const std::string fatal = native_fixture::fatal_while_stopping;
+    lock.unlock();
+    if (!fatal.empty()) event(Event{fatal, true, true});
     return {};
   }
 };

@@ -113,6 +113,7 @@ void main() {
         isTrue,
       );
       expect(h.controller.notice?.arguments['code'], 'password_reset_sent');
+      expect(h.controller.notice?.kind, AppNoticeKind.success);
       expect(h.controller.isAuthenticating, isFalse);
     });
 

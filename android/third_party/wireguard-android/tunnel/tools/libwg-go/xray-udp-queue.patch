@@ -96,3 +96,30 @@ index b52f5a7..05c3e64 100644
  	}
  
  	xmuxClient := xmuxManager.GetXmuxClient(ctx)
+diff --git a/transport/internet/reality/reality.go b/transport/internet/reality/reality.go
+index 4431a17..7e44eb9 100644
+--- a/transport/internet/reality/reality.go
++++ b/transport/internet/reality/reality.go
+@@ -140,6 +140,14 @@ func (c *UConn) VerifyPeerCertificate(rawCerts [][]byte, verifiedChains [][]*x50
+ }
+ 
+ func UClient(c net.Conn, config *Config, ctx context.Context, dest net.Destination) (net.Conn, error) {
++	// FuzeVPN: the callers get no connection back with an error, so none of them
++	// can close c. Once negotiated, c belongs to the caller or to the spider below.
++	negotiated := false
++	defer func() {
++		if !negotiated {
++			c.Close()
++		}
++	}()
+ 	localAddr := c.LocalAddr().String()
+ 	uConn := &UConn{
+ 		Config: config,
+@@ -201,6 +209,7 @@ func UClient(c net.Conn, config *Config, ctx context.Context, dest net.Destinati
+ 	if err := uConn.HandshakeContext(ctx); err != nil {
+ 		return nil, err
+ 	}
++	negotiated = true
+ 	if config.Show {
+ 		fmt.Printf("REALITY localAddr: %v\tuConn.Verified: %v\n", localAddr, uConn.Verified)
+ 	}

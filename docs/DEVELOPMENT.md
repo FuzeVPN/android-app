@@ -3,13 +3,13 @@
 Audit de qualification du 14 octobre 2026 : [Q001](VALIDATION.md#q001), [Q003](VALIDATION.md#q003), [Q004](VALIDATION.md#q004), [Q006](VALIDATION.md#q006), [Q008](VALIDATION.md#q008), [Q009](VALIDATION.md#q009), [Q010](VALIDATION.md#q010), [Q011](VALIDATION.md#q011), [Q012](VALIDATION.md#q012), [Q013](VALIDATION.md#q013), [Q014](VALIDATION.md#q014), [Q015](VALIDATION.md#q015), [Q016](VALIDATION.md#q016), [Q017](VALIDATION.md#q017), [Q026](VALIDATION.md#q026), [Q027](VALIDATION.md#q027), [Q028](VALIDATION.md#q028), [Q032](VALIDATION.md#q032).
 
 
-Version source **1.4.0+80400**. Le dépôt public contient
+Version source **1.4.2+80402**. Le dépôt public contient
 le code et les dépendances natives nécessaires à la compilation. Le
 [guide des APK](APK.fr.md) décrit les fichiers distribués sur GitHub.
 
 Les commandes de ce guide partent de la racine du dépôt, sauf
-indication contraire. Le 19 décembre 2026, la version 1.4.0 a passé
-4 692 tests Flutter, 771 tests JVM, 326 tests Python et 464 tests du pont
+indication contraire. Le 23 décembre 2026, la version 1.4.2 a passé
+5 527 tests Flutter, 844 tests JVM, 356 tests Python et 619 tests du pont
 `bridge-host`. Android Lint ne signale aucune erreur ni aucun avertissement.
 L’APK universel et l’AAB de contrôle, tous deux non signés, contiennent
 les mêmes bibliothèques `libwg-go.so` pour ARMv7, ARM64 et x86_64.
@@ -126,6 +126,10 @@ Les builds release et profile exigent
 `fuzevpn.usePatchedWireGuardAar=true` et l'AAR local approuvé. Debug peut utiliser
 le runtime Maven si cette option est absente ; pour les essais de l'application
 complète et du VPN permanent, sélectionner aussi l'AAR local en debug.
+Le runtime Maven n'a ni moteur Furtif ni moteur AmneziaWG : l'application n'y
+propose pas ces protocoles et n'y crée aucun profil AmneziaWG. Un profil créé
+avant par un autre build se retire avec l'appareil, depuis la liste des
+appareils du compte.
 Une modification d'empreinte ne constitue pas une approbation de provenance.
 Suivre [NATIVE_DEPENDENCIES.md](NATIVE_DEPENDENCIES.md) pour un import ou une
 reconstruction des moteurs.
@@ -158,7 +162,8 @@ politiques et la coordination Android sans remplacer Android Keystore ni les
 tunnels sur un appareil réel.
 
 Le `check` de `buildSrc` exécute les politiques de provenance native, d'AAR
-WireGuard et du manifeste Android fusionné. Cette dernière, appliquée par
+WireGuard, d'adresse d'API des builds debug (`FUZEVPN_API_BASE_URL`) et du
+manifeste Android fusionné. Cette dernière, appliquée par
 chaque build d'application avant l'empaquetage, n'accepte que des listes
 revues, bibliothèques comprises : permissions, composants exportés avec la
 permission exigée de l'appelant (activité de lancement, tuile, récepteur de
@@ -541,6 +546,10 @@ affichés, le transport VPN Android et l'interface réseau. Pour chaque connexio
 il compare « Emplacement actif » dans les détails du tunnel au serveur attendu.
 Chaque arrêt doit
 faire disparaître le transport, le service et l'interface VPN attendus.
+Une absence n'est acceptée que dans une sortie Android lisible : elle contient
+la rubrique où la présence serait écrite et aucun marqueur de lecture
+interrompue. Une mesure finale vide, refusée ou tronquée fait échouer la
+campagne au lieu de compter pour zéro.
 Le rapport exige deux tests exécutés et les deux marqueurs de fin de scénario.
 Le test d'interface ne vérifie pas les appels de révocation côté serveur.
 
@@ -567,8 +576,9 @@ profils ou les identifiants d’accès.
 | API devenue inaccessible | Après préparation, vérifier la connexion depuis l’app sans changer de compte, d’appareil ou de serveur. Vérifier le refus des entrées expirées en mode Furtif. |
 | Choix du protocole | Vérifier l’arrêt au premier succès dans l’ordre WireGuard direct, AmneziaWG, Furtif. Contrôler chaque choix manuel isolément, notamment OpenVPN. |
 | Furtif | Vérifier l’ordre des entrées et, pour chacune, REALITY puis XHTTP si disponible. Après un succès par le relais, se reconnecter et vérifier que le premier essai furtif vise à nouveau le nœud. |
-| Gel initial | Distinguer une poignée de main sans suite, une session saine au repos et une API inaccessible dans un tunnel fonctionnel. Mesurer les délais avant passage à l’essai suivant. |
-| Mémoire des blocages | Reconnecter sur le même réseau, puis changer de réseau et vérifier le retour à WireGuard direct. Refaire le contrôle après 24 h sans changer de réseau. |
+| Gel initial | Distinguer une poignée de main sans suite, une session saine au repos et une API inaccessible dans un tunnel fonctionnel. Mesurer les délais avant passage à l’essai suivant. Avec un protocole choisi à la main, vérifier « Reconnexion… » sans arrêt du tunnel. En Automatique, vérifier Furtif dans le même tunnel ; s’il passe, se déconnecter puis se connecter : le premier essai est Furtif. S’il ne passe pas, vérifier « Reconnexion… » sans passage à AmneziaWG : l’interface VPN reste la même et rien ne sort hors du VPN. Une fois chaque candidat Furtif essayé et le tunnel revenu au nœud, annuler puis se connecter : le premier essai est AmneziaWG. |
+| Mémoire des blocages | Reconnecter sur le même réseau, puis changer de réseau et vérifier le retour à WireGuard direct. Refaire le contrôle après 24 h sans changer de réseau. Après un échec de toutes les étapes, vérifier que l’essai suivant commence par WireGuard direct. |
+| Changement de réseau en cours de tunnel | Couper le Wi-Fi avec les données mobiles déjà actives, sur un réseau mobile qui répond puis sur un réseau qui bloque UDP. Vérifier « Connecté » dans le premier cas, « Reconnexion… » puis le passage d’Automatique à Furtif dans le second. Vérifier que l’interface VPN reste la même et que « Annuler » répond aussitôt. |
 | Emplacement | Pour chaque succès, comparer le nœud et l’IP publique de sortie attendus en IPv4 et en IPv6, y compris via le relais. |
 
 Les contrôles suivants couvrent le reste du cycle de vie du VPN.
@@ -597,7 +607,7 @@ pour cet envoi.
 
 ## Revue de publication des sources
 
-- [ ] Version de `pubspec.yaml` (**1.4.0+80400**), matrice du poste, dépendances et provenance natives
+- [ ] Version de `pubspec.yaml` (**1.4.2+80402**), matrice du poste, dépendances et provenance natives
       décrites ; entrées verrouillées et fixtures amont conservées.
 - [ ] Sources, patches, assets, licences, notices et instructions présentes,
       liens du dépôt utilisables sans historique de rapports locaux.
@@ -820,14 +830,18 @@ découvertes par les tests JVM Gradle ; leurs reçus restent séparés et
 obligatoires. Les seuils de `HOST_JUNIT_MINIMUMS` dans
 `tools/validation_support.py` imposent 44 tests JUnit et
 20 scénarios JavaScript pour `turnstile-bridge`, 31 tests pour
-`command-epochs` et 464 pour `bridge-host`. La suite du pont couvre
+`command-epochs` et 619 pour `bridge-host`. La suite du pont couvre
 notamment les autorisations de la tuile, les diagnostics, les invités, le
 démarrage par Android, la reprise furtive, les identités AmneziaWG, les
 profils préparés, leur consultation au démarrage hors ligne et le choix
 automatique du protocole.
 Les tests de `tools/tests` comparent chaque seuil JUnit au nombre de
 `@Test` présents dans la suite correspondante. Chaque
-cas ajouté doit relever le plancher dans le même changement. Aucun de ces
+cas ajouté doit relever le plancher dans le même changement. Ces suites sont
+lancées par `android/app/src/test/bridge-host/HostJUnit.java` : JUnit affiche
+une hypothèse non remplie comme une réussite, ce lanceur la compte à part
+(ligne `Host cases:` du journal) et sort en erreur. L'agrégateur exige cette
+ligne et refuse tout cas en échec, ignoré ou abandonné. Aucun de ces
 contrôles hôtes n'exécute de WebView ou de tunnel Android réel. Pour
 `wireguard-gate`, l'agrégateur exige une fois chacun des 17 cas nommés de
 `tools/test_wireguard_release_gate.ps1` (`WIREGUARD_GATE_CASES`), lancé sans
@@ -836,7 +850,9 @@ présent, `libwg.so` et `libwg-quick.so` absents.
 
 `summary.json` rapporte les nombres réellement exécutés. L'agrégateur refuse
 une suite vide, un résultat JUnit ancien, un test ignoré, une erreur lint et
-un sous-ensemble de polices incomplet. Il exige au moins 4 003 tests Flutter,
+un sous-ensemble de polices incomplet. Dans un journal Flutter, chaque début de
+cas doit avoir une seule fin, avant celle de la suite : un événement perdu ou
+répété fait échouer la validation. L'agrégateur exige au moins 4 003 tests Flutter,
 538 JVM et 238 Python (`SUITE_MINIMUMS` de `tools/validation_support.py`), les
 cas exécutés par la validation complète de 1.0.0+80000 : une suite réduite à
 un fichier ou à quelques tests ne passe pas. Les planchers JVM et Python ne
@@ -846,7 +862,10 @@ scénarios déjà présents dans la suite standard ; ils ne s'ajoutent pas au
 nombre de scénarios indépendants. Le résultat conserve explicitement
 `instrumentation: not executed`. Il ne qualifie aucun appareil, achat,
 compte Google ou service de production. Une exécution interrompue produit
-un reçu d'échec et les journaux déjà disponibles.
+un reçu d'échec et les journaux déjà disponibles, y compris quand elle s'arrête
+dès la préparation (SDK, outil ou fichier du checkout absent) : `stage` vaut
+alors `preparation`, et `steps` ensuite. Un dossier de sortie déjà utilisé est
+refusé sans que rien n'y soit écrit.
 
 Le workflow `.github/workflows/validate.yml` utilise un runner Windows
 préparé portant le label `fuzevpn-android-36`. Configurer les variables de
@@ -956,6 +975,10 @@ un ancien XML avec une date de fichier récente ne rend pas sa suite actuelle.
 
 Cette vérification exige les six méthodes isolées actuelles, refuse les
 échecs, ignorés et doublons, et rapproche les comptes déclarés et effectifs.
+Chaque suite et chaque cas doit avoir une durée finie et positive ou nulle :
+ddmlib écrit un cas resté sans fin comme une réussite, avec une durée négative.
+Une exécution qui échoue après son dernier cas laisse en revanche les mêmes
+XML qu'une exécution complète : conserver aussi le code de sortie du lanceur.
 Son résultat décrit les XML fournis et la politique de fraîcheur appliquée ;
 il ne lance aucune instrumentation et n'authentifie pas des résultats locaux.
 Les contrôles JUnit hôtes du runner gardent leur contrat distinct. La

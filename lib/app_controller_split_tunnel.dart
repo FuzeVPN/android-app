@@ -67,8 +67,13 @@ extension VpnSplitTunnel on VpnAppController {
     final Future<void> read = _excludedAppsRead ??= Future<void>.microtask(
       () => _readExcludedApps(gateway),
     );
-    excludedAppsLoadFailed = false;
-    notifyListeners();
+    if (excludedAppsLoadFailed) {
+      excludedAppsLoadFailed = false;
+      // The page asks for this read while it is being built.
+      scheduleMicrotask(() {
+        if (!_disposed) notifyListeners();
+      });
+    }
     await read.timeout(
       const Duration(seconds: 4),
       onTimeout: () {
@@ -99,6 +104,41 @@ extension VpnSplitTunnel on VpnAppController {
       _excludedAppsRead = null;
       if (!_disposed) notifyListeners();
     }
+  }
+
+  /// Reads the saved list again. Native code takes out of it, when a tunnel
+  /// starts, the apps uninstalled since they were chosen: the next choice
+  /// would save them again. A choice made meanwhile wins.
+  Future<void> _rereadExcludedApps() async {
+    final SplitTunnelGateway? gateway = _splitTunnelGateway;
+    if (gateway == null) return;
+    await _excludedAppsRead;
+    await _excludedAppWrites;
+    if (_disposed || !_excludedAppsLoaded) return;
+    final int epoch = _excludedAppsEpoch;
+    final Set<String> saved;
+    try {
+      saved = ExcludedApps.checked(await gateway.readExcludedApps());
+    } catch (_) {
+      // Read again with the next tunnel or inventory.
+      return;
+    }
+    if (_disposed ||
+        epoch != _excludedAppsEpoch ||
+        setEquals(saved, _savedExcludedApps)) {
+      return;
+    }
+    _excludedApps = saved;
+    _savedExcludedApps = saved;
+    notifyListeners();
+  }
+
+  /// A tunnel started without some of the saved apps, which Android did not
+  /// find. An inventory asked before cannot prove that they are back.
+  void _onExclusionsSkipped() {
+    _launcherApps = null;
+    _launcherInventory++;
+    unawaited(_rereadExcludedApps());
   }
 
   /// Optimistic, with ordered durable writes: a failure restores the last
@@ -159,8 +199,12 @@ extension VpnSplitTunnel on VpnAppController {
   Future<List<InstalledApp>> launchableApps() async {
     final SplitTunnelGateway? gateway = _splitTunnelGateway;
     if (gateway == null) return const <InstalledApp>[];
+    final int inventory = ++_launcherInventory;
+    final int choices = _excludedAppsEpoch;
     final List<InstalledApp> apps = await gateway.launchableApps();
-    unawaited(_forgetUninstalledExcludedApps(gateway, apps));
+    unawaited(
+      _forgetUninstalledExcludedApps(gateway, apps, inventory, choices),
+    );
     return apps;
   }
 
@@ -168,12 +212,16 @@ extension VpnSplitTunnel on VpnAppController {
   /// (uninstalled, disabled or without a launcher icon): the screen has no
   /// row for them, Android refuses to exclude an unknown package, and an app
   /// installed later under the same name must not inherit the choice. An
-  /// empty answer proves nothing.
+  /// empty answer proves nothing, nor does one overtaken by another
+  /// [inventory] or by a tunnel that did not find an app, and none erases a
+  /// choice made since it was asked ([choices]).
   Future<void> _forgetUninstalledExcludedApps(
     SplitTunnelGateway gateway,
     List<InstalledApp> offered,
+    int inventory,
+    int choices,
   ) async {
-    if (offered.isEmpty) return;
+    if (offered.isEmpty || inventory != _launcherInventory) return;
     final Set<String> installed = <String>{
       for (final InstalledApp app in offered) app.packageName,
     };
@@ -181,8 +229,13 @@ extension VpnSplitTunnel on VpnAppController {
       _launcherApps = installed;
       if (!_disposed) notifyListeners();
     }
-    await loadExcludedApps();
-    if (_disposed || !_excludedAppsLoaded) return;
+    await (_excludedAppsLoaded ? _rereadExcludedApps() : loadExcludedApps());
+    if (_disposed ||
+        !_excludedAppsLoaded ||
+        inventory != _launcherInventory ||
+        choices != _excludedAppsEpoch) {
+      return;
+    }
     final Set<String> next = _excludedApps.where(installed.contains).toSet();
     if (next.length == _excludedApps.length) return;
     await _saveExcludedApps(gateway, next);
@@ -220,7 +273,10 @@ extension VpnSplitTunnel on VpnAppController {
 
   /// Reconnects the current tunnel at its location, with its protocol, so
   /// that the saved list applies now. Android only applies a list when it
-  /// establishes a VPN interface: the traffic stops for a moment.
+  /// establishes a VPN interface: between the two, every app uses the usual
+  /// network, which the page says before the tap, unless Android blocks the
+  /// traffic outside the VPN. That gap is kept short: the tunnel in place is
+  /// stopped only once the next one can start.
   Future<void> reconnectToApplyExcludedApps() async {
     if (!canReconnectToApplyExcludedApps) return;
     await changeLocationAndConnect(_excludedAppsTarget!, reconnect: true);

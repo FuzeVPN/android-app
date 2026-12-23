@@ -39,7 +39,8 @@ class ConnectionState {
       return Interrupt("openvpn_reconnect_required", true);
     }
     if (error) {
-      const bool recoverable = failure == "transport_failed";
+      const bool recoverable =
+          failure == "transport_failed" || failure == "openvpn_reconnect_required";
       return Interrupt(recoverable ? "openvpn_reconnect_required" : failure, recoverable);
     }
     if (name == "DISCONNECTED") {
@@ -61,7 +62,13 @@ class ConnectionState {
     return Interrupt("openvpn_reconnect_required", true);
   }
 
-  constexpr void RequestStop() { phase_ = Phase::kStopping; }
+  // [interrupted]: Android reported an interruption Core knows nothing of (a
+  // lost network). It is the recoverable cause a Core interruption would be, so
+  // that a security failure racing this stop still vetoes the recovery.
+  constexpr void RequestStop(bool interrupted = false) {
+    if (interrupted) RecordCause("openvpn_reconnect_required", true);
+    phase_ = Phase::kStopping;
+  }
 
   constexpr ConnectionUpdate Complete(bool error) {
     if (phase_ != Phase::kStopping) phase_ = Phase::kEnded;

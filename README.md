@@ -11,9 +11,13 @@ This repository holds the app's source code and its reviewed native build
 inputs. The FuzeVPN backend and VPN infrastructure are separate services and
 are not included here.
 
-## Version 1.4.0 (build 80400)
+## Version 1.4.2 (build 80402)
 
-Version 1.4.0 adds **SmartDNS** under Account > Protection. Home devices
+Version 1.4.2 fixes defects in tunnel stability, cancellation, changes of
+location, purchases and display; the [release notes](docs/RELEASE_NOTES.md) list
+them.
+
+Version 1.4.0 added **SmartDNS** under Account > Protection. Home devices
 that cannot run a VPN (TV, console, router) use the FuzeVPN DNS addresses
 once the home network’s address is authorized from the app, on the home
 Wi-Fi with the VPN disconnected. On Android TV, the page is driven with the
@@ -23,8 +27,8 @@ the mode its tap starts again.
 Under **Connection > Advanced options > Protocol**, the default is
 **Automatic**. The app tries direct WireGuard, then AmneziaWG 3.1 where
 available, then Stealth. It stops at the first successful connection to
-the selected server. On the same network, it skips blocked direct protocols
-for up to 24 hours. Changing networks resets the order to WireGuard first.
+the selected server. On the same network, it tries blocked direct protocols
+last for up to 24 hours. Changing networks resets the order to WireGuard first.
 
 You can also select **WireGuard**, **AmneziaWG**, **OpenVPN** or **Stealth**.
 A manual choice restricts all attempts to that mode. OpenVPN is manual
@@ -47,7 +51,7 @@ checks and pending tests on live nodes.
 
 ## Download
 
-Current version: **1.4.0** (build 80400). Find the signed APKs in the assets on
+Current version: **1.4.2** (build 80402). Find the signed APKs in the assets on
 [GitHub Releases](https://github.com/FuzeVPN/android-app/releases). The
 [APK guide](docs/APK.md) explains how to select and verify the right file.
 
@@ -62,7 +66,7 @@ and GitHub builds use different signing keys, so one cannot update the other.
   with an option to decline. See the [video walkthrough](docs/VPN_DISCLOSURE.md).
 - Country/city locations, search, favourites and confirmed location changes.
 - Apps outside the VPN (split tunneling): chosen apps use the usual network,
-  while FuzeVPN itself always stays in the VPN.
+  while FuzeVPN itself cannot be excluded.
 - Ad blocker run by the FuzeVPN servers, switched on in Account > Protection.
 - SmartDNS for the home devices that cannot run a VPN (TV, console, router),
   set up in Account > Protection.
@@ -113,7 +117,8 @@ Most detailed guides are maintained in French.
 | --- | --- |
 | [APK guide](docs/APK.md) | Which APK for which phone, installation, checks |
 | [Release notes](docs/RELEASE_NOTES.md) | Changes by version and validation limits |
-| [Latest release SPDX (28/10)](docs/SBOM.release.corrections-20261028.spdx.json) | Dependency resolution and the exact unsigned worktree AAB, produced before native components were listed ([release SBOM guide](docs/SBOM.release.md)) |
+| [Latest release SPDX (1.4.2)](docs/SBOM.release.1.4.2.spdx.json) | Resolved dependencies, native engines and content of an unsigned App Bundle of 1.4.2 from its local build ([release SBOM guide](docs/SBOM.release.md)) |
+| [Earlier release SPDX (28/10)](docs/SBOM.release.corrections-20261028.spdx.json) | Version 0.2.10: dependency resolution and the exact unsigned worktree AAB, produced before native components were listed ([release SBOM guide](docs/SBOM.release.md)) |
 | [Development](docs/DEVELOPMENT.md) | Toolchain, build, tests and device qualification |
 | [Architecture](docs/ARCHITECTURE.md) | Client behavior, storage, VPN lifecycle and expected API |
 | [Native dependencies](docs/NATIVE_DEPENDENCIES.md) | Source revisions, patches, integrity and reconstruction |

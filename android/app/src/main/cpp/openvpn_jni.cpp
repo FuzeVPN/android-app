@@ -416,9 +416,9 @@ class NativeSession final {
     return accepted;
   }
 
-  void Stop() {
+  void Stop(bool interrupted) {
     std::lock_guard<std::timed_mutex> lock(mutex_);
-    StopLocked();
+    StopLocked(interrupted);
   }
 
   bool Destroy() {
@@ -428,7 +428,7 @@ class NativeSession final {
     // a later Start cannot revive the object after it leaves the registry.
     if (lifecycle_ == Lifecycle::kIdle) lifecycle_ = Lifecycle::kDestroying;
     else if (lifecycle_ == Lifecycle::kStarted) lifecycle_ = Lifecycle::kDestroyingStarted;
-    StopLocked();
+    StopLocked(false);
     lifecycle_ = Lifecycle::kDestroyed;
     return true;
   }
@@ -438,10 +438,10 @@ class NativeSession final {
     try { callbacks_->OnCoreState(state, reason); } catch (...) {}
   }
 
-  void StopLocked() {
+  void StopLocked(bool interrupted) {
     if (started()) Emit("disconnecting", "disconnecting");
     // Also clean a partially initialized client after a failed Start.
-    core_->Stop();
+    core_->Stop(interrupted);
     const bool was_started = started();
     if (lifecycle_ == Lifecycle::kStarted) lifecycle_ = Lifecycle::kIdle;
     else if (lifecycle_ == Lifecycle::kDestroyingStarted) lifecycle_ = Lifecycle::kDestroying;
@@ -542,10 +542,10 @@ jboolean NativeStart(JNIEnv* env, jobject, jlong handle, jstring profile,
   });
 }
 
-jboolean NativeStop(JNIEnv* env, jobject, jlong handle) noexcept {
+jboolean NativeStop(JNIEnv* env, jobject, jlong handle, jboolean interrupted) noexcept {
   return JniGuard(env, static_cast<jboolean>(JNI_FALSE), [&] {
     if (auto session = FindSession(handle)) {
-      session->Stop();
+      session->Stop(interrupted == JNI_TRUE);
       return static_cast<jboolean>(session->IsConnected() ? JNI_FALSE : JNI_TRUE);
     }
     return static_cast<jboolean>(JNI_FALSE);
@@ -615,7 +615,7 @@ const JNINativeMethod kMethods[] = {
     {const_cast<char*>("nativeStart"),
      const_cast<char*>("(JLjava/lang/String;Ljava/lang/String;Ljava/lang/String;Ljava/lang/String;)Z"),
      reinterpret_cast<void*>(NativeStart)},
-    {const_cast<char*>("nativeStop"), const_cast<char*>("(J)Z"),
+    {const_cast<char*>("nativeStop"), const_cast<char*>("(JZ)Z"),
      reinterpret_cast<void*>(NativeStop)},
     {const_cast<char*>("nativeIsConnected"), const_cast<char*>("(J)Z"),
      reinterpret_cast<void*>(NativeIsConnected)},

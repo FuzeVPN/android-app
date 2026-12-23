@@ -329,6 +329,9 @@ void main() {
     test('does not come back on resume, a new error still shows', () async {
       final h = await _signedInAccount();
       addTearDown(h.close);
+      h.api.onDevices = storedDeviceListed;
+      await h.controller.refreshDevices();
+      h.controller.clearNotice();
       h.tunnel.emit(
         const VpnRuntimeState(
           phase: VpnRuntimePhase.error,

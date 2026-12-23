@@ -184,13 +184,96 @@ constexpr int StallCases() {
   return cases;
 }
 
+// A restart the server announced (its clean stop) and an interruption before the
+// first proof: both are recoverable, as a server that vanishes is. Only a
+// refused pushed option, which keeps a code of its own, is definitive.
+constexpr int RestartCases() {
+  int cases = 0;
+  {
+    ConnectionState state;
+    state.Event("CONNECTED", false, "");
+    assert(state.Event("CLIENT_RESTART", true, "openvpn_reconnect_required")->reason ==
+           "openvpn_reconnect_required");
+    assert(!state.connected());
+    assert(state.Event("TUN_TEARDOWN", false, "") == std::nullopt);
+    state.RequestStop();
+    // Still recoverable: a security failure racing the stop replaces it.
+    assert(state.Event("FATAL", true, "tls_certificate_revoked")->reason == "tls_certificate_revoked");
+    assert(state.Complete(false).reason == "tls_certificate_revoked");
+    ++cases;
+  }
+  {
+    ConnectionState state;
+    assert(state.Event("CLIENT_RESTART", true, "openvpn_client_restart")->reason ==
+           "openvpn_client_restart");
+    // Core reconnects by itself 5 s later: the refusal stays the cause.
+    assert(state.Event("RECONNECTING", false, "")->reason == "openvpn_client_restart");
+    state.RequestStop();
+    assert(state.Complete(false).reason == "openvpn_client_restart");
+    ++cases;
+  }
+  {
+    // A silent server: Core gives up on it before any CONNECTED.
+    ConnectionState state;
+    const auto update = state.Event("RECONNECTING", false, "");
+    assert(update && update->state == "error" && update->reason == "openvpn_reconnect_required");
+    assert(!state.connected());
+    assert(!state.Event("CONNECTED", false, ""));
+    state.RequestStop();
+    assert(state.Complete(false).reason == "openvpn_reconnect_required");
+    ++cases;
+  }
+  return cases;
+}
+
+// Android sees the network go before Core does: the stop it then requests names
+// that interruption, and is judged like the stop after one Core reported.
+constexpr int InterruptedStopCases() {
+  int cases = 0;
+  for (const auto* failure : {"tls_certificate_revoked", "certificate_validation_failed",
+                              "openvpn_auth_failed", "tun_permission_revoked"}) {
+    ConnectionState state;
+    state.Event("CONNECTED", false, "");
+    state.RequestStop(true);
+    assert(!state.connected());
+    assert(state.Event("FATAL", true, failure)->reason == failure);
+    assert(state.Complete(true).reason == failure);
+    ++cases;
+  }
+  {
+    ConnectionState state;
+    state.Event("CONNECTED", false, "");
+    state.RequestStop(true);
+    // Shutdown noise replaces nothing.
+    assert(!state.Event("CLIENT_HALT", true, "openvpn_client_halted"));
+    assert(!state.Event("DISCONNECTED", false, ""));
+    assert(state.Complete(false).reason == "openvpn_reconnect_required");
+    ++cases;
+  }
+  {
+    // A cause Core reported itself, definitive here, is never replaced.
+    ConnectionState state;
+    state.Event("CONNECTED", false, "");
+    state.Event("FATAL", true, "tls_certificate_revoked");
+    state.RequestStop(true);
+    assert(!state.Event("FATAL", true, "openvpn_auth_failed"));
+    assert(state.Complete(false).reason == "tls_certificate_revoked");
+    ++cases;
+  }
+  return cases;
+}
+
 // These assertions exercise the production state machine during compilation
 // on every Android ABI, even when no phone is attached. NDEBUG must stay off.
 static_assert(LifecycleCases() == 11);
 static_assert(CauseAndStopCases() == 5);
 static_assert(StallCases() == 3);
+static_assert(RestartCases() == 3);
+static_assert(InterruptedStopCases() == 6);
 
 int main() {
   std::cout << LifecycleCases() << " native connection lifecycle cases passed\n";
   std::cout << StallCases() << " native worker stall cases passed\n";
+  std::cout << RestartCases() << " native restart cases passed\n";
+  std::cout << InterruptedStopCases() << " native interrupted stop cases passed\n";
 }

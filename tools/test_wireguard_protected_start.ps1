@@ -52,5 +52,5 @@ $classpath = @((Join-Path $sdk 'platforms\android-36\android.jar'), (Join-Path $
     (Join-Path $source 'src\test\java\com\wireguard\android\backend\GoBackendTwoPhaseConfigTest.java')
 if ($LASTEXITCODE -ne 0) { throw 'Protected-start test compilation failed.' }
 & (Join-Path $java 'java.exe') -classpath "$output;$classpath;$(Join-Path $source 'src\test\resources')" `
-    org.junit.runner.JUnitCore com.wireguard.android.backend.GoBackendTwoPhaseConfigTest
+    (Join-Path $root 'android\app\src\test\bridge-host\HostJUnit.java') com.wireguard.android.backend.GoBackendTwoPhaseConfigTest
 if ($LASTEXITCODE -ne 0) { throw 'Protected-start tests failed.' }

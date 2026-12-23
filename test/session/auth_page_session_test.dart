@@ -13,6 +13,7 @@ import 'package:fuzevpn_android/core/api_exception.dart';
 import 'package:fuzevpn_android/core/models.dart';
 import 'package:fuzevpn_android/core/repositories.dart';
 import 'package:fuzevpn_android/features/auth/auth_page.dart';
+import 'package:fuzevpn_android/features/home/home_shell.dart';
 import 'package:fuzevpn_android/l10n/app_languages.dart';
 import 'package:fuzevpn_android/l10n/app_localization_delegates.dart';
 import 'package:fuzevpn_android/native_vpn_bridge.dart';
@@ -70,6 +71,131 @@ void main() {
     await tester.pumpAndSettle();
     expect(h.controller.profile?.userId, 'registered-b');
 
+    await tester.pumpWidget(const SizedBox());
+    await h.close();
+  });
+
+  // A page opened over the form while the server answers: the accepted login
+  // removes the form under it, and Back then leads to the account.
+  for (final (String cover, Finder opener, Finder covering)
+      in <(String, Finder, Finder)>[
+        (
+          'the diagnostics',
+          find.byIcon(Icons.health_and_safety_outlined),
+          find.byKey(const ValueKey('diagnostics-page')),
+        ),
+        (
+          'the language list',
+          find.byKey(const ValueKey('auth-language-settings')),
+          find.byType(BottomSheet),
+        ),
+      ]) {
+    for (final bool accepted in <bool>[true, false]) {
+      testWidgets('a login ${accepted ? 'accepted' : 'refused'} under $cover '
+          '${accepted ? 'removes' : 'keeps'} its form', (tester) async {
+        _tallView(tester);
+        final h = SessionHarness();
+        await h.controller.initialize();
+        final answer = Completer<void>();
+        h.api.onLogin = () => answer.future;
+        if (!accepted) {
+          h.api.loginFailure = const ApiException(
+            statusCode: 401,
+            errorCode: 'invalid_credentials',
+          );
+        }
+        await tester.pumpWidget(
+          FuzeVpnApp(controller: h.controller, autoInitialize: false),
+        );
+        await tester.pumpAndSettle();
+        await tester.tap(find.byKey(const ValueKey('welcome-sign-in')));
+        await tester.pumpAndSettle();
+        await _enterLogin(tester);
+        await tester.tap(find.byKey(const ValueKey('auth-login-submit')));
+        await tester.pump();
+        expect(h.controller.isAuthenticating, isTrue);
+        await tester.ensureVisible(opener.first);
+        await tester.pump();
+        await tester.tap(opener.first);
+        await tester.pump();
+        await tester.pump(const Duration(milliseconds: 500));
+        expect(covering, findsOneWidget);
+
+        answer.complete();
+        await tester.pumpAndSettle();
+        expect(h.controller.isAuthenticating, isFalse);
+        expect(h.controller.isSignedIn, accepted);
+        // What was opened over the form stays where it is.
+        expect(covering, findsOneWidget);
+        expect(
+          find.byType(AuthenticationPage, skipOffstage: false),
+          accepted ? findsNothing : findsOneWidget,
+        );
+        await tester.binding.handlePopRoute();
+        await tester.pumpAndSettle();
+        expect(covering, findsNothing);
+        expect(
+          find.byType(HomeShell),
+          accepted ? findsOneWidget : findsNothing,
+        );
+        expect(
+          find.byType(AuthenticationPage),
+          accepted ? findsNothing : findsOneWidget,
+        );
+        expect(h.api.loginCalls, 1);
+        expect(tester.takeException(), isNull);
+
+        await tester.pumpWidget(const SizedBox());
+        await h.close();
+      });
+    }
+  }
+
+  testWidgets('a login accepted under a link of its dialog removes the '
+      'dialog', (tester) async {
+    _tallView(tester);
+    final h = SessionHarness();
+    await h.controller.initialize();
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('fr'),
+        supportedLocales: AppLanguages.supportedLocales,
+        localeListResolutionCallback: AppLanguages.resolve,
+        localizationsDelegates: AppLocalizationDelegates.all,
+        theme: FuzeVpnTheme.light(),
+        home: const Scaffold(body: Text('accueil')),
+      ),
+    );
+    final BuildContext home = tester.element(find.text('accueil'));
+    unawaited(
+      showDialog<void>(
+        context: home,
+        builder: (_) => AuthenticationDialog(controller: h.controller),
+      ),
+    );
+    await tester.pumpAndSettle();
+    unawaited(
+      showDialog<void>(
+        context: home,
+        builder: (_) => const AlertDialog(content: Text('lien')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await h.controller.signIn(
+      email: 'b@example.test',
+      password: 'fixture password',
+    );
+    await tester.pumpAndSettle();
+    expect(h.controller.isSignedIn, isTrue, reason: observe(h));
+    expect(
+      find.byType(AuthenticationDialog, skipOffstage: false),
+      findsNothing,
+    );
+    expect(find.text('lien'), findsOneWidget);
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    expect(find.text('accueil').hitTestable(), findsOneWidget);
+    expect(tester.takeException(), isNull);
     await tester.pumpWidget(const SizedBox());
     await h.close();
   });
@@ -322,6 +448,103 @@ void main() {
     expect(dialogMessage(), findsOneWidget);
     registering.complete(deviceConfiguration);
     await tester.pump();
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    await h.close();
+  });
+
+  // A restored session whose profile the server keeps masked signs in from
+  // its own page: the controller refuses that login as it refuses a guest's.
+  Future<SessionHarness> maskedSettings(WidgetTester tester) async {
+    _tallView(tester);
+    final h = SessionHarness.guest(
+      session('guest-token'),
+      tunnel: const VpnRuntimeState(phase: VpnRuntimePhase.idle),
+    );
+    h.api.meScript['guest-token'] = <Object>[
+      const UserProfile(
+        userId: 'guest-a',
+        profileRedacted: true,
+        canManageAccount: false,
+        canClaimAccount: false,
+        canUseVpn: true,
+        hasSessionCapabilities: true,
+      ),
+    ];
+    await h.controller.initialize();
+    await h.controller.setLocale(const Locale('fr'));
+    await tester.pumpWidget(
+      FuzeVpnApp(controller: h.controller, autoInitialize: false),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Compte').last);
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('redacted-sign-in')), findsOneWidget);
+    return h;
+  }
+
+  testWidgets('the sign-in of a masked profile waits for the connection that '
+      'would refuse it', (tester) async {
+    final h = await maskedSettings(tester);
+    expect(_button(tester, 'redacted-sign-in').onPressed, isNotNull);
+    final registering = Completer<DeviceConfiguration>();
+    h.api.onRegister = (_, _) => registering.future;
+    unawaited(h.controller.connect());
+    await tester.pump();
+    expect(h.controller.isConnecting, isTrue);
+    expect(_button(tester, 'redacted-sign-in').onPressed, isNull);
+
+    await h.controller.requestUserDisconnect();
+    await tester.pump();
+    await tester.pump();
+    expect(h.controller.isConnecting, isFalse, reason: observe(h));
+    expect(_button(tester, 'redacted-sign-in').onPressed, isNotNull);
+
+    registering.complete(deviceConfiguration);
+    await tester.pump();
+    await tester.pumpWidget(const SizedBox());
+    await h.close();
+  });
+
+  testWidgets('the login page of a masked profile says why it waits, keeps '
+      'what is typed and can be left', (tester) async {
+    final h = await maskedSettings(tester);
+    await tester.tap(find.byKey(const ValueKey('redacted-sign-in')));
+    await tester.pumpAndSettle();
+    await _enterLogin(tester);
+    final message = find.descendant(
+      of: find.byKey(const ValueKey('auth-guest-busy-message')),
+      matching: find.text('Réessayez dans quelques instants.'),
+    );
+    expect(_button(tester, 'auth-login-submit').onPressed, isNotNull);
+    expect(message, findsNothing);
+
+    // Started from the tile or the notification while the page is open.
+    final registering = Completer<DeviceConfiguration>();
+    h.api.onRegister = (_, _) => registering.future;
+    unawaited(h.controller.connect());
+    await tester.pump();
+    expect(h.controller.isConnecting, isTrue);
+    expect(_button(tester, 'auth-login-submit').onPressed, isNull);
+    expect(message, findsOneWidget);
+    final pageScope = find.descendant(
+      of: find.byType(AuthenticationPage),
+      matching: find.byWidgetPredicate((widget) => widget is PopScope),
+    );
+    expect(tester.widget<PopScope<dynamic>>(pageScope.first).canPop, isTrue);
+
+    await h.controller.requestUserDisconnect();
+    await tester.pump();
+    await tester.pump();
+    expect(h.controller.isConnecting, isFalse, reason: observe(h));
+    expect(message, findsNothing);
+    expect(find.text('b@example.test'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('auth-login-submit')));
+    await tester.pumpAndSettle();
+    expect(h.api.loginCalls, 1);
+    expect(h.controller.profile?.userId, 'registered-b', reason: observe(h));
+
+    registering.complete(deviceConfiguration);
     await tester.pump();
     await tester.pumpWidget(const SizedBox());
     await h.close();

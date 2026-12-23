@@ -44,4 +44,12 @@ class QuickTileActionTest {
             assertFalse(code, quickTileFailureOpensApplication(code))
         }
     }
+
+    // A VM that took 96 s to show its first tile (23/12/2026) was still building them after 90 s.
+    @Test fun aSlowDeviceLeavesSystemUiMoreTimeToSettle() {
+        assertEquals(90_000L, systemUiSettledAt(processStart = 20_000L))
+        assertEquals(145_000L, systemUiSettledAt(processStart = 85_000L))
+        // A process started later is no part of the device's start.
+        assertEquals(90_000L, systemUiSettledAt(processStart = 3_600_000L))
+    }
 }

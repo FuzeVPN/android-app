@@ -34,6 +34,22 @@ class SystemVpnProcessRestartWiringTest {
         assertFalse(entry, entry.contains("intent-filter"))
     }
 
+    // SystemUI saves the tile when the device stops: the app must hear of it, and Android wait for the answer.
+    @Test fun theApplicationClearsTheTileBeforeTheDeviceStops() {
+        val application = block(host, "    override fun onCreate() {")
+        assertTrue(application, application.contains("IntentFilter(Intent.ACTION_SHUTDOWN)"))
+        // A process that starts draws the tile again: an abrupt end left what it said before.
+        assertTrue(application, application.indexOf("VpnQuickTileService.requestUpdate(this)") > application.indexOf("AndroidVpnBridge.obtain(this)"))
+        val received = block(application, "override fun onReceive(context: Context, intent: Intent)")
+        val held = received.indexOf("val answer = goAsync()")
+        assertTrue(received, held >= 0 && received.indexOf("VpnQuickTileService.onDeviceStopping(") > held &&
+            received.contains("{ main.postDelayed(finish, TILE_SAVE_MS) }") &&
+            received.contains("main.postDelayed(finish, if (VpnQuickTileService.tileDrawn) TILE_DRAW_MS else TILE_SAVE_MS)") &&
+            received.contains("val finish = Runnable { if (!answered) { answered = true; answer.finish() } }"))
+        // The bridge-host suite only knows a process started long after the device.
+        assertTrue(kotlin("VpnQuickTileService.kt").contains("settledAt = systemUiSettledAt(Process.getStartElapsedRealtime())"))
+    }
+
     @Test fun onlyARestartThisProcessDidNotRequestRestores() {
         val start = block(sentinel, "override fun onStartCommand(")
         assertTrue(start, start.contains("return START_STICKY"))
@@ -295,8 +311,10 @@ class SystemVpnProcessRestartWiringTest {
             assertFalse(forbidden, wait.contains(forbidden))
         }
         // The restart stays armed while either wait runs.
-        assertTrue(block(bridge, "private fun syncProcessRestart() = synchronized(processRestartSyncLock)")
-            .contains("resumeArmedInStorage, alwaysOnWhileEstablished, processRestartWaiting || systemStartReadyWait != null))"))
+        val sync = block(bridge, "private fun syncProcessRestart() = synchronized(processRestartSyncLock)")
+        assertTrue(sync, sync.contains("processRestartWaiting || systemStartReadyWait != null))"))
+        // Without a wait, only a tunnel still in place arms it (review of 23/12/2026).
+        assertTrue(sync, sync.contains("resumeArmedInStorage, alwaysOnWhileEstablished.takeIf { activeProtocol != null },"))
         // The cleanup ends that arming by its job, reads the record again before its IDLE when nothing
         // was reserved, then follows what is left.
         val cleanup = restore.substring(restore.indexOf("val orphan = synchronized(systemStartLock)"))
@@ -372,7 +390,7 @@ class SystemVpnProcessRestartWiringTest {
         assertTrue(restore, restore.contains("systemStartJob = operationScope.launch(start = CoroutineStart.ATOMIC) {"))
         assertFalse(bridge, bridge.contains("SYSTEM_VPN_NETWORK_WAIT_TIMEOUT_MS"))
         assertTrue(source("kotlin/com/fuzevpn/android/SystemVpnResume.kt")
-            .contains("resumable && (alwaysOn == true || restoreWaiting)"))
+            .contains("resumable && (alwaysOn != null || restoreWaiting)"))
     }
 
     // Fourth review of D1 and D2 (27/11): what a system start shows without a tunnel (its wait, the
@@ -438,15 +456,21 @@ class SystemVpnProcessRestartWiringTest {
         assertTrue(publish, publish.contains(
             "if (replacing == null && status == VpnStatus.CONNECTED && protocol != null && activeProtocol == protocol) {"))
         assertEquals(1, bridge.split("establishedTunnel.set(tunnelInstanceEpoch.get())").size - 1)
-        // Its end, and the fourteen places where it ends: a step failing after a published CONNECTED (each
+        // Its end, and the twelve places where it ends: a step failing after a published CONNECTED (each
         // of the three connections), a stop, a revoked identity's cleanup, a tunnel that ended on its
         // own, and a recovery's stop of a Core without a copy of its interface, unconfirmed stop, missing
-        // interface, failed restart without a copy, superseded restart and end, plus both exits for a frozen initial connection.
+        // interface, failed restart without a copy, superseded restart and end.
         assertTrue(bridge, bridge.contains("private fun vpnNoLongerEstablished() = establishedTunnel.set(NO_ESTABLISHED_TUNNEL)"))
-        assertEquals(15, bridge.split("vpnNoLongerEstablished()").size - 1)
-        val frozen = block(bridge, "private fun continueFrozenConnectionLocked(")
-        assertEquals(2, frozen.split("vpnNoLongerEstablished()").size - 1)
-        assertTrue(frozen.indexOf("vpnNoLongerEstablished()") in 0 until frozen.indexOf("wireGuard.disconnect()"))
+        assertEquals(13, bridge.split("vpnNoLongerEstablished()").size - 1)
+        // The recovery of a WireGuard tunnel is no such place: it neither stops an engine nor starts one, since
+        // Android lets packets out of the VPN while an interface replaces another.
+        assertEquals(1, bridge.split("wireGuard.connect(").size - 1)
+        assertTrue(block(bridge, "private fun tryWireGuardStages(").contains("wireGuard.connect("))
+        for (step in listOf("continueFrozenConnectionLocked", "followRecoveryLocked", "tryOtherPathLocked", "moveToStealthLocked",
+            "returnToNodeLocked", "restartStealthOutboundLocked", "refreshWireGuardRecoveryLocked")) {
+            val body = block(bridge, "private fun $step(")
+            assertFalse(body, body.contains("isconnect"))
+        }
         assertTrue(block(bridge, "private suspend fun tunnelEndedUnexpectedly(").contains("vpnNoLongerEstablished()"))
         val stop = block(bridge, "private suspend fun disconnectLocked(")
         assertTrue(stop, stop.indexOf("vpnNoLongerEstablished()") in 0 until stop.indexOf("emitState(VpnStatus.DISCONNECTING, protocol, null)"))
@@ -491,7 +515,7 @@ class SystemVpnProcessRestartWiringTest {
         // that ended for good while the tile read the permanent VPN (review of E1-E3, 28/11).
         val guard = tile.indexOf("if ((stopRestore || stopping) && action == QuickTileAction.CONNECT) {")
         assertTrue(tile, guard >= 0 && tile.indexOf("onComplete(null)", guard) in guard until tile.indexOf("operationScope.launch"))
-        val click = block(kotlin("VpnQuickTileService.kt"), "override fun onClick()")
+        val click = block(kotlin("VpnQuickTileService.kt"), "private fun runClick()")
         val ends = click.indexOf("val stopsRestore = stopping && runtime.userStopEndsSystemRestore()")
         assertTrue(click, ends >= 0 && click.indexOf("if (stopping && !stopsRestore && runtime.userStopOpensSettings()) {") > ends)
         assertTrue(click, click.contains("runtime.toggleFromQuickTile(stopRestore = stopsRestore, stopping = stopping)"))
@@ -554,7 +578,7 @@ class SystemVpnProcessRestartWiringTest {
         val window = restart.indexOf("if (!next || wireGuardRecovery.state != WireGuardRecoveryPolicy.State.RECOVERING) return false")
         assertTrue(restart, window >= 0 && restart.indexOf("stealthStalled = true") > window)
         assertEquals(1, bridge.split("stealthStalled = true").size - 1)
-        val refresh = block(bridge, "private fun refreshWireGuardRecoveryLocked(sample: Boolean): TunnelStatistics?")
+        val refresh = block(bridge, "private fun refreshWireGuardRecoveryLocked(")
         val outbound = refresh.indexOf("refreshStealthOutboundLocked(after)")
         val cleared = refresh.indexOf(
             "if (!wireGuardStealth || wireGuardRecovery.state == WireGuardRecoveryPolicy.State.CONNECTED) stealthStalled = false")

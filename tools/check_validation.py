@@ -46,6 +46,25 @@ LEGACY_ARTIFACTS = {
     'toolchain': 'Flutter3.44.7/Temurin17.0.20.1+1/NDK28.2',
 }
 
+# Historical evidence that states the version it observed elsewhere than in observations.version.
+HISTORICAL_VERSIONS = {
+    'E74008PLAY': lambda observed: {'apk-74008-qa': [observed['client'].split()[0]]},
+    'E74002NETWORK': lambda observed: {'client-74002': [sample['version'] for sample in observed['samples']]},
+}
+
+def observed_versions(key, payload):
+    """Versions an evidence file states itself, by cited artifact."""
+    observed = payload.get('observations', {})
+    if key in HISTORICAL_VERSIONS:
+        return HISTORICAL_VERSIONS[key](observed)
+    return {artifact: [observed['version']] for artifact in payload['artifacts']} if 'version' in observed else {}
+
+def same_version(observed, declared):
+    """The whole declared version, its build number or first word alone, or one tool of a toolchain."""
+    observed, declared = str(observed), str(declared)
+    return bool(observed) and (observed in (declared, declared.rsplit('+', 1)[-1], declared.split(' ', 1)[0])
+                               or observed.replace(' ', '') in declared.split('/'))
+
 def read(path):
     return json.loads(path.read_text(encoding='utf-8-sig'))
 
@@ -73,6 +92,9 @@ def validate(root, registry):
         require(bool(artifact.get('version')), f'{key}: missing version')
         if 'sha256' in artifact or LEGACY_ARTIFACTS.get(key) != artifact.get('version'):
             require(bool(re.fullmatch('[0-9a-f]{64}', str(artifact.get('sha256')))), f'{key}: missing or invalid artifact hash')
+    reference = registry.get('reference_version')
+    require(reference == artifacts.get('apk-74016', {}).get('version'), 'reference_version differs from that of the reference APK')
+    reference_observed = False
     evidence = {}
     supporting_evidence = set()
     for entry in registry.get('evidence', []):
@@ -100,6 +122,18 @@ def validate(root, registry):
                         f'{key}: test evidence without executed test counts')
             for artifact_id, artifact_digest in (bound.items() if isinstance(bound, dict) else []):
                 require(artifact_digest == artifacts.get(artifact_id, {}).get('sha256'), f'{key}: wrong APK or artifact hash')
+            for artifact_id, versions in observed_versions(key, payload).items():
+                declared = artifacts.get(artifact_id, {}).get('version')
+                for version in versions:
+                    require(same_version(version, declared), f'{key}: observed version {version} of {artifact_id}, declared {declared}')
+                    reference_observed |= artifact_id == 'apk-74016' and version == reference
+            observed = payload.get('observations', {})
+            for field in ('base_commit', 'source_snapshot_commit'):
+                if field in observed:
+                    require(observed[field] == registry.get(field), f'{key}: observed {field} differs from the registry')
+            if 'source_commit' in observed:
+                require(all(observed['source_commit'] == artifacts.get(artifact_id, {}).get('source_commit')
+                            for artifact_id in payload['artifacts']), f'{key}: observed source_commit differs from its artifact')
             if historical or static:
                 supporting_evidence.add(key)
             if counts is not None:
@@ -126,6 +160,7 @@ def validate(root, registry):
             evidence[key] = entry
         except (ValueError, KeyError, OSError, json.JSONDecodeError) as error:
             errors.append(f'{key}: {error}')
+    require(reference_observed, f'no evidence observed the reference version {reference}')
     items = {}
     for item in registry.get('items', []):
         key = item.get('id')
@@ -192,7 +227,7 @@ def validate(root, registry):
 
 def render(registry):
     counts = Counter(i['verdict'] for i in registry['items'])
-    lines = ['# Qualification documentée — 0.2.10+74016', '',
+    lines = ['# Qualification documentée — '+registry['reference_version'], '',
              'État daté du 14 octobre 2026. Chaque résultat s’applique uniquement aux versions, environnements et méthodes indiqués. Les preuves publiques sont des extraits expurgés ; leurs originaux restent conservés hors du dépôt.', '',
              f"Bilan : **{len(registry['items'])} points** — " + ', '.join(f"{counts[v]} {COUNT_LABELS[v]}" for v in ['validated','failed','blocked','not_applicable']) + '.', '',
              'Référence APK ARM32/ARM64 : `'+registry['artifacts']['apk-74016']['sha256']+'`.', '',

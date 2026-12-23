@@ -120,11 +120,13 @@ $output = Invoke-Native $Java (@('-cp', $compilerCp, 'org.jetbrains.kotlin.cli.j
     '-jvm-target', '17', '-classpath', $runtimeCp, '-d', $classes) + $sources)
 [IO.File]::WriteAllLines("$OutputDirectory/compile.log", [string[]]@($output | ForEach-Object { $_.ToString() }), [Text.UTF8Encoding]::new($false))
 if ($LASTEXITCODE -ne 0) { $output; throw 'Kotlin compile failed' }
-$output = Invoke-Native $Java @('-cp', "$classes;$runtimeCp", 'org.junit.runner.JUnitCore', 'com.fuzevpn.android.AndroidVpnBridgeHostTest')
+$junitRunner = "$PSScriptRoot/HostJUnit.java"
+$output = Invoke-Native $Java @('-cp', "$classes;$runtimeCp", $junitRunner, 'com.fuzevpn.android.AndroidVpnBridgeHostTest')
 $code = $LASTEXITCODE
 [IO.File]::WriteAllLines("$OutputDirectory/result.log", [string[]]@($output | ForEach-Object { $_.ToString() }), [Text.UTF8Encoding]::new($false))
 $hashes = [ordered]@{}
-foreach ($path in $sources) { $hashes[[IO.Path]::GetFileName($path)] = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
+# The runner counts the cases and decides the exit code: it is part of what this receipt proves.
+foreach ($path in $sources + $junitRunner) { $hashes[[IO.Path]::GetFileName($path)] = (Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
 [ordered]@{started_utc=$started; ended_utc=(Get-Date).ToUniversalTime().ToString('o'); source_root=$SourceRoot;
     java=$Java; module_cache=$ModuleCache; runner_sha256=(Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash.ToLowerInvariant();
     sources_sha256=$hashes; junit_exit_code=$code; expect_failure=[bool]$ExpectFailure} | ConvertTo-Json -Depth 4 |

@@ -17,24 +17,27 @@ class NoticeCard extends StatelessWidget {
     final AppNotice? current = notice;
     if (current == null) return const SizedBox.shrink();
     final ColorScheme scheme = Theme.of(context).colorScheme;
-    final bool confirmation =
-        current.titleKey == 'notice.controller.title' &&
-        const {
-          'password_reset_sent',
-          'verification_email_sent',
-          'device_revoked',
-        }.contains(current.arguments['code']);
-    final bool information =
-        current.titleKey == 'notice.controller.title' &&
-        const {
-          'location_migration_pending',
-          'location_migration_slow',
-        }.contains(current.arguments['code']);
-    final Color foreground = confirmation
-        ? scheme.onSecondaryContainer
-        : information
-        ? scheme.onSurface
-        : scheme.onErrorContainer;
+    final (
+      Color background,
+      Color foreground,
+      IconData symbol,
+    ) = switch (current.kind) {
+      AppNoticeKind.success => (
+        scheme.secondaryContainer,
+        scheme.onSecondaryContainer,
+        Icons.check_circle_outline,
+      ),
+      AppNoticeKind.information => (
+        scheme.surfaceContainerHigh,
+        scheme.onSurface,
+        Icons.info_outline,
+      ),
+      AppNoticeKind.error => (
+        scheme.errorContainer,
+        scheme.onErrorContainer,
+        Icons.error_outline,
+      ),
+    };
     if (current.messageKey == 'network.ipv4Fallback') {
       return Semantics(
         liveRegion: true,
@@ -81,7 +84,7 @@ class NoticeCard extends StatelessWidget {
             ).textTheme.bodyMedium?.copyWith(color: foreground),
           ),
         ],
-        if (current.diagnosticCode != null) ...<Widget>[
+        if (current.supportReference case final String reference) ...<Widget>[
           const SizedBox(height: 10),
           Container(
             padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 7),
@@ -92,7 +95,7 @@ class NoticeCard extends StatelessWidget {
             child: SelectableText(
               context.copy(
                 'notice.diagnosticCode',
-                arguments: <String, Object?>{'code': current.diagnosticCode!},
+                arguments: <String, Object?>{'code': reference},
               ),
               style: FuzeVpnTheme.mono(fontSize: 12, color: foreground),
             ),
@@ -101,9 +104,7 @@ class NoticeCard extends StatelessWidget {
             key: const ValueKey('notice-copy-reference'),
             onPressed: () async {
               try {
-                await Clipboard.setData(
-                  ClipboardData(text: current.diagnosticCode!),
-                );
+                await Clipboard.setData(ClipboardData(text: reference));
               } catch (_) {
                 // The selectable reference above remains the manual fallback.
               }
@@ -114,15 +115,7 @@ class NoticeCard extends StatelessWidget {
         ],
       ],
     );
-    final icon = Icon(
-      confirmation
-          ? Icons.check_circle_outline
-          : information
-          ? Icons.info_outline
-          : Icons.error_outline,
-      color: foreground,
-      size: 22,
-    );
+    final icon = Icon(symbol, color: foreground, size: 22);
     final closeButton = SizedBox(
       width: 48,
       child: IconButton(
@@ -134,11 +127,7 @@ class NoticeCard extends StatelessWidget {
     return Semantics(
       liveRegion: true,
       child: Card(
-        color: confirmation
-            ? scheme.secondaryContainer
-            : information
-            ? scheme.surfaceContainerHigh
-            : scheme.errorContainer,
+        color: background,
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(8),
           side: BorderSide(color: foreground.withValues(alpha: 0.24)),

@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' show max;
 
 import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
@@ -136,12 +137,13 @@ class _FuzeVpnAppState extends State<FuzeVpnApp> with WidgetsBindingObserver {
   }
 
   /// An endpoint override is accepted only in debug builds. Release and
-  /// profile builds always use the production control plane.
+  /// profile builds always use the production control plane. A malformed one
+  /// fails here instead of reaching production unnoticed.
   Uri? _debugBaseUri() {
     if (!kDebugMode || _debugApiBaseUrl.isEmpty) {
       return null;
     }
-    return Uri.tryParse(_debugApiBaseUrl);
+    return Uri.parse(_debugApiBaseUrl);
   }
 
   @override
@@ -199,7 +201,7 @@ class _FuzeVpnAppState extends State<FuzeVpnApp> with WidgetsBindingObserver {
         ),
         _RootScope.app =>
           _controller.isInitializing
-              ? const _StartupPage()
+              ? _StartupPage(controller: _controller)
               : _controller.hasPendingAccountRestoration
               ? _AccountRestorationPage(controller: _controller)
               : _controller.canShowHome
@@ -277,17 +279,6 @@ class _AccountRestorationPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final VpnRuntimePhase phase = controller.presentedTunnelPhase;
-    final bool compactDisconnect =
-        MediaQuery.sizeOf(context).width < 360 &&
-        MediaQuery.textScalerOf(context).scale(16) > 24;
-    final String statusKey = switch (phase) {
-      VpnRuntimePhase.connected => 'status.connected',
-      VpnRuntimePhase.idle => 'status.idle',
-      VpnRuntimePhase.disconnecting => 'status.disconnecting',
-      VpnRuntimePhase.error => 'status.error',
-      _ => 'status.connecting',
-    };
     return _ApplicationStateFrame(
       key: const ValueKey('account-restoration-page'),
       title: context.copy('accountRestoration.title'),
@@ -300,26 +291,9 @@ class _AccountRestorationPage extends StatelessWidget {
         compact: true,
       ),
       children: [
-        FuzePanel(
-          tone: FuzePanelTone.wash,
-          padding: const EdgeInsets.all(14),
-          child: Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Icon(
-                Icons.shield_outlined,
-                size: 20,
-                color: Theme.of(context).colorScheme.secondary,
-              ),
-              const SizedBox(width: 12),
-              Expanded(
-                child: Text(
-                  context.copy(statusKey),
-                  key: const ValueKey('restoration-vpn-status'),
-                ),
-              ),
-            ],
-          ),
+        _VpnStatusPanel(
+          controller: controller,
+          textKey: const ValueKey('restoration-vpn-status'),
         ),
         const SizedBox(height: 20),
         if (controller.offlinePreparedTarget case final target?) ...[
@@ -342,7 +316,8 @@ class _AccountRestorationPage extends StatelessWidget {
           onPressed:
               controller.isRestoringAccount ||
                   controller.isConnecting ||
-                  controller.isGuestActionBusy
+                  controller.isGuestActionBusy ||
+                  controller.guestRetryAfter != null
               ? null
               : controller.retryAccountRestoration,
           icon: controller.isRestoringAccount
@@ -354,37 +329,15 @@ class _AccountRestorationPage extends StatelessWidget {
               : const Icon(Icons.refresh),
           label: Text(context.copy('action.retry')),
         ),
-        if (controller.isGuestActionBusy &&
-            controller.guestRetryAfter != null) ...[
+        if (controller.guestRetryAfter case final DateTime deadline) ...[
           const SizedBox(height: 8),
-          _RetryCountdown(deadline: controller.guestRetryAfter!),
+          _RetryCountdown(deadline: deadline),
         ],
-        // Something of this app to stop: a tunnel (or one that may still run),
-        // or a VPN host native code keeps without one. An error that left
-        // neither has nothing to stop.
-        if (phase != VpnRuntimePhase.idle &&
-            !(phase == VpnRuntimePhase.error &&
-                controller.tunnelState.noTunnelLeft &&
-                !controller.canStopHostWithoutTunnel)) ...[
+        if (_hasVpnToStop(controller)) ...[
           const SizedBox(height: 12),
-          OutlinedButton.icon(
-            key: const ValueKey('restoration-disconnect-vpn'),
-            style: compactDisconnect
-                ? OutlinedButton.styleFrom(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: 8,
-                      vertical: 14,
-                    ),
-                  )
-                : null,
-            onPressed: phase == VpnRuntimePhase.disconnecting
-                ? null
-                : controller.requestUserDisconnect,
-            icon: compactDisconnect ? null : const Icon(Icons.link_off),
-            label: Text(
-              context.copy('connection.disconnect'),
-              textAlign: TextAlign.center,
-            ),
+          _DisconnectButton(
+            controller: controller,
+            buttonKey: const ValueKey('restoration-disconnect-vpn'),
           ),
         ],
         // A TV has no VPN settings to open.
@@ -410,6 +363,87 @@ class _AccountRestorationPage extends StatelessWidget {
           ),
         ],
       ],
+    );
+  }
+}
+
+/// Something of this app to stop: a tunnel (or one that may still run), or a
+/// VPN host native code keeps without one. An error that left neither has
+/// nothing to stop.
+bool _hasVpnToStop(VpnAppController controller) =>
+    switch (controller.presentedTunnelPhase) {
+      VpnRuntimePhase.idle => false,
+      VpnRuntimePhase.error =>
+        !controller.tunnelState.noTunnelLeft ||
+            controller.canStopHostWithoutTunnel,
+      _ => true,
+    };
+
+/// The state of the VPN on the pages shown before the account is known.
+class _VpnStatusPanel extends StatelessWidget {
+  const _VpnStatusPanel({required this.controller, required this.textKey});
+
+  final VpnAppController controller;
+  final Key textKey;
+
+  @override
+  Widget build(BuildContext context) => FuzePanel(
+    tone: FuzePanelTone.wash,
+    padding: const EdgeInsets.all(14),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Icon(
+          Icons.shield_outlined,
+          size: 20,
+          color: Theme.of(context).colorScheme.secondary,
+        ),
+        const SizedBox(width: 12),
+        Expanded(
+          child: Text(
+            context.copy(switch (controller.presentedTunnelPhase) {
+              VpnRuntimePhase.connected => 'status.connected',
+              VpnRuntimePhase.idle => 'status.idle',
+              VpnRuntimePhase.disconnecting => 'status.disconnecting',
+              VpnRuntimePhase.error => 'status.error',
+              _ => 'status.connecting',
+            }),
+            key: textKey,
+          ),
+        ),
+      ],
+    ),
+  );
+}
+
+/// « Se déconnecter » on the same pages.
+class _DisconnectButton extends StatelessWidget {
+  const _DisconnectButton({required this.controller, required this.buttonKey});
+
+  final VpnAppController controller;
+  final Key buttonKey;
+
+  @override
+  Widget build(BuildContext context) {
+    final bool compact =
+        MediaQuery.sizeOf(context).width < 360 &&
+        MediaQuery.textScalerOf(context).scale(16) > 24;
+    return OutlinedButton.icon(
+      key: buttonKey,
+      style: compact
+          ? OutlinedButton.styleFrom(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 14),
+            )
+          : null,
+      onPressed:
+          controller.presentedTunnelPhase == VpnRuntimePhase.disconnecting
+          ? null
+          : controller.requestUserDisconnect,
+      icon: compact ? null : const Icon(Icons.link_off),
+      label: Text(
+        context.copy('connection.disconnect'),
+        textAlign: TextAlign.center,
+      ),
     );
   }
 }
@@ -449,7 +483,7 @@ class _RetryCountdownState extends State<_RetryCountdown> {
       context.copy(
         'notice.retryAfter',
         arguments: <String, Object?>{
-          'seconds': ((milliseconds + 999) ~/ 1000).clamp(1, 60),
+          'seconds': max(1, (milliseconds + 999) ~/ 1000),
         },
       ),
       key: const ValueKey('restoration-retry-countdown'),
@@ -565,8 +599,14 @@ class _SessionTerminationPage extends StatelessWidget {
   }
 }
 
+/// Shown until the account and the catalogue answered, up to their whole
+/// delay on a silent network. A VPN already running (permanent VPN, tile,
+/// closed app) is shown and can be stopped meanwhile. That stop never takes
+/// the remote's focus by itself: OK pressed to open the app must not press it.
 class _StartupPage extends StatelessWidget {
-  const _StartupPage();
+  const _StartupPage({required this.controller});
+
+  final VpnAppController controller;
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -576,42 +616,63 @@ class _StartupPage extends StatelessWidget {
           padding: const EdgeInsets.all(24),
           child: ConstrainedBox(
             constraints: const BoxConstraints(maxWidth: 440),
-            child: FuzePanel(
-              tone: FuzePanelTone.dark,
-              padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 40),
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: <Widget>[
-                  const Center(
-                    child: FuzeBrand(emblemSize: 44, color: FuzeVpnTheme.paper),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: <Widget>[
+                _progress(context),
+                if (_hasVpnToStop(controller)) ...<Widget>[
+                  const SizedBox(height: 16),
+                  _VpnStatusPanel(
+                    controller: controller,
+                    textKey: const ValueKey('startup-vpn-status'),
                   ),
-                  const SizedBox(height: 36),
-                  const Center(
-                    child: SizedBox(
-                      width: 24,
-                      height: 24,
-                      child: CircularProgressIndicator(
-                        strokeWidth: 2,
-                        color: FuzeVpnTheme.signal,
-                      ),
-                    ),
-                  ),
-                  const SizedBox(height: 20),
-                  Text(
-                    context.copy('startup'),
-                    textAlign: TextAlign.center,
-                    style: FuzeVpnTheme.mono(
-                      fontSize: 12,
-                      color: FuzeVpnTheme.paper,
-                    ),
+                  const SizedBox(height: 12),
+                  _DisconnectButton(
+                    controller: controller,
+                    buttonKey: const ValueKey('startup-disconnect-vpn'),
                   ),
                 ],
-              ),
+              ],
             ),
           ),
         ),
       ),
+    ),
+  );
+
+  Widget _progress(BuildContext context) => FuzePanel(
+    tone: FuzePanelTone.dark,
+    padding: const EdgeInsets.symmetric(horizontal: 28, vertical: 40),
+    child: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        const Center(
+          // A narrow window shrinks the wordmark instead of cutting it.
+          child: FittedBox(
+            fit: BoxFit.scaleDown,
+            child: FuzeBrand(emblemSize: 44, color: FuzeVpnTheme.paper),
+          ),
+        ),
+        const SizedBox(height: 36),
+        const Center(
+          child: SizedBox(
+            width: 24,
+            height: 24,
+            child: CircularProgressIndicator(
+              strokeWidth: 2,
+              color: FuzeVpnTheme.signal,
+            ),
+          ),
+        ),
+        const SizedBox(height: 20),
+        Text(
+          context.copy('startup'),
+          textAlign: TextAlign.center,
+          style: FuzeVpnTheme.mono(fontSize: 12, color: FuzeVpnTheme.paper),
+        ),
+      ],
     ),
   );
 }
@@ -795,9 +856,11 @@ void _registerBundledLicenses() {
     yield LicenseEntryWithLineBreaks(
       <String>['github.com/xtls/xray-core'],
       'Xray-core 26.11.9 (commit 676eaf66f8f0), used by Stealth mode. '
-      'FuzeVPN modified 2 files, app/proxyman/inbound/worker.go '
-      '(larger local UDP queues) and transport/internet/splithttp/dialer.go '
-      '(an XHTTP cache per outbound). The modified files and their patch '
+      'FuzeVPN modified 3 files, app/proxyman/inbound/worker.go '
+      '(larger local UDP queues), transport/internet/splithttp/dialer.go '
+      '(an XHTTP cache per outbound) and '
+      'transport/internet/reality/reality.go (a failed REALITY negotiation '
+      'closes its connection). The modified files and their patch '
       'are available at https://github.com/FuzeVPN/android-app '
       '(android/source-distribution).\n\n'
       '${await rootBundle.loadString('assets/licenses/XRAY-CORE.txt')}',

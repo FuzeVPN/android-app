@@ -245,11 +245,11 @@ class AppLocalizationsUk extends AppLocalizations {
   String get splitTunnel_title => 'Програми поза VPN';
 
   @override
-  String get splitTunnel_allInVpn => 'Усі програми використовують VPN.';
+  String get splitTunnel_allInVpn => 'Жодну програму не виключено з VPN.';
 
   @override
   String get splitTunnel_intro =>
-      'Позначені програми не використовують VPN: вони підключаються через вашу звичайну мережу з вашою справжньою IP-адресою. FuzeVPN завжди залишається у VPN.';
+      'Позначені програми не використовують VPN: вони підключаються через вашу звичайну мережу з вашою справжньою IP-адресою. FuzeVPN не можна виключити з VPN. Іншому профілю Android, наприклад робочому, потрібен власний VPN.';
 
   @override
   String get splitTunnel_search => 'Пошук програми';
@@ -271,6 +271,10 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Поточне підключення зберігає список, з яким воно почалося. Новий список застосовується з наступного підключення або одразу після повторного підключення.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Під час перепідключення всі ваші програми можуть ненадовго використовувати звичайну мережу з вашою справжньою IP-адресою.';
 
   @override
   String get splitTunnel_reconnect => 'Перепідключити';
@@ -332,11 +336,14 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'До цього пристрою прив’язано інший профіль AmneziaWG. Перш ніж створити новий профіль, видаліть старий.';
+      'До цього пристрою досі прив’язано старий профіль AmneziaWG. Щоб створити новий, виберіть інше розташування або видаліть цей пристрій у розділі «Обліковий запис» → «Керувати моїми пристроями», а потім підключіться знову.';
 
   @override
   String get connection_amneziaTimeout =>
       'Не вдалося підключитися через AmneziaWG. Спробуйте інший протокол або іншу мережу.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG не відповідає';
 
   @override
   String get connection_amneziaRemoved =>
@@ -387,7 +394,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Підтвердьте свою електронну адресу, щоб користуватися VPN на цьому телефоні.';
+      'Підтвердьте свою електронну адресу, щоб користуватися VPN на цьому пристрої.';
 
   @override
   String get verification_resend => 'Надіслати лист повторно';
@@ -522,11 +529,22 @@ class AppLocalizationsUk extends AppLocalizations {
   String get devices_empty => 'Ще не зареєстровано жодного VPN-пристрою.';
 
   @override
+  String get devices_outdated => 'Можливо, цей список застарів.';
+
+  @override
   String get devices_firstConnection =>
-      'Ваш телефон буде додано під час першого підключення.';
+      'Цей пристрій буде додано під час першого підключення.';
 
   @override
   String get devices_thisDevice => 'Цей пристрій';
+
+  @override
+  String get devices_removed =>
+      'Цей пристрій видалено з вашого облікового запису. Підключіть VPN, щоб знову зареєструвати пристрій.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Цей пристрій видалено з вашого облікового запису, тому його VPN більше не може працювати. Зупиніть VPN, а потім підключіться знову, щоб повторно зареєструвати пристрій.';
 
   @override
   String devices_added(Object date) {
@@ -597,7 +615,7 @@ class AppLocalizationsUk extends AppLocalizations {
   String get theme_dark => 'Темна';
 
   @override
-  String get language_system => 'Мова телефону';
+  String get language_system => 'Мова пристрою';
 
   @override
   String get language_fr => 'Français';
@@ -616,7 +634,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Цей телефон буде відключено від VPN, і він втратить доступ. Дані його VPN-з’єднання буде видалено після підтвердження сервером.';
+      'Цей пристрій буде відключено від VPN, і він втратить доступ. Дані його VPN-з’єднання буде видалено після підтвердження сервером.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -628,7 +646,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN буде зупинено, і вам доведеться ввійти знову. Ваші зашифровані ключі VPN залишаться на цьому телефоні для наступного підключення.';
+      'VPN буде зупинено, і вам доведеться ввійти знову. Ваші зашифровані ключі VPN залишаться на цьому пристрої для наступного підключення.';
 
   @override
   String get action_cancel => 'Скасувати';
@@ -1238,7 +1256,7 @@ class AppLocalizationsUk extends AppLocalizations {
       'openvpn_profile_rejected':
           'Профіль, отриманий від сервера, несумісний. Створіть цей пристрій знову й спробуйте ще раз.',
       'openvpn_identity_inconsistent':
-          'Сертифікат не відповідає захищеній ідентифікації цього телефона. Локальний профіль не замінено.',
+          'Сертифікат не відповідає захищеній ідентифікації цього пристрою. Локальний профіль не замінено.',
       'tls_handshake_failed':
           'Сервер відхилив узгодження TLS. Якщо проблема не зникне, створіть профіль знову.',
       'tls_alert_unknown_ca':
@@ -1507,7 +1525,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Збережіть цей звіт на телефоні, щоб він залишився після закриття програми.';
+      'Збережіть цей звіт на пристрої, щоб він залишився після закриття програми.';
 
   @override
   String get diagnostics_run => 'Запустити діагностику';
@@ -1533,6 +1551,10 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Не вдалося надіслати. Ваш локальний звіт досі доступний.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Не вдалося надіслати звіт, і він уже недоступний. Запустіть діагностику знову.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1656,6 +1678,11 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'Зараз P2P не дозволено на жодному сервері.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: P2P більше не дозволено.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1814,6 +1841,10 @@ class AppLocalizationsUk extends AppLocalizations {
       'Тимчасово недоступно. Ваш вибір збережено.';
 
   @override
+  String get adBlocker_privateDns =>
+      '«Приватний DNS-сервер», заданий в Android, може заважати блокуванню реклами. Виберіть для нього «Автоматично».';
+
+  @override
   String get adBlocker_loadFailed =>
       'Не вдалося завантажити це налаштування. Спробуйте ще раз.';
 
@@ -1859,6 +1890,10 @@ class AppLocalizationsUk extends AppLocalizations {
       'Відключіть VPN, щоб побачити й дозволити адресу вашої мережі.';
 
   @override
+  String get smartDns_otherVpn =>
+      'Активний інший VPN: можливо, це його адреса, а не адреса вашого дому.';
+
+  @override
   String get smartDns_ipv4Required =>
       'Для SmartDNS потрібна адреса IPv4, а ця мережа її не надає.';
 
@@ -1875,8 +1910,26 @@ class AppLocalizationsUk extends AppLocalizations {
       'Ви досягли обмеження на зміну адреси. Спробуйте пізніше.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Наступна зміна можлива: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Мережа тим часом змінилася: перевірте дозволену адресу.';
+
+  @override
   String get smartDns_setup =>
       'Коли вашу адресу буде дозволено, введіть ці адреси DNS у налаштуваннях мережі телевізора, консолі або роутера.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Адресу скопійовано: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Не вдалося скопіювати адресу. Введіть її вручну так, як показано.';
 
   @override
   String get smartDns_fallback =>

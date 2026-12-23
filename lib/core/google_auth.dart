@@ -1,3 +1,4 @@
+import 'api_date.dart';
 import 'models.dart';
 
 /// Temporary Google tickets are not FuzeVPN sessions and grant no VPN access.
@@ -318,7 +319,7 @@ String _googleText(Map<String, dynamic> json, String key) {
 }
 
 DateTime _googleExpiry(Map<String, dynamic> json) {
-  final expiry = DateTime.tryParse(_googleText(json, 'expires_at'));
+  final expiry = tryParseApiDate(_googleText(json, 'expires_at'));
   if (expiry == null) {
     throw const FormatException('invalid_google_auth_expiry');
   }

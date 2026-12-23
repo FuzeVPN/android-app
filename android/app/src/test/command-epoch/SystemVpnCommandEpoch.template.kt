@@ -206,6 +206,8 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
     // No network callback here: a wait for a network only looks once, then waits for a report.
     private val physicalNetworkSignal = PhysicalNetworkSignal<Any>()
     private var processRestartUnreserved = false
+    // Read by the extracted check of the permanent VPN: Android's own start is always for this app's.
+    @Volatile private var restoreWithoutPermanentVpn: Boolean? = null
     // Written only, by the extracted process-restart wait.
     private var processRestartWaiting = false
     // Android's own start that found no network waits for one, the record READY: read by the tests
@@ -221,6 +223,7 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
     // Read again by the extracted cleanup of a process restart's wait; nothing to read here.
     private fun systemProtectionSnapshot(refresh: Boolean = false): Map<String, Any?> = emptyMap()
     private fun syncProcessRestart() {}
+    private fun noteDurableResume(@Suppress("UNUSED_PARAMETER") encoded: String?) {}
     // The extracted tile click holds the process-restart arming until its work ends.
     private fun holdProcessRestart(): () -> Unit = {}
     // Read by the extracted tile click only when the tile service asks it to stop a system start's
@@ -260,6 +263,8 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
     @Volatile var sessionHook: () -> Unit = {}
     private fun localSession(accountId: String, deviceId: String): String { sessionHook(); return "synthetic-session" }
     private fun quickTileProfileSnapshot(): QuickTileProfile? = quickTileProfiles.read()
+    // The checks of the extracted tile click this fixture observes; the bridge host tests run the others.
+    private fun checkQuickTileProfile(profile: QuickTileProfile) { localSession(profile); localIdentity(profile) }
     private fun localIdentity(profile: QuickTileProfile): String {
         val call = identityCalls.incrementAndGet()
         if (call == 1 && blockFirstIdentity) {

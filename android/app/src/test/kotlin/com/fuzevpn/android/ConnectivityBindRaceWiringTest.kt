@@ -51,8 +51,8 @@ class ConnectivityBindRaceWiringTest {
     // Without the callback the tracker never learns a network and its inventory read throws too:
     // the recovery would show a network wait for the whole session. CONNECTED is published anyway.
     @Test fun wireGuardRecoveryStartsOnlyWithThePhysicalCallback() {
-        val postProof = block(bridge,
-            "NativeConnectionTiming.span(timing, \"postproof_notification\") { sessionLifecycle.current(ticket) {")
+        val postProof = block(block(bridge, "private fun startWireGuardLocked("),
+            "NativeConnectionTiming.span(timing, \"postproof_notification\") {")
         val guarded = block(postProof, "if (physicalCallbackRegistered) {")
         val outside = postProof.replace(guarded, "")
         for (line in listOf(
@@ -67,7 +67,14 @@ class ConnectivityBindRaceWiringTest {
             assertTrue(guarded, guarded.contains(line))
             assertFalse(outside, outside.contains(line))
         }
-        assertEquals(bridge, 1, count(bridge, "wireGuardRecovery.start("))
+        // Without it, only a tunnel that stopped answering is followed, a network taken as present
+        // unless Android says that none is.
+        val suspected = block(bridge, "private fun continueFrozenConnectionLocked(")
+        assertTrue(suspected, suspected.contains("val networks = recoveryNetworksLocked()"))
+        assertEquals(suspected, 1, count(suspected, "wireGuardRecovery.start(instance, networks, statistics)"))
+        assertTrue(block(bridge, "private fun recoveryNetworksLocked()").contains(
+            "if (physicalCallbackRegistered) it else it.copy(available = physicalNetworkPresent())"))
+        assertEquals(bridge, 2, count(bridge, "wireGuardRecovery.start("))
         assertEquals(bridge, 1, count(bridge, "wireGuardRecoveryInstance = tunnelInstanceEpoch.get()"))
         val connected = postProof.indexOf("emitState(VpnStatus.CONNECTED, VpnProtocol.WIREGUARD, null)")
         assertTrue(postProof, connected >= 0 && connected < postProof.indexOf(guarded))
@@ -83,7 +90,11 @@ class ConnectivityBindRaceWiringTest {
         val failure = block(bridge, "private fun handleOpenVpnFailure(")
         assertFalse(failure, failure.contains(
             "if (reconnect && !physicalCallbackRegistered) recoveryPolicy.networkLost(generation)"))
-        val reconnect = failure.indexOf("val reconnect = code == \"openvpn_reconnect_required\"")
+        // An interruption, or the expiry of a certificate that the same recovery renews.
+        assertTrue(bridge, Regex("""fun recoverableOpenVpnFailure\(code: String\): Boolean =\s+""" +
+            """code == "openvpn_reconnect_required" \|\| """ +
+            """\(code == "tls_certificate_expired" && openVpn\.sessionCertificateDue\(\)\)\s""").containsMatchIn(bridge))
+        val reconnect = failure.indexOf("val reconnect = recoverableOpenVpnFailure(code)")
         val guard = block(failure, "if (reconnect && !physicalCallbackRegistered && physicalNetworkVanished()) {")
         val guardAt = failure.indexOf(guard)
         val claim = failure.indexOf("recoveryPolicy.claimNetworkChange(generation)")

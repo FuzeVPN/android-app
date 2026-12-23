@@ -87,9 +87,8 @@ extension _GoogleAccountOperations on VpnAppController {
     if (_session != null) {
       // Only the explicit login screen reaches here; the guest is kept until
       // the candidate is proven. No subscription, device or key is transferred.
-      final store = _guestStore;
-      if (store != null) await store.writeGuestAutoResume(false);
-      if (!_googleIdentityMatches(before) || !isCurrent()) return false;
+      // This voluntary end revokes the automatic guest resume with the session
+      // it erases: until then, going back leaves the guest as it was.
       final oldToken = token;
       // Written by native code before the end erases the session, as in
       // _signOut.
@@ -142,6 +141,23 @@ extension _GoogleAccountOperations on VpnAppController {
     }
   }
 
+  /// The pending intent, which holds every other guest action back, hands its
+  /// own guest over to the renewal. A guest that cannot be renewed keeps its
+  /// session and its tunnel here: the intent stays cancellable, and the next
+  /// ordinary request ends that session.
+  Future<bool> _renewGoogleGuest(GoogleIdentitySnapshot before) async {
+    final owner = _googleGuestOwner;
+    if (!_googleIdentityMatches(before) ||
+        profile?.isGuest != true ||
+        owner == null ||
+        !identical(_guestActionOwner, owner)) {
+      return false;
+    }
+    return await _renewGuestSession(owner: owner) == _GuestRecovery.admitted &&
+        !_disposed &&
+        profile?.userId == before.userId;
+  }
+
   Future<bool> _admitGoogleClaim(
     GoogleIdentitySnapshot before,
     bool Function() isCurrent,
@@ -169,6 +185,9 @@ extension _GoogleAccountOperations on VpnAppController {
       _guestStore?.clearGuestCredentials() ?? Future<void>.value(),
     );
     if (!isCurrent() || !_googleIdentityMatches(before)) return false;
+    if (_googleAuth.claimEmailUnsent && mayNeedEmailVerification) {
+      notice = _controllerNotice('account_created_email_unavailable');
+    }
     _guestMessage = 'guest.claimSuccess';
     return true;
   }

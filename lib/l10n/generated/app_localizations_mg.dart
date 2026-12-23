@@ -244,11 +244,12 @@ class AppLocalizationsMg extends AppLocalizations {
   String get splitTunnel_title => 'Fampiharana ivelan’ny VPN';
 
   @override
-  String get splitTunnel_allInVpn => 'Mampiasa ny VPN ny fampiharana rehetra.';
+  String get splitTunnel_allInVpn =>
+      'Tsy misy fampiharana nesorina tamin’ny VPN.';
 
   @override
   String get splitTunnel_intro =>
-      'Tsy mampiasa ny VPN ireo fampiharana misy marika: mifandray amin’ny alalan’ny tambajotra mahazatra anareo izy ireo, miaraka amin’ny adiresy IP-nareo tena izy. Mijanona ao anatin’ny VPN foana ny FuzeVPN.';
+      'Tsy mampiasa ny VPN ireo fampiharana misy marika: mifandray amin’ny alalan’ny tambajotra mahazatra anareo izy ireo, miaraka amin’ny adiresy IP-nareo tena izy. Tsy azo esorina amin’ny VPN ny FuzeVPN. Mila VPN ho azy manokana ny profil Android hafa, toy ny profil ho an’ny asa.';
 
   @override
   String get splitTunnel_search => 'Hitady fampiharana';
@@ -270,6 +271,10 @@ class AppLocalizationsMg extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Ny fifandraisana amin’izao fotoana izao dia mitazona ny lisitra nanombohany. Ny lisitra vaovao dia mihatra manomboka amin’ny fifandraisana manaraka, na avy hatrany raha mifandray indray ianareo.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Mandritra ny fifandraisana indray, mety handalo vetivety amin’ny tambajotra mahazatra anareo ny fampiharanareo rehetra, miaraka amin’ny adiresy IP-nareo tena izy.';
 
   @override
   String get splitTunnel_reconnect => 'Hifandray indray';
@@ -331,11 +336,14 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Misy profil AmneziaWG hafa mifandray amin’ity fitaovana ity. Esory aloha ny taloha vao mamorona vaovao.';
+      'Misy profil AmneziaWG taloha mbola mifandray amin’ity fitaovana ity. Raha hamorona vaovao, misafidiana toerana hafa na esory ity fitaovana ity ao amin’ny Kaonty → Hitantana ny fitaovako, avy eo mifandraisa indray.';
 
   @override
   String get connection_amneziaTimeout =>
       'Tsy nahomby ny fifandraisana tamin’ny alalan’ny AmneziaWG. Manandrama protokole na tambajotra hafa.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'Tsy mamaly ny AmneziaWG';
 
   @override
   String get connection_amneziaRemoved =>
@@ -386,7 +394,7 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Hamarino ny adiresy e-mail mba hampiasana ny VPN amin’ity telefaona ity.';
+      'Hamarino ny adiresy e-mail mba hampiasana ny VPN amin’ity fitaovana ity.';
 
   @override
   String get verification_resend => 'Alefaso indray ny e-mail';
@@ -521,11 +529,22 @@ class AppLocalizationsMg extends AppLocalizations {
   String get devices_empty => 'Tsy mbola misy fitaovana VPN voasoratra.';
 
   @override
+  String get devices_outdated => 'Mety tsy voahavao ity lisitra ity.';
+
+  @override
   String get devices_firstConnection =>
-      'Ho ampidirina amin’ny fifandraisana voalohany ny telefaonanareo.';
+      'Ho ampidirina amin’ny fifandraisana voalohany ity fitaovana ity.';
 
   @override
   String get devices_thisDevice => 'Ity fitaovana ity';
+
+  @override
+  String get devices_removed =>
+      'Nesorina tamin’ny kaontinareo ity fitaovana ity. Ampifandraiso ny VPN mba hanoratana azy indray.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Nesorina tamin’ny kaontinareo ity fitaovana ity, ka tsy afaka mandeha intsony ny VPN ao aminy. Ajanony io VPN io, avy eo mifandraisa indray mba hanoratana indray ilay fitaovana.';
 
   @override
   String devices_added(Object date) {
@@ -596,7 +615,7 @@ class AppLocalizationsMg extends AppLocalizations {
   String get theme_dark => 'Maizina';
 
   @override
-  String get language_system => 'Fitenin’ny telefaona';
+  String get language_system => 'Fitenin’ny fitaovana';
 
   @override
   String get language_fr => 'Français';
@@ -615,7 +634,7 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Hiala amin’ny VPN ity telefaona ity ary tsy hahazo miditra intsony. Ho esorina ny angon-drakitra momba ny fifandraisana VPN aminy rehefa voamarin’ny mpizara.';
+      'Hiala amin’ny VPN ity fitaovana ity ary tsy hahazo miditra intsony. Ho esorina ny angon-drakitra momba ny fifandraisana VPN aminy rehefa voamarin’ny mpizara.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -627,7 +646,7 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'Hiato ny VPN ary mila miditra indray ianareo. Hijanona amin’ity telefaona ity ny fanalahidy VPN voafina ho an’ny fifandraisana manaraka.';
+      'Hiato ny VPN ary mila miditra indray ianareo. Hijanona amin’ity fitaovana ity ny fanalahidy VPN voafina ho an’ny fifandraisana manaraka.';
 
   @override
   String get action_cancel => 'Hanafoana';
@@ -1252,7 +1271,7 @@ class AppLocalizationsMg extends AppLocalizations {
       'openvpn_profile_rejected':
           'Tsy mifanaraka ny profil voaray avy amin’ny mpizara. Forony indray ity fitaovana ity, avy eo andramo indray.',
       'openvpn_identity_inconsistent':
-          'Tsy mifanaraka amin’ny fanamarinan-tena voaaro an’ity telefaona ity ny sertifika. Tsy nisy profil eo an-toerana nosoloina.',
+          'Tsy mifanaraka amin’ny fanamarinan-tena voaaro an’ity fitaovana ity ny sertifika. Tsy nisy profil eo an-toerana nosoloina.',
       'tls_handshake_failed':
           'Nolavin’ny mpizara ny fifampiraharahana TLS. Forony indray ny profil raha mbola misy ny olana.',
       'tls_alert_unknown_ca':
@@ -1528,7 +1547,7 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Tahirizo ity tatitra ity amin’ny telefaona mba hitazonana azy aorian’ny fanakatonana ny fampiharana.';
+      'Tahirizo ity tatitra ity amin’ity fitaovana ity mba hitazonana azy aorian’ny fanakatonana ny fampiharana.';
 
   @override
   String get diagnostics_run => 'Hanao diagnostika';
@@ -1555,6 +1574,10 @@ class AppLocalizationsMg extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Tsy nahomby ny fandefasana. Mbola misy ny tatitra eo an-toerana.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Tsy nahomby ny fandefasana ary tsy misy intsony ity tatitra ity. Manaova diagnostika indray.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1678,6 +1701,11 @@ class AppLocalizationsMg extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'Tsy avela amin’ny mpizara rehetra ny P2P amin’izao fotoana izao.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: tsy avela intsony ny P2P.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1835,6 +1863,10 @@ class AppLocalizationsMg extends AppLocalizations {
       'Tsy azo ampiasaina vonjimaika. Voatahiry ny safidinareo.';
 
   @override
+  String get adBlocker_privateDns =>
+      'Mety hahatonga ny dokam-barotra tsy ho voasakana ny “DNS manokana” (DNS privé) voafidy ao amin’ny Android. Ataovy “Ho azy” (Automatique) izy io.';
+
+  @override
   String get adBlocker_loadFailed =>
       'Tsy afaka nampidina ity fikirana ity. Andramo indray.';
 
@@ -1880,6 +1912,10 @@ class AppLocalizationsMg extends AppLocalizations {
       'Ampiato ny VPN mba hahitana sy hanomezana alalana ny adiresin’ny tambajotranareo.';
 
   @override
+  String get smartDns_otherVpn =>
+      'Misy VPN hafa mavitrika: mety ho an’io VPN io ity adiresy ity, fa tsy an’ny tranonareo.';
+
+  @override
   String get smartDns_ipv4Required =>
       'Mila adiresy IPv4 ny SmartDNS, ary tsy manome izany ity tambajotra ity.';
 
@@ -1896,8 +1932,26 @@ class AppLocalizationsMg extends AppLocalizations {
       'Efa tratranareo ny fetran’ny fanovana adiresy. Andramo indray any aoriana.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Fanovana manaraka azo atao: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Niova ny tambajotra tao anatin’izany: hamarino ny adiresy nahazoan-dalana.';
+
+  @override
   String get smartDns_setup =>
       'Rehefa nahazo alalana ny adiresinareo, ampidiro ao amin’ny fikirana tambajotran’ny fahitalavitra, console na routeur anareo ireto adiresy DNS ireto.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Voakopia ny adiresy: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Tsy afaka mikopia ny adiresy. Soraty araka izay aseho izy.';
 
   @override
   String get smartDns_fallback =>

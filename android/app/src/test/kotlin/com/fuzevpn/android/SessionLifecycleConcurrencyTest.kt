@@ -55,6 +55,69 @@ class SessionLifecycleConcurrencyTest {
         assertFalse(prepared)
     }
 
+    // Android's main thread reads a ticket at every command and receives the sign-out itself.
+    @Test fun aSlowStorageWriteDelaysNeitherATicketNorAnEnd() {
+        for (write in listOf<(SessionLifecycle, Long, () -> Unit) -> Unit>(
+            { gate, ticket, store -> gate.mutate(ticket) { store() } },
+            { gate, ticket, store -> gate.current(ticket) { store() } },
+        )) {
+            val gate = SessionLifecycle()
+            val ticket = gate.ticket()
+            val writing = CountDownLatch(1)
+            val release = CountDownLatch(1)
+            val steps = java.util.Collections.synchronizedList(mutableListOf<String>())
+            val executor = Executors.newFixedThreadPool(3) { Thread(it).apply { isDaemon = true } }
+            try {
+                val stored = executor.submit { write(gate, ticket) { writing.countDown(); await(release); steps += "written" } }
+                await(writing)
+                executor.submit {
+                    assertEquals(ticket, gate.ticket())
+                    assertTrue(gate.isCurrent(ticket))
+                    gate.check(ticket)
+                    gate.publish(ticket) { steps += "published" }
+                    gate.beginEnd()
+                    assertTrue(gate.termination!!.inProgress)
+                }.get(1, TimeUnit.SECONDS)
+                assertThrows(VpnNativeException::class.java) { gate.publish(ticket) { fail("published after the end") } }
+                gate.publishIfCurrent(ticket) { fail("published after the end") }
+                val purge = executor.submit { gate.purge { steps += "purged" } }
+                assertThrows(java.util.concurrent.TimeoutException::class.java) { purge.get(200, TimeUnit.MILLISECONDS) }
+                release.countDown()
+                stored.get(2, TimeUnit.SECONDS)
+                purge.get(2, TimeUnit.SECONDS)
+                // What was admitted before the end is stored before its purge, which therefore erases it.
+                assertEquals(listOf("published", "written", "purged"), steps.toList())
+                assertThrows(VpnNativeException::class.java) { gate.mutate(ticket) { fail("written after the end") } }
+            } finally {
+                release.countDown()
+                executor.shutdownNow()
+            }
+        }
+    }
+
+    @Test fun aSessionStoredWhileItEndsIsNotOpenedAgain() {
+        val gate = SessionLifecycle()
+        gate.beginEnd()
+        gate.finish(SessionTermination(tunnelStopped = true, sessionCleared = true))
+        val ticket = gate.ticket()
+        val writing = CountDownLatch(1)
+        val release = CountDownLatch(1)
+        val executor = Executors.newSingleThreadExecutor { Thread(it).apply { isDaemon = true } }
+        try {
+            val signIn = executor.submit { gate.activate(ticket) { writing.countDown(); await(release) } }
+            await(writing)
+            gate.beginEnd()
+            release.countDown()
+            val error = assertThrows(ExecutionException::class.java) { signIn.get(2, TimeUnit.SECONDS) }
+            assertEquals("session_operation_cancelled", (error.cause as VpnNativeException).code)
+            assertFalse(gate.isCurrent(gate.ticket()))
+            assertTrue(gate.termination!!.inProgress)
+        } finally {
+            release.countDown()
+            executor.shutdownNow()
+        }
+    }
+
     private fun assertPreparationAllowsCallback(
         activate: Boolean,
         readSession: (SessionLifecycle, Long) -> Unit,

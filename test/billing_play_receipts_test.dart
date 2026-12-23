@@ -419,6 +419,62 @@ void main() {
     expect(both.gateway.managementOpened, 1);
   });
 
+  for (final (label, server, receipt, message, block)
+      in <
+        (String, BillingSubscription, PlayPurchase, String, PlayCheckoutBlock)
+      >[
+        (
+          'suspended',
+          _hold,
+          _receipt('new', suspended: true),
+          'billing.playOnHold',
+          PlayCheckoutBlock.paymentIssue,
+        ),
+        (
+          'without access',
+          _playInactive,
+          _receipt('new'),
+          'billing.inactive',
+          PlayCheckoutBlock.existingReceipt,
+        ),
+      ]) {
+    test('a receipt $label reported by Play after an empty read blocks '
+        'checkout', () async {
+      final f = _Fixture(_none);
+      addTearDown(f.dispose);
+      await f.controller.loadPlans();
+      await f.controller.restorePurchases();
+      expect(f.controller.purchaseAllowed, isTrue);
+      await f.controller.purchase(_plan);
+      f.api.verifyEffects['new'] = server;
+      f.gateway.emit([receipt]);
+      await pumpEventQueue();
+      expect(f.api.verified, ['new']);
+      expect(f.controller.isBusy, isFalse);
+      expect(f.controller.messageKey, message);
+      expect(f.controller.playCheckoutBlock, block);
+      expect(f.controller.purchaseAllowed, isFalse);
+      expect(f.controller.canManagePlaySubscription, isTrue);
+      // The next empty read of Play ends the block.
+      f.api.server = _none;
+      await f.controller.restorePurchases();
+      expect(f.controller.purchaseAllowed, isTrue);
+    });
+  }
+
+  test('a receipt of another owner reported by Play after an empty read '
+      'blocks checkout', () async {
+    final f = _Fixture(_none);
+    addTearDown(f.dispose);
+    await f.controller.loadPlans();
+    await f.controller.restorePurchases();
+    f.gateway.emit([_receipt('foreign', owner: _other)]);
+    await pumpEventQueue();
+    expect(f.api.verified, isEmpty);
+    expect(f.controller.playCheckoutBlock, PlayCheckoutBlock.existingReceipt);
+    expect(f.controller.purchaseAllowed, isFalse);
+  });
+
   test('A07-billing-02 a recovered suspended subscription asks to fix '
       'payment', () async {
     final f = _Fixture(_none);
@@ -496,6 +552,14 @@ class _Gateway implements PlayBillingGateway {
 
   @override
   Stream<PlayBillingEvent> get events => _events.stream;
+
+  void emit(List<PlayPurchase> purchases) => _events.add(
+    PlayBillingEvent(
+      type: 'purchases',
+      purchases: purchases,
+      obfuscatedAccountId: _owner,
+    ),
+  );
 
   @override
   Future<List<PlaySubscriptionPlan>> queryPlans() async => const [_plan];

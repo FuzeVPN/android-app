@@ -244,11 +244,11 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get splitTunnel_allInVpn =>
-      'எல்லாப் பயன்பாடுகளும் VPN-ஐப் பயன்படுத்துகின்றன.';
+      'எந்தப் பயன்பாடும் VPN-க்கு வெளியே வைக்கப்படவில்லை.';
 
   @override
   String get splitTunnel_intro =>
-      'தேர்ந்தெடுத்த பயன்பாடுகள் VPN-ஐப் பயன்படுத்தாது: அவை உங்கள் வழக்கமான நெட்வொர்க் வழியாக, உங்கள் உண்மையான IP முகவரியுடன் இணைகின்றன. FuzeVPN எப்போதும் VPN-க்குள்ளேயே இருக்கும்.';
+      'தேர்ந்தெடுத்த பயன்பாடுகள் VPN-ஐப் பயன்படுத்தாது: அவை உங்கள் வழக்கமான நெட்வொர்க் வழியாக, உங்கள் உண்மையான IP முகவரியுடன் இணைகின்றன. FuzeVPN-ஐ VPN-க்கு வெளியே வைக்க முடியாது. பணிக் கணக்கு போன்ற வேறொரு Android சுயவிவரத்திற்குத் தனி VPN தேவை.';
 
   @override
   String get splitTunnel_search => 'பயன்பாட்டைத் தேடவும்';
@@ -270,6 +270,10 @@ class AppLocalizationsTa extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'தற்போதைய இணைப்பு, அது தொடங்கியபோது இருந்த பட்டியலையே வைத்திருக்கும். புதிய பட்டியல் அடுத்த இணைப்பிலிருந்து பொருந்தும், அல்லது மீண்டும் இணைத்தால் உடனே பொருந்தும்.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'மீண்டும் இணைக்கும்போது, உங்கள் எல்லாப் பயன்பாடுகளும் சிறிது நேரத்திற்கு உங்கள் வழக்கமான நெட்வொர்க் வழியாக, உங்கள் உண்மையான IP முகவரியுடன் இணையக்கூடும்.';
 
   @override
   String get splitTunnel_reconnect => 'மீண்டும் இணைக்கவும்';
@@ -331,11 +335,14 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'இந்தச் சாதனத்துடன் வேறொரு AmneziaWG சுயவிவரம் இணைக்கப்பட்டுள்ளது. புதிய சுயவிவரத்தை உருவாக்கும் முன் பழையதை அகற்றவும்.';
+      'பழைய AmneziaWG சுயவிவரம் ஒன்று இன்னும் இந்தச் சாதனத்துடன் இணைக்கப்பட்டுள்ளது. புதியதை உருவாக்க, வேறோர் இடத்தைத் தேர்ந்தெடுக்கவும் அல்லது கணக்கு → “எனது சாதனங்களை நிர்வகிக்கவும்” என்பதன் கீழ் இந்தச் சாதனத்தை அகற்றவும், பிறகு மீண்டும் இணைக்கவும்.';
 
   @override
   String get connection_amneziaTimeout =>
       'AmneziaWG மூலம் இணைக்க முடியவில்லை. வேறொரு நெறிமுறையை அல்லது நெட்வொர்க்கைப் பயன்படுத்திப் பார்க்கவும்.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG பதிலளிக்கவில்லை';
 
   @override
   String get connection_amneziaRemoved =>
@@ -387,7 +394,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'இந்தத் தொலைபேசியில் VPN-ஐப் பயன்படுத்த உங்கள் மின்னஞ்சல் முகவரியை உறுதிப்படுத்தவும்.';
+      'இந்தச் சாதனத்தில் VPN-ஐப் பயன்படுத்த உங்கள் மின்னஞ்சல் முகவரியை உறுதிப்படுத்தவும்.';
 
   @override
   String get verification_resend => 'மின்னஞ்சலை மீண்டும் அனுப்பவும்';
@@ -523,11 +530,23 @@ class AppLocalizationsTa extends AppLocalizations {
       'இன்னும் VPN சாதனம் எதுவும் பதிவு செய்யப்படவில்லை.';
 
   @override
+  String get devices_outdated =>
+      'இந்தப் பட்டியல் புதுப்பிக்கப்படாமல் இருக்கலாம்.';
+
+  @override
   String get devices_firstConnection =>
-      'முதல் இணைப்பின்போது உங்கள் தொலைபேசி சேர்க்கப்படும்.';
+      'முதல் இணைப்பின்போது இந்தச் சாதனம் சேர்க்கப்படும்.';
 
   @override
   String get devices_thisDevice => 'இந்தச் சாதனம்';
+
+  @override
+  String get devices_removed =>
+      'இந்தச் சாதனம் உங்கள் கணக்கிலிருந்து அகற்றப்பட்டது. இதை மீண்டும் பதிவு செய்ய VPN-ஐ இணைக்கவும்.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'இந்தச் சாதனம் உங்கள் கணக்கிலிருந்து அகற்றப்பட்டதால், இதன் VPN இனி வேலை செய்யாது. VPN-ஐ நிறுத்திவிட்டு, சாதனத்தை மறுபடியும் பதிவு செய்ய மீண்டும் இணைக்கவும்.';
 
   @override
   String devices_added(Object date) {
@@ -598,7 +617,7 @@ class AppLocalizationsTa extends AppLocalizations {
   String get theme_dark => 'இருள்';
 
   @override
-  String get language_system => 'தொலைபேசி மொழி';
+  String get language_system => 'சாதனத்தின் மொழி';
 
   @override
   String get language_fr => 'Français';
@@ -617,7 +636,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'இந்தத் தொலைபேசி VPN-இலிருந்து துண்டிக்கப்பட்டு அணுகலை இழக்கும். சர்வர் உறுதிப்படுத்திய பிறகு அதன் VPN இணைப்புத் தரவு அகற்றப்படும்.';
+      'இந்தச் சாதனம் VPN-இலிருந்து துண்டிக்கப்பட்டு அணுகலை இழக்கும். சர்வர் உறுதிப்படுத்திய பிறகு அதன் VPN இணைப்புத் தரவு அகற்றப்படும்.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -629,7 +648,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN நிறுத்தப்படும், மீண்டும் உள்நுழைய வேண்டியிருக்கும். குறியாக்கம் செய்யப்பட்ட உங்கள் VPN விசைகள், அடுத்த இணைப்புக்காக இந்தத் தொலைபேசியிலேயே இருக்கும்.';
+      'VPN நிறுத்தப்படும், மீண்டும் உள்நுழைய வேண்டியிருக்கும். குறியாக்கம் செய்யப்பட்ட உங்கள் VPN விசைகள், அடுத்த இணைப்புக்காக இந்தச் சாதனத்திலேயே இருக்கும்.';
 
   @override
   String get action_cancel => 'ரத்துசெய்யவும்';
@@ -1246,7 +1265,7 @@ class AppLocalizationsTa extends AppLocalizations {
       'openvpn_profile_rejected':
           'சர்வரிடமிருந்து பெற்ற சுயவிவரம் இணக்கமாக இல்லை. இந்தச் சாதனத்தை மீண்டும் உருவாக்கி மீண்டும் முயற்சிக்கவும்.',
       'openvpn_identity_inconsistent':
-          'சான்றிதழ் இந்தத் தொலைபேசியின் பாதுகாப்பான அடையாளத்துடன் பொருந்தவில்லை. உள்ளூர் சுயவிவரம் எதுவும் மாற்றப்படவில்லை.',
+          'சான்றிதழ் இந்தச் சாதனத்தின் பாதுகாப்பான அடையாளத்துடன் பொருந்தவில்லை. உள்ளூர் சுயவிவரம் எதுவும் மாற்றப்படவில்லை.',
       'tls_handshake_failed':
           'TLS பேச்சுவார்த்தையைச் சர்வர் நிராகரித்தது. சிக்கல் தொடர்ந்தால் சுயவிவரத்தை மீண்டும் உருவாக்கவும்.',
       'tls_alert_unknown_ca':
@@ -1522,7 +1541,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'பயன்பாட்டை மூடிய பிறகும் இந்த அறிக்கையை வைத்திருக்க, உங்கள் தொலைபேசியில் சேமிக்கவும்.';
+      'பயன்பாட்டை மூடிய பிறகும் இந்த அறிக்கையை வைத்திருக்க, இந்தச் சாதனத்தில் சேமிக்கவும்.';
 
   @override
   String get diagnostics_run => 'கண்டறிதலை இயக்கவும்';
@@ -1548,6 +1567,10 @@ class AppLocalizationsTa extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'அனுப்புதல் தோல்வியடைந்தது. உங்கள் உள்ளூர் அறிக்கை இன்னும் கிடைக்கிறது.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'அனுப்புதல் தோல்வியடைந்தது, இந்த அறிக்கை இனி கிடைக்காது. கண்டறிதலை மீண்டும் இயக்கவும்.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1671,6 +1694,11 @@ class AppLocalizationsTa extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'தற்போது எந்த சேவையகத்திலும் P2P அனுமதிக்கப்படவில்லை.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: P2P இனி அனுமதிக்கப்படாது.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1830,6 +1858,10 @@ class AppLocalizationsTa extends AppLocalizations {
       'தற்காலிகமாகக் கிடைக்கவில்லை. உங்கள் தேர்வு அப்படியே உள்ளது.';
 
   @override
+  String get adBlocker_privateDns =>
+      'Android-இல் அமைக்கப்பட்டுள்ள “தனிப்பட்ட DNS”, விளம்பரத் தடுப்புக்கு இடையூறாக இருக்கலாம். அதை “தானியங்கு” என அமைக்கவும்.';
+
+  @override
   String get adBlocker_loadFailed =>
       'இந்த அமைப்பை ஏற்ற முடியவில்லை. மீண்டும் முயற்சிக்கவும்.';
 
@@ -1875,6 +1907,10 @@ class AppLocalizationsTa extends AppLocalizations {
       'உங்கள் நெட்வொர்க்கின் முகவரியைப் பார்க்கவும் அங்கீகரிக்கவும் VPN-ஐ துண்டிக்கவும்.';
 
   @override
+  String get smartDns_otherVpn =>
+      'வேறொரு VPN செயலில் உள்ளது: இந்த முகவரி உங்கள் வீட்டினுடையது அல்ல, அந்த VPN-இனுடையதாக இருக்கலாம்.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS-க்கு IPv4 முகவரி தேவை, ஆனால் இந்த நெட்வொர்க் அதை வழங்கவில்லை.';
 
@@ -1891,8 +1927,26 @@ class AppLocalizationsTa extends AppLocalizations {
       'முகவரி மாற்றங்களுக்கான வரம்பை எட்டிவிட்டீர்கள். பின்னர் மீண்டும் முயற்சிக்கவும்.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'அடுத்து மாற்றக்கூடிய தேதி: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'இதற்கிடையில் நெட்வொர்க் மாறிவிட்டது: அங்கீகரிக்கப்பட்ட முகவரியைச் சரிபார்க்கவும்.';
+
+  @override
   String get smartDns_setup =>
       'உங்கள் முகவரி அங்கீகரிக்கப்பட்டதும், இந்த DNS முகவரிகளை உங்கள் டிவி, கன்சோல் அல்லது ரூட்டரின் நெட்வொர்க் அமைப்புகளில் உள்ளிடவும்.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'முகவரி நகலெடுக்கப்பட்டது: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'முகவரியை நகலெடுக்க முடியவில்லை. காட்டப்பட்டுள்ளபடியே அதைத் தட்டச்சு செய்யவும்.';
 
   @override
   String get smartDns_fallback =>

@@ -243,11 +243,11 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get splitTunnel_allInVpn =>
-      'همه برنامه‌ها از وی‌پی‌ان استفاده می‌کنند.';
+      'هیچ برنامه‌ای از وی‌پی‌ان مستثنا نشده است.';
 
   @override
   String get splitTunnel_intro =>
-      'برنامه‌های علامت‌زده از وی‌پی‌ان استفاده نمی‌کنند: آن‌ها از طریق شبکه معمول شما و با نشانی IP واقعی‌تان متصل می‌شوند. FuzeVPN همیشه داخل وی‌پی‌ان می‌ماند.';
+      'برنامه‌های علامت‌زده از وی‌پی‌ان استفاده نمی‌کنند: آن‌ها از طریق شبکه معمول شما و با نشانی IP واقعی‌تان متصل می‌شوند. FuzeVPN را نمی‌توان مستثنا کرد. هر نمایهٔ دیگر Android، مانند نمایهٔ کاری، به وی‌پی‌ان خودش نیاز دارد.';
 
   @override
   String get splitTunnel_search => 'جست‌وجوی برنامه';
@@ -269,6 +269,10 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'اتصال فعلی فهرستی را که با آن شروع شده است حفظ می‌کند. فهرست جدید از اتصال بعدی اعمال می‌شود، یا اگر دوباره متصل شوید، همین حالا.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'هنگام اتصال دوباره، ممکن است همه برنامه‌های شما برای مدتی کوتاه با نشانی IP واقعی‌تان از شبکه معمول شما استفاده کنند.';
 
   @override
   String get splitTunnel_reconnect => 'اتصال دوباره';
@@ -329,11 +333,14 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'نمایهٔ دیگری از AmneziaWG به این دستگاه پیوند داده شده است. پیش از ایجاد نمایهٔ جدید، نمایهٔ قبلی را حذف کنید.';
+      'هنوز یک نمایهٔ قدیمی AmneziaWG به این دستگاه پیوند داده شده است. برای ایجاد نمایهٔ جدید، مکان دیگری انتخاب کنید یا این دستگاه را از مسیر حساب ← مدیریت دستگاه‌های من حذف کنید، سپس دوباره متصل شوید.';
 
   @override
   String get connection_amneziaTimeout =>
       'اتصال از طریق AmneziaWG برقرار نشد. پروتکل یا شبکهٔ دیگری را امتحان کنید.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG پاسخ نمی‌دهد';
 
   @override
   String get connection_amneziaRemoved =>
@@ -384,7 +391,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'برای استفاده از وی‌پی‌ان در این تلفن، نشانی ایمیل خود را تأیید کنید.';
+      'برای استفاده از وی‌پی‌ان در این دستگاه، نشانی ایمیل خود را تأیید کنید.';
 
   @override
   String get verification_resend => 'ارسال دوباره ایمیل';
@@ -519,11 +526,22 @@ class AppLocalizationsFa extends AppLocalizations {
   String get devices_empty => 'هنوز هیچ دستگاه وی‌پی‌انی ثبت نشده است.';
 
   @override
+  String get devices_outdated => 'این فهرست ممکن است به‌روز نباشد.';
+
+  @override
   String get devices_firstConnection =>
-      'تلفن شما در نخستین اتصال اضافه می‌شود.';
+      'این دستگاه در نخستین اتصال اضافه می‌شود.';
 
   @override
   String get devices_thisDevice => 'این دستگاه';
+
+  @override
+  String get devices_removed =>
+      'این دستگاه از حساب شما حذف شده است. برای ثبت دوبارهٔ آن، وی‌پی‌ان را متصل کنید.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'این دستگاه از حساب شما حذف شده است، بنابراین وی‌پی‌ان آن دیگر نمی‌تواند کار کند. وی‌پی‌ان را متوقف کنید، سپس دوباره متصل شوید تا دستگاه از نو ثبت شود.';
 
   @override
   String devices_added(Object date) {
@@ -592,7 +610,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get theme_dark => 'تیره';
 
   @override
-  String get language_system => 'زبان تلفن';
+  String get language_system => 'زبان دستگاه';
 
   @override
   String get language_fr => 'فرانسوی';
@@ -611,7 +629,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'اتصال این تلفن به وی‌پی‌ان قطع و دسترسی آن لغو می‌شود. داده‌های اتصال وی‌پی‌ان پس از تأیید سرور حذف خواهند شد.';
+      'اتصال این دستگاه به وی‌پی‌ان قطع و دسترسی آن لغو می‌شود. داده‌های اتصال وی‌پی‌ان پس از تأیید سرور حذف خواهند شد.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -623,7 +641,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'وی‌پی‌ان متوقف می‌شود و باید دوباره وارد شوید. کلیدهای رمزگذاری‌شده وی‌پی‌ان شما برای اتصال بعدی روی این تلفن باقی می‌مانند.';
+      'وی‌پی‌ان متوقف می‌شود و باید دوباره وارد شوید. کلیدهای رمزگذاری‌شده وی‌پی‌ان شما برای اتصال بعدی روی این دستگاه باقی می‌مانند.';
 
   @override
   String get action_cancel => 'لغو';
@@ -1211,7 +1229,7 @@ class AppLocalizationsFa extends AppLocalizations {
       'openvpn_profile_rejected':
           'نمایه دریافت‌شده از سرور ناسازگار است. این دستگاه را دوباره ایجاد و تلاش کنید.',
       'openvpn_identity_inconsistent':
-          'گواهی با هویت امن این تلفن مطابقت ندارد. هیچ نمایه محلی جایگزین نشد.',
+          'گواهی با هویت امن این دستگاه مطابقت ندارد. هیچ نمایه محلی جایگزین نشد.',
       'tls_handshake_failed':
           'سرور مذاکره TLS را رد کرد. اگر مشکل ادامه داشت، نمایه را دوباره ایجاد کنید.',
       'tls_alert_unknown_ca':
@@ -1473,7 +1491,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'برای نگه داشتن این گزارش پس از بستن برنامه، آن را روی تلفن خود ذخیره کنید.';
+      'برای نگه داشتن این گزارش پس از بستن برنامه، آن را روی دستگاه خود ذخیره کنید.';
 
   @override
   String get diagnostics_run => 'اجرای تشخیص‌ها';
@@ -1499,6 +1517,10 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'ارسال ناموفق بود. گزارش محلی شما همچنان در دسترس است.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'ارسال انجام نشد و این گزارش دیگر در دسترس نیست. تشخیص‌ها را دوباره اجرا کنید.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1619,6 +1641,11 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get locations_noP2pHint => 'در حال حاضر P2P روی هیچ سروری مجاز نیست.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return 'P2P دیگر روی $name مجاز نیست.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1776,6 +1803,10 @@ class AppLocalizationsFa extends AppLocalizations {
       'موقتاً در دسترس نیست. انتخاب شما حفظ می‌شود.';
 
   @override
+  String get adBlocker_privateDns =>
+      '«DNS خصوصی» انتخاب‌شده در Android ممکن است مانع مسدود شدن تبلیغات شود. آن را روی «خودکار» تنظیم کنید.';
+
+  @override
   String get adBlocker_loadFailed => 'این تنظیم بارگیری نشد. دوباره تلاش کنید.';
 
   @override
@@ -1819,6 +1850,10 @@ class AppLocalizationsFa extends AppLocalizations {
       'برای دیدن و مجاز کردن نشانی شبکه‌تان، اتصال VPN را قطع کنید.';
 
   @override
+  String get smartDns_otherVpn =>
+      'VPN دیگری فعال است: این نشانی ممکن است متعلق به آن باشد، نه خانه‌تان.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS به یک نشانی IPv4 نیاز دارد و این شبکه چنین نشانی‌ای ارائه نمی‌دهد.';
 
@@ -1834,8 +1869,26 @@ class AppLocalizationsFa extends AppLocalizations {
       'به سقف دفعات تغییر نشانی رسیده‌اید. بعداً دوباره تلاش کنید.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'امکان تغییر بعدی: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'شبکه در این فاصله تغییر کرد: نشانی مجاز را بررسی کنید.';
+
+  @override
   String get smartDns_setup =>
       'پس از مجاز شدن نشانی‌تان، این نشانی‌های DNS را در تنظیمات شبکهٔ تلویزیون، کنسول یا روتر خود وارد کنید.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'نشانی کپی شد: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'نشانی کپی نشد. آن را همان‌طور که نمایش داده شده است، دستی وارد کنید.';
 
   @override
   String get smartDns_fallback =>

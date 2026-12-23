@@ -17,6 +17,7 @@ class Tile {
         val update = "${state}:${subtitle}"
         TileService.updates += update
         TileService.labels += label?.toString()
+        TileService.descriptions += stateDescription?.toString()
         TileService.onTileUpdate?.let { hook -> TileService.onTileUpdate = null; hook(update) }
         TileService.afterTileUpdate(update)
     }
@@ -35,6 +36,7 @@ open class TileService : Context() {
         private set
     open fun onStartListening() {}
     open fun onStopListening() {}
+    open fun onTileRemoved() {}
     open fun onClick() {}
     open fun onDestroy() {}
     /** TileService.H drops MSG_START_LISTENING while this instance already listens. */
@@ -54,7 +56,9 @@ open class TileService : Context() {
         dispatchStartListening()
         onClick()
     }
-    fun unlockAndRun(runnable: Runnable) = runnable.run()
+    val isLocked: Boolean get() = locked
+    /** IQSService.startUnlockAndRun answers through the tile of the first binding: never, once SystemUI let that one go. */
+    fun unlockAndRun(runnable: Runnable) { if (!unlockLost) runnable.run() }
     fun startActivityAndCollapse(pendingIntent: PendingIntent) {
         if (pendingIntent.intent.action == missingLaunch) throw android.content.ActivityNotFoundException(pendingIntent.intent.action)
         launches += "pending:" + pendingIntent.intent.action
@@ -70,6 +74,8 @@ open class TileService : Context() {
         val updates: MutableList<String> = Collections.synchronizedList(mutableListOf())
         /** The label of each update, in the order of [updates]. */
         val labels: MutableList<String?> = Collections.synchronizedList(mutableListOf())
+        /** What a screen reader says of the state of each update (Android 11+), in the order of [updates]. */
+        val descriptions: MutableList<String?> = Collections.synchronizedList(mutableListOf())
         val listeningRequests = AtomicInteger()
         /**
          * StatusBarManagerService on android13-release, -qpr1 and -qpr2 throws
@@ -80,6 +86,9 @@ open class TileService : Context() {
         @Volatile var onListeningRequest: (() -> Unit)? = null
         /** Models a device without the activity behind a tile launch. */
         @Volatile var missingLaunch: String? = null
+        @Volatile var locked = false
+        /** The instance was first bound to a tile that SystemUI left behind and has released since. */
+        @Volatile var unlockLost = false
         @JvmStatic fun requestListeningState(context: Context, component: ComponentName) {
             listeningRequests.incrementAndGet()
             onListeningRequest?.invoke()
@@ -141,8 +150,8 @@ open class TileService : Context() {
             val previous = synchronized(instances) { instances.toList().also { instances.clear() } }
             if (previous.isNotEmpty()) HarnessMain.run { previous.forEach { it.onDestroy() } }
             synchronized(heldStops) { heldStops.clear() }
-            tile = Tile(); launches.clear(); updates.clear(); labels.clear(); listeningRequests.set(0)
-            swallowedStarts.set(0); droppedClicks.set(0); missingLaunch = null
+            tile = Tile(); launches.clear(); updates.clear(); labels.clear(); descriptions.clear(); listeningRequests.set(0)
+            swallowedStarts.set(0); droppedClicks.set(0); missingLaunch = null; locked = false; unlockLost = false
             return previous
         }
     }

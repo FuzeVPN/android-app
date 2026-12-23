@@ -148,7 +148,7 @@ try {
         [ordered]@{ path = $ProtectedStartPatch; purpose = 'Protect bound UDP sockets before installing WireGuard peers, avoid rebinding on activation and report only fixed error codes in logcat.' },
         [ordered]@{ path = $NativeRuntimePatch; purpose = 'Update the pinned Go toolchain, reviewed CLOCK_BOOTTIME adaptation and upstream WireGuard handshake concurrency and IPv6 length fixes.' },
         [ordered]@{ path = $StealthEnginePatch; purpose = 'Link the Xray-core stealth engine into libwg-go with its JNI glue, and move the running peer to another endpoint without restarting the tunnel.' }
-        [ordered]@{ path = $AmneziaWgPatch; purpose = 'Build the AmneziaWG 3.1 user-space engine in the shared libwg-go, with its own keys and protected UDP sockets before peer activation.' }
+        [ordered]@{ path = $AmneziaWgPatch; purpose = 'Build the AmneziaWG 3.1 user-space engine in the shared libwg-go, with its own keys and protected UDP sockets before peer activation, and close the TUN descriptor only once when a start fails.' }
     )
     # The reviewed patches mix CRLF and LF preimages: apply them independently of
     # line endings (tools/wireguard_patch_series.ps1). Files they touch end in LF.
@@ -213,10 +213,10 @@ try {
             engineVersion = '26.11.9'
             license = 'MPL-2.0'
             patch = 'tunnel/tools/libwg-go/xray-udp-queue.patch'
-            patchSha256 = '95a36b5c99100f9e9eadd2448eb79950936919c134e0796cd25cc28a94aee229'
+            patchSha256 = 'b00c0aa2f4a3a328a6c7dea4e150791ccf00b9cfd010a997701c37c8d96ebabf'
             patchManifest = 'tunnel/tools/libwg-go/xray-udp-queue.json'
-            patchManifestSha256 = 'fefc1af1ad07fe383669cb812b81a669c4c1b34a1f8cd57004fa7de4261b7287'
-            purpose = 'VLESS + REALITY envelope of WireGuard (raw TCP or XHTTP), with larger UDP queues for the local tunnel inbound and an XHTTP cache scoped to the outbound.'
+            patchManifestSha256 = '08d43e5302bce1ae7326df82df18b0951a7378da43a76719f403f23de0d5798a'
+            purpose = 'VLESS + REALITY envelope of WireGuard (raw TCP or XHTTP), with larger UDP queues for the local tunnel inbound, an XHTTP cache scoped to the outbound and failed REALITY negotiations closed at once.'
         }
         nativeRuntime = [ordered]@{
             goVersion = '1.27.4'

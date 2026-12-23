@@ -649,6 +649,65 @@ void preparedProfilesControllerTests() {
       },
     );
 
+    // Applying a list of excluded apps: the tile may have started another
+    // protocol than the saved one, and Automatic may have fallen back.
+    // Stealth is a choice of its own: its tunnel never becomes a direct one
+    // for a list of apps.
+    const direct = VpnTransport.direct;
+    const stealth = VpnTransport.stealth;
+    for (final (running, transport, saved, asked) in [
+      (awg, direct, ProtocolPreference.automatic, ProtocolPreference.automatic),
+      (wg, direct, ProtocolPreference.stealth, ProtocolPreference.stealth),
+      (wg, direct, ProtocolPreference.openVpn, ProtocolPreference.wireGuard),
+      (wg, direct, ProtocolPreference.amneziaWg, ProtocolPreference.wireGuard),
+      (awg, direct, ProtocolPreference.wireGuard, ProtocolPreference.amneziaWg),
+      (wg, stealth, ProtocolPreference.automatic, ProtocolPreference.automatic),
+      (wg, stealth, ProtocolPreference.stealth, ProtocolPreference.stealth),
+      (wg, stealth, ProtocolPreference.wireGuard, ProtocolPreference.stealth),
+      (wg, stealth, ProtocolPreference.openVpn, ProtocolPreference.stealth),
+      (wg, stealth, ProtocolPreference.amneziaWg, ProtocolPreference.stealth),
+    ]) {
+      for (final granted in [true, false]) {
+        test(
+          'a ${running.name} tunnel (${transport.name}) under ${saved.name} is '
+          'reconnected as ${asked.name}, stopped once Android allows it '
+          '($granted)',
+          () async {
+            final h = await _preparedHarness(
+              profiles: {wg, awg},
+              preference: saved,
+            );
+            h.tunnel.state = VpnRuntimeState(
+              phase: VpnRuntimePhase.connected,
+              protocol: running,
+              transport: transport,
+              locationId: target,
+            );
+            h.controller.tunnelState = h.tunnel.state;
+            h.tunnel.permissionGranted = granted;
+            final requests = h.api.registerDeviceCalls.length;
+            final permissionsAtStop = <int>[];
+            h.tunnel.hooks['disconnect'] = () async =>
+                permissionsAtStop.add(h.tunnel.permissionCalls);
+            await h.controller.changeLocationAndConnect(
+              h.controller.selectedLocation!,
+              reconnect: true,
+            );
+            expect(permissionsAtStop, granted ? [1] : isEmpty);
+            expect(
+              h.tunnel.starts,
+              granted ? [(account, device, target, asked)] : isEmpty,
+            );
+            expect(h.tunnel.openVpnConnections, isEmpty);
+            expect(h.api.registerDeviceCalls, hasLength(requests));
+            expect(h.controller.protocolPreference, saved);
+            expect(h.controller.isConnected, !granted);
+            expect(h.controller.notice, granted ? isNull : isNotNull);
+          },
+        );
+      }
+    }
+
     test('unavailable Stealth never becomes a prepared direct start', () async {
       final h = await _preparedHarness(
         preference: ProtocolPreference.stealth,

@@ -341,6 +341,10 @@ class ConnectionLocationSelector extends StatelessWidget {
               : null,
         );
     final bool locked = !controller.canChangeLocation;
+    final bool unavailable =
+        !locked &&
+        !controller.isTunnelActive &&
+        controller.selectedLocationUnlisted;
     final ColorScheme scheme = Theme.of(context).colorScheme;
     final String country = location == null
         ? ''
@@ -418,6 +422,18 @@ class ConnectionLocationSelector extends StatelessWidget {
                         style: Theme.of(context).textTheme.bodySmall?.copyWith(
                           color: scheme.onSurfaceVariant,
                         ),
+                      ),
+                    ],
+                    if (unavailable) ...<Widget>[
+                      const SizedBox(height: 3),
+                      Text(
+                        context.copy(
+                          'notice.api.title',
+                          arguments: const {'code': 'invalid_location'},
+                        ),
+                        style: Theme.of(
+                          context,
+                        ).textTheme.bodySmall?.copyWith(color: scheme.error),
                       ),
                     ],
                     if (locked) ...<Widget>[
@@ -734,8 +750,12 @@ class LocationMigrationBanner extends StatelessWidget {
     // from the device list. Do not claim success before that check.
     final bool awaitingConfirmation =
         change == null && migration?.status == LocationMigrationStatus.ready;
+    // The connected tunnel may still be the one to replace: a reconnection
+    // for the list of excluded apps stops it last.
     final LocationMigrationStatus status = serverStatus
         ? migration.status
+        : (change?.tunnelInPlace ?? false)
+        ? LocationMigrationStatus.draining
         : switch (phase) {
             VpnRuntimePhase.connected => LocationMigrationStatus.ready,
             VpnRuntimePhase.connecting => LocationMigrationStatus.activating,
@@ -762,6 +782,10 @@ class LocationMigrationBanner extends StatelessWidget {
             LocationMigrationStatus.activating => context.copy(
               'migration.activating',
             ),
+            // That check is under way: neither done nor refused yet.
+            LocationMigrationStatus.ready
+                when awaitingConfirmation && controller.isConnecting =>
+              context.copy('migration.activating'),
             LocationMigrationStatus.ready when awaitingConfirmation =>
               context.copy(
                 'notice.controller.title',
@@ -1004,7 +1028,8 @@ class ProtocolOptions extends StatelessWidget {
       onSelected: !controller.canSelectProtocol || !available
           ? null
           : () {
-              if (controller.protocolPreference != preference) {
+              if (controller.protocolPreference != preference ||
+                  controller.isProtocolPreferenceUnsaved) {
                 controller.selectProtocolPreference(preference);
               }
             },
@@ -1213,9 +1238,13 @@ class PrimaryVpnAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final _PrimaryVpnMode mode = _primaryVpnMode(controller);
-    // On a TV the main action takes the focus each time it changes, so the
-    // remote's OK button acts on it at once.
-    final bool autofocus = DeviceProfile.of(context).television;
+    return MainActionFocus(
+      action: mode,
+      builder: (context, focus) => _button(context, mode, focus),
+    );
+  }
+
+  Widget _button(BuildContext context, _PrimaryVpnMode mode, FocusNode? focus) {
     final ButtonStyle actionStyle = FilledButton.styleFrom(
       minimumSize: const Size(double.infinity, 60),
       padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 18),
@@ -1230,7 +1259,7 @@ class PrimaryVpnAction extends StatelessWidget {
       case _PrimaryVpnMode.cancel:
         return FilledButton.icon(
           style: actionStyle,
-          autofocus: autofocus,
+          focusNode: focus,
           onPressed: controller.tunnelState.isReconnecting
               ? controller.requestUserDisconnect
               : controller.cancelConnectionAttempt,
@@ -1244,7 +1273,7 @@ class PrimaryVpnAction extends StatelessWidget {
       case _PrimaryVpnMode.disconnect:
         final bool isStopping = mode == _PrimaryVpnMode.stopping;
         final Widget action = FilledButton.icon(
-          autofocus: autofocus,
+          focusNode: focus,
           style: actionStyle.copyWith(
             backgroundColor: WidgetStateProperty.resolveWith(
               (states) => states.contains(WidgetState.disabled)
@@ -1278,11 +1307,15 @@ class PrimaryVpnAction extends StatelessWidget {
           children: <Widget>[
             action,
             // Not once Android's VPN settings failed to open in this run: no
-            // settings open, and the stop is made in the app.
+            // settings open, and the stop is made in the app. Android 12+ no
+            // longer answers once a stop began: unknown then says nothing.
             if (controller.supportsSystemProtectionSettings &&
                 !DeviceProfile.of(context).television &&
                 !controller.vpnSettingsUnavailable &&
-                controller.systemProtection.alwaysOn != false) ...<Widget>[
+                (isStopping
+                    ? controller.systemProtection.alwaysOn == true
+                    : controller.systemProtection.alwaysOn !=
+                          false)) ...<Widget>[
               const SizedBox(height: 12),
               Text(
                 context.copy('connection.androidDisconnectHint'),
@@ -1300,7 +1333,7 @@ class PrimaryVpnAction extends StatelessWidget {
         final bool busy = mode != _PrimaryVpnMode.connect;
         final Widget connect = FilledButton.icon(
           style: actionStyle,
-          autofocus: autofocus,
+          focusNode: focus,
           onPressed:
               busy ||
                   controller.isIdentityBusy ||

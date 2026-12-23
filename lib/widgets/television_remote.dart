@@ -3,12 +3,18 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
+import 'remote_reading.dart';
+
 /// What a TV remote needs beyond a phone's keyboard support.
 ///
 /// - The focus shows from the first screen: a remote has no touch to fall
 ///   back on.
 /// - Up and down leave a text field, which would otherwise keep them to move
 ///   its cursor and trap the remote once the keyboard is closed.
+/// - Up and down never scroll past a text without showing it
+///   ([RemoteReadingPolicy]).
+/// - A control that goes grey keeps the focus. Flutter gives it by default to
+///   the control used before, where a second OK would then act.
 /// - OK on a text field opens the keyboard again.
 /// - While a text field has the focus, the lower half of the screen is left to
 ///   the keyboard. TV keyboards float over the app without reporting the space
@@ -42,6 +48,9 @@ class _TelevisionRemoteState extends State<TelevisionRemote> {
   final Map<Type, Action<Intent>> _actions = <Type, Action<Intent>>{
     ActivateIntent: _OpenKeyboardAction(),
   };
+  final RemoteReadingPolicy _reading = RemoteReadingPolicy(
+    keyboardShare: TelevisionRemote.keyboardShare,
+  );
   bool _editing = false;
 
   @override
@@ -64,6 +73,20 @@ class _TelevisionRemoteState extends State<TelevisionRemote> {
   void _focusChanged() {
     final bool editing = _focusedField() != null;
     if (mounted && editing != _editing) setState(() => _editing = editing);
+    WidgetsBinding.instance.addPostFrameCallback(_dropHidden);
+  }
+
+  /// Leaving a page or removing a button gives the focus back to the control
+  /// before it, even scrolled away: OK would press what nobody sees.
+  void _dropHidden(Duration _) {
+    final FocusNode? focus = FocusManager.instance.primaryFocus;
+    if (mounted &&
+        focus?.context != null &&
+        focus is! FocusScopeNode &&
+        _focusedField() == null &&
+        !isInSight(focus!)) {
+      focus.unfocus();
+    }
   }
 
   @override
@@ -76,13 +99,29 @@ class _TelevisionRemoteState extends State<TelevisionRemote> {
     // state when the keyboard space comes and goes.
     return MediaQuery(
       data: media.copyWith(
+        navigationMode: NavigationMode.directional,
         viewInsets: media.viewInsets.copyWith(
           bottom: math.max(media.viewInsets.bottom, keyboard),
         ),
       ),
       child: Shortcuts(
         shortcuts: TelevisionRemote.shortcuts,
-        child: Actions(actions: _actions, child: widget.child),
+        child: Actions(
+          actions: _actions,
+          // The navigator below hands this policy on to its pages and dialogs.
+          child: FocusTraversalGroup(
+            policy: _reading,
+            // A message that opens above the focused control may push it off
+            // the screen.
+            child: NotificationListener<ScrollMetricsNotification>(
+              onNotification: (_) {
+                _dropHidden(Duration.zero);
+                return false;
+              },
+              child: widget.child,
+            ),
+          ),
+        ),
       ),
     );
   }

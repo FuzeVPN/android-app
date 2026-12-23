@@ -173,6 +173,52 @@ void main() {
       await tester.pumpWidget(const SizedBox());
       await h.close();
     });
+
+    testWidgets('a longer delay is shown whole and still owns the retry after '
+        'a minute', (tester) async {
+      tester.view.physicalSize = const Size(420, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final h = SessionHarness.guest(
+        session('token-a0', pastExpiry),
+        tunnel: const VpnRuntimeState(phase: VpnRuntimePhase.idle),
+      );
+      h.api.createFailures.add(
+        const ApiException(
+          statusCode: 503,
+          errorCode: 'service_unavailable',
+          retryAfterSeconds: 600,
+        ),
+      );
+      await tester.pumpWidget(FuzeVpnApp(controller: h.controller));
+      await tester.pump();
+      await tester.pump();
+      expect(h.controller.hasPendingAccountRestoration, isTrue);
+      final countdown = find.byKey(const ValueKey('restoration-retry-countdown'));
+      expect(tester.widget<Text>(countdown).data, contains('10 '));
+      final retry = find.byKey(const ValueKey('retry-account-restoration'));
+
+      await tester.pump(const Duration(seconds: 61));
+      expect(countdown, findsOneWidget);
+      expect(tester.widget<ButtonStyleButton>(retry).onPressed, isNull);
+      // Leaving stays possible meanwhile.
+      expect(
+        tester
+            .widget<ButtonStyleButton>(
+              find.byKey(const ValueKey('restoration-sign-out')),
+            )
+            .onPressed,
+        isNotNull,
+      );
+
+      await tester.pump(const Duration(seconds: 540));
+      expect(countdown, findsNothing);
+      expect(tester.widget<ButtonStyleButton>(retry).onPressed, isNotNull);
+
+      await tester.pumpWidget(const SizedBox());
+      await h.close();
+    });
   });
 
   group('A13-dart-vpn-02 OpenVPN profile path', () {

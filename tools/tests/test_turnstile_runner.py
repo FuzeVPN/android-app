@@ -30,7 +30,7 @@ JARS = [("org.jetbrains.kotlin", "kotlin-stdlib", "2.3.20"), ("org.jetbrains.kot
 FAKE_JAVA = r"""@echo off
 if "%~1"=="-version" goto version
 if "%~3"=="org.jetbrains.kotlin.cli.jvm.K2JVMCompiler" goto compile
-if "%~3"=="org.junit.runner.JUnitCore" goto junit
+if "%~nx3"=="HostJUnit.java" goto junit
 if "%~3"=="com.fuzevpn.android.TurnstileFixtureKt" goto fixture
 exit /b 9
 :version
@@ -46,6 +46,8 @@ echo ............................................
 echo Time: 0.01
 echo.
 echo OK (44 tests)
+echo.
+echo Host cases: run=44 failed=0 ignored=0 assumption-unmet=0
 >&2 echo JUnit stderr line
 exit /b %FAKE_JUNIT_EXIT%
 :fixture
@@ -90,7 +92,8 @@ class FakeJUnitReceiptTests(unittest.TestCase):
     index from 0 to 5, including inside the progress block, at index 1 under
     Windows PowerShell 5.1 and pwsh 7 and at index 2 under pwsh 7.
     """
-    STDOUT = ["JUnit version 4.13.2", "." * 44, "Time: 0.01", "", "OK (44 tests)"]
+    STDOUT = ["JUnit version 4.13.2", "." * 44, "Time: 0.01", "", "OK (44 tests)", "",
+              "Host cases: run=44 failed=0 ignored=0 assumption-unmet=0"]
 
     def setUp(self):
         temporary = tempfile.TemporaryDirectory()

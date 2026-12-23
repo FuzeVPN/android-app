@@ -149,7 +149,14 @@ Le bouton Retour ou Annuler interrompt la sélection native et annule l’intent
 exacte côté API. Une réponse tardive ne s’applique pas à une autre session. Si
 l’annulation serveur ne peut pas être confirmée, Android garde l’intention et
 affiche un état incertain ; il ne la remplace pas silencieusement par un nouveau
-choix Google. Les refus `google_context_expired` et `google_context_consumed`
+choix Google. « Vérifier cette tentative » n’est proposé que si le serveur peut
+encore la décrire : étape de continuation, échéance non atteinte, même session
+et aucun contexte déjà déclaré expiré ou consommé. Sinon (aucun compte Google
+à sélectionner, réponse de vérification perdue, tentative expirée), l’écran
+propose « Continuer avec Google », qui annule d’abord l’intention côté API puis
+relance un choix. Une demande de code par e-mail reste liée à l’intention : si
+l’annulation est refusée, la reprise rouvre le champ du code avec le délai de
+renvoi en cours. Les refus `google_context_expired` et `google_context_consumed`
 (contexte déjà consommé par une finalisation dont la réponse a été perdue)
 confirment en revanche qu’il ne reste rien à annuler : le ticket est effacé,
 après la relecture `/v1/me` décrite ci-dessous pour un claim. Ce traitement de
@@ -167,10 +174,10 @@ ticket renouvelé avait échoué plus tôt, la copie du disque est l’ancien ti
 de cette tentative, traité de la même façon. Retour et Annuler quittent
 l’écran ; l’ouverture lance un nouveau choix Google, dont l’enregistrement
 remplace cette copie. Cette mémoire disparaît avec le processus. Après un
-redémarrage, la réouverture d’une copie périmée affiche l’état incertain, qui
-propose la reprise (« Vérifier cette tentative ») ou Annuler, puisque l’API ne
-la décrit plus ; la reprise l’interroge de nouveau sans l’annuler, et seuls
-Annuler ou Retour la réannulent côté API, puis retentent son effacement. Le
+redémarrage, la réouverture d’une copie périmée affiche l’état incertain,
+puisque l’API ne la décrit plus ; la reprise, tant qu’elle est proposée,
+l’interroge de nouveau sans l’annuler, et seuls Annuler, Retour ou « Continuer
+avec Google » la réannulent côté API, puis retentent son effacement. Le
 client attend alors du serveur un succès ou l’un de ces deux refus ; toute
 autre réponse à cette deuxième annulation (par exemple 401 ou 404) reste une
 annulation non confirmée : l’écran reste ouvert et indique que l’annulation
@@ -187,7 +194,8 @@ Annuler, ou « Continuer avec Google », relit alors ce ticket. Pour un claim du
 même invité, la relecture de `/v1/me` reconnaît d’abord une conversion déjà
 commise ; sinon l’intention est annulée côté API avant d’être effacée. Si
 l’annulation n’est pas confirmée, le ticket est conservé et chargé : l’écran
-reste incertain et propose la reprise. Si le stockage chiffré est
+reste incertain et propose la reprise si elle est encore possible. Si le
+stockage chiffré est
 temporairement indisponible (`secure_storage_failed`), rien n’est chargé ni
 effacé : l’écran peut être quitté, le ticket reste pour une relecture
 ultérieure et, tant qu’il reste illisible, l’écran Google indique que Google
@@ -210,11 +218,32 @@ Après une réponse de claim perdue, la lecture de `/v1/me` avec le **même bear
 permet de reconnaître la conversion déjà commise. Le client ne rejoue pas
 aveuglément la finalisation et ne change pas de credential invitée. Une
 annulation n’invalide jamais le bearer initiateur ni une conversion déjà
-commise. Pour une vérification ordinaire dont la réponse est perdue, la preuve
+commise ; « Continuer avec Google » fait la même lecture avant d’annuler, et
+termine l’écran si la conversion est reconnue. Pour une vérification ordinaire
+dont la réponse est perdue, la preuve
 de challenge peut encore servir à l’annulation de cette intention pendant sa
 validité ; le contrat fixe cette durée à cinq minutes, sans prolongation par
 le ticket de continuation. Une session déjà admise n’est pas révoquée par un
 simple Retour.
+
+Le jeton d’un invité peut être refusé (`401`) pendant sa conversion. Android
+renouvelle alors une fois la session du même invité et rattache la tentative à
+la session renouvelée ; l’appareil et le VPN ne changent pas :
+
+- à l’ouverture de la tentative, le contexte et le challenge sont redemandés
+  avec le nouveau jeton, avant tout choix de compte Google ;
+- à la finalisation, `/v1/me` est relu d’abord. Si l’invité n’est pas encore
+  converti et que le claim avait lui aussi reçu un `401`, il est renvoyé une
+  seule fois avec le même ticket. Une réponse perdue ou un autre refus n’est
+  jamais renvoyé ;
+- à la reprise d’une tentative, seule la lecture de `/v1/me` est refaite.
+
+Le JWT Google n’est présenté qu’une fois, quelle que soit la réponse de
+`verify`. Une preuve Turnstile déjà envoyée n’est pas renvoyée non plus :
+l’écran demande une nouvelle vérification. Si la session ne peut pas être
+renouvelée, la tentative reste affichée et annulable ; la session invitée et
+son VPN sont gardés jusqu’à la prochaine requête ordinaire, qui applique la
+règle habituelle d’expiration.
 
 JWT, bearer, tickets, code email, mot de passe et contexte privé ne doivent pas
 apparaître dans les journaux, diagnostics, captures ou rapports de recette.

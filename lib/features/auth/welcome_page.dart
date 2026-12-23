@@ -10,6 +10,7 @@ import '../../l10n/app_copy.dart';
 import '../../widgets/fuze_brand.dart';
 import '../../widgets/fuze_design.dart';
 import '../../widgets/language_settings.dart';
+import '../../widgets/main_action_focus.dart';
 import '../../widgets/notice_card.dart';
 import '../billing/subscription_card.dart';
 import 'auth_page.dart';
@@ -215,7 +216,9 @@ class WelcomePage extends StatelessWidget {
                           GoogleAuthPurpose.authenticate,
                         ),
                   child: Text(
-                    context.copy('google.resume'),
+                    context.copy(
+                      google.canResume ? 'google.resume' : 'google.continue',
+                    ),
                     textAlign: TextAlign.center,
                   ),
                 ),
@@ -238,31 +241,35 @@ class WelcomePage extends StatelessWidget {
           const SizedBox(height: 16),
         ],
         if (!device.amazon) ...[
-          FilledButton(
-            key: const ValueKey('welcome-start'),
-            autofocus: device.television,
-            onPressed: busy
-                ? null
-                : () => Navigator.of(context).push<void>(
-                    MaterialPageRoute<void>(
-                      builder: (_) =>
-                          SubscriptionPaywallPage(controller: controller),
+          MainActionFocus(
+            builder: (context, focus) => FilledButton(
+              key: const ValueKey('welcome-start'),
+              focusNode: focus,
+              onPressed: busy
+                  ? null
+                  : () => Navigator.of(context).push<void>(
+                      MaterialPageRoute<void>(
+                        builder: (_) =>
+                            SubscriptionPaywallPage(controller: controller),
+                      ),
                     ),
-                  ),
-            child: Text(
-              context.copy('welcome.start'),
-              textAlign: TextAlign.center,
+              child: Text(
+                context.copy('welcome.start'),
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
           const SizedBox(height: 12),
         ],
-        OutlinedButton(
-          key: const ValueKey('welcome-sign-in'),
-          autofocus: device.television && device.amazon,
-          onPressed: busy ? null : () => openFuzeSignIn(context, controller),
-          child: Text(
-            context.copy('action.login'),
-            textAlign: TextAlign.center,
+        MainActionFocus(
+          builder: (context, focus) => OutlinedButton(
+            key: const ValueKey('welcome-sign-in'),
+            focusNode: device.amazon ? focus : null,
+            onPressed: busy ? null : () => openFuzeSignIn(context, controller),
+            child: Text(
+              context.copy('action.login'),
+              textAlign: TextAlign.center,
+            ),
           ),
         ),
         if (!device.amazon) ...[

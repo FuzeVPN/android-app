@@ -241,11 +241,11 @@ class AppLocalizationsSi extends AppLocalizations {
   String get splitTunnel_title => 'VPN භාවිත නොකරන යෙදුම්';
 
   @override
-  String get splitTunnel_allInVpn => 'සියලු යෙදුම් VPN භාවිත කරයි.';
+  String get splitTunnel_allInVpn => 'කිසිදු යෙදුමක් VPN වෙතින් බැහැර කර නැත.';
 
   @override
   String get splitTunnel_intro =>
-      'සලකුණු කළ යෙදුම් VPN භාවිත නොකරයි: ඒවා ඔබේ සාමාන්‍ය ජාලය හරහා, ඔබේ සැබෑ IP ලිපිනය භාවිතයෙන් සම්බන්ධ වේ. FuzeVPN සැමවිටම VPN තුළම පවතී.';
+      'සලකුණු කළ යෙදුම් VPN භාවිත නොකරයි: ඒවා ඔබේ සාමාන්‍ය ජාලය හරහා, ඔබේ සැබෑ IP ලිපිනය භාවිතයෙන් සම්බන්ධ වේ. FuzeVPN බැහැර කළ නොහැක. කාර්යාල පැතිකඩක් වැනි වෙනත් Android පැතිකඩකට එයටම අයත් VPN එකක් අවශ්‍ය වේ.';
 
   @override
   String get splitTunnel_search => 'යෙදුමක් සොයන්න';
@@ -267,6 +267,10 @@ class AppLocalizationsSi extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'වත්මන් සම්බන්ධතාව එය ආරම්භ වූ ලැයිස්තුවම තබා ගනී. නව ලැයිස්තුව ඊළඟ සම්බන්ධතාවේ සිට හෝ ඔබ නැවත සම්බන්ධ වුවහොත් වහාම ක්‍රියාත්මක වේ.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'නැවත සම්බන්ධ වන අතරතුර, ඔබේ සියලු යෙදුම් කෙටි වේලාවකට ඔබේ සාමාන්‍ය ජාලය හරහා, ඔබේ සැබෑ IP ලිපිනය භාවිතයෙන් සම්බන්ධ විය හැක.';
 
   @override
   String get splitTunnel_reconnect => 'නැවත සම්බන්ධ වන්න';
@@ -328,11 +332,14 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'වෙනත් AmneziaWG පැතිකඩක් මෙම උපාංගයට සම්බන්ධ කර ඇත. නව පැතිකඩක් සෑදීමට පෙර පැරණි පැතිකඩ ඉවත් කරන්න.';
+      'පැරණි AmneziaWG පැතිකඩක් තවමත් මෙම උපාංගයට සම්බන්ධ කර ඇත. නව පැතිකඩක් සෑදීමට, වෙනත් ස්ථානයක් තෝරන්න, නැතහොත් ගිණුම → “මගේ උපාංග කළමනාකරණය කරන්න” වෙත ගොස් මෙම උපාංගය ඉවත් කරන්න. ඉන්පසු නැවත සම්බන්ධ වන්න.';
 
   @override
   String get connection_amneziaTimeout =>
       'AmneziaWG හරහා සම්බන්ධ වීමට නොහැකි විය. වෙනත් ප්‍රොටොකෝලයක් හෝ ජාලයක් භාවිත කර බලන්න.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG ප්‍රතිචාර නොදක්වයි';
 
   @override
   String get connection_amneziaRemoved =>
@@ -383,7 +390,7 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'මෙම දුරකථනයේ VPN භාවිත කිරීමට ඔබේ ඊමේල් ලිපිනය තහවුරු කරන්න.';
+      'මෙම උපාංගයේ VPN භාවිත කිරීමට ඔබේ ඊමේල් ලිපිනය තහවුරු කරන්න.';
 
   @override
   String get verification_resend => 'ඊමේල් නැවත යවන්න';
@@ -518,11 +525,22 @@ class AppLocalizationsSi extends AppLocalizations {
   String get devices_empty => 'තවමත් VPN උපාංගයක් ලියාපදිංචි කර නැත.';
 
   @override
+  String get devices_outdated => 'මෙම ලැයිස්තුව යාවත්කාලීන නොවිය හැක.';
+
+  @override
   String get devices_firstConnection =>
-      'ඔබේ දුරකථනය පළමු සම්බන්ධතාවේදී එකතු වනු ඇත.';
+      'මෙම උපාංගය පළමු සම්බන්ධතාවේදී එකතු වනු ඇත.';
 
   @override
   String get devices_thisDevice => 'මෙම උපාංගය';
+
+  @override
+  String get devices_removed =>
+      'මෙම උපාංගය ඔබේ ගිණුමෙන් ඉවත් කර ඇත. එය නැවත ලියාපදිංචි කිරීමට VPN සම්බන්ධ කරන්න.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'මෙම උපාංගය ඔබේ ගිණුමෙන් ඉවත් කර ඇති බැවින් එහි VPN තවදුරටත් ක්‍රියා නොකරයි. VPN නවත්වා, උපාංගය නැවත ලියාපදිංචි කිරීමට යළි සම්බන්ධ වන්න.';
 
   @override
   String devices_added(Object date) {
@@ -591,7 +609,7 @@ class AppLocalizationsSi extends AppLocalizations {
   String get theme_dark => 'අඳුරු';
 
   @override
-  String get language_system => 'දුරකථන භාෂාව';
+  String get language_system => 'උපාංගයේ භාෂාව';
 
   @override
   String get language_fr => 'Français';
@@ -610,7 +628,7 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'මෙම දුරකථනය VPN වෙතින් විසන්ධි වී ප්‍රවේශය අහිමි වනු ඇත. සේවාදායකය තහවුරු කළ පසු එහි VPN සම්බන්ධතා දත්ත ඉවත් කෙරේ.';
+      'මෙම උපාංගය VPN වෙතින් විසන්ධි වී ප්‍රවේශය අහිමි වනු ඇත. සේවාදායකය තහවුරු කළ පසු එහි VPN සම්බන්ධතා දත්ත ඉවත් කෙරේ.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -622,7 +640,7 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN නවතිනු ඇත. ඔබට නැවත ගිණුමට පිවිසීමට සිදුවේ. ඔබේ ගුප්තකේතනය කළ VPN යතුරු ඊළඟ සම්බන්ධතාව සඳහා මෙම දුරකථනයේ රැඳී පවතී.';
+      'VPN නවතිනු ඇත. ඔබට නැවත ගිණුමට පිවිසීමට සිදුවේ. ඔබේ ගුප්තකේතනය කළ VPN යතුරු ඊළඟ සම්බන්ධතාව සඳහා මෙම උපාංගයේ රැඳී පවතී.';
 
   @override
   String get action_cancel => 'අවලංගු කරන්න';
@@ -1227,7 +1245,7 @@ class AppLocalizationsSi extends AppLocalizations {
       'openvpn_profile_rejected':
           'සේවාදායකයෙන් ලැබුණු පැතිකඩ නොගැළපේ. මෙම උපාංගය නැවත සාදා නැවත උත්සාහ කරන්න.',
       'openvpn_identity_inconsistent':
-          'සහතිකය මෙම දුරකථනයේ ආරක්ෂිත අනන්‍යතාවට නොගැළපේ. උපාංගයේ පැතිකඩ කිසිවක් ප්‍රතිස්ථාපනය නොකෙරුණි.',
+          'සහතිකය මෙම උපාංගයේ ආරක්ෂිත අනන්‍යතාවට නොගැළපේ. උපාංගයේ පැතිකඩ කිසිවක් ප්‍රතිස්ථාපනය නොකෙරුණි.',
       'tls_handshake_failed':
           'සේවාදායකය TLS සාකච්ඡාව ප්‍රතික්ෂේප කළේය. ගැටලුව දිගටම පවතී නම් පැතිකඩ නැවත සාදන්න.',
       'tls_alert_unknown_ca':
@@ -1497,7 +1515,7 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'යෙදුම වසා දැමූ පසුත් එය තබා ගැනීමට මෙම වාර්තාව ඔබේ දුරකථනයේ සුරකින්න.';
+      'යෙදුම වසා දැමූ පසුත් එය තබා ගැනීමට මෙම වාර්තාව මෙම උපාංගයේ සුරකින්න.';
 
   @override
   String get diagnostics_run => 'රෝග විනිශ්චය ක්‍රියාත්මක කරන්න';
@@ -1523,6 +1541,10 @@ class AppLocalizationsSi extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'යැවීම අසාර්ථක විය. ඔබේ උපාංගයේ වාර්තාව තවමත් ලබා ගත හැක.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'යැවීම අසාර්ථක වූ අතර මෙම වාර්තාව තවදුරටත් ලබා ගත නොහැක. රෝග විනිශ්චය නැවත ක්‍රියාත්මක කරන්න.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1645,6 +1667,11 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get locations_noP2pHint => 'දැනට කිසිදු සේවාදායකයක P2P සඳහා අවසර නැත.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: P2P සඳහා තවදුරටත් අවසර නැත.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1802,6 +1829,10 @@ class AppLocalizationsSi extends AppLocalizations {
       'තාවකාලිකව ලබා ගත නොහැකිය. ඔබේ තේරීම රැඳී ඇත.';
 
   @override
+  String get adBlocker_privateDns =>
+      'Android හි සකසා ඇති “පුද්ගලික DNS” දැන්වීම් අවහිර කිරීමට බාධා කළ හැක. එය “ස්වයංක්‍රිය” ලෙස සකසන්න.';
+
+  @override
   String get adBlocker_loadFailed =>
       'මෙම සැකසුම පූරණය කළ නොහැකි විය. නැවත උත්සාහ කරන්න.';
 
@@ -1847,6 +1878,10 @@ class AppLocalizationsSi extends AppLocalizations {
       'ඔබේ ජාලයේ ලිපිනය බලා එය අනුමත කිරීමට VPN විසන්ධි කරන්න.';
 
   @override
+  String get smartDns_otherVpn =>
+      'වෙනත් VPN එකක් සක්‍රියයි: මෙය ඔබේ නිවසේ ලිපිනය නොව, එම VPN එකේ ලිපිනය විය හැක.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS සඳහා IPv4 ලිපිනයක් අවශ්‍යයි, නමුත් මෙම ජාලය එවැන්නක් ලබා නොදේ.';
 
@@ -1863,8 +1898,26 @@ class AppLocalizationsSi extends AppLocalizations {
       'ඔබ ලිපිනය වෙනස් කළ හැකි වාර ගණනේ සීමාවට ළඟා වී ඇත. පසුව නැවත උත්සාහ කරන්න.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'ඊළඟ වෙනස් කිරීම කළ හැක්කේ: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'මේ අතර ජාලය වෙනස් විය: අනුමත ලිපිනය පරීක්ෂා කරන්න.';
+
+  @override
   String get smartDns_setup =>
       'ඔබේ ලිපිනය අනුමත කළ පසු, මෙම DNS ලිපින ඔබේ රූපවාහිනියේ, කොන්සෝලයේ හෝ රවුටරයේ ජාල සැකසුම්වල ඇතුළු කරන්න.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'ලිපිනය පිටපත් කරන ලදී: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'ලිපිනය පිටපත් කළ නොහැක. පෙන්වා ඇති ආකාරයටම එය ටයිප් කරන්න.';
 
   @override
   String get smartDns_fallback =>

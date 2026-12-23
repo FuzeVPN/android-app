@@ -29,30 +29,54 @@ class ExecutedEvidenceTests(unittest.TestCase):
         path.write_text("\n".join(json.dumps(event) for event in events), encoding="utf-8")
         return path
 
+    @staticmethod
+    def case(number, **done):
+        """The two events of one case, as Flutter's JSON reporter writes them."""
+        return ({"type": "testStart", "test": {"id": number, "name": f"case {number}"}},
+                {"type": "testDone", "testID": number, "hidden": False, "result": "success", "skipped": False, **done})
+
     def test_loader_events_are_excluded_from_executed_count(self):
-        path = self.flutter({"type": "testDone", "hidden": True, "result": "success"},
-                            {"type": "testDone", "hidden": False, "result": "success", "skipped": False},
-                            {"type": "done", "success": True})
+        path = self.flutter(*self.case(1, hidden=True), *self.case(2), {"type": "done", "success": True})
         self.assertEqual(1, support.flutter_counts(path)["passed"])
 
     def test_flutter_skip_cannot_be_reported_as_pass(self):
-        path = self.flutter({"type": "testDone", "hidden": False, "result": "success", "skipped": True},
-                            {"type": "done", "success": True})
-        with self.assertRaises(support.ValidationError):
+        path = self.flutter(*self.case(1, skipped=True), {"type": "done", "success": True})
+        with self.assertRaisesRegex(support.ValidationError, "'skipped': 1"):
             support.flutter_counts(path)
 
     def test_flutter_missing_completion_is_rejected(self):
-        with self.assertRaises(support.ValidationError):
-            support.flutter_counts(self.flutter({"type": "testDone", "hidden": False, "result": "success"}))
+        with self.assertRaisesRegex(support.ValidationError, "incomplete or failed"):
+            support.flutter_counts(self.flutter(*self.case(1)))
+
+    def test_flutter_start_and_end_of_each_case_are_paired_once(self):
+        (start1, end1), (start2, end2), (start3, end3) = self.case(1, hidden=True), self.case(2), self.case(3)
+        done = {"type": "done", "success": True}
+        # Flutter interleaves the cases of the files it runs together.
+        self.assertEqual({"total": 2, "passed": 2, "failed": 0, "skipped": 0},
+                         support.flutter_counts(self.flutter(start1, start2, end1, start3, end3, end2, done)))
+        for label, events in [("lost end", (start1, end1, start2, end2, start3, done)),
+                              ("lost end of a hidden case", (start1, start2, end2, start3, end3, done)),
+                              ("repeated end", (start1, end1, start2, end2, end2, start3, end3, done)),
+                              ("lost start", (start1, end1, start2, end2, end3, done)),
+                              ("end before its start", (start1, end1, end2, start2, start3, end3, done)),
+                              ("repeated start", (start1, end1, start2, start2, end2, start3, end3, done)),
+                              ("reused identifier", (start1, end1, start2, end2, start2, end2, done)),
+                              ("case after the end of the run", (start1, end1, start2, end2, done, start3, end3)),
+                              ("end without an identifier", (start2, {**end2, "testID": None}, done)),
+                              ("start without an identifier", ({"type": "testStart", "test": {}}, end2, done)),
+                              ("list identifier", ({"type": "testStart", "test": {"id": [2]}}, end2, done)),
+                              ("boolean identifier", ({"type": "testStart", "test": {"id": True, "name": "case"}},
+                                                      {**end2, "testID": True}, done))]:
+            with self.subTest(label=label), self.assertRaisesRegex(support.ValidationError, "start and end"):
+                support.flutter_counts(self.flutter(*events))
 
     def test_empty_successful_flutter_run_is_rejected(self):
         with self.assertRaises(support.ValidationError):
             support.flutter_counts(self.flutter({"type": "done", "success": True}))
 
     def test_font_run_requires_each_of_the_seven_cases(self):
-        path = self.flutter({"type": "testDone", "hidden": False, "result": "success"},
-                            {"type": "done", "success": True})
-        with self.assertRaises(support.ValidationError):
+        path = self.flutter(*self.case(1), {"type": "done", "success": True})
+        with self.assertRaisesRegex(support.ValidationError, "seven bundled-font"):
             support.flutter_counts(path, font_subset=True)
 
     def junit(self, extra="", *, tests=1, skipped=0):
@@ -74,6 +98,19 @@ class ExecutedEvidenceTests(unittest.TestCase):
         self.junit(tests=2)
         with self.assertRaises(support.ValidationError):
             support.junit_counts(self.root, 0)
+
+    def test_host_junit_case_with_a_negative_or_unreadable_duration_is_rejected(self):
+        path = self.junit()
+        for value, accepted in [("0.0", True), ("1.2E-4", True), ("-0.001", False), ("NaN", False), ("Infinity", False),
+                                ("", False), ("soon", False)]:
+            path.write_text('<testsuite name="fixture" tests="1" skipped="0" failures="0" errors="0">'
+                            f'<testcase name="case" classname="fixture" time="{value}"/></testsuite>', encoding="utf-8")
+            with self.subTest(time=value):
+                if accepted:
+                    self.assertEqual(1, support.junit_counts(self.root, 0)["passed"])
+                else:
+                    with self.assertRaisesRegex(support.ValidationError, "did not finish"):
+                        support.junit_counts(self.root, 0)
 
     def test_isolated_suite_cannot_pass_without_its_six_required_cases(self):
         self.junit()
@@ -102,9 +139,9 @@ class ExecutedEvidenceTests(unittest.TestCase):
         }
         timestamp = datetime.now(timezone.utc).isoformat()
         for name, methods in classes.items():
-            cases = ''.join(f'<testcase classname="com.fuzevpn.android.{name}" name="{method}"/>' for method in methods)
+            cases = ''.join(f'<testcase classname="com.fuzevpn.android.{name}" name="{method}" time="0.0"/>' for method in methods)
             (self.root / f"{name}.xml").write_text(
-                f'<testsuite name="{name}" timestamp="{timestamp}" tests="{len(methods)}" failures="0" errors="0" skipped="0">{cases}</testsuite>', encoding="utf-8")
+                f'<testsuite name="{name}" timestamp="{timestamp}" time="0.001" tests="{len(methods)}" failures="0" errors="0" skipped="0">{cases}</testsuite>', encoding="utf-8")
         self.assertEqual(6, support.junit_counts(self.root, time.time(), isolated=True)["passed"])
 
     def test_fatal_lint_is_not_a_successful_validation(self):
@@ -196,11 +233,11 @@ class InstrumentationRunWindowTests(unittest.TestCase):
             for index, name in enumerate(methods):
                 name = f"unrelated-{index}" if renamed else name
                 body = '<skipped/>' if skipped and index == 0 and cls.endswith("SmokeInstrumentedTest") else ''
-                cases.append(f'<testcase classname="com.fuzevpn.android.{cls}" name="{name}">{body}</testcase>')
+                cases.append(f'<testcase classname="com.fuzevpn.android.{cls}" name="{name}" time="0.0">{body}</testcase>')
             skip_count = 1 if skipped and cls.endswith("SmokeInstrumentedTest") else 0
             stamp = '' if timestamp is None else f' timestamp="{timestamp}"'
             (self.root / f"TEST-{cls}.xml").write_text(
-                f'<testsuite name="{cls}"{stamp} tests="{len(methods)}" failures="0" errors="0" skipped="{skip_count}">'
+                f'<testsuite name="{cls}"{stamp} tests="{len(methods)}" failures="0" errors="0" skipped="{skip_count}" time="0.0">'
                 + ''.join(cases) + '</testsuite>', encoding="utf-8")
 
     def counts(self, started=None, *, suite_offset=None):
@@ -328,6 +365,28 @@ class InstrumentationRunWindowTests(unittest.TestCase):
         with self.assertRaisesRegex(support.ValidationError, 'six isolated'):
             self.counts()
 
+    def test_case_interrupted_by_a_crash_is_not_a_sixth_success(self):
+        # ddmlib 32.3.0 after testRunFailed() during the last case: six testcase elements, no failure
+        # child, and an end instant left at zero, hence the opposite of the start instant in seconds.
+        crash = f'time="-{self.checked / 1e9:.12f}E9"'
+        self.write_suites(self.iso(self.checked - 5))
+        self.assertEqual(6, self.counts()['passed'])
+        path = next(self.root.glob('*Observation*.xml'))
+        complete = path.read_text(encoding='utf-8')
+        self.assertEqual(2, complete.count('time="0.0"'))
+        for label, content in [('as ddmlib writes it', complete.replace('time="0.0"', crash)),
+                               ('case only', crash.join(complete.rsplit('time="0.0"', 1))),
+                               ('suite only', complete.replace('time="0.0"', crash, 1)),
+                               ('no duration', ''.join(complete.rsplit(' time="0.0"', 1))),
+                               ('enclosing run', f'<testsuites tests="1" {crash}>{complete}</testsuites>')]:
+            path.write_text(content, encoding='utf-8')
+            with self.subTest(label=label), self.assertRaisesRegex(support.ValidationError, 'did not finish'):
+                self.counts()
+        path.write_text(complete.replace('time="0.0"', crash), encoding='utf-8')
+        result = self.cli(self.iso(self.started))
+        self.assertEqual(1, result.returncode, result.stdout + result.stderr)
+        self.assertNotIn('"status": "passed"', result.stdout)
+
     def test_canonical_host_junit_does_not_require_device_timestamps(self):
         path = self.root/'TEST-host.xml'
         for timestamp in ['', ' timestamp="local producer format"']:
@@ -345,6 +404,8 @@ class InstrumentationRunWindowTests(unittest.TestCase):
         self.assertEqual(self.iso(self.started), data['freshness']['startedAt'])
         self.assertEqual('supplied isolated instrumentation XML', data['scope'])
         self.assertIn('does not execute instrumentation', data['note'])
+        # ddmlib writes the same six successes when the run fails after its last case.
+        self.assertIn("launcher's own exit status", data['note'])
         for started in ['2026-10-28T00:00:00', 'invalid', self.iso(time.time()+60),
                         self.iso(self.started).replace('+00:00', '+01:60'),
                         self.iso(self.started).replace('+00:00', '+00:99')]:
@@ -658,7 +719,7 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
                                       ('bridge-host','result.log',26), ('bridge-host','result.log',1)]:
             path = self.directory/name/filename
             original = path.read_text()
-            path.write_text('JUnit version 4.13.2\n'+'.'*count+'\nTime: 0.01\n\nOK ('+str(count)+' tests)\n')
+            path.write_text(self.fixture.junit_console(count))
             with self.subTest(name=name, count=count), self.assertRaisesRegex(support.ValidationError, 'missing cases'):
                 support.summarize(self.directory)
             path.write_text(original)
@@ -669,7 +730,7 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
             with self.subTest(javascript=count), self.assertRaisesRegex(support.ValidationError, 'scenarios'):
                 support.summarize(self.directory)
         path.write_text(original)
-        self.assertEqual({'turnstile-bridge': 44, 'command-epochs': 31, 'bridge-host': 464}, support.HOST_JUNIT_MINIMUMS)
+        self.assertEqual({'turnstile-bridge': 44, 'command-epochs': 31, 'bridge-host': 619}, support.HOST_JUNIT_MINIMUMS)
         self.assertEqual(20, support.TURNSTILE_JAVASCRIPT_MINIMUM)
 
     def test_each_floor_is_the_number_of_cases_versioned_in_its_suite(self):
@@ -694,10 +755,9 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
     def test_flutter_jvm_or_python_run_below_its_floor_is_refused(self):
         floors = support.SUITE_MINIMUMS
         self.assertEqual({'flutter': 4003, 'jvm': 538, 'python': 238}, floors)
-        done = {'type': 'testDone', 'hidden': False, 'result': 'success', 'skipped': False}
-
         def flutter(count):
-            return '\n'.join(map(json.dumps, [done]*count + [{'type': 'done', 'success': True}]))
+            cases = (event for number in range(count) for event in ExecutedEvidenceTests.case(number))
+            return '\n'.join(map(json.dumps, [*cases, {'type': 'done', 'success': True}]))
 
         def jvm(count):
             cases = ''.join(f'<testcase classname="fixture" name="case{index}"/>' for index in range(count))
@@ -828,10 +888,18 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
             filename = 'junit.log' if name == 'turnstile-bridge' else 'result.log'
             path = self.directory/name/filename
             original = path.read_text()
+            summary = f'Host cases: run={count} failed=0 ignored=0 assumption-unmet=0\n'
+            self.assertEqual(1, original.count(summary))
             variations = [original.replace('.'*count, '.'*(count-1)+'I'),
                           original.replace('.'*count, '.'*(count-1)),
-                          original.replace(str(count)+' tests',str(count-1)+' tests').replace('.'*count,'.'*(count-1)),
-                          original+'\nOK ('+str(count)+' tests)\n']
+                          original.replace(str(count)+' tests',str(count-1)+' tests').replace('.'*count,'.'*(count-1))
+                              .replace(f'run={count}', f'run={count-1}'),
+                          original+'\nOK ('+str(count)+' tests)\n',
+                          # An unmet assumption is a dot and part of JUnitCore's "OK (n tests)": only this line tells.
+                          original.replace('assumption-unmet=0', 'assumption-unmet=1'),
+                          original.replace('ignored=0', 'ignored=1'), original.replace('failed=0', 'failed=1'),
+                          original.replace(f'run={count}', f'run={count-1}'),
+                          original.replace(summary, ''), original+summary]
             for changed in variations:
                 path.write_text(changed)
                 with self.subTest(name=name,changed=changed[-80:]), self.assertRaises(support.ValidationError):
@@ -850,7 +918,7 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
         for name, floor in support.HOST_JUNIT_MINIMUMS.items():
             filename = 'junit.log' if name == 'turnstile-bridge' else 'result.log'
             count = floor + 1
-            (self.directory/name/filename).write_text('JUnit version 4.13.2\n'+'.'*count+'\nTime: 0.01\n\nOK ('+str(count)+' tests)\n')
+            (self.directory/name/filename).write_text(self.fixture.junit_console(count))
         (self.directory/'turnstile-bridge/javascript.log').write_text('Generated HTML/JavaScript: PASS (21 scenarios, no network)\n')
         data = support.summarize(self.directory)
         self.assertEqual(45,data['checks']['turnstile-bridge']['junit']['passed'])

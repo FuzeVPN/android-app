@@ -1,3 +1,5 @@
+import 'api_date.dart';
+
 /// Google supplies display prices; the server alone supplies entitlement.
 class PlayPricingPhase {
   const PlayPricingPhase({
@@ -304,7 +306,7 @@ class BillingSubscription {
         access is! bool ||
         (provider != null && provider is! String) ||
         (expiry != null &&
-            (expiry is! String || DateTime.tryParse(expiry) == null))) {
+            (expiry is! String || tryParseApiDate(expiry) == null))) {
       throw const FormatException('invalid_subscription');
     }
     return BillingSubscription(

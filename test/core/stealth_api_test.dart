@@ -449,6 +449,9 @@ void main() {
           extra: <String, Object?>{'valid_until': '2026-12-16T11:00:00+01:00'},
         ),
         _entries(extra: <String, Object?>{'valid_until': 1765879200}),
+        _entries(
+          extra: <String, Object?>{'valid_until': '2027-02-31T10:00:00Z'},
+        ),
         withEntry(_entry(extra: <String, Object?>{'entry_id': ''})),
         withEntry(_entry(extra: <String, Object?>{'address': '2001:db8::24'})),
         withEntry(_entry(extra: <String, Object?>{'address': 'relay.test'})),

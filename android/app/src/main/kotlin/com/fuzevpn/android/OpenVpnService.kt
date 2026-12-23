@@ -23,10 +23,20 @@ internal object OpenVpnService {
     // The apps this connection keeps out of the VPN (split tunneling). Set by the bridge before each new
     // connection; Core's own reconnections and the bridge's recoveries keep it.
     @Volatile private var excludedApplications: List<String> = emptyList()
+    // Those the interface in place really excludes; a retained interface keeps them.
+    @Volatile private var establishedExclusions: List<String> = emptyList()
 
     internal fun excludeApplications(packages: List<String>) {
         excludedApplications = packages.toList()
     }
+
+    internal fun establishedExclusions(): List<String> = establishedExclusions
+
+    // An app removed since the bridge checked it is left out rather than failing the tunnel.
+    internal fun acceptedExclusions(requested: List<String>, exclude: (String) -> Unit): List<String> =
+        requested.filter {
+            try { exclude(it); true } catch (_: PackageManager.NameNotFoundException) { false }
+        }
 
     internal fun establishFromPlan(planJson: String, network: TunnelNetworkSpec = TunnelNetworkSpec.legacyIpv4()): Int {
         if (!tunEstablishmentClaimed.compareAndSet(false, true)) return TUN_ALREADY_ESTABLISHED
@@ -47,12 +57,10 @@ internal object OpenVpnService {
             validated.addresses.forEach { builder.addAddress(it.host, it.prefix) }
             validated.routes.forEach { builder.addRoute(it.host, it.prefix) }
             validated.dns.forEach { builder.addDnsServer(it) }
-            // An app removed since the bridge checked it is left out rather than failing the tunnel.
-            validated.excludedApplications.forEach {
-                try { builder.addDisallowedApplication(it) } catch (_: PackageManager.NameNotFoundException) { }
-            }
+            val accepted = acceptedExclusions(validated.excludedApplications) { builder.addDisallowedApplication(it) }
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) builder.setMetered(false)
             val tun = builder.establish() ?: return TUN_ESTABLISH_RETURNED_NULL
+            establishedExclusions = accepted
             // Core owns and closes the fd it receives. This duplicate keeps the interface, routes
             // and DNS while Core is stopped for a recovery, so packets are dropped, never sent
             // outside the tunnel. establish() has already replaced the previous interface, so

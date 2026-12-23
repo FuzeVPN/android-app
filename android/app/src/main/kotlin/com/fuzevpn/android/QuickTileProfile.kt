@@ -3,6 +3,25 @@ package com.fuzevpn.android
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** The tile's slot: its profile, with the OpenVPN identity that profile's tunnel was proven with. */
+internal class SavedQuickTile(val profile: QuickTileProfile, val openVpnIdentity: String?) {
+    fun encode(): String = if (openVpnIdentity == null) profile.encode()
+        else JSONObject(profile.encode()).put(IDENTITY_FINGERPRINT, openVpnIdentity).toString()
+
+    companion object {
+        // Beside the profile, never inside it: the resume record holds the same profile and names its own identity.
+        private const val IDENTITY_FINGERPRINT = "identity_fingerprint"
+        private val fingerprint = Regex("[0-9a-f]{64}")
+
+        fun decode(value: String): SavedQuickTile? {
+            val profile = QuickTileProfile.decode(value) ?: return null
+            if (profile.protocol != VpnProtocol.OPENVPN) return SavedQuickTile(profile, null)
+            val identity = JSONObject(value).opt(IDENTITY_FINGERPRINT) ?: return SavedQuickTile(profile, null)
+            return if (identity is String && fingerprint.matches(identity)) SavedQuickTile(profile, identity) else null
+        }
+    }
+}
+
 /**
  * The last tunnel that reached a native connected proof. It is encrypted by
  * [SecureKeystoreStore] and is the only profile the Quick Settings tile may
@@ -169,20 +188,99 @@ internal class QuickTileProfileStore(
 ) {
     private val slot = SecureStorageKeyPolicy.quickTileProfile()
 
-    fun read(): QuickTileProfile? {
+    /** What [leavePlace] withdrew, until [keepPlace] or any later change of the tile. Never stored. */
+    @Volatile private var left: SavedQuickTile? = null
+
+    fun read(): QuickTileProfile? = readSaved()?.profile
+
+    private fun readSaved(): SavedQuickTile? {
         val raw = secureStore.read(slot.scope, slot.key) ?: return null
-        return QuickTileProfile.decode(raw) ?: run {
+        return SavedQuickTile.decode(raw) ?: run {
             secureStore.delete(slot.scope, slot.key)
             null
         }
     }
 
-    fun write(profile: QuickTileProfile) {
-        secureStore.write(slot.scope, slot.key, profile.encode())
+    /** [openVpnIdentity]: the identity an OpenVPN [profile] was just proven with. */
+    fun write(profile: QuickTileProfile, openVpnIdentity: String? = null) {
+        left = null
+        secureStore.write(slot.scope, slot.key, SavedQuickTile(profile, openVpnIdentity).encode())
         onChanged()
     }
 
+    /**
+     * A device has one stored OpenVPN profile, that of its last activation, whatever the place it was for.
+     * [profile], read from here, may only start it while [currentIdentity] is the one it was proven with.
+     * Stored by 1.4.0 or earlier, it names none: it is good until an activation replaces the identity
+     * ([followOpenVpnIdentity]).
+     */
+    fun requireOpenVpnIdentity(profile: QuickTileProfile, currentIdentity: String) {
+        val saved = readSaved()
+        if (saved?.profile != profile) throw VpnNativeException("quick_tile_profile_unavailable")
+        if (saved.openVpnIdentity != null && saved.openVpnIdentity != currentIdentity) {
+            throw VpnNativeException("system_vpn_resume_identity_changed")
+        }
+    }
+
+    /**
+     * An activation for [locationId] is about to make [identity] the stored OpenVPN identity of this device,
+     * before its tunnel is proven. The profile of that place follows it: it would start that same place. The one
+     * of another place keeps the identity it names, no longer the stored one; without any, it is removed. So is
+     * a WireGuard one of another place ([slotOfAnotherPlace]).
+     */
+    fun followOpenVpnIdentity(accountId: String, deviceId: String, locationId: String,
+        network: TunnelNetworkSpec, identity: String) {
+        val saved = try {
+            readSaved()
+        } catch (error: SecureStorageException) {
+            // Removed by that read, or replaced by the next proven tunnel: nothing a click could start.
+            if (error.code == "secure_storage_corrupt") return
+            throw error
+        } ?: return
+        val profile = saved.profile
+        if (profile.accountId != accountId || profile.deviceId != deviceId) return
+        if (profile.locationId != locationId) {
+            if (saved.openVpnIdentity == null) clear()
+        } else if (profile.protocol != VpnProtocol.OPENVPN) return
+        else if (saved.openVpnIdentity != identity || profile.openVpnNetwork != network) {
+            write(profile.copy(openVpnNetwork = network), identity)
+        }
+    }
+
+    /**
+     * This slot, when it holds a profile of the same device for another place than [locationId]. A device has one
+     * place on the server: once it is moved to [locationId], the node of the former no longer knows it.
+     */
+    fun slotOfAnotherPlace(accountId: String, deviceId: String, locationId: String): SecureStorageSlot? = try {
+        slot.takeIf { read()?.let { it.accountId == accountId && it.deviceId == deviceId && it.locationId != locationId } == true }
+    } catch (error: SecureStorageException) {
+        // Removed by that read.
+        if (error.code == "secure_storage_corrupt") null else throw error
+    }
+
+    /**
+     * A request about to leave may move this device to [locationId]. Its profile of another place is no longer
+     * offered from now on, whatever becomes of the answer, of the request or of this process.
+     */
+    fun leavePlace(accountId: String, deviceId: String, locationId: String) {
+        left = null
+        slotOfAnotherPlace(accountId, deviceId, locationId) ?: return
+        val saved = readSaved()
+        clear()
+        left = saved
+    }
+
+    /**
+     * The request [leavePlace] was called for moved nothing. Its profile comes back, unless the tile or this
+     * device's identity changed since: a late refusal says nothing of what came after its request.
+     */
+    fun keepPlace(accountId: String, deviceId: String) {
+        val saved = left?.takeIf { it.profile.accountId == accountId && it.profile.deviceId == deviceId } ?: return
+        write(saved.profile, saved.openVpnIdentity)
+    }
+
     fun clear() {
+        left = null
         secureStore.delete(slot.scope, slot.key)
         onChanged()
     }
@@ -193,6 +291,7 @@ internal class QuickTileProfileStore(
         protocol: VpnProtocol? = null,
         amnezia: Boolean? = null,
     ) {
+        left = null
         val profile = read() ?: return
         if (profile.accountId == accountId &&
             (deviceId == null || profile.deviceId == deviceId) &&

@@ -1,6 +1,7 @@
 // SmartDNS: the service authorizes the public IPv4 a request comes from, so
 // the owned transport sends these requests over IPv4 only, on connections of
-// their own, whatever the other addresses of the API host.
+// their own, whatever the other addresses of the API host, and opens a new one
+// for each: a connection left open stays on the network it was opened on.
 import 'dart:convert';
 import 'dart:io';
 
@@ -14,6 +15,9 @@ class _Direct extends HttpOverrides {
   String findProxyFromEnvironment(Uri uri, Map<String, String>? environment) =>
       'DIRECT';
 }
+
+const _mobile = '198.51.100.24';
+const _home = '81.2.69.160';
 
 const Map<String, Object?> _smartDns = <String, Object?>{
   'available': true,
@@ -75,6 +79,67 @@ class _Api {
 
 Future<T> _direct<T>(Future<T> Function() action) =>
     HttpOverrides.runWithHttpOverrides(action, _Direct());
+
+/// How the service ends its answers: the client gets its connection back
+/// sooner or later, and may reuse it for the next request.
+enum _Ending { contentLength, chunked, lateChunk }
+
+/// The service as a phone that changes network reaches it: a connection keeps
+/// the public address of the network it was opened on, whatever comes next.
+class _Service {
+  _Service(this.server, this.ending) {
+    server.listen(_answer);
+  }
+
+  final HttpServer server;
+  final _Ending ending;
+
+  /// The public address of the phone's network now.
+  String network = _mobile;
+  String? authorized;
+  final Map<int, String> _callers = <int, String>{};
+  final List<String> requests = <String>[];
+
+  static Future<_Service> start(_Ending ending) async {
+    final context = SecurityContext()
+      ..useCertificateChainBytes(utf8.encode(syntheticCertificatePem))
+      ..usePrivateKeyBytes(utf8.encode(syntheticPrivateKeyPem));
+    return _Service(
+      await HttpServer.bindSecure(InternetAddress.loopbackIPv4, 0, context),
+      ending,
+    );
+  }
+
+  Future<void> _answer(HttpRequest request) async {
+    final String caller = _callers.putIfAbsent(
+      request.connectionInfo!.remotePort,
+      () => network,
+    );
+    await request.drain<void>();
+    requests.add('${request.method} $caller');
+    if (request.uri.path.endsWith('/ip')) {
+      authorized = request.method == 'PUT' ? caller : null;
+    }
+    final List<int> body = utf8.encode(
+      jsonEncode(<String, Object?>{
+        ..._smartDns,
+        'ip': authorized,
+        'current_ip': caller,
+        'current_ip_matches': caller == authorized,
+      }),
+    );
+    final HttpResponse response = request.response
+      ..headers.set('cache-control', 'no-store')
+      ..headers.contentType = ContentType.json
+      ..contentLength = ending == _Ending.contentLength ? body.length : -1
+      ..add(body);
+    if (ending == _Ending.lateChunk) {
+      await response.flush();
+      await Future<void>.delayed(const Duration(milliseconds: 5));
+    }
+    await response.close();
+  }
+}
 
 void main() {
   setUpAll(() {
@@ -157,6 +222,41 @@ void main() {
       await ipv6.close();
     }
   });
+
+  for (final _Ending ending in _Ending.values) {
+    test('each SmartDNS request leaves by the network of the moment '
+        '(${ending.name})', () async {
+      final service = await _Service.start(ending);
+      final api = ApiClient(
+        baseUri: Uri.parse('https://localhost:${service.server.port}/'),
+        transport: IoApiHttpTransport(),
+      );
+      try {
+        await _direct(() async {
+          expect((await api.smartDns('token')).currentIp, _mobile);
+          // The phone joins the Wi-Fi of the home: the address shown next is
+          // the home's, and so is the one authorized right after it.
+          service.network = _home;
+          final SmartDnsStatus shown = await api.smartDns('token');
+          expect(shown.currentIp, _home);
+          expect((await api.authorizeSmartDnsIp('token')).ip, _home);
+          service.network = _mobile;
+          await api.chooseSmartDnsNode(token: 'token', node: 'default');
+          await api.removeSmartDnsIp('token');
+        });
+        expect(service.requests, <String>[
+          'GET $_mobile',
+          'GET $_home',
+          'PUT $_home',
+          'PUT $_mobile',
+          'DELETE $_mobile',
+        ]);
+      } finally {
+        api.close();
+        await service.server.close(force: true);
+      }
+    });
+  }
 
   test('a host without an IPv4 address is never reached in IPv6', () async {
     final _Api ipv6;

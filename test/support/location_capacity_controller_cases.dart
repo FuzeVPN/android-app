@@ -441,6 +441,95 @@ void locationCapacityControllerTests() {
       },
     );
 
+    // The same place, without the protocol of the connection.
+    Location without(VpnProtocol protocol) => Location(
+      id: _frankfurt02.id,
+      city: _frankfurt02.city,
+      countryCode: _frankfurt02.countryCode,
+      displayName: _frankfurt02.displayName,
+      supportedProtocols: _frankfurt02.supportedProtocols.difference({
+        protocol,
+      }),
+    );
+
+    for (final protocol in [VpnProtocol.openVpn, VpnProtocol.wireGuard]) {
+      test('a ${protocol.name} connection moves nothing to a location that '
+          'no longer offers it', () async {
+        final h = await _capacityHarness(existingDevice: true);
+        addTearDown(h.close);
+        await h.controller.selectProtocol(protocol);
+        h.api.locationsResult = [_frankfurt, without(protocol)];
+        await h.controller.changeLocationAndConnect(_frankfurt02);
+        expect(h.api.catalogueCalls, 1);
+        expect(h.api.startMigrationCalls, isEmpty);
+        expect(h.api.registerDeviceCalls, isEmpty);
+        expect(h.controller.isLocationMigrationLocked, isFalse);
+        expect(
+          h.controller.notice?.arguments['code'],
+          'protocol_unavailable_at_location',
+        );
+        // The choice is the row the catalogue now publishes: the next
+        // connection is refused at once, and the screen says why.
+        expect(h.controller.selectedLocation?.id, _frankfurt02.id);
+        expect(h.controller.selectedLocation?.supports(protocol), isFalse);
+        await h.controller.connect();
+        expect(h.api.catalogueCalls, 1);
+      });
+    }
+
+    for (final silence in ['omitted', 'unavailable']) {
+      test('a location the catalogue leaves $silence for a moment is still '
+          'reached', () async {
+        final h = await _capacityHarness(existingDevice: true);
+        addTearDown(h.close);
+        await h.controller.selectProtocol(VpnProtocol.openVpn);
+        if (silence == 'omitted') {
+          h.api.locationsResult = [_frankfurt];
+        } else {
+          h.api.locationsFailure = const ApiNetworkException();
+        }
+        h.api.migrationStartResult = _locationMigration(
+          status: LocationMigrationStatus.blocked,
+        );
+        await h.controller.changeLocationAndConnect(_frankfurt02);
+        expect(h.api.startMigrationCalls.single.locationId, _frankfurt02.id);
+      });
+    }
+
+    // A refresh started meanwhile publishes the newest catalogue: the older
+    // answer of the connection neither refuses nor admits against it.
+    for (final offered in [true, false]) {
+      test('the latest catalogue decides, not the connection\'s own older '
+          'answer (offered=$offered)', () async {
+        final h = await _capacityHarness(existingDevice: true);
+        addTearDown(h.close);
+        await h.controller.selectProtocol(VpnProtocol.openVpn);
+        await h.controller.selectLocation(_frankfurt02);
+        final own = _CapacityCatalogueReply();
+        h.api.catalogueReplies.add(own);
+        h.api.migrationStartResult = _locationMigration(
+          status: LocationMigrationStatus.blocked,
+        );
+        final connecting = h.controller.connect();
+        await own.entered.future;
+        h.api.locationsResult = [
+          _frankfurt,
+          offered ? _frankfurt02 : without(VpnProtocol.openVpn),
+        ];
+        await h.controller.refreshLocations();
+        own.result.complete([
+          _frankfurt,
+          offered ? without(VpnProtocol.openVpn) : _frankfurt02,
+        ]);
+        await connecting;
+        expect(h.api.startMigrationCalls, hasLength(offered ? 1 : 0));
+        expect(
+          h.controller.locations.last.supports(VpnProtocol.openVpn),
+          offered,
+        );
+      });
+    }
+
     for (final recovery in ['empty', 'failed']) {
       test(
         'a catalogue left empty by a capacity refusal (recovery $recovery) is '

@@ -98,6 +98,16 @@ class OpenVpnNetworkLossWiringTest {
         assertTrue(routed, routed.contains("catch (_: Throwable)"))
     }
 
+    // Android lets packets out of the VPN while an interface replaces another (measured on Android 10, 14 and 16):
+    // beside GoBackend's own, at the start of a tunnel, only an OpenVPN start that could not reuse one does it.
+    @Test fun nothingElseEstablishesAnInterface() {
+        val sources = listOf("src/main/kotlin", "android/app/src/main/kotlin").map(::File).first { it.isDirectory }
+        val establishing = sources.walk().filter { it.extension == "kt" }
+            .filter { Regex("""\.\s*establish\(\)""").containsMatchIn(it.readText()) }.map { it.name }.toList()
+        assertEquals(listOf("OpenVpnService.kt"), establishing)
+        assertEquals(service, 1, service.split("builder.establish()").size - 1)
+    }
+
     // minSdk is 26: Os.fcntlInt and NetworkCapabilities.getOwnerUid exist only from API 30, and
     // the Error they throw below it escapes every catch on this path (tun_establish_failed).
     @Test fun reuseCallsNoApiAboveMinSdk() {

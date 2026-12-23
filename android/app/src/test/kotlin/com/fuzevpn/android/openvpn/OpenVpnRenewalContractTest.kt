@@ -51,6 +51,8 @@ class OpenVpnRenewalContractTest {
         assertEquals(mapOf(
             "accept" to "application/json",
             "cache-control" to "no-store",
+            // No connection stays open for a later request, which a tunnel change would leave without an answer.
+            "connection" to "close",
             "authorization" to "Bearer token-123",
             "content-type" to "application/json; charset=utf-8",
         ), request.headers)
@@ -82,9 +84,14 @@ class OpenVpnRenewalContractTest {
         assertEquals("https://lab.example.test/", OpenVpnRenewalContract.baseUrl(true, "https://lab.example.test"))
         assertEquals("https://lab.example.test:8443/api/", OpenVpnRenewalContract.baseUrl(true, "https://lab.example.test:8443/api"))
         assertEquals("https://lab.example.test/api/", OpenVpnRenewalContract.baseUrl(true, "https://lab.example.test/api/?x=1#y"))
+        assertEquals("https://[2001:db8::1]/a%2Fb/", OpenVpnRenewalContract.baseUrl(true, "https://[2001:db8::1]/a%2Fb"))
+        // Never the production API in place of a lab address: the build refuses these first.
         for (refusedOverride in listOf("http://lab.example.test/", "https://user:secret@lab.example.test/", "https:///path",
             "lab.example.test", "ftp://lab.example.test/", "https://lab example.test/")) {
-            assertEquals(refusedOverride, production, OpenVpnRenewalContract.baseUrl(true, refusedOverride))
+            assertThrows(refusedOverride, IllegalArgumentException::class.java) {
+                OpenVpnRenewalContract.baseUrl(true, refusedOverride)
+            }
+            assertEquals(production, OpenVpnRenewalContract.baseUrl(false, refusedOverride))
         }
         val request = OpenVpnRenewalContract.request(
             OpenVpnRenewalContract.baseUrl(true, "https://lab.example.test/api"), session, "device-1", csr)

@@ -243,11 +243,11 @@ class AppLocalizationsMy extends AppLocalizations {
   String get splitTunnel_title => 'VPN ပြင်ပရှိ အက်ပ်များ';
 
   @override
-  String get splitTunnel_allInVpn => 'အက်ပ်အားလုံး VPN ကို အသုံးပြုသည်။';
+  String get splitTunnel_allInVpn => 'VPN မှ ဖယ်ထားသော အက်ပ် မရှိပါ။';
 
   @override
   String get splitTunnel_intro =>
-      'ရွေးထားသော အက်ပ်များသည် VPN ကို အသုံးမပြုပါ။ ၎င်းတို့သည် သင့်ပုံမှန်ကွန်ရက်မှတစ်ဆင့် သင့်အစစ်အမှန် IP လိပ်စာဖြင့် ချိတ်ဆက်ပါသည်။ FuzeVPN ကမူ VPN အတွင်း၌ အမြဲရှိနေပါသည်။';
+      'ရွေးထားသော အက်ပ်များသည် VPN ကို အသုံးမပြုပါ။ ၎င်းတို့သည် သင့်ပုံမှန်ကွန်ရက်မှတစ်ဆင့် သင့်အစစ်အမှန် IP လိပ်စာဖြင့် ချိတ်ဆက်ပါသည်။ FuzeVPN ကို VPN မှ ဖယ်ထား၍ မရပါ။ အလုပ်ပရိုဖိုင်ကဲ့သို့သော အခြား Android ပရိုဖိုင်တွင် သီးခြား VPN လိုအပ်ပါသည်။';
 
   @override
   String get splitTunnel_search => 'အက်ပ် ရှာရန်';
@@ -269,6 +269,10 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'လက်ရှိချိတ်ဆက်မှုသည် စတင်ချိန်က စာရင်းကိုသာ ဆက်သုံးပါသည်။ စာရင်းအသစ်သည် နောက်တစ်ကြိမ် ချိတ်ဆက်သည့်အခါ သက်ရောက်မည်ဖြစ်ပြီး ပြန်ချိတ်ဆက်ပါက ချက်ချင်း သက်ရောက်ပါမည်။';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'ပြန်ချိတ်ဆက်နေစဉ် သင့်အက်ပ်အားလုံးသည် သင့်ပုံမှန်ကွန်ရက်ကို သင့်အစစ်အမှန် IP လိပ်စာဖြင့် ခဏတာ အသုံးပြုသွားနိုင်ပါသည်။';
 
   @override
   String get splitTunnel_reconnect => 'ပြန်ချိတ်ဆက်ရန်';
@@ -330,11 +334,14 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'ဤစက်ပစ္စည်းနှင့် အခြား AmneziaWG ပရိုဖိုင်တစ်ခု ချိတ်ဆက်ထားပါသည်။ ပရိုဖိုင်အသစ် မဖန်တီးမီ ပရိုဖိုင်အဟောင်းကို အရင်ဖယ်ရှားပါ။';
+      'ဤစက်ပစ္စည်းနှင့် AmneziaWG ပရိုဖိုင်အဟောင်းတစ်ခု ချိတ်ဆက်ထားဆဲ ဖြစ်ပါသည်။ ပရိုဖိုင်အသစ် ဖန်တီးရန် အခြားတည်နေရာကို ရွေးပါ သို့မဟုတ် အကောင့် → စက်ပစ္စည်းများကို စီမံရန် တွင် ဤစက်ပစ္စည်းကို ဖယ်ရှားပါ။ ထို့နောက် ပြန်ချိတ်ဆက်ပါ။';
 
   @override
   String get connection_amneziaTimeout =>
       'AmneziaWG ကို ချိတ်ဆက်၍ မရပါ။ အခြားပရိုတိုကော သို့မဟုတ် ကွန်ရက်တစ်ခုကို စမ်းသုံးကြည့်ပါ။';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG က တုံ့ပြန်မှု မရှိပါ';
 
   @override
   String get connection_amneziaRemoved =>
@@ -385,7 +392,7 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'ဤဖုန်းတွင် VPN သုံးရန် သင့်အီးမေးလ်လိပ်စာကို အတည်ပြုပါ။';
+      'ဤစက်ပစ္စည်းတွင် VPN သုံးရန် သင့်အီးမေးလ်လိပ်စာကို အတည်ပြုပါ။';
 
   @override
   String get verification_resend => 'အီးမေးလ် ပြန်ပို့ရန်';
@@ -522,11 +529,22 @@ class AppLocalizationsMy extends AppLocalizations {
   String get devices_empty => 'မှတ်ပုံတင်ထားသော VPN စက်ပစ္စည်း မရှိသေးပါ။';
 
   @override
+  String get devices_outdated => 'ဤစာရင်းသည် အဟောင်း ဖြစ်နေနိုင်ပါသည်။';
+
+  @override
   String get devices_firstConnection =>
-      'ပထမဆုံး ချိတ်ဆက်သည့်အခါ သင့်ဖုန်းကို ထည့်သွင်းပေးပါမည်။';
+      'ပထမဆုံး ချိတ်ဆက်သည့်အခါ ဤစက်ပစ္စည်းကို ထည့်သွင်းပေးပါမည်။';
 
   @override
   String get devices_thisDevice => 'ဤစက်ပစ္စည်း';
+
+  @override
+  String get devices_removed =>
+      'ဤစက်ပစ္စည်းကို သင့်အကောင့်မှ ဖယ်ရှားလိုက်ပါပြီ။ ပြန်လည်မှတ်ပုံတင်ရန် VPN ကို ချိတ်ဆက်ပါ။';
+
+  @override
+  String get devices_removedVpnOn =>
+      'ဤစက်ပစ္စည်းကို သင့်အကောင့်မှ ဖယ်ရှားလိုက်သဖြင့် ၎င်း၏ VPN အလုပ်မလုပ်နိုင်တော့ပါ။ VPN ကို ရပ်ပါ။ ထို့နောက် စက်ပစ္စည်းကို ပြန်လည်မှတ်ပုံတင်ရန် ပြန်ချိတ်ဆက်ပါ။';
 
   @override
   String devices_added(Object date) {
@@ -596,7 +614,7 @@ class AppLocalizationsMy extends AppLocalizations {
   String get theme_dark => 'အမှောင်';
 
   @override
-  String get language_system => 'ဖုန်း ဘာသာစကား';
+  String get language_system => 'စက်ပစ္စည်း ဘာသာစကား';
 
   @override
   String get language_fr => 'Français';
@@ -615,7 +633,7 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'ဤဖုန်းသည် VPN မှ ချိတ်ဆက်မှု ဖြတ်ပြီး အသုံးပြုခွင့်ကို ဆုံးရှုံးပါမည်။ ဆာဗာက အတည်ပြုပြီးနောက် ၎င်း၏ VPN ချိတ်ဆက်မှု ဒေတာကို ဖယ်ရှားပါမည်။';
+      'ဤစက်ပစ္စည်းသည် VPN မှ ချိတ်ဆက်မှု ဖြတ်ပြီး အသုံးပြုခွင့်ကို ဆုံးရှုံးပါမည်။ ဆာဗာက အတည်ပြုပြီးနောက် ၎င်း၏ VPN ချိတ်ဆက်မှု ဒေတာကို ဖယ်ရှားပါမည်။';
 
   @override
   String dialog_removeOther(Object name) {
@@ -627,7 +645,7 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN ရပ်သွားပြီး အကောင့်ပြန်ဝင်ရန် လိုအပ်ပါမည်။ သင့်ကုဒ်ဝှက်ထားသော VPN သော့များသည် နောက်တစ်ကြိမ် ချိတ်ဆက်ရန်အတွက် ဤဖုန်းတွင် ဆက်လက်ရှိနေပါမည်။';
+      'VPN ရပ်သွားပြီး အကောင့်ပြန်ဝင်ရန် လိုအပ်ပါမည်။ သင့်ကုဒ်ဝှက်ထားသော VPN သော့များသည် နောက်တစ်ကြိမ် ချိတ်ဆက်ရန်အတွက် ဤစက်ပစ္စည်းတွင် ဆက်လက်ရှိနေပါမည်။';
 
   @override
   String get action_cancel => 'ပယ်ဖျက်ရန်';
@@ -1243,7 +1261,7 @@ class AppLocalizationsMy extends AppLocalizations {
       'openvpn_profile_rejected':
           'ဆာဗာမှ လက်ခံရရှိသော ပရိုဖိုင် မကိုက်ညီပါ။ ဤစက်ပစ္စည်းကို ပြန်ဖန်တီးပြီး ထပ်ကြိုးစားပါ။',
       'openvpn_identity_inconsistent':
-          'လက်မှတ်သည် ဤဖုန်း၏ လုံခြုံသော အထောက်အထားနှင့် မကိုက်ညီပါ။ စက်ပေါ်ရှိ ပရိုဖိုင်ကို အစားထိုးခြင်း မပြုလုပ်ပါ။',
+          'လက်မှတ်သည် ဤစက်ပစ္စည်း၏ လုံခြုံသော အထောက်အထားနှင့် မကိုက်ညီပါ။ စက်ပေါ်ရှိ ပရိုဖိုင်ကို အစားထိုးခြင်း မပြုလုပ်ပါ။',
       'tls_handshake_failed':
           'ဆာဗာက TLS ညှိနှိုင်းမှုကို ပယ်ချလိုက်ပါသည်။ ပြဿနာ ဆက်ဖြစ်နေပါက ပရိုဖိုင်ကို ပြန်ဖန်တီးပါ။',
       'tls_alert_unknown_ca':
@@ -1515,7 +1533,7 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'အက်ပ်ကို ပိတ်ပြီးနောက်ပါ ထိန်းသိမ်းထားရန် ဤအစီရင်ခံစာကို သင့်ဖုန်းတွင် သိမ်းပါ။';
+      'အက်ပ်ကို ပိတ်ပြီးနောက်ပါ ထိန်းသိမ်းထားရန် ဤအစီရင်ခံစာကို ဤစက်ပစ္စည်းတွင် သိမ်းပါ။';
 
   @override
   String get diagnostics_run => 'ပြဿနာ ရှာဖွေမှု လုပ်ရန်';
@@ -1542,6 +1560,10 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'ပို့၍ မရပါ။ သင့်စက်ပေါ်ရှိ အစီရင်ခံစာကို ဆက်လက် အသုံးပြုနိုင်ပါသည်။';
+
+  @override
+  String get diagnostics_reportGone =>
+      'ပေးပို့၍ မရခဲ့ပါ။ ဤအစီရင်ခံစာကိုလည်း မရရှိနိုင်တော့ပါ။ ပြဿနာ ရှာဖွေမှု ထပ်လုပ်ပါ။';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1664,6 +1686,11 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'ယခုအချိန်တွင် မည်သည့်ဆာဗာမှ P2P ကို ခွင့်မပြုထားပါ။';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name တွင် P2P ကို ခွင့်မပြုတော့ပါ။';
+  }
 
   @override
   String locations_results(int count) {
@@ -1822,6 +1849,10 @@ class AppLocalizationsMy extends AppLocalizations {
       'ယာယီ မရရှိနိုင်ပါ။ သင့်ရွေးချယ်မှုကို ထိန်းသိမ်းထားပါသည်။';
 
   @override
+  String get adBlocker_privateDns =>
+      'Android တွင် သတ်မှတ်ထားသော “သီးသန့် ဒီအန်အက်စ် (DNS)” က ကြော်ငြာ ပိတ်ဆို့ခြင်းကို ဟန့်တားနိုင်ပါသည်။ ၎င်းကို “အလိုအလျောက်” ဟု သတ်မှတ်ပါ။';
+
+  @override
   String get adBlocker_loadFailed => 'ဤဆက်တင်ကို တင်၍ မရပါ။ ထပ်ကြိုးစားပါ။';
 
   @override
@@ -1866,6 +1897,10 @@ class AppLocalizationsMy extends AppLocalizations {
       'သင့်ကွန်ရက်၏ လိပ်စာကို ကြည့်ရှုပြီး ခွင့်ပြုရန် VPN ချိတ်ဆက်မှုကို ဖြတ်ပါ။';
 
   @override
+  String get smartDns_otherVpn =>
+      'အခြား VPN တစ်ခု ဖွင့်ထားသည်။ ဤလိပ်စာသည် သင့်အိမ်၏ လိပ်စာမဟုတ်ဘဲ ထို VPN ၏ လိပ်စာ ဖြစ်နိုင်ပါသည်။';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS အတွက် IPv4 လိပ်စာ လိုအပ်ပြီး ဤကွန်ရက်က ၎င်းကို မပေးပါ။';
 
@@ -1882,8 +1917,26 @@ class AppLocalizationsMy extends AppLocalizations {
       'လိပ်စာပြောင်းလဲမှု အကန့်အသတ် ပြည့်သွားပါပြီ။ နောက်မှ ထပ်ကြိုးစားပါ။';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'နောက်တစ်ကြိမ် ပြောင်းနိုင်မည့်အချိန်: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'ဤအတောအတွင်း ကွန်ရက် ပြောင်းသွားပါသည်။ ခွင့်ပြုထားသော လိပ်စာကို စစ်ဆေးပါ။';
+
+  @override
   String get smartDns_setup =>
       'သင့်လိပ်စာကို ခွင့်ပြုပြီးသည်နှင့် ဤ DNS လိပ်စာများကို သင့်တီဗီ၊ ဂိမ်းစက် သို့မဟုတ် ရောက်တာ၏ ကွန်ရက်ဆက်တင်များတွင် ထည့်ပါ။';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'လိပ်စာ ကူးယူပြီးပါပြီ: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'လိပ်စာကို ကူး၍ မရပါ။ ပြထားသည့်အတိုင်း ရိုက်ထည့်ပါ။';
 
   @override
   String get smartDns_fallback =>

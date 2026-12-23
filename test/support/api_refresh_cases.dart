@@ -4,6 +4,9 @@ void apiRefreshTests() {
   group('API list refresh ownership', () {
     for (final devices in [false, true]) {
       final resource = devices ? 'devices' : 'locations';
+      // The lists answered here no longer hold this device, which is told;
+      // no answer that came too late may say anything else.
+      final noticed = devices ? 'devices.removed' : null;
       for (final olderFirst in [false, true]) {
         test(
           '$resource latest success owns data and loading (olderFirst=$olderFirst)',
@@ -31,7 +34,7 @@ void apiRefreshTests() {
               await oldRequest;
             }
             expect(h.snapshotId(devices), 'latest');
-            expect(h.controller.notice, isNull);
+            expect(h.controller.notice?.messageKey, noticed);
           },
         );
 
@@ -59,7 +62,7 @@ void apiRefreshTests() {
               await oldRequest;
             }
             expect(h.snapshotId(devices), 'latest');
-            expect(h.controller.notice, isNull);
+            expect(h.controller.notice?.messageKey, noticed);
             expect(h.loading(devices), isFalse);
             expect(h.store.clearSessionCalls, 0);
           },

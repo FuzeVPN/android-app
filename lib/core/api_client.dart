@@ -47,7 +47,7 @@ class ApiHttpRequest {
 
   /// The request must reach the API over IPv4: the service reads the public
   /// IPv4 it comes from (SmartDNS). The owned HTTPS transport then uses only
-  /// the IPv4 addresses of the host, on connections of their own.
+  /// the IPv4 addresses of the host, on a new connection each time.
   final bool ipv4Only;
 }
 
@@ -77,7 +77,27 @@ class ApiHttpResponse {
 abstract class ApiHttpTransport {
   Future<ApiHttpResponse> send(ApiHttpRequest request);
 
+  /// The route to the API changed (a VPN tunnel came up, moved or stopped):
+  /// the next requests open new connections. Requests under way still end on
+  /// their own.
+  void renewConnections() {}
+
   void close() {}
+}
+
+/// One client of [IoApiHttpTransport] with the requests that use it.
+class _KeptClient {
+  _KeptClient(this.client);
+
+  final HttpClient client;
+  int requests = 0;
+  bool retired = false;
+
+  /// Closing a client also cancels the connections it is opening, so a
+  /// retired one is closed only once no request uses it.
+  void closeIfUnused() {
+    if (retired && requests == 0) client.close();
+  }
 }
 
 /// Dart IO transport used on Android. No third-party HTTP library is required.
@@ -105,31 +125,63 @@ class IoApiHttpTransport extends ApiHttpTransport {
 
   final HttpClient _client;
   final bool _ownsClient;
-  final Map<String, HttpClient> _ownedHttpsClients = {};
+  final Map<String, _KeptClient> _ownedHttpsClients = {};
+  final Set<_KeptClient> _retiredClients = {};
   var _closed = false;
   final HedgedHttpOpen _opener;
   final Duration requestTimeout;
 
-  HttpClient _clientFor(Uri uri, {required bool ipv4Only}) {
+  /// The client of a new connection for [uri], counted in [used] until its
+  /// request ends.
+  HttpClient _clientFor(
+    Uri uri, {
+    required bool ipv4Only,
+    required Set<_KeptClient> used,
+  }) {
     if (_closed) throw const HttpException('API transport closed');
     if (!_ownsClient || uri.scheme != 'https') return _client;
     final configuration = HttpClient.findProxyFromEnvironment(uri);
     // IPv4-only requests have their own client: a kept-alive connection of
     // the other one may be an IPv6 connection.
     final key = ipv4Only ? 'ipv4 $configuration' : configuration;
-    return _ownedHttpsClients.putIfAbsent(key, () {
+    final kept = _ownedHttpsClients.putIfAbsent(key, () {
       // The raw factory performs the configured proxy route and CONNECT.
       // Disabling the SDK's second CONNECT does not bypass the network proxy.
-      return HttpClient()
-        ..findProxy = ((_) => 'DIRECT')
-        ..connectionFactory = ((target, _, _) =>
-            openApiSocketWithProxyConfiguration(
-              target,
-              configuration,
-              ipv4Only: ipv4Only,
-            ))
-        ..connectionTimeout = requestTimeout;
+      return _KeptClient(
+        HttpClient()
+          ..findProxy = ((_) => 'DIRECT')
+          ..connectionFactory = ((target, _, _) =>
+              openApiSocketWithProxyConfiguration(
+                target,
+                configuration,
+                ipv4Only: ipv4Only,
+              ))
+          ..connectionTimeout = requestTimeout,
+      );
     });
+    if (used.add(kept)) kept.requests++;
+    return kept.client;
+  }
+
+  void _release(Set<_KeptClient> used) {
+    for (final kept in used) {
+      kept.requests--;
+      kept.closeIfUnused();
+      if (kept.requests == 0) _retiredClients.remove(kept);
+    }
+  }
+
+  /// A kept-alive connection opened before a tunnel change is silently dead
+  /// after it: Android sends its packets another way, and a request on it
+  /// would wait for the whole deadline.
+  @override
+  void renewConnections() {
+    for (final kept in _ownedHttpsClients.values) {
+      kept.retired = true;
+      kept.closeIfUnused();
+      if (kept.requests > 0) _retiredClients.add(kept);
+    }
+    _ownedHttpsClients.clear();
   }
 
   @override
@@ -143,7 +195,7 @@ class IoApiHttpTransport extends ApiHttpTransport {
     // its body: what is returned when that body cannot be read in time.
     ApiHttpResponse? withoutBody;
     var expired = false;
-    HttpClient? requestClient;
+    final Set<_KeptClient> usedClients = {};
     // Diagnostics only: the address family of the selected connection.
     String? openedFamily;
 
@@ -179,11 +231,14 @@ class IoApiHttpTransport extends ApiHttpTransport {
 
     Future<HttpClientRequest> open(ApiSocketOpenAttempt attempt) async {
       try {
+        // The second opening asks again: the first one's client may have been
+        // retired meanwhile.
         return await attempt.run(
-          () => (requestClient ??= _clientFor(
+          () => _clientFor(
             request.uri,
             ipv4Only: request.ipv4Only,
-          )).openUrl(request.method, request.uri),
+            used: usedClients,
+          ).openUrl(request.method, request.uri),
         );
       } finally {
         attempt.release();
@@ -212,6 +267,9 @@ class IoApiHttpTransport extends ApiHttpTransport {
         // origin. Implicit redirects can copy custom authentication headers
         // elsewhere and drain intermediate bodies outside our byte limit.
         outgoing.followRedirects = false;
+        // A connection stays on the network it was opened on: kept alive, it
+        // would show the service the address of the network left since.
+        if (request.ipv4Only) outgoing.persistentConnection = false;
         // A late connection must never send headers or a business request.
         checkDeadline();
         request.headers.forEach((String name, String value) {
@@ -338,6 +396,8 @@ class IoApiHttpTransport extends ApiHttpTransport {
         throw ApiNetworkException(stage: 'http', family: openedFamily);
       }
       throw apiSocketOpenFailure(error) ?? const ApiNetworkException();
+    } finally {
+      _release(usedClients);
     }
   }
 
@@ -345,10 +405,11 @@ class IoApiHttpTransport extends ApiHttpTransport {
   void close() {
     _closed = true;
     _client.close(force: true);
-    for (final client in _ownedHttpsClients.values) {
-      client.close(force: true);
+    for (final kept in [..._ownedHttpsClients.values, ..._retiredClients]) {
+      kept.client.close(force: true);
     }
     _ownedHttpsClients.clear();
+    _retiredClients.clear();
   }
 }
 
@@ -363,7 +424,8 @@ class ApiClient
         GoogleAuthApiRepository,
         DnsFilterApiRepository,
         SmartDnsApiRepository,
-        StealthApiRepository {
+        StealthApiRepository,
+        ApiConnectionRenewal {
   ApiClient({Uri? baseUri, ApiHttpTransport? transport})
     : baseUri = _normalizedBaseUri(baseUri ?? productionBaseUri),
       _transport = transport ?? IoApiHttpTransport();
@@ -1548,6 +1610,9 @@ class ApiClient
           .map((String item) => item.trim())
           .contains('no-store') ??
       false;
+
+  @override
+  void renewConnections() => _transport.renewConnections();
 
   /// Releases a transport owned by this API client. It is safe to call when
   /// the application exits; individual requests should not call it.

@@ -19,7 +19,7 @@ class _SmartDnsCard extends StatelessWidget {
     final SmartDnsStatus? state = controller.smartDns;
     final bool failed = controller.smartDnsLoadFailed;
     final String? status = failed
-        ? context.copy('adBlocker.loadFailed')
+        ? _smartDnsLoadFailure(context, controller)
         : state == null
         ? null
         : !state.available
@@ -68,6 +68,16 @@ class _SmartDnsCard extends StatelessWidget {
   }
 }
 
+/// Why the state could not be read, on the account card and on the page.
+String _smartDnsLoadFailure(
+  BuildContext context,
+  VpnAppController controller,
+) => context.copy(
+  controller.smartDnsWithoutIpv4
+      ? 'smartDns.ipv4Required'
+      : 'adBlocker.loadFailed',
+);
+
 /// SmartDNS for the home's devices that cannot run a VPN: the address the
 /// account authorizes, the DNS addresses to enter on those devices, and the
 /// server that answers them. The service authorizes the address a request
@@ -82,12 +92,14 @@ class SmartDnsPage extends StatefulWidget {
 }
 
 class _SmartDnsPageState extends State<SmartDnsPage> {
-  // The section the last change came from shows its refusal.
-  bool _serverChange = false;
+  // Waits for the moment the service allows another change of address.
+  Timer? _nextChange;
+  DateTime? _nextChangeAt;
 
   @override
   void initState() {
     super.initState();
+    widget.controller.forgetSmartDnsFailure();
     // The network may have changed since the account screen read the state.
     // Read after this frame: the controller notifies the page being built.
     WidgetsBinding.instance.addPostFrameCallback((_) {
@@ -95,17 +107,46 @@ class _SmartDnsPageState extends State<SmartDnsPage> {
     });
   }
 
-  Future<void> _authorize() {
-    setState(() => _serverChange = false);
-    return widget.controller.authorizeSmartDnsIp();
+  @override
+  void dispose() {
+    _nextChange?.cancel();
+    super.dispose();
   }
 
-  Future<void> _choose(String node) {
-    setState(() => _serverChange = true);
-    return widget.controller.chooseSmartDnsNode(node);
+  /// With no change left, reads the state again once the next one is allowed:
+  /// the button then comes back by itself. Still none by this device's clock,
+  /// which may be ahead, it asks again every minute. A read that failed is
+  /// left to its own button.
+  void _awaitNextChange(SmartDnsStatus? state) {
+    final DateTime? at =
+        state?.changesLeft == 0 && !widget.controller.smartDnsLoadFailed
+        ? state?.nextChangeAt
+        : null;
+    if (at == _nextChangeAt && (_nextChange?.isActive ?? at == null)) return;
+    _nextChange?.cancel();
+    _nextChange = null;
+    _nextChangeAt = at;
+    if (at == null) return;
+    final Duration left = at.difference(DateTime.now());
+    _nextChange = Timer(
+      left.isNegative
+          ? const Duration(minutes: 1)
+          : left + const Duration(seconds: 1),
+      () {
+        // Not behind another app: the return reads it, and waits again.
+        final AppLifecycleState? app = WidgetsBinding.instance.lifecycleState;
+        if (app == AppLifecycleState.hidden ||
+            app == AppLifecycleState.paused) {
+          return;
+        }
+        unawaited(widget.controller.loadSmartDns());
+      },
+    );
   }
 
   Future<void> _remove() async {
+    // No other change starts while one is saved: nothing to confirm then.
+    if (widget.controller.smartDnsSaving) return;
     final bool? confirm = await showDialog<bool>(
       context: context,
       builder: (BuildContext context) => AlertDialog(
@@ -137,25 +178,24 @@ class _SmartDnsPageState extends State<SmartDnsPage> {
       ),
     );
     if (confirm != true || !mounted) return;
-    setState(() => _serverChange = false);
     await widget.controller.removeSmartDnsIp();
   }
 
-  String? _failure(BuildContext context) =>
-      switch (widget.controller.smartDnsFailure) {
-        null => null,
-        SmartDnsFailure.save => context.copy('adBlocker.saveFailed'),
-        SmartDnsFailure.temporarilyUnavailable ||
-        SmartDnsFailure.rateLimited => context.copy('notice.retryLater'),
-        SmartDnsFailure.nodeUnavailable => context.copy(
-          'smartDns.nodeUnavailable',
-        ),
-        SmartDnsFailure.vpn => context.copy('smartDns.vpnOn'),
-        SmartDnsFailure.ipv4Required => context.copy('smartDns.ipv4Required'),
-        SmartDnsFailure.notPublic => context.copy('smartDns.notPublic'),
-        SmartDnsFailure.taken => context.copy('smartDns.taken'),
-        SmartDnsFailure.changeLimited => context.copy('smartDns.changeLimited'),
-      };
+  String? _failure(
+    BuildContext context,
+  ) => switch (widget.controller.smartDnsFailure) {
+    null => null,
+    SmartDnsFailure.save => context.copy('adBlocker.saveFailed'),
+    SmartDnsFailure.temporarilyUnavailable ||
+    SmartDnsFailure.rateLimited => context.copy('notice.retryLater'),
+    SmartDnsFailure.nodeUnavailable => context.copy('smartDns.nodeUnavailable'),
+    SmartDnsFailure.vpn => context.copy('smartDns.vpnOn'),
+    SmartDnsFailure.ipv4Required => context.copy('smartDns.ipv4Required'),
+    SmartDnsFailure.notPublic => context.copy('smartDns.notPublic'),
+    SmartDnsFailure.taken => context.copy('smartDns.taken'),
+    SmartDnsFailure.changeLimited => context.copy('smartDns.changeLimited'),
+    SmartDnsFailure.networkChanged => context.copy('smartDns.networkChanged'),
+  };
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -168,7 +208,10 @@ class _SmartDnsPageState extends State<SmartDnsPage> {
         );
       }
       final SmartDnsStatus? state = controller.smartDns;
+      _awaitNextChange(state);
       final String? failure = _failure(context);
+      // Under the section the refused change came from.
+      final bool serverRefused = controller.smartDnsServerRefused;
       return Scaffold(
         key: const ValueKey('smart-dns-page'),
         appBar: AppBar(
@@ -197,7 +240,7 @@ class _SmartDnsPageState extends State<SmartDnsPage> {
               if (controller.smartDnsLoadFailed) ...<Widget>[
                 _SmartDnsError(
                   key: const ValueKey('smart-dns-load-failed'),
-                  text: context.copy('adBlocker.loadFailed'),
+                  text: _smartDnsLoadFailure(context, controller),
                   action: TextButton(
                     key: const ValueKey('smart-dns-retry'),
                     onPressed: controller.loadSmartDns,
@@ -228,8 +271,8 @@ class _SmartDnsPageState extends State<SmartDnsPage> {
                 _SmartDnsAddressCard(
                   controller: controller,
                   state: state,
-                  failure: _serverChange ? null : failure,
-                  onAuthorize: _authorize,
+                  failure: serverRefused ? null : failure,
+                  onAuthorize: controller.authorizeSmartDnsIp,
                   onRemove: _remove,
                 ),
                 if (state.dnsServers.isNotEmpty) ...<Widget>[
@@ -244,8 +287,8 @@ class _SmartDnsPageState extends State<SmartDnsPage> {
                   _SmartDnsNodeCard(
                     controller: controller,
                     state: state,
-                    failure: _serverChange ? failure : null,
-                    onChoose: _choose,
+                    failure: serverRefused ? failure : null,
+                    onChoose: controller.chooseSmartDnsNode,
                   ),
                 ],
                 if (state.services.isNotEmpty) ...<Widget>[
@@ -285,9 +328,23 @@ class _SmartDnsAddressCard extends StatelessWidget {
     final ThemeData theme = Theme.of(context);
     final String? authorized = state.ip;
     final String? current = controller.smartDnsCurrentIp;
-    final bool enabled =
-        state.available && state.eligible && !controller.smartDnsBusy;
+    // On a TV, still enabled while the state is read or saved: a change
+    // pressed meanwhile follows the read, or is ignored during another one.
+    final bool ready =
+        DeviceProfile.of(context).television || !controller.smartDnsBusy;
+    final bool enabled = state.available && state.eligible && ready;
     final bool limited = state.changesLeft == 0;
+    final DateTime? nextChangeAt = state.nextChangeAt;
+    final Widget? otherVpn = controller.smartDnsThroughOtherVpn
+        ? Padding(
+            padding: const EdgeInsets.only(top: 12),
+            child: _SmartDnsNote(
+              key: const ValueKey('smart-dns-other-vpn'),
+              icon: Icons.vpn_lock_outlined,
+              text: context.copy('smartDns.otherVpn'),
+            ),
+          )
+        : null;
     return Card(
       key: const ValueKey('smart-dns-address'),
       child: Padding(
@@ -329,18 +386,20 @@ class _SmartDnsAddressCard extends StatelessWidget {
                   icon: Icons.info_outline,
                   text: context.copy('adBlocker.unavailable'),
                 ),
-            ] else if (current == authorized)
+            ] else if (current == authorized) ...<Widget>[
               _SmartDnsNote(
                 key: const ValueKey('smart-dns-matches'),
                 icon: Icons.check_circle_outline,
                 text: context.copy('smartDns.matches'),
-              )
-            else ...<Widget>[
+              ),
+              ?otherVpn,
+            ] else ...<Widget>[
               _SmartDnsLabel(context.copy('smartDns.current')),
               _SmartDnsValue(
                 current,
                 key: const ValueKey('smart-dns-current-ip'),
               ),
+              ?otherVpn,
               const SizedBox(height: 16),
               FilledButton(
                 key: const ValueKey('smart-dns-authorize'),
@@ -380,6 +439,25 @@ class _SmartDnsAddressCard extends StatelessWidget {
                 text: failure,
               ),
             ],
+            if (limited &&
+                current != null &&
+                current != authorized &&
+                nextChangeAt != null &&
+                nextChangeAt.isAfter(DateTime.now())) ...<Widget>[
+              const SizedBox(height: 8),
+              Text(
+                context.copy(
+                  'smartDns.nextChange',
+                  arguments: <String, Object?>{
+                    'date': AppFormats.dayAndTime(context, nextChangeAt),
+                  },
+                ),
+                key: const ValueKey('smart-dns-next-change'),
+                style: theme.textTheme.bodySmall?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+              ),
+            ],
             if (authorized != null) ...<Widget>[
               Divider(height: 32, color: theme.colorScheme.outlineVariant),
               // As wide as the other controls of the page: a remote's down
@@ -390,7 +468,7 @@ class _SmartDnsAddressCard extends StatelessWidget {
                 style: OutlinedButton.styleFrom(
                   foregroundColor: theme.colorScheme.error,
                 ),
-                onPressed: controller.smartDnsBusy ? null : onRemove,
+                onPressed: ready ? onRemove : null,
                 icon: MediaQuery.textScalerOf(context).scale(16) > 24
                     ? null
                     : const Icon(Icons.delete_outline),
@@ -408,59 +486,108 @@ class _SmartDnsAddressCard extends StatelessWidget {
 }
 
 /// The DNS addresses to enter on the home's devices.
-class _SmartDnsServersCard extends StatelessWidget {
+class _SmartDnsServersCard extends StatefulWidget {
   const _SmartDnsServersCard({required this.servers});
 
   final List<String> servers;
 
   @override
-  Widget build(BuildContext context) => Card(
-    key: const ValueKey('smart-dns-servers'),
-    child: Padding(
-      padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 8, 12),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: <Widget>[
-          Padding(
-            padding: const EdgeInsetsDirectional.only(end: 12, bottom: 8),
-            child: Text(context.copy('smartDns.setup')),
-          ),
-          for (final String server in servers) _SmartDnsServer(server),
-        ],
-      ),
-    ),
-  );
+  State<_SmartDnsServersCard> createState() => _SmartDnsServersCardState();
 }
 
-class _SmartDnsServer extends StatefulWidget {
-  const _SmartDnsServer(this.address);
-
-  final String address;
-
-  @override
-  State<_SmartDnsServer> createState() => _SmartDnsServerState();
-}
-
-class _SmartDnsServerState extends State<_SmartDnsServer> {
+class _SmartDnsServersCardState extends State<_SmartDnsServersCard> {
+  // The last address asked for, and whether the clipboard took it.
+  String? _asked;
   bool _copied = false;
 
-  Future<void> _copy() async {
+  Future<void> _copy(String server) async {
+    bool copied;
     try {
-      await Clipboard.setData(ClipboardData(text: widget.address));
-    } on PlatformException {
-      // No clipboard: the address stays on screen to be typed.
-      return;
+      await Clipboard.setData(ClipboardData(text: server));
+      copied = true;
+    } on Exception {
+      copied = false;
     }
-    if (mounted) setState(() => _copied = true);
+    if (!mounted) return;
+    setState(() {
+      _asked = server;
+      _copied = copied;
+    });
   }
+
+  @override
+  Widget build(BuildContext context) {
+    final ThemeData theme = Theme.of(context);
+    final String? asked = widget.servers.contains(_asked) ? _asked : null;
+    return Card(
+      key: const ValueKey('smart-dns-servers'),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(20, 20, 8, 12),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: <Widget>[
+            Padding(
+              padding: const EdgeInsetsDirectional.only(end: 12, bottom: 8),
+              child: Text(context.copy('smartDns.setup')),
+            ),
+            for (final String server in widget.servers)
+              _SmartDnsServer(
+                address: server,
+                copied: _copied && server == asked,
+                onCopy: () => _copy(server),
+              ),
+            // Said to a screen reader, which the icon alone tells nothing.
+            if (asked != null)
+              Padding(
+                padding: const EdgeInsetsDirectional.only(
+                  top: 4,
+                  end: 12,
+                  bottom: 8,
+                ),
+                child: Semantics(
+                  container: true,
+                  liveRegion: true,
+                  child: Text(
+                    _copied
+                        ? context.copy(
+                            'smartDns.copied',
+                            arguments: <String, Object?>{'address': asked},
+                          )
+                        : context.copy('smartDns.copyFailed'),
+                    key: const ValueKey('smart-dns-copy-result'),
+                    style: theme.textTheme.bodySmall?.copyWith(
+                      color: _copied
+                          ? theme.colorScheme.onSurfaceVariant
+                          : theme.colorScheme.error,
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _SmartDnsServer extends StatelessWidget {
+  const _SmartDnsServer({
+    required this.address,
+    required this.copied,
+    required this.onCopy,
+  });
+
+  final String address;
+  final bool copied;
+  final VoidCallback onCopy;
 
   @override
   Widget build(BuildContext context) => Row(
     children: <Widget>[
       Expanded(
         child: _SmartDnsValue(
-          widget.address,
-          key: ValueKey('smart-dns-server-${widget.address}'),
+          address,
+          key: ValueKey('smart-dns-server-$address'),
         ),
       ),
       // A TV has nowhere to paste it; the row keeps the height of a button.
@@ -468,11 +595,11 @@ class _SmartDnsServerState extends State<_SmartDnsServer> {
         const SizedBox(height: 48, width: 12)
       else
         IconButton(
-          key: ValueKey('smart-dns-copy-${widget.address}'),
+          key: ValueKey('smart-dns-copy-$address'),
           tooltip: context.copy('action.copy'),
-          onPressed: _copy,
+          onPressed: onCopy,
           constraints: const BoxConstraints(minWidth: 48, minHeight: 48),
-          icon: Icon(_copied ? Icons.check : Icons.copy_outlined),
+          icon: Icon(copied ? Icons.check : Icons.copy_outlined),
         ),
     ],
   );
@@ -497,8 +624,8 @@ class _SmartDnsNodeCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final ThemeData theme = Theme.of(context);
     final String? choice = controller.smartDnsChoice;
-    final bool enabled =
-        state.available && state.eligible && !controller.smartDnsBusy;
+    // Still enabled while a choice is saved: one made meanwhile is ignored.
+    final bool enabled = state.available && state.eligible;
     Widget option({
       required String id,
       required Widget leading,
@@ -702,6 +829,8 @@ class _SmartDnsError extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Semantics(
+    // Its own node: merged into the card's, the whole card would be read.
+    container: true,
     liveRegion: true,
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.start,

@@ -10,6 +10,7 @@ const _keys = <String>[
   'connection.amneziaActivating',
   'connection.amneziaConflict',
   'connection.amneziaTimeout',
+  'connection.amneziaNoAnswer',
   'connection.amneziaRemoved',
 ];
 
@@ -50,6 +51,17 @@ void main() {
         contains('AmneziaWG'),
         reason: language.tag,
       );
+    }
+  });
+
+  test('the AmneziaWG conflict names the way out by its labels', () {
+    for (final tag in ['fr', 'en']) {
+      final strings = lookupAppLocalizations(
+        AppLanguages.all.firstWhere((item) => item.tag == tag).locale,
+      );
+      final text = strings.connection_amneziaConflict;
+      expect(text, contains(strings.nav_account), reason: tag);
+      expect(text, contains(strings.devices_manage), reason: tag);
     }
   });
 }

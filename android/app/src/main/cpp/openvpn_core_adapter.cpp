@@ -117,7 +117,13 @@ const char* FailureForEvent(const ::openvpn::ClientAPI::Event& event) {
   }
   if (name == "CONNECTION_TIMEOUT") return "openvpn_connection_timeout";
   if (name == "INACTIVE_TIMEOUT") return "openvpn_inactive_timeout";
-  if (name == "CLIENT_RESTART") return "openvpn_client_restart";
+  if (name == "CLIENT_RESTART") {
+    // Core writes this reason itself when it refuses a pushed option: the next
+    // attempt would only be refused again. Any other RESTART is the server's
+    // own (its clean stop), after which Core reconnects by itself.
+    if (event.info.starts_with("rejected pushed option")) return "openvpn_client_restart";
+    return "openvpn_reconnect_required";
+  }
   if (name == "CLIENT_SETUP") return "openvpn_client_setup_failed";
   if (name == "CLIENT_HALT") return "openvpn_client_halted";
   if (name == "SESSION_EXPIRED") return "openvpn_session_expired";
@@ -412,9 +418,9 @@ class AndroidCoreClient final : public ::openvpn::ClientAPI::OpenVPNClient {
 
   void tun_builder_teardown(bool) override { CloseTun(); }
 
-  void RequestStop() {
+  void RequestStop(bool interrupted) {
     std::lock_guard<std::mutex> lock(state_mutex_);
-    connection_state_.RequestStop();
+    connection_state_.RequestStop(interrupted);
   }
 
   void Complete(const ::openvpn::ClientAPI::Status& status) {
@@ -483,12 +489,12 @@ struct CoreTimings {
 class OpenVpn3CoreSession final : public CoreSession {
  public:
   explicit OpenVpn3CoreSession(CoreTimings timings = {}) : timings_(timings) {}
-  ~OpenVpn3CoreSession() override { Stop(); }
+  ~OpenVpn3CoreSession() override { Stop(false); }
 
   bool Start(ValidatedProfile profile, std::string_view pki_alias,
              PlatformCallbacks* callbacks) override {
     ScopedStringErase erase_profile(profile.content);
-    Stop();
+    Stop(false);
     if (callbacks == nullptr || !ProfileValidator::IsSafeIdentityAlias(pki_alias)) {
       if (callbacks != nullptr) callbacks->OnCoreState("error", "invalid_identity_alias");
       SecureErase(&profile.content);
@@ -567,9 +573,9 @@ class OpenVpn3CoreSession final : public CoreSession {
     return true;
   }
 
-  void Stop() override {
+  void Stop(bool interrupted) override {
     if (client_ != nullptr) {
-      client_->RequestStop();
+      client_->RequestStop(interrupted);
       stop_->stop();
     }
     EndWatch();

@@ -243,11 +243,12 @@ class AppLocalizationsFi extends AppLocalizations {
   String get splitTunnel_title => 'VPN:n ulkopuoliset sovellukset';
 
   @override
-  String get splitTunnel_allInVpn => 'Kaikki sovellukset käyttävät VPN:ää.';
+  String get splitTunnel_allInVpn =>
+      'Yhtään sovellusta ei ole jätetty VPN:n ulkopuolelle.';
 
   @override
   String get splitTunnel_intro =>
-      'Valitut sovellukset eivät käytä VPN:ää: ne muodostavat yhteyden tavallisen verkkosi kautta todellisella IP-osoitteellasi. FuzeVPN pysyy aina VPN:ssä.';
+      'Valitut sovellukset eivät käytä VPN:ää: ne muodostavat yhteyden tavallisen verkkosi kautta todellisella IP-osoitteellasi. FuzeVPN:ää ei voi jättää VPN:n ulkopuolelle. Toinen Android-profiili, kuten työprofiili, tarvitsee oman VPN:n.';
 
   @override
   String get splitTunnel_search => 'Hae sovellusta';
@@ -269,6 +270,10 @@ class AppLocalizationsFi extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Nykyinen yhteys käyttää edelleen listaa, jolla se aloitettiin. Uusi lista on käytössä seuraavasta yhteydestä alkaen tai heti, jos yhdistät uudelleen.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Kun yhteyttä muodostetaan uudelleen, kaikki sovelluksesi saattavat hetken käyttää tavallista verkkoasi todellisella IP-osoitteellasi.';
 
   @override
   String get splitTunnel_reconnect => 'Yhdistä uudelleen';
@@ -330,11 +335,14 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Tähän laitteeseen on liitetty toinen AmneziaWG-profiili. Poista vanha profiili ennen uuden luomista.';
+      'Tähän laitteeseen on yhä liitetty vanha AmneziaWG-profiili. Jos haluat luoda uuden, valitse toinen sijainti tai poista tämä laite kohdassa Tili → Hallitse laitteitani. Yhdistä sitten uudelleen.';
 
   @override
   String get connection_amneziaTimeout =>
       'AmneziaWG-yhteyttä ei voitu muodostaa. Kokeile toista protokollaa tai verkkoa.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG ei vastaa';
 
   @override
   String get connection_amneziaRemoved =>
@@ -385,7 +393,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Vahvista sähköpostiosoitteesi, jotta voit käyttää VPN:ää tällä puhelimella.';
+      'Vahvista sähköpostiosoitteesi, jotta voit käyttää VPN:ää tällä laitteella.';
 
   @override
   String get verification_resend => 'Lähetä sähköposti uudelleen';
@@ -519,11 +527,22 @@ class AppLocalizationsFi extends AppLocalizations {
   String get devices_empty => 'VPN-laitteita ei ole vielä rekisteröity.';
 
   @override
+  String get devices_outdated => 'Tämä luettelo ei ehkä ole ajan tasalla.';
+
+  @override
   String get devices_firstConnection =>
-      'Puhelimesi lisätään, kun yhdistät ensimmäisen kerran.';
+      'Tämä laite lisätään, kun yhdistät ensimmäisen kerran.';
 
   @override
   String get devices_thisDevice => 'Tämä laite';
+
+  @override
+  String get devices_removed =>
+      'Tämä laite on poistettu tililtäsi. Yhdistä VPN, niin laite rekisteröidään uudelleen.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Tämä laite on poistettu tililtäsi, joten sen VPN ei voi enää toimia. Pysäytä VPN ja yhdistä sitten uudelleen, niin laite rekisteröidään taas.';
 
   @override
   String devices_added(Object date) {
@@ -592,7 +611,7 @@ class AppLocalizationsFi extends AppLocalizations {
   String get theme_dark => 'Tumma';
 
   @override
-  String get language_system => 'Puhelimen kieli';
+  String get language_system => 'Laitteen kieli';
 
   @override
   String get language_fr => 'Français';
@@ -611,7 +630,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Tämän puhelimen VPN-yhteys katkaistaan, ja puhelin menettää käyttöoikeutensa. VPN-yhteyden tiedot poistetaan, kun palvelin on vahvistanut poiston.';
+      'Tämän laitteen VPN-yhteys katkaistaan, ja laite menettää käyttöoikeutensa. VPN-yhteyden tiedot poistetaan, kun palvelin on vahvistanut poiston.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -623,7 +642,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN pysäytetään, ja sinun on kirjauduttava sisään uudelleen. Salatut VPN-avaimesi pysyvät tällä puhelimella seuraavaa yhteyttä varten.';
+      'VPN pysäytetään, ja sinun on kirjauduttava sisään uudelleen. Salatut VPN-avaimesi pysyvät tällä laitteella seuraavaa yhteyttä varten.';
 
   @override
   String get action_cancel => 'Peruuta';
@@ -1233,7 +1252,7 @@ class AppLocalizationsFi extends AppLocalizations {
       'openvpn_profile_rejected':
           'Palvelimelta saatu profiili ei ole yhteensopiva. Luo laite uudelleen ja yritä sitten uudestaan.',
       'openvpn_identity_inconsistent':
-          'Varmenne ei vastaa tämän puhelimen suojattua identiteettiä. Paikallista profiilia ei korvattu.',
+          'Varmenne ei vastaa tämän laitteen suojattua identiteettiä. Paikallista profiilia ei korvattu.',
       'tls_handshake_failed':
           'Palvelin hylkäsi TLS-neuvottelun. Luo profiili uudelleen, jos ongelma jatkuu.',
       'tls_alert_unknown_ca':
@@ -1504,7 +1523,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Tallenna tämä raportti puhelimeesi, jotta se säilyy sovelluksen sulkemisen jälkeen.';
+      'Tallenna tämä raportti tälle laitteelle, jotta se säilyy sovelluksen sulkemisen jälkeen.';
 
   @override
   String get diagnostics_run => 'Suorita diagnostiikka';
@@ -1530,6 +1549,10 @@ class AppLocalizationsFi extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Lähetys epäonnistui. Paikallinen raporttisi on yhä käytettävissä.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Lähetys epäonnistui, eikä tämä raportti ole enää saatavilla. Suorita diagnostiikka uudelleen.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1653,6 +1676,11 @@ class AppLocalizationsFi extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'P2P ei ole tällä hetkellä sallittu millään palvelimella.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: P2P ei ole enää sallittu.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1810,6 +1838,10 @@ class AppLocalizationsFi extends AppLocalizations {
       'Tilapäisesti poissa käytöstä. Valintasi säilyy.';
 
   @override
+  String get adBlocker_privateDns =>
+      'Androidin asetus ”Yksityinen DNS” voi estää mainosten eston toiminnan. Valitse asetukseksi ”Automaattinen”.';
+
+  @override
   String get adBlocker_loadFailed =>
       'Tätä asetusta ei voitu ladata. Yritä uudelleen.';
 
@@ -1855,6 +1887,10 @@ class AppLocalizationsFi extends AppLocalizations {
       'Katkaise VPN-yhteys, jotta näet verkkosi osoitteen ja voit valtuuttaa sen.';
 
   @override
+  String get smartDns_otherVpn =>
+      'Toinen VPN on käytössä: tämä osoite saattaa olla sen eikä kotisi osoite.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS tarvitsee IPv4-osoitteen, eikä tämä verkko tarjoa sellaista.';
 
@@ -1871,8 +1907,26 @@ class AppLocalizationsFi extends AppLocalizations {
       'Olet saavuttanut osoitteenvaihtojen enimmäismäärän. Yritä myöhemmin uudelleen.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Seuraava vaihto mahdollinen: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Verkko vaihtui sillä välin: tarkista valtuutettu osoite.';
+
+  @override
   String get smartDns_setup =>
       'Kun osoitteesi on valtuutettu, anna nämä DNS-osoitteet televisiosi, konsolisi tai reitittimesi verkkoasetuksiin.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Osoite kopioitu: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Osoitetta ei voitu kopioida. Kirjoita se sellaisena kuin se näkyy.';
 
   @override
   String get smartDns_fallback =>

@@ -243,11 +243,11 @@ class AppLocalizationsBn extends AppLocalizations {
   String get splitTunnel_title => 'VPN-এর বাইরের অ্যাপ';
 
   @override
-  String get splitTunnel_allInVpn => 'সব অ্যাপ VPN ব্যবহার করে।';
+  String get splitTunnel_allInVpn => 'কোনো অ্যাপ VPN-এর বাইরে রাখা হয়নি।';
 
   @override
   String get splitTunnel_intro =>
-      'চিহ্নিত অ্যাপগুলো VPN ব্যবহার করে না: সেগুলো আপনার সাধারণ নেটওয়ার্কের মাধ্যমে, আপনার আসল IP ঠিকানা দিয়ে সংযুক্ত হয়। FuzeVPN সবসময় VPN-এর মধ্যেই থাকে।';
+      'চিহ্নিত অ্যাপগুলো VPN ব্যবহার করে না: সেগুলো আপনার সাধারণ নেটওয়ার্কের মাধ্যমে, আপনার আসল IP ঠিকানা দিয়ে সংযুক্ত হয়। FuzeVPN-কে VPN-এর বাইরে রাখা যায় না। অফিস প্রোফাইলের মতো অন্য কোনো Android প্রোফাইলের নিজস্ব VPN প্রয়োজন।';
 
   @override
   String get splitTunnel_search => 'অ্যাপ অনুসন্ধান করুন';
@@ -269,6 +269,10 @@ class AppLocalizationsBn extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'বর্তমান সংযোগটি যে তালিকা নিয়ে শুরু হয়েছিল, সেটিই রাখে। নতুন তালিকা পরবর্তী সংযোগ থেকে প্রযোজ্য হবে, অথবা আবার সংযুক্ত হলে এখনই।';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'আবার সংযোগ করার সময় আপনার সব অ্যাপ অল্পক্ষণের জন্য আপনার সাধারণ নেটওয়ার্কের মাধ্যমে, আপনার আসল IP ঠিকানা দিয়ে সংযুক্ত হতে পারে।';
 
   @override
   String get splitTunnel_reconnect => 'আবার সংযুক্ত করুন';
@@ -330,11 +334,14 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'এই ডিভাইসের সঙ্গে অন্য একটি AmneziaWG প্রোফাইল যুক্ত আছে। নতুন প্রোফাইল তৈরি করার আগে পুরোনোটি সরান।';
+      'একটি পুরোনো AmneziaWG প্রোফাইল এখনও এই ডিভাইসের সঙ্গে যুক্ত আছে। নতুন প্রোফাইল তৈরি করতে অন্য একটি অবস্থান বেছে নিন, অথবা অ্যাকাউন্ট → আমার ডিভাইস পরিচালনা করুন থেকে এই ডিভাইসটি সরান, তারপর আবার সংযুক্ত করুন।';
 
   @override
   String get connection_amneziaTimeout =>
       'AmneziaWG সংযোগ স্থাপন করতে পারেনি। অন্য প্রোটোকল বা নেটওয়ার্ক ব্যবহার করে দেখুন।';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG সাড়া দিচ্ছে না';
 
   @override
   String get connection_amneziaRemoved =>
@@ -385,7 +392,7 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'এই ফোনে VPN ব্যবহার করতে আপনার ইমেল ঠিকানা নিশ্চিত করুন।';
+      'এই ডিভাইসে VPN ব্যবহার করতে আপনার ইমেল ঠিকানা নিশ্চিত করুন।';
 
   @override
   String get verification_resend => 'ইমেল আবার পাঠান';
@@ -519,11 +526,22 @@ class AppLocalizationsBn extends AppLocalizations {
   String get devices_empty => 'এখনও কোনো VPN ডিভাইস নিবন্ধিত হয়নি।';
 
   @override
+  String get devices_outdated => 'এই তালিকাটি আপ-টু-ডেট নাও হতে পারে।';
+
+  @override
   String get devices_firstConnection =>
-      'প্রথম সংযোগের সময় আপনার ফোন যোগ করা হবে।';
+      'প্রথম সংযোগের সময় এই ডিভাইসটি যোগ করা হবে।';
 
   @override
   String get devices_thisDevice => 'এই ডিভাইস';
+
+  @override
+  String get devices_removed =>
+      'এই ডিভাইসটি আপনার অ্যাকাউন্ট থেকে সরানো হয়েছে। এটি আবার নিবন্ধন করতে VPN সংযুক্ত করুন।';
+
+  @override
+  String get devices_removedVpnOn =>
+      'এই ডিভাইসটি আপনার অ্যাকাউন্ট থেকে সরানো হয়েছে, তাই এর VPN আর কাজ করতে পারবে না। VPN বন্ধ করুন, তারপর ডিভাইসটি পুনরায় নিবন্ধন করতে আবার সংযুক্ত করুন।';
 
   @override
   String devices_added(Object date) {
@@ -593,7 +611,7 @@ class AppLocalizationsBn extends AppLocalizations {
   String get theme_dark => 'ডার্ক';
 
   @override
-  String get language_system => 'ফোনের ভাষা';
+  String get language_system => 'ডিভাইসের ভাষা';
 
   @override
   String get language_fr => 'Français';
@@ -612,7 +630,7 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'এই ফোনটি VPN থেকে সংযোগ বিচ্ছিন্ন হবে এবং অ্যাক্সেস হারাবে। সার্ভার নিশ্চিত করার পর এর VPN সংযোগের ডেটা মুছে ফেলা হবে।';
+      'এই ডিভাইসটি VPN থেকে সংযোগ বিচ্ছিন্ন হবে এবং অ্যাক্সেস হারাবে। সার্ভার নিশ্চিত করার পর এর VPN সংযোগের ডেটা মুছে ফেলা হবে।';
 
   @override
   String dialog_removeOther(Object name) {
@@ -624,7 +642,7 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN বন্ধ হয়ে যাবে এবং আপনাকে আবার সাইন ইন করতে হবে। আপনার পরবর্তী সংযোগের জন্য এনক্রিপ্টেড VPN কী এই ফোনেই থাকবে।';
+      'VPN বন্ধ হয়ে যাবে এবং আপনাকে আবার সাইন ইন করতে হবে। আপনার পরবর্তী সংযোগের জন্য এনক্রিপ্টেড VPN কী এই ডিভাইসেই থাকবে।';
 
   @override
   String get action_cancel => 'বাতিল';
@@ -1231,7 +1249,7 @@ class AppLocalizationsBn extends AppLocalizations {
       'openvpn_profile_rejected':
           'সার্ভার থেকে পাওয়া প্রোফাইলটি অসামঞ্জস্যপূর্ণ। এই ডিভাইসটি আবার তৈরি করে চেষ্টা করুন।',
       'openvpn_identity_inconsistent':
-          'সার্টিফিকেটটি এই ফোনের নিরাপদ পরিচয়ের সঙ্গে মেলে না। কোনো স্থানীয় প্রোফাইল প্রতিস্থাপন করা হয়নি।',
+          'সার্টিফিকেটটি এই ডিভাইসের নিরাপদ পরিচয়ের সঙ্গে মেলে না। কোনো স্থানীয় প্রোফাইল প্রতিস্থাপন করা হয়নি।',
       'tls_handshake_failed':
           'সার্ভার TLS নেগোসিয়েশন প্রত্যাখ্যান করেছে। সমস্যা চলতে থাকলে প্রোফাইল আবার তৈরি করুন।',
       'tls_alert_unknown_ca':
@@ -1503,7 +1521,7 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'অ্যাপ বন্ধ করার পরও এটি রাখতে এই প্রতিবেদনটি আপনার ফোনে সংরক্ষণ করুন।';
+      'অ্যাপ বন্ধ করার পরও এটি রাখতে এই প্রতিবেদনটি এই ডিভাইসে সংরক্ষণ করুন।';
 
   @override
   String get diagnostics_run => 'ডায়াগনস্টিকস চালান';
@@ -1529,6 +1547,10 @@ class AppLocalizationsBn extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'পাঠাতে ব্যর্থ হয়েছে। আপনার স্থানীয় প্রতিবেদন এখনও উপলব্ধ আছে।';
+
+  @override
+  String get diagnostics_reportGone =>
+      'পাঠানো যায়নি এবং এই প্রতিবেদনটি আর উপলব্ধ নেই। ডায়াগনস্টিকস আবার চালান।';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1652,6 +1674,11 @@ class AppLocalizationsBn extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'এই মুহূর্তে কোনো সার্ভারে P2P অনুমোদিত নয়।';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: P2P আর অনুমোদিত নয়।';
+  }
 
   @override
   String locations_results(int count) {
@@ -1808,6 +1835,10 @@ class AppLocalizationsBn extends AppLocalizations {
       'সাময়িকভাবে উপলব্ধ নেই। আপনার পছন্দ সংরক্ষিত থাকবে।';
 
   @override
+  String get adBlocker_privateDns =>
+      'Android-এ সেট করা “প্রাইভেট ডিএনএস” বিজ্ঞাপন ব্লক করতে বাধা দিতে পারে। এটি “অটোমেটিক”-এ সেট করুন।';
+
+  @override
   String get adBlocker_loadFailed =>
       'এই সেটিংটি লোড করা যায়নি। আবার চেষ্টা করুন।';
 
@@ -1853,6 +1884,10 @@ class AppLocalizationsBn extends AppLocalizations {
       'আপনার নেটওয়ার্কের ঠিকানা দেখতে ও অনুমোদন করতে VPN-এর সংযোগ বিচ্ছিন্ন করুন।';
 
   @override
+  String get smartDns_otherVpn =>
+      'অন্য একটি VPN সক্রিয় আছে: এই ঠিকানাটি হয়তো সেটির, আপনার বাড়ির নয়।';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS-এর জন্য একটি IPv4 ঠিকানা প্রয়োজন, আর এই নেটওয়ার্ক তা দেয় না।';
 
@@ -1869,8 +1904,26 @@ class AppLocalizationsBn extends AppLocalizations {
       'আপনি ঠিকানা পরিবর্তনের সীমায় পৌঁছে গেছেন। পরে আবার চেষ্টা করুন।';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'পরবর্তী পরিবর্তন সম্ভব: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'এর মধ্যে নেটওয়ার্ক বদলে গেছে: অনুমোদিত ঠিকানাটি দেখে নিন।';
+
+  @override
   String get smartDns_setup =>
       'আপনার ঠিকানা অনুমোদিত হলে আপনার টিভি, কনসোল বা রাউটারের নেটওয়ার্ক সেটিংসে এই DNS ঠিকানাগুলো লিখুন।';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'ঠিকানা কপি হয়েছে: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'ঠিকানাটি কপি করা যায়নি। যেমন দেখানো হয়েছে, ঠিক তেমনই টাইপ করুন।';
 
   @override
   String get smartDns_fallback =>

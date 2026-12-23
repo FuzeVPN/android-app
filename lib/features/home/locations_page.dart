@@ -132,45 +132,45 @@ class _LocationsPageState extends State<LocationsPage> {
     return chooseLocationServer(
       servers,
       selectedProtocol: controller.selectedProtocol,
-      activeProtocol: controller.isTunnelActive
-          ? controller.tunnelState.protocol
-          : null,
       activeLocationId: controller.isTunnelActive
           ? _currentLocationId(controller)
           : null,
       selectedLocationId: controller.selectedLocation?.id,
-      accepts: (server) => _locationServesEffectiveProtocol(controller, server),
+      accepts: (server) => _locationServesSavedChoice(controller, server),
     );
   }
 
-  Future<void> _confirmLocationChange(Location location) async {
-    final controller = widget.controller;
-    if (_confirmingChange ||
-        _askingChange ||
-        !controller.canChangeLocation ||
-        _currentLocationId(controller) == location.id) {
-      return;
-    }
-    final account = controller.profile?.userId;
-    final sessionIdentity = controller.sessionIdentity;
-    final session = controller.locationChangeSessionIdentity;
-    final device = controller.currentDeviceId;
-    final selected = controller.selectedLocation?.id;
-    final current = _currentLocationId(controller);
-    final preference = controller.protocolPreference;
-    final active = controller.isTunnelActive;
-    _askingChange = true;
-    try {
-      var answered = false;
-      void answer(BuildContext dialogContext, bool value) {
-        if (answered) return;
-        answered = true;
-        Navigator.of(dialogContext).pop(value);
-      }
+  /// The tunnel a confirmation is given for, which it says it will stop.
+  ({bool active, String? location, VpnProtocol? protocol, DateTime? since})
+  _confirmedTunnel(VpnAppController controller) => (
+    active: controller.isTunnelActive,
+    location: _currentLocationId(controller),
+    protocol: controller.isTunnelActive
+        ? controller.tunnelState.protocol
+        : null,
+    since: controller.isTunnelActive
+        ? controller.tunnelState.connectedAt
+        : null,
+  );
 
-      final confirmed = await showDialog<bool>(
-        context: context,
-        builder: (dialogContext) => AlertDialog(
+  /// Null when the dialog was dismissed.
+  Future<bool?> _askLocationChange(
+    Location location, {
+    required bool active,
+    required bool p2pWithdrawn,
+  }) {
+    var answered = false;
+    void answer(BuildContext dialogContext, bool value) {
+      if (answered) return;
+      answered = true;
+      Navigator.of(dialogContext).pop(value);
+    }
+
+    return showDialog<bool>(
+      context: context,
+      builder: (dialogContext) {
+        final name = {'name': location.displayName};
+        return AlertDialog(
           key: const ValueKey('location-change-dialog'),
           scrollable: true,
           icon: Align(
@@ -182,10 +182,14 @@ class _LocationsPageState extends State<LocationsPage> {
           ),
           content: WholeWords(
             child: Text(
-              dialogContext.copy(
-                active ? 'locations.changeActive' : 'locations.changeIdle',
-                arguments: {'name': location.displayName},
-              ),
+              [
+                if (p2pWithdrawn)
+                  dialogContext.copy('locations.p2pWithdrawn', arguments: name),
+                dialogContext.copy(
+                  active ? 'locations.changeActive' : 'locations.changeIdle',
+                  arguments: name,
+                ),
+              ].join('\n\n'),
             ),
           ),
           actions: [
@@ -204,21 +208,60 @@ class _LocationsPageState extends State<LocationsPage> {
               ),
             ),
           ],
-        ),
-      );
-      if (!mounted ||
-          confirmed != true ||
-          !identical(controller, widget.controller) ||
-          !identical(session, controller.locationChangeSessionIdentity) ||
-          controller.profile?.userId != account ||
-          !identical(controller.sessionIdentity, sessionIdentity) ||
-          controller.currentDeviceId != device ||
-          controller.selectedLocation?.id != selected ||
-          _currentLocationId(controller) != current ||
-          controller.protocolPreference != preference ||
-          !controller.canChangeLocation ||
-          !controller.locations.any((item) => item.id == location.id)) {
-        return;
+        );
+      },
+    );
+  }
+
+  Future<void> _confirmLocationChange(Location location) async {
+    final controller = widget.controller;
+    if (_confirmingChange ||
+        _askingChange ||
+        !controller.canChangeLocation ||
+        _currentLocationId(controller) == location.id) {
+      return;
+    }
+    final account = controller.profile?.userId;
+    final sessionIdentity = controller.sessionIdentity;
+    final session = controller.locationChangeSessionIdentity;
+    final device = controller.currentDeviceId;
+    final selected = controller.selectedLocation?.id;
+    final preference = controller.protocolPreference;
+    // Asked again when what was agreed to has changed meanwhile: the tunnel
+    // the change stops (the tile, Android or another screen started, replaced
+    // or ended it), or the P2P this server was shown with.
+    var tunnel = _confirmedTunnel(controller);
+    var p2pWithdrawn = false;
+    _askingChange = true;
+    try {
+      while (true) {
+        final confirmed = await _askLocationChange(
+          location,
+          active: tunnel.active,
+          p2pWithdrawn: p2pWithdrawn,
+        );
+        if (!mounted ||
+            confirmed != true ||
+            !identical(controller, widget.controller) ||
+            !identical(session, controller.locationChangeSessionIdentity) ||
+            controller.profile?.userId != account ||
+            !identical(controller.sessionIdentity, sessionIdentity) ||
+            controller.currentDeviceId != device ||
+            controller.selectedLocation?.id != selected ||
+            _currentLocationId(controller) == location.id ||
+            controller.protocolPreference != preference ||
+            !controller.canChangeLocation) {
+          return;
+        }
+        final offered = controller.locations
+            .where((item) => item.id == location.id)
+            .firstOrNull;
+        if (offered == null) return;
+        final running = _confirmedTunnel(controller);
+        final lostP2p = location.p2pAllowed && !offered.p2pAllowed;
+        if (running == tunnel && (p2pWithdrawn || !lostP2p)) break;
+        tunnel = running;
+        p2pWithdrawn = lostP2p;
       }
       setState(() => _confirmingChange = true);
       widget.onLocationSelected();
@@ -347,6 +390,25 @@ class _LocationsPageState extends State<LocationsPage> {
                   showCheckmark: false,
                   avatar: const Icon(Icons.swap_horiz_rounded, size: 17),
                 ),
+                // A remote cannot pull the page: this button is on the way of
+                // its arrows. An empty catalogue has its own action below.
+                if (DeviceProfile.of(context).television &&
+                    controller.locations.isNotEmpty)
+                  IconButton(
+                    key: const ValueKey('locations-refresh'),
+                    tooltip: context.copy('action.refresh'),
+                    constraints: const BoxConstraints(
+                      minWidth: 48,
+                      minHeight: 48,
+                    ),
+                    // Never disabled: a press while it loads is ignored.
+                    onPressed: () {
+                      if (!controller.isLoadingLocations) {
+                        controller.refreshLocations();
+                      }
+                    },
+                    icon: const Icon(Icons.refresh),
+                  ),
               ],
             ),
             const SizedBox(height: 24),
@@ -565,7 +627,9 @@ class _LocationsPageState extends State<LocationsPage> {
       count: count,
       isCountry: isCountry,
       selected: selected,
-      compatible: target != null,
+      // The server the tunnel runs on needs no other to be compatible.
+      compatible:
+          target != null || (selected && widget.controller.isTunnelActive),
       // The server this row selects (the selected one when it is here).
       p2pAllowed: target?.p2pAllowed ?? false,
       onSelected:
@@ -1001,7 +1065,9 @@ class LocationRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final selected = _currentLocationId(controller) == location.id;
-    final compatible = _locationServesEffectiveProtocol(controller, location);
+    final compatible =
+        _locationServesSavedChoice(controller, location) ||
+        (selected && controller.isTunnelActive);
     final locked =
         !selectionEnabled || !controller.canChangeLocation || !compatible;
     final favorite = controller.isFavoriteLocation(location.id);

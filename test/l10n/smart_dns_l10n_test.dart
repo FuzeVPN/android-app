@@ -17,21 +17,35 @@ const _keys = <String>[
   'smartDns.homeHint',
   'smartDns.removeConfirm',
   'smartDns.vpnOn',
+  'smartDns.otherVpn',
   'smartDns.ipv4Required',
   'smartDns.notPublic',
   'smartDns.taken',
   'smartDns.changeLimited',
+  'smartDns.nextChange',
+  'smartDns.networkChanged',
   'smartDns.setup',
+  'smartDns.copied',
+  'smartDns.copyFailed',
   'smartDns.fallback',
   'smartDns.nodeUnavailable',
   'smartDns.services',
 ];
 
-/// The names kept as they are written everywhere.
+/// What the texts that take a value are given.
+const _arguments = <String, Object?>{
+  'date': '14 mars 16:37',
+  'address': '51.15.0.10',
+};
+
+/// The names, and the values, kept as they are written everywhere.
 const _kept = <String, List<String>>{
   'smartDns.description': <String>['VPN'],
   'smartDns.removeConfirm': <String>['SmartDNS'],
   'smartDns.vpnOn': <String>['VPN'],
+  'smartDns.otherVpn': <String>['VPN'],
+  'smartDns.nextChange': <String>['14 mars 16:37'],
+  'smartDns.copied': <String>['51.15.0.10'],
   'smartDns.ipv4Required': <String>['SmartDNS', 'IPv4'],
   'smartDns.setup': <String>['DNS'],
   'smartDns.nodeUnavailable': <String>['SmartDNS'],
@@ -48,7 +62,7 @@ const _sentences = <String>[
 ];
 
 String _text(Locale locale, String key) =>
-    AppCopy.resolve(lookupAppLocalizations(locale), key);
+    AppCopy.resolve(lookupAppLocalizations(locale), key, arguments: _arguments);
 
 void main() {
   test('les textes de référence en français et en anglais', () {
@@ -65,6 +79,10 @@ void main() {
     expect(
       _text(fr, 'smartDns.vpnOn'),
       'Déconnectez le VPN pour voir et autoriser l’adresse de votre réseau.',
+    );
+    expect(
+      _text(fr, 'smartDns.nextChange'),
+      'Prochain changement possible : 14 mars 16:37',
     );
     const en = Locale('en');
     expect(_text(en, 'smartDns.authorized'), 'Authorized address');
@@ -99,7 +117,7 @@ void main() {
           expect(text, contains(name), reason: reason);
         }
       }
-      // Eighteen messages say eighteen different things.
+      // Each message says a different thing.
       expect(texts.values.toSet(), hasLength(_keys.length), reason: tag);
       // The two buttons and the two labels stay short enough for a phone.
       for (final String key in <String>[

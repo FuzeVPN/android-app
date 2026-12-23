@@ -42,6 +42,90 @@ class AutomaticRouteMemoryTest {
         assertEquals(listOf(WIREGUARD, STEALTH), plan())
     }
 
+    @Test fun aSequenceThatFailedEntirelyBlocksNothing() {
+        fail(WIREGUARD); fail(AMNEZIAWG)
+        val wifi = tracker.snapshot()
+        // A manual choice, another node, or a failure without a network, says nothing of Automatique's here.
+        memory.allFailed(request.copy(transport = WireGuardTransport.STEALTH), wifi, wifi)
+        memory.allFailed(request.copy(locationId = "second-node"), wifi, wifi)
+        val offline = wifi.copy(available = false)
+        memory.allFailed(request, offline, offline)
+        assertEquals(listOf(STEALTH), plan())
+        memory.allFailed(request, wifi, wifi)
+        assertEquals(full, plan())
+    }
+
+    private fun failInPlace(vararg failed: AutomaticStage, allowed: List<AutomaticStage> = full, profile: WireGuardRequest = request) =
+        memory.failedInPlace(profile, failed.toSet(), allowed, tracker.snapshot(), tracker.snapshot())
+
+    // A connected tunnel never changes its interface: what it could not try comes first in the next connection.
+    @Test fun theStagesAFrozenTunnelTriedLeaveTheirPlaceToTheOthers() {
+        failInPlace(WIREGUARD, STEALTH)
+        assertEquals(listOf(AMNEZIAWG), plan())
+        // Without that profile any more, a shortcut is no lockout.
+        assertEquals(listOf(WIREGUARD, STEALTH), plan(amnezia = false))
+        // One of them answers after all.
+        memory.succeeded(request, STEALTH, tracker.snapshot(), tracker.snapshot())
+        assertEquals(listOf(STEALTH, AMNEZIAWG), plan())
+        memory.clear()
+        failInPlace(WIREGUARD, AMNEZIAWG)
+        assertEquals(listOf(STEALTH), plan())
+        memory.succeeded(request, AMNEZIAWG, tracker.snapshot(), tracker.snapshot())
+        assertEquals(listOf(AMNEZIAWG, STEALTH), plan())
+    }
+
+    // Changing its interface is no longer a way out of a stage that freezes: the one known to work goes first.
+    @Test fun theStageThatGotThroughComesBeforeThoseNotTriedYet() {
+        fail(WIREGUARD)
+        memory.succeeded(request, STEALTH, tracker.snapshot(), tracker.snapshot())
+        assertEquals(listOf(STEALTH, AMNEZIAWG), plan())
+        assertEquals(listOf(AMNEZIAWG), plan(stealth = false))
+        // It no longer does, and another one takes its place.
+        memory.succeeded(request, AMNEZIAWG, tracker.snapshot(), tracker.snapshot())
+        assertEquals(listOf(AMNEZIAWG, STEALTH), plan())
+        memory.succeeded(request, STEALTH, tracker.snapshot(), tracker.snapshot())
+        failInPlace(STEALTH, WIREGUARD)
+        assertEquals(listOf(AMNEZIAWG), plan())
+        // Another network, or a day later, the usual order is back.
+        memory.succeeded(request, STEALTH, tracker.snapshot(), tracker.snapshot())
+        now += 24 * 60 * 60 * 1000L
+        assertEquals(full, plan())
+    }
+
+    @Test fun onceTheStageThatWasLeftFailedTooNothingIsRemembered() {
+        failInPlace(WIREGUARD, STEALTH)
+        failInPlace(AMNEZIAWG)
+        assertEquals(full, plan())
+        // The same in one connection, and with the only stages that this device can try.
+        failInPlace(WIREGUARD, AMNEZIAWG, STEALTH)
+        assertEquals(full, plan())
+        failInPlace(WIREGUARD, STEALTH, allowed = listOf(WIREGUARD, STEALTH))
+        assertEquals(full, plan())
+        // WireGuard was blocked, as another connection had shown, then AmneziaWG: Stealth is left.
+        fail(WIREGUARD)
+        failInPlace(AMNEZIAWG)
+        assertEquals(listOf(STEALTH), plan())
+    }
+
+    @Test fun aFrozenTunnelTeachesNothingOfAnotherChoiceNodeOrNetwork() {
+        failInPlace(WIREGUARD, STEALTH, profile = request.copy(transport = WireGuardTransport.STEALTH))
+        failInPlace(WIREGUARD, STEALTH, profile = request.copy(locationId = "second-node"))
+        assertEquals(full, plan())
+        val wifi = tracker.snapshot()
+        val offline = wifi.copy(available = false)
+        memory.failedInPlace(request, setOf(WIREGUARD, STEALTH), full, offline, offline)
+        assertEquals(full, plan())
+        tracker.reconcile(wifi.generation, setOf("mobile"))
+        memory.failedInPlace(request, setOf(WIREGUARD, STEALTH), full, wifi, tracker.snapshot())
+        assertEquals(full, plan())
+        failInPlace(WIREGUARD, STEALTH)
+        tracker.reconcile(tracker.snapshot().generation, setOf("wifi"))
+        assertEquals(full, plan())
+        failInPlace(WIREGUARD, STEALTH)
+        now += 86_400_000L
+        assertEquals(full, plan())
+    }
+
     @Test fun anUnavailableProfileIsNotRecordedAsBlocked() {
         fail(WIREGUARD)
         assertEquals(listOf(STEALTH), plan(amnezia = false))

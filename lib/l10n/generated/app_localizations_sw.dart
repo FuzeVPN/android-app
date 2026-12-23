@@ -242,11 +242,11 @@ class AppLocalizationsSw extends AppLocalizations {
   String get splitTunnel_title => 'Programu zilizo nje ya VPN';
 
   @override
-  String get splitTunnel_allInVpn => 'Programu zote zinatumia VPN.';
+  String get splitTunnel_allInVpn => 'Hakuna programu iliyotengwa na VPN.';
 
   @override
   String get splitTunnel_intro =>
-      'Programu zilizoteuliwa hazitumii VPN: zinaunganishwa kupitia mtandao wako wa kawaida, kwa anwani yako halisi ya IP. FuzeVPN hubaki ndani ya VPN kila wakati.';
+      'Programu zilizoteuliwa hazitumii VPN: zinaunganishwa kupitia mtandao wako wa kawaida, kwa anwani yako halisi ya IP. FuzeVPN haiwezi kutengwa. Wasifu mwingine wa Android, kama vile wasifu wa kazini, unahitaji kuwa na VPN yake.';
 
   @override
   String get splitTunnel_search => 'Tafuta programu';
@@ -268,6 +268,10 @@ class AppLocalizationsSw extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Muunganisho wa sasa unaendelea kutumia orodha ulioanza nayo. Orodha mpya itatumika kuanzia muunganisho ujao, au sasa hivi ukiunganisha tena.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Wakati wa kuunganisha tena, huenda programu zako zote zikatumia mtandao wako wa kawaida kwa muda mfupi, kwa anwani yako halisi ya IP.';
 
   @override
   String get splitTunnel_reconnect => 'Unganisha tena';
@@ -329,11 +333,14 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Wasifu mwingine wa AmneziaWG umeunganishwa na kifaa hiki. Ondoa wasifu wa zamani kabla ya kuunda mpya.';
+      'Wasifu wa zamani wa AmneziaWG bado umeunganishwa na kifaa hiki. Ili kuunda mpya, chagua eneo lingine au ondoa kifaa hiki kwenye Akaunti → Dhibiti vifaa vyangu, kisha uunganishe tena.';
 
   @override
   String get connection_amneziaTimeout =>
       'Imeshindikana kuunganisha kupitia AmneziaWG. Jaribu itifaki au mtandao mwingine.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG haijibu';
 
   @override
   String get connection_amneziaRemoved =>
@@ -384,7 +391,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Thibitisha anwani yako ya barua pepe ili kutumia VPN kwenye simu hii.';
+      'Thibitisha anwani yako ya barua pepe ili kutumia VPN kwenye kifaa hiki.';
 
   @override
   String get verification_resend => 'Tuma barua pepe tena';
@@ -518,11 +525,22 @@ class AppLocalizationsSw extends AppLocalizations {
   String get devices_empty => 'Hakuna kifaa cha VPN kilichosajiliwa bado.';
 
   @override
+  String get devices_outdated => 'Huenda orodha hii haijasasishwa.';
+
+  @override
   String get devices_firstConnection =>
-      'Simu yako itaongezwa wakati wa muunganisho wa kwanza.';
+      'Kifaa hiki kitaongezwa wakati wa muunganisho wa kwanza.';
 
   @override
   String get devices_thisDevice => 'Kifaa hiki';
+
+  @override
+  String get devices_removed =>
+      'Kifaa hiki kimeondolewa kwenye akaunti yako. Unganisha VPN ili kukisajili tena.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Kifaa hiki kimeondolewa kwenye akaunti yako, kwa hivyo VPN yake haiwezi kufanya kazi tena. Isimamishe, kisha uunganishe tena ili kusajili kifaa hiki upya.';
 
   @override
   String devices_added(Object date) {
@@ -593,7 +611,7 @@ class AppLocalizationsSw extends AppLocalizations {
   String get theme_dark => 'Giza';
 
   @override
-  String get language_system => 'Lugha ya simu';
+  String get language_system => 'Lugha ya kifaa';
 
   @override
   String get language_fr => 'Français';
@@ -612,7 +630,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Simu hii itatenganishwa na VPN na itapoteza ufikiaji. Taarifa za muunganisho wake wa VPN zitafutwa baada ya seva kuthibitisha.';
+      'Kifaa hiki kitatenganishwa na VPN na kitapoteza ufikiaji. Taarifa za muunganisho wake wa VPN zitafutwa baada ya seva kuthibitisha.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -624,7 +642,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN itasimamishwa na utahitaji kuingia tena. Funguo zako za VPN zilizosimbwa zitabaki kwenye simu hii kwa muunganisho wako ujao.';
+      'VPN itasimamishwa na utahitaji kuingia tena. Funguo zako za VPN zilizosimbwa zitabaki kwenye kifaa hiki kwa muunganisho wako ujao.';
 
   @override
   String get action_cancel => 'Ghairi';
@@ -1238,7 +1256,7 @@ class AppLocalizationsSw extends AppLocalizations {
       'openvpn_profile_rejected':
           'Wasifu uliopokelewa kutoka kwa seva hauendani. Unda upya kifaa hiki kisha ujaribu tena.',
       'openvpn_identity_inconsistent':
-          'Cheti hakilingani na utambulisho salama wa simu hii. Hakuna wasifu wa ndani uliobadilishwa.',
+          'Cheti hakilingani na utambulisho salama wa kifaa hiki. Hakuna wasifu wa ndani uliobadilishwa.',
       'tls_handshake_failed':
           'Seva imekataa mazungumzo ya TLS. Unda upya wasifu ikiwa tatizo linaendelea.',
       'tls_alert_unknown_ca':
@@ -1512,7 +1530,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Hifadhi ripoti hii kwenye simu yako ili ibaki baada ya kufunga programu.';
+      'Hifadhi ripoti hii kwenye kifaa hiki ili ibaki baada ya kufunga programu.';
 
   @override
   String get diagnostics_run => 'Endesha uchunguzi';
@@ -1538,6 +1556,10 @@ class AppLocalizationsSw extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Kutuma kumeshindwa. Ripoti yako ya ndani bado inapatikana.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Kutuma kumeshindwa na ripoti hii haipatikani tena. Endesha uchunguzi tena.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1661,6 +1683,11 @@ class AppLocalizationsSw extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'Kwa sasa P2P hairuhusiwi kwenye seva yoyote.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: P2P hairuhusiwi tena.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1817,6 +1844,10 @@ class AppLocalizationsSw extends AppLocalizations {
       'Haipatikani kwa muda. Chaguo lako limehifadhiwa.';
 
   @override
+  String get adBlocker_privateDns =>
+      'Huenda “DNS ya Faragha” iliyowekwa katika Android ikafanya matangazo yasizuiwe. Iweke kuwa “Kiotomatiki”.';
+
+  @override
   String get adBlocker_loadFailed =>
       'Mpangilio huu haukuweza kupakiwa. Jaribu tena.';
 
@@ -1862,6 +1893,10 @@ class AppLocalizationsSw extends AppLocalizations {
       'Tenganisha VPN ili kuona na kuidhinisha anwani ya mtandao wako.';
 
   @override
+  String get smartDns_otherVpn =>
+      'VPN nyingine inatumika: huenda anwani hii ni yake, si ya nyumbani kwako.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS inahitaji anwani ya IPv4, na mtandao huu hautoi anwani hiyo.';
 
@@ -1878,8 +1913,26 @@ class AppLocalizationsSw extends AppLocalizations {
       'Umefikia kikomo cha mabadiliko ya anwani. Jaribu tena baadaye.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Unaweza kubadilisha tena kuanzia: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Mtandao ulibadilika katikati ya shughuli: angalia anwani iliyoidhinishwa.';
+
+  @override
   String get smartDns_setup =>
       'Anwani yako ikishaidhinishwa, weka anwani hizi za DNS kwenye mipangilio ya mtandao ya TV, konsoli ya michezo au ruta yako.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Anwani imenakiliwa: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Imeshindwa kunakili anwani. Iandike kama inavyoonyeshwa.';
 
   @override
   String get smartDns_fallback =>

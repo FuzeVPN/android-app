@@ -33,6 +33,74 @@ const _profile = UserProfile(
 );
 
 void main() {
+  testWidgets('écran de licences : ouvert au premier appui, une seule fois, '
+      'même quand la version se fait attendre', (tester) async {
+    tester.view.physicalSize = const Size(700, 1400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final metadata = Completer<Map<String, Object?>>();
+    final h = _Harness(metadata.future);
+    await h.controller.initialize();
+    final copy = lookupAppLocalizations(const Locale('fr'));
+    try {
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('fr'),
+          supportedLocales: AppLanguages.supportedLocales,
+          localizationsDelegates: AppLocalizationDelegates.all,
+          theme: FuzeVpnTheme.light(),
+          home: Scaffold(body: AccountPage(controller: h.controller)),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final tile = find.byKey(const ValueKey('account-licenses'));
+      await tester.scrollUntilVisible(
+        tile,
+        300,
+        scrollable: find.byType(Scrollable).first,
+        maxScrolls: 80,
+      );
+      await tester.pumpAndSettle();
+      // Every page opened, covered ones included.
+      final opened = find.ancestor(
+        of: find.text(copy.settings_licenses, skipOffstage: false),
+        matching: find.byType(AppBar, skipOffstage: false),
+      );
+      expect(opened, findsNothing);
+      final at = tester.getCenter(tile);
+      await tester.tapAt(at);
+      await tester.tapAt(at);
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(opened, findsOneWidget);
+      expect(find.textContaining('0.2.10'), findsNothing);
+
+      // The version and its sources come in place once they are read.
+      metadata.complete(const {'app_version': '0.2.10', 'app_build': 74016});
+      for (var i = 0; i < 10; i++) {
+        await tester.pump(const Duration(milliseconds: 100));
+      }
+      expect(opened, findsOneWidget);
+      expect(find.byType(LicensePage), findsOneWidget);
+      expect(find.text('0.2.10 (74016)'), findsWidgets);
+      expect(
+        find.text(copy.settings_licensesLegalese('$_repository/tree/v0.2.10')),
+        findsWidgets,
+      );
+      expect(h.tunnel.metadataReads, 1);
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(opened, findsNothing);
+      expect(tester.takeException(), isNull);
+    } finally {
+      await tester.pumpWidget(const SizedBox.shrink());
+      h.controller.dispose();
+      await h.tunnel.dispose();
+    }
+  });
+
   for (final locale in const <Locale>[Locale('fr'), Locale('en')]) {
     for (final (label, metadata, version, url)
         in <(String, Object, String?, String)>[
@@ -236,7 +304,10 @@ class _Tunnel implements VpnTunnelGateway, DiagnosticPlatformGateway {
   @override
   Future<Map<String, Object?>> diagnosticMetadata() async {
     metadataReads++;
-    final value = metadata;
+    final given = metadata;
+    final Object value = given is Future<Map<String, Object?>>
+        ? await given
+        : given;
     if (value is Map<String, Object?>) return value;
     throw value;
   }

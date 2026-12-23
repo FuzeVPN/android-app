@@ -69,6 +69,20 @@ const deviceConfiguration = DeviceConfiguration(
   endpoint: '192.0.2.1:51820',
   allowedIps: <String>['0.0.0.0/0'],
 );
+
+/// The device a session stores as 'device-a', still on its account. By default
+/// [SessionApi] lists none, as for a device removed from elsewhere.
+Future<DeviceList> storedDeviceListed(String _) async => const DeviceList(
+  limit: 2,
+  devices: <VpnDevice>[
+    VpnDevice(
+      deviceId: 'device-a',
+      name: 'FuzeVPN Android',
+      location: frankfurt,
+      createdAt: null,
+    ),
+  ],
+);
 const unauthorized = ApiException(statusCode: 401, errorCode: 'unauthorized');
 const smartDnsLondon = SmartDnsNode(
   id: 'london-01',
@@ -120,6 +134,7 @@ class SessionApi extends Fake
   DateTime? createExpiry;
   DateTime? loginExpiry;
   Object? loginFailure;
+  Future<void> Function()? onLogin;
   Future<void> Function()? onReset;
   Future<void> Function()? onCreate;
   Future<DeviceConfiguration> Function(String token, String locationId)?
@@ -147,6 +162,7 @@ class SessionApi extends Fake
     required String password,
   }) async {
     loginCalls++;
+    if (onLogin != null) await onLogin!();
     if (loginFailure != null) throw loginFailure!;
     return session('token-b', loginExpiry);
   }
@@ -593,7 +609,25 @@ class SessionPreferences extends Fake implements AppPreferenceStore {
   Future<void> writeSelectedProtocol(String value) async => protocol = value;
 }
 
-class SessionTunnel extends Fake implements VpnTunnelGateway {
+class SessionTunnel extends Fake
+    implements VpnTunnelGateway, ForeignVpnProbe, PrivateDnsProbe {
+  /// Another app's VPN carries this app.
+  bool anotherVpn = false;
+
+  @override
+  Future<bool> anotherVpnActive() async => anotherVpn;
+
+  /// Android's Private DNS names a provider.
+  bool privateDns = false;
+  Object? privateDnsFailure;
+
+  @override
+  Future<bool> privateDnsProviderOnVpn() async {
+    final Object? failure = privateDnsFailure;
+    if (failure != null) throw failure;
+    return privateDns;
+  }
+
   final _states = StreamController<VpnRuntimeState>.broadcast();
   VpnRuntimeState state = const VpnRuntimeState(phase: VpnRuntimePhase.idle);
   int disconnectCalls = 0;

@@ -243,11 +243,12 @@ class AppLocalizationsNl extends AppLocalizations {
   String get splitTunnel_title => 'Apps buiten de VPN';
 
   @override
-  String get splitTunnel_allInVpn => 'Alle apps gebruiken de VPN.';
+  String get splitTunnel_allInVpn =>
+      'Er zijn geen apps uitgesloten van de VPN.';
 
   @override
   String get splitTunnel_intro =>
-      'Aangevinkte apps gebruiken de VPN niet: ze maken verbinding via je gewone netwerk, met je echte IP-adres. FuzeVPN blijft altijd in de VPN.';
+      'Aangevinkte apps gebruiken de VPN niet: ze maken verbinding via je gewone netwerk, met je echte IP-adres. FuzeVPN kan niet worden uitgesloten. Een ander Android-profiel, zoals een werkprofiel, heeft een eigen VPN nodig.';
 
   @override
   String get splitTunnel_search => 'Zoek een app';
@@ -269,6 +270,10 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'De huidige verbinding behoudt de lijst waarmee ze is gestart. De nieuwe lijst geldt vanaf de volgende verbinding, of meteen als je opnieuw verbinding maakt.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Tijdens het opnieuw verbinden gebruiken al je apps mogelijk even je gewone netwerk, met je echte IP-adres.';
 
   @override
   String get splitTunnel_reconnect => 'Opnieuw verbinden';
@@ -329,11 +334,14 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Er is een ander AmneziaWG-profiel aan dit apparaat gekoppeld. Verwijder het oude profiel voordat je een nieuw profiel maakt.';
+      'Er is nog een oud AmneziaWG-profiel aan dit apparaat gekoppeld. Om een nieuw profiel te maken, kies je een andere locatie of verwijder je dit apparaat via Account → Mijn apparaten beheren. Maak daarna opnieuw verbinding.';
 
   @override
   String get connection_amneziaTimeout =>
       'AmneziaWG kon geen verbinding maken. Probeer een ander protocol of netwerk.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG reageert niet';
 
   @override
   String get connection_amneziaRemoved =>
@@ -384,7 +392,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Bevestig je e-mailadres om de VPN op deze telefoon te gebruiken.';
+      'Bevestig je e-mailadres om de VPN op dit apparaat te gebruiken.';
 
   @override
   String get verification_resend => 'E-mail opnieuw verzenden';
@@ -519,11 +527,22 @@ class AppLocalizationsNl extends AppLocalizations {
   String get devices_empty => 'Er is nog geen VPN-apparaat geregistreerd.';
 
   @override
+  String get devices_outdated => 'Deze lijst is mogelijk niet actueel.';
+
+  @override
   String get devices_firstConnection =>
-      'Je telefoon wordt bij de eerste verbinding toegevoegd.';
+      'Dit apparaat wordt bij de eerste verbinding toegevoegd.';
 
   @override
   String get devices_thisDevice => 'Dit apparaat';
+
+  @override
+  String get devices_removed =>
+      'Dit apparaat is uit je account verwijderd. Maak verbinding met de VPN om het opnieuw te registreren.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Dit apparaat is uit je account verwijderd, waardoor de VPN er niet meer op kan werken. Stop de VPN en maak daarna opnieuw verbinding om het apparaat weer te registreren.';
 
   @override
   String devices_added(Object date) {
@@ -593,7 +612,7 @@ class AppLocalizationsNl extends AppLocalizations {
   String get theme_dark => 'Donker';
 
   @override
-  String get language_system => 'Telefoontaal';
+  String get language_system => 'Apparaattaal';
 
   @override
   String get language_fr => 'Français';
@@ -612,7 +631,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'De verbinding van deze telefoon met de VPN wordt verbroken en de toegang gaat verloren. De VPN-verbindingsgegevens worden verwijderd nadat de server dit heeft bevestigd.';
+      'De verbinding van dit apparaat met de VPN wordt verbroken en de toegang gaat verloren. De VPN-verbindingsgegevens worden verwijderd nadat de server dit heeft bevestigd.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -624,7 +643,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'De VPN wordt gestopt en je moet je opnieuw aanmelden. Je versleutelde VPN-sleutels blijven op deze telefoon staan voor je volgende verbinding.';
+      'De VPN wordt gestopt en je moet je opnieuw aanmelden. Je versleutelde VPN-sleutels blijven op dit apparaat staan voor je volgende verbinding.';
 
   @override
   String get action_cancel => 'Annuleren';
@@ -1248,7 +1267,7 @@ class AppLocalizationsNl extends AppLocalizations {
       'openvpn_profile_rejected':
           'Het van de server ontvangen profiel is incompatibel. Maak dit apparaat opnieuw aan en probeer het opnieuw.',
       'openvpn_identity_inconsistent':
-          'Het certificaat komt niet overeen met de beveiligde identiteit van deze telefoon. Geen lokaal profiel is vervangen.',
+          'Het certificaat komt niet overeen met de beveiligde identiteit van dit apparaat. Geen lokaal profiel is vervangen.',
       'tls_handshake_failed':
           'De server heeft de TLS-onderhandeling geweigerd. Maak het profiel opnieuw aan als het probleem blijft bestaan.',
       'tls_alert_unknown_ca':
@@ -1521,7 +1540,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Sla dit rapport op je telefoon op om het te bewaren nadat je de app hebt gesloten.';
+      'Sla dit rapport op dit apparaat op om het te bewaren nadat je de app hebt gesloten.';
 
   @override
   String get diagnostics_run => 'Diagnose uitvoeren';
@@ -1547,6 +1566,10 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Verzenden mislukt. Je lokale rapport is nog beschikbaar.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Het verzenden is mislukt en dit rapport is niet meer beschikbaar. Voer de diagnose opnieuw uit.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1669,6 +1692,11 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'P2P is momenteel op geen enkele server toegestaan.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: P2P is niet meer toegestaan.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1827,6 +1855,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Tijdelijk niet beschikbaar. Je keuze blijft bewaard.';
 
   @override
+  String get adBlocker_privateDns =>
+      'De instelling ‘Privé-DNS’ van Android kan verhinderen dat advertenties worden geblokkeerd. Zet deze op ‘Automatisch’.';
+
+  @override
   String get adBlocker_loadFailed =>
       'Deze instelling kon niet worden geladen. Probeer het opnieuw.';
 
@@ -1872,6 +1904,10 @@ class AppLocalizationsNl extends AppLocalizations {
       'Verbreek de VPN-verbinding om het adres van je netwerk te zien en te autoriseren.';
 
   @override
+  String get smartDns_otherVpn =>
+      'Er is een andere VPN actief: dit adres is mogelijk dat van die VPN, niet dat van je huis.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS heeft een IPv4-adres nodig, en dit netwerk biedt er geen.';
 
@@ -1888,8 +1924,26 @@ class AppLocalizationsNl extends AppLocalizations {
       'Je hebt de limiet voor adreswijzigingen bereikt. Probeer het later opnieuw.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Volgende wijziging mogelijk: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Het netwerk is intussen gewijzigd: controleer het geautoriseerde adres.';
+
+  @override
   String get smartDns_setup =>
       'Zodra je adres is geautoriseerd, voer je deze DNS-adressen in bij de netwerkinstellingen van je tv, console of router.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Adres gekopieerd: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Het adres kan niet worden gekopieerd. Typ het zoals het wordt weergegeven.';
 
   @override
   String get smartDns_fallback =>

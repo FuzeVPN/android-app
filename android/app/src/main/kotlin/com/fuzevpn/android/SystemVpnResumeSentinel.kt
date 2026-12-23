@@ -63,7 +63,7 @@ class SystemVpnRestartMark : JobService() {
 }
 
 /**
- * ActivityManager restart point for Android's permanent VPN after a process death.
+ * ActivityManager restart point for the tunnel of a process that died, permanent VPN or not.
  * When the process dies, Android's Vpn unbinds the dead VPN host first and the host's
  * record is then not restarted, even when it is sticky. This unbound, never-foreground
  * START_STICKY service is restarted instead. It does no work itself and runs only while a
@@ -150,7 +150,7 @@ class SystemVpnResumeSentinel : Service() {
         }
 
         // The mark is a pending job: a force stop cancels every job of the package, and a boot
-        // forgets it, as Android's own permanent VPN start covers the boot.
+        // forgets it: only Android's own start of its permanent VPN restores a tunnel then.
         private fun wasArmed(context: Context): Boolean = try {
             context.getSystemService(JobScheduler::class.java)?.getPendingJob(ARMED_JOB)
                 ?.service?.className == SystemVpnRestartMark::class.java.name

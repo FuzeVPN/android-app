@@ -19,7 +19,10 @@ class CoreSession {
   virtual ~CoreSession() = default;
   virtual bool Start(ValidatedProfile profile, std::string_view pki_alias,
                      PlatformCallbacks* callbacks) = 0;
-  virtual void Stop() = 0;
+  // [interrupted]: Android already reported this session as interrupted (its
+  // network went), and stops it to recover. A definitive refusal Core receives
+  // meanwhile is then still reported; after a plain stop nothing is.
+  virtual void Stop(bool interrupted) = 0;
   virtual bool IsConnected() const = 0;
   virtual CoreStatistics Statistics() const = 0;
 };

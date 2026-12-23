@@ -10,6 +10,7 @@ import 'package:fuzevpn_android/app_controller.dart';
 import 'package:fuzevpn_android/app_theme.dart';
 import 'package:fuzevpn_android/core/api_exception.dart';
 import 'package:fuzevpn_android/core/device_profile.dart';
+import 'package:fuzevpn_android/core/dns_filter.dart';
 import 'package:fuzevpn_android/core/repositories.dart';
 import 'package:fuzevpn_android/core/smart_dns.dart';
 import 'package:fuzevpn_android/features/home/home_shell.dart';
@@ -35,6 +36,12 @@ const _unavailable = 'Momentanément indisponible. Votre choix est conservé.';
 const _limited =
     'Vous avez atteint la limite de changements d’adresse. Réessayez plus '
     'tard.';
+const _otherVpn =
+    'Un autre VPN est actif : cette adresse est peut-être la sienne, pas celle '
+    'de votre domicile.';
+const _notPublic =
+    'Ce réseau n’a pas d’adresse publique qui lui soit propre : elle ne peut '
+    'pas être autorisée.';
 
 final _card = find.byKey(const ValueKey('smart-dns'));
 final _page = find.byKey(const ValueKey('smart-dns-page'));
@@ -42,6 +49,8 @@ final _authorize = find.byKey(const ValueKey('smart-dns-authorize'));
 final _authorizedIp = find.byKey(const ValueKey('smart-dns-authorized-ip'));
 final _currentIp = find.byKey(const ValueKey('smart-dns-current-ip'));
 final _remove = find.byKey(const ValueKey('smart-dns-remove'));
+final _addressFailure = find.byKey(const ValueKey('smart-dns-address-failure'));
+final _nodeFailure = find.byKey(const ValueKey('smart-dns-node-failure'));
 
 Finder _node(String id) => find.byKey(ValueKey('smart-dns-node-$id'));
 
@@ -122,6 +131,43 @@ Future<void> _showPage(
     ),
   );
   await tester.pumpAndSettle();
+}
+
+/// The page opened from its card in the account screen, as a user does.
+Future<void> _openFromCard(WidgetTester tester) async {
+  await _reveal(tester, _card);
+  await tester.tap(find.byKey(const ValueKey('smart-dns-open')));
+  await tester.pumpAndSettle();
+  expect(_page, findsOneWidget);
+}
+
+/// The page opened from the whole app, which reads again on a return to it.
+Future<void> _openFromHome(WidgetTester tester, SessionHarness h) async {
+  addTearDown(h.close);
+  await tester.pumpWidget(
+    _app(h.controller, home: () => HomeShell(controller: h.controller)),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.text('Compte').last);
+  await tester.pumpAndSettle();
+  final Finder open = find.byKey(const ValueKey('smart-dns-open'));
+  for (
+    var drag = 0;
+    drag < 30 && open.hitTestable().evaluate().isEmpty;
+    drag++
+  ) {
+    await tester.dragFrom(const Offset(400, 400), const Offset(0, -150));
+    await tester.pumpAndSettle();
+  }
+  await tester.tap(open);
+  await tester.pumpAndSettle();
+  expect(_page, findsOneWidget);
+}
+
+Future<void> _leavePage(WidgetTester tester) async {
+  tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+  await tester.pumpAndSettle();
+  expect(_page, findsNothing);
 }
 
 Future<void> _reveal(WidgetTester tester, Finder target) async {
@@ -275,6 +321,38 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('dit qu’il faut une IPv4 quand seul ce chemin échoue', (
+      tester,
+    ) async {
+      const ipv4Required =
+          'SmartDNS a besoin d’une adresse IPv4, et ce réseau n’en fournit '
+          'pas.';
+      final h = await _account(authorized: _home);
+      h.api.onSmartDns = (_) async =>
+          throw const ApiNetworkException(stage: 'connect', family: 'ipv4');
+      await _showAccount(tester, h);
+      await _reveal(tester, _card);
+      expect(
+        find.descendant(of: _card, matching: find.text(ipv4Required)),
+        findsOneWidget,
+      );
+      await tester.tap(find.byKey(const ValueKey('smart-dns-open')));
+      await tester.pumpAndSettle();
+      expect(find.text(ipv4Required), findsOneWidget);
+      expect(find.text(_loadFailed), findsNothing);
+
+      // Another network: the same button reads again.
+      h.api.onSmartDns = null;
+      await tester.tap(find.byKey(const ValueKey('smart-dns-retry')));
+      await tester.pumpAndSettle();
+      expect(find.text(ipv4Required), findsNothing);
+      expect(
+        find.descendant(of: _authorizedIp, matching: find.text(_home)),
+        findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+
     testWidgets('sur une TV, sous le bloqueur, ouverte à la télécommande', (
       tester,
     ) async {
@@ -329,6 +407,42 @@ void main() {
       await tester.pumpAndSettle();
       expect(h.controller.smartDns?.choice, smartDnsPhiladelphia.id);
       expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('sur une TV, le bloqueur au-dessus d’elle garde la place de la '
+        'télécommande', (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final h = await _account();
+      final release = Completer<void>();
+      h.api.onUpdateDnsFilter = (_, bool adBlocking) async {
+        await release.future;
+        return DnsFilterSettings(adBlocking: adBlocking, available: true);
+      };
+      await _showAccount(
+        tester,
+        h,
+        device: const DeviceProfile(television: true),
+      );
+      final blocker = find.byKey(const ValueKey('ad-blocker-switch'));
+      await _arrowDownTo(tester, blocker);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(h.controller.adBlockerBusy, isTrue);
+      expect(_focusIn(blocker), isTrue, reason: 'pendant l’enregistrement');
+      // A second press meanwhile asks for nothing more.
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump(const Duration(milliseconds: 500));
+      release.complete();
+      await tester.pumpAndSettle();
+      expect(h.api.dnsFilterCalls.map(((String, String) call) => call.$1), [
+        'GET',
+        'PUT true',
+      ]);
+      expect(h.controller.adBlocking, isTrue);
+      expect(_focusIn(blocker), isTrue);
+      expect(find.byKey(const ValueKey('remote-focus-ring')), findsOneWidget);
     });
   });
 
@@ -403,6 +517,86 @@ void main() {
       expect(find.text(_home).hitTestable(), findsOneWidget);
       expect(find.text(_matches).hitTestable(), findsOneWidget);
       expect(_requests(h), <String>['GET']);
+      expect(tester.takeException(), isNull);
+    });
+
+    /// The page on a TV, with the remote on [control], pressed while the
+    /// answers wait for the completer returned.
+    Future<Completer<void>> pressOnTv(
+      WidgetTester tester,
+      SessionHarness h,
+      Finder control,
+    ) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      final release = Completer<void>();
+      h.api
+        ..onAuthorizeSmartDnsIp = ((_) async {
+          await release.future;
+          throw const ApiException(statusCode: 429, errorCode: 'rate_limited');
+        })
+        ..onChooseSmartDnsNode = ((_, String node) async {
+          await release.future;
+          return h.api.smartDnsStatus = h.api.smartDnsWith(choice: node);
+        });
+      await _showPage(tester, h, device: const DeviceProfile(television: true));
+      await _arrowDownTo(tester, control);
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump(const Duration(milliseconds: 200));
+      await tester.pump(const Duration(milliseconds: 200));
+      expect(h.controller.smartDnsBusy, isTrue);
+      expect(_focusIn(control), isTrue, reason: 'pendant l’enregistrement');
+      return release;
+    }
+
+    testWidgets('choisir un serveur garde la place de la télécommande', (
+      tester,
+    ) async {
+      final h = await _account(authorized: _home);
+      final london = _node(smartDnsLondon.id);
+      final Completer<void> release = await pressOnTv(tester, h, london);
+      expect(tester.widget<ListTile>(london).selected, isTrue);
+      // Another server pressed meanwhile is not asked for.
+      final philadelphia = _node(smartDnsPhiladelphia.id);
+      Future<void> press(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pump(const Duration(milliseconds: 500));
+      }
+
+      await press(LogicalKeyboardKey.arrowDown);
+      expect(_focusIn(philadelphia), isTrue);
+      await press(LogicalKeyboardKey.select);
+      expect(tester.widget<ListTile>(london).selected, isTrue);
+      await press(LogicalKeyboardKey.arrowUp);
+      expect(_focusIn(london), isTrue);
+      release.complete();
+      await tester.pumpAndSettle();
+      expect(_requests(h), <String>['GET', 'PUT ${smartDnsLondon.id}']);
+      expect(h.controller.smartDns?.choice, smartDnsLondon.id);
+      expect(_focusIn(london), isTrue);
+      expect(find.byKey(const ValueKey('remote-focus-ring')), findsOneWidget);
+      // The next arrow goes on from there.
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(_focusIn(philadelphia), isTrue);
+      expect(tester.takeException(), isNull);
+    });
+
+    testWidgets('une autorisation refusée garde la place de la télécommande', (
+      tester,
+    ) async {
+      final h = await _account(authorized: _elsewhere);
+      final Completer<void> release = await pressOnTv(tester, h, _authorize);
+      // A second press meanwhile asks for nothing more.
+      await tester.sendKeyEvent(LogicalKeyboardKey.select);
+      await tester.pump();
+      release.complete();
+      await tester.pumpAndSettle();
+      expect(_requests(h), <String>['GET', 'GET', 'PUT ip']);
+      expect(_addressFailure, findsOneWidget);
+      expect(_focusIn(_authorize), isTrue);
+      expect(find.byKey(const ValueKey('remote-focus-ring')), findsOneWidget);
       expect(tester.takeException(), isNull);
     });
 
@@ -508,6 +702,135 @@ void main() {
       );
     });
 
+    testWidgets('dit quand une autre adresse a été autorisée', (tester) async {
+      final h = await _account();
+      await _showPage(tester, h);
+      // The network changes between the check and the authorization.
+      h.api.onAuthorizeSmartDnsIp = (_) async {
+        h.api.smartDnsCallerIp = _elsewhere;
+        return h.api.smartDnsStatus = h.api.smartDnsWith(ip: _elsewhere);
+      };
+      await tester.tap(_authorize);
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: _authorizedIp, matching: find.text(_elsewhere)),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: _addressFailure,
+          matching: find.text(
+            'Le réseau a changé entre-temps : vérifiez l’adresse autorisée.',
+          ),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.text('Ce choix n’a pas pu être enregistré. Réessayez.'),
+        findsNothing,
+      );
+    });
+
+    testWidgets('VPN d’une autre app : averti, sans rien bloquer', (
+      tester,
+    ) async {
+      final h = await _account();
+      h.tunnel.anotherVpn = true;
+      h.api.smartDnsCallerIp = _elsewhere;
+      await _showPage(tester, h);
+      expect(find.text(_otherVpn), findsOneWidget);
+      expect(tester.widget<FilledButton>(_authorize).onPressed, isNotNull);
+
+      // Authorized all the same: a VPN that filters on the device keeps the
+      // address of the network.
+      await tester.tap(_authorize);
+      await tester.pumpAndSettle();
+      expect(find.text(_matches), findsOneWidget);
+      expect(find.text(_otherVpn), findsOneWidget);
+
+      // That VPN stopped, the next read no longer mentions it.
+      h.tunnel.anotherVpn = false;
+      h.api.smartDnsCallerIp = _home;
+      await h.controller.refreshSmartDns();
+      await tester.pumpAndSettle();
+      expect(find.text(_otherVpn), findsNothing);
+      expect(
+        find.descendant(of: _currentIp, matching: find.text(_home)),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('un refus reste sur le réseau et la visite où il a eu lieu', (
+      tester,
+    ) async {
+      final h = await _account();
+      h.api.smartDnsCallerIp = _elsewhere;
+      await _showAccount(tester, h);
+      await _openFromCard(tester);
+      h.api.onAuthorizeSmartDnsIp = (_) async => throw const ApiException(
+        statusCode: 409,
+        errorCode: 'smartdns_ip_not_public',
+      );
+      await tester.tap(_authorize);
+      await tester.pumpAndSettle();
+      expect(find.text(_notPublic), findsOneWidget);
+
+      // The page opened again, even while nothing can be read.
+      await _leavePage(tester);
+      h.api.onSmartDns = (_) async => throw const ApiNetworkException();
+      await _openFromCard(tester);
+      expect(
+        find.byKey(const ValueKey('smart-dns-load-failed')),
+        findsOneWidget,
+      );
+      expect(_addressFailure, findsNothing);
+
+      h.api
+        ..onSmartDns = null
+        ..smartDnsCallerIp = _home;
+      await tester.tap(find.byKey(const ValueKey('smart-dns-retry')));
+      await tester.pumpAndSettle();
+      expect(
+        find.descendant(of: _currentIp, matching: find.text(_home)),
+        findsOneWidget,
+      );
+      expect(_addressFailure, findsNothing);
+    });
+
+    testWidgets('retrait confirmé pendant une relecture : il la suit', (
+      tester,
+    ) async {
+      final h = await _account(authorized: _home);
+      await _openFromHome(tester, h);
+      await tester.tap(_remove);
+      await tester.pumpAndSettle();
+
+      // Another app, then back: the state is read again behind the question.
+      final release = Completer<void>();
+      h.api.onSmartDns = (_) async {
+        await release.future;
+        return h.api.smartDnsStatus = h.api.smartDnsWith();
+      };
+      final int before = _requests(h).length;
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump();
+      expect(_requests(h).skip(before), <String>['GET']);
+      await tester.tap(find.byKey(const ValueKey('smart-dns-remove-confirm')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+        find.byKey(const ValueKey('smart-dns-remove-dialog')),
+        findsNothing,
+      );
+      expect(find.byKey(const ValueKey('smart-dns-progress')), findsOneWidget);
+      release.complete();
+      await tester.pumpAndSettle();
+      expect(_requests(h).skip(before), <String>['GET', 'DELETE']);
+      expect(find.text(_noIp), findsOneWidget);
+      expect(_remove, findsNothing);
+    });
+
     testWidgets('retire l’adresse après confirmation', (tester) async {
       final h = await _account(authorized: _home);
       await _showPage(tester, h);
@@ -560,6 +883,36 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
+    testWidgets('VPN tout juste arrêté : jamais pris pour celui d’une autre '
+        'app', (tester) async {
+      final h = await _account(tunnel: connectedAt(frankfurt));
+      await _showPage(tester, h);
+      // Android may still route the app through the tunnel that is closing
+      // when the read leaves; no longer when it is answered.
+      h.tunnel.anotherVpn = true;
+      h.api.onSmartDns = (_) async {
+        h.tunnel.anotherVpn = false;
+        return h.api.smartDnsWith();
+      };
+      h.tunnel.emit(_idle);
+      await tester.pumpAndSettle();
+      expect(_requests(h), <String>['GET', 'GET']);
+      expect(
+        find.descendant(of: _currentIp, matching: find.text(_home)),
+        findsOneWidget,
+      );
+      expect(find.text(_otherVpn), findsNothing);
+
+      // The VPN of another app started during a read is mentioned.
+      h.api.onSmartDns = (_) async {
+        h.tunnel.anotherVpn = true;
+        return h.api.smartDnsWith();
+      };
+      await h.controller.refreshSmartDns();
+      await tester.pumpAndSettle();
+      expect(find.text(_otherVpn), findsOneWidget);
+    });
+
     const refusals = <(int, String, String)>[
       (409, 'smartdns_ip_is_vpn', _vpnOn),
       (
@@ -567,12 +920,7 @@ void main() {
         'smartdns_ipv4_required',
         'SmartDNS a besoin d’une adresse IPv4, et ce réseau n’en fournit pas.',
       ),
-      (
-        409,
-        'smartdns_ip_not_public',
-        'Ce réseau n’a pas d’adresse publique qui lui soit propre : elle ne '
-            'peut pas être autorisée.',
-      ),
+      (409, 'smartdns_ip_not_public', _notPublic),
       (
         409,
         'smartdns_ip_taken',
@@ -623,6 +971,157 @@ void main() {
       );
       // Removing the address stays possible.
       expect(tester.widget<OutlinedButton>(_remove).onPressed, isNotNull);
+    });
+
+    testWidgets('un refus est annoncé seul, sans relire la carte', (
+      tester,
+    ) async {
+      final handle = tester.ensureSemantics();
+      final h = await _account();
+      await _showPage(tester, h);
+      h.api.onAuthorizeSmartDnsIp = (_) async => throw const ApiException(
+        statusCode: 409,
+        errorCode: 'smartdns_ip_not_public',
+      );
+      await tester.tap(_authorize);
+      await tester.pumpAndSettle();
+      expect(
+        tester.getSemantics(find.text(_notPublic)),
+        matchesSemantics(label: _notPublic, isLiveRegion: true),
+      );
+      handle.dispose();
+    });
+
+    SmartDnsStatus limitedUntil(DateTime next) => SmartDnsStatus(
+      available: true,
+      eligible: true,
+      dnsServers: const <String>['51.15.0.10'],
+      ip: _elsewhere,
+      currentIp: _home,
+      changesLeft: 0,
+      nextChangeAt: next,
+    );
+
+    testWidgets('limite atteinte : l’heure du prochain changement, puis le '
+        'bouton revient seul', (tester) async {
+      final h = await _account(authorized: _elsewhere);
+      final DateTime now = DateTime.now();
+      final DateTime next = now.add(const Duration(minutes: 5));
+      h.api.onSmartDns = (_) async => limitedUntil(next.toUtc());
+      await _showPage(tester, h);
+      expect(find.text(_limited), findsOneWidget);
+      final String hour = next.hour.toString().padLeft(2, '0');
+      final String minute = next.minute.toString().padLeft(2, '0');
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('smart-dns-next-change')),
+          matching: find.textContaining(
+            RegExp('^Prochain changement possible : .* $hour:$minute\$'),
+          ),
+          matchRoot: true,
+        ),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(minutes: 4));
+      expect(_requests(h), <String>['GET']);
+
+      // The service gives a change back at that time.
+      h.api.onSmartDns = null;
+      h.api.smartDnsStatus = h.api.smartDnsWith(changesLeft: 1);
+      await tester.pump(const Duration(minutes: 1, seconds: 2));
+      await tester.pumpAndSettle();
+      expect(_requests(h), <String>['GET', 'GET']);
+      expect(tester.widget<FilledButton>(_authorize).onPressed, isNotNull);
+      expect(find.text(_limited), findsNothing);
+      expect(find.byKey(const ValueKey('smart-dns-next-change')), findsNothing);
+      // Nothing more is asked.
+      await tester.pump(const Duration(hours: 1));
+      expect(_requests(h), <String>['GET', 'GET']);
+    });
+
+    testWidgets('limite encore là à l’heure dite : relue chaque minute, '
+        'jusqu’à une lecture échouée', (tester) async {
+      final h = await _account(authorized: _elsewhere);
+      // This device's clock is ahead of the service's.
+      final DateTime next = DateTime.now().toUtc().subtract(
+        const Duration(minutes: 3),
+      );
+      h.api.onSmartDns = (_) async => limitedUntil(next);
+      await _showPage(tester, h);
+      expect(find.text(_limited), findsOneWidget);
+      // A moment already past is not announced.
+      expect(find.byKey(const ValueKey('smart-dns-next-change')), findsNothing);
+      await tester.pump(const Duration(seconds: 59));
+      expect(_requests(h), <String>['GET']);
+      await tester.pump(const Duration(seconds: 2));
+      await tester.pumpAndSettle();
+      expect(_requests(h), <String>['GET', 'GET']);
+
+      h.api.onSmartDns = (_) async => throw const ApiNetworkException();
+      await tester.pump(const Duration(minutes: 1, seconds: 1));
+      await tester.pumpAndSettle();
+      expect(_requests(h), hasLength(3));
+      expect(
+        find.byKey(const ValueKey('smart-dns-load-failed')),
+        findsOneWidget,
+      );
+      await tester.pump(const Duration(minutes: 30));
+      expect(_requests(h), hasLength(3));
+    });
+
+    testWidgets('limite encore là : rien n’est relu en arrière-plan, la '
+        'relecture reprend au retour', (tester) async {
+      final h = await _account(authorized: _elsewhere);
+      final DateTime next = DateTime.now().toUtc().subtract(
+        const Duration(minutes: 3),
+      );
+      h.api.onSmartDns = (_) async => limitedUntil(next);
+      await _openFromHome(tester, h);
+      final TestWidgetsFlutterBinding binding = tester.binding;
+      binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.paused);
+      final int before = _requests(h).length;
+      await tester.pump(const Duration(hours: 1));
+      expect(_requests(h), hasLength(before));
+
+      binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(_requests(h), hasLength(before + 1));
+      await tester.pump(const Duration(minutes: 1, seconds: 1));
+      await tester.pumpAndSettle();
+      expect(_requests(h), hasLength(before + 2));
+    });
+
+    testWidgets('limite atteinte par un refus, puis levée à la réouverture', (
+      tester,
+    ) async {
+      final h = await _account();
+      await _showAccount(tester, h);
+      await _openFromCard(tester);
+      h.api.onAuthorizeSmartDnsIp = (_) async => throw const ApiException(
+        statusCode: 429,
+        errorCode: 'smartdns_ip_change_limited',
+        retryAfterSeconds: 3600,
+      );
+      await tester.tap(_authorize);
+      await tester.pumpAndSettle();
+      expect(find.text(_limited), findsOneWidget);
+      expect(
+        find.byKey(const ValueKey('smart-dns-next-change')),
+        findsOneWidget,
+      );
+      expect(tester.widget<FilledButton>(_authorize).onPressed, isNull);
+
+      await _leavePage(tester);
+      await _openFromCard(tester);
+      expect(h.controller.smartDns?.changesLeft, 3);
+      expect(tester.widget<FilledButton>(_authorize).onPressed, isNotNull);
+      expect(find.text(_limited), findsNothing);
     });
 
     testWidgets('sans abonnement actif, rien ne se modifie', (tester) async {
@@ -711,10 +1210,12 @@ void main() {
       tester,
     ) async {
       final copied = <String>[];
+      var refuse = false;
       tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
         SystemChannels.platform,
         (MethodCall call) async {
           if (call.method == 'Clipboard.setData') {
+            if (refuse) throw PlatformException(code: 'error');
             final arguments = call.arguments as Map<Object?, Object?>;
             copied.add(arguments['text']! as String);
           }
@@ -748,6 +1249,36 @@ void main() {
         find.descendant(of: second, matching: find.byIcon(Icons.check)),
         findsOneWidget,
       );
+
+      // A screen reader hears that line, and nothing else of the card.
+      final handle = tester.ensureSemantics();
+      void announced(String text) => expect(
+        tester.getSemantics(find.text(text)),
+        matchesSemantics(label: text, isLiveRegion: true),
+      );
+      announced('Adresse copiée : 51.15.0.11');
+
+      // The mark follows the last address copied.
+      final first = find.byKey(const ValueKey('smart-dns-copy-51.15.0.10'));
+      await tester.tap(first);
+      await tester.pumpAndSettle();
+      announced('Adresse copiée : 51.15.0.10');
+      expect(find.byIcon(Icons.check), findsOneWidget);
+      expect(
+        find.descendant(of: first, matching: find.byIcon(Icons.check)),
+        findsOneWidget,
+      );
+
+      refuse = true;
+      await tester.tap(second);
+      await tester.pumpAndSettle();
+      expect(copied, <String>['51.15.0.11', '51.15.0.10']);
+      announced(
+        'Impossible de copier l’adresse. Saisissez-la telle qu’elle est '
+        'affichée.',
+      );
+      expect(find.byIcon(Icons.check), findsNothing);
+      handle.dispose();
       expect(tester.takeException(), isNull);
     });
 
@@ -813,6 +1344,58 @@ void main() {
         findsNothing,
       );
       expect(tester.widget<ListTile>(philadelphia).selected, isFalse);
+    });
+
+    testWidgets('refus d’un serveur arrivé après la fermeture de la page : '
+        'sous la liste, jamais sous l’adresse', (tester) async {
+      final h = await _account(authorized: _home);
+      await _showAccount(tester, h);
+      await _openFromCard(tester);
+      final philadelphia = _node(smartDnsPhiladelphia.id);
+      Future<void> reveal(Finder target) async {
+        await tester.scrollUntilVisible(
+          target,
+          200,
+          scrollable: find
+              .descendant(of: _page, matching: find.byType(Scrollable))
+              .first,
+        );
+        await tester.pump(const Duration(seconds: 1));
+      }
+
+      await reveal(philadelphia);
+      final release = Completer<void>();
+      h.api.onChooseSmartDnsNode = (_, _) async {
+        await release.future;
+        throw const ApiException(
+          statusCode: 409,
+          errorCode: 'smartdns_node_unavailable',
+        );
+      };
+      await tester.tap(philadelphia);
+      await tester.pump();
+
+      // Left and opened again before the answer.
+      tester.state<NavigatorState>(find.byType(Navigator).first).pop();
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      expect(_page, findsNothing);
+      await tester.tap(find.byKey(const ValueKey('smart-dns-open')));
+      await tester.pump(const Duration(seconds: 1));
+      await tester.pump(const Duration(seconds: 1));
+      release.complete();
+      await tester.pumpAndSettle();
+      expect(find.text(_matches), findsOneWidget);
+      expect(_addressFailure, findsNothing);
+      await reveal(_nodeFailure);
+      expect(_nodeFailure, findsOneWidget);
+
+      // Opened once more, it is over.
+      await _leavePage(tester);
+      await _openFromCard(tester);
+      expect(_addressFailure, findsNothing);
+      await reveal(find.byKey(const ValueKey('smart-dns-services')));
+      expect(_nodeFailure, findsNothing);
     });
 
     testWidgets('serveur choisi en panne : un autre répond', (tester) async {

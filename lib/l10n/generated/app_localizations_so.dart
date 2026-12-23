@@ -243,12 +243,11 @@ class AppLocalizationsSo extends AppLocalizations {
   String get splitTunnel_title => 'Barnaamijyada ka baxsan VPN-ka';
 
   @override
-  String get splitTunnel_allInVpn =>
-      'Dhammaan barnaamijyadu waxay isticmaalaan VPN-ka.';
+  String get splitTunnel_allInVpn => 'Ma jiro barnaamij laga reebay VPN-ka.';
 
   @override
   String get splitTunnel_intro =>
-      'Barnaamijyada la calaamadeeyay ma isticmaalaan VPN-ka: waxay ku xidhmaan shabakaddaada caadiga ah, iyagoo wata cinwaankaaga IP ee dhabta ah. FuzeVPN had iyo jeer wuxuu ku jiraa VPN-ka.';
+      'Barnaamijyada la calaamadeeyay ma isticmaalaan VPN-ka: waxay ku xidhmaan shabakaddaada caadiga ah, iyagoo wata cinwaankaaga IP ee dhabta ah. FuzeVPN lagama reebi karo. Profiil kale oo Android ah, sida profiilka shaqada, wuxuu u baahan yahay VPN u gaar ah.';
 
   @override
   String get splitTunnel_search => 'Raadi barnaamij';
@@ -270,6 +269,10 @@ class AppLocalizationsSo extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Xidhiidhka hadda socda wuxuu haystaa liiskii uu ku bilaabmay. Liiska cusub wuxuu dhaqan gelayaa laga bilaabo xidhiidhka xiga, ama isla markiiba haddii aad dib ugu xidhanto.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Inta aad dib ugu xidhanayso, waxaa laga yaabaa in dhammaan barnaamijyadaadu ay muddo kooban isticmaalaan shabakaddaada caadiga ah, iyagoo wata cinwaankaaga IP ee dhabta ah.';
 
   @override
   String get splitTunnel_reconnect => 'Dib ugu xidh';
@@ -331,11 +334,14 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Profiil kale oo AmneziaWG ah ayaa ku xidhan aaladdan. Ka saar kii hore ka hor intaadan abuurin mid cusub.';
+      'Profiil hore oo AmneziaWG ah ayaa weli ku xidhan aaladdan. Si aad mid cusub u abuurto, dooro goob kale ama gal Akoon → Maamul aaladahayga oo ka saar aaladdan, ka dibna mar kale ku xidho.';
 
   @override
   String get connection_amneziaTimeout =>
       'Xidhiidhka AmneziaWG wuu fashilmay. Isku day protokol kale ama shabakad kale.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG ma jawaabayo';
 
   @override
   String get connection_amneziaRemoved =>
@@ -387,7 +393,7 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Xaqiiji cinwaanka iimaylkaaga si aad VPN-ka ugu isticmaasho taleefankan.';
+      'Xaqiiji cinwaanka iimaylkaaga si aad VPN-ka ugu isticmaasho aaladdan.';
 
   @override
   String get verification_resend => 'Dib u dir iimaylka';
@@ -523,11 +529,23 @@ class AppLocalizationsSo extends AppLocalizations {
   String get devices_empty => 'Weli ma jirto aalad VPN ah oo diiwaangashan.';
 
   @override
+  String get devices_outdated =>
+      'Waxaa laga yaabaa in liiskan aan la cusboonaysiin.';
+
+  @override
   String get devices_firstConnection =>
-      'Taleefankaaga waa la dari doonaa marka ugu horreysa ee aad ku xidhanto.';
+      'Aaladdan waa la dari doonaa marka ugu horreysa ee aad ku xidhanto.';
 
   @override
   String get devices_thisDevice => 'Aaladdan';
+
+  @override
+  String get devices_removed =>
+      'Aaladdan waa laga saaray akoonkaaga. Ku xidh VPN-ka si aad dib u diiwaangeliso.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Aaladdan waa laga saaray akoonkaaga, sidaas darteed VPN-keedu ma sii shaqayn karo. Jooji VPN-ka, ka dibna mar kale ku xidho si aad aaladda dib u diiwaangeliso.';
 
   @override
   String devices_added(Object date) {
@@ -597,7 +615,7 @@ class AppLocalizationsSo extends AppLocalizations {
   String get theme_dark => 'Mugdi';
 
   @override
-  String get language_system => 'Luqadda taleefanka';
+  String get language_system => 'Luqadda aaladda';
 
   @override
   String get language_fr => 'Français';
@@ -616,7 +634,7 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Taleefankan wuu ka go’i doonaa VPN-ka wuuna waayi doonaa gelitaanka. Xogta xidhiidhkiisa VPN waa la tirtiri doonaa marka server-ku xaqiijiyo.';
+      'Aaladdan way ka go’i doontaa VPN-ka wayna waayi doontaa gelitaanka. Xogta xidhiidhkeeda VPN waa la tirtiri doonaa marka server-ku xaqiijiyo.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -628,7 +646,7 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN-ku wuu joogsan doonaa, waxaadna u baahan doontaa inaad mar kale soo gasho. Furayaasha VPN-ka ee la sireeyay waxay ku sii jiri doonaan taleefankan xidhiidhkaaga xiga.';
+      'VPN-ku wuu joogsan doonaa, waxaadna u baahan doontaa inaad mar kale soo gasho. Furayaasha VPN-ka ee la sireeyay waxay ku sii jiri doonaan aaladdan xidhiidhkaaga xiga.';
 
   @override
   String get action_cancel => 'Iska daa';
@@ -1257,7 +1275,7 @@ class AppLocalizationsSo extends AppLocalizations {
       'openvpn_profile_rejected':
           'Profiilka laga helay server-ka ma waafaqsana. Dib u abuur aaladdan, kadibna isku day mar kale.',
       'openvpn_identity_inconsistent':
-          'Shahaadadu ma waafaqsana aqoonsiga ammaanka ah ee taleefankan. Profiil maxalli ah lama beddelin.',
+          'Shahaadadu ma waafaqsana aqoonsiga ammaanka ah ee aaladdan. Profiil maxalli ah lama beddelin.',
       'tls_handshake_failed':
           'Server-ku wuu diiday wada-xaajoodka TLS. Haddii dhibaatadu sii socoto, dib u abuur profiilka.',
       'tls_alert_unknown_ca':
@@ -1534,7 +1552,7 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Ku kaydi warbixintan taleefankaaga si aad ugu hayso ka dib marka aad barnaamijka xidho.';
+      'Ku kaydi warbixintan aaladdan si aad ugu hayso ka dib marka aad barnaamijka xidho.';
 
   @override
   String get diagnostics_run => 'Samee baaritaan';
@@ -1561,6 +1579,10 @@ class AppLocalizationsSo extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Dirista way guuldareysatay. Warbixintaada maxalliga ah weli way diyaar tahay.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Dirista way guuldareysatay, warbixintanina lama heli karo mar dambe. Mar kale samee baaritaan.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1682,6 +1704,11 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get locations_noP2pHint => 'Hadda P2P lagama oggola server kasta.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: P2P hadda ka dib lama oggola.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1839,6 +1866,10 @@ class AppLocalizationsSo extends AppLocalizations {
       'Si ku meel gaar ah looma heli karo. Doorashadaada waa la ilaaliyay.';
 
   @override
+  String get adBlocker_privateDns =>
+      '“DNS-ka gaarka ah” (Private DNS) ee lagu dejiyay Android ayaa laga yaabaa inuu hor istaago xannibaadda xayaysiiska. Ka dhig “Toos ah” (Automatic).';
+
+  @override
   String get adBlocker_loadFailed =>
       'Dejintan lama soo rari karin. Isku day mar kale.';
 
@@ -1884,6 +1915,10 @@ class AppLocalizationsSo extends AppLocalizations {
       'Jooji VPN-ka si aad u aragto oo u oggolaato cinwaanka shabakaddaada.';
 
   @override
+  String get smartDns_otherVpn =>
+      'VPN kale ayaa firfircoon: cinwaankani waxaa laga yaabaa inuu yahay kiisa, ee uusan ahayn kan gurigaaga.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS wuxuu u baahan yahay cinwaan IPv4 ah, shabakaddanina ma bixiso mid.';
 
@@ -1900,8 +1935,26 @@ class AppLocalizationsSo extends AppLocalizations {
       'Waxaad gaartay xadka beddelka cinwaanka. Mar dambe isku day.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Beddelka xiga ee suurtogalka ah: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Shabakaddu way is beddeshay intii lagu jiray: hubi cinwaanka la oggolaaday.';
+
+  @override
   String get smartDns_setup =>
       'Marka cinwaankaaga la oggolaado, cinwaannadan DNS geli dejinta shabakadda ee TV-gaaga, console-kaaga ama router-kaaga.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Cinwaanka waa la koobiyeeyay: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Cinwaanka lama koobiyeyn karo. U qor sida uu u muuqdo.';
 
   @override
   String get smartDns_fallback =>

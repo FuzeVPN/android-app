@@ -126,6 +126,7 @@ void main() {
       expect(h.store.clears, isEmpty);
       expect(h.controller.token, 'token-a1');
       expect(h.controller.notice?.arguments['code'], 'device_revoked');
+      expect(h.controller.notice?.kind, AppNoticeKind.success);
       expect(h.controller.isRevoking, isFalse);
       expect(h.controller.isIdentityBusy, isFalse);
     });
@@ -352,6 +353,7 @@ void main() {
       final h = SessionHarness.guest(session('guest-token'), tunnel: _idle);
       addTearDown(h.close);
       h.store.deviceIds['guest-a'] = 'device-a';
+      h.api.onDevices = storedDeviceListed;
       await h.controller.initialize();
       h.tunnel.emit(cancelled);
       await pumpEventQueue();
@@ -365,6 +367,7 @@ void main() {
       final h = SessionHarness.guest(session('guest-token'), tunnel: _idle);
       addTearDown(h.close);
       h.store.deviceIds['guest-a'] = 'device-a';
+      h.api.onDevices = storedDeviceListed;
       await h.controller.initialize();
       h.tunnel.emit(cancelled);
       await pumpEventQueue();

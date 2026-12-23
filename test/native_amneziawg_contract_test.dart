@@ -83,6 +83,30 @@ void main() {
   });
   tearDown(() => messenger.setMockMethodCallHandler(channel, null));
 
+  test('the engine of the build is a strict boolean', () async {
+    for (final linked in [true, false]) {
+      responses['amneziaEngine'] = linked;
+      expect(await bridge.amneziaEngineLinked(), linked);
+    }
+    expect(calls.map((call) => (call.method, call.arguments)), [
+      ('amneziaEngine', null),
+      ('amneziaEngine', null),
+    ]);
+    for (final invalid in <Object?>[null, 1, 'true', <String, Object?>{}]) {
+      responses['amneziaEngine'] = invalid;
+      await expectLater(
+        bridge.amneziaEngineLinked(),
+        throwsA(
+          isA<NativeVpnException>().having(
+            (error) => error.code,
+            'code',
+            'native_operation_failed',
+          ),
+        ),
+      );
+    }
+  });
+
   test(
     'a separate native key and the full direct dual-stack profile',
     () async {
@@ -148,6 +172,28 @@ void main() {
       await expectLater(renew(clientKey), failure);
     }
     expect(calls, hasLength(5));
+  });
+
+  test('an existing AmneziaWG key is a strict boolean', () async {
+    for (final stored in [true, false]) {
+      responses['hasAmneziaIdentity'] = stored;
+      expect(await bridge.hasAmneziaIdentity(accountId: 'user-a'), stored);
+    }
+    expect(calls.last.method, 'hasAmneziaIdentity');
+    expect(calls.last.arguments, {'account_id': 'user-a'});
+    for (final invalid in <Object?>[null, 0, 'false']) {
+      responses['hasAmneziaIdentity'] = invalid;
+      await expectLater(
+        bridge.hasAmneziaIdentity(accountId: 'user-a'),
+        throwsA(
+          isA<NativeVpnException>().having(
+            (error) => error.code,
+            'code',
+            'native_operation_failed',
+          ),
+        ),
+      );
+    }
   });
 
   test('malformed public keys never reach registration', () async {
@@ -480,6 +526,7 @@ void main() {
     responses['getOrCreateAmneziaPublicKey'] = clientKey;
     responses['renewRevokedWireGuardKey'] = replacementKey;
     responses['hasCachedProfile'] = true;
+    responses['hasAmneziaIdentity'] = true;
     responses['readPreparedTarget'] = target;
     final lines = <String>[];
     await ConnectionTiming.run('connection', () async {
@@ -495,6 +542,7 @@ void main() {
         deviceId: 'device-a',
         publicKey: clientKey,
       );
+      await bridge.hasAmneziaIdentity(accountId: 'user-a');
       await bridge.getOrCreateAmneziaPublicKey(accountId: 'user-a');
       await bridge.connectAmneziaWg(
         accountId: 'user-a',
@@ -509,6 +557,7 @@ void main() {
     final output = lines.join('\n');
     for (final method in [
       'renewRevokedWireGuardKey',
+      'hasAmneziaIdentity',
       'getOrCreateAmneziaPublicKey',
       'connectAmneziaWg',
       'cacheWireGuardProfile',

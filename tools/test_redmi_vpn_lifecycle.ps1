@@ -114,9 +114,24 @@ function Invoke-Adb {
     return [pscustomobject]@{ Output = @($output); ExitCode = $exitCode }
 }
 
+function Get-ReadableOutput {
+    # dumpsys exits with 0 after its own timeout, a refusal or an unknown service. An absence is
+    # measured only by a complete output that has the part where a presence would be listed.
+    param(
+        [Parameter(Mandatory)][string]$Label,
+        [Parameter(Mandatory)][string[]]$Arguments,
+        [Parameter(Mandatory)][string]$Expected
+    )
+    $lines = @((Invoke-Adb -Arguments $Arguments).Output | ForEach-Object { [string]$_ })
+    if (@($lines -match $Expected).Count -eq 0 -or @($lines -match 'DUMP TIMEOUT|Exception occurred while dumping').Count -ne 0) {
+        throw "Mesure illisible : $Label. Aucune conclusion possible."
+    }
+    return ,$lines
+}
+
 function Test-PhoneUnlocked {
-    $trust = (Invoke-Adb -Arguments @('shell', 'dumpsys', 'trust')).Output -join "`n"
-    return $trust -notmatch 'deviceLocked=1'
+    $trust = Get-ReadableOutput 'verrouillage du telephone' @('shell', 'dumpsys', 'trust') 'deviceLocked=[01]\b'
+    return @($trust -match 'deviceLocked=1').Count -eq 0
 }
 
 function Restore-StayAwakeSetting {
@@ -149,18 +164,23 @@ function Get-InstalledVersion {
     return "$versionCode; $versionName"
 }
 
+function Get-VpnServiceCount {
+    $services = Get-ReadableOutput 'services Android' @('shell', 'dumpsys', 'activity', 'services', $packageName) `
+        '^ACTIVITY MANAGER SERVICES'
+    return @($services -match 'GoBackend\$VpnService|VpnForegroundService').Count
+}
+
 function Get-PostRunState {
-    $services = (Invoke-Adb -Arguments @('shell', 'dumpsys', 'activity', 'services', $packageName)).Output
-    $vpnServiceCount = @($services | Select-String 'GoBackend\$VpnService|VpnForegroundService').Count
-    $connectivity = (Invoke-Adb -Arguments @('shell', 'dumpsys', 'connectivity')).Output
-    $vpnNetworkCount = @($connectivity | Select-String 'TRANSPORT_VPN').Count
+    $vpnServiceCount = Get-VpnServiceCount
+    # A network prints its transports as "Transports: WIFI|VPN". Requests print them too, without being a network.
+    $connectivity = Get-ReadableOutput 'reseaux Android' @('shell', 'dumpsys', 'connectivity') '^\s*Current Networks:'
+    $vpnNetworkCount = @($connectivity -match 'NetworkAgentInfo.*\bTransports: (?:\w+\|)*VPN\b').Count
     # HyperOS refuses `ip link` to the ADB shell. /proc/net/dev exposes the
     # active interface names without elevated privileges. Exclude kernel
     # placeholders such as tunl0 and count only concrete VPN interfaces.
-    $interfaces = (Invoke-Adb -Arguments @('shell', 'cat', '/proc/net/dev')).Output
-    $tunInterfaceCount = @(
-        $interfaces | Select-String '^\s*(tun[0-9]+|wg[0-9]+|vpn[A-Za-z0-9._-]*):'
-    ).Count
+    # The loopback is always listed.
+    $interfaces = Get-ReadableOutput 'interfaces reseau' @('shell', 'cat', '/proc/net/dev') '^\s*lo:'
+    $tunInterfaceCount = @($interfaces -match '^\s*(tun[0-9]+|wg[0-9]+|vpn[A-Za-z0-9._-]*):').Count
     return [pscustomobject]@{
         VpnServiceCount = $vpnServiceCount
         VpnNetworkCount = $vpnNetworkCount
@@ -300,8 +320,7 @@ try {
     $failure = $_.Exception.Message
     if ($instrumentationStarted) {
         try {
-            $beforeCleanup = Get-PostRunState
-            if ($beforeCleanup.VpnServiceCount -ne 0) {
+            if ((Get-VpnServiceCount) -ne 0) {
                 Add-ReportLine 'Securite: arret force du processus applicatif apres echec du nettoyage normal.'
                 Invoke-Adb -Arguments @('shell', 'am', 'force-stop', $packageName) | Out-Null
             }

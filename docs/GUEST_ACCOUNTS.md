@@ -3,7 +3,7 @@
 Audit de qualification du 14 octobre 2026 : [Q020](VALIDATION.md#q020), [Q022](VALIDATION.md#q022), [Q024](VALIDATION.md#q024), [Q025](VALIDATION.md#q025), [Q029](VALIDATION.md#q029).
 
 
-Version source **1.4.0+80400**. Les contrats ci-dessous sont ceux attendus
+Version source **1.4.2+80402**. Les contrats ci-dessous sont ceux attendus
 par le client ; le backend et son état en production ne sont pas inclus ni
 vérifiés par cette publication.
 
@@ -48,9 +48,21 @@ conservées.
   invitée ; elle ne fusionne aucun abonnement.
 - **Déjà acheté ?** recherche les reçus détenus par le compte Google Play du
   téléphone et demande leur restauration vérifiée au serveur.
+- Un paiement abandonné laisse connecté un invité technique, jamais activé. Si
+  le compte Google Play ne détient alors qu’un reçu d’un autre propriétaire,
+  **Déjà acheté ?**, **Continuer** et **Restaurer les achats** le font aussi
+  vérifier au serveur. La session technique n’est quittée qu’après sa réponse
+  positive, comme une admission abandonnée : un refus ou une panne la laisse
+  intacte, de même que son propre paiement ou un tunnel arrivé pendant cette
+  réponse. Un invité déjà activé, un invité qui a un accès et un compte inscrit
+  ne sont jamais remplacés de cette façon.
 - Après un achat vérifié et un accès serveur actif : proposer **Créer mon
   compte** et **Plus tard / Utiliser mon VPN**. Le paiement en attente et une
   fenêtre de paiement simplement fermée ne constituent pas une activation.
+  Cette page reste affichée si l’utilisateur change d’application puis revient.
+- Quitter la page des forfaits avant l’ouverture de Google Play abandonne
+  l’achat : le paiement ne s’ouvre plus. Une session invitée déjà demandée au
+  serveur est conservée et resservira au prochain achat.
 - Une session invitée ouvre l’espace VPN après une activation confirmée par les
   droits serveur, ou si une activation antérieure a été conservée pour cette
   identité. La session technique créée avant le paiement ne suffit pas : sans
@@ -129,7 +141,7 @@ Un achat appartenant à un compte inscrit retourne **409**
 `account_login_required`, sans informations personnelles. L’utilisateur doit
 se connecter à ce compte. Un fournisseur temporairement indisponible retourne
 **503** avec `Retry-After` ; le client affiche une erreur récupérable et borne
-le délai de nouvelle tentative.
+à une minute le délai de nouvelle tentative de cette restauration explicite.
 
 Le claim est atomique et conserve le `user_id`, la référence opaque Play,
 l’abonnement, les appareils et la session initiatrice. Une adresse déjà utilisée
@@ -194,9 +206,12 @@ ou **409 `account_login_required`** ne remplace aucune credential.
 
 - **Expiration du jeton** : garder la credential pour tenter le renouvellement
   du même invité. Une indisponibilité réseau reste récupérable.
-- **Déconnexion volontaire** : désactiver la reprise automatique avant de
-  terminer la session. Ne pas reconnecter l’utilisateur silencieusement au
-  lancement suivant. C’est la **seule** fin de session qui révoque la reprise.
+- **Déconnexion volontaire** : désactiver la reprise automatique dans la même
+  écriture native que l’effacement de la session, jamais avant. Ne pas
+  reconnecter l’utilisateur silencieusement au lancement suivant. C’est la
+  **seule** fin de session qui révoque la reprise. Le remplacement de l’invité
+  par un compte Google suit la même règle : une annulation avant cette fin
+  laisse l’invité et sa reprise intacts.
 - **Cause transmise au natif** : `storageClearSession` reçoit `reason`
   (`voluntary`, `expired` ou `abandoned`), en plus du drapeau
   `session_expired` gardé pour les ponts plus anciens. Les demandes qui
@@ -217,13 +232,19 @@ ou **409 `account_login_required`** ne remplace aucune credential.
   avec un réessai. Tout renouvellement, au premier plan comme en arrière-plan,
   respecte `Retry-After` : aucune session n’est créée avant l’échéance. Une
   session déjà renouvelée et écrite reste en attente si seule sa restauration
-  échoue. Une lecture transitoire de la liaison du slot ou du marqueur de
-  reprise ne décide rien : ni « session non inscrite », ni fin expirée.
+  échoue. Une réponse qui ne vient pas de l’API (portail captif : redirection
+  ou 511) compte comme une indisponibilité, jamais comme un refus. Une lecture
+  transitoire de la liaison du slot ou du marqueur de reprise ne décide rien :
+  ni « session non inscrite », ni fin expirée.
 - **Clé Keystore disparue** (`secure_storage_corrupt`) : une session illisible
   est purgée comme une admission abandonnée ; une liaison illisible compte
   comme une session inscrite ; un appareil courant illisible est oublié, la
   session est gardée et l’app peut préparer un nouvel appareil si le quota
-  et les droits de la session le permettent.
+  et les droits de la session le permettent. Une credential invitée illisible,
+  active ou en attente, est remplacée par une nouvelle lors d’un achat ou
+  d’une restauration demandés par l’utilisateur : le serveur vérifie toujours
+  le reçu. Une lecture qui échoue pour un temps (`secure_storage_read_failed`)
+  n’en remplace aucune, et la reprise automatique n’en crée jamais.
 - **Jeton renouvelé refusé à son tour** : pas de second renouvellement ; la
   session est gardée avec l’avis « service temporairement indisponible ».
 - **Report lié à l’identité** : une reprise différée ne vaut que pour la
@@ -236,7 +257,20 @@ ou **409 `account_login_required`** ne remplace aucune credential.
   l’opt-out est réessayé d’abord. Tant qu’il échoue, la reprise automatique
   reste bloquée et rien n’est purgé ; le lancement suivant réessaie.
 - **Délai `Retry-After`** : la page de restauration affiche le compte à
-  rebours et son bouton « Réessayer » reste inactif jusqu’à l’échéance.
+  rebours et son bouton « Réessayer » reste inactif jusqu’à l’échéance. La
+  reprise et le renouvellement attendent tout le délai donné par le serveur
+  (24 heures au plus) ; les autres actions invitées (achat, restauration
+  explicite, création de compte) ne sont retenues qu’une minute au plus. Une
+  session invitée délivrée entre-temps met fin à ce délai.
+- **Résultat d’une reprise réessayée** : « Réessayer » et le retour au premier
+  plan publient l’avis de leur propre essai ; une reprise réussie retire
+  l’avis et le message de l’échec précédent, et eux seuls. Un refus du serveur
+  est annoncé comme une session expirée. Seul « Réessayer », sans tunnel en
+  cours, termine alors la session : aucun des deux n’arrête un VPN, que la page
+  laisse déconnecter.
+- **Écriture d’un renouvellement en échec** : le serveur vient de délivrer la
+  session, rien n’a expiré. C’est une admission abandonnée, avec le message du
+  stockage sécurisé et la reprise automatique au retour suivant.
 - **Expiration côté serveur** : une session que le serveur vient de délivrer
   n’est jamais refusée par l’horloge de l’appareil ; seuls ses 401 comptent.
   Si cette horloge la juge déjà échue, l’avis « Heure de l’appareil en avance »
@@ -262,7 +296,26 @@ ou **409 `account_login_required`** ne remplace aucune credential.
   jeton courant. Un échec du nettoyage ne peut annuler la conversion serveur.
 - **Réponse de claim perdue** : relire le profil avec la session initiatrice
   inchangée. Une identité inscrite cohérente permet de constater la réussite
-  sans mémoriser le mot de passe ni effectuer une nouvelle souscription.
+  sans mémoriser le mot de passe ni effectuer une nouvelle souscription. Si
+  cette relecture échoue aussi, la première lecture du profil personnel, quelle
+  qu’en soit l’origine, termine la conversion.
+- **Claim accepté, profil non relu** : le compte est créé et annoncé comme tel.
+  Le profil est relu aussitôt, puis au retour au premier plan et à la visite
+  de l’onglet Compte ; un nouvel essai ne renvoie pas la demande. Aucun droit
+  personnel n’est accordé avant cette preuve, et un profil expurgé n’en est
+  pas une. Une lecture plus ancienne ne remplace jamais le compte affiché.
+- **Claim refusé par un 401** : la session invitée est renouvelée, puis la
+  demande est renvoyée une seule fois avec le nouveau jeton. Avec Google, voir
+  [Stockage, annulation et réponse perdue](GOOGLE_AUTH.md#stockage-annulation-et-réponse-perdue).
+- **E-mail de confirmation non envoyé** (`verification_email_sent: false`) :
+  dit à part, sans changer le résultat de la conversion, par e-mail comme avec
+  Google.
+- **Droits ouverts, profil en retard** : tant que l’abonnement est actif et que
+  `can_use_vpn` reste faux, le profil est relu au retour au premier plan, par
+  « Actualiser l’accès », à la visite de l’onglet Compte et à la connexion, qui
+  annonce la vérification de l’accès au lieu de redemander un abonnement. Cela
+  vaut aussi pour un compte inscrit ; si son adresse n’est pas confirmée, la
+  connexion demande de la confirmer.
 - **Renouvellement de session** : remplacer le jeton dans le scope du même
   compte. La procédure native vérifie le tunnel, l’appareil et les empreintes
   avant de conserver une reprise système valide ; elle ne migre pas les clés.

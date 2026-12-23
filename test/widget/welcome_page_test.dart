@@ -12,12 +12,15 @@ import 'package:fuzevpn_android/features/billing/subscription_card.dart';
 import 'package:fuzevpn_android/l10n/app_languages.dart';
 import 'package:fuzevpn_android/l10n/generated/app_localizations.dart';
 
+import '../support/television_reading.dart';
 import '../support/welcome_ui_fixture.dart';
 
 void main() {
   testWidgets('Fire TV directs subscribers to sign in without a Play action', (
     tester,
   ) async {
+    // A TV without its margins.
+    _screen(tester, const Size(864, 486));
     final controller = WelcomeUiController();
     addTearDown(controller.dispose);
     await tester.pumpWidget(
@@ -35,9 +38,28 @@ void main() {
     expect(find.byKey(const ValueKey('welcome-start')), findsNothing);
     expect(find.byKey(const ValueKey('welcome-restore')), findsNothing);
     final signIn = find.byKey(const ValueKey('welcome-sign-in'));
-    await _reveal(tester, signIn);
     expect(tester.widget<OutlinedButton>(signIn).onPressed, isNotNull);
-    expect(tester.widget<OutlinedButton>(signIn).autofocus, isTrue);
+    expect(signIn.hitTestable(), findsOneWidget);
+    expect(focusIsIn(signIn), isTrue);
+  });
+
+  testWidgets('a TV starts on the offer, on screen', (tester) async {
+    _screen(tester, const Size(864, 486));
+    final controller = WelcomeUiController();
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      welcomeUiTestApp(
+        controller,
+        DeviceProfileScope(
+          profile: const DeviceProfile(television: true),
+          child: WelcomePage(controller: controller),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final start = find.byKey(const ValueKey('welcome-start'));
+    expect(start.hitTestable(), findsOneWidget);
+    expect(focusIsIn(start), isTrue);
   });
 
   for (final language in AppLanguages.all) {

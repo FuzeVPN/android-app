@@ -42,9 +42,12 @@ abstract interface class NativeStorageGateway {
   });
 
   Future<String?> readStoredCurrentDeviceId({required String accountId});
+
+  /// [amneziaPublicKey] is the AmneziaWG key this device was registered with.
   Future<void> writeStoredCurrentDeviceId({
     required String accountId,
     required String deviceId,
+    String? amneziaPublicKey,
   });
   Future<void> clearStoredCurrentDeviceId({required String accountId});
 
@@ -157,11 +160,21 @@ abstract interface class InAppReviewGateway {
   Future<bool> requestInAppReview();
 }
 
-/// Android refused the VPN permission: whether another app's VPN carries this
-/// app, as the permanent VPN of another app does (Android then refuses without
-/// asking anything). Optional: without it, a refusal is the user's own.
+/// Whether another app's VPN carries this app. After a refused VPN permission,
+/// it tells the permanent VPN of another app (Android then refuses without
+/// asking anything) from the user's refusal; for SmartDNS, that the address
+/// the service sees may be the one of that VPN. Optional: without it, a
+/// refusal is the user's own and no other VPN is mentioned.
 abstract interface class ForeignVpnProbe {
   Future<bool> anotherVpnActive();
+}
+
+/// Whether Android's Private DNS names a provider for the VPN of this app:
+/// Android then sends the names to it instead of the VPN servers, which apply
+/// the ad blocker. Never says which provider. Optional: without it, or while
+/// unknown, nothing is said.
+abstract interface class PrivateDnsProbe {
+  Future<bool> privateDnsProviderOnVpn();
 }
 
 /// What native code sees of the physical networks (`NOT_VPN` only), without
@@ -175,6 +188,10 @@ abstract interface class NetworkReachabilityProbe {
 /// from Android. A ready profile carries a node secret and is sent only to
 /// prepare or connect the selected location.
 abstract interface class AmneziaNativeGateway {
+  /// Whether this build links the engine: the Maven debug runtime has none,
+  /// and a profile enrolled there could never start.
+  Future<bool> amneziaEngineLinked();
+
   /// Replace the WireGuard key only if the revoked device and its old
   /// public key still match the native identity.
   Future<String> renewRevokedWireGuardKey({
@@ -184,6 +201,9 @@ abstract interface class AmneziaNativeGateway {
   });
 
   Future<String> getOrCreateAmneziaPublicKey({required String accountId});
+
+  /// Whether this account has an AmneziaWG key here, without creating one.
+  Future<bool> hasAmneziaIdentity({required String accountId});
 
   Future<void> connectAmneziaWg({
     required String accountId,
@@ -342,6 +362,7 @@ class NativeVpnBridge
         VpnTunnelGateway,
         VpnSystemProtectionGateway,
         VpnAppRequestGateway,
+        QuickTilePlaceGateway,
         VpnNotificationLocaleGateway,
         NativeStorageGateway,
         NativeGuestStorageGateway,
@@ -353,6 +374,7 @@ class NativeVpnBridge
         DiagnosticPlatformGateway,
         InAppReviewGateway,
         ForeignVpnProbe,
+        PrivateDnsProbe,
         SplitTunnelGateway,
         AmneziaNativeGateway,
         PreparedVpnGateway,
@@ -499,6 +521,26 @@ class NativeVpnBridge
       _invoke<void>('setAppRequest', {'pending': pending});
 
   @override
+  Future<void> leaveQuickTilePlace({
+    required String accountId,
+    required String deviceId,
+    required String locationId,
+  }) => _invoke<void>('leaveQuickTilePlace', {
+    'account_id': accountId,
+    'device_id': deviceId,
+    'location_id': locationId,
+  });
+
+  @override
+  Future<void> keepQuickTilePlace({
+    required String accountId,
+    required String deviceId,
+  }) => _invoke<void>('keepQuickTilePlace', {
+    'account_id': accountId,
+    'device_id': deviceId,
+  });
+
+  @override
   Future<bool> requestVpnPermission() =>
       _permissionRequest ??= _requestDisclosedVpnPermission().whenComplete(() {
         _permissionRequest = null;
@@ -564,6 +606,15 @@ class NativeVpnBridge
   }
 
   @override
+  Future<bool> amneziaEngineLinked() async {
+    final value = await _invoke<Object?>('amneziaEngine');
+    if (value is! bool) {
+      throw const NativeVpnException('native_operation_failed');
+    }
+    return value;
+  }
+
+  @override
   Future<String> getOrCreateAmneziaPublicKey({
     required String accountId,
   }) async {
@@ -572,6 +623,17 @@ class NativeVpnBridge
     });
     if (value is! String || !AmneziaProfile.validKey(value)) {
       throw const NativeVpnException('key_generation_failed');
+    }
+    return value;
+  }
+
+  @override
+  Future<bool> hasAmneziaIdentity({required String accountId}) async {
+    final value = await _invoke<Object?>('hasAmneziaIdentity', {
+      'account_id': accountId,
+    });
+    if (value is! bool) {
+      throw const NativeVpnException('native_operation_failed');
     }
     return value;
   }
@@ -956,12 +1018,23 @@ class NativeVpnBridge
   Future<void> disconnect() => _invoke<void>('disconnect');
 
   @override
+  Future<int> getOpenVpnIdentityUse() async {
+    final value = await _invoke<int>('getOpenVpnIdentityUse');
+    if (value == null) {
+      throw const NativeVpnException('native_operation_failed');
+    }
+    return value;
+  }
+
+  @override
   Future<void> clearOpenVpnIdentity({
     required String accountId,
     required String deviceId,
+    required int identityUse,
   }) => _invoke<void>('clearOpenVpnIdentity', <String, Object>{
     'account_id': accountId,
     'device_id': deviceId,
+    'identity_use': identityUse,
   });
 
   @override
@@ -1205,9 +1278,11 @@ class NativeVpnBridge
   Future<void> writeStoredCurrentDeviceId({
     required String accountId,
     required String deviceId,
+    String? amneziaPublicKey,
   }) => _invoke<void>('storageWriteCurrentDevice', <String, Object>{
     'account_id': accountId,
     'device_id': deviceId,
+    'amnezia_public_key': ?amneziaPublicKey,
   });
 
   @override
@@ -1270,6 +1345,10 @@ class NativeVpnBridge
   @override
   Future<bool> anotherVpnActive() async =>
       await _invoke<bool>('anotherVpnActive') ?? false;
+
+  @override
+  Future<bool> privateDnsProviderOnVpn() async =>
+      await _invoke<bool>('privateDnsProviderOnVpn') ?? false;
 
   @override
   Future<Set<String>> readExcludedApps() async {
@@ -1409,10 +1488,14 @@ class NativeVpnBridge
     'disconnectByUser' ||
     'prepareTunnelRequest' ||
     'setAppRequest' ||
+    'leaveQuickTilePlace' ||
+    'keepQuickTilePlace' ||
     'requestVpnPermission' ||
     'getOrCreateWireGuardPublicKey' ||
     'renewRevokedWireGuardKey' ||
+    'amneziaEngine' ||
     'getOrCreateAmneziaPublicKey' ||
+    'hasAmneziaIdentity' ||
     'connectAmneziaWg' ||
     'clearAmneziaIdentity' ||
     'getOrCreateOpenVpnCsr' ||
@@ -1428,6 +1511,7 @@ class NativeVpnBridge
     'connectCachedWireGuard' ||
     'connectOpenVpn' ||
     'disconnect' ||
+    'getOpenVpnIdentityUse' ||
     'clearOpenVpnIdentity' ||
     'getOpenVpnRevocation' ||
     'cleanRevokedOpenVpnIdentity' ||
@@ -1463,6 +1547,7 @@ class NativeVpnBridge
     'storageWriteReviewPrompt' ||
     'requestInAppReview' ||
     'anotherVpnActive' ||
+    'privateDnsProviderOnVpn' ||
     'storageReadExcludedApps' ||
     'storageWriteExcludedApps' ||
     'listLaunchableApps' ||
@@ -1497,6 +1582,7 @@ class NativeVpnBridge
 class NativeSecureStore
     implements
         SecureSessionStore,
+        AmneziaDeviceStore,
         PendingAdmissionStore,
         SessionEndCauseStore,
         SessionRenewalStore,
@@ -1776,6 +1862,17 @@ class NativeSecureStore
     required String deviceId,
   }) =>
       _store.writeStoredCurrentDeviceId(accountId: userId, deviceId: deviceId);
+
+  @override
+  Future<void> writeAmneziaDeviceId({
+    required String userId,
+    required String deviceId,
+    required String publicKey,
+  }) => _store.writeStoredCurrentDeviceId(
+    accountId: userId,
+    deviceId: deviceId,
+    amneziaPublicKey: publicKey,
+  );
 
   @override
   Future<void> clearCurrentDeviceId({required String userId}) =>

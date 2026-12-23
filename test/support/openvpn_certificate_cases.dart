@@ -206,6 +206,26 @@ void openVpnCertificateTests() {
       expect(h.controller.selectedLocation?.id, _frankfurt02.id);
     });
 
+    // Native code says so of a valid certificate whose Keystore key is lost.
+    test('a connection renews a certificate the tunnel holds due, however far '
+        'its expiry', () async {
+      final h = await _certificateHarness(
+        prepare: (api, store, tunnel) {
+          api.openVpnActivation = _openVpnActivation('device-current');
+          tunnel.openVpnCertificateStatus = _certificate(
+            OpenVpnCertificatePhase.expiring,
+            DateTime.now().add(const Duration(days: 80)),
+          );
+        },
+      );
+      addTearDown(h.close);
+      await h.controller.selectProtocol(VpnProtocol.openVpn);
+      await h.controller.connect();
+      expect(h.tunnel.openVpnCsrCalls.single.renewal, isTrue);
+      expect(h.api.renewOpenVpnCalls, 1);
+      expect(h.tunnel.openVpnConnections.single.renewal, isTrue);
+    });
+
     for (final cause in ['offline', 'missing', 'unsupported']) {
       test('a renewal keeps a live tunnel when the new device check '
           'fails ($cause)', () async {

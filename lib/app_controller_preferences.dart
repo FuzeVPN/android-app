@@ -17,8 +17,12 @@ extension _UiPreferences on VpnAppController {
     final write = _uiPreferenceWrites.then((_) async {
       try {
         await persist();
+        if (epoch == _uiPreferenceEpochs[key]) {
+          _unsavedUiPreferences.remove(key);
+        }
       } catch (_) {
         if (!_disposed && epoch == _uiPreferenceEpochs[key]) {
+          _unsavedUiPreferences.add(key);
           notice = AppNotice(
             titleKey: 'notice.preferenceSave.title',
             messageKey: 'notice.preferenceSave.message',

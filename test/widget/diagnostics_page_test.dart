@@ -136,6 +136,56 @@ void main() {
     },
   );
 
+  _diagnosticsTest('an expired report is no longer promised', (
+    tester,
+    h,
+  ) async {
+    await h.mount(tester);
+    h.transport.failureStatus = 503;
+    await _tapDiagnostic(tester, 'diagnostics-send-report');
+    await _tapDiagnostic(tester, 'run-diagnostics');
+    await tester.pumpAndSettle();
+    expect(h.controller.canExportDiagnosticReport, isTrue);
+    h.milliseconds += DiagnosticService.queueTtlMs;
+    await h.service.retryPending();
+    await tester.pumpAndSettle();
+    expect(h.controller.diagnosticReport, isNull);
+    expect(
+      find.byKey(const ValueKey('export-diagnostic-report')),
+      findsNothing,
+    );
+    expect(
+      find.text('L’envoi a échoué. Votre rapport local reste disponible.'),
+      findsNothing,
+    );
+    expect(
+      find.text(
+        'L’envoi a échoué et ce rapport n’est plus disponible. Refaites un '
+        'diagnostic.',
+      ),
+      findsOneWidget,
+    );
+    expect(find.byKey(const ValueKey('run-diagnostics')), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(find.text('Aucun diagnostic n’a encore été préparé.'), findsNothing);
+  });
+
+  _diagnosticsTest('a receipt outlives its report', (tester, h) async {
+    await h.mount(tester);
+    await _tapDiagnostic(tester, 'diagnostics-send-report');
+    await _tapDiagnostic(tester, 'run-diagnostics');
+    await tester.pumpAndSettle();
+    h.milliseconds += DiagnosticService.queueTtlMs;
+    await h.service.retryPending();
+    await tester.pumpAndSettle();
+    expect(h.controller.diagnosticReport, isNull);
+    expect(find.byKey(const ValueKey('diagnostics-receipt')), findsOneWidget);
+    await tester.drag(find.byType(Scrollable).first, const Offset(0, -2000));
+    await tester.pumpAndSettle();
+    expect(find.text('Aucun diagnostic n’a encore été préparé.'), findsNothing);
+  });
+
   _diagnosticsTest(
     'revoking manual consent removes queued sending without disabling automatic sharing',
     (tester, h) async {

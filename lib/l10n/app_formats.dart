@@ -25,4 +25,14 @@ abstract final class AppFormats {
   /// Financial dates spell out the month to avoid day/month ambiguity.
   static String longDate(BuildContext context, DateTime value) =>
       DateFormat.yMMMMd(_dateLocale(context)).format(value.toLocal());
+
+  /// An instant of the coming hours: its day and its time, on the clock (12 or
+  /// 24 hours) of the language or of the device's settings.
+  static String dayAndTime(BuildContext context, DateTime value) {
+    final DateFormat format = DateFormat.MMMMd(_dateLocale(context));
+    return (MediaQuery.alwaysUse24HourFormatOf(context)
+            ? format.add_Hm()
+            : format.add_jm())
+        .format(value.toLocal());
+  }
 }

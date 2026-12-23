@@ -14,7 +14,7 @@ class RemoteFocusHighlight extends StatefulWidget {
   /// Space between the control and the ring.
   static const double gap = 3;
 
-  /// Thickness of the ring.
+  /// Thickness of each of the ring's two bands.
   static const double stroke = 3;
 
   @override
@@ -120,7 +120,7 @@ class _RemoteFocusHighlightState extends State<RemoteFocusHighlight> {
 
   @override
   Widget build(BuildContext context) {
-    final Color color = Theme.of(context).colorScheme.secondary;
+    final ColorScheme scheme = Theme.of(context).colorScheme;
     return Stack(
       key: _area,
       fit: StackFit.passthrough,
@@ -131,7 +131,11 @@ class _RemoteFocusHighlightState extends State<RemoteFocusHighlight> {
             child: IgnorePointer(
               child: CustomPaint(
                 key: const ValueKey('remote-focus-ring'),
-                painter: _RingPainter(ring: ring, color: color),
+                painter: _RingPainter(
+                  ring: ring,
+                  inner: scheme.secondary,
+                  outer: scheme.onSecondary,
+                ),
               ),
             ),
           ),
@@ -140,27 +144,41 @@ class _RemoteFocusHighlightState extends State<RemoteFocusHighlight> {
   }
 }
 
+/// Two bands of colors that contrast with each other, side by side: the
+/// accent alone would fade on a surface as light, or as dark, as itself.
 class _RingPainter extends CustomPainter {
-  const _RingPainter({required this.ring, required this.color});
+  const _RingPainter({
+    required this.ring,
+    required this.inner,
+    required this.outer,
+  });
 
   final Rect ring;
-  final Color color;
+  final Color inner;
+  final Color outer;
 
   @override
   void paint(Canvas canvas, Size size) {
-    const double outset =
+    const double first =
         RemoteFocusHighlight.gap + RemoteFocusHighlight.stroke / 2;
-    final double radius = (ring.shortestSide / 2).clamp(0, 10) + outset;
-    canvas.drawRRect(
-      RRect.fromRectAndRadius(ring.inflate(outset), Radius.circular(radius)),
-      Paint()
-        ..style = PaintingStyle.stroke
-        ..strokeWidth = RemoteFocusHighlight.stroke
-        ..color = color,
-    );
+    for (final (double outset, Color color) in <(double, Color)>[
+      (first, inner),
+      (first + RemoteFocusHighlight.stroke, outer),
+    ]) {
+      final double radius = (ring.shortestSide / 2).clamp(0, 10) + outset;
+      canvas.drawRRect(
+        RRect.fromRectAndRadius(ring.inflate(outset), Radius.circular(radius)),
+        Paint()
+          ..style = PaintingStyle.stroke
+          ..strokeWidth = RemoteFocusHighlight.stroke
+          ..color = color,
+      );
+    }
   }
 
   @override
   bool shouldRepaint(_RingPainter oldDelegate) =>
-      oldDelegate.ring != ring || oldDelegate.color != color;
+      oldDelegate.ring != ring ||
+      oldDelegate.inner != inner ||
+      oldDelegate.outer != outer;
 }

@@ -84,6 +84,36 @@ début de cette opération, par exemple la vérification d’un événement Play
 La date « Accès jusqu’au » suit la région réelle du système, mois en toutes
 lettres, comme la date du premier débit de l’essai.
 
+### Correction des sources du 22 décembre 2026 : reprises et explications
+
+- **Reçu signalé par un événement.** Un événement Play compte comme une lecture
+  des reçus : un reçu suspendu, sans droit ou d’un autre propriétaire qu’il
+  montre bloque le paiement, même si la dernière restauration n’avait rien
+  trouvé.
+- **Refus définitif du serveur.** Après un des refus **400** ou **409** listés
+  dans [Codes d’erreur attendus](#codes-derreur-attendus), l’achat n’est plus
+  présenté comme une panne passagère ou un paiement en attente. Il bloque un
+  second achat comme tout reçu existant, avec la même explication et « Gérer
+  l’abonnement ». Chaque restauration le soumet à nouveau, car le serveur peut
+  l’accepter plus tard.
+- **Restauration automatique.** Celle qui suit l’ouverture d’une session ou un
+  retour au premier plan garde le résultat de la dernière action (« Achat
+  annulé », par exemple). Elle n’affiche que ce qui change : accès retrouvé,
+  achat en attente, suspendu ou impossible à vérifier. Seule une restauration
+  demandée, ou lancée par le refus `already_owned`, dit qu’il n’y a rien à
+  restaurer.
+- **Raison du blocage.** La page Premium et la sélection des offres disent
+  toujours pourquoi le paiement est désactivé, même à côté du résultat d’une
+  action. Si seule la réponse du serveur l’empêche, « Réessayer » la redemande.
+- **Départ pendant la préparation.** Quitter Premium ou fermer la sélection des
+  offres avant l’ouverture de la feuille Google Play abandonne l’achat : elle ne
+  s’ouvre plus. Une feuille déjà ouverte garde son résultat.
+- **Téléviseur.** « Gérer l’abonnement » y affiche l’adresse des abonnements
+  Google Play et son QR code, à ouvrir sur un téléphone ou un ordinateur.
+
+Ces comportements sont couverts par des tests avec un faux Google Play ; aucun
+achat réel n’a été exécuté.
+
 ## Catalogue et prix
 
 Les identifiants configurés dans ce client sont fixes. Le serveur compatible
@@ -168,7 +198,10 @@ lors de la vérification, y compris ceux survenus après le lancement.
 Avant chaque paiement, Android relit le contexte et vérifie la continuité du
 compte. Réponse invalide, indisponibilité réseau ou serveur, route introuvable
 ou `purchase_allowed: false` empêchent `launchBillingFlow`. Un ancien contexte
-en mémoire ne contourne pas cette règle. Le contrôle natif interroge aussi les
+en mémoire ne contourne pas cette règle. Si deux lectures se croisent, le
+lancement attend la plus récente, qui décide seule ; la précédente ne sert que
+si la plus récente échoue. Une réponse antérieure à la dernière vérification
+d’un achat n’autorise rien. Le contrôle natif interroge aussi les
 achats détenus : un achat `premium` déjà acheté, suspendu ou pending bloque une seconde
 charge. Les prix Play peuvent rester visibles lorsque le contexte API est
 indisponible, avec « Abonnements bientôt disponibles » et le bouton de paiement
@@ -250,10 +283,10 @@ bloquer un droit durable à cause de ce champ facultatif.
 | HTTP | Code | Traitement attendu |
 | --- | --- | --- |
 | **503** | `google_play_unavailable` | Google est temporairement indisponible ou inaccessible. Aucun nouveau droit ; permettre une reprise explicite. |
-| **400** | `google_play_purchase_invalid` | Achat ou jeton invalide. Aucun nouveau droit. |
-| **409** | `google_play_account_mismatch` | Le propriétaire ne correspond pas au compte FuzeVPN. Ne pas transférer l’achat. |
-| **409** | `google_play_purchase_unsupported` | Produit, plan ou type d’achat non pris en charge. Aucun nouveau droit. |
-| **409** | `google_play_test_purchase_not_allowed` | Achat de test interdit par la configuration serveur. Aucun nouveau droit. |
+| **400** | `google_play_purchase_invalid` | Achat ou jeton invalide. Aucun nouveau droit ; bloquer un second achat et proposer la gestion dans Google Play. |
+| **409** | `google_play_account_mismatch` | Le propriétaire ne correspond pas au compte FuzeVPN. Ne pas transférer l’achat ; même blocage. |
+| **409** | `google_play_purchase_unsupported` | Produit, plan ou type d’achat non pris en charge. Aucun nouveau droit ; même blocage. |
+| **409** | `google_play_test_purchase_not_allowed` | Achat de test interdit par la configuration serveur. Aucun nouveau droit ; même blocage. |
 
 Un refus ou une panne n’efface pas un accès indépendant déjà acquis.
 
@@ -266,7 +299,9 @@ le délai serveur lorsqu’il s’agit d’un nombre de secondes valide compris 
 sont **2, 4, 8, 12 et 16 secondes**, selon le rang de la reprise.
 
 Android effectue au maximum **cinq nouvelles tentatives** après la première
-réponse. La boucle ne fonctionne qu’au premier plan et pour le même compte.
+réponse. Chaque achat garde son propre délai et son propre budget. Une échéance
+atteinte pendant une autre opération est traitée dès la fin de celle-ci. La
+boucle ne fonctionne qu’au premier plan et pour le même compte.
 Elle s’arrête lorsque le statut quitte `processing`, lorsque le budget
 est épuisé ou lorsque le contexte de session n’est plus valable. Aucun
 polling automatique n’est lancé pour `200 pending`.
@@ -285,12 +320,18 @@ achats détenus et de les soumettre à nouveau à l’API. Le client ne maintien
 une boucle sans limite et ne transmet pas un résultat tardif au nouveau compte.
 
 Android rapproche les achats après l’établissement d’une session, lors du
-retour au premier plan et à la demande de restauration. La lecture locale
+retour au premier plan et à la demande de restauration. Si une opération est
+en cours au retour, le rapprochement est retenu puis lancé une seule fois à sa
+fin, si l’application est toujours au premier plan et le compte inchangé. Un
+refus `already_owned`, immédiat ou signalé par un événement, lance la
+restauration de la même façon. Le catalogue demandé pendant une opération est
+lui aussi chargé à sa fin. La lecture locale
 retrouve un achat ; seule la vérification serveur détermine son propriétaire
 et les droits. Une restauration ne transfère pas l’abonnement vers un autre
 compte FuzeVPN. Un achat pending, processing ou non encore vérifié empêche une
 seconde charge jusqu’au rapprochement ; l’écran Premium dit alors pourquoi le
-bouton de souscription reste désactivé : le paiement attend sa confirmation.
+bouton de souscription reste désactivé : le paiement attend sa confirmation,
+ou sa vérification est à reprendre en restaurant les achats.
 
 L’invalidation est transmise au client natif, qui vérifie à nouveau le compte
 juste avant l’ouverture du paiement. Une feuille Play déjà ouverte conserve

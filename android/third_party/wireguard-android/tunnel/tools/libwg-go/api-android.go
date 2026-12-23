@@ -13,6 +13,7 @@ import "C"
 import (
 	"math"
 	"net"
+	"runtime"
 	"runtime/debug"
 	"strings"
 	"sync"
@@ -108,11 +109,28 @@ func registerTunnel(handle TunnelHandle) int32 {
 	return id
 }
 
+// openTun hands the interface descriptor, which GoBackend detached, over to create. From then on
+// create's os.File owns it, even if create fails because Android has withdrawn the interface:
+// closing the number here as well would later close whatever file or socket had received it.
+func openTun[D any](fd int, create func(int) (D, string, error)) (D, string, error) {
+	if err := unix.SetNonblock(fd, true); err != nil {
+		unix.Close(fd)
+		var none D
+		return none, "", err
+	}
+	opened, name, err := create(fd)
+	if err != nil {
+		// Nothing refers to that os.File any more: collect it now, so that a failed start does not
+		// keep the interface until some later collection.
+		runtime.GC()
+	}
+	return opened, name, err
+}
+
 //export awgTurnOn
 func awgTurnOn(interfaceName string, tunFd int32, settings string) int32 {
-	t, _, err := awgtun.CreateUnmonitoredTUNFromFD(int(tunFd))
+	t, _, err := openTun(int(tunFd), awgtun.CreateUnmonitoredTUNFromFD)
 	if err != nil {
-		unix.Close(int(tunFd))
 		return -1
 	}
 	dev := startAmnezia(t, settings)
@@ -128,9 +146,8 @@ func wgTurnOn(interfaceName string, tunFd int32, settings string) int32 {
 		C.__android_log_write(C.ANDROID_LOG_ERROR, cstring("FuzeVPN/WireGuard"), cstring(code))
 	})
 
-	tun, name, err := tun.CreateUnmonitoredTUNFromFD(int(tunFd))
+	tun, name, err := openTun(int(tunFd), tun.CreateUnmonitoredTUNFromFD)
 	if err != nil {
-		unix.Close(int(tunFd))
 		logger.Errorf("CreateUnmonitoredTUNFromFD: %v", err)
 		return -1
 	}

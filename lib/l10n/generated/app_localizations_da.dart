@@ -243,11 +243,11 @@ class AppLocalizationsDa extends AppLocalizations {
   String get splitTunnel_title => 'Apps uden for VPN';
 
   @override
-  String get splitTunnel_allInVpn => 'Alle apps bruger VPN.';
+  String get splitTunnel_allInVpn => 'Ingen apps er undtaget fra VPN.';
 
   @override
   String get splitTunnel_intro =>
-      'Markerede apps bruger ikke VPN: de opretter forbindelse via dit sædvanlige netværk med din rigtige IP-adresse. FuzeVPN forbliver altid i VPN.';
+      'Markerede apps bruger ikke VPN: de opretter forbindelse via dit sædvanlige netværk med din rigtige IP-adresse. FuzeVPN kan ikke undtages. En anden Android-profil, f.eks. en arbejdsprofil, skal have sin egen VPN.';
 
   @override
   String get splitTunnel_search => 'Søg efter en app';
@@ -269,6 +269,10 @@ class AppLocalizationsDa extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Den aktuelle forbindelse beholder den liste, den startede med. Den nye liste gælder fra næste forbindelse, eller med det samme, hvis du opretter forbindelse igen.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Mens der oprettes forbindelse igen, bruger alle dine apps muligvis kortvarigt dit sædvanlige netværk med din rigtige IP-adresse.';
 
   @override
   String get splitTunnel_reconnect => 'Opret forbindelse igen';
@@ -329,11 +333,14 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'En anden AmneziaWG-profil er knyttet til denne enhed. Fjern den gamle profil, før du opretter en ny.';
+      'En gammel AmneziaWG-profil er stadig knyttet til denne enhed. For at oprette en ny skal du vælge en anden placering eller fjerne denne enhed under Konto → Administrer mine enheder. Opret derefter forbindelse igen.';
 
   @override
   String get connection_amneziaTimeout =>
       'AmneziaWG kunne ikke oprette forbindelse. Prøv en anden protokol eller et andet netværk.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG svarer ikke';
 
   @override
   String get connection_amneziaRemoved =>
@@ -384,7 +391,7 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Bekræft din e-mailadresse for at bruge VPN på denne telefon.';
+      'Bekræft din e-mailadresse for at bruge VPN på denne enhed.';
 
   @override
   String get verification_resend => 'Send e-mail igen';
@@ -520,11 +527,22 @@ class AppLocalizationsDa extends AppLocalizations {
   String get devices_empty => 'Ingen VPN-enhed er registreret endnu.';
 
   @override
+  String get devices_outdated => 'Denne liste er muligvis ikke opdateret.';
+
+  @override
   String get devices_firstConnection =>
-      'Din telefon bliver tilføjet ved den første forbindelse.';
+      'Denne enhed bliver tilføjet ved den første forbindelse.';
 
   @override
   String get devices_thisDevice => 'Denne enhed';
+
+  @override
+  String get devices_removed =>
+      'Denne enhed er blevet fjernet fra din konto. Opret forbindelse til VPN for at registrere enheden igen.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Denne enhed er blevet fjernet fra din konto, så VPN kan ikke længere fungere på den. Stop VPN, og opret derefter forbindelse igen for at registrere enheden på ny.';
 
   @override
   String devices_added(Object date) {
@@ -594,7 +612,7 @@ class AppLocalizationsDa extends AppLocalizations {
   String get theme_dark => 'Mørk';
 
   @override
-  String get language_system => 'Telefonsprog';
+  String get language_system => 'Enhedens sprog';
 
   @override
   String get language_fr => 'Français';
@@ -613,7 +631,7 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Denne telefon afbrydes fra VPN og mister adgangen. Dens VPN-forbindelsesdata fjernes, når serveren har bekræftet det.';
+      'Denne enhed afbrydes fra VPN og mister adgangen. Dens VPN-forbindelsesdata fjernes, når serveren har bekræftet det.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -625,7 +643,7 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN stoppes, og du skal logge ind igen. Dine krypterede VPN-nøgler bliver på denne telefon til din næste forbindelse.';
+      'VPN stoppes, og du skal logge ind igen. Dine krypterede VPN-nøgler bliver på denne enhed til din næste forbindelse.';
 
   @override
   String get action_cancel => 'Annuller';
@@ -1229,7 +1247,7 @@ class AppLocalizationsDa extends AppLocalizations {
       'openvpn_profile_rejected':
           'Profilen fra serveren er inkompatibel. Opret denne enhed igen, og prøv igen.',
       'openvpn_identity_inconsistent':
-          'Certifikatet matcher ikke denne telefons sikre identitet. Ingen lokal profil blev erstattet.',
+          'Certifikatet matcher ikke denne enheds sikre identitet. Ingen lokal profil blev erstattet.',
       'tls_handshake_failed':
           'Serveren afviste TLS-forhandlingen. Opret profilen igen, hvis problemet fortsætter.',
       'tls_alert_unknown_ca':
@@ -1500,7 +1518,7 @@ class AppLocalizationsDa extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Gem denne rapport på din telefon for at beholde den, efter appen er lukket.';
+      'Gem denne rapport på denne enhed for at beholde den, efter appen er lukket.';
 
   @override
   String get diagnostics_run => 'Kør diagnosticering';
@@ -1526,6 +1544,10 @@ class AppLocalizationsDa extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Afsendelsen mislykkedes. Din lokale rapport er stadig tilgængelig.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Afsendelsen mislykkedes, og denne rapport er ikke længere tilgængelig. Kør diagnosticering igen.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1649,6 +1671,11 @@ class AppLocalizationsDa extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'P2P er ikke tilladt på nogen server lige nu.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: P2P er ikke længere tilladt.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1805,6 +1832,10 @@ class AppLocalizationsDa extends AppLocalizations {
       'Midlertidigt utilgængelig. Dit valg bevares.';
 
   @override
+  String get adBlocker_privateDns =>
+      'Indstillingen “Privat DNS” i Android kan forhindre, at annoncer blokeres. Indstil den til “Automatisk”.';
+
+  @override
   String get adBlocker_loadFailed =>
       'Indstillingen kunne ikke indlæses. Prøv igen.';
 
@@ -1849,6 +1880,10 @@ class AppLocalizationsDa extends AppLocalizations {
       'Afbryd VPN-forbindelsen for at se og godkende dit netværks adresse.';
 
   @override
+  String get smartDns_otherVpn =>
+      'En anden VPN er aktiv: denne adresse tilhører måske den og ikke dit hjem.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS skal bruge en IPv4-adresse, og dette netværk stiller ikke en til rådighed.';
 
@@ -1865,8 +1900,26 @@ class AppLocalizationsDa extends AppLocalizations {
       'Du har nået grænsen for adresseændringer. Prøv igen senere.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Næste ændring mulig: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Netværket har ændret sig i mellemtiden: kontrollér den godkendte adresse.';
+
+  @override
   String get smartDns_setup =>
       'Når din adresse er godkendt, skal du indtaste disse DNS-adresser i netværksindstillingerne på dit tv, din konsol eller din router.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Adresse kopieret: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Adressen kunne ikke kopieres. Indtast den, som den vises.';
 
   @override
   String get smartDns_fallback =>

@@ -5,7 +5,9 @@ import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/app_theme.dart';
 import 'package:fuzevpn_android/billing_controller.dart';
+import 'package:fuzevpn_android/core/device_profile.dart';
 import 'package:fuzevpn_android/core/play_billing.dart';
+import 'package:fuzevpn_android/core/public_links.dart';
 import 'package:fuzevpn_android/features/billing/subscription_card.dart';
 import 'package:fuzevpn_android/l10n/app_copy.dart';
 import 'package:fuzevpn_android/l10n/app_languages.dart';
@@ -588,6 +590,68 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  testWidgets('on a TV, the card and the plan sheet give the address and the '
+      'QR code of Play management', (tester) async {
+    final fixture = _BillingFixture();
+    addTearDown(fixture.controller.dispose);
+    await tester.pumpWidget(
+      DeviceProfileScope(
+        profile: const DeviceProfile(television: true),
+        child: _app(fixture.controller),
+      ),
+    );
+    Future<void> expectAddress(String button) async {
+      final manage = find.byKey(ValueKey(button));
+      await tester.ensureVisible(manage);
+      await tester.tap(manage);
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('external-link-qr')), findsOneWidget);
+      expect(
+        find.widgetWithText(
+          SelectableText,
+          PublicLinks.playSubscriptions.toString(),
+        ),
+        findsOneWidget,
+      );
+      expect(fixture.gateway.managementRequests, 0);
+      await tester.tap(find.text('Fermer'));
+      await tester.pumpAndSettle();
+    }
+
+    await _openPlans(tester);
+    fixture.gateway.owned = [_receipt('unbound', owner: null)];
+    await fixture.controller.restorePurchases();
+    await tester.pumpAndSettle();
+    await expectAddress('subscription-selection-manage');
+    await tester.binding.handlePopRoute();
+    await tester.pumpAndSettle();
+    await expectAddress('subscription-manage');
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('closing the plan sheet during the preparation never opens '
+      'Play', (tester) async {
+    final fixture = _BillingFixture();
+    addTearDown(fixture.controller.dispose);
+    await tester.pumpWidget(_app(fixture.controller));
+    await _openPlans(tester);
+    await tester.tap(find.byKey(const ValueKey('subscription-plan-monthly')));
+    await tester.pumpAndSettle();
+    final held = fixture.api.heldContext = Completer<void>();
+    await tester.ensureVisible(
+      find.byKey(const ValueKey('subscription-continue')),
+    );
+    await tester.tap(find.byKey(const ValueKey('subscription-continue')));
+    await tester.pump();
+    await tester.binding.handlePopRoute();
+    held.complete();
+    await tester.pumpAndSettle();
+    expect(find.byKey(const ValueKey('subscription-selection')), findsNothing);
+    expect(fixture.gateway.launchedPlans, isEmpty);
+    expect(fixture.controller.isBusy, isFalse);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('A07-billing-02 review: after a lapse in the session the card '
       'offers Subscribe again', (tester) async {
     final fixture = _BillingFixture()
@@ -887,6 +951,7 @@ PlaySubscriptionPlan _withTrial(PlaySubscriptionPlan recurring) =>
 
 class _BillingApi implements BillingApiRepository {
   bool contextUnavailable = false;
+  Completer<void>? heldContext;
   int subscriptionRequests = 0;
   int contextRequests = 0;
   BillingSubscription subscription = const BillingSubscription(
@@ -902,6 +967,7 @@ class _BillingApi implements BillingApiRepository {
   @override
   Future<BillingPurchaseContext> getPurchaseContext(String token) async {
     contextRequests++;
+    await heldContext?.future;
     if (contextUnavailable) throw const PlayBillingException('unavailable');
     return const BillingPurchaseContext(
       obfuscatedAccountId: 'opaque-owner',

@@ -420,6 +420,28 @@ void main() {
     _expectNoFreeStorageKeys(calls);
   });
 
+  test('a device registered with AmneziaWG is bound with its key', () async {
+    await store.writeCurrentDeviceId(userId: 'user-a', deviceId: 'device-a');
+    await store.writeAmneziaDeviceId(
+      userId: 'user-a',
+      deviceId: 'device-b',
+      publicKey: 'amnezia-public-key',
+    );
+
+    expect(calls.map((MethodCall call) => call.method).toSet(), {
+      'storageWriteCurrentDevice',
+    });
+    expect(calls.map((MethodCall call) => call.arguments), [
+      {'account_id': 'user-a', 'device_id': 'device-a'},
+      {
+        'account_id': 'user-a',
+        'device_id': 'device-b',
+        'amnezia_public_key': 'amnezia-public-key',
+      },
+    ]);
+    _expectNoFreeStorageKeys(calls);
+  });
+
   test('application preferences are compile-time operations', () async {
     responses['storageReadThemeMode'] = 'dark';
     responses['storageReadVerificationNeeded'] = true;
@@ -465,6 +487,62 @@ void main() {
 
   // The API's 429 on an OpenVPN profile request: native code keeps the one
   // deadline that Flutter and the native renewals both respect.
+  // The cleanup that follows a revocation names the use of the keys read before
+  // it: the bridge leaves the keys used or renewed since.
+  test('an OpenVPN cleanup names the use of the keys it clears', () async {
+    await expectLater(
+      bridge.getOpenVpnIdentityUse(),
+      throwsA(
+        isA<NativeVpnException>().having(
+          (e) => e.code,
+          'code',
+          'native_operation_failed',
+        ),
+      ),
+    );
+    responses['getOpenVpnIdentityUse'] = 7;
+    expect(await bridge.getOpenVpnIdentityUse(), 7);
+    expect(calls.last.arguments, isNull);
+    await bridge.clearOpenVpnIdentity(
+      accountId: 'account-1',
+      deviceId: 'phone-1',
+      identityUse: 7,
+    );
+    expect(calls.last.method, 'clearOpenVpnIdentity');
+    expect(calls.last.arguments, {
+      'account_id': 'account-1',
+      'device_id': 'phone-1',
+      'identity_use': 7,
+    });
+  });
+
+  // Around a request that may move the device: the tile leaves the former
+  // place before, and takes it back after a refusal.
+  test('the tile of a device that may move crosses the channel', () async {
+    await bridge.leaveQuickTilePlace(
+      accountId: 'account-1',
+      deviceId: 'phone-1',
+      locationId: 'de-fra-02',
+    );
+    await bridge.keepQuickTilePlace(
+      accountId: 'account-1',
+      deviceId: 'phone-1',
+    );
+    expect(calls.map((call) => call.method), [
+      'leaveQuickTilePlace',
+      'keepQuickTilePlace',
+    ]);
+    expect(calls.first.arguments, {
+      'account_id': 'account-1',
+      'device_id': 'phone-1',
+      'location_id': 'de-fra-02',
+    });
+    expect(calls.last.arguments, {
+      'account_id': 'account-1',
+      'device_id': 'phone-1',
+    });
+  });
+
   test('the OpenVPN request deadline crosses the channel', () async {
     responses['getOpenVpnCertificateStatus'] = <String, Object?>{
       'status': 'expiring',

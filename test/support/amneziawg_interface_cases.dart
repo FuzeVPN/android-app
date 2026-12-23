@@ -218,6 +218,48 @@ void amneziaInterfaceTests() {
       });
     }
 
+    testWidgets('a profile removed as asked is a success, not a failure', (
+      tester,
+    ) async {
+      final h = await _amneziaHarness(
+        profiles: {VpnProtocol.amneziaWg, VpnProtocol.wireGuard},
+      );
+      expect(await h.controller.revokeAmneziaProfile(), isTrue);
+      tester.view.physicalSize = const Size(800, 2400);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: FuzeVpnTheme.light(),
+          locale: const Locale('fr'),
+          localizationsDelegates: AppLocalizationDelegates.all,
+          supportedLocales: AppLocalizations.supportedLocales,
+          home: Scaffold(
+            body: ConnectionPage(
+              controller: h.controller,
+              onBrowseLocations: () {},
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final notice = find.byKey(const ValueKey('connection-error-notice'));
+      expect(
+        find.descendant(
+          of: notice,
+          matching: find.textContaining('Le profil AmneziaWG a été retiré'),
+        ),
+        findsOneWidget,
+      );
+      expect(
+        find.descendant(
+          of: notice,
+          matching: find.byIcon(Icons.check_circle_outline),
+        ),
+        findsOneWidget,
+      );
+    });
+
     testWidgets('after a revocation only explicit consent renews the key', (
       tester,
     ) async {

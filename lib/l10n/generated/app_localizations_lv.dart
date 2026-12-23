@@ -242,11 +242,11 @@ class AppLocalizationsLv extends AppLocalizations {
   String get splitTunnel_title => 'Lietotnes ārpus VPN';
 
   @override
-  String get splitTunnel_allInVpn => 'Visas lietotnes izmanto VPN.';
+  String get splitTunnel_allInVpn => 'Neviena lietotne nav atstāta ārpus VPN.';
 
   @override
   String get splitTunnel_intro =>
-      'Atzīmētās lietotnes neizmanto VPN: tās savienojas caur jūsu ierasto tīklu ar jūsu īsto IP adresi. FuzeVPN vienmēr paliek VPN.';
+      'Atzīmētās lietotnes neizmanto VPN: tās savienojas caur jūsu ierasto tīklu ar jūsu īsto IP adresi. FuzeVPN nevar atstāt ārpus VPN. Citam Android profilam, piemēram, darba profilam, ir vajadzīgs savs VPN.';
 
   @override
   String get splitTunnel_search => 'Meklēt lietotni';
@@ -268,6 +268,10 @@ class AppLocalizationsLv extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Pašreizējais savienojums saglabā sarakstu, ar kuru tas tika sākts. Jaunais saraksts tiek lietots no nākamā savienojuma vai uzreiz, ja savienojaties vēlreiz.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Kamēr savienojums tiek atjaunots, visas jūsu lietotnes var uz brīdi izmantot jūsu ierasto tīklu ar jūsu īsto IP adresi.';
 
   @override
   String get splitTunnel_reconnect => 'Savienot vēlreiz';
@@ -329,11 +333,14 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Šai ierīcei ir piesaistīts cits AmneziaWG profils. Pirms jauna profila izveides noņemiet veco.';
+      'Šai ierīcei joprojām ir piesaistīts vecs AmneziaWG profils. Lai izveidotu jaunu, izvēlieties citu atrašanās vietu vai noņemiet šo ierīci sadaļā Konts → Pārvaldīt manas ierīces. Pēc tam izveidojiet savienojumu vēlreiz.';
 
   @override
   String get connection_amneziaTimeout =>
       'Neizdevās izveidot AmneziaWG savienojumu. Izmēģiniet citu protokolu vai tīklu.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG neatbild';
 
   @override
   String get connection_amneziaRemoved =>
@@ -384,7 +391,7 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Apstipriniet e-pasta adresi, lai šajā tālrunī izmantotu VPN.';
+      'Apstipriniet e-pasta adresi, lai šajā ierīcē izmantotu VPN.';
 
   @override
   String get verification_resend => 'Nosūtīt e-pastu vēlreiz';
@@ -522,11 +529,22 @@ class AppLocalizationsLv extends AppLocalizations {
   String get devices_empty => 'Vēl nav reģistrēta neviena VPN ierīce.';
 
   @override
+  String get devices_outdated => 'Šis saraksts, iespējams, nav aktuāls.';
+
+  @override
   String get devices_firstConnection =>
-      'Jūsu tālrunis tiks pievienots pirmā savienojuma laikā.';
+      'Šī ierīce tiks pievienota pirmā savienojuma laikā.';
 
   @override
   String get devices_thisDevice => 'Šī ierīce';
+
+  @override
+  String get devices_removed =>
+      'Šī ierīce ir noņemta no jūsu konta. Izveidojiet VPN savienojumu, lai ierīci reģistrētu vēlreiz.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Šī ierīce ir noņemta no jūsu konta, tāpēc tās VPN vairs nevar darboties. Apturiet VPN un pēc tam izveidojiet savienojumu vēlreiz, lai ierīci atkal reģistrētu.';
 
   @override
   String devices_added(Object date) {
@@ -595,7 +613,7 @@ class AppLocalizationsLv extends AppLocalizations {
   String get theme_dark => 'Tumšs';
 
   @override
-  String get language_system => 'Tālruņa valoda';
+  String get language_system => 'Ierīces valoda';
 
   @override
   String get language_fr => 'Français';
@@ -614,7 +632,7 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Šis tālrunis tiks atvienots no VPN un zaudēs piekļuvi. Tā VPN savienojuma dati tiks noņemti pēc servera apstiprinājuma.';
+      'Šī ierīce tiks atvienota no VPN un zaudēs piekļuvi. Tās VPN savienojuma dati tiks noņemti pēc servera apstiprinājuma.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -626,7 +644,7 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN tiks apturēts, un jums būs jāpierakstās vēlreiz. Šifrētās VPN atslēgas paliks šajā tālrunī nākamajam savienojumam.';
+      'VPN tiks apturēts, un jums būs jāpierakstās vēlreiz. Šifrētās VPN atslēgas paliks šajā ierīcē nākamajam savienojumam.';
 
   @override
   String get action_cancel => 'Atcelt';
@@ -1231,7 +1249,7 @@ class AppLocalizationsLv extends AppLocalizations {
       'openvpn_profile_rejected':
           'No servera saņemtais profils nav saderīgs. Atkārtoti izveidojiet šo ierīci un mēģiniet vēlreiz.',
       'openvpn_identity_inconsistent':
-          'Sertifikāts neatbilst šī tālruņa drošajai identitātei. Neviens vietējais profils netika aizstāts.',
+          'Sertifikāts neatbilst šīs ierīces drošajai identitātei. Neviens vietējais profils netika aizstāts.',
       'tls_handshake_failed':
           'Serveris noraidīja TLS saskaņošanu. Ja problēma saglabājas, atkārtoti izveidojiet profilu.',
       'tls_alert_unknown_ca':
@@ -1505,7 +1523,7 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Saglabājiet šo pārskatu tālrunī, lai tas būtu pieejams arī pēc lietotnes aizvēršanas.';
+      'Saglabājiet šo pārskatu šajā ierīcē, lai tas būtu pieejams arī pēc lietotnes aizvēršanas.';
 
   @override
   String get diagnostics_run => 'Palaist diagnostiku';
@@ -1531,6 +1549,10 @@ class AppLocalizationsLv extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Nosūtīšana neizdevās. Vietējais pārskats joprojām ir pieejams.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Nosūtīšana neizdevās, un šis pārskats vairs nav pieejams. Palaidiet diagnostiku vēlreiz.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1651,6 +1673,11 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get locations_noP2pHint => 'Pašlaik P2P nav atļauts nevienā serverī.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: P2P vairs nav atļauts.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1809,6 +1836,10 @@ class AppLocalizationsLv extends AppLocalizations {
       'Īslaicīgi nav pieejams. Jūsu izvēle tiek saglabāta.';
 
   @override
+  String get adBlocker_privateDns =>
+      'Android iestatījums „Privāts DNS“ var traucēt reklāmu bloķēšanu. Izvēlieties tam vērtību „Automātiski“.';
+
+  @override
   String get adBlocker_loadFailed =>
       'Šo iestatījumu nevarēja ielādēt. Mēģiniet vēlreiz.';
 
@@ -1854,6 +1885,10 @@ class AppLocalizationsLv extends AppLocalizations {
       'Atvienojiet VPN, lai redzētu un autorizētu sava tīkla adresi.';
 
   @override
+  String get smartDns_otherVpn =>
+      'Ir aktīvs cits VPN: šī adrese, iespējams, pieder tam, nevis jūsu mājām.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS ir nepieciešama IPv4 adrese, bet šis tīkls to nenodrošina.';
 
@@ -1869,8 +1904,26 @@ class AppLocalizationsLv extends AppLocalizations {
       'Adreses maiņu limits ir sasniegts. Mēģiniet vēlāk.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Nākamā maiņa iespējama: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Pa to laiku tīkls ir mainījies: pārbaudiet autorizēto adresi.';
+
+  @override
   String get smartDns_setup =>
       'Kad jūsu adrese ir autorizēta, ievadiet šīs DNS adreses sava televizora, konsoles vai maršrutētāja tīkla iestatījumos.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Adrese nokopēta: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Nevar nokopēt adresi. Ierakstiet to tā, kā tā ir parādīta.';
 
   @override
   String get smartDns_fallback =>

@@ -144,16 +144,19 @@ class SessionRenewalTest {
         val pending = PendingRenewal(SessionRenewalContract.UPGRADE, LEGACY, ID)
         val upgrade = SessionRenewalContract.rotation(BASE, pending)
         assertEquals("${BASE}v1/auth/session/upgrade", upgrade.url)
-        assertEquals(mapOf("accept" to "application/json", "cache-control" to "no-store",
+        // Closed with its answer: Android would keep the connection open, and the next request would send
+        // on it even once a tunnel has come up or gone, by a path that no longer answers.
+        assertEquals(mapOf("accept" to "application/json", "cache-control" to "no-store", "connection" to "close",
             "authorization" to "Bearer $LEGACY", "content-type" to "application/json; charset=utf-8"), upgrade.headers)
         assertEquals("""{"request_id":"$ID"}""", String(upgrade.body, StandardCharsets.UTF_8))
         val refresh = SessionRenewalContract.rotation(BASE, PendingRenewal(SessionRenewalContract.REFRESH, REFRESH_1, ID))
         assertEquals("${BASE}v1/auth/session/refresh", refresh.url)
         assertEquals("Bearer $REFRESH_1", refresh.headers["authorization"])
+        assertEquals("close", refresh.headers["connection"])
         // Logout: the refresh token, no body, no content type and no browser-context header.
         val logout = SessionRenewalContract.logout(BASE, REFRESH_1)
         assertEquals("${BASE}v1/auth/logout", logout.url)
-        assertEquals(mapOf("accept" to "application/json", "cache-control" to "no-store",
+        assertEquals(mapOf("accept" to "application/json", "cache-control" to "no-store", "connection" to "close",
             "authorization" to "Bearer $REFRESH_1"), logout.headers)
         assertEquals(0, logout.body.size)
     }
@@ -527,6 +530,27 @@ class SessionRenewalTest {
         skew = Duration.ofHours(1)
         assertEquals(90L, remaining())
         assertEquals(1, sent.size)
+    }
+
+    // Only a service that did not answer leaves the delay out: Flutter reads that as a service out of reach,
+    // and offers the tunnel ready on the device. « Retry-After: 0 », or a date already past, still answers.
+    @Test fun anAnsweredRefusalAlwaysNamesADelay() {
+        renewable(accessIn = Duration.ofMinutes(1))
+        val past = DateTimeFormatter.RFC_1123_DATE_TIME.format(clock.minusSeconds(60).atOffset(ZoneOffset.UTC))
+        fun delay(answer: () -> SessionRenewalContract.Response): Long? {
+            repeat(2) { answers += { answer() } } // A channel call sends twice at most.
+            val failure = assertThrows(SessionRenewalException::class.java) {
+                runBlocking { renewal().ensureFresh(ACCOUNT, host) }
+            }
+            assertEquals(SessionRenewalException.UNAVAILABLE, failure.code)
+            answers.clear()
+            return failure.retryAfterSeconds
+        }
+        for (status in listOf(429, 500, 503)) for (retryAfter in listOf("0", "-5", past)) {
+            assertEquals("$status, Retry-After: $retryAfter", 1L, delay {
+                response(status, """{"error":"busy"}""", retryAfter) })
+        }
+        assertNull(delay { throw SessionTransportFailure() })
     }
 
     @Test fun onlyAnExpiringRenewableSessionIsRenewed() = runBlocking {

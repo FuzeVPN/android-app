@@ -3,6 +3,8 @@ package com.fuzevpn.android
 import com.fuzevpn.android.StealthOutboundRecovery.Action
 import com.fuzevpn.android.WireGuardRecoveryPolicy.State
 import org.junit.Assert.assertEquals
+import org.junit.Assert.assertFalse
+import org.junit.Assert.assertTrue
 import org.junit.Test
 
 /**
@@ -14,9 +16,40 @@ class StealthOutboundRecoveryTest {
     private var now = 0L
     private val recovery = StealthOutboundRecovery({ now })
 
-    private fun at(millis: Long, state: State, outage: Long = 0, candidates: Int = 3): Action {
+    private fun at(millis: Long, state: State, outage: Long = 0, candidates: Int = 3, networks: Long = 0): Action {
         now = millis
-        return recovery.next(state, outage, candidates)
+        return recovery.next(state, outage, candidates, networks)
+    }
+
+    /** Two rounds without an answer, the last switch at 63 s: the next one would come 18 s later. */
+    private fun twoRoundsWithoutProof() {
+        recovery.start(0)
+        assertEquals(Action.RESTART, at(1_000, State.RECOVERING, candidates = 1))
+        assertEquals(Action.NEXT, at(9_000, State.RECOVERING, candidates = 1))
+        assertEquals(Action.NEXT, at(63_000, State.RECOVERING, candidates = 1))
+        assertEquals(Action.NONE, at(80_000, State.RECOVERING, candidates = 1))
+    }
+
+    // The pauses grew on a network that blocked every candidate, and say nothing of another one.
+    @Test fun anotherNetworkWithoutAnOutageGivesEachCandidateAPlainWindowAgain() {
+        twoRoundsWithoutProof()
+        assertEquals(Action.NONE, at(80_500, State.RECOVERING, networks = 1))
+        // The candidate in place first has its own window there.
+        assertEquals(Action.NONE, at(88_499, State.RECOVERING, networks = 1))
+        assertEquals(Action.NEXT, at(88_500, State.RECOVERING, networks = 1))
+        assertEquals(Action.NEXT, at(96_500, State.RECOVERING, networks = 1))
+        // Networks that come and go do not put the next candidate off for ever.
+        assertEquals(Action.NONE, at(100_000, State.RECOVERING, networks = 2))
+        assertEquals(Action.NEXT, at(104_500, State.RECOVERING, networks = 3))
+    }
+
+    @Test fun theNetworkAfterAnOutageStartsWithoutTheEarlierPauses() {
+        twoRoundsWithoutProof()
+        assertEquals(Action.NONE, at(81_000, State.WAITING_NETWORK, outage = 1, networks = 1))
+        // The restart that the outage calls for is not put off either.
+        assertEquals(Action.RESTART, at(82_000, State.RECOVERING, outage = 1, networks = 2))
+        assertEquals(Action.NONE, at(89_999, State.RECOVERING, outage = 1, networks = 2))
+        assertEquals(Action.NEXT, at(90_000, State.RECOVERING, outage = 1, networks = 2))
     }
 
     @Test fun nothingHappensWhileConnectedOnTheSameNetworkOrBeforeTheStart() {
@@ -41,6 +74,52 @@ class StealthOutboundRecoveryTest {
         assertEquals(Action.NONE, at(200_000, State.CONNECTED))
         assertEquals(Action.RESTART, at(201_000, State.RECOVERING))
         assertEquals(Action.NEXT, at(209_000, State.RECOVERING))
+    }
+
+    // Automatique leaves the engine only then (AndroidVpnBridge.tryOtherPathLocked).
+    @Test fun everyCandidateIsTriedOnceTheLastOneHadItsWindow() {
+        recovery.start(0)
+        assertEquals(Action.RESTART, at(1_000, State.RECOVERING))
+        assertEquals(Action.NEXT, at(9_000, State.RECOVERING))
+        assertEquals(Action.NEXT, at(17_000, State.RECOVERING))
+        assertEquals(Action.NONE, at(24_999, State.RECOVERING))
+        assertFalse(recovery.triedEveryCandidate)
+        assertEquals(Action.NEXT, at(25_000, State.RECOVERING))
+        assertTrue(recovery.triedEveryCandidate)
+        // Another network: each one has its window again.
+        assertEquals(Action.RESTART, at(60_000, State.RECOVERING, outage = 1))
+        assertFalse(recovery.triedEveryCandidate)
+        // The same after a proof, on the same network.
+        assertEquals(Action.NEXT, at(73_000, State.RECOVERING, outage = 1, candidates = 1))
+        assertTrue(recovery.triedEveryCandidate)
+        assertEquals(Action.NONE, at(75_000, State.CONNECTED, outage = 1))
+        assertEquals(Action.RESTART, at(90_000, State.RECOVERING, outage = 1))
+        assertFalse(recovery.triedEveryCandidate)
+    }
+
+    // A tunnel that already recovers, on the network it has: its candidate has not to be opened again.
+    @Test fun aCandidateJustOpenedInARecoveryHasItsWholeWindow() {
+        now = 100_000
+        recovery.follow(outageGeneration = 2)
+        assertEquals(Action.NONE, at(107_999, State.RECOVERING, outage = 2))
+        assertEquals(Action.NEXT, at(108_000, State.RECOVERING, outage = 2))
+        assertEquals(Action.NEXT, at(116_000, State.RECOVERING, outage = 2))
+        assertFalse(recovery.triedEveryCandidate)
+        assertEquals(Action.NEXT, at(124_000, State.RECOVERING, outage = 2))
+        assertTrue(recovery.triedEveryCandidate)
+        recovery.follow(outageGeneration = 2)
+        assertFalse(recovery.triedEveryCandidate)
+        // A new outage opens the first one again, as for any other tunnel.
+        assertEquals(Action.NONE, at(126_000, State.WAITING_NETWORK, outage = 3))
+        assertEquals(Action.RESTART, at(130_000, State.RECOVERING, outage = 3))
+    }
+
+    @Test fun aCandidateThatFrozeLeavesItsTurnAtOnce() {
+        now = 100_000
+        recovery.follow(outageGeneration = 0, waitedMillis = 15_000)
+        assertEquals(Action.NEXT, at(100_000, State.RECOVERING))
+        assertEquals(Action.NONE, at(107_999, State.RECOVERING))
+        assertEquals(Action.NEXT, at(108_000, State.RECOVERING))
     }
 
     @Test fun aNewOutageRestartsOnceTheNetworkIsBackAndNeverWithinTheDebounce() {

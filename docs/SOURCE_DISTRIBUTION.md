@@ -4,7 +4,7 @@ Audit de qualification du 14 octobre 2026 : [Q002](VALIDATION.md#q002), [Q004](V
 
 
 Le dépôt public **FuzeVPN/android-app** contient les sources de la version
-**1.4.0+80400** et ses dépendances natives. L’intégration
+**1.4.2+80402** et ses dépendances natives. L’intégration
 des sources ne publie aucun binaire. Lors d’une distribution sur GitHub,
 joindre les APK signés et leur archive de sources (option `--apk`).
 L’AAB reste hors des fichiers publiés.
@@ -38,11 +38,19 @@ recalculant l’empreinte de leur contenu. Chaque `go.mod` que ce `go.sum`
 authentifie, y compris les cinq que le graphe de modules élagué lit sans leurs
 sources, doit être livré et redonner son `h1:`.
 
+Pour WireGuard, la liste des entrées attendues vient des métadonnées d’import
+et de l’AAR approuvé : les deux copies de chaque patch de la série
+(`patches/wireguard-android` et `patches/fuzevpn` de l’import), chaque source
+de `nativeBuild.sourceHashes` et de `tunnelSourceHashes`. Une entrée absente
+rend l’export incomplet et est nommée ; une entrée différente de son empreinte,
+une série dans un autre ordre ou une source Go ou C de `libwg-go` sans
+empreinte enregistrée le font refuser.
+
 Pour AmneziaWG, l’exporteur compare les révisions Go et Android des
 métadonnées d’import avec celles de l’AAR et de sa compilation native.
-Il contrôle la place du patch 0005 dans la série, ses deux copies, les
-empreintes des sources Java, JNI et Go utilisées pour l’intégration et les
-fichiers `go.mod` et `go.sum`. L’inventaire du ZIP doit donner le même
+Il contrôle la place du patch 0005 dans la série et exige que la provenance
+enregistre les sources Java, JNI et Go de l’intégration et les fichiers
+`go.mod` et `go.sum`. L’inventaire du ZIP doit donner le même
 `h1:` que le module. La révision du fichier `.info` doit correspondre au
 commit du manifeste et la notice `assets/licenses/AMNEZIAWG-GO.txt` au
 fichier `LICENSE` du ZIP.
@@ -200,10 +208,10 @@ Les entrées natives actuellement revues sont :
 | wireguard-tools / elf-cleaner | Sous-modules exportés aux commits revus, licences et fichiers de construction |
 | wireguard-go | Module `v0.0.0-20261024220952-b3bc704ef0ee` (commit `b3bc704ef0ee21a36298601a9e1e5ff90377ac52`), ZIP canonique vérifié contre `go.sum` |
 | AmneziaWG 3.1 | Module `github.com/amnezia-vpn/amneziawg-go/v3@v3.1.20260814` (commit `1b86b2ae0e493e7ea93f8c1a0f0cb6735b1551f1`, MIT) conservé dans son ZIP amont. Le patch 0005 adapte le backend de `amneziawg-android` (commit `5c16489e2cd9ed3a0a7a27c7445bba5238132f86`, Apache-2.0) pour lier le moteur à `libwg-go.so` |
-| Xray-core (mode furtif) | Module `v1.260327.1-0.20261109052709-676eaf66f8f0` (commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, 26.11.9), MPL-2.0, ZIP canonique vérifié contre `go.sum`. Les fichiers `app/proxyman/inbound/worker.go` et `transport/internet/splithttp/dialer.go` compilés avec le correctif `xray-udp-queue.patch` (`tunnel/tools/libwg-go`) sont publiés sous `android/source-distribution/modified/` |
+| Xray-core (mode furtif) | Module `v1.260327.1-0.20261109052709-676eaf66f8f0` (commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, 26.11.9), MPL-2.0, ZIP canonique vérifié contre `go.sum`. Les fichiers `app/proxyman/inbound/worker.go`, `transport/internet/splithttp/dialer.go` et `transport/internet/reality/reality.go` compilés avec le correctif `xray-udp-queue.patch` (`tunnel/tools/libwg-go`) sont publiés sous `android/source-distribution/modified/` |
 | Modules Go | ZIP exact de chaque module qui a une empreinte de ZIP dans `go.sum` (29, dont les 28 liés dans `libwg-go.so`), avec ses `.mod` et `.info`. Cinq modules fournissent leur `.mod` seul pour le graphe élagué. btree, time et gVisor accompagnent le module WireGuard complet |
 | Runtime Go | Source officielle 1.27.4 (`go1.27.4.src.tar.gz`) de l’AAR approuvé et son patch `goruntime-go1.27.4-boottime.diff` avec son manifeste `goruntime-go1.27.4-boottime.json`, conservés dans `tunnel/tools/libwg-go` et épinglés par le patch 0003 (recette dans `android/source-distribution/README.md`) ; sans binaire de compilateur |
-| AAR WireGuard approuvé | `tunnel-1.0.20260102-fuzevpn-fgs.aar`, SHA-256 `494eba785cc44b74e4195bbc087145eaf8a5d1bf67a1d0e1b9b0d4ef98631f60` (`WireGuardAarPolicy.APPROVED_SHA256`), avec AmneziaWG et Xray-core, assemblé à partir de l’AAR officiel (voir NATIVE_DEPENDENCIES.md) |
+| AAR WireGuard approuvé | `tunnel-1.0.20260102-fuzevpn-fgs.aar`, SHA-256 `35c3e2932dbfda8cd093b05d61e8d21cdd58797ca8fec1e4f2ce2804c0979815` (`WireGuardAarPolicy.APPROVED_SHA256`), avec AmneziaWG et Xray-core, assemblé à partir de l’AAR officiel (voir NATIVE_DEPENDENCIES.md) |
 
 `tools/import_wireguard_android.ps1` exporte l’étiquette amont avec
 `core.autocrlf=false` puis applique la série par

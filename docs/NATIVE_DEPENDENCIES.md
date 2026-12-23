@@ -3,7 +3,7 @@
 Audit de qualification du 14 octobre 2026 : [Q001](VALIDATION.md#q001), [Q004](VALIDATION.md#q004), [Q005](VALIDATION.md#q005), [Q006](VALIDATION.md#q006), [Q007](VALIDATION.md#q007), [Q010](VALIDATION.md#q010), [Q011](VALIDATION.md#q011), [Q012](VALIDATION.md#q012), [Q013](VALIDATION.md#q013), [Q014](VALIDATION.md#q014), [Q015](VALIDATION.md#q015), [Q016](VALIDATION.md#q016), [Q031](VALIDATION.md#q031).
 
 
-Version source **1.4.0+80400**. Les commandes partent de la racine du dépôt. Les prérequis généraux
+Version source **1.4.2+80402**. Les commandes partent de la racine du dépôt. Les prérequis généraux
 et les commandes de l’application sont dans [DEVELOPMENT.md](DEVELOPMENT.md).
 Les versions épinglées actuelles sont dans
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) et dans le SBOM release
@@ -50,7 +50,8 @@ Les patches s’appliquent dans cet ordre :
    à `libwg-go`, avec sa glue JNI pour `com.fuzevpn.android.stealth.XrayNative`,
    et ajoute `GoBackend.updatePeerEndpoint` (avec et sans keepalive persistant).
 5. `0005-amneziawg.patch` ajoute le moteur AmneziaWG 3.1, son entrée
-   `GoBackend.setAmneziaState` et le pont JNI `awgTurnOn`.
+   `GoBackend.setAmneziaState` et le pont JNI `awgTurnOn`. Il fait aussi fermer
+   le descripteur de l’interface une seule fois quand un démarrage échoue.
 
 `GoBackend$VpnService` héberge successivement WireGuard, AmneziaWG et OpenVPN. Le contrôleur
 Android décide de sa libération après l’arrêt confirmé du moteur. Les événements
@@ -63,6 +64,19 @@ configuration d’interface ; Android protège IPv4 puis IPv6 lorsqu’il existe
 étape exclut `private_key`, `listen_port` et `fwmark`, qui pourraient recréer
 un socket non protégé. Un échec de protection ferme le handle ; si sa fermeture
 reste incertaine, un `DOWN` explicite peut la reprendre.
+
+`GoBackend` détache le descripteur de l’interface avant d’appeler `wgTurnOn`
+(WireGuard et Furtif) ou `awgTurnOn` (AmneziaWG), qui en répondent alors seuls.
+`openTun` (`api-android.go`) le ferme s’il ne peut pas le confier au moteur.
+Une fois confié, il appartient au fichier Go du moteur, même quand la création
+échoue parce qu’Android a retiré l’interface entre-temps : ce fichier abandonné
+est ramassé aussitôt et le ferme, une seule fois. Une seconde fermeture couperait
+le fichier ou le socket qui aurait reçu le même numéro. Après la création,
+l’arrêt du moteur ferme le descripteur, y compris si la configuration ou
+l’ouverture des sockets échoue. `tools/tests/test_stealth_engine_go.py` compte
+ces fermetures pour les deux moteurs, avec les vraies lignes de `api-android.go`
+mais une création simulée : celle des moteurs ne s’exécute que sous Linux et
+Android.
 
 Le socket UAPI local de `libwg-go.so` utilise
 `/data/data/com.fuzevpn/cache/wireguard`, correspondant à l'identifiant Android
@@ -160,6 +174,15 @@ emballe en VLESS + REALITY (TCP brut ou XHTTP) jusqu’à l’endpoint réel du 
   par le contexte de numérotation. `xraySwitch` et `xrayStop` libèrent les
   références à ses clients et à sa configuration. Une numérotation tardive ne
   peut ni remplir le cache fermé ni basculer vers la table globale d’Xray.
+- Une connexion TCP dont la négociation REALITY échoue est fermée aussitôt, par
+  `reality.go` corrigé (voir plus bas) : Xray rend alors une erreur sans la
+  connexion, que personne d’autre ne pourrait fermer avant l’arrêt. La table des
+  connexions suivies oublie celles qui sont closes à la fin de chaque session.
+  Les connexions HTTP/2 d’XHTTP restent ouvertes pour la session suivante. Si un
+  vrai site répond à la place de l’entrée, avec un certificat valable, Xray le
+  visite comme un navigateur : cette connexion-là reste ouverte jusqu’à ce que
+  le site la ferme, ou jusqu’au changement de candidat ou à l’arrêt. La fermer
+  dès l’échec distinguerait l’application d’un navigateur.
 - `xrayDownlinkPackets(handle)` (`long`, `-6` pour un handle inconnu) compte
   les datagrammes remis à `127.0.0.1:<wireguard_port>` depuis `xrayStart` ou
   le dernier `xraySwitch` : chaque sortie a son propre compteur, parti de 0, et
@@ -169,21 +192,25 @@ emballe en VLESS + REALITY (TCP brut ou XHTTP) jusqu’à l’endpoint réel du 
   exemple) : l’application ne l’attribue pas au mode furtif.
 - Le journal d’Xray (adresses comprises) n’atteint jamais logcat : un
   gestionnaire au niveau Warning jette les messages d’accès et n’écrit que des
-  codes fixes (`xray_error`, `xray_dial_refused`, etc.).
+  codes fixes (`xray_error`, `xray_dial_refused`, etc.). `xray_error` et
+  `xray_warning` sont limités ensemble à un code par seconde, mesurée sur
+  l’horloge monotone : un changement de l’heure du téléphone n’y change rien.
 
 Le correctif `xray-udp-queue.patch` est décrit par `xray-udp-queue.json`.
 Dans `app/proxyman/inbound/worker.go`, deux substitutions portent la file du
 pipe UDP de 16 Kio à 1 Mio et la capacité du hub de 256 à 2048
 (`670e88f1…` → `111c19df…`). Dans `transport/internet/splithttp/dialer.go`,
 trois substitutions limitent la durée de vie du cache XHTTP à celle de la
-sortie (`ed4ec0d0…` → `3a7e02b5…`). Go refuse un overlay
+sortie (`ed4ec0d0…` → `3a7e02b5…`). Dans `transport/internet/reality/reality.go`,
+deux substitutions ferment la connexion TCP quand `UClient` échoue avant la fin
+de la négociation (`57f29444…` → `f02b86bc…`). Go refuse un overlay
 sous `GOMODCACHE`, et un `replace` sortirait le module de `go.sum` : le build
 natif copie les entrées non-test de `libwg-go` dans `build/wireguard-native/source`
 (il refuse tout fichier `.go`, `.c` ou `.h` que ne nomme pas la liste qu’il
 hache dans `nativeBuild.sourceHashes` : un fichier de travail oublié ou une
 source ajoutée sans mise à jour de cette liste ne peut être lié sans provenance),
 y fait `go mod vendor`, compare chaque fichier vendu au cache de modules vérifié,
-puis compile avec `-mod=vendor` et un overlay des deux fichiers, recalculé et
+puis compile avec `-mod=vendor` et un overlay des trois fichiers, recalculé et
 vérifié à chaque build. En mode vendor, les informations de build de
 `libwg-go.so` ne gardent ni les `h1:` ni la trace de l’overlay : le correctif
 est donc déclaré dans `metadata.json` (`xrayCore.patch.files`) et dans les
@@ -208,7 +235,11 @@ Les tests de la glue s’exécutent sur l’hôte. Ils vérifient le décodage s
 le refus de la deuxième instance, le filtre de source, le contrôle des
 connexions, le changement de sortie, l’absence de socket ou de connexion en
 cours après arrêt, les ports distincts du tunnel et de WireGuard, la fermeture
-des connexions XHTTP et la libération de leur cache.
+des connexions XHTTP et la libération de leur cache. Ils vérifient aussi, en TCP
+brut et en XHTTP, que cinq négociations refusées ne laissent aucune connexion
+avant tout arrêt, qu’une session XHTTP reprend la connexion de la précédente (avec
+le serveur XHTTP et REALITY d’Xray sur la boucle locale), que la visite d’un vrai
+site n’est pas coupée et que la limite du journal ignore l’heure civile.
 `tools/tests/test_stealth_engine_go.py` utilise le proxy hors ligne de
 `android/source-distribution` (`prepare_go_proxy.py`) et `GOTOOLCHAIN=local`.
 Dans une copie temporaire de `stealth/` avec `go.mod` et `go.sum`, le test
@@ -240,7 +271,7 @@ canonique, son `.mod`, son `.info`, l’inventaire de son contenu et la liste de
 ses textes de licence ; les cinq `go.mod` lus seuls par le graphe élagué y sont
 aussi (`go_mod_only`), car `go mod download` et `go mod verify` les exigent.
 `prepare_go_proxy.py` en fait un proxy hors ligne suffisant pour le build natif.
-Les deux fichiers modifiés par `xray-udp-queue.patch` y sont publiés tels
+Les trois fichiers modifiés par `xray-udp-queue.patch` y sont publiés tels
 qu’ils sont compilés (`modified/`). `tools/package_android_sources.py` vérifie
 que chacun correspond au fichier amont après application du correctif désigné
 par les métadonnées de l’AAR. Le SBOM release les attribue au module (MPL-2.0), au correctif et aux
@@ -385,15 +416,18 @@ reste celle de `nativeBuild.sourceHashes`, dont les treize empreintes sont
 comparées à l’arbre par `tools/tests/test_generate_release_sbom.py`.
 
 L'AAR actuellement approuvé porte le SHA-256
-`494eba785cc44b74e4195bbc087145eaf8a5d1bf67a1d0e1b9b0d4ef98631f60`
+`35c3e2932dbfda8cd093b05d61e8d21cdd58797ca8fec1e4f2ce2804c0979815`
 (Go 1.27.4, Xray-core 26.11.9, AmneziaWG 3.1). Son manifeste conserve le minimum SDK 24 de
 l'artefact officiel ; le minimum de l'application reste Android 26. Il a été
-assemblé le 12 décembre 2026 par `build_wireguard_patched_aar.ps1` à partir de
+assemblé le 22 décembre 2026 par `build_wireguard_patched_aar.ps1` à partir de
 l’AAR officiel `com.wireguard.android:tunnel:1.0.20260102` (Maven Central,
 SHA-256 `2b9c16db026496123e4db695d26d03d1958a201096c7c4c89b21077dc70f3119`,
-`upstreamAarSha256`). La version 1.3.1 modifie les classes de `GoBackend` et les
-quatre bibliothèques `libwg-go.so` pour intégrer AmneziaWG. Le manifeste,
-`libwg.so` et `libwg-quick.so` sont conservés. Le champ `nativeBuild.ndk` décrit la version du NDK et
+`upstreamAarSha256`). Par rapport à l’AAR de la 1.3.1, qui a intégré AmneziaWG,
+seules les quatre bibliothèques `libwg-go.so` changent : les négociations REALITY
+qui échouent sont fermées aussitôt, la limite du journal d’Xray suit l’horloge
+monotone et un démarrage qui échoue ne ferme le descripteur de l’interface
+qu’une fois. Les classes, le manifeste, `libwg.so` et `libwg-quick.so` sont
+identiques. Le champ `nativeBuild.ndk` décrit la version du NDK et
 l’empreinte de ses propriétés sans inscrire le chemin local du compilateur.
 `tools/release_aab_safe.py` refuse tout build de publication (`build`,
 `apk-build`) dont l’AAR porterait une clé `provisional…` dans ses métadonnées

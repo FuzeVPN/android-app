@@ -8,11 +8,11 @@ the reviewed Go 1.27.4 adaptation of WireGuard's CLOCK_BOOTTIME patch, rather th
 Go installation. Every output and its verification record is placed below
 build/wireguard-native.
 
-libwg-go links Xray-core (stealth engine) with two reviewed source changes
+libwg-go links Xray-core (stealth engine) with three reviewed source files
 (xray-udp-queue.json). Go refuses an overlay beneath GOMODCACHE, and a replace
 directive would take the module out of go.sum: the module is compiled from a
 temporary vendored copy of the verified module cache, with -mod=vendor and an
-overlay of both files, checked against the reviewed hashes.
+overlay of these files, checked against the reviewed hashes.
 #>
 [CmdletBinding()]
 param(
@@ -49,7 +49,7 @@ $xrayModule = 'github.com/xtls/xray-core'
 $xrayVersion = 'v1.260327.1-0.20261109052709-676eaf66f8f0'
 $xrayCommit = '676eaf66f8f05d4d558ee7a74b4736623d3feeb9'
 $xrayEngineVersion = '26.11.9'
-$xrayPatchManifestSha256 = 'fefc1af1ad07fe383669cb812b81a669c4c1b34a1f8cd57004fa7de4261b7287'
+$xrayPatchManifestSha256 = '08d43e5302bce1ae7326df82df18b0951a7378da43a76719f403f23de0d5798a'
 
 $root = Split-Path -Parent $PSScriptRoot
 $source = Join-Path $root 'android\third_party\wireguard-android\tunnel\tools\libwg-go'
@@ -304,15 +304,16 @@ function New-VendoredBuildTree {
     $engine = @('x', 'y', 'z' | ForEach-Object { [regex]::Match($coreVersion, "(?m)^\s*Version_$_\s+byte\s*=\s*(\d+)\s*$").Groups[1].Value }) -join '.'
     if ($engine -ne $xrayEngineVersion) { throw "Vendored Xray-core reports version $engine; $xrayEngineVersion is required." }
 
-    # Both reviewed Xray changes must be applied to the same vendored build.
+    # Every reviewed Xray change must be applied to the same vendored build.
     if ((Get-FileHash -LiteralPath $xrayPatchManifest -Algorithm SHA256).Hash.ToLowerInvariant() -ne $xrayPatchManifestSha256) {
         throw 'The reviewed Xray-core patch manifest changed.'
     }
     $review = Get-Content -LiteralPath $xrayPatchManifest -Raw | ConvertFrom-Json
     if ($review.schema -ne 1 -or $review.module -ne $xrayModule -or $review.version -ne $xrayVersion -or
         $review.commit -ne $xrayCommit -or $review.patch_sha256 -ne (Get-FileHash -LiteralPath $xrayPatch -Algorithm SHA256).Hash.ToLowerInvariant() -or
-        @($review.files).Count -ne 2 -or $review.files[0].path -cne 'app/proxyman/inbound/worker.go' -or
-        $review.files[1].path -cne 'transport/internet/splithttp/dialer.go') {
+        @($review.files).Count -ne 3 -or $review.files[0].path -cne 'app/proxyman/inbound/worker.go' -or
+        $review.files[1].path -cne 'transport/internet/splithttp/dialer.go' -or
+        $review.files[2].path -cne 'transport/internet/reality/reality.go') {
         throw 'The Xray-core patch manifest does not match the pinned module and patch.'
     }
     $overlayDirectory = Assert-ChildPath (Join-Path $output 'overlay') $output 'Xray-core overlay'

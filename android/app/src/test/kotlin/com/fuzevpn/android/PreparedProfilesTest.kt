@@ -47,6 +47,26 @@ class PreparedProfilesTest {
         assertEquals(0, fixture.engine.startCalls.get())
     }
 
+    // The profile of a new place takes away, in one write, what it makes unusable: the tile's of the former place.
+    @Test fun aProfileOfAnotherPlaceErasesTheTileOfTheFormerOne() {
+        val tile = QuickTileProfileStore(store)
+        fun of(request: WireGuardRequest) = QuickTileProfile(VpnProtocol.WIREGUARD, request.accountId, request.deviceId,
+            request.locationId, request.locationName, wireGuardRequest = request)
+        for (former in listOf(wireGuard, amnezia)) {
+            tile.write(of(former))
+            assertNull(tile.slotOfAnotherPlace(account, former.deviceId, former.locationId))
+            assertNull(tile.slotOfAnotherPlace(account, "other-device", "another-node"))
+            assertNull(tile.slotOfAnotherPlace("other-account", former.deviceId, "another-node"))
+            val superseded = tile.slotOfAnotherPlace(account, former.deviceId, "another-node")
+            assertEquals(SecureStorageKeyPolicy.quickTileProfile(), superseded)
+            val moved = wireGuard.copy(locationId = "another-node", locationName = "Berlin")
+            profiles.save(moved, controller.getOrCreatePublicKey(account), setOfNotNull(superseded))
+            assertNull(tile.read())
+            assertEquals(moved, profiles.get(account, moved.deviceId, moved.locationId, amnezia = false))
+        }
+        assertNull("no tile", tile.slotOfAnotherPlace(account, wireGuard.deviceId, "another-node"))
+    }
+
     @Test fun missesForAnotherDeviceAccountOrNodeNeverRedirectOrDestroyTheSelectedProfiles() {
         saveBoth()
         for (protocol in listOf(false, true)) {

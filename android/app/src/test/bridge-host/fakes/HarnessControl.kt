@@ -28,6 +28,9 @@ internal object HarnessControl {
      */
     val shownNotifications: MutableList<String> = Collections.synchronizedList(mutableListOf())
     val locales: MutableList<String?> = Collections.synchronizedList(mutableListOf())
+    /** Asks VpnForegroundService, the notification of an unpatched engine, to draw its words again. */
+    @Volatile var serviceRelocalizations = 0
+    @Volatile var relocalizeFailure: String? = null
     val purges: MutableList<Boolean> = Collections.synchronizedList(mutableListOf())
     @Volatile var identityGate: Gate? = null
     @Volatile var identityFailure: String? = null
@@ -50,10 +53,14 @@ internal object HarnessControl {
     @Volatile var workerSystemFlagsGate: Gate? = null
     /** Holds the next read of this slot once its value is read, as a slow Keystore decrypt would. */
     @Volatile var slotReadGate: Pair<SecureStorageSlot, Gate>? = null
+    /** Holds the next write or deletion of this slot before it lands, as a slow Keystore or disk would. */
+    @Volatile var slotWriteGate: Pair<SecureStorageSlot, Gate>? = null
     /** The stored OpenVPN revocation marker (CSR digest) of every account and device; null: none. */
     @Volatile var openVpnRevocationMarker: String? = null
     /** Every store write throws this code, as a Keystore that cannot encrypt would; a purge still succeeds. */
     @Volatile var writeFailure: String? = null
+    /** Deletions fail too, as on a full device; a Keystore that cannot encrypt ([writeFailure] alone) still deletes. */
+    @Volatile var deleteFailure: String? = null
     /** getOrCreatePublicKey throws this code, as the real engine does while a stop is uncertain. */
     @Volatile var publicKeyFailure: String? = null
     /** Holds getOrCreateWireGuardPublicKey inside the tunnel mutex. */
@@ -66,10 +73,16 @@ internal object HarnessControl {
     @Volatile var wireGuardStops = 0
     @Volatile var wireGuardUp = false
     @Volatile var wireGuardStopResult = true
+    /**
+     * What keeps the traffic in the VPN: the TUN of the "engine", or none (null). Journaled at each change,
+     * once a test started a WireGuard tunnel.
+     */
+    @Volatile var interfaceOwner: String? = null
+        set(value) { if (field != value) { field = value; interfaceOwners += value } }
+    val interfaceOwners: MutableList<String?> = Collections.synchronizedList(mutableListOf())
     /** Every WireGuard request the engine received, and the stealth plan it came with (null: none). */
     val wireGuardRequests: MutableList<WireGuardRequest> = Collections.synchronizedList(mutableListOf())
     val wireGuardStealthPlans: MutableList<StealthPlan?> = Collections.synchronizedList(mutableListOf())
-    val wireGuardStealthStarts: MutableList<Int> = Collections.synchronizedList(mutableListOf())
     @Volatile var tunnelProbes = 0
     @Volatile var wireGuardBaseline: TunnelStatistics? = null
     /** AUTO with entries: true when its direct window gets the handshake (the engine is never tried). */
@@ -83,10 +96,17 @@ internal object HarnessControl {
         Collections.synchronizedList(mutableListOf())
     /** The persistent keepalive of the entries the bridge handed with each of those changes. */
     val stealthRestartKeepalives: MutableList<Int> = Collections.synchronizedList(mutableListOf())
+    /** Each of those changes completes, but its call expires for the bridge, as a late engine worker. */
+    @Volatile var stealthRestartsExpire = false
     /** The node endpoints a tunnel of Automatique went back to, its entries no longer usable. */
     val stealthReturnsToNode: MutableList<String> = Collections.synchronizedList(mutableListOf())
     /** The next return to the node completes, but its call expires for the bridge, as a late engine worker. */
     @Volatile var stealthReturnExpires = false
+    /** The node endpoints a direct tunnel of Automatique left for the stealth engine, its interface in place. */
+    val stealthMoves: MutableList<String> = Collections.synchronizedList(mutableListOf())
+    /** The next such move completes, but its call expires for the bridge; or it fails with this code. */
+    @Volatile var stealthMoveExpires = false
+    @Volatile var stealthMoveFailure: String? = null
     /** What each read of the engine's statistics returns: a recovery sees its tunnel proven again once they grow. */
     @Volatile var wireGuardStatistics: () -> TunnelStatistics = { TunnelStatistics() }
     /** Holds the next engine stop, after the bridge published DISCONNECTING. */
@@ -108,6 +128,8 @@ internal object HarnessControl {
     @Volatile var openVpnStopResult = true
     /** Holds the next OpenVPN engine stop before it answers. */
     @Volatile var openVpnStopGate: Gate? = null
+    /** Runs once while the next stop waits for Core: what Core still reports is a failure of that session. */
+    @Volatile var duringOpenVpnStop: (() -> Unit)? = null
     @Volatile var openVpnNetworkLosses = 0
     /** False makes a local OpenVPN restart end without CONNECTED, as a handshake timeout would. */
     @Volatile var openVpnReconnect: () -> Boolean = { true }
@@ -115,8 +137,14 @@ internal object HarnessControl {
     @Volatile var openVpnFailedStartEvent: String? = null
     /** Holds the next OpenVPN start once Core began, before its CONNECTED. */
     @Volatile var openVpnStartGate: Gate? = null
+    /** Runs once as the bridge confirms a CONNECTED, before the engine answers: the session can be lost by then. */
+    @Volatile var beforeOpenVpnProof: (() -> Unit)? = null
+    /** False: Core no longer answers for its session, whose failure has not been reported yet. */
+    @Volatile var openVpnCoreConnected = true
     /** OpenVpnService calls: "start(reconnecting=…)" and "stop" (the TUN hold release). */
     val openVpnService: MutableList<String> = Collections.synchronizedList(mutableListOf())
+    /** Runs once at the next OpenVpnService.update, on its thread: a recovery announces itself there, before its job starts. */
+    @Volatile var onOpenVpnServiceUpdate: (() -> Unit)? = null
     /** False: OpenVpnService holds no copy of the interface for a recovery, as after a duplicate that failed at establish(). */
     @Volatile var openVpnHoldsInterface = true
     /** The stored certificate as certificateStatus reports it: "valid", "expiring", "expired" or "missing". */
@@ -126,8 +154,12 @@ internal object HarnessControl {
     /** Fingerprint of the active OpenVPN identity; a renewed activation replaces it. */
     @Volatile var openVpnIdentity = WireGuardController.IDENTITY
     @Volatile var openVpnCsrRequests = 0
+    /** Times the OpenVPN keys were removed (clearIdentity). */
+    @Volatile var openVpnIdentityClears = 0
     /** False makes Core end a start from an activation without CONNECTED. */
     @Volatile var openVpnConnect: () -> Boolean = { true }
+    /** The identity the next activation stores before Core starts, once. Null: it stores the same one again. */
+    @Volatile var openVpnActivated: String? = null
     /** Renewal requests the bridge sent: "url authorization". */
     val renewalRequests: MutableList<String> = Collections.synchronizedList(mutableListOf())
     /** The CSR each of those requests presented. */
@@ -223,35 +255,44 @@ internal object HarnessControl {
     @Volatile var reviewLaunched = true
     /** Packages InstalledApps reports installed and launchable (split tunneling). */
     val installedApps: MutableSet<String> = Collections.synchronizedSet(linkedSetOf())
+    /** Runs before each InstalledApps.isInstalled answers; it may throw, as PackageManager can. */
+    @Volatile var onInstalledCheck: (() -> Unit)? = null
     /** The apps each WireGuard start was asked to exclude, in order. */
     val wireGuardExclusions: MutableList<List<String>> = Collections.synchronizedList(mutableListOf())
     /** The apps the bridge set OpenVpnService to exclude before each new OpenVPN connection, in order. */
     val openVpnExclusions: MutableList<List<String>> = Collections.synchronizedList(mutableListOf())
+    /** Packages Android no longer knows when an OpenVPN interface is created: removed since InstalledApps listed them. */
+    val appsGoneAtEstablish: MutableSet<String> = Collections.synchronizedSet(linkedSetOf())
     /** Reports a change of OpenVpnController.network to the bridge's network callback (set by the test). */
     @Volatile var networkReport: ((validated: Boolean) -> Unit)? = null
 
     fun reset() {
         notifications.clear(); shownNotifications.clear(); locales.clear(); purges.clear()
+        serviceRelocalizations = 0; relocalizeFailure = null
         WireGuardForegroundNotifier.resetShown()
         identityGate = null; identityFailure = null; resumeReadGate = null; publicKeyGate = null; readFailure = null
-        purgeGate = null; readKeyMissing = false; readFailureOnce = null; writeFailure = null; publicKeyFailure = null
-        corruptSlots.clear(); mainSystemFlagsGate = null; slotReadGate = null; openVpnRevocationMarker = null
+        purgeGate = null; readKeyMissing = false; readFailureOnce = null; writeFailure = null; deleteFailure = null; publicKeyFailure = null
+        corruptSlots.clear(); mainSystemFlagsGate = null; slotReadGate = null; slotWriteGate = null; openVpnRevocationMarker = null
         workerSystemFlagsGate = null; openVpnHoldsInterface = true
         android.os.SystemClock.advancedMillis = 0L
         wireGuardConnect = { true }; wireGuardConnectGate = null
         wireGuardConnects = 0; wireGuardStops = 0; wireGuardUp = false
         wireGuardStopResult = true; errorNotificationFailure = null; connectedNotificationRefused = false
+        interfaceOwner = null; interfaceOwners.clear()
         wireGuardRequests.clear(); wireGuardStealthPlans.clear(); wireGuardAutoDirectWins = false
-        wireGuardStealthStarts.clear(); tunnelProbes = 0; wireGuardBaseline = null
-        wireGuardStealthWinner = 0; stealthRestarts.clear(); stealthRestartCandidates.clear()
-        stealthReturnsToNode.clear(); stealthRestartKeepalives.clear(); stealthReturnExpires = false
+        tunnelProbes = 0; wireGuardBaseline = null
+        wireGuardStealthWinner = 0; stealthRestarts.clear(); stealthRestartCandidates.clear(); stealthRestartsExpire = false
+        stealthReturnsToNode.clear(); stealthMoves.clear()
+        stealthMoveExpires = false; stealthMoveFailure = null; stealthRestartKeepalives.clear(); stealthReturnExpires = false
         wireGuardStatistics = { TunnelStatistics() }
         wireGuardStopGate = null; tileProfileReadGate = null
         openVpnConnects = 0; openVpnReconnects = 0; openVpnStops = 0; openVpnNetworkLosses = 0
-        openVpnStopResult = true; openVpnStopGate = null
+        openVpnStopResult = true; openVpnStopGate = null; duringOpenVpnStop = null
+        onOpenVpnServiceUpdate = null
         openVpnReconnect = { true }; openVpnFailedStartEvent = null; openVpnStartGate = null; openVpnService.clear()
+        beforeOpenVpnProof = null; openVpnCoreConnected = true
         openVpnCertificate = "valid"; openVpnRenewalPending = false; openVpnIdentity = WireGuardController.IDENTITY
-        openVpnCsrRequests = 0; openVpnConnect = { true }
+        openVpnCsrRequests = 0; openVpnConnect = { true }; openVpnActivated = null; openVpnIdentityClears = 0
         renewalRequests.clear(); renewalCsrs.clear(); renewalResponse = { renewedActivation(it) }; renewalHold = false
         renewalRetryAfter = null
         sessionRequests.clear(); sessionPhysical.clear(); sessionResponse = ::defaultSessionResponse; sessionHold = false
@@ -261,8 +302,9 @@ internal object HarnessControl {
         afterNetworkCheck = null; systemStarts.set(0); duringHostStop = null; afterHostStop = null; duringOrphanRelease = null
         flagsNeedAHost = false; onSentinelSync = null
         reviewLaunches = 0; reviewLaunched = true
-        installedApps.clear(); wireGuardExclusions.clear(); openVpnExclusions.clear()
+        installedApps.clear(); onInstalledCheck = null; wireGuardExclusions.clear(); openVpnExclusions.clear(); appsGoneAtEstablish.clear()
         networkReport = null
         BuildConfig.STEALTH_ENGINE_VERSION = "26.11.9"
+        BuildConfig.USE_PATCHED_WIREGUARD_AAR = true
     }
 }

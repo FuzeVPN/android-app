@@ -2,12 +2,15 @@ import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
+import 'package:flutter/widgets.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/app_controller.dart';
 import 'package:fuzevpn_android/core/api_client.dart';
 import 'package:fuzevpn_android/core/diagnostic_codes.dart';
 import 'package:fuzevpn_android/core/diagnostic_schema.dart';
 import 'package:fuzevpn_android/core/diagnostics.dart';
+import 'package:fuzevpn_android/l10n/app_copy.dart';
+import 'package:fuzevpn_android/l10n/generated/app_localizations.dart';
 import 'package:fuzevpn_android/native_vpn_bridge.dart';
 
 // Expected wire categories are independent of diagnosticCodeAliases. Keep the
@@ -37,6 +40,8 @@ const _eventCategories = <String, String>{
   'openvpn_connection_timeout': 'openvpn_connection_timeout',
   'openvpn_inactive_timeout': 'request_timeout',
   'openvpn_client_restart': 'openvpn_connection_failed',
+  // A RESTART the server sends itself (its clean stop): Core reconnects.
+  'openvpn_reconnect_required': 'openvpn_transport_failed',
   'openvpn_client_setup_failed': 'openvpn_client_setup_failed',
   'openvpn_client_halted': 'openvpn_client_halted',
   'openvpn_session_expired': 'session_expired',
@@ -123,7 +128,6 @@ const _nativeFailureCategories = <String, String>{
   'session_busy': 'openvpn_operation_pending',
   // OpenVPN connection and recovery.
   'openvpn_connection_proof_missing': 'openvpn_connection_failed',
-  'openvpn_reconnect_required': 'openvpn_transport_failed',
   'openvpn_recovery_failed': 'openvpn_connection_failed',
   // Tunnel start and end, both protocols.
   'quick_tile_operation_failed': 'native_operation_failed',
@@ -220,6 +224,7 @@ const _nativeWireFields = <String>{
   'access_token',
   'account_id',
   'allowed_ips',
+  'amnezia_public_key',
   'always_on',
   'always_on_vpn_app',
   'always_on_vpn_lockdown',
@@ -245,6 +250,7 @@ const _nativeWireFields = <String>{
   'expected_device_id',
   'expires_at',
   'host_without_tunnel',
+  'identity_use',
   'openvpn_interface_held',
   'play_install',
   'identity_cleared',
@@ -291,6 +297,7 @@ const _nativeWireFields = <String>{
   'session_termination',
   'stop_error',
   'system_protection',
+  'target_location_id',
   'tile_cleared',
   'tls_crypt_v2_client_key',
   'tunnel_stopped',
@@ -420,6 +427,44 @@ const _unrecordedOutcomes = <String, String>{
 const _tileOutcomeConstants = <String, String>{
   'quick_tile_open_settings': 'QUICK_TILE_OPEN_SETTINGS',
   'quick_tile_session_required': 'QUICK_TILE_SESSION_REQUIRED',
+};
+
+/// The native literals that are not failure codes Dart could show.
+final _notShownFailures = <String>{
+  ..._nativeWireFields,
+  ..._nativeTimingSpans,
+  ..._nativeProgressStates,
+  ..._nativeCoreSettings,
+  ..._nativePlatformNames,
+  ..._otherChannelCodes,
+  ..._unrecordedOutcomes.keys,
+  ..._swallowedNativeMessages.keys,
+};
+
+/// Fields of a cleanup's result that are also v1 codes.
+const _resultFieldsNamedAsCodes = <String>{'session_expired', 'storage_error'};
+
+/// Failure codes no screen can show as a tunnel error, and where each may be
+/// written: anywhere else, it needs a text.
+final _failuresWithoutText = <String, RegExp>{
+  // Google sign-in, Turnstile and Play Billing: their screens have their own.
+  'invalid_response': RegExp(
+    r'\b(?:GoogleAuthException|TurnstileException|finishError)\(.*'
+    r'"invalid_response"|^\s*"invalid_request", "invalid_response",',
+  ),
+  // The answer to « open Android's VPN settings », which the controller
+  // turns into the absence of that button.
+  'vpn_settings_unavailable': RegExp(
+    r'else result\.error\("vpn_settings_unavailable", '
+    r'"vpn_settings_unavailable", null\)',
+  ),
+  // Told to Core, which reports openvpn_external_pki_failed.
+  for (final code in [
+    'platform_callback_failed',
+    'platform_identity_unavailable',
+    'platform_signature_failed',
+  ])
+    code: RegExp('request\\.errorText = "$code";'),
 };
 
 class _NativeSource {
@@ -629,7 +674,7 @@ void main() {
       ).allMatches(adapter).map((match) => match[1]!).toSet();
       expect(events, _eventCategories.keys.toSet());
       expect(tun, _tunCategories.keys.toSet());
-      expect(events, hasLength(36));
+      expect(events, hasLength(37));
       expect(tun, hasLength(15));
       expect(diagnosticCodes, hasLength(206));
       for (final entry in {..._eventCategories, ..._tunCategories}.entries) {
@@ -638,6 +683,84 @@ void main() {
       }
     },
   );
+
+  // The adapter tells the only final RESTART, the one Core writes when it
+  // refuses a pushed option, by its reason: an updated Core must keep it.
+  test('Core still names the refusal of a pushed option as the adapter reads '
+      'it', () {
+    final adapter = File(
+      'android/app/src/main/cpp/openvpn_core_adapter.cpp',
+    ).readAsStringSync();
+    final reason = RegExp(
+      r'event\.info\.starts_with\("([^"]+)"\)\) return "openvpn_client_restart";',
+    ).firstMatch(adapter)![1]!;
+    final core = File(
+      'android/app/src/main/cpp/third_party/openvpn3-core/openvpn/client/'
+      'cliproto.hpp',
+    ).readAsStringSync();
+    final written = RegExp(
+      r'recv_halt_restart\("RESTART,([^"]*)"',
+    ).allMatches(core).map((match) => match[1]!).toList();
+    expect(written, hasLength(1));
+    expect(written.single, startsWith(reason));
+  });
+
+  // The generic text sends the user to support for an ordinary failure: a
+  // server that does not answer had no other.
+  test('every native failure code is shown with a text of its own', () async {
+    final french = lookupAppLocalizations(const Locale('fr'));
+    Future<(String, String)> shown(String code) async {
+      final fixture = _Fixture();
+      try {
+        fixture.emit(code);
+        final notice = fixture.controller.notice!;
+        return (
+          AppCopy.resolve(french, notice.titleKey, arguments: notice.arguments),
+          AppCopy.resolve(
+            french,
+            notice.messageKey,
+            arguments: notice.arguments,
+          ),
+        );
+      } finally {
+        await fixture.dispose();
+      }
+    }
+
+    final sources = _nativeSources();
+    final generic = await shown('a_code_nobody_wrote');
+    for (final field in _resultFieldsNamedAsCodes) {
+      expect(_producedAsFailure(field, sources), isFalse, reason: field);
+    }
+    final codes = _nativeInventory(sources).keys
+        .toSet()
+        .difference(_notShownFailures)
+        .difference(_resultFieldsNamedAsCodes);
+    expect(codes, hasLength(greaterThan(130)));
+    final withoutText = <String>{};
+    for (final code in codes) {
+      final (title, message) = await shown(code);
+      if (title == generic.$1 || message == generic.$2) withoutText.add(code);
+    }
+    expect(withoutText, _failuresWithoutText.keys.toSet());
+    for (final entry in _failuresWithoutText.entries) {
+      for (final source in sources) {
+        for (final line in source.text.split('\n')) {
+          if (!line.contains('"${entry.key}"')) continue;
+          expect(line, matches(entry.value), reason: source.name);
+        }
+      }
+    }
+    expect(await shown('openvpn_reconnect_required'), (
+      french.notice_native_title('transport_failed', 'OpenVPN'),
+      french.notice_native_message('transport_failed', 'OpenVPN'),
+    ));
+    // Only a refused pushed option still ends with this code: nothing restarts.
+    expect(await shown('openvpn_client_restart'), (
+      french.notice_native_title('openvpn_feature_unsupported', 'OpenVPN'),
+      french.notice_native_message('openvpn_feature_unsupported', 'OpenVPN'),
+    ));
+  });
 
   test('all Kotlin TUN results and C++ switch branches are inventoried', () {
     final adapter = File(
@@ -745,16 +868,6 @@ void main() {
       expect(inventory, contains(code));
       expect(_producedAsFailure(code, sources), isTrue, reason: code);
     }
-    final excluded = <String>{
-      ..._nativeWireFields,
-      ..._nativeTimingSpans,
-      ..._nativeProgressStates,
-      ..._nativeCoreSettings,
-      ..._nativePlatformNames,
-      ..._otherChannelCodes,
-      ..._unrecordedOutcomes.keys,
-      ..._swallowedNativeMessages.keys,
-    };
     final explicit = <String, String>{
       ..._eventCategories,
       ..._tunCategories,
@@ -763,7 +876,7 @@ void main() {
     final unmapped = <String>[];
     for (final entry in inventory.entries) {
       final code = entry.key;
-      if (excluded.contains(code)) {
+      if (_notShownFailures.contains(code)) {
         expect(explicit, isNot(contains(code)), reason: code);
         continue;
       }

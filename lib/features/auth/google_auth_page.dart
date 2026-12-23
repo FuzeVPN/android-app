@@ -13,6 +13,7 @@ import '../../widgets/fuze_brand.dart';
 import '../../widgets/fuze_design.dart';
 import '../../widgets/google_sign_in_button.dart';
 import '../../widgets/validation_error.dart';
+import 'finished_sign_in.dart';
 
 Future<void> openGoogleAuthentication(
   BuildContext context,
@@ -152,9 +153,7 @@ class _GoogleAuthenticationPageState extends State<GoogleAuthenticationPage> {
       _password.clear();
       _emailCode.clear();
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && ModalRoute.of(context)?.isCurrent == true) {
-          Navigator.of(context).popUntil((route) => route.isFirst);
-        }
+        if (mounted) closeFinishedSignIn(context);
       });
     }
   }
@@ -301,6 +300,10 @@ class _GoogleAuthenticationPageState extends State<GoogleAuthenticationPage> {
         _cancelEnded();
         _exitFailure = (messageKey: 'google.cancelFailed', state: _auth.state);
       });
+      return;
+    }
+    // The cancellation found the claim committed: the page is ending.
+    if (_exit.finishing) {
       return;
     }
     _password.clear();
@@ -477,7 +480,8 @@ class _GoogleAuthenticationPageState extends State<GoogleAuthenticationPage> {
                     _profile(context)
                   else if (state.step == GoogleAuthStep.linkRequired)
                     _proof(context)
-                  else if (state.step == GoogleAuthStep.uncertain) ...[
+                  else if (state.step == GoogleAuthStep.uncertain &&
+                      _auth.canResume) ...[
                     FilledButton(
                       key: const ValueKey('google-resume'),
                       onPressed: _auth.resume,
@@ -486,7 +490,8 @@ class _GoogleAuthenticationPageState extends State<GoogleAuthenticationPage> {
                         textAlign: TextAlign.center,
                       ),
                     ),
-                  ] else if (state.step == GoogleAuthStep.failure ||
+                  ] else if (state.step == GoogleAuthStep.uncertain ||
+                      state.step == GoogleAuthStep.failure ||
                       state.step == GoogleAuthStep.idle) ...[
                     GoogleSignInButton(
                       key: const ValueKey('google-restart'),

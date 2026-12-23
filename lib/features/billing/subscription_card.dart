@@ -5,9 +5,12 @@ import 'package:flutter/material.dart';
 import '../../app_controller.dart';
 import '../../app_theme.dart';
 import '../../billing_controller.dart';
+import '../../core/device_profile.dart';
 import '../../core/play_billing.dart';
+import '../../core/public_links.dart';
 import '../../l10n/app_copy.dart';
 import '../../l10n/app_formats.dart';
+import '../../widgets/external_link.dart';
 import '../../widgets/fuze_brand.dart';
 import '../../widgets/fuze_design.dart';
 import '../auth/auth_page.dart';
@@ -117,7 +120,7 @@ class SubscriptionCard extends StatelessWidget {
                   key: const ValueKey('subscription-manage'),
                   onPressed: controller.isBusy
                       ? null
-                      : controller.openManagement,
+                      : () => _manageSubscription(context, controller),
                   icon: const Icon(Icons.open_in_new),
                   label: Text(
                     context.copy('billing.manage'),
@@ -175,20 +178,44 @@ class SubscriptionPaywallPage extends StatefulWidget {
       _SubscriptionPaywallPageState();
 }
 
-class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage> {
+class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage>
+    with _PurchaseScreen<SubscriptionPaywallPage> {
   PlaySubscriptionPlan? _selectedOffer;
   bool _purchaseRequested = false;
+  // The account whose catalogue this page has requested.
+  int? _requestedRevision;
+
+  @override
+  BillingController get _billing => widget.controller.billing;
 
   @override
   void initState() {
     super.initState();
-    widget.controller.billing.addListener(_onBillingChanged);
-    unawaited(widget.controller.billing.loadPlans());
+    _billing.addListener(_onBillingChanged);
+    _requestPlans();
+  }
+
+  /// Loading tells its listeners at once, among them the account card under
+  /// this page: never while the page is being built.
+  void _requestPlans() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      final first = _requestedRevision == null;
+      _requestedRevision = _billing.accountRevision;
+      if (first ||
+          (!_billing.catalogLoaded &&
+              _billing.subscription?.hasAccess != true)) {
+        unawaited(_billing.loadPlans());
+      }
+    });
   }
 
   void _onBillingChanged() {
-    if (_offerWithdrawn(widget.controller.billing, _selectedOffer)) {
-      _selectedOffer = null;
+    if (_offerWithdrawn(_billing, _selectedOffer)) _selectedOffer = null;
+    // A new account, such as a recovered guest, drops the catalogue.
+    final requested = _requestedRevision;
+    if (requested != null && requested != _billing.accountRevision) {
+      _requestPlans();
     }
   }
 
@@ -199,12 +226,14 @@ class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage> {
       oldWidget.controller.billing.removeListener(_onBillingChanged);
       widget.controller.billing.addListener(_onBillingChanged);
       _selectedOffer = null;
+      _requestedRevision = null;
+      _requestPlans();
     }
   }
 
   @override
   void dispose() {
-    widget.controller.billing.removeListener(_onBillingChanged);
+    _billing.removeListener(_onBillingChanged);
     super.dispose();
   }
 
@@ -220,7 +249,8 @@ class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage> {
 
   Future<void> _restorePurchases() async {
     final controller = widget.controller;
-    if (controller.isSignedIn) {
+    // A guest never activated may give way to the receipt of another one.
+    if (controller.canShowHome) {
       await controller.billing.restorePurchases();
       return;
     }
@@ -240,7 +270,10 @@ class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage> {
   );
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
+  Widget build(BuildContext context) =>
+      leavingCancelsPreparation(_page(context));
+
+  Widget _page(BuildContext context) => AnimatedBuilder(
     animation: Listenable.merge([widget.controller, widget.controller.billing]),
     builder: (context, _) {
       final controller = widget.controller;
@@ -249,11 +282,16 @@ class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage> {
       final hasAccess = billing.subscription?.hasAccess == true;
       final activated =
           _purchaseRequested &&
-          billing.messageKey == 'billing.success' &&
+          billing.purchaseActivated &&
           profile?.isGuest == true &&
           profile?.canUseVpn == true &&
           hasAccess;
       final busy = controller.isGuestActionBusy || billing.isBusy;
+      final loadingPlans =
+          billing.isLoadingCatalog || _requestedRevision == null;
+      final blockedReason = hasAccess
+          ? null
+          : _blockedReason(billing, relayed: controller.guestMessageKey);
       final selected = _offeredPlan(billing, _selectedOffer);
       final canPurchase =
           !busy &&
@@ -290,7 +328,7 @@ class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage> {
                         checkout: Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
-                            if (billing.isLoadingCatalog)
+                            if (loadingPlans)
                               _BillingProgress(
                                 label: context.copy('billing.loadingPlans'),
                               )
@@ -325,48 +363,29 @@ class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage> {
                                 messageKey: controller.guestMessageKey!,
                               ),
                             ],
-                            if (billing.messageKey != null) ...[
-                              // The guest flow may relay the same message.
-                              if (billing.messageKey !=
-                                  controller.guestMessageKey) ...[
-                                const SizedBox(height: 12),
-                                _BillingMessage(
-                                  messageKey: billing.messageKey!,
-                                ),
-                              ],
-                            ] else if (billing.playCheckoutBlockedMessageKey
-                                case final String blockKey) ...[
-                              if (blockKey != controller.guestMessageKey) ...[
-                                const SizedBox(height: 12),
-                                _BillingMessage(
-                                  key: const ValueKey(
-                                    'subscription-play-block',
-                                  ),
-                                  messageKey: blockKey,
-                                ),
-                              ],
-                            ] else if (!billing.isLoadingCatalog &&
+                            // The guest flow may relay the same message.
+                            if (billing.messageKey != null &&
+                                billing.messageKey !=
+                                    controller.guestMessageKey) ...[
+                              const SizedBox(height: 12),
+                              _BillingMessage(messageKey: billing.messageKey!),
+                            ],
+                            if (blockedReason != null) ...[
+                              const SizedBox(height: 12),
+                              blockedReason,
+                            ] else if (billing.messageKey == null &&
+                                !loadingPlans &&
+                                billing.catalogLoaded &&
                                 !hasAccess &&
                                 billing.plans.isEmpty)
                               const _BillingMessage(
                                 messageKey: 'billing.unavailable',
-                              )
-                            // Why Continue stays disabled, unless the guest
-                            // flow already relays it.
-                            else if (!hasAccess &&
-                                billing.hasUnsettledPurchase &&
-                                controller.guestMessageKey !=
-                                    'billing.pending') ...[
-                              const SizedBox(height: 12),
-                              const _BillingMessage(
-                                key: ValueKey('subscription-unsettled'),
-                                messageKey: 'billing.pending',
                               ),
-                            ],
                             if (billing.supportsPlay &&
-                                !billing.isLoadingCatalog &&
+                                !loadingPlans &&
                                 !hasAccess &&
-                                billing.plans.isEmpty) ...[
+                                (billing.plans.isEmpty ||
+                                    _refusedByServer(billing))) ...[
                               const SizedBox(height: 12),
                               OutlinedButton.icon(
                                 key: const ValueKey('subscription-retry-plans'),
@@ -375,7 +394,7 @@ class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage> {
                                 label: Text(context.copy('action.retry')),
                               ),
                             ],
-                            if (busy && !billing.isLoadingCatalog) ...[
+                            if (busy && !loadingPlans) ...[
                               const SizedBox(height: 16),
                               _BillingProgress(
                                 label: context.copy(
@@ -453,7 +472,10 @@ class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage> {
                                 key: const ValueKey(
                                   'subscription-paywall-manage',
                                 ),
-                                onPressed: busy ? null : billing.openManagement,
+                                onPressed: busy
+                                    ? null
+                                    : () =>
+                                          _manageSubscription(context, billing),
                                 child: Text(
                                   context.copy('billing.manage'),
                                   textAlign: TextAlign.center,
@@ -511,8 +533,76 @@ class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage> {
   ];
 }
 
-// The paywall page and the selection sheet keep the selected offer the same
-// way: these two rules are shared, the rest of each screen is its own.
+// The paywall page and the selection sheet follow the same rules for the
+// selected offer, a refused purchase, Play management and leaving: these are
+// shared, the rest of each screen is its own.
+
+/// Leaving a screen that sells a plan, by Back or by its removal, gives up the
+/// purchase that Play does not show yet.
+mixin _PurchaseScreen<T extends StatefulWidget> on State<T> {
+  bool _left = false;
+
+  BillingController get _billing;
+
+  // Once: a later purchase, on another screen, is not this one's to cancel.
+  void _leave() {
+    if (_left) return;
+    _left = true;
+    _billing.cancelPurchasePreparation();
+  }
+
+  /// Back counts at once, without waiting for the end of the transition.
+  Widget leavingCancelsPreparation(Widget child) => PopScope<Object?>(
+    onPopInvokedWithResult: (didPop, _) {
+      if (didPop) _leave();
+    },
+    child: child,
+  );
+
+  @override
+  void dispose() {
+    _leave();
+    super.dispose();
+  }
+}
+
+/// Why Continue stays disabled, or null when the purchase is offered or when
+/// the message on screen, or the one [relayed] by the guest flow, says it.
+Widget? _blockedReason(BillingController billing, {String? relayed}) {
+  final reason = billing.purchaseBlockedMessageKey;
+  final shown = {billing.messageKey, relayed};
+  if (reason == null ||
+      shown.contains(reason) ||
+      shown.contains('billing.verifying')) {
+    return null;
+  }
+  return _BillingMessage(
+    key: ValueKey(
+      billing.playCheckoutBlocked
+          ? 'subscription-play-block'
+          : billing.hasUnsettledPurchase
+          ? 'subscription-unsettled'
+          : 'subscription-blocked',
+    ),
+    messageKey: reason,
+  );
+}
+
+/// The answer of the server, or its absence, is all that prevents the purchase:
+/// loading the plans again asks for a new one.
+bool _refusedByServer(BillingController billing) =>
+    billing.purchaseBlockedMessageKey != null &&
+    !billing.playCheckoutBlocked &&
+    !billing.hasUnsettledPurchase;
+
+/// A subscription is managed on a phone or a computer, not on a TV: like for
+/// every other link, a TV gets the address and its QR code.
+Future<void> _manageSubscription(
+  BuildContext context,
+  BillingController billing,
+) => DeviceProfile.of(context).television
+    ? openExternalLink(context, PublicLinks.playSubscriptions)
+    : billing.openManagement();
 
 /// The catalogue's current plan for the selected [offer], or null when it is
 /// not sold any more.
@@ -598,9 +688,13 @@ class _SubscriptionSelection extends StatefulWidget {
   State<_SubscriptionSelection> createState() => _SubscriptionSelectionState();
 }
 
-class _SubscriptionSelectionState extends State<_SubscriptionSelection> {
+class _SubscriptionSelectionState extends State<_SubscriptionSelection>
+    with _PurchaseScreen<_SubscriptionSelection> {
   PlaySubscriptionPlan? _selectedOffer;
   bool _closing = false;
+
+  @override
+  BillingController get _billing => widget.controller;
 
   bool get _currentAccount =>
       widget.accountRevision == widget.controller.accountRevision;
@@ -633,12 +727,18 @@ class _SubscriptionSelectionState extends State<_SubscriptionSelection> {
   }
 
   @override
-  Widget build(BuildContext context) => AnimatedBuilder(
+  Widget build(BuildContext context) =>
+      leavingCancelsPreparation(_selection(context));
+
+  Widget _selection(BuildContext context) => AnimatedBuilder(
     animation: widget.controller,
     builder: (context, _) {
       final controller = widget.controller;
       final hasAccess = controller.subscription?.hasAccess ?? false;
       final plans = controller.plans;
+      final blockedReason = hasAccess || controller.isLoadingCatalog
+          ? null
+          : _blockedReason(controller);
       final selected = _offeredPlan(controller, _selectedOffer);
       final canPurchase =
           _currentAccount &&
@@ -686,35 +786,21 @@ class _SubscriptionSelectionState extends State<_SubscriptionSelection> {
                 _BillingMessage(
                   messageKey: _subscriptionManagerKey(controller.subscription),
                 )
-              else if (plans.isEmpty && controller.messageKey == null)
-                _BillingMessage(
-                  messageKey:
-                      controller.playCheckoutBlockedMessageKey ??
-                      (controller.purchaseAllowed
-                          ? 'billing.unavailable'
-                          : 'billing.comingSoon'),
-                )
-              else
+              else if (plans.isNotEmpty)
                 PremiumPlanChoices(
                   plans: plans,
                   selected: selected,
                   onSelected: controller.isBusy || !_currentAccount
                       ? null
                       : (plan) => setState(() => _selectedOffer = plan),
-                ),
-              if (!hasAccess &&
-                  !controller.isLoadingCatalog &&
-                  plans.isNotEmpty &&
-                  !controller.purchaseAllowed &&
-                  controller.messageKey == null) ...<Widget>[
+                )
+              else if (controller.catalogLoaded &&
+                  controller.messageKey == null &&
+                  blockedReason == null)
+                const _BillingMessage(messageKey: 'billing.unavailable'),
+              if (blockedReason != null) ...<Widget>[
                 const SizedBox(height: 8),
-                _BillingMessage(
-                  messageKey:
-                      controller.playCheckoutBlockedMessageKey ??
-                      (controller.hasUnsettledPurchase
-                          ? 'billing.pending'
-                          : 'billing.comingSoon'),
-                ),
+                blockedReason,
               ],
               if (controller.messageKey != null) ...<Widget>[
                 const SizedBox(height: 8),
@@ -722,8 +808,10 @@ class _SubscriptionSelectionState extends State<_SubscriptionSelection> {
               ],
               if (!controller.isLoadingCatalog &&
                   !hasAccess &&
-                  plans.isEmpty &&
-                  (controller.catalogLoaded || controller.messageKey != null))
+                  (plans.isEmpty
+                      ? controller.catalogLoaded ||
+                            controller.messageKey != null
+                      : _refusedByServer(controller)))
                 Padding(
                   padding: const EdgeInsets.only(top: 12),
                   child: OutlinedButton.icon(
@@ -788,7 +876,7 @@ class _SubscriptionSelectionState extends State<_SubscriptionSelection> {
                   key: const ValueKey('subscription-selection-manage'),
                   onPressed: controller.isBusy || !_currentAccount
                       ? null
-                      : controller.openManagement,
+                      : () => _manageSubscription(context, controller),
                   child: Text(
                     context.copy('billing.manage'),
                     textAlign: TextAlign.center,

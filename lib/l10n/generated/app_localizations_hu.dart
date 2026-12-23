@@ -243,11 +243,12 @@ class AppLocalizationsHu extends AppLocalizations {
   String get splitTunnel_title => 'VPN-en kívüli alkalmazások';
 
   @override
-  String get splitTunnel_allInVpn => 'Minden alkalmazás a VPN-t használja.';
+  String get splitTunnel_allInVpn =>
+      'Egyetlen alkalmazás sincs kizárva a VPN-ből.';
 
   @override
   String get splitTunnel_intro =>
-      'A bejelölt alkalmazások nem használják a VPN-t: az Ön szokásos hálózatán keresztül, az Ön valódi IP-címével csatlakoznak. A FuzeVPN mindig a VPN-ben marad.';
+      'A bejelölt alkalmazások nem használják a VPN-t: az Ön szokásos hálózatán keresztül, az Ön valódi IP-címével csatlakoznak. A FuzeVPN nem zárható ki a VPN-ből. Egy másik Android-profilnak, például a munkaprofilnak, saját VPN-re van szüksége.';
 
   @override
   String get splitTunnel_search => 'Alkalmazás keresése';
@@ -269,6 +270,10 @@ class AppLocalizationsHu extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Az aktuális kapcsolat megtartja azt a listát, amellyel elindult. Az új lista a következő csatlakozástól érvényes, vagy azonnal, ha újracsatlakozik.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Újracsatlakozás közben előfordulhat, hogy az összes alkalmazása rövid ideig a szokásos hálózatát használja, az Ön valódi IP-címével.';
 
   @override
   String get splitTunnel_reconnect => 'Újracsatlakozás';
@@ -330,11 +335,14 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Ehhez az eszközhöz már tartozik egy másik AmneziaWG-profil. Új profil létrehozása előtt távolítsd el a régit.';
+      'Ehhez az eszközhöz még mindig egy régi AmneziaWG-profil tartozik. Új profil létrehozásához válasszon másik helyet, vagy távolítsa el ezt az eszközt itt: Fiók → Eszközeim kezelése. Ezután csatlakozzon újra.';
 
   @override
   String get connection_amneziaTimeout =>
       'Az AmneziaWG nem tudott csatlakozni. Próbálj másik protokollt vagy hálózatot.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'Az AmneziaWG nem válaszol';
 
   @override
   String get connection_amneziaRemoved =>
@@ -385,7 +393,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Erősítse meg e-mail-címét, hogy használhassa a VPN-t ezen a telefonon.';
+      'Erősítse meg e-mail-címét, hogy használhassa a VPN-t ezen az eszközön.';
 
   @override
   String get verification_resend => 'E-mail újraküldése';
@@ -520,11 +528,22 @@ class AppLocalizationsHu extends AppLocalizations {
   String get devices_empty => 'Még nincs regisztrált VPN-eszköz.';
 
   @override
+  String get devices_outdated => 'Előfordulhat, hogy ez a lista nem naprakész.';
+
+  @override
   String get devices_firstConnection =>
-      'A telefonja az első csatlakozáskor kerül az eszközei közé.';
+      'Ez az eszköz az első csatlakozáskor kerül az eszközei közé.';
 
   @override
   String get devices_thisDevice => 'Ez az eszköz';
+
+  @override
+  String get devices_removed =>
+      'Ezt az eszközt eltávolították a fiókjából. Az újbóli regisztráláshoz csatlakozzon a VPN-hez.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Ezt az eszközt eltávolították a fiókjából, ezért a VPN-je már nem tud működni. Állítsa le a VPN-t, majd csatlakozzon újra az eszköz ismételt regisztrálásához.';
 
   @override
   String devices_added(Object date) {
@@ -593,7 +612,7 @@ class AppLocalizationsHu extends AppLocalizations {
   String get theme_dark => 'Sötét';
 
   @override
-  String get language_system => 'A telefon nyelve';
+  String get language_system => 'Az eszköz nyelve';
 
   @override
   String get language_fr => 'Français';
@@ -612,7 +631,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Ez a telefon lekapcsolódik a VPN-ről, és elveszíti a hozzáférését. A VPN-kapcsolat adatai a szerver megerősítése után törlődnek.';
+      'Ez az eszköz lekapcsolódik a VPN-ről, és elveszíti a hozzáférését. A VPN-kapcsolat adatai a szerver megerősítése után törlődnek.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -624,7 +643,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'A VPN leáll, és újra be kell jelentkeznie. A titkosított VPN-kulcsai a következő csatlakozáshoz ezen a telefonon maradnak.';
+      'A VPN leáll, és újra be kell jelentkeznie. A titkosított VPN-kulcsai a következő csatlakozáshoz ezen az eszközön maradnak.';
 
   @override
   String get action_cancel => 'Mégse';
@@ -1239,7 +1258,7 @@ class AppLocalizationsHu extends AppLocalizations {
       'openvpn_profile_rejected':
           'A szervertől kapott profil nem kompatibilis. Hozza létre újra ezt az eszközt, és próbálja újra.',
       'openvpn_identity_inconsistent':
-          'A tanúsítvány nem egyezik ennek a telefonnak a biztonságos identitásával. Egyik helyi profilt sem cserélték le.',
+          'A tanúsítvány nem egyezik ennek az eszköznek a biztonságos identitásával. Egyik helyi profilt sem cserélték le.',
       'tls_handshake_failed':
           'A szerver elutasította a TLS-egyeztetést. Ha a probléma továbbra is fennáll, hozza létre újra a profilt.',
       'tls_alert_unknown_ca':
@@ -1513,7 +1532,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Mentse el a jelentést a telefonjára, hogy az alkalmazás bezárása után is megmaradjon.';
+      'Mentse el a jelentést erre az eszközre, hogy az alkalmazás bezárása után is megmaradjon.';
 
   @override
   String get diagnostics_run => 'Diagnosztika futtatása';
@@ -1539,6 +1558,10 @@ class AppLocalizationsHu extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'A küldés sikertelen. A helyi jelentés továbbra is elérhető.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'A küldés nem sikerült, és ez a jelentés már nem érhető el. Futtassa újra a diagnosztikát.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1661,6 +1684,11 @@ class AppLocalizationsHu extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'A P2P jelenleg egyik szerveren sem engedélyezett.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: a P2P már nem engedélyezett.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1818,6 +1846,10 @@ class AppLocalizationsHu extends AppLocalizations {
       'Átmenetileg nem elérhető. A választása megmarad.';
 
   @override
+  String get adBlocker_privateDns =>
+      'Az Android „Privát DNS” beállítása megakadályozhatja a hirdetések blokkolását. Állítsa „Automatikus” értékre.';
+
+  @override
   String get adBlocker_loadFailed =>
       'Ezt a beállítást nem sikerült betölteni. Próbálja újra.';
 
@@ -1863,6 +1895,10 @@ class AppLocalizationsHu extends AppLocalizations {
       'A hálózata címének megtekintéséhez és engedélyezéséhez válassza le a VPN-t.';
 
   @override
+  String get smartDns_otherVpn =>
+      'Egy másik VPN aktív: lehet, hogy ez a cím azé, és nem az otthonáé.';
+
+  @override
   String get smartDns_ipv4Required =>
       'A SmartDNS-hez IPv4-cím szükséges, ez a hálózat viszont nem biztosít ilyet.';
 
@@ -1878,8 +1914,26 @@ class AppLocalizationsHu extends AppLocalizations {
       'Elérte a címmódosítások korlátját. Próbálja újra később.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Legközelebb módosítható: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'A hálózat időközben megváltozott: ellenőrizze az engedélyezett címet.';
+
+  @override
   String get smartDns_setup =>
       'A cím engedélyezése után adja meg ezeket a DNS-címeket tévéje, konzolja vagy routere hálózati beállításaiban.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Cím másolva: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'A címet nem lehet másolni. Írja be úgy, ahogy megjelenik.';
 
   @override
   String get smartDns_fallback =>

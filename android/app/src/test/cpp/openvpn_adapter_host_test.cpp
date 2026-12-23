@@ -10,6 +10,7 @@
 #include <thread>
 #include <vector>
 #include "../../main/cpp/openvpn_core_adapter.cpp"
+#include "host/core_events.h"
 
 // Active in every build, unlike assert(): a failed check names its line and
 // ends the process at once with exit code 1, from any thread, so a worker it
@@ -59,6 +60,10 @@ class Recorder final : public PlatformCallbacks {
     std::lock_guard<std::mutex> lock(mutex_);
     return Has(entry);
   }
+  std::string Last() {
+    std::lock_guard<std::mutex> lock(mutex_);
+    return states_.empty() ? "" : states_.back();
+  }
   int EstablishTun(const TunPlan&) override { return -1; }
   bool ProtectSocket(int) override { return true; }
   std::optional<std::string> PkiCertificate(std::string_view) override { return std::nullopt; }
@@ -92,6 +97,16 @@ ValidatedProfile Profile() {
   p.data_ciphers = {"AES-256-GCM"};
   return p;
 }
+// The state a connected client reports for one event of the real Core, through
+// the original FailureForEvent and state machine.
+std::string Reported(const core_events::CoreEvent& event) {
+  Recorder recorder;
+  ::openvpn::Stop stop;
+  AndroidCoreClient client(&recorder, {}, &stop);
+  client.event({"CONNECTED"});
+  client.event({event.name, event.error, event.fatal, event.info});
+  return recorder.Last();
+}
 ::openvpn::DnsOptions Dns() {
   ::openvpn::DnsOptions options;
   options.servers[0].addresses.push_back({"192.0.2.53", 0});
@@ -111,7 +126,7 @@ int main() {
       std::unique_lock<std::mutex> lock(native_fixture::mutex);
       CHECK(native_fixture::changed.wait_for(lock, 2s, [] { return native_fixture::setup_entered; }));
     }
-    auto stopped = std::async(std::launch::async, [&] { session.Stop(); });
+    auto stopped = std::async(std::launch::async, [&] { session.Stop(false); });
     {
       std::unique_lock<std::mutex> lock(native_fixture::mutex);
       CHECK(native_fixture::changed.wait_for(lock, 2s, [] { return native_fixture::stop_requested; }));
@@ -123,7 +138,7 @@ int main() {
     stopped.get();
     CHECK(native_fixture::stop_observed && native_fixture::stopped_before_run);
     CHECK(!session.IsConnected());
-    session.Stop(); // repeated stop remains safe
+    session.Stop(false); // repeated stop remains safe
     ++cases;
   }
   // Stop can also win before the worker has entered connect at all.
@@ -131,7 +146,7 @@ int main() {
     native_fixture::Reset();
     OpenVpn3CoreSession session;
     CHECK(session.Start(Profile(), "offline.alias", &callbacks));
-    session.Stop();
+    session.Stop(false);
     CHECK(native_fixture::stop_observed);
     ++cases;
   }
@@ -142,7 +157,7 @@ int main() {
     OpenVpn3CoreSession session;
     CHECK(session.Start(Profile(), "offline.alias", &callbacks));
     callbacks.throw_state = true;
-    session.Stop(); // reporting failures cannot escape the worker
+    session.Stop(false); // reporting failures cannot escape the worker
     callbacks.throw_state = false;
     CHECK(!session.IsConnected());
     ++cases;
@@ -153,7 +168,7 @@ int main() {
     OpenVpn3CoreSession session;
     try { session.Start(Profile(), "offline.alias", &callbacks); CHECK(false); }
     catch (const std::runtime_error&) {}
-    session.Stop(); // partially initialized client remains cleanable
+    session.Stop(false); // partially initialized client remains cleanable
     ++cases;
   }
   // A rejected evaluation keeps the stop token without a client: neither Stop
@@ -164,11 +179,11 @@ int main() {
     OpenVpn3CoreSession session;
     CHECK(!session.Start(Profile(), "offline.alias", &callbacks));
     CHECK(!session.IsConnected());
-    session.Stop();
+    session.Stop(false);
     CHECK(!session.Start(Profile(), "offline.alias", &callbacks));
     native_fixture::reject_eval = false;
     CHECK(session.Start(Profile(), "offline.alias", &callbacks));
-    session.Stop();
+    session.Stop(false);
     CHECK(native_fixture::stop_observed && !session.IsConnected());
     ++cases;
   }
@@ -182,7 +197,7 @@ int main() {
     native_fixture::throw_eval = false;
     CHECK(session.Start(Profile(), "offline.alias", &callbacks));
     CHECK(session.Start(Profile(), "offline.alias", &callbacks));
-    session.Stop();
+    session.Stop(false);
     CHECK(native_fixture::stop_observed && !session.IsConnected());
     ++cases;
   }
@@ -210,7 +225,7 @@ int main() {
       std::lock_guard<std::mutex> lock(native_fixture::mutex);
       CHECK(native_fixture::duplicates_open == 0);
     }
-    auto stopped = std::async(std::launch::async, [&] { session.Stop(); });
+    auto stopped = std::async(std::launch::async, [&] { session.Stop(false); });
     CHECK(stopped.wait_for(2s) == std::future_status::ready);
     stopped.get();
     CHECK(!native_fixture::transport_shutdown && native_fixture::duplicates_open == 0);
@@ -221,7 +236,7 @@ int main() {
     CHECK(session.Start(Profile(), "offline.alias", &recorder));
     CHECK(recorder.WaitFor("connected/connected", 2s));
     CHECK(session.IsConnected());
-    session.Stop();
+    session.Stop(false);
     CHECK(native_fixture::stop_observed && native_fixture::duplicates_open == 0);
     ++cases;
   }
@@ -244,7 +259,7 @@ int main() {
       std::lock_guard<std::mutex> lock(native_fixture::mutex);
       CHECK(native_fixture::duplicates_open == 1);
     }
-    auto stopped = std::async(std::launch::async, [&] { session.Stop(); });
+    auto stopped = std::async(std::launch::async, [&] { session.Stop(false); });
     // Without the shutdown, Stop waits on the worker forever.
     CHECK(stopped.wait_for(5s) == std::future_status::ready);
     stopped.get();
@@ -271,7 +286,7 @@ int main() {
     CHECK(recorder.WaitFor("error/openvpn_reconnect_required", 5s));
     CHECK(!session.IsConnected());
     const auto stop_started = std::chrono::steady_clock::now();
-    session.Stop();
+    session.Stop(false);
     CHECK(std::chrono::steady_clock::now() - stop_started < 2s);
     CHECK(native_fixture::transport_shutdown && native_fixture::duplicates_open == 0);
     ++cases;
@@ -291,7 +306,7 @@ int main() {
     CHECK(session.Start(Profile(), "offline.alias", &recorder));
     CHECK(recorder.WaitFor("connected/connected", 3s));
     CHECK(recorder.WaitFor("error/openvpn_reconnect_required", 5s));
-    session.Stop();
+    session.Stop(false);
     CHECK(native_fixture::transport_shutdown && native_fixture::duplicates_open == 0);
     ++cases;
   }
@@ -312,9 +327,71 @@ int main() {
     std::this_thread::sleep_for(800ms);
     CHECK(!recorder.Seen("error/openvpn_reconnect_required"));
     CHECK(session.IsConnected());
-    session.Stop();
+    session.Stop(false);
     CHECK(native_fixture::stop_observed && !native_fixture::transport_shutdown);
     CHECK(native_fixture::duplicates_open == 0);
+    ++cases;
+  }
+  // Every event type of the pinned Core, with its real name and flags. Core
+  // reconnects by itself after a nonfatal error: the adapter must report it as
+  // recoverable, or a tunnel Core would keep is ended with its interface. A
+  // new type of a later Core is judged here too.
+  {
+    int recoverable = 0, fatal = 0;
+    for (const auto& event : core_events::All()) {
+      if (!event.error) continue;
+      const std::string reported = Reported(event);
+      if (event.fatal) {
+        CHECK(reported.starts_with("error/") && reported != "error/openvpn_reconnect_required");
+        ++fatal;
+        continue;
+      }
+      // Raised only by Core's macOS and Windows interfaces (tun/mac, tun/win).
+      if (event.name == "TUN_ERROR") {
+        CHECK(reported == "error/tun_failed");
+        continue;
+      }
+      if (reported != "error/openvpn_reconnect_required") {
+        std::cerr << event.name << " reported as " << reported << '\n';
+        CHECK(false);
+      }
+      ++recoverable;
+    }
+    CHECK(recoverable == 2 && fatal > 20);
+    ++cases;
+  }
+  // A RESTART is judged by its reason. The server's own (its clean stop sends
+  // none) is an interruption; the one Core writes itself when it refuses a
+  // pushed option would only be refused again.
+  {
+    for (const char* message : {"RESTART", "RESTART,", "RESTART,[P]:", "RESTART,server maintenance",
+                                "RESTART,option rejected pushed option"}) {
+      CHECK(Reported(core_events::ForHaltRestart(message)) == "error/openvpn_reconnect_required");
+      ++cases;
+    }
+    CHECK(Reported(core_events::ForHaltRestart("RESTART,rejected pushed option: cipher BF-CBC")) ==
+          "error/openvpn_client_restart");
+    ++cases;
+    CHECK(Reported(core_events::ForHaltRestart("HALT,rejected pushed option")) ==
+          "error/openvpn_client_halted");
+    ++cases;
+  }
+  // The server's refusal reaches Core while the session stops. A stop that
+  // follows a lost network reports it, so that the recovery ends there; the
+  // user's own stop has nothing to recover and stays idle.
+  for (const bool interrupted : {true, false}) {
+    native_fixture::Reset();
+    native_fixture::tick = true;
+    native_fixture::fatal_while_stopping = "TLS_ALERT_CERTIFICATE_REVOKED";
+    Recorder recorder;
+    CoreTimings timings;
+    timings.tick = 10ms;
+    OpenVpn3CoreSession session(timings);
+    CHECK(session.Start(Profile(), "offline.alias", &recorder));
+    CHECK(recorder.WaitFor("connected/connected", 2s));
+    session.Stop(interrupted);
+    CHECK(recorder.Last() == (interrupted ? "error/tls_certificate_revoked" : "idle/disconnected"));
+    CHECK(recorder.Seen("error/tls_certificate_revoked") == interrupted);
     ++cases;
   }
   {
@@ -365,7 +442,7 @@ int main() {
     ValidatedProfile profile = Profile();
     profile.data_ciphers = {"AES-256-GCM", "CHACHA20-POLY1305"};
     CHECK(session.Start(std::move(profile), "offline.alias", &callbacks));
-    session.Stop();
+    session.Stop(false);
     std::lock_guard<std::mutex> lock(native_fixture::mutex);
     CHECK(native_fixture::evaluations == 1);
     CHECK(native_fixture::compression_mode == "no");
@@ -385,7 +462,7 @@ int main() {
     ValidatedProfile profile = Profile();
     profile.content += ending;
     CHECK(session.Start(std::move(profile), "offline.alias", &callbacks));
-    session.Stop();
+    session.Stop(false);
     std::lock_guard<std::mutex> lock(native_fixture::mutex);
     CHECK(native_fixture::content == "offline synthetic profile" + ending +
                                          "pull-filter accept \"cipher AES-256-GCM\"\n"
@@ -406,7 +483,7 @@ int main() {
     CHECK(!session.Start(std::move(profile), "offline.alias", &recorder));
     CHECK(recorder.Seen("error/profile_rejected"));
     CHECK(!session.IsConnected());
-    session.Stop();
+    session.Stop(false);
     std::lock_guard<std::mutex> lock(native_fixture::mutex);
     CHECK(native_fixture::evaluations == 0);
     ++cases;

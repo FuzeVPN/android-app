@@ -230,11 +230,11 @@ class AppLocalizationsZh extends AppLocalizations {
   String get splitTunnel_title => '不使用 VPN 的应用';
 
   @override
-  String get splitTunnel_allInVpn => '所有应用都使用 VPN。';
+  String get splitTunnel_allInVpn => '没有应用被排除在 VPN 之外。';
 
   @override
   String get splitTunnel_intro =>
-      '选中的应用不使用 VPN：它们通过您平常的网络连接，使用您的真实 IP 地址。FuzeVPN 自身始终使用 VPN。';
+      '选中的应用不使用 VPN：它们通过您平常的网络连接，使用您的真实 IP 地址。FuzeVPN 无法被排除。其他 Android 资料（如工作资料）需要单独的 VPN。';
 
   @override
   String get splitTunnel_search => '搜索应用';
@@ -254,6 +254,10 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       '当前连接会保留启动时的列表。新列表将在下次连接时生效；如果您重新连接，则会立即生效。';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      '重新连接期间，您的所有应用可能会短暂使用您平常的网络和真实 IP 地址。';
 
   @override
   String get splitTunnel_reconnect => '重新连接';
@@ -313,10 +317,13 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      '此设备已关联另一个 AmneziaWG 配置文件。请先移除旧配置文件，再创建新的配置文件。';
+      '仍有一个旧的 AmneziaWG 配置文件与此设备关联。要创建新的配置文件，请选择其他位置，或在“账户 → 管理我的设备”中移除此设备，然后重新连接。';
 
   @override
   String get connection_amneziaTimeout => 'AmneziaWG 连接失败。请尝试其他协议或网络。';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG 没有响应';
 
   @override
   String get connection_amneziaRemoved => '已从此设备移除 AmneziaWG 配置文件并删除其密钥。';
@@ -365,7 +372,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get verification_title => '确认您的电子邮件地址';
 
   @override
-  String get verification_message => '请确认您的电子邮件地址，以便在此手机上使用 VPN。';
+  String get verification_message => '请确认您的电子邮件地址，以便在此设备上使用 VPN。';
 
   @override
   String get verification_resend => '重新发送电子邮件';
@@ -491,10 +498,20 @@ class AppLocalizationsZh extends AppLocalizations {
   String get devices_empty => '尚未注册任何 VPN 设备。';
 
   @override
-  String get devices_firstConnection => '您的手机将在首次连接时添加。';
+  String get devices_outdated => '此列表可能不是最新的。';
+
+  @override
+  String get devices_firstConnection => '此设备将在首次连接时添加。';
 
   @override
   String get devices_thisDevice => '此设备';
+
+  @override
+  String get devices_removed => '此设备已从您的账户中移除。如需重新注册，请连接 VPN。';
+
+  @override
+  String get devices_removedVpnOn =>
+      '此设备已从您的账户中移除，因此其 VPN 无法再使用。请停止 VPN，然后重新连接，以再次注册此设备。';
 
   @override
   String devices_added(Object date) {
@@ -561,7 +578,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get theme_dark => '深色';
 
   @override
-  String get language_system => '手机语言';
+  String get language_system => '设备语言';
 
   @override
   String get language_fr => '法语';
@@ -580,7 +597,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      '此手机将断开 VPN 连接并失去访问权限。服务器确认后，此手机的 VPN 连接数据将被移除。';
+      '此设备将断开 VPN 连接并失去访问权限。服务器确认后，此设备的 VPN 连接数据将被移除。';
 
   @override
   String dialog_removeOther(Object name) {
@@ -592,7 +609,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN 将停止，您需要重新登录。加密的 VPN 密钥会保留在此手机上，供您下次连接使用。';
+      'VPN 将停止，您需要重新登录。加密的 VPN 密钥会保留在此设备上，供您下次连接使用。';
 
   @override
   String get action_cancel => '取消';
@@ -1081,7 +1098,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'openvpn_tls_verification_required': '配置文件未明确要求验证服务器证书。',
       'openvpn_cipher_invalid': '服务器提供了不在允许列表中的加密算法。',
       'openvpn_profile_rejected': '从服务器收到的配置文件不兼容。请重新创建设备后重试。',
-      'openvpn_identity_inconsistent': '证书与此手机的安全身份不匹配。未替换本地配置文件。',
+      'openvpn_identity_inconsistent': '证书与此设备的安全身份不匹配。未替换本地配置文件。',
       'tls_handshake_failed': '服务器拒绝了 TLS 协商。如果问题持续存在，请重新创建配置文件。',
       'tls_alert_unknown_ca': '服务器不认可此设备证书的颁发机构。必须检查 OpenVPN 服务器。',
       'tls_alert_bad_certificate': '服务器拒绝了此设备证书。请重新创建设备后重试。',
@@ -1281,7 +1298,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get diagnostics_signedOut => '登录账户后即可发送报告。';
 
   @override
-  String get diagnostics_localLifetime => '将此报告保存到手机上，以便关闭应用后仍能保留。';
+  String get diagnostics_localLifetime => '将此报告保存到此设备上，以便关闭应用后仍能保留。';
 
   @override
   String get diagnostics_run => '运行诊断';
@@ -1306,6 +1323,9 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get diagnostics_failed => '发送失败。本地报告仍可用。';
+
+  @override
+  String get diagnostics_reportGone => '发送失败，且此报告已不可用。请再次运行诊断。';
 
   @override
   String get diagnostics_preparationFailed => '无法准备诊断报告。请重试。';
@@ -1423,6 +1443,11 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get locations_noP2pHint => '目前没有服务器允许 P2P。';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name 不再允许 P2P。';
+  }
 
   @override
   String locations_results(int count) {
@@ -1570,6 +1595,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get adBlocker_unavailable => '暂时不可用。您的选择将被保留。';
 
   @override
+  String get adBlocker_privateDns =>
+      'Android 中设置的“私人 DNS”可能会导致广告无法被拦截。请将其设为“自动”。';
+
+  @override
   String get adBlocker_loadFailed => '无法加载此设置。请重试。';
 
   @override
@@ -1610,6 +1639,9 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartDns_vpnOn => '请断开 VPN，以查看并授权您的网络地址。';
 
   @override
+  String get smartDns_otherVpn => '另一个 VPN 正在运行：此地址可能是该 VPN 的地址，而不是您家的地址。';
+
+  @override
   String get smartDns_ipv4Required => 'SmartDNS 需要 IPv4 地址，而此网络未提供。';
 
   @override
@@ -1622,7 +1654,23 @@ class AppLocalizationsZh extends AppLocalizations {
   String get smartDns_changeLimited => '您已达到地址更改次数上限。请稍后重试。';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return '下次可更改时间：$date';
+  }
+
+  @override
+  String get smartDns_networkChanged => '网络在此期间已更改：请检查已授权的地址。';
+
+  @override
   String get smartDns_setup => '地址获得授权后，请在电视、游戏机或路由器的网络设置中输入这些 DNS 地址。';
+
+  @override
+  String smartDns_copied(Object address) {
+    return '地址已复制：$address';
+  }
+
+  @override
+  String get smartDns_copyFailed => '无法复制地址。请按显示内容手动输入。';
 
   @override
   String get smartDns_fallback => '所选服务器不可用。目前由另一台服务器响应。';
@@ -2423,11 +2471,11 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get splitTunnel_title => '不使用 VPN 的应用';
 
   @override
-  String get splitTunnel_allInVpn => '所有应用都使用 VPN。';
+  String get splitTunnel_allInVpn => '没有应用被排除在 VPN 之外。';
 
   @override
   String get splitTunnel_intro =>
-      '选中的应用不使用 VPN：它们通过您平常的网络连接，使用您的真实 IP 地址。FuzeVPN 自身始终使用 VPN。';
+      '选中的应用不使用 VPN：它们通过您平常的网络连接，使用您的真实 IP 地址。FuzeVPN 无法被排除。其他 Android 资料（如工作资料）需要单独的 VPN。';
 
   @override
   String get splitTunnel_search => '搜索应用';
@@ -2447,6 +2495,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get splitTunnel_reconnectMessage =>
       '当前连接会保留启动时的列表。新列表将在下次连接时生效；如果您重新连接，则会立即生效。';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      '重新连接期间，您的所有应用可能会短暂使用您平常的网络和真实 IP 地址。';
 
   @override
   String get splitTunnel_reconnect => '重新连接';
@@ -2506,10 +2558,13 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get connection_amneziaConflict =>
-      '此设备已关联另一个 AmneziaWG 配置文件。请先移除旧配置文件，再创建新的配置文件。';
+      '仍有一个旧的 AmneziaWG 配置文件与此设备关联。要创建新的配置文件，请选择其他位置，或在“账户 → 管理我的设备”中移除此设备，然后重新连接。';
 
   @override
   String get connection_amneziaTimeout => 'AmneziaWG 连接失败。请尝试其他协议或网络。';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG 没有响应';
 
   @override
   String get connection_amneziaRemoved => '已从此设备移除 AmneziaWG 配置文件并删除其密钥。';
@@ -2558,7 +2613,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get verification_title => '确认您的电子邮件地址';
 
   @override
-  String get verification_message => '请确认您的电子邮件地址，以便在此手机上使用 VPN。';
+  String get verification_message => '请确认您的电子邮件地址，以便在此设备上使用 VPN。';
 
   @override
   String get verification_resend => '重新发送电子邮件';
@@ -2684,10 +2739,20 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get devices_empty => '尚未注册任何 VPN 设备。';
 
   @override
-  String get devices_firstConnection => '您的手机将在首次连接时添加。';
+  String get devices_outdated => '此列表可能不是最新的。';
+
+  @override
+  String get devices_firstConnection => '此设备将在首次连接时添加。';
 
   @override
   String get devices_thisDevice => '此设备';
+
+  @override
+  String get devices_removed => '此设备已从您的账户中移除。如需重新注册，请连接 VPN。';
+
+  @override
+  String get devices_removedVpnOn =>
+      '此设备已从您的账户中移除，因此其 VPN 无法再使用。请停止 VPN，然后重新连接，以再次注册此设备。';
 
   @override
   String devices_added(Object date) {
@@ -2754,7 +2819,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get theme_dark => '深色';
 
   @override
-  String get language_system => '手机语言';
+  String get language_system => '设备语言';
 
   @override
   String get language_fr => '法语';
@@ -2773,7 +2838,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get dialog_removeCurrent =>
-      '此手机将断开 VPN 连接并失去访问权限。服务器确认后，此手机的 VPN 连接数据将被移除。';
+      '此设备将断开 VPN 连接并失去访问权限。服务器确认后，此设备的 VPN 连接数据将被移除。';
 
   @override
   String dialog_removeOther(Object name) {
@@ -2785,7 +2850,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN 将停止，您需要重新登录。加密的 VPN 密钥会保留在此手机上，供您下次连接使用。';
+      'VPN 将停止，您需要重新登录。加密的 VPN 密钥会保留在此设备上，供您下次连接使用。';
 
   @override
   String get action_cancel => '取消';
@@ -3274,7 +3339,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       'openvpn_tls_verification_required': '配置文件未明确要求验证服务器证书。',
       'openvpn_cipher_invalid': '服务器提供了不在允许列表中的加密算法。',
       'openvpn_profile_rejected': '从服务器收到的配置文件不兼容。请重新创建设备后重试。',
-      'openvpn_identity_inconsistent': '证书与此手机的安全身份不匹配。未替换本地配置文件。',
+      'openvpn_identity_inconsistent': '证书与此设备的安全身份不匹配。未替换本地配置文件。',
       'tls_handshake_failed': '服务器拒绝了 TLS 协商。如果问题持续存在，请重新创建配置文件。',
       'tls_alert_unknown_ca': '服务器不认可此设备证书的颁发机构。必须检查 OpenVPN 服务器。',
       'tls_alert_bad_certificate': '服务器拒绝了此设备证书。请重新创建设备后重试。',
@@ -3474,7 +3539,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get diagnostics_signedOut => '登录账户后即可发送报告。';
 
   @override
-  String get diagnostics_localLifetime => '将此报告保存到手机上，以便关闭应用后仍能保留。';
+  String get diagnostics_localLifetime => '将此报告保存到此设备上，以便关闭应用后仍能保留。';
 
   @override
   String get diagnostics_run => '运行诊断';
@@ -3499,6 +3564,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get diagnostics_failed => '发送失败。本地报告仍可用。';
+
+  @override
+  String get diagnostics_reportGone => '发送失败，且此报告已不可用。请再次运行诊断。';
 
   @override
   String get diagnostics_preparationFailed => '无法准备诊断报告。请重试。';
@@ -3616,6 +3684,11 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get locations_noP2pHint => '目前没有服务器允许 P2P。';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name 不再允许 P2P。';
+  }
 
   @override
   String locations_results(int count) {
@@ -3763,6 +3836,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get adBlocker_unavailable => '暂时不可用。您的选择将被保留。';
 
   @override
+  String get adBlocker_privateDns =>
+      'Android 中设置的“私人 DNS”可能会导致广告无法被拦截。请将其设为“自动”。';
+
+  @override
   String get adBlocker_loadFailed => '无法加载此设置。请重试。';
 
   @override
@@ -3803,6 +3880,9 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get smartDns_vpnOn => '请断开 VPN，以查看并授权您的网络地址。';
 
   @override
+  String get smartDns_otherVpn => '另一个 VPN 正在运行：此地址可能是该 VPN 的地址，而不是您家的地址。';
+
+  @override
   String get smartDns_ipv4Required => 'SmartDNS 需要 IPv4 地址，而此网络未提供。';
 
   @override
@@ -3815,7 +3895,23 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get smartDns_changeLimited => '您已达到地址更改次数上限。请稍后重试。';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return '下次可更改时间：$date';
+  }
+
+  @override
+  String get smartDns_networkChanged => '网络在此期间已更改：请检查已授权的地址。';
+
+  @override
   String get smartDns_setup => '地址获得授权后，请在电视、游戏机或路由器的网络设置中输入这些 DNS 地址。';
+
+  @override
+  String smartDns_copied(Object address) {
+    return '地址已复制：$address';
+  }
+
+  @override
+  String get smartDns_copyFailed => '无法复制地址。请按显示内容手动输入。';
 
   @override
   String get smartDns_fallback => '所选服务器不可用。目前由另一台服务器响应。';
@@ -4616,11 +4712,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get splitTunnel_title => '不使用 VPN 的應用程式';
 
   @override
-  String get splitTunnel_allInVpn => '所有應用程式都使用 VPN。';
+  String get splitTunnel_allInVpn => '沒有應用程式被排除在 VPN 之外。';
 
   @override
   String get splitTunnel_intro =>
-      '勾選的應用程式不會使用 VPN：它們會透過您平常的網路連線，並使用您的真實 IP 位址。FuzeVPN 本身始終使用 VPN。';
+      '勾選的應用程式不會使用 VPN：它們會透過您平常的網路連線，並使用您的真實 IP 位址。FuzeVPN 無法被排除。其他 Android 設定檔（例如工作設定檔）需要自己的 VPN。';
 
   @override
   String get splitTunnel_search => '搜尋應用程式';
@@ -4640,6 +4736,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get splitTunnel_reconnectMessage =>
       '目前的連線會保留啟動時的清單。新清單將在下次連線時套用；如果您重新連線，則會立即套用。';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      '重新連線期間，您的所有應用程式可能會短暫使用您平常的網路和真實 IP 位址。';
 
   @override
   String get splitTunnel_reconnect => '重新連線';
@@ -4699,10 +4799,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get connection_amneziaConflict =>
-      '此裝置已連結其他 AmneziaWG 設定檔。請先移除舊設定檔，再建立新的設定檔。';
+      '仍有舊的 AmneziaWG 設定檔與此裝置連結。若要建立新的設定檔，請選擇其他位置，或在「帳戶 → 管理我的裝置」中移除此裝置，然後重新連線。';
 
   @override
   String get connection_amneziaTimeout => 'AmneziaWG 連線失敗。請嘗試其他通訊協定或網路。';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG 沒有回應';
 
   @override
   String get connection_amneziaRemoved => '已從此裝置移除 AmneziaWG 設定檔並刪除其金鑰。';
@@ -4751,7 +4854,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get verification_title => '確認您的電子郵件地址';
 
   @override
-  String get verification_message => '確認您的電子郵件地址，以便在此手機上使用 VPN。';
+  String get verification_message => '確認您的電子郵件地址，以便在此裝置上使用 VPN。';
 
   @override
   String get verification_resend => '重新傳送電子郵件';
@@ -4877,10 +4980,20 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get devices_empty => '尚未註冊任何 VPN 裝置。';
 
   @override
-  String get devices_firstConnection => '您的手機會在首次連線時新增。';
+  String get devices_outdated => '此清單可能不是最新的。';
+
+  @override
+  String get devices_firstConnection => '此裝置會在首次連線時新增。';
 
   @override
   String get devices_thisDevice => '此裝置';
+
+  @override
+  String get devices_removed => '此裝置已從您的帳戶中移除。如要重新註冊，請連線至 VPN。';
+
+  @override
+  String get devices_removedVpnOn =>
+      '此裝置已從您的帳戶中移除，因此其 VPN 無法再運作。請停止 VPN，然後重新連線，以再次註冊此裝置。';
 
   @override
   String devices_added(Object date) {
@@ -4948,7 +5061,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get theme_dark => '深色';
 
   @override
-  String get language_system => '手機語言';
+  String get language_system => '裝置語言';
 
   @override
   String get language_fr => '法文';
@@ -4967,7 +5080,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get dialog_removeCurrent =>
-      '此手機將中斷 VPN 連線並失去存取權。伺服器確認後，將移除此手機的 VPN 連線資料。';
+      '此裝置將中斷 VPN 連線並失去存取權。伺服器確認後，將移除此裝置的 VPN 連線資料。';
 
   @override
   String dialog_removeOther(Object name) {
@@ -4979,7 +5092,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN 將停止，您必須再次登入。您的加密 VPN 金鑰會留在此手機上，以供下次連線使用。';
+      'VPN 將停止，您必須再次登入。您的加密 VPN 金鑰會留在此裝置上，以供下次連線使用。';
 
   @override
   String get action_cancel => '取消';
@@ -5473,7 +5586,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       'openvpn_tls_verification_required': '設定檔未明確要求伺服器憑證驗證。',
       'openvpn_cipher_invalid': '伺服器提供的加密演算法不在允許清單中。',
       'openvpn_profile_rejected': '從伺服器收到的設定檔不相容。請重新建立此裝置並再試一次。',
-      'openvpn_identity_inconsistent': '憑證與此手機的安全身分不相符。未取代任何本機設定檔。',
+      'openvpn_identity_inconsistent': '憑證與此裝置的安全身分不相符。未取代任何本機設定檔。',
       'tls_handshake_failed': '伺服器拒絕 TLS 協商。如果問題持續，請重新建立設定檔。',
       'tls_alert_unknown_ca': '伺服器不信任此裝置憑證的簽發機構。必須檢查 OpenVPN 伺服器。',
       'tls_alert_bad_certificate': '伺服器拒絕此裝置憑證。請在再次嘗試前重新建立裝置。',
@@ -5675,7 +5788,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get diagnostics_signedOut => '登入您的帳戶以傳送報告。';
 
   @override
-  String get diagnostics_localLifetime => '將此報告儲存在手機上，以便關閉應用程式後仍保留。';
+  String get diagnostics_localLifetime => '將此報告儲存在此裝置上，以便關閉應用程式後仍保留。';
 
   @override
   String get diagnostics_run => '執行診斷';
@@ -5700,6 +5813,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get diagnostics_failed => '傳送失敗。您的本機報告仍可使用。';
+
+  @override
+  String get diagnostics_reportGone => '傳送失敗，且此報告已無法使用。請再次執行診斷。';
 
   @override
   String get diagnostics_preparationFailed => '無法準備診斷報告。請再試一次。';
@@ -5817,6 +5933,11 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get locations_noP2pHint => '目前沒有伺服器允許 P2P。';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name 已不再允許 P2P。';
+  }
 
   @override
   String locations_results(int count) {
@@ -5964,6 +6085,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get adBlocker_unavailable => '暫時無法使用。您的選擇將被保留。';
 
   @override
+  String get adBlocker_privateDns =>
+      'Android 中設定的「私人 DNS」可能會使廣告無法被封鎖。請將其設為「自動」。';
+
+  @override
   String get adBlocker_loadFailed => '無法載入此設定。請再試一次。';
 
   @override
@@ -6004,6 +6129,9 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get smartDns_vpnOn => '請中斷 VPN 連線，以查看並授權您網路的位址。';
 
   @override
+  String get smartDns_otherVpn => '另一個 VPN 正在運作：此位址可能是該 VPN 的，而非您家中的。';
+
+  @override
   String get smartDns_ipv4Required => 'SmartDNS 需要 IPv4 位址，但此網路並未提供。';
 
   @override
@@ -6016,7 +6144,23 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get smartDns_changeLimited => '您已達位址變更次數上限。請稍後再試。';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return '下次可變更時間：$date';
+  }
+
+  @override
+  String get smartDns_networkChanged => '網路在此期間已變更：請檢查已授權的位址。';
+
+  @override
   String get smartDns_setup => '位址獲得授權後，請在電視、遊戲主機或路由器的網路設定中輸入這些 DNS 位址。';
+
+  @override
+  String smartDns_copied(Object address) {
+    return '位址已複製：$address';
+  }
+
+  @override
+  String get smartDns_copyFailed => '無法複製位址。請依顯示內容手動輸入。';
 
   @override
   String get smartDns_fallback => '所選的伺服器無法使用。目前暫由另一部伺服器回應。';

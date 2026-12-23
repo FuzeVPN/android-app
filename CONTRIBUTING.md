@@ -35,4 +35,6 @@ compilation are not a qualification of real Google sign-in or VPN behavior.
 
 Maintainers may request changes for correctness, license provenance,
 privacy, compatibility or missing validation. No response-time guarantee is
-made. This repository publishes sources only.
+made. This repository holds the sources; signed APKs are published in its
+[GitHub Releases](https://github.com/FuzeVPN/android-app/releases) (see
+[docs/APK.md](docs/APK.md)).

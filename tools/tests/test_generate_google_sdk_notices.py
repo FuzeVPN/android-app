@@ -15,12 +15,13 @@ notices = importlib.util.module_from_spec(SPEC)
 SPEC.loader.exec_module(notices)
 
 
-def aar(texts):
+def aar(texts, spans=()):
     body, index = b"", {}
     for name, text in texts.items():
         data = text.encode("utf-8")
         index[name] = {"start": len(body), "length": len(data)}
         body += data + b"\n"
+    index.update(spans)
     output = io.BytesIO()
     with zipfile.ZipFile(output, "w") as archive:
         archive.writestr("third_party_licenses.json", json.dumps(index))
@@ -97,6 +98,32 @@ class GoogleSdkNoticeTests(unittest.TestCase):
         self.write_lock(list(self.artifacts) + ["com.google.android.gms:play-services-tasks:18.2.0"])
         self.assertEqual(1, self.run_tool())
         self.assertFalse((self.root / notices.OUTPUT).exists())
+
+    def test_a_notice_span_must_be_integers_inside_the_notice_file(self):
+        coordinate = "com.google.android.gms:play-services-base:18.5.0"
+        texts = {"JSR 305": "NOTICE"}  # The file ends with one more newline: seven bytes.
+        self.assertEqual(0, self.run_tool())
+        generated = (self.root / notices.OUTPUT).read_bytes()
+        for start, length in ((0, -1), (6, -6), (0, 0), (7, 0), (0, 8), (1, 7), (8, 1), (-1, 3), (True, 3), (0, True),
+                              (True, True), (False, 6), (0.0, 6), (0, 6.0), ("0", 6), (0, "6"), (None, 6), (0, None)):
+            with self.subTest(start=start, length=length):
+                self.artifacts[coordinate] = aar(texts, {"Play": {"start": start, "length": length}})
+                self.publish()
+                with self.assertRaisesRegex(notices.NoticeError, f"Invalid notice span for Play in {coordinate}"):
+                    notices.render(self.root, self.cache)
+                self.assertEqual(1, self.run_tool())
+                self.assertEqual(generated, (self.root / notices.OUTPUT).read_bytes())
+        for span in ({}, {"start": 0}, {"length": 6}, [0, 6], None):
+            with self.subTest(span=span):
+                self.artifacts[coordinate] = aar(texts, {"Play": span})
+                self.publish()
+                with self.assertRaisesRegex(notices.NoticeError, f"Invalid notice span for Play in {coordinate}"):
+                    notices.render(self.root, self.cache)
+        for start, length, text in ((0, 6, "NOTICE"), (6, 1, "\n"), (0, 7, "NOTICE\n")):
+            with self.subTest(start=start, length=length):
+                self.artifacts[coordinate] = aar(texts, {"Play": {"start": start, "length": length}})
+                self.publish()
+                self.assertIn(hashlib.sha256(text.encode()).hexdigest(), notices.render(self.root, self.cache))
 
     def test_raw_terminator_is_refused_instead_of_asserted(self):
         with self.assertRaises(notices.NoticeError):

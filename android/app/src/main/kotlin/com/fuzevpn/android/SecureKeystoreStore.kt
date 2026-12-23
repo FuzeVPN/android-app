@@ -61,7 +61,7 @@ internal class SecureKeystoreStore(
         val storageKey = storageKey(scope, key)
         val encoded = encrypt(storageKey, value)
         val amnezia = SecureStorageKeyPolicy.isAmneziaPrivateKey(key)
-        if (storageKey == excludedAppsRecord || amnezia) {
+        if (storageKey in confirmedRecords || amnezia) {
             writeConfirmed(storageKey, encoded, createOnly = amnezia)
         } else {
             preferences.edit().putString(storageKey, encoded).commitEncryptedOrThrow()
@@ -370,7 +370,11 @@ internal class SecureKeystoreStore(
         }
 
         const val GLOBAL_SCOPE = "global"
-        private val excludedAppsRecord = "$FORMAT_VERSION:$GLOBAL_SCOPE:${SecureAppPreference.EXCLUDED_APPS.storageKey}"
+        // The app takes these lists back to their last saved state when a write fails: the refused value must not
+        // return with the next commit. It keeps applying any other refused choice and says so (theme, language,
+        // protocol, location): a later commit may save that one.
+        private val confirmedRecords = setOf(SecureAppPreference.EXCLUDED_APPS, SecureAppPreference.FAVORITE_LOCATIONS)
+            .map { "$FORMAT_VERSION:$GLOBAL_SCOPE:${it.storageKey}" }
         private val encryptedCommitLock = Any()
         private val rollbacks = WeakHashMap<SharedPreferences, MutableMap<String, String?>>()
 

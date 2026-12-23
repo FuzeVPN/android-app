@@ -200,9 +200,11 @@ chaque signature, `apk-sign` exige que la livraison ne contienne que les APK
 déjà signés et nomme tout autre fichier ; `apk-export` refait ce contrôle
 avant son premier reçu. Un fichier laissé par le signataire arrête donc la
 campagne avant la qualification et l’inventaire exclusif : corriger le
-signataire, puis reprendre avec un nouveau nom de campagne. Ce contrat n’a pas
-été vérifié sur le kit réel ; un essai sur un kit de test précède la prochaine
-livraison APK.
+signataire, puis reprendre avec un nouveau nom de campagne. Le kit réel remplit
+le contrat du signataire depuis la première campagne APK, le 12 décembre 2026
+(1.2.1) : `apk-sign` et `apk-finalize` y ont réussi, puis de nouveau pour la
+1.2.2 le même jour et pour la 1.4.0 le 19 décembre. Après une modification du
+signataire, un essai sur un kit de test précède la livraison suivante.
 
 `apk-finalize` exige exactement les trois APK, l’archive de sources et
 l’inventaire, et relie entrées de construction (mode `apk`, trois ABI), APK

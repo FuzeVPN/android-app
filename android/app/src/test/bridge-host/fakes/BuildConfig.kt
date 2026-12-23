@@ -4,7 +4,8 @@ package com.fuzevpn.android
 object BuildConfig {
     const val DEBUG = false
     const val BUILD_TYPE = "release"
-    const val USE_PATCHED_WIREGUARD_AAR = true
+    /** False: the Maven debug runtime. As below, for one test. */
+    @Volatile var USE_PATCHED_WIREGUARD_AAR = true
     const val DEBUG_API_BASE_URL = ""
     /** The stealth engine the build declares (empty: none); a test may change it, HarnessControl.reset restores it. */
     @Volatile var STEALTH_ENGINE_VERSION = "26.11.9"

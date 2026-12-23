@@ -5,7 +5,7 @@
     public native long nativeCreate(com.fuzevpn.android.openvpn.OpenVpnNative$Callback);
     public native boolean nativeDestroy(long);
     public native boolean nativeStart(long, java.lang.String, java.lang.String, java.lang.String, java.lang.String);
-    public native boolean nativeStop(long);
+    public native boolean nativeStop(long, boolean);
     public native boolean nativeIsConnected(long);
     public native long[] nativeStatistics(long);
     public native java.lang.String nativeTunInterfaceName(int);

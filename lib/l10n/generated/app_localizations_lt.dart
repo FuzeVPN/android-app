@@ -243,11 +243,11 @@ class AppLocalizationsLt extends AppLocalizations {
   String get splitTunnel_title => 'Programos už VPN ribų';
 
   @override
-  String get splitTunnel_allInVpn => 'Visos programos naudoja VPN.';
+  String get splitTunnel_allInVpn => 'Nė viena programa nepalikta už VPN ribų.';
 
   @override
   String get splitTunnel_intro =>
-      'Pažymėtos programos nenaudoja VPN: jos jungiasi per jūsų įprastą tinklą, naudodamos jūsų tikrąjį IP adresą. FuzeVPN visada lieka VPN viduje.';
+      'Pažymėtos programos nenaudoja VPN: jos jungiasi per jūsų įprastą tinklą, naudodamos jūsų tikrąjį IP adresą. FuzeVPN negalima palikti už VPN ribų. Kitam Android profiliui, pavyzdžiui, darbo profiliui, reikia atskiro VPN.';
 
   @override
   String get splitTunnel_search => 'Ieškoti programos';
@@ -269,6 +269,10 @@ class AppLocalizationsLt extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Dabartinis ryšys išlaiko sąrašą, su kuriuo buvo pradėtas. Naujas sąrašas taikomas nuo kito prisijungimo arba iškart, jei prisijungsite iš naujo.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Jungiantis iš naujo visos jūsų programos gali trumpam naudoti jūsų įprastą tinklą ir tikrąjį jūsų IP adresą.';
 
   @override
   String get splitTunnel_reconnect => 'Prisijungti iš naujo';
@@ -329,11 +333,14 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Su šiuo įrenginiu susietas kitas „AmneziaWG“ profilis. Prieš kurdami naują profilį pašalinkite senąjį.';
+      'Su šiuo įrenginiu vis dar susietas senas „AmneziaWG“ profilis. Norėdami sukurti naują, pasirinkite kitą vietą arba pašalinkite šį įrenginį skiltyje Paskyra → Tvarkyti mano įrenginius. Tada prisijunkite iš naujo.';
 
   @override
   String get connection_amneziaTimeout =>
       'Nepavyko prisijungti per „AmneziaWG“. Išbandykite kitą protokolą arba tinklą.';
+
+  @override
+  String get connection_amneziaNoAnswer => '„AmneziaWG“ neatsako';
 
   @override
   String get connection_amneziaRemoved =>
@@ -384,7 +391,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Patvirtinkite el. pašto adresą, kad galėtumėte naudoti VPN šiame telefone.';
+      'Patvirtinkite el. pašto adresą, kad galėtumėte naudoti VPN šiame įrenginyje.';
 
   @override
   String get verification_resend => 'Siųsti laišką iš naujo';
@@ -518,11 +525,22 @@ class AppLocalizationsLt extends AppLocalizations {
   String get devices_empty => 'Dar neužregistruotas nė vienas VPN įrenginys.';
 
   @override
+  String get devices_outdated => 'Šis sąrašas gali būti pasenęs.';
+
+  @override
   String get devices_firstConnection =>
-      'Jūsų telefonas bus pridėtas pirmą kartą prisijungus.';
+      'Šis įrenginys bus pridėtas pirmą kartą prisijungus.';
 
   @override
   String get devices_thisDevice => 'Šis įrenginys';
+
+  @override
+  String get devices_removed =>
+      'Šis įrenginys pašalintas iš jūsų paskyros. Prisijunkite prie VPN, kad įrenginį vėl užregistruotumėte.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Šis įrenginys pašalintas iš jūsų paskyros, todėl jo VPN nebegali veikti. Sustabdykite VPN, tada prisijunkite iš naujo, kad įrenginį vėl užregistruotumėte.';
 
   @override
   String devices_added(Object date) {
@@ -593,7 +611,7 @@ class AppLocalizationsLt extends AppLocalizations {
   String get theme_dark => 'Tamsi';
 
   @override
-  String get language_system => 'Telefono kalba';
+  String get language_system => 'Įrenginio kalba';
 
   @override
   String get language_fr => 'Français';
@@ -612,7 +630,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Šis telefonas bus atjungtas nuo VPN ir neteks prieigos. Jo VPN ryšio duomenys bus pašalinti po serverio patvirtinimo.';
+      'Šis įrenginys bus atjungtas nuo VPN ir neteks prieigos. Jo VPN ryšio duomenys bus pašalinti po serverio patvirtinimo.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -624,7 +642,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN bus sustabdytas, o jums reikės prisijungti dar kartą. Užšifruoti VPN raktai liks šiame telefone kitam prisijungimui.';
+      'VPN bus sustabdytas, o jums reikės prisijungti dar kartą. Užšifruoti VPN raktai liks šiame įrenginyje kitam prisijungimui.';
 
   @override
   String get action_cancel => 'Atšaukti';
@@ -1222,7 +1240,7 @@ class AppLocalizationsLt extends AppLocalizations {
       'openvpn_profile_rejected':
           'Iš serverio gautas profilis nesuderinamas. Sukurkite šį įrenginį iš naujo ir bandykite dar kartą.',
       'openvpn_identity_inconsistent':
-          'Sertifikatas neatitinka šio telefono saugios tapatybės. Vietinis profilis nebuvo pakeistas.',
+          'Sertifikatas neatitinka šio įrenginio saugios tapatybės. Vietinis profilis nebuvo pakeistas.',
       'tls_handshake_failed':
           'Serveris atmetė TLS derybas. Jei problema išlieka, sukurkite profilį iš naujo.',
       'tls_alert_unknown_ca':
@@ -1491,7 +1509,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Išsaugokite šią ataskaitą telefone, kad ji liktų uždarius programą.';
+      'Išsaugokite šią ataskaitą šiame įrenginyje, kad ji liktų uždarius programą.';
 
   @override
   String get diagnostics_run => 'Paleisti diagnostiką';
@@ -1517,6 +1535,10 @@ class AppLocalizationsLt extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Nepavyko išsiųsti. Vietinė ataskaita vis dar pasiekiama.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Išsiųsti nepavyko ir ši ataskaita nebepasiekiama. Paleiskite diagnostiką dar kartą.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1640,6 +1662,11 @@ class AppLocalizationsLt extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'Šiuo metu P2P neleidžiamas jokiame serveryje.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: P2P nebeleidžiamas.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1798,6 +1825,10 @@ class AppLocalizationsLt extends AppLocalizations {
       'Laikinai nepasiekiama. Jūsų pasirinkimas išlieka.';
 
   @override
+  String get adBlocker_privateDns =>
+      'Android nustatymas „Privatus DNS“ gali trukdyti blokuoti reklamas. Pasirinkite jo reikšmę „Automatinis“.';
+
+  @override
   String get adBlocker_loadFailed =>
       'Šio nustatymo nepavyko įkelti. Bandykite dar kartą.';
 
@@ -1843,6 +1874,10 @@ class AppLocalizationsLt extends AppLocalizations {
       'Atjunkite VPN, kad pamatytumėte ir autorizuotumėte savo tinklo adresą.';
 
   @override
+  String get smartDns_otherVpn =>
+      'Aktyvus kitas VPN: šis adresas gali būti jo, o ne jūsų namų.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS reikia IPv4 adreso, o šis tinklas jo neteikia.';
 
@@ -1858,8 +1893,26 @@ class AppLocalizationsLt extends AppLocalizations {
       'Pasiekėte adreso keitimų ribą. Bandykite vėliau.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Kitas keitimas galimas: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Per tą laiką tinklas pasikeitė: patikrinkite autorizuotą adresą.';
+
+  @override
   String get smartDns_setup =>
       'Kai jūsų adresas bus autorizuotas, įveskite šiuos DNS adresus savo televizoriaus, konsolės ar maršrutizatoriaus tinklo nustatymuose.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Adresas nukopijuotas: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Nepavyko nukopijuoti adreso. Įveskite jį taip, kaip rodoma.';
 
   @override
   String get smartDns_fallback =>

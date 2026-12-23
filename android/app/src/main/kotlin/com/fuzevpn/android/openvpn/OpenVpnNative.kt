@@ -42,8 +42,9 @@ object OpenVpnNative {
             nativeStart(handle, profile, identityAlias, expectedIpv4, expectedIpv6)
         }.getOrDefault(false)
 
-    fun stop(handle: Long): Boolean = ensureLibraryLoaded() && runCatching {
-        nativeStop(handle)
+    /** [interrupted]: this session was already reported as interrupted (OpenVpnSessionEvents.requestStop). */
+    fun stop(handle: Long, interrupted: Boolean): Boolean = ensureLibraryLoaded() && runCatching {
+        nativeStop(handle, interrupted)
     }.getOrDefault(false)
 
     fun destroy(handle: Long): Boolean = ensureLibraryLoaded() && runCatching {
@@ -90,7 +91,7 @@ object OpenVpnNative {
     external fun nativeCreate(callback: Callback): Long
     external fun nativeDestroy(handle: Long): Boolean
     external fun nativeStart(handle: Long, profile: String, identityAlias: String, expectedIpv4: String, expectedIpv6: String): Boolean
-    external fun nativeStop(handle: Long): Boolean
+    external fun nativeStop(handle: Long, interrupted: Boolean): Boolean
     external fun nativeIsConnected(handle: Long): Boolean
     external fun nativeStatistics(handle: Long): LongArray
     external fun nativeTunInterfaceName(fd: Int): String?

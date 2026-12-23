@@ -9,7 +9,7 @@ import java.util.concurrent.atomic.AtomicInteger
 class Uri(val scheme: String?)
 class IpPrefix(val address: java.net.InetAddress)
 class RouteInfo(val destination: IpPrefix, val isDefaultRoute: Boolean = true)
-class LinkProperties(val routes: List<RouteInfo> = emptyList())
+class LinkProperties(val routes: List<RouteInfo> = emptyList(), val privateDnsServerName: String? = null)
 /** A physical network is Wi-Fi in its legacy info, without extra information, unless it is cellular. */
 open class Network
 /**

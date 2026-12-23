@@ -97,6 +97,30 @@ class InitialTunnelWatchTest {
         at(15_000, sent, Action.FROZEN)
     }
 
+    // Some networks let handshakes through and nothing else: the answer to a new one is no traffic.
+    @Test fun aHandshakeAloneIsNoAnswer() {
+        at(1_000, sent, Action.WAIT)
+        at(5_000, sent, Action.PROBE)
+        at(10_000, sent, Action.PROBE)
+        val again = sent.copy(receivedBytes = 112, sentBytes = 228, latestHandshakeMillis = 200)
+        at(14_000, again, Action.WAIT)
+        at(15_000, again, Action.FROZEN)
+    }
+
+    // The process was paused between two samples: what the second one shows as sent may have left a
+    // moment ago, and its answer is still to come.
+    @Test fun aSingleSampleNeverEstablishesAFreeze() {
+        at(1_000, activation, Action.WAIT)
+        at(29_000, sent, Action.WAIT)
+        at(30_000, received, Action.HEALTHY)
+    }
+
+    @Test fun aPausedObserverStillSeesAFreeze() {
+        at(1_000, activation, Action.WAIT)
+        at(29_000, sent, Action.WAIT)
+        at(30_000, sent, Action.FROZEN)
+    }
+
     @Test fun unavailableStatisticsCannotKeepTheInitialObserverAliveForever() {
         at(1_000, sent, Action.WAIT)
         at(15_000, null, Action.WAIT)

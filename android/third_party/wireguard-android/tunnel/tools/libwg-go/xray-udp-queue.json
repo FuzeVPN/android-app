@@ -1,12 +1,12 @@
 {
   "schema": 1,
-  "purpose": "Larger UDP queues for the local tunnel inbound (LAB 2026-12-02): pipe limit 16 KiB -> 1 MiB, UDP hub capacity 256 -> 2048. Scope the XHTTP client pool to the lifetime of its outbound.",
+  "purpose": "Larger UDP queues for the local tunnel inbound (LAB 2026-12-02): pipe limit 16 KiB -> 1 MiB, UDP hub capacity 256 -> 2048. Scope the XHTTP client pool to the lifetime of its outbound. Close the TCP connection of a REALITY negotiation that fails.",
   "module": "github.com/xtls/xray-core",
   "version": "v1.260327.1-0.20261109052709-676eaf66f8f0",
   "commit": "676eaf66f8f05d4d558ee7a74b4736623d3feeb9",
   "license": "MPL-2.0",
   "patch": "xray-udp-queue.patch",
-  "patch_sha256": "95a36b5c99100f9e9eadd2448eb79950936919c134e0796cd25cc28a94aee229",
+  "patch_sha256": "b00c0aa2f4a3a328a6c7dea4e150791ccf00b9cfd010a997701c37c8d96ebabf",
   "files": [
     {
       "path": "app/proxyman/inbound/worker.go",
@@ -43,6 +43,23 @@
         {
           "before": "\t\tglobalDialerMap[key] = xmuxManager",
           "after": "\t\tif pools != nil {\n\t\t\tpools[key] = xmuxManager\n\t\t}",
+          "count": 1
+        }
+      ]
+    },
+    {
+      "path": "transport/internet/reality/reality.go",
+      "original_sha256": "57f294441278261976787f05a03aa3864691c1a076326909beb6c396ea3ce700",
+      "patched_sha256": "f02b86bc379e427d95a6d46605d4efb83f39316ec6a5f5546e159a743a747955",
+      "substitutions": [
+        {
+          "before": "\tlocalAddr := c.LocalAddr().String()\n\tuConn := &UConn{\n\t\tConfig: config,\n\t}\n",
+          "after": "\t// FuzeVPN: the callers get no connection back with an error, so none of them\n\t// can close c. Once negotiated, c belongs to the caller or to the spider below.\n\tnegotiated := false\n\tdefer func() {\n\t\tif !negotiated {\n\t\t\tc.Close()\n\t\t}\n\t}()\n\tlocalAddr := c.LocalAddr().String()\n\tuConn := &UConn{\n\t\tConfig: config,\n\t}\n",
+          "count": 1
+        },
+        {
+          "before": "\tif err := uConn.HandshakeContext(ctx); err != nil {\n\t\treturn nil, err\n\t}\n",
+          "after": "\tif err := uConn.HandshakeContext(ctx); err != nil {\n\t\treturn nil, err\n\t}\n\tnegotiated = true\n",
           "count": 1
         }
       ]

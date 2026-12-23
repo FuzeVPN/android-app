@@ -242,11 +242,12 @@ class AppLocalizationsKa extends AppLocalizations {
   String get splitTunnel_title => 'VPN-ის გარეთ არსებული აპები';
 
   @override
-  String get splitTunnel_allInVpn => 'ყველა აპი იყენებს VPN-ს.';
+  String get splitTunnel_allInVpn =>
+      'VPN-იდან არცერთი აპი არ არის გამორიცხული.';
 
   @override
   String get splitTunnel_intro =>
-      'მონიშნული აპები არ იყენებს VPN-ს: ისინი თქვენი ჩვეული ქსელით, თქვენი რეალური IP მისამართით უკავშირდება. FuzeVPN ყოველთვის VPN-ში რჩება.';
+      'მონიშნული აპები არ იყენებს VPN-ს: ისინი თქვენი ჩვეული ქსელით, თქვენი რეალური IP მისამართით უკავშირდება. FuzeVPN-ის გამორიცხვა შეუძლებელია. Android-ის სხვა პროფილს, მაგალითად სამსახურის პროფილს, საკუთარი VPN სჭირდება.';
 
   @override
   String get splitTunnel_search => 'აპის ძიება';
@@ -268,6 +269,10 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'მიმდინარე კავშირი ინარჩუნებს სიას, რომლითაც დაიწყო. ახალი სია გამოიყენება შემდეგი დაკავშირებიდან, ან დაუყოვნებლივ, თუ ხელახლა დაუკავშირდებით.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'ხელახლა დაკავშირებისას ყველა თქვენმა აპმა შეიძლება მცირე ხნით თქვენი ჩვეული ქსელი გამოიყენოს, თქვენი რეალური IP მისამართით.';
 
   @override
   String get splitTunnel_reconnect => 'ხელახლა დაკავშირება';
@@ -328,11 +333,14 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'ამ მოწყობილობას AmneziaWG-ის სხვა პროფილი უკავშირდება. ახალი პროფილის შექმნამდე წაშალეთ ძველი.';
+      'ამ მოწყობილობას ჯერ კიდევ AmneziaWG-ის ძველი პროფილი უკავშირდება. ახლის შესაქმნელად აირჩიეთ სხვა მდებარეობა ან წაშალეთ ეს მოწყობილობა განყოფილებაში „ანგარიში → ჩემი მოწყობილობების მართვა“, შემდეგ კი ხელახლა დაუკავშირდით.';
 
   @override
   String get connection_amneziaTimeout =>
       'AmneziaWG-ით დაკავშირება ვერ მოხერხდა. სცადეთ სხვა პროტოკოლი ან ქსელი.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG არ პასუხობს';
 
   @override
   String get connection_amneziaRemoved =>
@@ -383,7 +391,7 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'დაადასტურეთ თქვენი ელფოსტის მისამართი, რათა ამ ტელეფონზე VPN გამოიყენოთ.';
+      'დაადასტურეთ თქვენი ელფოსტის მისამართი, რათა ამ მოწყობილობაზე VPN გამოიყენოთ.';
 
   @override
   String get verification_resend => 'ელფოსტის ხელახლა გაგზავნა';
@@ -517,11 +525,22 @@ class AppLocalizationsKa extends AppLocalizations {
   String get devices_empty => 'VPN მოწყობილობა ჯერ არ არის რეგისტრირებული.';
 
   @override
+  String get devices_outdated => 'ეს სია შეიძლება მოძველებული იყოს.';
+
+  @override
   String get devices_firstConnection =>
-      'თქვენი ტელეფონი პირველი კავშირისას დაემატება.';
+      'ეს მოწყობილობა პირველი კავშირისას დაემატება.';
 
   @override
   String get devices_thisDevice => 'ეს მოწყობილობა';
+
+  @override
+  String get devices_removed =>
+      'ეს მოწყობილობა თქვენი ანგარიშიდან წაიშალა. მის ხელახლა დასარეგისტრირებლად ჩართეთ VPN.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'ეს მოწყობილობა თქვენი ანგარიშიდან წაიშალა, ამიტომ მისი VPN ვეღარ იმუშავებს. გათიშეთ VPN, შემდეგ კი ხელახლა დაუკავშირდით, რომ მოწყობილობა თავიდან დარეგისტრირდეს.';
 
   @override
   String devices_added(Object date) {
@@ -591,7 +610,7 @@ class AppLocalizationsKa extends AppLocalizations {
   String get theme_dark => 'მუქი';
 
   @override
-  String get language_system => 'ტელეფონის ენა';
+  String get language_system => 'მოწყობილობის ენა';
 
   @override
   String get language_fr => 'Français';
@@ -610,7 +629,7 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'ეს ტელეფონი VPN-იდან გაითიშება და წვდომას დაკარგავს. მისი VPN კავშირის მონაცემები სერვერის დადასტურების შემდეგ წაიშლება.';
+      'ეს მოწყობილობა VPN-იდან გაითიშება და წვდომას დაკარგავს. მისი VPN კავშირის მონაცემები სერვერის დადასტურების შემდეგ წაიშლება.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -622,7 +641,7 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN გაითიშება და ხელახლა შესვლა მოგიწევთ. თქვენი დაშიფრული VPN გასაღებები ამ ტელეფონზე შენარჩუნდება შემდეგი კავშირისთვის.';
+      'VPN გაითიშება და ხელახლა შესვლა მოგიწევთ. თქვენი დაშიფრული VPN გასაღებები ამ მოწყობილობაზე შენარჩუნდება შემდეგი კავშირისთვის.';
 
   @override
   String get action_cancel => 'გაუქმება';
@@ -1231,7 +1250,7 @@ class AppLocalizationsKa extends AppLocalizations {
       'openvpn_profile_rejected':
           'სერვერიდან მიღებული პროფილი შეუთავსებელია. ხელახლა შექმენით ეს მოწყობილობა და სცადეთ ხელახლა.',
       'openvpn_identity_inconsistent':
-          'სერტიფიკატი არ შეესაბამება ამ ტელეფონის უსაფრთხო იდენტობას. ლოკალური პროფილი არ შეცვლილა.',
+          'სერტიფიკატი არ შეესაბამება ამ მოწყობილობის უსაფრთხო იდენტობას. ლოკალური პროფილი არ შეცვლილა.',
       'tls_handshake_failed':
           'სერვერმა უარყო TLS მოლაპარაკება. თუ პრობლემა გრძელდება, ხელახლა შექმენით პროფილი.',
       'tls_alert_unknown_ca':
@@ -1504,7 +1523,7 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'მოხსენება აპის დახურვის შემდეგაც რომ დარჩეს, შეინახეთ ის ტელეფონზე.';
+      'მოხსენება აპის დახურვის შემდეგაც რომ დარჩეს, შეინახეთ ის ამ მოწყობილობაზე.';
 
   @override
   String get diagnostics_run => 'დიაგნოსტიკის გაშვება';
@@ -1530,6 +1549,10 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'გაგზავნა ვერ მოხერხდა. თქვენი ლოკალური მოხსენება კვლავ ხელმისაწვდომია.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'გაგზავნა ვერ მოხერხდა და ეს მოხსენება აღარ არის ხელმისაწვდომი. ხელახლა გაუშვით დიაგნოსტიკა.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1652,6 +1675,11 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'ამჟამად P2P არცერთ სერვერზე არ არის დაშვებული.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: P2P აღარ არის დაშვებული.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1808,6 +1836,10 @@ class AppLocalizationsKa extends AppLocalizations {
       'დროებით მიუწვდომელია. თქვენი არჩევანი შენარჩუნებულია.';
 
   @override
+  String get adBlocker_privateDns =>
+      'Android-ში არჩეულმა პარამეტრმა „პირადი DNS“ შეიძლება ხელი შეუშალოს რეკლამის დაბლოკვას. აირჩიეთ „ავტომატური“.';
+
+  @override
   String get adBlocker_loadFailed =>
       'ამ პარამეტრის ჩატვირთვა ვერ მოხერხდა. სცადეთ ხელახლა.';
 
@@ -1852,6 +1884,10 @@ class AppLocalizationsKa extends AppLocalizations {
       'თქვენი ქსელის მისამართის სანახავად და დასაშვებად გათიშეთ VPN.';
 
   @override
+  String get smartDns_otherVpn =>
+      'აქტიურია სხვა VPN: ეს მისამართი შეიძლება მისი იყოს და არა თქვენი სახლის.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS-ს IPv4 მისამართი სჭირდება, ეს ქსელი კი მას არ იძლევა.';
 
@@ -1868,8 +1904,26 @@ class AppLocalizationsKa extends AppLocalizations {
       'თქვენ ამოწურეთ მისამართის შეცვლის ლიმიტი. სცადეთ მოგვიანებით.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'შემდეგი ცვლილება შესაძლებელია: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'ქსელი ამასობაში შეიცვალა: შეამოწმეთ დაშვებული მისამართი.';
+
+  @override
   String get smartDns_setup =>
       'როცა თქვენი მისამართი დაშვებული იქნება, შეიყვანეთ ეს DNS მისამართები თქვენი ტელევიზორის, კონსოლის ან როუტერის ქსელის პარამეტრებში.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'მისამართი კოპირებულია: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'მისამართის კოპირება ვერ მოხერხდა. შეიყვანეთ ის ხელით ისე, როგორც ნაჩვენებია.';
 
   @override
   String get smartDns_fallback =>

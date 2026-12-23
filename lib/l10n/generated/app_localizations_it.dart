@@ -52,7 +52,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get session_stopFailed =>
-      'L\'arresto della VPN non è confermato. Riprova prima di effettuare nuovamente l\'accesso.';
+      'L’arresto della VPN non è confermato. Riprova prima di effettuare nuovamente l’accesso.';
 
   @override
   String get session_cleanupFailed =>
@@ -144,7 +144,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get form_address => 'Indirizzo';
 
   @override
-  String get form_address2 => 'Seconda riga dell\'indirizzo (facoltativa)';
+  String get form_address2 => 'Seconda riga dell’indirizzo (facoltativa)';
 
   @override
   String get form_postalCode => 'Codice postale';
@@ -222,7 +222,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get passwordReset_description =>
-      'Inserisci l\'indirizzo email del tuo account per richiedere un link di reimpostazione della password.';
+      'Inserisci l’indirizzo email del tuo account per richiedere un link di reimpostazione della password.';
 
   @override
   String get passwordReset_send => 'Invia il link';
@@ -243,21 +243,21 @@ class AppLocalizationsIt extends AppLocalizations {
   String get splitTunnel_title => 'App fuori dalla VPN';
 
   @override
-  String get splitTunnel_allInVpn => 'Tutte le app usano la VPN.';
+  String get splitTunnel_allInVpn => 'Nessuna app è esclusa dalla VPN.';
 
   @override
   String get splitTunnel_intro =>
-      'Le app selezionate non usano la VPN: si collegano tramite la tua rete abituale, con il tuo indirizzo IP reale. FuzeVPN resta sempre nella VPN.';
+      'Le app selezionate non usano la VPN: si collegano tramite la tua rete abituale, con il tuo indirizzo IP reale. Non è possibile escludere FuzeVPN. Un altro profilo Android, come il profilo di lavoro, ha bisogno di una propria VPN.';
 
   @override
-  String get splitTunnel_search => 'Cerca un\'app';
+  String get splitTunnel_search => 'Cerca un’app';
 
   @override
   String get splitTunnel_loading => 'Caricamento delle app…';
 
   @override
   String get splitTunnel_loadFailed =>
-      'Impossibile caricare l\'elenco delle app. Riprova.';
+      'Impossibile caricare l’elenco delle app. Riprova.';
 
   @override
   String get splitTunnel_saveFailed =>
@@ -268,7 +268,11 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get splitTunnel_reconnectMessage =>
-      'La connessione in corso mantiene l\'elenco con cui è stata avviata. Il nuovo elenco si applica dalla prossima connessione, oppure subito se ti riconnetti.';
+      'La connessione in corso mantiene l’elenco con cui è stata avviata. Il nuovo elenco si applica dalla prossima connessione, oppure subito se ti riconnetti.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Durante la riconnessione, tutte le tue app potrebbero usare per un attimo la tua rete abituale, con il tuo indirizzo IP reale.';
 
   @override
   String get splitTunnel_reconnect => 'Riconnetti';
@@ -329,11 +333,14 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'A questo dispositivo è associato un altro profilo AmneziaWG. Rimuovi il vecchio profilo prima di crearne uno nuovo.';
+      'A questo dispositivo è ancora associato un vecchio profilo AmneziaWG. Per crearne uno nuovo, scegli un’altra posizione o rimuovi questo dispositivo in Account → Gestisci i miei dispositivi, poi riconnettiti.';
 
   @override
   String get connection_amneziaTimeout =>
       'Connessione con AmneziaWG non riuscita. Prova un altro protocollo o un’altra rete.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG non risponde';
 
   @override
   String get connection_amneziaRemoved =>
@@ -384,10 +391,10 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Conferma il tuo indirizzo email per usare la VPN su questo telefono.';
+      'Conferma il tuo indirizzo email per usare la VPN su questo dispositivo.';
 
   @override
-  String get verification_resend => 'Invia nuovamente l\'email';
+  String get verification_resend => 'Invia nuovamente l’email';
 
   @override
   String get migration_title => 'Cambio di posizione';
@@ -403,7 +410,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get migration_blocked =>
-      'Il cambio di posizione richiede un intervento sul server. Riprova più tardi o contatta l\'assistenza.';
+      'Il cambio di posizione richiede un intervento sul server. Riprova più tardi o contatta l’assistenza.';
 
   @override
   String get migration_progress => 'Avanzamento del cambio di posizione';
@@ -484,7 +491,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get trust_note =>
-      'Chiudere l\'app non arresta la VPN. Per arrestarla, usa Disconnetti.';
+      'Chiudere l’app non arresta la VPN. Per arrestarla, usa Disconnetti.';
 
   @override
   String get locations_none => 'Al momento non è disponibile alcuna posizione.';
@@ -521,11 +528,23 @@ class AppLocalizationsIt extends AppLocalizations {
   String get devices_empty => 'Non è ancora registrato alcun dispositivo VPN.';
 
   @override
+  String get devices_outdated =>
+      'Questo elenco potrebbe non essere aggiornato.';
+
+  @override
   String get devices_firstConnection =>
-      'Il tuo telefono verrà aggiunto alla prima connessione.';
+      'Questo dispositivo verrà aggiunto alla prima connessione.';
 
   @override
   String get devices_thisDevice => 'Questo dispositivo';
+
+  @override
+  String get devices_removed =>
+      'Questo dispositivo è stato rimosso dal tuo account. Connetti la VPN per registrarlo di nuovo.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Questo dispositivo è stato rimosso dal tuo account, quindi la sua VPN non può più funzionare. Arrestala, poi riconnettiti per registrare di nuovo il dispositivo.';
 
   @override
   String devices_added(Object date) {
@@ -574,16 +593,16 @@ class AppLocalizationsIt extends AppLocalizations {
   String get settings_licenses => 'Licenze dei componenti';
 
   @override
-  String get settings_licensesDetail => 'Software utilizzato nell\'app';
+  String get settings_licensesDetail => 'Software utilizzato nell’app';
 
   @override
   String settings_licensesLegalese(String url) {
-    return 'Codice sorgente dell\'app e dei suoi componenti con licenza MPL-2.0: $url';
+    return 'Codice sorgente dell’app e dei suoi componenti con licenza MPL-2.0: $url';
   }
 
   @override
   String get settings_background =>
-      'La VPN resta attiva quando esci dall\'app. Per arrestarla, usa Disconnetti nella scheda Connessione.';
+      'La VPN resta attiva quando esci dall’app. Per arrestarla, usa Disconnetti nella scheda Connessione.';
 
   @override
   String get theme_system => 'Sistema';
@@ -595,7 +614,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get theme_dark => 'Scuro';
 
   @override
-  String get language_system => 'Lingua del telefono';
+  String get language_system => 'Lingua del dispositivo';
 
   @override
   String get language_fr => 'Français';
@@ -614,11 +633,11 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Questo telefono verrà disconnesso dalla VPN e perderà l\'accesso. I dati della sua connessione VPN verranno rimossi dopo la conferma del server.';
+      'Questo dispositivo verrà disconnesso dalla VPN e perderà l’accesso. I dati della sua connessione VPN verranno rimossi dopo la conferma del server.';
 
   @override
   String dialog_removeOther(Object name) {
-    return 'L\'accesso VPN per “$name” verrà revocato. Questa operazione non può essere annullata.';
+    return 'L’accesso VPN per “$name” verrà revocato. Questa operazione non può essere annullata.';
   }
 
   @override
@@ -626,7 +645,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'La VPN verrà arrestata e dovrai effettuare nuovamente l\'accesso. Le tue chiavi VPN crittografate resteranno su questo telefono per la prossima connessione.';
+      'La VPN verrà arrestata e dovrai effettuare nuovamente l’accesso. Le tue chiavi VPN crittografate resteranno su questo dispositivo per la prossima connessione.';
 
   @override
   String get action_cancel => 'Annulla';
@@ -651,17 +670,17 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get notice_sessionExpired_message =>
-      'La tua sessione è scaduta. Effettua nuovamente l\'accesso.';
+      'La tua sessione è scaduta. Effettua nuovamente l’accesso.';
 
   @override
   String get notice_connectionFailed_title => 'Connessione non riuscita';
 
   @override
   String get notice_invalidCredentials_message =>
-      'L\'indirizzo email o la password non sono corretti.';
+      'L’indirizzo email o la password non sono corretti.';
 
   @override
-  String get notice_emailVerification_title => 'Conferma dell\'email richiesta';
+  String get notice_emailVerification_title => 'Conferma dell’email richiesta';
 
   @override
   String get notice_emailVerification_message =>
@@ -679,7 +698,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get notice_identityRenewal_title =>
-      'L\'identità VPN deve essere rinnovata';
+      'L’identità VPN deve essere rinnovata';
 
   @override
   String get notice_identityRenewal_message =>
@@ -697,7 +716,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get notice_migrationBlocked_message =>
-      'Il cambio di posizione richiede un intervento sul server. Riprova più tardi o contatta l\'assistenza.';
+      'Il cambio di posizione richiede un intervento sul server. Riprova più tardi o contatta l’assistenza.';
 
   @override
   String get notice_targetUnavailable_title =>
@@ -727,7 +746,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get notice_wireguardTimeout_message =>
-      'La connessione WireGuard ha impiegato troppo tempo. Riprova o scegli un\'altra posizione.';
+      'La connessione WireGuard ha impiegato troppo tempo. Riprova o scegli un’altra posizione.';
 
   @override
   String get notice_tlsFailed_title => 'Connessione sicura rifiutata';
@@ -738,7 +757,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get notice_tunRejected_title =>
-      'Android ha rifiutato l\'interfaccia VPN';
+      'Android ha rifiutato l’interfaccia VPN';
 
   @override
   String get notice_tunRejected_message =>
@@ -749,7 +768,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get notice_openvpnStart_message =>
-      'Il motore OpenVPN non ha completato l\'avvio. Riprova. Se il problema persiste, contatta l\'assistenza.';
+      'Il motore OpenVPN non ha completato l’avvio. Riprova. Se il problema persiste, contatta l’assistenza.';
 
   @override
   String notice_diagnosticCode(Object code) {
@@ -781,7 +800,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'flutter_disconnect_unexpected': 'Impossibile disconnettersi',
       'device_revoked': 'Dispositivo rimosso',
       'revoke_unexpected': 'Impossibile rimuovere il dispositivo',
-      'identity_renewal_unexpected': 'Impossibile rinnovare l\'identità',
+      'identity_renewal_unexpected': 'Impossibile rinnovare l’identità',
       'openvpn_renewal_unexpected': 'Impossibile rinnovare OpenVPN',
       'location_migration_blocked': 'Cambio di posizione bloccato',
       'location_migration_slow': 'Cambio di posizione ancora in corso',
@@ -804,9 +823,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String notice_controller_message(String code, String target) {
     String _temp0 = intl.Intl.selectLogic(code, {
       'account_created_email_unavailable':
-          'L\'account è stato creato, ma non è stato possibile inviare l\'email di verifica. Usa l\'opzione per inviarla nuovamente nell\'app.',
+          'L’account è stato creato, ma non è stato possibile inviare l’email di verifica. Usa l’opzione per inviarla nuovamente nell’app.',
       'password_reset_sent':
-          'La tua richiesta è stata ricevuta. Se un account corrisponde a questo indirizzo, potresti ricevere un\'email. Controlla anche la cartella dello spam.',
+          'La tua richiesta è stata ricevuta. Se un account corrisponde a questo indirizzo, potresti ricevere un’email. Controlla anche la cartella dello spam.',
       'verification_email_sent':
           'È stata appena inviata una nuova email di verifica.',
       'location_migration_pending':
@@ -815,21 +834,21 @@ class AppLocalizationsIt extends AppLocalizations {
       'protocol_unavailable_at_location':
           'Il protocollo selezionato non è offerto da questa posizione. Aggiorna le posizioni o scegli un altro protocollo.',
       'vpn_permission_denied':
-          'Android ha negato l\'autorizzazione VPN. Avvia nuovamente la connessione e accetta la richiesta del sistema.',
+          'Android ha negato l’autorizzazione VPN. Avvia nuovamente la connessione e accetta la richiesta del sistema.',
       'vpn_permission_other_vpn':
           'Android non ha concesso a FuzeVPN l’autorizzazione VPN perché è attiva un’altra app VPN. Se è impostata come VPN sempre attiva, disattiva questa opzione nelle impostazioni VPN di Android, poi riprova.',
       'revoked_identity_device_limit':
-          'L\'accesso VPN di questo dispositivo è stato rimosso e il limite di dispositivi è stato raggiunto. Rimuovi un dispositivo da Account → Gestisci i miei dispositivi.',
+          'L’accesso VPN di questo dispositivo è stato rimosso e il limite di dispositivi è stato raggiunto. Rimuovi un dispositivo da Account → Gestisci i miei dispositivi.',
       'tunnel_start_unexpected':
           'Un errore imprevisto ha interrotto la preparazione del tunnel. Controlla il codice diagnostico e riprova.',
       'flutter_disconnect_timeout':
-          'Android non ha confermato in tempo l\'arresto della VPN. Prova ad arrestarla nuovamente.',
+          'Android non ha confermato in tempo l’arresto della VPN. Prova ad arrestarla nuovamente.',
       'flutter_disconnect_unexpected':
-          'Un errore imprevisto ha impedito di confermare l\'arresto del tunnel.',
+          'Un errore imprevisto ha impedito di confermare l’arresto del tunnel.',
       'device_revoked':
-          'L\'accesso VPN del dispositivo è stato revocato e i suoi segreti locali sono stati rimossi.',
+          'L’accesso VPN del dispositivo è stato revocato e i suoi segreti locali sono stati rimossi.',
       'revoke_unexpected':
-          'Non è stato possibile rimuovere il dispositivo. Aggiorna l\'elenco e riprova.',
+          'Non è stato possibile rimuovere il dispositivo. Aggiorna l’elenco e riprova.',
       'identity_renewal_unexpected':
           'Non è stato possibile creare la nuova identità VPN. Aggiorna i dispositivi e riprova.',
       'openvpn_renewal_unexpected':
@@ -853,7 +872,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'stealth_update_required':
           'Stealth richiede una versione più recente di FuzeVPN. Aggiorna l’app da Google Play.',
       'other':
-          'Non è stato possibile completare l\'operazione. Riprova o invia il codice diagnostico all\'assistenza.',
+          'Non è stato possibile completare l’operazione. Riprova o invia il codice diagnostico all’assistenza.',
     });
     return '$_temp0';
   }
@@ -863,7 +882,7 @@ class AppLocalizationsIt extends AppLocalizations {
     String _temp0 = intl.Intl.selectLogic(code, {
       'unauthorized': 'Sessione scaduta',
       'invalid_credentials': 'Accesso non riuscito',
-      'email_verification_required': 'Conferma dell\'email richiesta',
+      'email_verification_required': 'Conferma dell’email richiesta',
       'verification_email_cooldown': 'Email già inviata',
       'rate_limited': 'Troppi tentativi',
       'invalid_registration': 'Le informazioni devono essere corrette',
@@ -873,7 +892,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'invalid_location': 'Posizione non disponibile',
       'device_limit': 'Limite di dispositivi raggiunto',
       'device_exists': 'Identità VPN già in uso',
-      'device_identity_revoked': 'L\'identità VPN deve essere rinnovata',
+      'device_identity_revoked': 'L’identità VPN deve essere rinnovata',
       'device_location_locked':
           'È necessario aggiornare il cambio di posizione',
       'location_migration_pending': 'Cambio di posizione in corso',
@@ -914,9 +933,9 @@ class AppLocalizationsIt extends AppLocalizations {
   String notice_api_message(String code) {
     String _temp0 = intl.Intl.selectLogic(code, {
       'unauthorized':
-          'La tua sessione è scaduta. Effettua nuovamente l\'accesso.',
+          'La tua sessione è scaduta. Effettua nuovamente l’accesso.',
       'invalid_credentials':
-          'L\'indirizzo email o la password non sono corretti.',
+          'L’indirizzo email o la password non sono corretti.',
       'email_verification_required':
           'Conferma il tuo indirizzo email prima di aggiungere un dispositivo VPN.',
       'invalid_registration':
@@ -924,8 +943,8 @@ class AppLocalizationsIt extends AppLocalizations {
       'email_exists': 'Un account utilizza già questo indirizzo email.',
       'invalid_profile': 'Controlla le informazioni del tuo profilo.',
       'invalid_device':
-          'Il nome o l\'identità locale di questo dispositivo non sono validi.',
-      'invalid_location': 'Aggiorna l\'elenco delle posizioni e riprova.',
+          'Il nome o l’identità locale di questo dispositivo non sono validi.',
+      'invalid_location': 'Aggiorna l’elenco delle posizioni e riprova.',
       'device_limit':
           'Rimuovi un dispositivo esistente prima di aggiungerne un altro.',
       'device_exists':
@@ -933,18 +952,18 @@ class AppLocalizationsIt extends AppLocalizations {
       'device_identity_revoked':
           'Questa identità è stata rimossa. È necessario creare una nuova identità locale.',
       'device_location_locked':
-          'La posizione di questo dispositivo è appena cambiata. L\'app riprenderà il cambio in corso.',
+          'La posizione di questo dispositivo è appena cambiata. L’app riprenderà il cambio in corso.',
       'location_migration_pending': 'È già in corso un cambio di posizione.',
       'location_migration_blocked':
-          'Il cambio di posizione richiede un intervento sul server. Riprova più tardi o contatta l\'assistenza.',
+          'Il cambio di posizione richiede un intervento sul server. Riprova più tardi o contatta l’assistenza.',
       'target_ca_mismatch':
           'Questo server non è ancora compatibile con il profilo OpenVPN attuale.',
       'location_migration_conflict':
           'Aggiorna i dispositivi, poi riprova a cambiare posizione.',
       'server_full':
-          'Questa posizione ha raggiunto il limite di connessioni. Scegli un\'altra posizione o riprova più tardi.',
+          'Questa posizione ha raggiunto il limite di connessioni. Scegli un’altra posizione o riprova più tardi.',
       'capacity_unavailable':
-          'Non possiamo confermare se questa posizione è disponibile in questo momento. Scegli un\'altra posizione o riprova più tardi.',
+          'Non possiamo confermare se questa posizione è disponibile in questo momento. Scegli un’altra posizione o riprova più tardi.',
       'target_unavailable': 'Questo server è temporaneamente non disponibile.',
       'not_found': 'Questo elemento non è più disponibile nel tuo account.',
       'invalid_openvpn_csr': 'Crea una nuova identità OpenVPN e riprova.',
@@ -962,7 +981,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'openvpn_signer_unavailable':
           'Il servizio OpenVPN è temporaneamente non disponibile.',
       'email_delivery_unavailable':
-          'Non è stato possibile inviare l\'email. Riprova più tardi.',
+          'Non è stato possibile inviare l’email. Riprova più tardi.',
       'invalid_token':
           'Questo link non è valido o è scaduto. Richiedine uno nuovo.',
       'network_unavailable': 'Controlla la connessione Internet e riprova.',
@@ -972,7 +991,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'ipv6_unavailable':
           'Al momento il server non può attivare IPv6. Riprova più tardi.',
       'invalid_ip_families':
-          'La configurazione del tunnel è incompleta o non corrisponde agli indirizzi autorizzati. Riprova dall\'app.',
+          'La configurazione del tunnel è incompleta o non corrisponde agli indirizzi autorizzati. Riprova dall’app.',
       'openvpn_renewal_expired':
           'Il certificato OpenVPN è scaduto. Avvia una nuova connessione nell’app per rinnovarlo.',
       'network_offline': 'Controlla il Wi-Fi o i dati mobili e riprova.',
@@ -1052,7 +1071,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'vpn_permission_denied': 'Autorizzazione VPN negata',
       'vpn_permission_other_vpn': 'È attiva un’altra VPN',
       'vpn_permission_request_failed':
-          'Impossibile richiedere l\'autorizzazione',
+          'Impossibile richiedere l’autorizzazione',
       'wireguard_foreground_service_unavailable':
           'Servizio WireGuard non disponibile',
       'wireguard_identity_invalid': 'Chiave WireGuard locale non valida',
@@ -1090,10 +1109,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'tls_certificate_expired': 'Certificato TLS scaduto',
       'tls_certificate_revoked': 'Certificato TLS revocato',
       'transport_failed': 'Server OpenVPN irraggiungibile',
-      'tun_configuration_rejected': 'Impossibile creare l\'interfaccia OpenVPN',
+      'tun_configuration_rejected': 'Impossibile creare l’interfaccia OpenVPN',
       'tun_setup_failed': 'Configurazione TUN OpenVPN non riuscita',
       'tun_interface_create_failed':
-          'Creazione dell\'interfaccia OpenVPN non riuscita',
+          'Creazione dell’interfaccia OpenVPN non riuscita',
       'tun_interface_disabled': 'Interfaccia OpenVPN disabilitata',
       'tun_halted': 'Interfaccia OpenVPN interrotta',
       'tun_already_established': 'Interfaccia OpenVPN già aperta',
@@ -1101,7 +1120,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'tun_routes_missing': 'Route OpenVPN mancanti',
       'tun_dns_missing': 'DNS OpenVPN mancante',
       'tun_permission_revoked': 'Autorizzazione VPN revocata',
-      'tun_establish_returned_null': 'Android ha rifiutato l\'interfaccia VPN',
+      'tun_establish_returned_null': 'Android ha rifiutato l’interfaccia VPN',
       'openvpn_service_start_failed': 'Servizio OpenVPN non disponibile',
       'openvpn_operation_timeout': 'La chiamata OpenVPN è scaduta',
       'openvpn_start_failed': 'Avvio di OpenVPN rifiutato',
@@ -1158,15 +1177,15 @@ class AppLocalizationsIt extends AppLocalizations {
   String notice_native_message(String code, String protocol) {
     String _temp0 = intl.Intl.selectLogic(code, {
       'system_vpn_resume_unavailable':
-          'Android non trova una sessione VPN ripristinabile. Avvia una nuova connessione nell\'app.',
+          'Android non trova una sessione VPN ripristinabile. Avvia una nuova connessione nell’app.',
       'system_vpn_resume_corrupt':
           'I dati salvati per la ripresa della VPN non sono validi e non verranno utilizzati. Avvia una nuova connessione.',
       'system_vpn_resume_session_invalid':
-          'La sessione salvata non può più riprendere la VPN. Accedi nuovamente nell\'app.',
+          'La sessione salvata non può più riprendere la VPN. Accedi nuovamente nell’app.',
       'system_vpn_resume_identity_changed':
-          'L\'identità VPN locale è cambiata. La ripresa è stata arrestata; avvia una nuova connessione.',
+          'L’identità VPN locale è cambiata. La ripresa è stata arrestata; avvia una nuova connessione.',
       'system_vpn_resume_identity_invalid':
-          'L\'identità per la ripresa non è valida. Avvia una nuova connessione.',
+          'L’identità per la ripresa non è valida. Avvia una nuova connessione.',
       'system_vpn_resume_storage_failed':
           'Android non ha potuto leggere o aggiornare i dati crittografati per la ripresa. Avvia una nuova connessione.',
       'system_vpn_resume_network_timeout':
@@ -1174,11 +1193,11 @@ class AppLocalizationsIt extends AppLocalizations {
       'system_vpn_resume_blocked':
           'La ripresa della VPN è bloccata. Controlla le impostazioni di Android, poi avvia una nuova connessione.',
       'system_vpn_resume_failed':
-          'Ripresa della VPN Android non riuscita. Avvia una nuova connessione nell\'app.',
+          'Ripresa della VPN Android non riuscita. Avvia una nuova connessione nell’app.',
       'system_vpn_resume_error_invalid':
           'Android ha restituito un errore di ripresa inutilizzabile. Avvia una nuova connessione.',
       'wireguard_identity_store_failed':
-          'Android non ha potuto salvare l\'identità WireGuard crittografata di questo account.',
+          'Android non ha potuto salvare l’identità WireGuard crittografata di questo account.',
       'wireguard_identity_unavailable':
           'Non è disponibile alcuna identità WireGuard utilizzabile per questa connessione.',
       'vpn_host_destroyed':
@@ -1188,9 +1207,9 @@ class AppLocalizationsIt extends AppLocalizations {
       'openvpn_renewal_required':
           'Non è stato possibile rinnovare automaticamente il certificato OpenVPN. Avvia una nuova connessione nell’app.',
       'openvpn_recovery_failed':
-          'Ripristino automatico non riuscito. Avvia una nuova connessione nell\'app.',
+          'Ripristino automatico non riuscito. Avvia una nuova connessione nell’app.',
       'openvpn_recovery_exhausted':
-          'Il ripristino automatico è già stato utilizzato. Avvia una nuova connessione nell\'app.',
+          'Il ripristino automatico è già stato utilizzato. Avvia una nuova connessione nell’app.',
       'vpn_permission_required':
           'Android richiede una nuova autorizzazione VPN prima di avviare il tunnel.',
       'vpn_permission_denied':
@@ -1204,21 +1223,21 @@ class AppLocalizationsIt extends AppLocalizations {
       'wireguard_identity_invalid':
           'La chiave WireGuard crittografata di questo account non è leggibile o non è valida.',
       'wireguard_identity_in_use':
-          'Un\'altra operazione sta ancora usando la chiave WireGuard di questo account.',
+          'Un’altra operazione sta ancora usando la chiave WireGuard di questo account.',
       'wireguard_configuration_invalid':
-          'L\'indirizzo WireGuard, il DNS, la chiave del server o le route ricevuti non sono validi.',
+          'L’indirizzo WireGuard, il DNS, la chiave del server o le route ricevuti non sono validi.',
       'wireguard_operation_pending':
-          'L\'operazione WireGuard precedente non ha ancora rilasciato il servizio nativo.',
+          'L’operazione WireGuard precedente non ha ancora rilasciato il servizio nativo.',
       'wireguard_start_failed':
-          'Il motore WireGuard ha rifiutato l\'attivazione della configurazione.',
+          'Il motore WireGuard ha rifiutato l’attivazione della configurazione.',
       'wireguard_stop_timeout':
-          'Il servizio WireGuard non ha confermato il rilascio dell\'interfaccia VPN entro il limite di tempo.',
+          'Il servizio WireGuard non ha confermato il rilascio dell’interfaccia VPN entro il limite di tempo.',
       'wireguard_handshake_timeout':
-          'Il tunnel non ha confermato in tempo l\'handshake con il server.',
+          'Il tunnel non ha confermato in tempo l’handshake con il server.',
       'openvpn_connection_timeout':
           'OpenVPN non ha confermato in tempo la connessione al server.',
       'openvpn_core_unavailable':
-          'Questa versione dell\'app non contiene un motore OpenVPN utilizzabile.',
+          'Questa versione dell’app non contiene un motore OpenVPN utilizzabile.',
       'openvpn_operation_pending':
           'Il motore nativo mantiene ancora la sessione OpenVPN precedente e rifiuta di crearne una seconda.',
       'openvpn_stop_timeout':
@@ -1226,7 +1245,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'openvpn_profile_unavailable':
           'Non è possibile leggere alcun profilo OpenVPN convalidato per questa connessione.',
       'openvpn_native_failed':
-          'Un errore dell\'app ha interrotto OpenVPN. Prova a connetterti nuovamente. Se il problema continua, esegui una diagnostica.',
+          'Un errore dell’app ha interrotto OpenVPN. Prova a connetterti nuovamente. Se il problema continua, esegui una diagnostica.',
       'openvpn_key_generation_failed':
           'Android Keystore non ha potuto creare o leggere la chiave privata P-256 non esportabile.',
       'openvpn_csr_generation_failed':
@@ -1234,21 +1253,21 @@ class AppLocalizationsIt extends AppLocalizations {
       'openvpn_identity_store_failed':
           'Non è stato possibile salvare il certificato o il profilo OpenVPN nella memoria crittografata.',
       'openvpn_identity_clear_failed':
-          'Android non ha potuto rimuovere completamente l\'identità OpenVPN locale di questo account.',
+          'Android non ha potuto rimuovere completamente l’identità OpenVPN locale di questo account.',
       'openvpn_identity_in_use':
           'Una sessione OpenVPN nativa sta ancora usando la chiave o il certificato di questo dispositivo.',
       'openvpn_tls_verification_required':
           'Il profilo non richiede esplicitamente la verifica del certificato del server.',
       'openvpn_cipher_invalid':
-          'Il server ha fornito un algoritmo di cifratura che non è nell\'elenco consentito.',
+          'Il server ha fornito un algoritmo di cifratura che non è nell’elenco consentito.',
       'openvpn_profile_rejected':
           'Il profilo ricevuto dal server è incompatibile. Ricrea questo dispositivo e riprova.',
       'openvpn_identity_inconsistent':
-          'Il certificato non corrisponde all\'identità sicura di questo telefono. Nessun profilo locale è stato sostituito.',
+          'Il certificato non corrisponde all’identità sicura di questo dispositivo. Nessun profilo locale è stato sostituito.',
       'tls_handshake_failed':
           'Il server ha rifiutato la negoziazione TLS. Ricrea il profilo se il problema persiste.',
       'tls_alert_unknown_ca':
-          'Il server non riconosce l\'autorità del certificato di questo dispositivo. È necessario controllare il server OpenVPN.',
+          'Il server non riconosce l’autorità del certificato di questo dispositivo. È necessario controllare il server OpenVPN.',
       'tls_alert_bad_certificate':
           'Il server ha rifiutato il certificato di questo dispositivo. Ricrea il dispositivo prima di riprovare.',
       'tls_alert_unsupported_certificate':
@@ -1258,7 +1277,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'tls_alert_misc':
           'Il server ha restituito un avviso TLS al di fuori delle categorie di certificato e versione.',
       'tls_signature_algorithm_rejected':
-          'Il server ha rifiutato l\'algoritmo ECDSA P-256 della chiave di Android Keystore.',
+          'Il server ha rifiutato l’algoritmo ECDSA P-256 della chiave di Android Keystore.',
       'tls_handshake_rejected':
           'Il server ha interrotto la negoziazione TLS prima della connessione.',
       'tls_version_rejected':
@@ -1272,13 +1291,13 @@ class AppLocalizationsIt extends AppLocalizations {
       'tun_configuration_rejected':
           'Android ha rifiutato la configurazione di rete richiesta da OpenVPN.',
       'tun_setup_failed':
-          'OpenVPN Core ha rifiutato il piano di rete prima di creare l\'interfaccia Android.',
+          'OpenVPN Core ha rifiutato il piano di rete prima di creare l’interfaccia Android.',
       'tun_interface_create_failed':
-          'OpenVPN Core non ha potuto ottenere l\'interfaccia TUN da Android VpnService.',
+          'OpenVPN Core non ha potuto ottenere l’interfaccia TUN da Android VpnService.',
       'tun_interface_disabled':
-          'Android o OpenVPN Core ha disabilitato l\'interfaccia TUN durante la connessione.',
+          'Android o OpenVPN Core ha disabilitato l’interfaccia TUN durante la connessione.',
       'tun_halted':
-          'OpenVPN Core ha ricevuto una richiesta di arresto dell\'interfaccia TUN.',
+          'OpenVPN Core ha ricevuto una richiesta di arresto dell’interfaccia TUN.',
       'tun_already_established':
           'OpenVPN ha richiesto una seconda interfaccia nella stessa connessione. Il tunnel è stato arrestato per motivi di sicurezza.',
       'tun_addresses_missing':
@@ -1287,23 +1306,23 @@ class AppLocalizationsIt extends AppLocalizations {
           'Il server non ha fornito route del tunnel utilizzabili.',
       'tun_dns_missing': 'Il server non ha fornito un server DNS utilizzabile.',
       'tun_permission_revoked':
-          'Android ha revocato l\'autorizzazione VPN durante la connessione.',
+          'Android ha revocato l’autorizzazione VPN durante la connessione.',
       'tun_establish_returned_null':
-          'Android non ha creato l\'interfaccia, in genere perché un\'altra VPN è ancora attiva.',
+          'Android non ha creato l’interfaccia, in genere perché un’altra VPN è ancora attiva.',
       'openvpn_service_start_failed':
           'Android non ha potuto avviare il servizio OpenVPN in primo piano.',
       'openvpn_operation_timeout':
           'Una chiamata JNI a OpenVPN Core ha superato la durata massima.',
       'openvpn_start_failed':
-          'Il servizio Android è pronto, ma OpenVPN Core non ha accettato l\'avvio del profilo.',
+          'Il servizio Android è pronto, ma OpenVPN Core non ha accettato l’avvio del profilo.',
       'openvpn_connection_failed':
-          'OpenVPN Core si è arrestato prima di emettere l\'evento CONNECTED.',
+          'OpenVPN Core si è arrestato prima di emettere l’evento CONNECTED.',
       'openvpn_core_status_error':
           'Il ciclo OpenVPN nativo è terminato con un errore e senza un evento terminale più specifico.',
       'openvpn_stopped_before_connected':
           'Il ciclo OpenVPN nativo si è arrestato prima di CONNECTED, senza un errore esplicito di Core.',
       'openvpn_auth_failed':
-          'Il server OpenVPN ha rifiutato l\'autenticazione del profilo.',
+          'Il server OpenVPN ha rifiutato l’autenticazione del profilo.',
       'openvpn_client_setup_failed':
           'OpenVPN Core non ha potuto inizializzare il client prima della connessione di rete.',
       'openvpn_client_halted':
@@ -1328,29 +1347,29 @@ class AppLocalizationsIt extends AppLocalizations {
           'Non è disponibile alcuna rete fisica utilizzabile.',
       'network_lost': 'Il tunnel è stato arrestato dopo la perdita della rete.',
       'certificate_validation_failed':
-          'Non è stato possibile verificare l\'identità del server OpenVPN.',
+          'Non è stato possibile verificare l’identità del server OpenVPN.',
       'openvpn_certificate_expired':
           'Il certificato OpenVPN è scaduto. Avvia una nuova connessione nell’app per rinnovarlo.',
       'tunnel_active_for_another_account':
           'Un tunnel appartenente a un altro account deve essere arrestato prima di questa connessione.',
       'tunnel_already_active':
-          'Android segnala che una sessione VPN precedente sta ancora usando l\'interfaccia.',
+          'Android segnala che una sessione VPN precedente sta ancora usando l’interfaccia.',
       'tunnel_stop_timeout':
-          'Il motore $protocol non ha confermato il rilascio dell\'interfaccia VPN entro il limite di tempo.',
+          'Il motore $protocol non ha confermato il rilascio dell’interfaccia VPN entro il limite di tempo.',
       'tunnel_disconnected':
-          'Il motore nativo ha segnalato che il tunnel è terminato inaspettatamente dopo l\'avvio.',
+          'Il motore nativo ha segnalato che il tunnel è terminato inaspettatamente dopo l’avvio.',
       'native_bridge_unavailable':
-          'L\'app non può accedere al servizio VPN di Android. Chiudi e riapri l\'app, poi riprova.',
+          'L’app non può accedere al servizio VPN di Android. Chiudi e riapri l’app, poi riprova.',
       'native_operation_failed':
-          'Un errore dell\'app ha interrotto l\'operazione VPN. Riprova. Se il problema continua, esegui una diagnostica.',
+          'Un errore dell’app ha interrotto l’operazione VPN. Riprova. Se il problema continua, esegui una diagnostica.',
       'invalid_arguments':
           'Le informazioni necessarie per questa operazione VPN sono incomplete. Riprova. Se il problema continua, esegui una diagnostica.',
       'invalid_account_id':
-          'L\'operazione nativa non è associata a un identificatore di account valido.',
+          'L’operazione nativa non è associata a un identificatore di account valido.',
       'invalid_device_id':
-          'L\'identificatore del dispositivo inviato al motore nativo è mancante o non valido.',
+          'L’identificatore del dispositivo inviato al motore nativo è mancante o non valido.',
       'storage_key_not_allowed':
-          'Il bridge Android ha bloccato una chiave al di fuori dell\'elenco di memoria consentito.',
+          'Il bridge Android ha bloccato una chiave al di fuori dell’elenco di memoria consentito.',
       'secure_storage_read_failed':
           'Android Keystore non ha potuto decrittografare i dati locali di questo account.',
       'secure_storage_write_failed':
@@ -1369,7 +1388,7 @@ class AppLocalizationsIt extends AppLocalizations {
       'cached_profile_unavailable':
           'FuzeVPN non è raggiungibile e nessuna connessione salvata corrisponde a questa località. Riprova più tardi.',
       'other':
-          'Un ramo nativo non documentato non è riuscito. Invia il codice diagnostico mostrato qui sotto all\'assistenza.',
+          'Un ramo nativo non documentato non è riuscito. Invia il codice diagnostico mostrato qui sotto all’assistenza.',
     });
     return '$_temp0';
   }
@@ -1388,7 +1407,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get notice_permissionRequestInterrupted_message =>
-      'La schermata di autorizzazione VPN si è chiusa prima che l\'app ricevesse una risposta.';
+      'La schermata di autorizzazione VPN si è chiusa prima che l’app ricevesse una risposta.';
 
   @override
   String get notice_openvpnProofMissing_title =>
@@ -1407,7 +1426,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get openvpnCleanup_stopFailed =>
-      'L\'arresto di OpenVPN non è stato confermato. Riprova prima di creare un nuovo profilo.';
+      'L’arresto di OpenVPN non è stato confermato. Riprova prima di creare un nuovo profilo.';
 
   @override
   String get openvpnCleanup_cleanupFailed =>
@@ -1429,14 +1448,14 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get network_rejectedMessage =>
-      'La configurazione del tunnel è incompleta o non corrisponde agli indirizzi autorizzati. Riprova dall\'app.';
+      'La configurazione del tunnel è incompleta o non corrisponde agli indirizzi autorizzati. Riprova dall’app.';
 
   @override
   String get network_unreadableTitle => 'Configurazione locale illeggibile';
 
   @override
   String get network_unreadableMessage =>
-      'La configurazione di rete OpenVPN salvata non può essere utilizzata. Riconnettiti dall\'app per aggiornarla.';
+      'La configurazione di rete OpenVPN salvata non può essere utilizzata. Riconnettiti dall’app per aggiornarla.';
 
   @override
   String get network_ipv4 => 'IPv4';
@@ -1449,7 +1468,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get protection_subtitle =>
-      'Blocca l\'accesso diretto a Internet se la VPN si disconnette.';
+      'Blocca l’accesso diretto a Internet se la VPN si disconnette.';
 
   @override
   String get protection_active => 'Protezione del sistema attiva';
@@ -1485,7 +1504,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get diagnostics_title => 'Diagnostica';
 
   @override
-  String get diagnostics_settingsTitle => 'Diagnostica dell\'app';
+  String get diagnostics_settingsTitle => 'Diagnostica dell’app';
 
   @override
   String get diagnostics_automaticTitle => 'Invia errori importanti';
@@ -1496,14 +1515,14 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get diagnostics_privacy =>
-      'I rapporti inviati sono collegati all\'account con cui hai effettuato l\'accesso e conservati per 30 giorni. Non contengono cronologia di navigazione, password o chiavi VPN.';
+      'I rapporti inviati sono collegati all’account con cui hai effettuato l’accesso e conservati per 30 giorni. Non contengono cronologia di navigazione, password o chiavi VPN.';
 
   @override
   String get diagnostics_manualOpen => 'Esegui diagnostica';
 
   @override
   String get diagnostics_localDescription =>
-      'Crea un rapporto sullo stato dell\'app e della VPN. La tua connessione non cambia.';
+      'Crea un rapporto sullo stato dell’app e della VPN. La tua connessione non cambia.';
 
   @override
   String get diagnostics_sendReport => 'Invia il rapporto';
@@ -1518,7 +1537,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Salva questo rapporto sul telefono per conservarlo dopo la chiusura dell\'app.';
+      'Salva questo rapporto su questo dispositivo per conservarlo dopo la chiusura dell’app.';
 
   @override
   String get diagnostics_run => 'Esegui diagnostica';
@@ -1546,12 +1565,16 @@ class AppLocalizationsIt extends AppLocalizations {
       'Invio non riuscito. Il rapporto locale è ancora disponibile.';
 
   @override
+  String get diagnostics_reportGone =>
+      'L’invio non è riuscito e questo rapporto non è più disponibile. Esegui di nuovo la diagnostica.';
+
+  @override
   String get diagnostics_preparationFailed =>
       'Non è stato possibile preparare il rapporto diagnostico. Riprova.';
 
   @override
   String get diagnostics_authenticationRequired =>
-      'Effettua nuovamente l\'accesso per inviare il rapporto.';
+      'Effettua nuovamente l’accesso per inviare il rapporto.';
 
   @override
   String get diagnostics_retry => 'Riprova a inviare';
@@ -1669,6 +1692,11 @@ class AppLocalizationsIt extends AppLocalizations {
       'Il P2P non è consentito su nessun server al momento.';
 
   @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: il P2P non è più consentito.';
+  }
+
+  @override
   String locations_results(int count) {
     String _temp0 = intl.Intl.pluralLogic(
       count,
@@ -1684,7 +1712,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get locations_noResultsHint =>
-      'Prova un\'altra città o un altro Paese.';
+      'Prova un’altra città o un altro Paese.';
 
   @override
   String get locations_noFavorites =>
@@ -1715,7 +1743,7 @@ class AppLocalizationsIt extends AppLocalizations {
   String get locations_emptyTitle => 'Nessuna posizione disponibile';
 
   @override
-  String get locations_emptyHint => 'Aggiorna l\'elenco per riprovare.';
+  String get locations_emptyHint => 'Aggiorna l’elenco per riprovare.';
 
   @override
   String get devices_manage => 'Gestisci i miei dispositivi';
@@ -1752,7 +1780,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get notice_preferenceSave_message =>
-      'La tua scelta è applicata per ora, ma non è stato possibile salvarla. Riprova per conservarla dopo la chiusura dell\'app.';
+      'La tua scelta è applicata per ora, ma non è stato possibile salvarla. Riprova per conservarla dopo la chiusura dell’app.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -1782,7 +1810,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get protection_guideWarning =>
-      'Con questo blocco attivo, l\'accesso a Internet resta disattivato finché la VPN non è connessa.';
+      'Con questo blocco attivo, l’accesso a Internet resta disattivato finché la VPN non è connessa.';
 
   @override
   String get protection_guideStepsTitle => 'Attiva la protezione';
@@ -1793,7 +1821,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get protection_guideStep2 =>
-      'Apri le opzioni usando l\'icona a forma di ingranaggio accanto a FuzeVPN.';
+      'Apri le opzioni usando l’icona a forma di ingranaggio accanto a FuzeVPN.';
 
   @override
   String get protection_guideStep3 =>
@@ -1808,7 +1836,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get protection_guideDisable =>
-      'Nelle stesse impostazioni, disattiva “Blocca connessioni senza VPN” per consentire l\'accesso a Internet senza la VPN. Disattiva anche “VPN sempre attiva” se non vuoi più che Android la riavvii.';
+      'Nelle stesse impostazioni, disattiva “Blocca connessioni senza VPN” per consentire l’accesso a Internet senza la VPN. Disattiva anche “VPN sempre attiva” se non vuoi più che Android la riavvii.';
 
   @override
   String get protection_guideManual =>
@@ -1824,6 +1852,10 @@ class AppLocalizationsIt extends AppLocalizations {
   @override
   String get adBlocker_unavailable =>
       'Temporaneamente non disponibile. La tua scelta viene mantenuta.';
+
+  @override
+  String get adBlocker_privateDns =>
+      'Il “DNS privato” impostato in Android potrebbe impedire il blocco della pubblicità. Impostalo su “Automatico”.';
 
   @override
   String get adBlocker_loadFailed =>
@@ -1871,6 +1903,10 @@ class AppLocalizationsIt extends AppLocalizations {
       'Disconnetti la VPN per vedere e autorizzare l’indirizzo della tua rete.';
 
   @override
+  String get smartDns_otherVpn =>
+      'È attiva un’altra VPN: questo indirizzo potrebbe essere il suo, non quello di casa tua.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS richiede un indirizzo IPv4, e questa rete non ne fornisce uno.';
 
@@ -1887,8 +1923,26 @@ class AppLocalizationsIt extends AppLocalizations {
       'Hai raggiunto il limite di modifiche dell’indirizzo. Riprova più tardi.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Prossima modifica possibile: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Nel frattempo la rete è cambiata: controlla l’indirizzo autorizzato.';
+
+  @override
   String get smartDns_setup =>
       'Una volta autorizzato il tuo indirizzo, inserisci questi indirizzi DNS nelle impostazioni di rete della TV, della console o del router.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Indirizzo copiato: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Impossibile copiare l’indirizzo. Digitalo così come appare.';
 
   @override
   String get smartDns_fallback =>
@@ -1919,7 +1973,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get locations_changeBusy =>
-      'È in corso un cambio. Attendi prima di scegliere un\'altra posizione.';
+      'È in corso un cambio. Attendi prima di scegliere un’altra posizione.';
 
   @override
   String get locations_automaticSelection => 'Selezione automatica';
@@ -2060,7 +2114,7 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get billing_deleteAccountContinue =>
-      'Continua alla richiesta di eliminazione dell\'account';
+      'Continua alla richiesta di eliminazione dell’account';
 
   @override
   String get billing_refresh => 'Aggiorna accesso';

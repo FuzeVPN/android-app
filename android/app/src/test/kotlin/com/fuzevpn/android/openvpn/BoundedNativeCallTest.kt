@@ -76,7 +76,8 @@ class BoundedNativeCallTest {
 
     @Test fun timeoutMarksTheNativeStateUncertainAndInterruptsTheWorker() {
         val interrupted = CountDownLatch(1)
-        val error = failure(timeoutMillis = 50) {
+        // Long enough for the worker to start on a loaded machine: cancelled before, it is never interrupted.
+        val error = failure(timeoutMillis = 1_000) {
             try { Thread.sleep(5_000) } catch (_: InterruptedException) { interrupted.countDown() }
             true
         }

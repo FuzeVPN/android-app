@@ -344,6 +344,96 @@ void main() {
     });
   });
 
+  group('a list read again withdraws the failure notice of its last read', () {
+    Future<SessionHarness> signedIn() async {
+      final h = _offlineRegistered(meFails: false);
+      h.api.locationsFailure = null;
+      await h.controller.initialize();
+      await pumpEventQueue();
+      expect(h.controller.isSignedIn, isTrue, reason: observe(h));
+      expect(h.controller.locations, isNotEmpty);
+      expect(h.controller.notice, isNull);
+      return h;
+    }
+
+    final reads =
+        <
+          (
+            String,
+            Future<void> Function(SessionHarness),
+            void Function(SessionHarness, Object?),
+          )
+        >[
+          (
+            'catalogue',
+            (h) => h.controller.refreshLocations(),
+            (h, failure) => h.api.locationsFailure = failure,
+          ),
+          (
+            'device list',
+            (h) => h.controller.refreshDevices(),
+            (h, failure) => h.api.onDevices = failure == null
+                ? null
+                : (_) async => throw failure,
+          ),
+        ];
+    for (final (index, (name, read, fail)) in reads.indexed) {
+      test('$name: a manual refresh that succeeds', () async {
+        final h = await signedIn();
+        addTearDown(h.close);
+        fail(h, const ApiNetworkException());
+        await read(h);
+        final failed = h.controller.notice;
+        expect(failed?.arguments['code'], 'network_unavailable');
+        // Another failure says it again, for the next success to withdraw.
+        await read(h);
+        expect(identical(h.controller.notice, failed), isFalse);
+        fail(h, null);
+        await read(h);
+        await pumpEventQueue();
+        expect(h.controller.notice, isNull, reason: observe(h));
+      });
+
+      test('$name: the notice of the other list stays', () async {
+        final h = await signedIn();
+        addTearDown(h.close);
+        final (_, readOther, failOther) = reads[1 - index];
+        failOther(h, const ApiNetworkException());
+        // Shown instead of this list's own failure, or alone.
+        for (final bool own in [true, false]) {
+          if (own) {
+            fail(h, const ApiNetworkException());
+            await read(h);
+          }
+          await readOther(h);
+          final other = h.controller.notice;
+          expect(other, isNotNull);
+          fail(h, null);
+          await read(h);
+          await pumpEventQueue();
+          expect(
+            identical(h.controller.notice, other),
+            isTrue,
+            reason: '$own ${observe(h)}',
+          );
+        }
+      });
+    }
+
+    test('an empty catalogue is not a success', () async {
+      final h = await signedIn();
+      addTearDown(h.close);
+      h.api.locationsFailure = const ApiNetworkException();
+      await h.controller.refreshLocations();
+      final failed = h.controller.notice;
+      h.api.locationsFailure = null;
+      h.api.catalogue = const <Location>[];
+      await h.controller.refreshLocations();
+      expect(h.controller.locations, isEmpty);
+      expect(identical(h.controller.notice, failed), isTrue);
+    });
+  });
+
   group('D1 phase 1a the startup catalogue beside the restoration', () {
     test('an expired registered session ended during startup keeps the public '
         'catalogue that answers after the end', () async {

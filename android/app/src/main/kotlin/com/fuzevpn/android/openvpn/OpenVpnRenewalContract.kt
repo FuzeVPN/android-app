@@ -81,23 +81,28 @@ internal object OpenVpnRenewalContract {
     /** A longer Retry-After is bounded to a day, as the Dart client does. */
     const val MAX_RETRY_AFTER_SECONDS = 86_400
 
-    /** [headers] carries the session token: a request is sent once and never kept or logged. */
+    /**
+     * [headers] carries the session token: a request is sent once and never kept or logged. They also close
+     * its connection with the answer, as SessionRenewalContract's do.
+     */
     class Request(val url: String, val headers: Map<String, String>, val body: ByteArray)
 
     /**
      * Debug builds follow the Dart client's FUZEVPN_API_BASE_URL override, over
      * HTTPS only; release and profile builds always use the production API.
+     * The build already refuses an override this cannot follow; one is never
+     * replaced by the production API, which the application does not use then.
      */
     fun baseUrl(debug: Boolean, debugOverride: String): String {
         if (!debug || debugOverride.isEmpty()) return PRODUCTION_BASE_URL
-        return try {
-            val uri = URI(debugOverride)
-            require(uri.scheme == "https" && !uri.host.isNullOrEmpty() && uri.userInfo == null)
-            val path = uri.path.orEmpty().let { if (it.endsWith("/")) it else "$it/" }
-            URI("https", null, uri.host, uri.port, path, null, null).toString()
-        } catch (_: Exception) {
-            PRODUCTION_BASE_URL
+        val uri = runCatching { URI(debugOverride) }.getOrNull()
+        require(uri != null && uri.scheme == "https" && !uri.host.isNullOrEmpty() && uri.rawUserInfo == null) {
+            "debug API address refused"
         }
+        val port = if (uri.port == -1) "" else ":${uri.port}"
+        // The raw path: decoding it would turn an encoded slash into a separator.
+        val path = uri.rawPath.orEmpty().let { if (it.endsWith("/")) it else "$it/" }
+        return "https://${uri.host}$port$path"
     }
 
     /** No `ip_families`: the server then keeps the address families the device already has. */
@@ -119,6 +124,7 @@ internal object OpenVpnRenewalContract {
             headers = mapOf(
                 "accept" to "application/json",
                 "cache-control" to "no-store",
+                "connection" to "close",
                 "authorization" to "Bearer $token",
                 "content-type" to "application/json; charset=utf-8",
             ),

@@ -244,11 +244,11 @@ class AppLocalizationsRw extends AppLocalizations {
   String get splitTunnel_title => 'Porogaramu ziri hanze ya VPN';
 
   @override
-  String get splitTunnel_allInVpn => 'Porogaramu zose zikoresha VPN.';
+  String get splitTunnel_allInVpn => 'Nta porogaramu yashyizwe hanze ya VPN.';
 
   @override
   String get splitTunnel_intro =>
-      'Porogaramu zashyizweho ikimenyetso ntizikoresha VPN: zihuza zinyuze ku rusobe rwanyu rusanzwe, zikoresheje aderesi IP yanyu nyakuri. FuzeVPN yo ihora iri muri VPN.';
+      'Porogaramu zashyizweho ikimenyetso ntizikoresha VPN: zihuza zinyuze ku rusobe rwanyu rusanzwe, zikoresheje aderesi IP yanyu nyakuri. FuzeVPN ntishobora gushyirwa hanze ya VPN. Indi profayili ya Android, nk’iy’akazi, ikeneye VPN yayo bwite.';
 
   @override
   String get splitTunnel_search => 'Gushakisha porogaramu';
@@ -270,6 +270,10 @@ class AppLocalizationsRw extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Ihuza riri gukora rigumana urutonde ryatangiranye. Urutonde rushya ruzakurikizwa guhera ku ihuza ritaha, cyangwa ako kanya nimwongera guhuza.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Mu gihe cyo kongera guhuza, porogaramu zanyu zose zishobora kunyura akanya gato ku rusobe rwanyu rusanzwe, zikoresheje aderesi IP yanyu nyakuri.';
 
   @override
   String get splitTunnel_reconnect => 'Kongera guhuza';
@@ -331,11 +335,14 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Hari indi profayili ya AmneziaWG ihujwe n’iki gikoresho. Mubanze mukureho iya kera mbere yo gukora inshya.';
+      'Hari profayili ya AmneziaWG ya kera igihujwe n’iki gikoresho. Kugira ngo mukore inshya, muhitemo ahandi hantu cyangwa mukureho iki gikoresho muri Konti → Gucunga ibikoresho byanyu, hanyuma mwongere muhuze.';
 
   @override
   String get connection_amneziaTimeout =>
       'Guhuza ukoresheje AmneziaWG byanze. Mugerageze indi protokole cyangwa undi muyoboro.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG ntisubiza';
 
   @override
   String get connection_amneziaRemoved =>
@@ -387,7 +394,7 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Mwemeze aderesi y’imeyili yanyu kugira ngo mukoreshe VPN kuri iyi telefoni.';
+      'Mwemeze aderesi y’imeyili yanyu kugira ngo mukoreshe VPN kuri iki gikoresho.';
 
   @override
   String get verification_resend => 'Kongera kohereza imeyili';
@@ -522,11 +529,23 @@ class AppLocalizationsRw extends AppLocalizations {
   String get devices_empty => 'Nta gikoresho cya VPN kiranditswe kugeza ubu.';
 
   @override
+  String get devices_outdated =>
+      'Uru rutonde rushobora kuba rutajyanye n’igihe.';
+
+  @override
   String get devices_firstConnection =>
-      'Telefoni yanyu izongerwamo igihe muzahuza bwa mbere.';
+      'Iki gikoresho kizongerwamo igihe muzahuza bwa mbere.';
 
   @override
   String get devices_thisDevice => 'Iki gikoresho';
+
+  @override
+  String get devices_removed =>
+      'Iki gikoresho cyakuwe kuri konti yanyu. Muhuze VPN kugira ngo mwongere mucyandikishe.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Iki gikoresho cyakuwe kuri konti yanyu, bityo VPN yacyo ntigishobora gukora. Muyihagarike, hanyuma mwongere muhuze kugira ngo igikoresho cyongere cyandikwe.';
 
   @override
   String devices_added(Object date) {
@@ -597,7 +616,7 @@ class AppLocalizationsRw extends AppLocalizations {
   String get theme_dark => 'Umwijima';
 
   @override
-  String get language_system => 'Ururimi rwa telefoni';
+  String get language_system => 'Ururimi rw’igikoresho';
 
   @override
   String get language_fr => 'Français';
@@ -616,7 +635,7 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Iyi telefoni izavanwa kuri VPN kandi izatakaza uburenganzira bwo kuyikoresha. Amakuru y’ihuza rya VPN yayo azakurwaho seriveri imaze kubyemeza.';
+      'Iki gikoresho kizavanwa kuri VPN kandi kizatakaza uburenganzira bwo kuyikoresha. Amakuru y’ihuza rya VPN yacyo azakurwaho seriveri imaze kubyemeza.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -628,7 +647,7 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN izahagarara kandi muzakenera kongera kwinjira. Imfunguzo zanyu za VPN zibitswe mu buryo bw’ibanga zizaguma kuri iyi telefoni kugira ngo muzazikoreshe ubutaha muzahuza.';
+      'VPN izahagarara kandi muzakenera kongera kwinjira. Imfunguzo zanyu za VPN zibitswe mu buryo bw’ibanga zizaguma kuri iki gikoresho kugira ngo muzazikoreshe ubutaha muzahuza.';
 
   @override
   String get action_cancel => 'Kureka';
@@ -1522,7 +1541,7 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Mubike iyi raporo kuri telefoni yanyu kugira ngo ikomeze kuboneka nyuma yo gufunga porogaramu.';
+      'Mubike iyi raporo kuri iki gikoresho kugira ngo ikomeze kuboneka nyuma yo gufunga porogaramu.';
 
   @override
   String get diagnostics_run => 'Gukora isuzuma';
@@ -1548,6 +1567,10 @@ class AppLocalizationsRw extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Kohereza ntibyashobotse. Raporo yanyu yo kuri iki gikoresho iracyaboneka.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Kohereza ntibyashobotse kandi iyi raporo ntikiboneka. Mwongere mukore isuzuma.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1670,6 +1693,11 @@ class AppLocalizationsRw extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'Kuri ubu P2P ntiyemewe kuri seriveri n’imwe.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return 'P2P ntikiri mu byemewe kuri $name.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1828,6 +1856,10 @@ class AppLocalizationsRw extends AppLocalizations {
       'Ntibiboneka by’agateganyo. Ihitamo ryanyu riguma ribitswe.';
 
   @override
+  String get adBlocker_privateDns =>
+      '“DNS y’ibanga” (Private DNS) yashyizweho muri Android ishobora gutuma ibyamamaza bidahagarikwa. Muyishyire kuri “Byikora” (Automatic).';
+
+  @override
   String get adBlocker_loadFailed =>
       'Ntibyashobotse kuzana iri genamiterere. Mwongere mugerageze.';
 
@@ -1873,6 +1905,10 @@ class AppLocalizationsRw extends AppLocalizations {
       'Muhagarike VPN kugira ngo mubone kandi mwemerere aderesi y’urusobe rwanyu.';
 
   @override
+  String get smartDns_otherVpn =>
+      'Hari indi VPN ikora: iyi aderesi ishobora kuba ari iyayo, atari iy’urugo rwanyu.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS ikenera aderesi ya IPv4, kandi uru rusobe ntiruyitanga.';
 
@@ -1888,8 +1924,26 @@ class AppLocalizationsRw extends AppLocalizations {
       'Mwageze ku mubare ntarengwa w’inshuro zo guhindura aderesi. Mwongere mugerageze nyuma.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Igihe muzongera gushobora guhindura: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Urusobe rwahindutse hagati aho: mugenzure aderesi yemewe.';
+
+  @override
   String get smartDns_setup =>
       'Aderesi yanyu nimara kwemerwa, mwinjize izi aderesi za DNS mu igenamiterere ry’urusobe rya televiziyo, konsole cyangwa router yanyu.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Aderesi yakoperwe: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Ntibyashobotse gukopera aderesi. Muyandike uko igaragara.';
 
   @override
   String get smartDns_fallback =>

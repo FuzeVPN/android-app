@@ -59,13 +59,15 @@ class WireGuardNetworkObservationInstrumentedTest {
                     it.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED)
             } == true
         }
-        val wifi = shell("settings get global wifi_on")
-        val data = shell("settings get global mobile_data")
         val bridge = AndroidVpnBridge.obtain(context)
         assumeTrue("Physical network callback refused in this process",
             field(bridge, "physicalCallbackRegistered") == true)
-        try {
-            shell("svc wifi enable"); shell("svc data enable")
+        // Without a certain initial state, the radios could not be put back: nothing is changed. They are
+        // restored outside the block that cleans the bridge, whatever the test or that cleanup threw.
+        val radios = DeviceRadios.read(shell = ::shell)
+            ?: throw AssumptionViolatedException("Wi-Fi or mobile data setting unreadable on this device")
+        radios.use { try {
+            radios.setAll(true)
             await("No initial physical network", 30_000) { hasPhysical() }
             @Suppress("UNCHECKED_CAST")
             val tracker = field(bridge, "physicalNetworks") as PhysicalNetworkTracker<Network>
@@ -89,7 +91,7 @@ class WireGuardNetworkObservationInstrumentedTest {
             (field(bridge, "tunnelRequestEpoch") as AtomicLong).incrementAndGet()
             Thread.sleep(1_500)
             assertEquals(VpnStatus.CONNECTED, bridge.quickTileState().status)
-            shell("svc wifi disable"); shell("svc data disable")
+            radios.setAll(false)
             await("Physical networks still present") { !hasPhysical() }
             await("Bridge stayed connected without a network") {
                 bridge.quickTileState().messageCode == "wireguard_waiting_network"
@@ -97,7 +99,7 @@ class WireGuardNetworkObservationInstrumentedTest {
             Thread.sleep(31_000)
             assertEquals(VpnStatus.CONNECTING, bridge.quickTileState().status)
             assertEquals("wireguard_waiting_network", bridge.quickTileState().messageCode)
-            shell("svc wifi enable"); shell("svc data enable")
+            radios.setAll(true)
             await("Physical network did not return", 30_000) { hasPhysical() }
             await("Bridge did not start verification") {
                 bridge.quickTileState().messageCode == "wireguard_recovering"
@@ -109,8 +111,6 @@ class WireGuardNetworkObservationInstrumentedTest {
             invoke(bridge, "stopWireGuardRecoveryLocked")
             set(bridge, "activeProtocol", null)
             set(bridge, "currentState", VpnState())
-            shell("svc wifi ${if (wifi == "1") "enable" else "disable"}")
-            shell("svc data ${if (data == "1") "enable" else "disable"}")
-        }
+        } }
     }
 }

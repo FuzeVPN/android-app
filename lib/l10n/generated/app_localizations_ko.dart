@@ -234,11 +234,11 @@ class AppLocalizationsKo extends AppLocalizations {
   String get splitTunnel_title => 'VPN 제외 앱';
 
   @override
-  String get splitTunnel_allInVpn => '모든 앱이 VPN을 사용합니다.';
+  String get splitTunnel_allInVpn => 'VPN에서 제외된 앱이 없습니다.';
 
   @override
   String get splitTunnel_intro =>
-      '선택한 앱은 VPN을 사용하지 않고 평소 사용하는 네트워크를 통해 실제 IP 주소로 연결됩니다. FuzeVPN은 항상 VPN을 통해 연결됩니다.';
+      '선택한 앱은 VPN을 사용하지 않고 평소 사용하는 네트워크를 통해 실제 IP 주소로 연결됩니다. FuzeVPN은 제외할 수 없습니다. 직장 프로필과 같은 다른 Android 프로필에는 별도의 VPN이 필요합니다.';
 
   @override
   String get splitTunnel_search => '앱 검색';
@@ -258,6 +258,10 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       '현재 연결은 시작할 때의 목록을 유지합니다. 새 목록은 다음 연결부터 적용되며, 다시 연결하면 바로 적용됩니다.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      '다시 연결하는 동안 모든 앱이 잠시 평소 사용하는 네트워크를 통해 실제 IP 주소로 연결될 수 있습니다.';
 
   @override
   String get splitTunnel_reconnect => '다시 연결';
@@ -318,11 +322,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      '이 기기에 다른 AmneziaWG 프로필이 연결되어 있습니다. 새 프로필을 만들려면 먼저 기존 프로필을 삭제하세요.';
+      '이전 AmneziaWG 프로필이 아직 이 기기에 연결되어 있습니다. 새 프로필을 만들려면 다른 위치를 선택하거나 계정 → 내 기기 관리에서 이 기기를 삭제한 다음 다시 연결하세요.';
 
   @override
   String get connection_amneziaTimeout =>
       'AmneziaWG에 연결하지 못했습니다. 다른 프로토콜이나 네트워크를 사용해 보세요.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG가 응답하지 않음';
 
   @override
   String get connection_amneziaRemoved =>
@@ -372,7 +379,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get verification_title => '이메일 주소 확인';
 
   @override
-  String get verification_message => '이 휴대전화에서 VPN을 사용하려면 이메일 주소를 확인하세요.';
+  String get verification_message => '이 기기에서 VPN을 사용하려면 이메일 주소를 확인하세요.';
 
   @override
   String get verification_resend => '이메일 다시 보내기';
@@ -500,10 +507,20 @@ class AppLocalizationsKo extends AppLocalizations {
   String get devices_empty => '아직 등록된 VPN 기기가 없습니다.';
 
   @override
-  String get devices_firstConnection => '처음 연결할 때 휴대전화가 추가됩니다.';
+  String get devices_outdated => '이 목록은 최신 상태가 아닐 수 있습니다.';
+
+  @override
+  String get devices_firstConnection => '처음 연결할 때 이 기기가 추가됩니다.';
 
   @override
   String get devices_thisDevice => '이 기기';
+
+  @override
+  String get devices_removed => '이 기기가 계정에서 삭제되었습니다. 다시 등록하려면 VPN을 연결하세요.';
+
+  @override
+  String get devices_removedVpnOn =>
+      '이 기기가 계정에서 삭제되어 VPN이 더 이상 작동할 수 없습니다. 기기를 다시 등록하려면 VPN을 중지한 다음 다시 연결하세요.';
 
   @override
   String devices_added(Object date) {
@@ -571,7 +588,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get theme_dark => '어둡게';
 
   @override
-  String get language_system => '휴대전화 언어';
+  String get language_system => '기기 언어';
 
   @override
   String get language_fr => '프랑스어';
@@ -590,7 +607,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      '이 휴대전화의 VPN 연결이 해제되고 접근 권한이 사라집니다. 서버에서 확인한 후 이 기기의 VPN 연결 데이터가 삭제됩니다.';
+      '이 기기의 VPN 연결이 해제되고 접근 권한이 사라집니다. 서버에서 확인한 후 이 기기의 VPN 연결 데이터가 삭제됩니다.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -602,7 +619,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN이 중지되며 다시 로그인해야 합니다. 다음 연결을 위해 암호화된 VPN 키는 이 휴대전화에 보관됩니다.';
+      'VPN이 중지되며 다시 로그인해야 합니다. 다음 연결을 위해 암호화된 VPN 키는 이 기기에 보관됩니다.';
 
   @override
   String get action_cancel => '취소';
@@ -1143,7 +1160,7 @@ class AppLocalizationsKo extends AppLocalizations {
       'openvpn_cipher_invalid': '서버가 허용 목록에 없는 암호화 알고리즘을 제공했습니다.',
       'openvpn_profile_rejected': '서버에서 받은 프로필이 호환되지 않습니다. 이 기기를 다시 만들고 시도하세요.',
       'openvpn_identity_inconsistent':
-          '인증서가 이 휴대전화의 보안 신원과 일치하지 않습니다. 로컬 프로필을 교체하지 않았습니다.',
+          '인증서가 이 기기의 보안 신원과 일치하지 않습니다. 로컬 프로필을 교체하지 않았습니다.',
       'tls_handshake_failed': '서버가 TLS 협상을 거부했습니다. 문제가 계속되면 프로필을 다시 만드세요.',
       'tls_alert_unknown_ca':
           '서버가 이 기기 인증서의 인증 기관을 인식하지 못합니다. OpenVPN 서버를 확인해야 합니다.',
@@ -1378,7 +1395,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get diagnostics_signedOut => '보고서를 보내려면 계정에 로그인하세요.';
 
   @override
-  String get diagnostics_localLifetime => '앱을 닫은 후에도 보관하려면 이 보고서를 휴대전화에 저장하세요.';
+  String get diagnostics_localLifetime => '앱을 닫은 후에도 보관하려면 이 보고서를 이 기기에 저장하세요.';
 
   @override
   String get diagnostics_run => '진단 실행';
@@ -1403,6 +1420,10 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get diagnostics_failed => '전송 실패. 로컬 보고서는 계속 사용할 수 있습니다.';
+
+  @override
+  String get diagnostics_reportGone =>
+      '전송하지 못했으며 이 보고서는 더 이상 사용할 수 없습니다. 진단을 다시 실행하세요.';
 
   @override
   String get diagnostics_preparationFailed => '진단 보고서를 준비하지 못했습니다. 다시 시도하세요.';
@@ -1520,6 +1541,11 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get locations_noP2pHint => '현재 P2P가 허용된 서버가 없습니다.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name에서는 더 이상 P2P가 허용되지 않습니다.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1670,6 +1696,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get adBlocker_unavailable => '일시적으로 사용할 수 없습니다. 선택한 설정은 유지됩니다.';
 
   @override
+  String get adBlocker_privateDns =>
+      'Android에 설정된 “비공개 DNS” 때문에 광고가 차단되지 않을 수 있습니다. 이 설정을 “자동”으로 바꾸세요.';
+
+  @override
   String get adBlocker_loadFailed => '이 설정을 불러오지 못했습니다. 다시 시도하세요.';
 
   @override
@@ -1712,6 +1742,10 @@ class AppLocalizationsKo extends AppLocalizations {
   String get smartDns_vpnOn => '네트워크 주소를 확인하고 승인하려면 VPN 연결을 해제하세요.';
 
   @override
+  String get smartDns_otherVpn =>
+      '다른 VPN이 활성 상태입니다. 이 주소는 집 네트워크가 아닌 해당 VPN의 주소일 수 있습니다.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS에는 IPv4 주소가 필요하지만 이 네트워크는 IPv4 주소를 제공하지 않습니다.';
 
@@ -1725,8 +1759,24 @@ class AppLocalizationsKo extends AppLocalizations {
   String get smartDns_changeLimited => '주소 변경 한도에 도달했습니다. 나중에 다시 시도하세요.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return '다음 변경 가능 시간: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged => '그사이 네트워크가 변경되었습니다. 승인된 주소를 확인하세요.';
+
+  @override
   String get smartDns_setup =>
       '주소가 승인되면 TV, 콘솔 또는 공유기의 네트워크 설정에 이 DNS 주소를 입력하세요.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return '주소가 복사되었습니다: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed => '주소를 복사할 수 없습니다. 표시된 대로 입력하세요.';
 
   @override
   String get smartDns_fallback => '선택한 서버를 사용할 수 없습니다. 지금은 다른 서버가 응답하고 있습니다.';

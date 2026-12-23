@@ -233,11 +233,11 @@ class AppLocalizationsJa extends AppLocalizations {
   String get splitTunnel_title => 'VPN外のアプリ';
 
   @override
-  String get splitTunnel_allInVpn => 'すべてのアプリがVPNを使用しています。';
+  String get splitTunnel_allInVpn => 'VPNから除外されているアプリはありません。';
 
   @override
   String get splitTunnel_intro =>
-      'チェックしたアプリはVPNを使用せず、通常のネットワークから実際のIPアドレスで接続します。FuzeVPN自体は常にVPNを経由します。';
+      'チェックしたアプリはVPNを使用せず、通常のネットワークから実際のIPアドレスで接続します。FuzeVPNは除外できません。Androidの別のプロファイル（仕事用プロファイルなど）では、個別にVPNが必要です。';
 
   @override
   String get splitTunnel_search => 'アプリを検索';
@@ -257,6 +257,10 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       '現在の接続では、開始時のリストがそのまま使われます。新しいリストは次回の接続から、または再接続するとすぐに適用されます。';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      '再接続中は、すべてのアプリが一時的に通常のネットワークから実際のIPアドレスで接続する場合があります。';
 
   @override
   String get splitTunnel_reconnect => '再接続';
@@ -317,11 +321,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'このデバイスには別のAmneziaWGプロファイルが関連付けられています。新しいプロファイルを作成する前に、古いプロファイルを削除してください。';
+      '古いAmneziaWGプロファイルがまだこのデバイスに関連付けられています。新しいプロファイルを作成するには、別の場所を選択するか、「アカウント → デバイスを管理」でこのデバイスを削除してから、もう一度接続してください。';
 
   @override
   String get connection_amneziaTimeout =>
       'AmneziaWGに接続できませんでした。別のプロトコルまたはネットワークをお試しください。';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWGが応答していません';
 
   @override
   String get connection_amneziaRemoved =>
@@ -371,7 +378,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get verification_title => 'メールアドレスを確認';
 
   @override
-  String get verification_message => 'このスマートフォンでVPNを使用するには、メールアドレスを確認してください。';
+  String get verification_message => 'このデバイスでVPNを使用するには、メールアドレスを確認してください。';
 
   @override
   String get verification_resend => 'メールを再送信';
@@ -498,10 +505,21 @@ class AppLocalizationsJa extends AppLocalizations {
   String get devices_empty => 'VPNデバイスはまだ登録されていません。';
 
   @override
-  String get devices_firstConnection => '最初の接続時にスマートフォンが追加されます。';
+  String get devices_outdated => 'このリストは最新でない可能性があります。';
+
+  @override
+  String get devices_firstConnection => '最初の接続時にこのデバイスが追加されます。';
 
   @override
   String get devices_thisDevice => 'このデバイス';
+
+  @override
+  String get devices_removed =>
+      'このデバイスはアカウントから削除されました。もう一度登録するには、VPNに接続してください。';
+
+  @override
+  String get devices_removedVpnOn =>
+      'このデバイスはアカウントから削除されたため、VPNは機能しなくなりました。デバイスをもう一度登録するには、VPNを停止してから接続し直してください。';
 
   @override
   String devices_added(Object date) {
@@ -569,7 +587,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get theme_dark => 'ダーク';
 
   @override
-  String get language_system => 'スマートフォンの言語';
+  String get language_system => 'デバイスの言語';
 
   @override
   String get language_fr => 'Français';
@@ -588,7 +606,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'このスマートフォンはVPNから切断され、アクセスできなくなります。サーバーが確認した後、VPN接続データが削除されます。';
+      'このデバイスはVPNから切断され、アクセスできなくなります。サーバーが確認した後、VPN接続データが削除されます。';
 
   @override
   String dialog_removeOther(Object name) {
@@ -600,7 +618,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPNが停止し、再度サインインする必要があります。暗号化されたVPNキーは次回の接続のため、このスマートフォンに保存されます。';
+      'VPNが停止し、再度サインインする必要があります。暗号化されたVPNキーは次回の接続のため、このデバイスに保存されます。';
 
   @override
   String get action_cancel => 'キャンセル';
@@ -1134,7 +1152,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'openvpn_profile_rejected':
           'サーバーから受け取ったプロファイルは互換性がありません。このデバイスを作り直して、もう一度試してください。',
       'openvpn_identity_inconsistent':
-          '証明書がこのスマートフォンの安全なIDと一致しません。ローカルプロファイルは置き換えられていません。',
+          '証明書がこのデバイスの安全なIDと一致しません。ローカルプロファイルは置き換えられていません。',
       'tls_handshake_failed':
           'サーバーがTLSネゴシエーションを拒否しました。問題が続く場合はプロファイルを作り直してください。',
       'tls_alert_unknown_ca':
@@ -1368,7 +1386,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'アプリを閉じた後も保持するには、このレポートをスマートフォンに保存してください。';
+      'アプリを閉じた後も保持するには、このレポートをこのデバイスに保存してください。';
 
   @override
   String get diagnostics_run => '診断を実行';
@@ -1393,6 +1411,10 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get diagnostics_failed => '送信に失敗しました。ローカルレポートは引き続き利用できます。';
+
+  @override
+  String get diagnostics_reportGone =>
+      '送信に失敗し、このレポートは利用できなくなりました。診断をもう一度実行してください。';
 
   @override
   String get diagnostics_preparationFailed => '診断レポートを準備できませんでした。もう一度試してください。';
@@ -1511,6 +1533,11 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get locations_noP2pHint => '現在、P2P を許可しているサーバーはありません。';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$nameではP2Pが許可されなくなりました。';
+  }
 
   @override
   String locations_results(int count) {
@@ -1660,6 +1687,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get adBlocker_unavailable => '一時的に利用できません。選択内容は保持されます。';
 
   @override
+  String get adBlocker_privateDns =>
+      'Androidで設定されている「プライベート DNS」により、広告がブロックされない場合があります。「自動」に設定してください。';
+
+  @override
   String get adBlocker_loadFailed => 'この設定を読み込めませんでした。もう一度試してください。';
 
   @override
@@ -1702,6 +1733,10 @@ class AppLocalizationsJa extends AppLocalizations {
   String get smartDns_vpnOn => 'ネットワークのアドレスを確認して許可するには、VPNを切断してください。';
 
   @override
+  String get smartDns_otherVpn =>
+      '別のVPNが有効になっています。このアドレスは自宅のものではなく、そのVPNのものかもしれません。';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNSにはIPv4アドレスが必要ですが、このネットワークでは提供されていません。';
 
@@ -1715,8 +1750,24 @@ class AppLocalizationsJa extends AppLocalizations {
   String get smartDns_changeLimited => 'アドレスの変更回数が上限に達しました。後でもう一度お試しください。';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return '次に変更できる日時：$date';
+  }
+
+  @override
+  String get smartDns_networkChanged => '途中でネットワークが変わりました。許可済みのアドレスを確認してください。';
+
+  @override
   String get smartDns_setup =>
       'アドレスが許可されたら、テレビ、ゲーム機、またはルーターのネットワーク設定にこれらのDNSアドレスを入力してください。';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'アドレスをコピーしました：$address';
+  }
+
+  @override
+  String get smartDns_copyFailed => 'アドレスをコピーできませんでした。表示どおりに入力してください。';
 
   @override
   String get smartDns_fallback => '選択したサーバーは利用できません。現在は別のサーバーが応答しています。';

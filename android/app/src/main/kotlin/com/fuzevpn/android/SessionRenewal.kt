@@ -34,7 +34,8 @@ internal data class SessionAccess(val kind: SessionKind, val payload: String) {
 
 /**
  * A renewal that produced no usable access, with its channel error code. Only an unavailable
- * renewal carries [retryAfterSeconds], when the server's Retry-After or the backoff names it.
+ * renewal carries [retryAfterSeconds], the wait that a server answer imposes (its Retry-After or the backoff):
+ * without it, the last request had no answer.
  */
 internal class SessionRenewalException(val code: String, val retryAfterSeconds: Long? = null) : Exception(code) {
     companion object {
@@ -203,7 +204,11 @@ internal object SessionRenewalContract {
     private val ISSUED_TOKEN = Regex("[!-~]{1,$MAX_TOKEN_CHARS}")
     private val REQUEST_ID = Regex("[A-Za-z0-9_-]{43}")
 
-    /** [headers] carries a token: a request is never kept or logged. */
+    /**
+     * [headers] carries a token: a request is never kept or logged. They also close the connection with the
+     * answer: Android would keep it open, and once a tunnel has come up or gone, the next request sent on it
+     * would leave by another path and never be answered.
+     */
     class Request(val route: String, val url: String, val headers: Map<String, String>, val body: ByteArray,
         val timeoutMillis: Long)
 
@@ -233,6 +238,7 @@ internal object SessionRenewalContract {
         headers = mapOf(
             "accept" to "application/json",
             "cache-control" to "no-store",
+            "connection" to "close",
             "authorization" to "Bearer ${pending.presentedToken}",
             "content-type" to "application/json; charset=utf-8",
         ),
@@ -250,6 +256,7 @@ internal object SessionRenewalContract {
         headers = mapOf(
             "accept" to "application/json",
             "cache-control" to "no-store",
+            "connection" to "close",
             "authorization" to "Bearer $token",
         ),
         body = ByteArray(0),
@@ -904,10 +911,13 @@ internal class SessionRenewal(
         }
     }
 
-    /** Retry-After when given, otherwise 1, 2, 4 … 60 s after consecutive server-side refusals. */
+    /**
+     * Retry-After when given, otherwise 1, 2, 4 … 60 s after consecutive server-side refusals. One second at
+     * least: a renewal that names no delay says that the service did not answer ([SessionRenewalException]).
+     */
     private fun backOff(accountId: String, retryAfterSeconds: Long?) {
         val failures = (gates[accountId]?.failures ?: 0) + 1
-        val seconds = retryAfterSeconds ?: minOf(MAX_BACKOFF_SECONDS, 1L shl minOf(failures - 1, 6))
+        val seconds = retryAfterSeconds?.coerceAtLeast(1L) ?: minOf(MAX_BACKOFF_SECONDS, 1L shl minOf(failures - 1, 6))
         gates[accountId] = RetryGate(monotonicNanos() + seconds * NANOS_PER_SECOND, failures)
     }
 

@@ -50,9 +50,17 @@ extension VpnDiagnostics on VpnAppController {
     }
   }
 
+  /// Whether a consent read or saved for [userId] still belongs to the session
+  /// on screen: a guest token renewal replaces the operation, not its lineage.
+  bool _isDiagnosticSession(Object lineage, String? userId) =>
+      _sessionOperation.isCurrent &&
+      identical(_sessionOperation.lineage, lineage) &&
+      isSignedIn &&
+      profile?.userId == userId;
+
   Future<void> _restoreAutomaticDiagnostics(String userId) async {
     final epoch = ++_diagnosticPreferenceEpoch;
-    final operation = _sessionOperation;
+    final lineage = _sessionOperation.lineage;
     final preferences = _preferences;
     if (preferences is! DiagnosticPreferenceStore) return;
     try {
@@ -61,9 +69,7 @@ extension VpnDiagnostics on VpnAppController {
           .timeout(const Duration(seconds: 2));
       if (!_disposed &&
           epoch == _diagnosticPreferenceEpoch &&
-          operation.isCurrent &&
-          isSignedIn &&
-          profile?.userId == userId) {
+          _isDiagnosticSession(lineage, userId)) {
         _diagnostics?.setAutomaticConsent(enabled);
       }
     } catch (_) {
@@ -143,9 +149,7 @@ extension VpnDiagnostics on VpnAppController {
       await write;
       if (!_disposed &&
           epoch == _diagnosticPreferenceEpoch &&
-          operation.isCurrent &&
-          isSignedIn &&
-          profile?.userId == userId) {
+          _isDiagnosticSession(operation.lineage, userId)) {
         _diagnostics.setAutomaticConsent(enabled);
       }
     } catch (_) {
@@ -190,12 +194,12 @@ extension VpnDiagnostics on VpnAppController {
     _syncDiagnosticSession();
     final epoch = ++_diagnosticCollectionEpoch;
     final consentEpoch = ++_diagnosticManualConsentEpoch;
-    final operation = _sessionOperation;
+    final lineage = _sessionOperation.lineage;
     final account = profile?.userId;
     bool current() =>
         !_disposed &&
         epoch == _diagnosticCollectionEpoch &&
-        identical(operation, _sessionOperation) &&
+        identical(lineage, _sessionOperation.lineage) &&
         profile?.userId == account;
     _diagnosticsCollecting = true;
     diagnosticsPreparationFailed = false;

@@ -172,6 +172,39 @@ void favoriteControllerTests() {
         expect(controller.notice, isNull);
       },
     );
+    test('a protocol that could not be saved stays to be saved until it '
+        'is', () async {
+      await controller.initialize();
+      expect(controller.isProtocolPreferenceUnsaved, isFalse);
+      preferences.failedChoices.add('protocol');
+      await controller.selectProtocol(VpnProtocol.openVpn);
+      expect(controller.isProtocolPreferenceUnsaved, isTrue);
+      controller.clearNotice();
+      // Another setting saved does not save this one.
+      await controller.setThemeMode(ThemeMode.dark);
+      expect(controller.isProtocolPreferenceUnsaved, isTrue);
+      preferences.failedChoices.clear();
+      await controller.selectProtocol(VpnProtocol.openVpn);
+      expect(preferences.selectedProtocol, 'openvpn');
+      expect(controller.isProtocolPreferenceUnsaved, isFalse);
+      expect(controller.notice, isNull);
+    });
+
+    test('the failure of a replaced protocol choice leaves nothing to '
+        'save', () async {
+      await controller.initialize();
+      preferences.choiceGate = Completer<void>();
+      preferences.failedChoices.add('protocol');
+      final first = controller.selectProtocol(VpnProtocol.openVpn);
+      await pumpEventQueue();
+      final last = controller.selectProtocol(VpnProtocol.wireGuard);
+      preferences.choiceGate!.complete();
+      await first;
+      preferences.failedChoices.clear();
+      await last;
+      expect(preferences.selectedProtocol, 'wireguard');
+      expect(controller.isProtocolPreferenceUnsaved, isFalse);
+    });
     test(
       'rapid location choices save in order without stale selection',
       () async {

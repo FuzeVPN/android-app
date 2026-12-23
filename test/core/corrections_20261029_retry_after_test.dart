@@ -149,6 +149,44 @@ void main() {
       });
     }
 
+    for (final date in [
+      'Wed, 31 Feb 2027 08:00:00 GMT',
+      'Thu, 00 Oct 2026 12:01:00 GMT',
+      'Thu, 29 Oct 2026 24:00:00 GMT',
+      'Thu, 29 Oct 2026 12:60:00 GMT',
+      'Thu, 29 Oct 2026 12:01:61 GMT',
+      'Wednesday, 31-Feb-27 08:00:00 GMT',
+      'Wed Feb 31 08:00:00 2027',
+      'Mon, 29 Feb 2027 08:00:00 GMT',
+    ]) {
+      test('no delay is read from the impossible $date', () async {
+        final error = await _error(header: date, body: 42, date: serverDate);
+        expect(error.retryAfterSeconds, 42);
+        final listed = await _error(header: '$date, 30', date: serverDate);
+        expect(listed.retryAfterSeconds, 30);
+        // Nor from an impossible `Date`: the local clock measures instead.
+        final measured = await _error(
+          header: HttpDate.format(
+            DateTime.now().toUtc().add(const Duration(minutes: 5)),
+          ),
+          date: date,
+        );
+        expect(measured.retryAfterSeconds, inInclusiveRange(298, 301));
+      });
+    }
+
+    test('leap days and leap seconds are possible dates', () async {
+      for (final (header, date) in [
+        ('Tue, 29 Feb 2028 00:01:00 GMT', 'Tue, 29 Feb 2028 00:00:00 GMT'),
+        ('Tuesday, 29-Feb-28 00:01:00 GMT', 'Tue, 29 Feb 2028 00:00:00 GMT'),
+        ('Tue Feb 29 00:01:00 2028', 'Tue, 29 Feb 2028 00:00:00 GMT'),
+        ('Thu, 31 Dec 2026 23:59:60 GMT', 'Thu, 31 Dec 2026 23:59:00 GMT'),
+      ]) {
+        final error = await _error(header: header, date: date);
+        expect(error.retryAfterSeconds, 60, reason: header);
+      }
+    });
+
     test('non-finite JSON bodies are ignored without conversion', () async {
       for (final number in ['1e309', '-1e309']) {
         final transport = _Transport()

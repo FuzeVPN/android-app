@@ -585,6 +585,142 @@ void main() {
       expect(h.api.emailRequests, 2);
     },
   );
+  test('a requested email proof survives a refused cancellation', () async {
+    final now = DateTime.utc(2026, 10, 19);
+    final h = _Harness(now: () => now);
+    addTearDown(h.close);
+    h.api.continuationStatus = 'link_required';
+    await h.controller.begin(GoogleAuthPurpose.authenticate);
+    await h.controller.requestEmailLink();
+    h.api.cancelFailure = const ApiNetworkException();
+    expect(await h.controller.cancel(), isFalse);
+    expect(h.controller.state.messageKey, 'google.cancelFailed');
+    expect(h.controller.canResume, isTrue);
+    await h.controller.resume();
+    expect(h.controller.state.step, GoogleAuthStep.linkRequired);
+    expect(h.controller.state.emailRequested, isTrue);
+    await h.controller.confirmEmailLink('fixture-code');
+    expect(h.api.linkCalls, 1);
+    expect(h.admissions, 1);
+  });
+
+  test('an email proof sent as Back is refused is still offered', () async {
+    final now = DateTime.utc(2026, 10, 19);
+    final h = _Harness(now: () => now);
+    addTearDown(h.close);
+    h.api.continuationStatus = 'link_required';
+    await h.controller.begin(GoogleAuthPurpose.authenticate);
+    final sent = h.api.emailReply = Completer<void>();
+    final requesting = h.controller.requestEmailLink();
+    await _until(() => h.api.emailRequests == 1);
+    h.api.cancelFailure = const ApiNetworkException();
+    final cancelling = h.controller.cancel();
+    sent.complete();
+    await requesting;
+    expect(await cancelling, isFalse);
+    await h.controller.resume();
+    expect(h.controller.state.step, GoogleAuthStep.linkRequired);
+    expect(h.controller.state.emailRequested, isTrue);
+    expect(
+      h.controller.state.emailRetryAfter,
+      now.add(const Duration(seconds: 60)),
+    );
+  });
+
+  test('a cancelled email proof is not offered to the next attempt', () async {
+    final h = _Harness();
+    addTearDown(h.close);
+    h.api.continuationStatus = 'link_required';
+    await h.controller.begin(GoogleAuthPurpose.authenticate);
+    await h.controller.requestEmailLink();
+    expect(await h.controller.cancel(), isTrue);
+    await h.controller.begin(GoogleAuthPurpose.authenticate);
+    expect(h.controller.state.step, GoogleAuthStep.linkRequired);
+    expect(h.controller.state.emailRequested, isFalse);
+    expect(h.controller.state.emailRetryAfter, isNull);
+  });
+
+  group('an attempt is offered for checking only while it can be', () {
+    test('not when the Google choice never reached the server', () async {
+      final h = _Harness();
+      addTearDown(h.close);
+      final selection = Completer<GoogleCredentialResult>();
+      h.gateway.selection = selection.future;
+      final begin = h.controller.begin(GoogleAuthPurpose.authenticate);
+      await _until(() => h.gateway.selections == 1);
+      selection.completeError(GoogleCredentialException('no_credential'));
+      await begin;
+      expect(h.controller.state.step, GoogleAuthStep.uncertain);
+      expect(h.controller.state.messageKey, 'google.unavailable');
+      expect(h.controller.canResume, isFalse);
+      // Opening the page again promises no check either.
+      await h.controller.begin(GoogleAuthPurpose.authenticate);
+      expect(h.controller.state.messageKey, 'google.error');
+      expect(h.controller.canResume, isFalse);
+      expect(h.gateway.selections, 1);
+    });
+
+    test('not when the answer to the Google proof was lost', () async {
+      final h = _Harness();
+      addTearDown(h.close);
+      h.api.verifyFailure = const ApiNetworkException();
+      await h.controller.begin(GoogleAuthPurpose.authenticate);
+      expect(h.controller.state.step, GoogleAuthStep.uncertain);
+      expect(h.controller.state.messageKey, 'google.error');
+      expect(h.controller.canResume, isFalse);
+    });
+
+    test('until its ticket expires', () async {
+      var now = DateTime.utc(2026, 10, 19);
+      final h = _Harness(now: () => now);
+      addTearDown(h.close);
+      await h.controller.begin(GoogleAuthPurpose.authenticate);
+      h.api.cancelFailure = const ApiNetworkException();
+      expect(await h.controller.cancel(), isFalse);
+      expect(h.controller.canResume, isTrue);
+      now = DateTime.utc(2100);
+      expect(h.controller.canResume, isFalse);
+      await h.controller.begin(GoogleAuthPurpose.authenticate);
+      expect(h.controller.state.messageKey, 'google.expired');
+    });
+
+    for (final (code, message) in [
+      ('google_context_expired', 'google.expired'),
+      ('google_context_consumed', 'google.error'),
+    ]) {
+      test('nor once the server answered $code', () async {
+        final h = _Harness();
+        addTearDown(h.close);
+        await h.controller.begin(GoogleAuthPurpose.authenticate);
+        h.api.cancelFailure = const ApiNetworkException();
+        expect(await h.controller.cancel(), isFalse);
+        h.api.contextFailure = ApiException(statusCode: 410, errorCode: code);
+        await h.controller.resume();
+        expect(h.controller.state.messageKey, message);
+        expect(h.controller.canResume, isFalse);
+        // Cancelled, it leaves nothing behind for the next attempt.
+        h.api
+          ..cancelFailure = null
+          ..contextFailure = null;
+        expect(await h.controller.cancel(), isTrue);
+        await h.controller.begin(GoogleAuthPurpose.authenticate);
+        expect(h.controller.state.step, GoogleAuthStep.registrationRequired);
+        expect(h.controller.canResume, isTrue);
+      });
+    }
+
+    test('nor when it belongs to another session', () async {
+      final h = _Harness(guest: true);
+      addTearDown(h.close);
+      await h.controller.begin(GoogleAuthPurpose.claim);
+      h.api.cancelFailure = const ApiNetworkException();
+      expect(await h.controller.cancel(), isFalse);
+      expect(h.controller.canResume, isTrue);
+      h.identityCurrent = false;
+      expect(h.controller.canResume, isFalse);
+    });
+  });
+
   for (final guest in [false, true]) {
     test(
       'security proof for ${guest ? 'claim' : 'register'} needs a second manual submit',
@@ -658,6 +794,60 @@ void main() {
       },
     );
   }
+
+  test('a claim proof is not replayed after the guest was renewed', () async {
+    const refused = ApiException(statusCode: 401, errorCode: 'unauthorized');
+    const first = GoogleIdentitySnapshot(
+      userId: 'guest-fixture',
+      accessToken: 'first-bearer',
+      isGuest: true,
+    );
+    var session = first;
+    var expired = false;
+    final api = _Api()..purpose = 'claim';
+    final c = GoogleAuthController(
+      api: api,
+      gateway: _Gateway(),
+      pendingStore: _Store(),
+      challengeGateway: _SecurityGateway(),
+      identity: () => session,
+      identityMatches: (before) => identical(before, session),
+      admitClaim: (before, _) async =>
+          expired && identical(before, first) ? throw refused : false,
+      renewGuest: (_) async {
+        session = const GoogleIdentitySnapshot(
+          userId: 'guest-fixture',
+          accessToken: 'renewed-bearer',
+          isGuest: true,
+        );
+        return true;
+      },
+    );
+    addTearDown(c.dispose);
+    Future<void> submit() => c.completeProfile(
+      countryCode: 'FR',
+      termsAccepted: true,
+      privacyAccepted: true,
+    );
+    await c.begin(GoogleAuthPurpose.claim);
+    api.claimFailure = const ApiException(
+      statusCode: 403,
+      errorCode: 'turnstile_required',
+    );
+    await submit();
+    await c.solveSecurityChallenge(title: 'Security', cancelLabel: 'Cancel');
+    expired = true;
+    api.claimFailure = refused;
+    await submit();
+    expect(session, isNot(same(first)));
+    expect(api.challengeTokens, [null, 'security-proof-fixture']);
+    expect(c.state.block, GoogleAuthBlock.securityChallenge);
+    // Solved again, the same ticket is sent with its own proof.
+    api.claimFailure = null;
+    await c.solveSecurityChallenge(title: 'Security', cancelLabel: 'Cancel');
+    await submit();
+    expect(api.claims, 3);
+  });
 
   test(
     'security proof expires four minutes from start, including time in the native view',
@@ -1035,6 +1225,8 @@ class _Api implements GoogleAuthApiRepository {
   Object? cancelFailure;
   Object? linkFailure;
   Object? challengeFailure;
+  Object? contextFailure;
+  Completer<void>? emailReply;
   GoogleAuthResult? verifyResult;
   Future<GoogleAuthResult>? verifyResponse;
   Future<GoogleAuthChallenge>? challengeResponse;
@@ -1084,6 +1276,7 @@ class _Api implements GoogleAuthApiRepository {
   }) async {
     contextReads++;
     inspectedTicket = contextToken;
+    if (contextFailure != null) throw contextFailure!;
     return GoogleAuthContext(
       status:
           continuationStatus ??
@@ -1170,6 +1363,7 @@ class _Api implements GoogleAuthApiRepository {
     required String contextToken,
   }) async {
     emailRequests++;
+    await emailReply?.future;
   }
 
   @override
@@ -1264,11 +1458,25 @@ void _phoneNetworkTests() {
         },
       );
       addTearDown(h.close);
+      h.api.registrationFailure = const ApiNetworkException();
+      await h.controller.begin(GoogleAuthPurpose.authenticate);
+      await h.controller.completeProfile(
+        countryCode: 'BE',
+        termsAccepted: true,
+        privacyAccepted: true,
+      );
+      await pumpEventQueue();
+      expect(h.controller.state.step, GoogleAuthStep.uncertain);
+      expect(h.controller.state.messageKey, 'google.uncertain');
+      expect(probed, isEmpty);
+
+      // Its Google proof lost, an intent is retained but cannot be checked.
+      expect(await h.controller.cancel(), isTrue);
       h.api.verifyFailure = const ApiNetworkException();
       await h.controller.begin(GoogleAuthPurpose.authenticate);
       await pumpEventQueue();
       expect(h.controller.state.step, GoogleAuthStep.uncertain);
-      expect(h.controller.state.messageKey, 'google.uncertain');
+      expect(h.controller.state.messageKey, 'google.error');
       expect(probed, isEmpty);
     });
   });

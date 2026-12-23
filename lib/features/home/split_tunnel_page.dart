@@ -269,6 +269,11 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
           key: const ValueKey('split-tunnel-pending'),
           icon: Icons.sync_rounded,
           message: context.copy('splitTunnel.reconnectMessage'),
+          // No VPN interface exists between the two tunnels, for the checked
+          // apps or any other: only Android's lockdown blocks that traffic.
+          warning: controller.systemProtection.lockdown == true
+              ? null
+              : context.copy('splitTunnel.reconnectExposure'),
           action: FilledButton.tonal(
             key: const ValueKey('split-tunnel-reconnect'),
             onPressed: controller.canReconnectToApplyExcludedApps
@@ -448,12 +453,14 @@ class _SplitTunnelBanner extends StatelessWidget {
     super.key,
     required this.icon,
     required this.message,
+    this.warning,
     this.action,
     this.error = false,
   });
 
   final IconData icon;
   final String message;
+  final String? warning;
   final Widget? action;
   final bool error;
 
@@ -463,6 +470,9 @@ class _SplitTunnelBanner extends StatelessWidget {
     final Color foreground = error
         ? scheme.onErrorContainer
         : scheme.onSecondaryContainer;
+    final TextStyle? style = Theme.of(
+      context,
+    ).textTheme.bodyMedium?.copyWith(color: foreground);
     return Card(
       margin: EdgeInsets.zero,
       color: error ? scheme.errorContainer : scheme.secondaryContainer,
@@ -477,11 +487,18 @@ class _SplitTunnelBanner extends StatelessWidget {
                 Icon(icon, size: 20, color: foreground),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Text(
-                    message,
-                    style: Theme.of(
-                      context,
-                    ).textTheme.bodyMedium?.copyWith(color: foreground),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: <Widget>[
+                      Text(message, style: style),
+                      if (warning case final String warning) ...<Widget>[
+                        const SizedBox(height: 8),
+                        Text(
+                          warning,
+                          style: style?.copyWith(fontWeight: FontWeight.w600),
+                        ),
+                      ],
+                    ],
                   ),
                 ),
               ],

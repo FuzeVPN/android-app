@@ -241,11 +241,11 @@ class AppLocalizationsYo extends AppLocalizations {
   String get splitTunnel_title => 'Àwọn ohun èlò ní ìta VPN';
 
   @override
-  String get splitTunnel_allInVpn => 'Gbogbo ohun èlò ń lo VPN.';
+  String get splitTunnel_allInVpn => 'Kò sí ohun èlò tí a yọ kúrò nínú VPN.';
 
   @override
   String get splitTunnel_intro =>
-      'Àwọn ohun èlò tí a fi àmì sí kò lo VPN: wọ́n ń sopọ̀ nípasẹ̀ nẹ́tíwọ́ọ̀kì tí ẹ máa ń lò, pẹ̀lú àdírẹ́sì IP yín gidi. FuzeVPN fúnra rẹ̀ máa ń wà nínú VPN nígbà gbogbo.';
+      'Àwọn ohun èlò tí a fi àmì sí kò lo VPN: wọ́n ń sopọ̀ nípasẹ̀ nẹ́tíwọ́ọ̀kì tí ẹ máa ń lò, pẹ̀lú àdírẹ́sì IP yín gidi. A kò lè yọ FuzeVPN kúrò nínú VPN. Pírófáìlì Android mìíràn, bíi pírófáìlì iṣẹ́, nílò VPN tirẹ̀.';
 
   @override
   String get splitTunnel_search => 'Ṣàwárí ohun èlò';
@@ -267,6 +267,10 @@ class AppLocalizationsYo extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Àsopọ̀ tó ń lọ lọ́wọ́ máa ń lo àtòjọ tí ó fi bẹ̀rẹ̀. Àtòjọ tuntun yóò bẹ̀rẹ̀ iṣẹ́ láti àsopọ̀ tó kàn, tàbí lẹ́sẹ̀kẹsẹ̀ tí ẹ bá tún sopọ̀.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Nígbà tí ẹ bá ń tún sopọ̀, gbogbo ohun èlò yín lè lo nẹ́tíwọ́ọ̀kì tí ẹ máa ń lò fún ìgbà díẹ̀, pẹ̀lú àdírẹ́sì IP yín gidi.';
 
   @override
   String get splitTunnel_reconnect => 'Tún sopọ̀';
@@ -328,11 +332,14 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Pírófáìlì AmneziaWG mìíràn ti wà ní àsopọ̀ pẹ̀lú ẹ̀rọ yìí. Ẹ yọ ti tẹ́lẹ̀ kúrò kí ẹ tó ṣẹ̀dá tuntun.';
+      'Pírófáìlì AmneziaWG àtijọ́ kan ṣì wà ní àsopọ̀ pẹ̀lú ẹ̀rọ yìí. Láti ṣẹ̀dá tuntun, ẹ yan ibi mìíràn tàbí kí ẹ yọ ẹ̀rọ yìí kúrò nínú Àkántì → Ṣàkóso àwọn ẹ̀rọ mi, lẹ́yìn náà kí ẹ tún sopọ̀.';
 
   @override
   String get connection_amneziaTimeout =>
       'Àsopọ̀ AmneziaWG kò ṣàṣeyọrí. Ẹ gbìyànjú ìlànà mìíràn tàbí nẹ́tíwọ̀ọ̀kì mìíràn.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG kò dáhùn';
 
   @override
   String get connection_amneziaRemoved =>
@@ -383,7 +390,7 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Ẹ jẹ́rìí sí àdírẹ́sì ímẹ́lì yín láti lo VPN lórí fóònù yìí.';
+      'Ẹ jẹ́rìí sí àdírẹ́sì ímẹ́lì yín láti lo VPN lórí ẹ̀rọ yìí.';
 
   @override
   String get verification_resend => 'Tún ímẹ́lì ránṣẹ́';
@@ -515,11 +522,22 @@ class AppLocalizationsYo extends AppLocalizations {
   String get devices_empty => 'Kò tíì sí ẹ̀rọ VPN tí a forúkọsílẹ̀ síbẹ̀.';
 
   @override
+  String get devices_outdated => 'Ó ṣeé ṣe kí a má tíì sọ àtòjọ yìí dọ̀tun.';
+
+  @override
   String get devices_firstConnection =>
-      'A ó ṣàfikún fóònù yín nígbà àsopọ̀ àkọ́kọ́.';
+      'A ó ṣàfikún ẹ̀rọ yìí nígbà àsopọ̀ àkọ́kọ́.';
 
   @override
   String get devices_thisDevice => 'Ẹ̀rọ yìí';
+
+  @override
+  String get devices_removed =>
+      'A ti yọ ẹ̀rọ yìí kúrò nínú àkántì yín. Ẹ so VPN pọ̀ láti tún forúkọ rẹ̀ sílẹ̀.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'A ti yọ ẹ̀rọ yìí kúrò nínú àkántì yín, nítorí náà VPN rẹ̀ kò lè ṣiṣẹ́ mọ́. Ẹ dá a dúró, lẹ́yìn náà kí ẹ tún sopọ̀ láti tún forúkọ ẹ̀rọ náà sílẹ̀.';
 
   @override
   String devices_added(Object date) {
@@ -589,7 +607,7 @@ class AppLocalizationsYo extends AppLocalizations {
   String get theme_dark => 'Òkùnkùn';
 
   @override
-  String get language_system => 'Èdè fóònù';
+  String get language_system => 'Èdè ẹ̀rọ';
 
   @override
   String get language_fr => 'Français';
@@ -608,7 +626,7 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Fóònù yìí yóò gé àsopọ̀ VPN, yóò sì pàdánù ìwọlé. A ó yọ dátà àsopọ̀ VPN rẹ̀ kúrò lẹ́yìn tí olùpín bá jẹ́rìí sí i.';
+      'Ẹ̀rọ yìí yóò gé àsopọ̀ VPN, yóò sì pàdánù ìwọlé. A ó yọ dátà àsopọ̀ VPN rẹ̀ kúrò lẹ́yìn tí olùpín bá jẹ́rìí sí i.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -620,7 +638,7 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN yóò dúró, ẹ ó sì nílò láti wọlé lẹ́ẹ̀kan sí i. Àwọn kọ́kọ́rọ́ VPN yín tí a fi ìkọ̀kọ̀ pamọ́ yóò wà lórí fóònù yìí fún àsopọ̀ tó tẹ̀lé.';
+      'VPN yóò dúró, ẹ ó sì nílò láti wọlé lẹ́ẹ̀kan sí i. Àwọn kọ́kọ́rọ́ VPN yín tí a fi ìkọ̀kọ̀ pamọ́ yóò wà lórí ẹ̀rọ yìí fún àsopọ̀ tó tẹ̀lé.';
 
   @override
   String get action_cancel => 'Fagilé';
@@ -1212,7 +1230,7 @@ class AppLocalizationsYo extends AppLocalizations {
       'openvpn_profile_rejected':
           'Pírófáìlì tí olùpín fi ránṣẹ́ kò báramu. Ẹ tún ẹ̀rọ yìí ṣẹ̀dá, kí ẹ sì tún gbìyànjú.',
       'openvpn_identity_inconsistent':
-          'Ìwé-ẹ̀rí kò bá ìdánimọ̀ láàbò ti fóònù yìí mu. A kò rọ́pò pírófáìlì orí ẹ̀rọ kankan.',
+          'Ìwé-ẹ̀rí kò bá ìdánimọ̀ láàbò ti ẹ̀rọ yìí mu. A kò rọ́pò pírófáìlì orí ẹ̀rọ kankan.',
       'tls_handshake_failed':
           'Olùpín kọ̀ ìdúnàádúrà TLS. Ẹ tún pírófáìlì ṣẹ̀dá tí ìṣòro náà bá ń bá a nìṣó.',
       'tls_alert_unknown_ca':
@@ -1479,7 +1497,7 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Ẹ fi ìròyìn yìí pamọ́ sórí fóònù yín láti tọ́jú rẹ̀ lẹ́yìn tí ẹ bá ti pa ohun èlò náà.';
+      'Ẹ fi ìròyìn yìí pamọ́ sórí ẹ̀rọ yìí láti tọ́jú rẹ̀ lẹ́yìn tí ẹ bá ti pa ohun èlò náà.';
 
   @override
   String get diagnostics_run => 'Ṣe àyẹ̀wò';
@@ -1505,6 +1523,10 @@ class AppLocalizationsYo extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Fífi ìròyìn ránṣẹ́ kùnà. Ìròyìn orí ẹ̀rọ yín ṣì wà.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'A kò lè fi ìròyìn yìí ránṣẹ́, kò sì sí mọ́. Ẹ ṣe àyẹ̀wò lẹ́ẹ̀kan sí i.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1627,6 +1649,11 @@ class AppLocalizationsYo extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'Lọ́wọ́lọ́wọ́, a kò gba P2P láàyè lórí olùpín kankan.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return 'A kò gba P2P láàyè mọ́ ní $name.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1782,6 +1809,10 @@ class AppLocalizationsYo extends AppLocalizations {
   String get adBlocker_unavailable => 'Kò sí fún ìgbà díẹ̀. Àṣàyàn yín ṣì wà.';
 
   @override
+  String get adBlocker_privateDns =>
+      '“DNS ìkọ̀kọ̀” (Private DNS) tí a ṣètò nínú Android lè mú kí a má lè dènà ìpolówó. Ẹ ṣètò rẹ̀ sí “Aládàáṣe” (Automatic).';
+
+  @override
   String get adBlocker_loadFailed =>
       'A kò lè gbé ìṣètò yìí wá. Ẹ tún gbìyànjú.';
 
@@ -1827,6 +1858,10 @@ class AppLocalizationsYo extends AppLocalizations {
       'Ẹ gé àsopọ̀ VPN láti rí àdírẹ́sì nẹ́tíwọ́ọ̀kì yín, kí ẹ sì fọwọ́sí i.';
 
   @override
+  String get smartDns_otherVpn =>
+      'VPN mìíràn ń ṣiṣẹ́: ó ṣeé ṣe kí àdírẹ́sì yìí jẹ́ tirẹ̀, kì í ṣe ti ilé yín.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS nílò àdírẹ́sì IPv4, nẹ́tíwọ́ọ̀kì yìí kò sì pèsè ọ̀kan.';
 
@@ -1842,8 +1877,26 @@ class AppLocalizationsYo extends AppLocalizations {
       'Ẹ ti dé ààlà iye ìgbà tí ẹ lè yí àdírẹ́sì padà. Ẹ tún gbìyànjú lẹ́yìn ìgbà díẹ̀.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Ìyípadà tó kàn ṣeé ṣe: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Nẹ́tíwọ́ọ̀kì ti yí padà láàárín àkókò náà: ẹ ṣàyẹ̀wò àdírẹ́sì tí a fọwọ́sí.';
+
+  @override
   String get smartDns_setup =>
       'Lẹ́yìn tí a bá ti fọwọ́sí àdírẹ́sì yín, ẹ tẹ àwọn àdírẹ́sì DNS wọ̀nyí sínú ìṣètò nẹ́tíwọ́ọ̀kì tẹlifíṣọ̀n, ẹ̀rọ géèmù tàbí router yín.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'A ti dàkọ àdírẹ́sì náà: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'A kò lè dàkọ àdírẹ́sì náà. Ẹ tẹ̀ ẹ́ wọlé bí a ṣe fi í hàn.';
 
   @override
   String get smartDns_fallback =>

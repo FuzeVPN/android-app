@@ -336,16 +336,24 @@ const _anotherEndpoint = DeviceConfiguration(
 void _expectStealthUnavailable(
   _StealthHarness h, {
   bool updateRequired = false,
+  bool tunnelKept = false,
+  ProtocolPreference saved = ProtocolPreference.stealth,
 }) {
-  expect(h.controller.protocolPreference, ProtocolPreference.stealth);
-  expect(h.controller.effectiveProtocolPreference, ProtocolPreference.stealth);
-  expect(h.preferences.selectedProtocol, 'stealth');
+  expect(h.controller.protocolPreference, saved);
+  expect(h.controller.effectiveProtocolPreference, saved);
+  expect(h.preferences.selectedProtocol, saved.storageValue);
   expect(h.tunnel.wireGuardConnections, isEmpty);
   expect(h.tunnel.openVpnConnections, isEmpty);
   expect(h.tunnel.transportConnections, isEmpty);
   expect(h.tunnel.cachedConnections, isEmpty);
-  expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
-  expect(h.controller.tunnelState.messageCode, 'stealth_entries_unavailable');
+  if (tunnelKept) {
+    expect(h.tunnel.disconnectCalls, 0);
+    expect(h.controller.tunnelState.transport, VpnTransport.stealth);
+    expect(h.controller.isConnected, isTrue);
+  } else {
+    expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+    expect(h.controller.tunnelState.messageCode, 'stealth_entries_unavailable');
+  }
   expect(h.controller.notice?.titleKey, 'notice.controller.title');
   expect(
     h.controller.notice?.arguments['code'],
@@ -1641,6 +1649,29 @@ void stealthControllerTests() {
       }
     });
 
+    for (final preference in const <String?>[null, 'stealth']) {
+      test('a defect of the client starts nothing without the API '
+          '(${preference ?? 'automatic'})', () async {
+        final h = await _stealthHarness(
+          preference: preference,
+          prepare: (api, tunnel) => tunnel.keepEntries('device-current'),
+        );
+        addTearDown(h.close);
+        final int probes = h.tunnel.probes;
+        h.api.listDevicesFailure = const ApiNetworkException(stage: 'client');
+        h.api.registerDeviceFailure = const ApiNetworkException(
+          stage: 'client',
+        );
+        await h.controller.connect();
+        expect(h.tunnel.cachedConnections, isEmpty);
+        expect(h.tunnel.transportConnections, isEmpty);
+        expect(h.tunnel.probes, probes);
+        expect(h.controller.isConnected, isFalse);
+        expect(h.controller.isSignedIn, isTrue);
+        expect(h.controller.notice?.messageKey, 'notice.generic.message');
+      });
+    }
+
     test('Stealth starts it through Stealth with its entries', () async {
       final h = await _stealthHarness(
         preference: 'stealth',
@@ -2035,6 +2066,11 @@ void stealthControllerTests() {
       expect(h.controller.notice?.arguments['code'], 'network_offline');
       expect(h.controller.notice?.diagnosticCode,
           'API-NETWORK · network_unavailable/offline');
+      // The refined notice is still that failure's: the next read that
+      // succeeds withdraws it.
+      h.api.locationsFailure = null;
+      await h.controller.refreshLocations();
+      expect(h.controller.notice, isNull);
     });
 
     test('a tunnel of this app running: no probe, the current message',

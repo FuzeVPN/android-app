@@ -54,6 +54,17 @@ List<String> _requests(SessionHarness h) =>
 ApiException _refusal(int statusCode, String code) =>
     ApiException(statusCode: statusCode, errorCode: code);
 
+/// Holds the next reads of the state until the returned completer completes;
+/// they then answer what the server holds.
+Completer<void> _holdReads(SessionHarness h) {
+  final release = Completer<void>();
+  h.api.onSmartDns = (String _) async {
+    await release.future;
+    return h.api.smartDnsStatus = h.api.smartDnsWith();
+  };
+  return release;
+}
+
 void main() {
   test('a guest is not offered SmartDNS and nothing is asked', () async {
     final h = await _signedInGuest();
@@ -361,6 +372,46 @@ void main() {
       expect(h.controller.smartDnsFailure, isNull);
     });
 
+    test('replaced by the one of a network joined in the meantime, says which '
+        'one to check', () async {
+      final h = await _loaded(authorized: null);
+      addTearDown(h.close);
+      // Between the check and the authorization, the phone left the Wi-Fi.
+      h.api.onAuthorizeSmartDnsIp = (String _) async {
+        h.api.smartDnsCallerIp = '81.2.69.170';
+        return h.api.smartDnsStatus = h.api.smartDnsWith(ip: '81.2.69.170');
+      };
+      await h.controller.authorizeSmartDnsIp();
+      expect(h.controller.smartDns?.ip, '81.2.69.170');
+      expect(h.controller.smartDnsFailure, SmartDnsFailure.networkChanged);
+
+      // The answer lost, what the server holds says the same.
+      final other = await _loaded(authorized: null);
+      addTearDown(other.close);
+      other.api.onAuthorizeSmartDnsIp = (String _) async {
+        other.api.smartDnsCallerIp = '81.2.69.170';
+        other.api.smartDnsStatus = other.api.smartDnsWith(ip: '81.2.69.170');
+        throw _lost;
+      };
+      await other.controller.authorizeSmartDnsIp();
+      expect(other.controller.smartDns?.ip, '81.2.69.170');
+      expect(other.controller.smartDnsFailure, SmartDnsFailure.networkChanged);
+    });
+
+    test('left for the authorized one, does not announce a failure', () async {
+      final h = await _loaded(authorized: '81.2.69.160');
+      addTearDown(h.close);
+      h.api.smartDnsCallerIp = '81.2.69.170';
+      await h.controller.loadSmartDns();
+      expect(h.controller.smartDnsCurrentIp, '81.2.69.170');
+      // Back on the Wi-Fi of the home, whose address is the authorized one.
+      h.api.smartDnsCallerIp = '81.2.69.160';
+      await h.controller.authorizeSmartDnsIp();
+      expect(_requests(h), <String>['GET', 'GET', 'GET']);
+      expect(h.controller.smartDns?.currentIpMatches, isTrue);
+      expect(h.controller.smartDnsFailure, SmartDnsFailure.networkChanged);
+    });
+
     test('unknown to the service, offers nothing to authorize', () async {
       final h = await _signedInAccount();
       addTearDown(h.close);
@@ -397,6 +448,47 @@ void main() {
       h.api.smartDnsCallerIp = '81.2.69.160';
       await h.controller.loadSmartDns();
       expect(h.controller.smartDnsNeedsLoad, isFalse);
+      expect(h.controller.smartDnsCurrentIp, '81.2.69.160');
+    });
+
+    test('is not taken from a tunnel an error may have left up', () async {
+      final h = await _loaded(authorized: null);
+      addTearDown(h.close);
+      // An engine that did not confirm its stop: native code still names the
+      // location of the tunnel.
+      h.tunnel.emit(
+        VpnRuntimeState.fromWire(<Object?, Object?>{
+          'phase': 'error',
+          'protocol': 'wireguard',
+          'message_code': 'wireguard_stop_timeout',
+          'location_id': frankfurt.id,
+          'location_name': frankfurt.displayName,
+        }),
+      );
+      await pumpEventQueue();
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
+      expect(h.controller.tunnelState.noTunnelLeft, isFalse);
+      h.api.smartDnsCallerIp = '51.15.0.10';
+      await h.controller.refreshSmartDns();
+      expect(h.controller.smartDnsThroughVpn, isTrue);
+      expect(h.controller.smartDnsCurrentIp, isNull);
+      await h.controller.authorizeSmartDnsIp();
+      expect(_requests(h), <String>['GET', 'GET']);
+
+      // An error that left no tunnel hides nothing.
+      h.tunnel.emit(
+        VpnRuntimeState.fromWire(const <Object?, Object?>{
+          'phase': 'error',
+          'protocol': 'wireguard',
+          'message_code': 'wireguard_handshake_timeout',
+        }),
+      );
+      await pumpEventQueue();
+      expect(h.controller.tunnelState.noTunnelLeft, isTrue);
+      expect(h.controller.smartDnsThroughVpn, isFalse);
+      expect(h.controller.smartDnsNeedsLoad, isTrue);
+      h.api.smartDnsCallerIp = '81.2.69.160';
+      await h.controller.loadSmartDns();
       expect(h.controller.smartDnsCurrentIp, '81.2.69.160');
     });
 
@@ -508,6 +600,240 @@ void main() {
     h.api.onSmartDns = null;
     await h.controller.loadSmartDns();
     expect(h.controller.smartDnsLoadFailed, isFalse);
+  });
+
+  group('a refusal', () {
+    Future<SessionHarness> refused() async {
+      final h = await _loaded(authorized: null);
+      h.api.onAuthorizeSmartDnsIp = (String _) async =>
+          throw _refusal(409, 'smartdns_ip_not_public');
+      await h.controller.authorizeSmartDnsIp();
+      expect(h.controller.smartDnsFailure, SmartDnsFailure.notPublic);
+      return h;
+    }
+
+    test('ends with a read that succeeds on a return', () async {
+      final h = await refused();
+      addTearDown(h.close);
+      h.api.smartDnsCallerIp = '81.2.69.170';
+      await h.controller.refreshSmartDns();
+      expect(h.controller.smartDnsCurrentIp, '81.2.69.170');
+      expect(h.controller.smartDnsFailure, isNull);
+    });
+
+    test('stays while the state cannot be read again', () async {
+      final h = await refused();
+      addTearDown(h.close);
+      h.api.onSmartDns = (String _) async => throw _lost;
+      await h.controller.refreshSmartDns();
+      expect(h.controller.smartDnsLoadFailed, isTrue);
+      expect(h.controller.smartDnsFailure, SmartDnsFailure.notPublic);
+    });
+  });
+
+  group('a change asked while the state is read', () {
+    test('follows the read: the address is withdrawn', () async {
+      final h = await _loaded();
+      addTearDown(h.close);
+      final Completer<void> release = _holdReads(h);
+      final Future<void> read = h.controller.refreshSmartDns();
+      final Future<void> removal = h.controller.removeSmartDnsIp();
+      await pumpEventQueue();
+      expect(_requests(h), <String>['GET', 'GET']);
+      expect(h.controller.smartDnsBusy, isTrue);
+      release.complete();
+      await Future.wait(<Future<void>>[read, removal]);
+      expect(_requests(h), <String>['GET', 'GET', 'DELETE']);
+      expect(h.controller.smartDns?.ip, isNull);
+      expect(h.controller.smartDnsFailure, isNull);
+      expect(h.controller.smartDnsBusy, isFalse);
+    });
+
+    test('follows a read that fails, too', () async {
+      final h = await _loaded();
+      addTearDown(h.close);
+      final release = Completer<void>();
+      h.api.onSmartDns = (String _) async {
+        await release.future;
+        throw _lost;
+      };
+      final Future<void> read = h.controller.refreshSmartDns();
+      final Future<void> removal = h.controller.removeSmartDnsIp();
+      release.complete();
+      await Future.wait(<Future<void>>[read, removal]);
+      expect(_requests(h), <String>['GET', 'GET', 'DELETE']);
+      expect(h.controller.smartDns?.ip, isNull);
+      expect(h.controller.smartDnsLoadFailed, isFalse);
+    });
+
+    test('shows the chosen server at once', () async {
+      final h = await _loaded();
+      addTearDown(h.close);
+      final Completer<void> release = _holdReads(h);
+      final Future<void> read = h.controller.refreshSmartDns();
+      final Future<void> save = h.controller.chooseSmartDnsNode('london-01');
+      expect(h.controller.smartDnsChoice, 'london-01');
+      release.complete();
+      await Future.wait(<Future<void>>[read, save]);
+      expect(_requests(h), <String>['GET', 'GET', 'PUT london-01']);
+      expect(h.controller.smartDnsChoice, 'london-01');
+    });
+
+    test('asks nothing when the read shows it done', () async {
+      final h = await _loaded();
+      addTearDown(h.close);
+      // Withdrawn meanwhile in the customer area.
+      final Completer<void> release = _holdReads(h);
+      h.api.smartDnsStatus = h.api.smartDnsWith(keepIp: false);
+      final Future<void> read = h.controller.refreshSmartDns();
+      final Future<void> removal = h.controller.removeSmartDnsIp();
+      release.complete();
+      await Future.wait(<Future<void>>[read, removal]);
+      expect(_requests(h), <String>['GET', 'GET']);
+      expect(h.controller.smartDns?.ip, isNull);
+      expect(h.controller.smartDnsFailure, isNull);
+      expect(h.controller.smartDnsBusy, isFalse);
+    });
+
+    test('is dropped with its session', () async {
+      final h = await _loaded();
+      addTearDown(h.close);
+      final Completer<void> release = _holdReads(h);
+      final Future<void> read = h.controller.refreshSmartDns();
+      final Future<void> removal = h.controller.removeSmartDnsIp();
+      await h.controller.signOut();
+      await pumpEventQueue();
+      // The next session, perhaps of another account, is open by then.
+      expect(
+        await h.controller.signIn(
+          email: 'b@example.test',
+          password: 'fixture-password',
+        ),
+        isTrue,
+        reason: observe(h),
+      );
+      release.complete();
+      await Future.wait(<Future<void>>[read, removal]);
+      expect(_requests(h), <String>['GET', 'GET']);
+    });
+  });
+
+  test('a return during a read reads once more after it', () async {
+    final h = await _loaded();
+    addTearDown(h.close);
+    // Asked on the network the phone is about to leave.
+    final release = Completer<void>();
+    h.api.onSmartDns = (String _) async {
+      final SmartDnsStatus seen = h.api.smartDnsWith();
+      await release.future;
+      return seen;
+    };
+    final Future<void> read = h.controller.refreshSmartDns();
+    h.api.smartDnsCallerIp = '81.2.69.170';
+    final Future<void> again = h.controller.refreshSmartDns();
+    final Future<void> thrice = h.controller.refreshSmartDns();
+    release.complete();
+    await Future.wait(<Future<void>>[read, again, thrice]);
+    expect(_requests(h), <String>['GET', 'GET', 'GET']);
+    expect(h.controller.smartDns?.currentIp, '81.2.69.170');
+  });
+
+  group('a read that no IPv4 connection carried', () {
+    const noRoute = ApiNetworkException(stage: 'connect', family: 'ipv4');
+    const noAddress = ApiNetworkException(stage: 'dns');
+
+    for (final failure in [noRoute, noAddress]) {
+      test('says so when the API answers otherwise (${failure.stage})',
+          () async {
+        final h = await _signedInAccount();
+        addTearDown(h.close);
+        h.api.onSmartDns = (String _) async => throw failure;
+        await h.controller.loadSmartDns();
+        expect(h.controller.smartDnsLoadFailed, isTrue);
+        expect(h.controller.smartDnsWithoutIpv4, isTrue);
+        expect(h.controller.smartDnsBusy, isFalse);
+
+        h.api.onSmartDns = null;
+        await h.controller.loadSmartDns();
+        expect(h.controller.smartDnsLoadFailed, isFalse);
+        expect(h.controller.smartDnsWithoutIpv4, isFalse);
+      });
+    }
+
+    test('is read once more first: a passing failure is no reason', () async {
+      final h = await _signedInAccount();
+      addTearDown(h.close);
+      h.api.onSmartDns = (String _) async {
+        h.api.onSmartDns = null;
+        throw noRoute;
+      };
+      await h.controller.loadSmartDns();
+      expect(_requests(h), <String>['GET', 'GET']);
+      expect(h.controller.smartDns, isNotNull);
+      expect(h.controller.smartDnsLoadFailed, isFalse);
+      expect(h.controller.smartDnsWithoutIpv4, isFalse);
+    });
+
+    test('is a plain failure while nothing else reaches the API', () async {
+      final h = await _signedInAccount();
+      addTearDown(h.close);
+      h.api
+        ..locationsFailure = noAddress
+        ..onSmartDns = ((String _) async => throw noRoute);
+      await h.controller.loadSmartDns();
+      expect(_requests(h), <String>['GET']);
+      expect(h.controller.smartDnsLoadFailed, isTrue);
+      expect(h.controller.smartDnsWithoutIpv4, isFalse);
+    });
+
+    test('is not blamed on this network through the VPN', () async {
+      final h = await _signedInAccount();
+      addTearDown(h.close);
+      h.tunnel.emit(connectedAt(frankfurt));
+      await pumpEventQueue();
+      expect(h.controller.smartDnsThroughVpn, isTrue);
+      h.api.onSmartDns = (String _) async => throw noRoute;
+      await h.controller.loadSmartDns();
+      expect(_requests(h), <String>['GET']);
+      expect(h.controller.smartDnsLoadFailed, isTrue);
+      expect(h.controller.smartDnsWithoutIpv4, isFalse);
+    });
+
+    test('is not guessed from another failure', () async {
+      final h = await _signedInAccount();
+      addTearDown(h.close);
+      for (final failure in <ApiFailure>[
+        _lost,
+        const ApiNetworkException(code: 'network_timeout'),
+        const ApiNetworkException(stage: 'tls', family: 'ipv4'),
+        _refusal(503, 'server_error'),
+      ]) {
+        h.api.smartDnsCalls.clear();
+        final int catalogue = h.api.locationCalls;
+        h.api.onSmartDns = (String _) async => throw failure;
+        await h.controller.loadSmartDns();
+        expect(_requests(h), <String>['GET']);
+        expect(h.api.locationCalls, catalogue);
+        expect(h.controller.smartDnsLoadFailed, isTrue);
+        expect(h.controller.smartDnsWithoutIpv4, isFalse);
+      }
+    });
+
+    test('says nothing for an account signed out meanwhile', () async {
+      final h = await _signedInAccount();
+      addTearDown(h.close);
+      final catalogue = Completer<void>();
+      h.api
+        ..onLocations = (() => catalogue.future)
+        ..onSmartDns = ((String _) async => throw noRoute);
+      final Future<void> loading = h.controller.loadSmartDns();
+      await pumpEventQueue();
+      await h.controller.signOut();
+      catalogue.complete();
+      await loading;
+      expect(_requests(h), <String>['GET']);
+      expect(h.controller.smartDnsWithoutIpv4, isFalse);
+    });
   });
 
   test('another account session reads its own state', () async {

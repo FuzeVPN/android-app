@@ -6,11 +6,15 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/app_theme.dart';
+import 'package:fuzevpn_android/core/device_profile.dart';
 import 'package:fuzevpn_android/l10n/app_languages.dart';
 import 'package:fuzevpn_android/l10n/app_localization_delegates.dart';
 import 'package:fuzevpn_android/l10n/generated/app_localizations.dart';
 import 'package:fuzevpn_android/native_vpn_bridge.dart';
+import 'package:fuzevpn_android/widgets/television_remote.dart';
 import 'package:fuzevpn_android/widgets/vpn_disclosure_dialog.dart';
+
+import '../support/television_reading.dart';
 
 void main() {
   testWidgets('only explicit acceptance grants disclosure consent', (
@@ -311,6 +315,70 @@ void main() {
     }
   }
 
+  group('on a TV, the arrows alone show the whole mention', () {
+    // A 1080p TV inside its safe margins: 864 x 486 dp.
+    void configureTelevision(WidgetTester tester) {
+      tester.view.physicalSize = const Size(1728, 972);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+    }
+
+    final paragraphs = <Finder>[
+      for (final part in <String>['title', 'body', 'data', 'status'])
+        find.byKey(ValueKey('vpn-disclosure-$part')),
+    ];
+    final accept = find.byKey(const ValueKey('vpn-disclosure-accept'));
+    final privacy = find.byKey(const ValueKey('vpn-disclosure-privacy'));
+
+    for (final scale in <double>[1, 1.5, 2]) {
+      testWidgets('before the consent, then back up, at ${scale * 100}%', (
+        tester,
+      ) async {
+        configureTelevision(tester);
+        final result = _Decision();
+        await _mount(tester, result, scale: scale, television: true);
+        await _open(tester);
+        final down = RemoteReader(tester, paragraphs);
+        final int presses = await down.pressTo(accept);
+        expect(down.unread, isEmpty, reason: 'consent reached in $presses');
+
+        // Back up from the consent, nothing is skipped either.
+        final up = RemoteReader(tester, paragraphs);
+        await up.pressTo(privacy, arrow: LogicalKeyboardKey.arrowUp);
+        for (var press = 0; press < 20; press++) {
+          await up.press(LogicalKeyboardKey.arrowUp);
+        }
+        expect(up.unread, isEmpty);
+
+        // OK consents only from the consent button.
+        expect(result.completed, 0);
+        await up.pressTo(accept);
+        await tester.sendKeyEvent(LogicalKeyboardKey.select);
+        await tester.pumpAndSettle();
+        expect(result.accepted, isTrue);
+        expect(tester.takeException(), isNull);
+      });
+    }
+
+    for (final language in AppLanguages.all) {
+      testWidgets('in ${language.tag} at 200%', (tester) async {
+        configureTelevision(tester);
+        await _mount(
+          tester,
+          _Decision(),
+          scale: 2,
+          locale: language.locale,
+          television: true,
+        );
+        await _open(tester);
+        final reader = RemoteReader(tester, paragraphs);
+        await reader.pressTo(accept);
+        expect(reader.unread, isEmpty);
+        expect(tester.takeException(), isNull);
+      });
+    }
+  });
+
   for (final language in AppLanguages.all) {
     testWidgets(
       'translated disclosure actions fit at 320dp 200% in ${language.tag}',
@@ -357,6 +425,7 @@ Future<void> _mount(
   bool dark = false,
   double scale = 1,
   Locale locale = const Locale('fr'),
+  bool television = false,
 }) async {
   await tester.pumpWidget(
     MaterialApp(
@@ -368,7 +437,12 @@ Future<void> _mount(
         data: MediaQuery.of(
           context,
         ).copyWith(textScaler: TextScaler.linear(scale)),
-        child: child!,
+        child: television
+            ? DeviceProfileScope(
+                profile: const DeviceProfile(television: true),
+                child: TelevisionRemote(child: child!),
+              )
+            : child!,
       ),
       home: Scaffold(
         body: Builder(

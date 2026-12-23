@@ -67,7 +67,7 @@ BUILD_POLICY_JAVA_DIRS = tuple(
 BUILD_POLICY_INPUTS = tuple(
     f"{directory}/{policy}{'Test' if '/src/test/' in directory else ''}.java"
     for directory in BUILD_POLICY_JAVA_DIRS
-    for policy in ("AndroidManifestPolicy", "NativeBundlePolicy", "WireGuardAarPolicy")
+    for policy in ("AndroidManifestPolicy", "DebugApiBaseUrl", "NativeBundlePolicy", "WireGuardAarPolicy")
 )
 EXCLUDED_DIRS = frozenset({
     ".git", ".gradle", ".cxx", ".dart_tool", ".idea", ".vscode",
@@ -94,8 +94,9 @@ VALIDATION_RUNNER = "tools/validate_project.ps1"
 # Gradle compiles every file of these source sets; test/androidTest also see main.
 KOTLIN_SOURCE_SETS = {
     "main": ("android/app/src/main/kotlin/", "android/app/src/main/java/"),
-    "test": ("android/app/src/test/kotlin/", "android/app/src/test/java/"),
-    "androidTest": ("android/app/src/androidTest/kotlin/", "android/app/src/androidTest/java/"),
+    "test": ("android/app/src/test/kotlin/", "android/app/src/test/java/", "android/app/src/sharedTest/kotlin/"),
+    "androidTest": ("android/app/src/androidTest/kotlin/", "android/app/src/androidTest/java/",
+                    "android/app/src/sharedTest/kotlin/"),
 }
 # Directories compiled, analysed or discovered as a whole: every file there is an
 # input, whether or not another source names it (review of A18-tooling-evidence-02).
@@ -128,6 +129,8 @@ WIREGUARD_IMPORT = f"{WIREGUARD_ROOT}/FUZEVPN-IMPORT-METADATA.json"
 WIREGUARD_AAR_METADATA = f"{WIREGUARD_ROOT}/dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json"
 LIBWG_GO = f"{WIREGUARD_ROOT}/tunnel/tools/libwg-go"
 GO_SUM = f"{LIBWG_GO}/go.sum"
+# Compiled into the AAR outside libwg-go, relative to WIREGUARD_ROOT.
+TUNNEL_SOURCES = ("tunnel/src/main/java/com/wireguard/android/backend/GoBackend.java", "tunnel/src/main/AndroidManifest.xml")
 AMNEZIAWG_PATCH = "0005-amneziawg.patch"
 AMNEZIAWG = {
     "module": "github.com/amnezia-vpn/amneziawg-go/v3", "version": "v3.1.20260814",
@@ -1575,22 +1578,57 @@ def predates_amneziawg(application: str) -> bool:
     return not all(part.isdigit() for part in parts) or tuple(map(int, parts)) < (1, 3, 0)
 
 
-def verify_amneziawg_build(root: Path, entries: dict[str, dict], versions: dict) -> list[str]:
-    """Bind the Android adaptation and both patch copies to the libwg-go build."""
+def verify_wireguard_build(root: Path, entries: dict[str, dict], versions: dict) -> list[str]:
+    """Ship both copies of every reviewed patch and every compiled source, as the import and the AAR record them."""
+    aar, imported = read_json(root, WIREGUARD_AAR_METADATA), read_json(root, WIREGUARD_IMPORT)
+    expected, patches = {}, []
+    for key, record in imported.items():
+        if key != "patch" and not key.endswith("Patch"):
+            continue
+        path, digest = PurePosixPath(record["path"]), record.get("sha256")
+        if path.parent != PurePosixPath("patches/fuzevpn"):
+            raise PackageError(f"WireGuard patch outside patches/fuzevpn: {path}")
+        if not re.fullmatch(r"[a-f0-9]{64}", str(digest)) or digest != aar.get(key + "Sha256"):
+            raise PackageError(f"WireGuard patch differs between the import and the AAR: {path.name}")
+        patches.append(path.name)
+        expected[f"patches/wireguard-android/{path.name}"] = expected[f"{WIREGUARD_ROOT}/{path}"] = digest
+    if f"{WIREGUARD_ROOT}/patches/fuzevpn/series" in entries and versions["wireguard_patch_series"] != patches:
+        raise PackageError("WireGuard patch series differs from the import metadata")
+    native = aar["nativeBuild"].get("sourceHashes")
+    if not native:
+        raise PackageError("WireGuard native sources are absent from the AAR provenance")
+    for base, hashes in ((LIBWG_GO, native), (WIREGUARD_ROOT, aar.get("tunnelSourceHashes", {}))):
+        for name, digest in hashes.items():
+            expected[f"{base}/{safe_relative(name)}"] = digest
+    # As in tools/build_wireguard_native.ps1, a file Go or C would compile has no place there without its hash.
+    unrecorded = sorted(name for name in entries if name.startswith(LIBWG_GO + "/") and name not in expected
+                        and name.endswith((".go", ".c", ".h")) and not name.endswith("_test.go"))
+    if unrecorded:
+        raise PackageError("WireGuard sources absent from the AAR provenance: " + ", ".join(unrecorded[:12]))
+    missing = []
+    for path, digest in expected.items():
+        if path not in entries:
+            missing.append(f"Missing WireGuard build input: {path}")
+        elif entries[path]["sha256"] != digest:
+            raise PackageError(f"WireGuard source differs from AAR provenance: {path}")
+    return missing
+
+
+def verify_amneziawg_build(root: Path, entries: dict[str, dict], versions: dict) -> None:
+    """The AAR and the import name the reviewed AmneziaWG engine, its patch and its sources."""
     module, version = AMNEZIAWG["module"], AMNEZIAWG["version"]
     series = versions.get("wireguard_patch_series", [])
     if (predates_amneziawg(versions["application"]) and "amneziawg" not in versions
             and module not in versions["go_modules"] and AMNEZIAWG_PATCH not in series
             and f"patches/wireguard-android/{AMNEZIAWG_PATCH}" not in entries
             and f"{LIBWG_GO}/amnezia-android.go" not in entries):
-        return []  # Historical releases predate the AmneziaWG integration.
+        return  # Historical releases predate the AmneziaWG integration.
     aar, imported = read_json(root, WIREGUARD_AAR_METADATA), read_json(root, WIREGUARD_IMPORT)
     native = aar["nativeBuild"]
     if any(source.get("amneziaWg") != AMNEZIAWG for source in (aar, imported, native)):
         raise PackageError("AmneziaWG provenance differs from the reviewed Go and Android revisions")
     patch = imported.get("amneziaWgPatch", {})
-    patch_path = f"patches/fuzevpn/{AMNEZIAWG_PATCH}"
-    if (not isinstance(patch, dict) or patch.get("path") != patch_path
+    if (not isinstance(patch, dict) or patch.get("path") != f"patches/fuzevpn/{AMNEZIAWG_PATCH}"
             or patch.get("sha256") != aar.get("amneziaWgPatchSha256")
             or not re.fullmatch(r"[a-f0-9]{64}", str(patch.get("sha256")))):
         raise PackageError("AmneziaWG patch differs between the Android import and AAR")
@@ -1599,25 +1637,13 @@ def verify_amneziawg_build(root: Path, entries: dict[str, dict], versions: dict)
             or series.count(AMNEZIAWG_PATCH) != 1):
         raise PackageError("AmneziaWG patch must appear once after the stealth engine in the WireGuard series")
 
-    backend = "tunnel/src/main/java/com/wireguard/android/backend/GoBackend.java"
-    expected = {
-        f"patches/wireguard-android/{AMNEZIAWG_PATCH}": patch["sha256"],
-        f"{WIREGUARD_ROOT}/{patch_path}": patch["sha256"],
-        f"{WIREGUARD_ROOT}/{backend}": aar.get("tunnelSourceHashes", {}).get(backend),
-    }
-    for name in ("api-android.go", "amnezia-android.go", "jni.c", "go.mod", "go.sum"):
-        expected[f"{LIBWG_GO}/{name}"] = native.get("sourceHashes", {}).get(name)
-    missing = []
-    for path, digest in expected.items():
-        if path not in entries:
-            missing.append(f"Missing AmneziaWG build input: {path}")
-        elif entries[path]["sha256"] != digest:
-            raise PackageError(f"AmneziaWG source differs from AAR provenance: {path}")
-
+    recorded = {*native.get("sourceHashes", {}), *aar.get("tunnelSourceHashes", {})}
+    unrecorded = {"api-android.go", "amnezia-android.go", "jni.c", "go.mod", "go.sum", *TUNNEL_SOURCES} - recorded
+    if unrecorded:  # verify_wireguard_build() compares the recorded ones.
+        raise PackageError("AmneziaWG provenance does not record: " + ", ".join(sorted(unrecorded)))
     pinned = versions["go_modules"].get(module, {})
     if pinned.get("version") != version or (module, version) not in read_go_sum(root)[1]:
         raise PackageError("AmneziaWG ZIP and go.mod must both be pinned in go.sum")
-    return missing
 
 
 def verify_amneziawg_module(root: Path, entries: dict[str, dict], item: dict, versions: dict) -> list[str]:
@@ -1785,7 +1811,8 @@ def verify_inputs(root: Path, entries: dict[str, dict], versions: dict) -> list[
     aar = f"{WIREGUARD_ROOT}/dist/tunnel-1.0.20260102-fuzevpn-fgs.aar"
     if entries.get(aar, {}).get("sha256") != versions["wireguard_aar_sha256"]:
         raise PackageError("WireGuard AAR does not match its distribution metadata")
-    missing.extend(verify_amneziawg_build(root, entries, versions))
+    verify_amneziawg_build(root, entries, versions)
+    missing.extend(verify_wireguard_build(root, entries, versions))
     if EXTRA_MANIFEST not in entries:
         return missing + ["Missing reviewed supplementary native source manifest"]
     inventory = "android/source-distribution/SHA256SUMS"
@@ -1957,6 +1984,8 @@ def source_readme(versions: dict, apks: list[dict], missing: list[str]) -> bytes
     wireguard_go = versions["go_modules"].get("golang.zx2c4.com/wireguard", {}).get("version", "see go.sum")
     patch_steps = (", then ".join(f"`{name}`" for name in series) if series
                    else "the patches listed in android/third_party/wireguard-android/patches/fuzevpn/series (MISSING)")
+    copies = ("Inputs absent from this\n   archive are listed at the end of this file." if missing else
+              "Both copies of\n   each WireGuard patch and all build scripts are included.")
     core_patches = openvpn3_series(versions)
     core_series = (
         f"   The OpenVPN 3 Core is commit `{versions['openvpn3']['commit']}` with the\n"
@@ -2007,8 +2036,7 @@ not repeat an OpenPGP trust decision.
    contain them. The approved AAR was compiled with Go {versions['go_toolchain']}; the
    series pins the Go toolchain and wireguard-go `{wireguard_go}`
    (FUZEVPN-IMPORT-METADATA.json, nativeRuntime) and adds the Go runtime
-   CLOCK_BOOTTIME patch kept in tunnel/tools/libwg-go. Both copies of
-   each WireGuard patch and all build scripts are included.
+   CLOCK_BOOTTIME patch kept in tunnel/tools/libwg-go. {copies}
 {amnezia}{stealth}{core_series}5. Build ARM64, ARMv7 and x86_64 using the release commands in docs/DEVELOPMENT.md with
    `-Pfuzevpn.usePatchedWireGuardAar=true`. Keep dependency locking and checksum
    verification enabled. Signing is supplied separately in the release environment.

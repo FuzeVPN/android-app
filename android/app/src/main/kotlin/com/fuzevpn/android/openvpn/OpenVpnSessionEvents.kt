@@ -59,9 +59,16 @@ internal class OpenVpnSessionEvents {
         if (gate == Gate.FINISHED) failureCode = null
     }
 
-    @Synchronized fun requestStop() {
+    /**
+     * True when this session was already reported as interrupted, by Core or by Android (a lost
+     * network Core knows nothing of): the stop then belongs to a recovery, which a definitive
+     * refusal Core still receives must end.
+     */
+    @Synchronized fun requestStop(): Boolean {
+        val interrupted = gate == Gate.INTERRUPTED && failureCode == "openvpn_reconnect_required"
         if (gate != Gate.FINISHED) gate = Gate.STOPPING
         publish(generation, OpenVpnNativeState.disconnecting())
+        return interrupted
     }
 
     @Synchronized fun finish() {
@@ -74,7 +81,7 @@ internal class OpenVpnSessionEvents {
         publish(generation, OpenVpnNativeState.error(code))
     }
 
-    /** Called on command receipt: never wait for a PKI callback's monitor. */
+    /** Called on command receipt: never wait for the monitor, which a callback may hold ([callback]). */
     fun cancelPendingConnection() {
         val waiting = connectionWait
         waiting.cancelled.set(true)
@@ -86,7 +93,7 @@ internal class OpenVpnSessionEvents {
         val afterStopRequest = gate == Gate.STOPPING
         snapshot = state
         if (state.toVpnStatus() == com.fuzevpn.android.VpnStatus.ERROR &&
-            (failureCode == null || failureCode == "openvpn_reconnect_required")) {
+            (failureCode == null || (failureCode == "openvpn_reconnect_required" && !identityRefusedHere(state)))) {
             failureCode = state.messageCode()
         }
         if (state.toVpnStatus() == com.fuzevpn.android.VpnStatus.ERROR &&
@@ -96,6 +103,13 @@ internal class OpenVpnSessionEvents {
         if (state.isConnectionTerminal()) connectionWait.outcome.complete(state)
         check(events.trySend(OpenVpnSessionEvent(id, state, afterStopRequest)).isSuccess)
     }
+
+    /**
+     * An interrupted session is no longer given its certificate or signatures ([admits]): Core then reports
+     * that refusal of ours, which says nothing of the identity and must not end the recovery.
+     */
+    private fun identityRefusedHere(state: OpenVpnNativeState): Boolean =
+        state.messageCode() == "openvpn_external_pki_failed"
 
     @Synchronized fun firstOutcome(id: Long): CompletableDeferred<OpenVpnNativeState> {
         check(id == generation)
@@ -108,10 +122,26 @@ internal class OpenVpnSessionEvents {
         return true
     }
 
-    // The guard covers the full callback, including signing, so session rollover
-    // cannot occur between checking its generation and accessing its identity.
+    /**
+     * The guard covers the full callback: no session ends or is replaced while [block] gives Core a tunnel
+     * interface or a protected socket. Never for the storage or the Keystore ([slowCallback]).
+     */
     @Synchronized fun <T> callback(id: Long, rejected: T, block: () -> T): T =
-        if (id == generation && gate == Gate.OPEN && !connectionWait.cancelled.get()) block() else rejected
+        if (admits(id)) block() else rejected
+
+    /**
+     * For a callback that reads the encrypted storage or signs. The main thread takes this monitor (a revoked
+     * permission, a lost network): it never waits for either. [block] uses only what its own session was given,
+     * and its answer is dropped if that session was refused meanwhile.
+     */
+    fun <T> slowCallback(id: Long, rejected: T, block: () -> T): T {
+        if (!admits(id)) return rejected
+        val answer = block()
+        return if (admits(id)) answer else rejected
+    }
+
+    @Synchronized private fun admits(id: Long): Boolean =
+        id == generation && gate == Gate.OPEN && !connectionWait.cancelled.get()
 
     /** Called under the monitor; the cancellation itself is set outside it. */
     private fun connectedRefused(): Boolean =

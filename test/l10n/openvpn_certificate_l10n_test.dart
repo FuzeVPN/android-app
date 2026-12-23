@@ -13,7 +13,102 @@ String _native(AppLocalizations l, String code) => AppCopy.resolve(
   arguments: {'code': code, 'protocol': 'OpenVPN'},
 );
 
+/// Le mot « téléphone » de chaque langue : l'app sert aussi sur une tablette ou
+/// un téléviseur. Le kinyarwanda disait déjà « appareil ».
+const Map<String, String> _phone = {
+  'am': 'ስልክ',
+  'ar': 'هاتف',
+  'az': 'telefon',
+  'bg': 'телефон',
+  'bn': 'ফোন',
+  'cs': 'telefon',
+  'da': 'telefon',
+  'de': 'telefon',
+  'el': 'τηλ',
+  'en': 'phone',
+  'es': 'teléfono',
+  'et': 'telefon',
+  'fa': 'تلفن',
+  'fi': 'puheli',
+  'fil': 'telepono',
+  'fr': 'téléphone',
+  'gu': 'ફોન',
+  'ha': 'waya',
+  'he': 'טלפון',
+  'hi': 'फ़ोन',
+  'hr': 'telefon',
+  'hu': 'telefon',
+  'hy': 'հեռախոս',
+  'id': 'ponsel',
+  'ig': 'ekwentị',
+  'it': 'telefono',
+  'ja': 'スマートフォン',
+  'ka': 'ტელეფონ',
+  'kk': 'телефон',
+  'km': 'ទូរស័ព្ទ',
+  'kn': 'ಫೋನ್',
+  'ko': '휴대전화',
+  'lo': 'ໂທລະສັບ',
+  'lt': 'telefon',
+  'lv': 'tālru',
+  'mg': 'telefaon',
+  'ml': 'ഫോണ',
+  'mr': 'फोन',
+  'ms': 'telefon',
+  'my': 'ဖုန်း',
+  'nb': 'telefon',
+  'ne': 'फोन',
+  'nl': 'telefoon',
+  'or': 'ଫୋନ୍',
+  'pa': 'ਫ਼ੋਨ',
+  'pl': 'telefon',
+  'ps': 'تلیفون',
+  'pt': 'telefone',
+  'ro': 'telefon',
+  'ru': 'телефон',
+  'rw': 'telefon',
+  'si': 'දුරකථන',
+  'sk': 'telef',
+  'sl': 'telefon',
+  'so': 'taleefan',
+  'sq': 'telefon',
+  'sr': 'телефон',
+  'sv': 'telefon',
+  'sw': 'simu',
+  'ta': 'தொலைபேசி',
+  'te': 'ఫోన్',
+  'th': 'โทรศัพท์',
+  'tr': 'telefon',
+  'uk': 'телефон',
+  'ur': 'فون',
+  'uz': 'telefon',
+  'vi': 'điện thoại',
+  'yo': 'fóònù',
+  'zh-Hans': '手机',
+  'zh-Hant': '手機',
+};
+
 void main() {
+  test('un certificat refusé parle de cet appareil, jamais d’un téléphone '
+      '(70 langues)', () {
+    const code = 'openvpn_identity_inconsistent';
+    for (final language in AppLanguages.all) {
+      final l = lookupAppLocalizations(language.locale);
+      final message = _native(l, code).toLowerCase();
+      expect(message, isNot(_native(l, '__unknown__').toLowerCase()));
+      expect(
+        message,
+        isNot(contains(_phone[language.tag]!)),
+        reason: language.tag,
+      );
+    }
+    expect(
+      _native(lookupAppLocalizations(const Locale('fr')), code),
+      'Le certificat ne correspond pas à l’identité sécurisée de cet appareil. '
+      'Aucun profil local n’a été remplacé.',
+    );
+  });
+
   test('les avis disent quoi faire quand le renouvellement automatique '
       'échoue', () {
     final fr = lookupAppLocalizations(const Locale('fr'));

@@ -242,11 +242,12 @@ class AppLocalizationsUz extends AppLocalizations {
   String get splitTunnel_title => 'VPN’dan tashqaridagi ilovalar';
 
   @override
-  String get splitTunnel_allInVpn => 'Barcha ilovalar VPN’dan foydalanadi.';
+  String get splitTunnel_allInVpn =>
+      'Hech bir ilova VPN’dan istisno qilinmagan.';
 
   @override
   String get splitTunnel_intro =>
-      'Belgilangan ilovalar VPN’dan foydalanmaydi: ular odatiy tarmogʻingiz orqali, haqiqiy IP manzilingiz bilan ulanadi. FuzeVPN esa doim VPN ichida qoladi.';
+      'Belgilangan ilovalar VPN’dan foydalanmaydi: ular odatiy tarmogʻingiz orqali, haqiqiy IP manzilingiz bilan ulanadi. FuzeVPN’ni istisno qilib boʻlmaydi. Boshqa Android profiliga, masalan, ish profiliga oʻzining VPN’i kerak.';
 
   @override
   String get splitTunnel_search => 'Ilovani qidirish';
@@ -268,6 +269,10 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Joriy ulanish oʻzi boshlangan roʻyxatni saqlab qoladi. Yangi roʻyxat keyingi ulanishdan, yoki qayta ulansangiz, darhol qoʻllanadi.';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Qayta ulanish vaqtida barcha ilovalaringiz haqiqiy IP manzilingiz bilan odatiy tarmogʻingizdan qisqa muddat foydalanishi mumkin.';
 
   @override
   String get splitTunnel_reconnect => 'Qayta ulanish';
@@ -329,11 +334,14 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Bu qurilmaga boshqa AmneziaWG profili bogʻlangan. Yangi profil yaratishdan oldin eskisini olib tashlang.';
+      'Bu qurilmaga hali ham eski AmneziaWG profili bogʻlangan. Yangisini yaratish uchun boshqa joylashuvni tanlang yoki Hisob → Qurilmalarimni boshqarish boʻlimida bu qurilmani olib tashlang, soʻng qayta ulaning.';
 
   @override
   String get connection_amneziaTimeout =>
       'AmneziaWG orqali ulanib boʻlmadi. Boshqa protokol yoki tarmoqni sinab koʻring.';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG javob bermayapti';
 
   @override
   String get connection_amneziaRemoved =>
@@ -384,7 +392,7 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Bu telefonda VPN’dan foydalanish uchun e-pochta manzilingizni tasdiqlang.';
+      'Bu qurilmada VPN’dan foydalanish uchun e-pochta manzilingizni tasdiqlang.';
 
   @override
   String get verification_resend => 'Xatni qayta yuborish';
@@ -520,11 +528,22 @@ class AppLocalizationsUz extends AppLocalizations {
       'Hali hech qanday VPN qurilmasi roʻyxatdan oʻtmagan.';
 
   @override
+  String get devices_outdated => 'Bu roʻyxat eskirgan boʻlishi mumkin.';
+
+  @override
   String get devices_firstConnection =>
-      'Telefoningiz birinchi ulanishda qoʻshiladi.';
+      'Bu qurilma birinchi ulanishda qoʻshiladi.';
 
   @override
   String get devices_thisDevice => 'Bu qurilma';
+
+  @override
+  String get devices_removed =>
+      'Bu qurilma hisobingizdan olib tashlandi. Uni qayta roʻyxatdan oʻtkazish uchun VPN’ga ulaning.';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Bu qurilma hisobingizdan olib tashlandi, shuning uchun uning VPN’i endi ishlay olmaydi. VPN’ni toʻxtating, soʻng qurilmani qayta roʻyxatdan oʻtkazish uchun yana ulaning.';
 
   @override
   String devices_added(Object date) {
@@ -593,7 +612,7 @@ class AppLocalizationsUz extends AppLocalizations {
   String get theme_dark => 'Qorongʻi';
 
   @override
-  String get language_system => 'Telefon tili';
+  String get language_system => 'Qurilma tili';
 
   @override
   String get language_fr => 'Français';
@@ -612,7 +631,7 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Bu telefon VPN’dan uziladi va kirish huquqini yoʻqotadi. Uning VPN ulanish maʼlumotlari server tasdiqlaganidan soʻng oʻchiriladi.';
+      'Bu qurilma VPN’dan uziladi va kirish huquqini yoʻqotadi. Uning VPN ulanish maʼlumotlari server tasdiqlaganidan soʻng oʻchiriladi.';
 
   @override
   String dialog_removeOther(Object name) {
@@ -624,7 +643,7 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN toʻxtaydi va hisobingizga qaytadan kirishingiz kerak boʻladi. Shifrlangan VPN kalitlaringiz keyingi ulanish uchun shu telefonda qoladi.';
+      'VPN toʻxtaydi va hisobingizga qaytadan kirishingiz kerak boʻladi. Shifrlangan VPN kalitlaringiz keyingi ulanish uchun shu qurilmada qoladi.';
 
   @override
   String get action_cancel => 'Bekor qilish';
@@ -1246,7 +1265,7 @@ class AppLocalizationsUz extends AppLocalizations {
       'openvpn_profile_rejected':
           'Serverdan olingan profil mos emas. Qurilmani qayta yaratib, yana urinib koʻring.',
       'openvpn_identity_inconsistent':
-          'Sertifikat bu telefonning xavfsiz identifikatoriga mos kelmaydi. Mahalliy profil almashtirilmadi.',
+          'Sertifikat bu qurilmaning xavfsiz identifikatoriga mos kelmaydi. Mahalliy profil almashtirilmadi.',
       'tls_handshake_failed':
           'Server TLS muzokarasini rad etdi. Muammo davom etsa, profilni qayta yarating.',
       'tls_alert_unknown_ca':
@@ -1518,7 +1537,7 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Ilova yopilgandan keyin ham saqlanib qolishi uchun hisobotni telefoningizga saqlang.';
+      'Ilova yopilgandan keyin ham saqlanib qolishi uchun hisobotni qurilmangizga saqlang.';
 
   @override
   String get diagnostics_run => 'Diagnostikani ishga tushirish';
@@ -1544,6 +1563,10 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Yuborish amalga oshmadi. Mahalliy hisobot hali ham mavjud.';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Yuborib boʻlmadi va bu hisobot endi mavjud emas. Diagnostikani qayta ishga tushiring.';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1666,6 +1689,11 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'Hozir hech bir serverda P2P ga ruxsat berilmagan.';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name: P2P ga endi ruxsat berilmaydi.';
+  }
 
   @override
   String locations_results(int count) {
@@ -1825,6 +1853,10 @@ class AppLocalizationsUz extends AppLocalizations {
       'Vaqtincha mavjud emas. Tanlovingiz saqlanib qoladi.';
 
   @override
+  String get adBlocker_privateDns =>
+      'Android’da tanlangan “Shaxsiy DNS” reklamalarni bloklashga xalaqit berishi mumkin. Uni “Avtomatik” qilib sozlang.';
+
+  @override
   String get adBlocker_loadFailed =>
       'Bu sozlamani yuklab boʻlmadi. Qayta urinib koʻring.';
 
@@ -1870,6 +1902,10 @@ class AppLocalizationsUz extends AppLocalizations {
       'Tarmogʻingiz manzilini koʻrish va unga ruxsat berish uchun VPN’ni uzing.';
 
   @override
+  String get smartDns_otherVpn =>
+      'Boshqa VPN faol: bu manzil uyingizniki emas, oʻsha VPN’niki boʻlishi mumkin.';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS uchun IPv4 manzil kerak, bu tarmoq esa uni bermaydi.';
 
@@ -1886,8 +1922,26 @@ class AppLocalizationsUz extends AppLocalizations {
       'Manzilni oʻzgartirish limitiga yetdingiz. Keyinroq qayta urinib koʻring.';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Keyingi oʻzgartirish imkoniyati: $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Bu orada tarmoq oʻzgardi: ruxsat etilgan manzilni tekshiring.';
+
+  @override
   String get smartDns_setup =>
       'Manzilingizga ruxsat berilgach, ushbu DNS manzillarini televizor, oʻyin konsoli yoki routeringizning tarmoq sozlamalariga kiriting.';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Manzil nusxalandi: $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Manzilni nusxalab boʻlmadi. Uni koʻrsatilganidek qoʻlda kiriting.';
 
   @override
   String get smartDns_fallback =>

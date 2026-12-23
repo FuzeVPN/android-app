@@ -143,12 +143,15 @@ void main() {
     () async {
       final first = _Response();
       final second = _Response();
+      // The second request answers once the first one has expired, with half
+      // of its own deadline left: no pause decides between them.
+      final firstExpired = Completer<void>();
       var calls = 0;
       final client = _Client(() async {
         calls++;
         if (calls == 1) return _Request(() async => first);
         return _Request(() async {
-          await Future<void>.delayed(const Duration(milliseconds: 120));
+          await firstExpired.future;
           second.controller.add(utf8.encode('ok'));
           unawaited(second.controller.close());
           return second;
@@ -156,13 +159,14 @@ void main() {
       });
       final transport = IoApiHttpTransport(
         client: client,
-        requestTimeout: const Duration(milliseconds: 180),
+        requestTimeout: const Duration(milliseconds: 1000),
       );
       try {
         final firstResult = expectLater(transport.send(_post()), _timeout);
-        await Future<void>.delayed(const Duration(milliseconds: 90));
+        await Future<void>.delayed(const Duration(milliseconds: 500));
         final secondResult = transport.send(_post());
         await firstResult;
+        firstExpired.complete();
         expect((await secondResult).body, 'ok');
         expect(client.closed, isFalse);
         expect(calls, 2);

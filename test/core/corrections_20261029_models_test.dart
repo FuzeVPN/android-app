@@ -751,6 +751,16 @@ void main() {
       });
     }
 
+    test('two rows for one device are an invalid response', () async {
+      await expectLater(
+        _devices([
+          {'device_id': 'device-123', 'location': _location('paris-01')},
+          {'device_id': 'device-123', 'location': _location('paris-02')},
+        ]),
+        throwsA(isA<ApiProtocolException>()),
+      );
+    });
+
     test('a non-string name remains an invalid response', () async {
       await expectLater(
         _devices([

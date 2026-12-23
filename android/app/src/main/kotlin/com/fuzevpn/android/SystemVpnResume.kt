@@ -161,6 +161,13 @@ internal class SystemVpnResumeRegistry(
         return moved != null
     }
 
+    /** Gives back the [record] a proof had replaced, once the tunnel it proved could not be shown as connected. */
+    @Synchronized
+    fun putBack(record: SystemVpnResumeRecord) {
+        revokeAcknowledgement()
+        writeRaw(record.encode())
+    }
+
     /** A failed local start remains fail-closed until a new explicit connection arms it. */
     @Synchronized
     fun block(errorCode: String): SystemVpnResumeRecord? {
@@ -412,11 +419,14 @@ internal fun systemVpnResumeKeepsProcessRestart(raw: String?): Boolean =
 /**
  * Whether SystemVpnResumeSentinel stays started, so a process death is followed by a restore:
  * Android 10+ (isAlwaysOn), the patched VPN host, no stop or host loss in progress, a READY
- * record, and either the permanent VPN seen on while our tunnel was established or a restore that
- * passed its checks and waits for a network before reserving anything ([restoreWaiting]: a process
- * restart, or Android's own start of its permanent VPN): a death while it waits is restored as the
- * first one was.
+ * record, and either a tunnel established by this process ([alwaysOn]: what Android answered for it
+ * about the permanent VPN, null without a tunnel) or a restore that passed its checks and waits for a network
+ * before reserving anything ([restoreWaiting]: a process restart, or Android's own start of its
+ * permanent VPN): a death while it waits is restored as the first one was. The permanent VPN being on
+ * or off changes nothing: a user who connected and never stopped has to find the VPN again, not a
+ * notification still saying that it is active over a traffic that leaves outside it (VM, 23/12/2026).
+ * A READY record alone arms nothing: after a boot, nobody asked this process for a tunnel.
  */
 internal fun processRestartArmed(sdk: Int, patchedHost: Boolean, holds: Int, resumable: Boolean, alwaysOn: Boolean?,
     restoreWaiting: Boolean = false): Boolean =
-    sdk >= 29 && patchedHost && holds == 0 && resumable && (alwaysOn == true || restoreWaiting)
+    sdk >= 29 && patchedHost && holds == 0 && resumable && (alwaysOn != null || restoreWaiting)

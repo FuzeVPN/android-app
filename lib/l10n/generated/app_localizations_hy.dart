@@ -242,11 +242,11 @@ class AppLocalizationsHy extends AppLocalizations {
   String get splitTunnel_title => 'VPN-ից դուրս հավելվածներ';
 
   @override
-  String get splitTunnel_allInVpn => 'Բոլոր հավելվածներն օգտագործում են VPN-ը։';
+  String get splitTunnel_allInVpn => 'Ոչ մի հավելված բացառված չէ VPN-ից։';
 
   @override
   String get splitTunnel_intro =>
-      'Նշված հավելվածները չեն օգտագործում VPN-ը։ Դրանք միանում են ձեր սովորական ցանցով՝ ձեր իրական IP հասցեով։ FuzeVPN-ը միշտ մնում է VPN-ում։';
+      'Նշված հավելվածները չեն օգտագործում VPN-ը։ Դրանք միանում են ձեր սովորական ցանցով՝ ձեր իրական IP հասցեով։ FuzeVPN-ը հնարավոր չէ բացառել VPN-ից։ Android-ի այլ պրոֆիլին, օրինակ՝ աշխատանքային պրոֆիլին, անհրաժեշտ է սեփական VPN։';
 
   @override
   String get splitTunnel_search => 'Որոնել հավելված';
@@ -268,6 +268,10 @@ class AppLocalizationsHy extends AppLocalizations {
   @override
   String get splitTunnel_reconnectMessage =>
       'Ընթացիկ կապը պահպանում է այն ցանկը, որով սկսվել է։ Նոր ցանկը կկիրառվի հաջորդ միացումից, կամ անմիջապես, եթե նորից միանաք։';
+
+  @override
+  String get splitTunnel_reconnectExposure =>
+      'Նորից միանալիս ձեր բոլոր հավելվածները կարող են կարճ ժամանակով օգտագործել ձեր սովորական ցանցը՝ ձեր իրական IP հասցեով։';
 
   @override
   String get splitTunnel_reconnect => 'Նորից միանալ';
@@ -329,11 +333,14 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get connection_amneziaConflict =>
-      'Այս սարքին արդեն կցված է մեկ այլ AmneziaWG պրոֆիլ։ Նախքան նոր պրոֆիլ ստեղծելը հեռացրեք հինը։';
+      'Այս սարքին դեռ կցված է հին AmneziaWG պրոֆիլ։ Նորը ստեղծելու համար ընտրեք մեկ այլ վայր կամ հեռացրեք այս սարքը «Հաշիվ → Կառավարել իմ սարքերը» բաժնում, ապա նորից միացեք։';
 
   @override
   String get connection_amneziaTimeout =>
       'Չհաջողվեց միանալ AmneziaWG-ի միջոցով։ Փորձեք այլ պրոտոկոլ կամ ցանց։';
+
+  @override
+  String get connection_amneziaNoAnswer => 'AmneziaWG-ն չի պատասխանում';
 
   @override
   String get connection_amneziaRemoved =>
@@ -384,7 +391,7 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Հաստատեք ձեր էլփոստի հասցեն՝ այս հեռախոսում VPN-ն օգտագործելու համար։';
+      'Հաստատեք ձեր էլփոստի հասցեն՝ այս սարքում VPN-ն օգտագործելու համար։';
 
   @override
   String get verification_resend => 'Նորից ուղարկել նամակը';
@@ -516,11 +523,22 @@ class AppLocalizationsHy extends AppLocalizations {
   String get devices_empty => 'Դեռ ոչ մի VPN սարք գրանցված չէ։';
 
   @override
+  String get devices_outdated => 'Այս ցանկը կարող է հնացած լինել։';
+
+  @override
   String get devices_firstConnection =>
-      'Ձեր հեռախոսը կավելացվի առաջին միացման ժամանակ։';
+      'Այս սարքը կավելացվի առաջին միացման ժամանակ։';
 
   @override
   String get devices_thisDevice => 'Այս սարքը';
+
+  @override
+  String get devices_removed =>
+      'Այս սարքը հեռացվել է ձեր հաշվից։ Միացրեք VPN-ը՝ սարքը նորից գրանցելու համար։';
+
+  @override
+  String get devices_removedVpnOn =>
+      'Այս սարքը հեռացվել է ձեր հաշվից, ուստի դրա VPN-ն այլևս չի կարող աշխատել։ Անջատեք VPN-ը, ապա նորից միացեք՝ սարքը կրկին գրանցելու համար։';
 
   @override
   String devices_added(Object date) {
@@ -589,7 +607,7 @@ class AppLocalizationsHy extends AppLocalizations {
   String get theme_dark => 'Մուգ';
 
   @override
-  String get language_system => 'Հեռախոսի լեզուն';
+  String get language_system => 'Սարքի լեզուն';
 
   @override
   String get language_fr => 'Français';
@@ -608,7 +626,7 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get dialog_removeCurrent =>
-      'Այս հեռախոսը VPN-ից կանջատվի և կկորցնի հասանելիությունը։ Դրա VPN կապի տվյալները կհեռացվեն սերվերի հաստատումից հետո։';
+      'Այս սարքը VPN-ից կանջատվի և կկորցնի հասանելիությունը։ Դրա VPN կապի տվյալները կհեռացվեն սերվերի հաստատումից հետո։';
 
   @override
   String dialog_removeOther(Object name) {
@@ -620,7 +638,7 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'VPN-ը կդադարեցվի, և դուք պետք է նորից մուտք գործեք։ Ձեր գաղտնագրված VPN բանալիները կմնան այս հեռախոսում՝ հաջորդ միացման համար։';
+      'VPN-ը կդադարեցվի, և դուք պետք է նորից մուտք գործեք։ Ձեր գաղտնագրված VPN բանալիները կմնան այս սարքում՝ հաջորդ միացման համար։';
 
   @override
   String get action_cancel => 'Չեղարկել';
@@ -1226,7 +1244,7 @@ class AppLocalizationsHy extends AppLocalizations {
       'openvpn_profile_rejected':
           'Սերվերից ստացված պրոֆիլն անհամատեղելի է։ Վերստեղծեք այս սարքը և նորից փորձեք։',
       'openvpn_identity_inconsistent':
-          'Վկայագիրը չի համապատասխանում այս հեռախոսի անվտանգ ինքնությանը։ Տեղական պրոֆիլը չի փոխարինվել։',
+          'Վկայագիրը չի համապատասխանում այս սարքի անվտանգ ինքնությանը։ Տեղական պրոֆիլը չի փոխարինվել։',
       'tls_handshake_failed':
           'Սերվերը մերժեց TLS բանակցությունը։ Եթե խնդիրը շարունակվում է, վերստեղծեք պրոֆիլը։',
       'tls_alert_unknown_ca':
@@ -1498,7 +1516,7 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Պահեք այս հաշվետվությունը ձեր հեռախոսում, որպեսզի հավելվածը փակելուց հետո այն մնա։';
+      'Պահեք այս հաշվետվությունը ձեր սարքում, որպեսզի հավելվածը փակելուց հետո այն մնա։';
 
   @override
   String get diagnostics_run => 'Գործարկել ախտորոշումը';
@@ -1524,6 +1542,10 @@ class AppLocalizationsHy extends AppLocalizations {
   @override
   String get diagnostics_failed =>
       'Ուղարկումը չհաջողվեց։ Ձեր տեղական հաշվետվությունը դեռ հասանելի է։';
+
+  @override
+  String get diagnostics_reportGone =>
+      'Հաշվետվությունը չհաջողվեց ուղարկել, և այն այլևս հասանելի չէ։ Կրկին գործարկեք ախտորոշումը։';
 
   @override
   String get diagnostics_preparationFailed =>
@@ -1647,6 +1669,11 @@ class AppLocalizationsHy extends AppLocalizations {
   @override
   String get locations_noP2pHint =>
       'Ներկայումս P2P-ն թույլատրված չէ ոչ մի սերվերում։';
+
+  @override
+  String locations_p2pWithdrawn(Object name) {
+    return '$name՝ P2P-ն այլևս թույլատրված չէ։';
+  }
 
   @override
   String locations_results(int count) {
@@ -1804,6 +1831,10 @@ class AppLocalizationsHy extends AppLocalizations {
       'Ժամանակավորապես անհասանելի է։ Ձեր ընտրությունը պահպանվում է։';
 
   @override
+  String get adBlocker_privateDns =>
+      'Android-ում ընտրված «Մասնավոր DNS սերվեր» կարգավորումը կարող է խանգարել գովազդի արգելափակմանը։ Ընտրեք «Ավտոմատ»։';
+
+  @override
   String get adBlocker_loadFailed =>
       'Այս կարգավորումը չհաջողվեց բեռնել։ Նորից փորձեք։';
 
@@ -1849,6 +1880,10 @@ class AppLocalizationsHy extends AppLocalizations {
       'Անջատեք VPN-ը՝ ձեր ցանցի հասցեն տեսնելու և թույլատրելու համար։';
 
   @override
+  String get smartDns_otherVpn =>
+      'Մեկ այլ VPN ակտիվ է։ Գուցե սա դրա հասցեն է, ոչ թե ձեր տան հասցեն։';
+
+  @override
   String get smartDns_ipv4Required =>
       'SmartDNS-ին անհրաժեշտ է IPv4 հասցե, իսկ այս ցանցն այն չի տրամադրում։';
 
@@ -1865,8 +1900,26 @@ class AppLocalizationsHy extends AppLocalizations {
       'Դուք հասել եք հասցեի փոփոխությունների սահմանաչափին։ Նորից փորձեք ավելի ուշ։';
 
   @override
+  String smartDns_nextChange(Object date) {
+    return 'Հաջորդ հնարավոր փոփոխությունը՝ $date';
+  }
+
+  @override
+  String get smartDns_networkChanged =>
+      'Ցանցն այդ ընթացքում փոխվել է։ Ստուգեք թույլատրված հասցեն։';
+
+  @override
   String get smartDns_setup =>
       'Երբ ձեր հասցեն թույլատրվի, մուտքագրեք այս DNS հասցեները ձեր հեռուստացույցի, կոնսոլի կամ երթուղիչի ցանցի կարգավորումներում։';
+
+  @override
+  String smartDns_copied(Object address) {
+    return 'Հասցեն պատճենվեց՝ $address';
+  }
+
+  @override
+  String get smartDns_copyFailed =>
+      'Հասցեն չհաջողվեց պատճենել։ Մուտքագրեք այն ձեռքով այնպես, ինչպես ցուցադրված է։';
 
   @override
   String get smartDns_fallback =>
