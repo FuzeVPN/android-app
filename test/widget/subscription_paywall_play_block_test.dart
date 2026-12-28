@@ -4,6 +4,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/app_controller.dart';
 import 'package:fuzevpn_android/billing_controller.dart';
@@ -16,6 +17,9 @@ import 'package:fuzevpn_android/features/billing/subscription_card.dart';
 import 'package:fuzevpn_android/l10n/app_copy.dart';
 import 'package:fuzevpn_android/l10n/app_languages.dart';
 import 'package:fuzevpn_android/l10n/app_localization_delegates.dart';
+import 'package:fuzevpn_android/widgets/television_remote.dart';
+
+import '../support/television_reading.dart';
 
 const _owner = 'opaque-owner';
 const _plan = PlaySubscriptionPlan(
@@ -171,12 +175,16 @@ void main() {
         profile: device,
         child: _page(
           app,
+          television: device.television,
           home: Scaffold(
-            body: SubscriptionCard(controller: billing, appController: app),
+            body: SingleChildScrollView(
+              child: SubscriptionCard(controller: billing, appController: app),
+            ),
           ),
         ),
       ),
     );
+    await tester.ensureVisible(find.byKey(const ValueKey('subscription-open')));
     await tester.tap(find.byKey(const ValueKey('subscription-open')));
     await tester.pumpAndSettle();
     expect(find.byType(SubscriptionPaywallPage), findsOneWidget);
@@ -240,18 +248,18 @@ void main() {
     final (app, _, api) = await open(tester, purchaseAllowed: false);
     await tap(tester, 'subscription-plan-monthly');
     expect(proceed(tester).onPressed, isNull);
-    expect(message(tester, 'billing.comingSoon'), findsOneWidget);
+    expect(message(tester, 'billing.purchaseRefused'), findsOneWidget);
 
     // The outcome of an action does not hide the reason.
     await app.billing.restorePurchases();
     await tester.pumpAndSettle();
     expect(message(tester, 'billing.restoreEmpty'), findsOneWidget);
-    expect(message(tester, 'billing.comingSoon'), findsOneWidget);
+    expect(message(tester, 'billing.purchaseRefused'), findsOneWidget);
 
     api.purchaseAllowed = true;
     await tap(tester, 'subscription-retry-plans');
     await tester.pumpAndSettle();
-    expect(message(tester, 'billing.comingSoon'), findsNothing);
+    expect(message(tester, 'billing.purchaseRefused'), findsNothing);
     expect(
       find.byKey(const ValueKey('subscription-retry-plans')),
       findsNothing,
@@ -259,6 +267,218 @@ void main() {
     await tap(tester, 'subscription-plan-monthly');
     expect(proceed(tester).onPressed, isNotNull);
     expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('an unconfirmed address is explained, with the e-mail to send '
+      'again and what became of it', (tester) async {
+    _account = _accountFor(addressUnconfirmed: true);
+    addTearDown(() => _account = _accountFor());
+    for (final (kind, notice) in const <(AppNoticeKind, String)>[
+      (AppNoticeKind.success, 'guest.verifyEmailReminder'),
+      (AppNoticeKind.error, 'notice.tooManyAttempts'),
+    ]) {
+      final (app, _, api) = await open(tester, purchaseAllowed: false);
+      // A notice of another page is not this page's to show.
+      app.notice = const AppNotice(
+        titleKey: 'billing.title',
+        messageKey: 'guest.claimSuccess',
+      );
+      app.notify();
+      await tester.pumpAndSettle();
+      expect(message(tester, 'verification.message'), findsOneWidget);
+      expect(message(tester, 'billing.purchaseRefused'), findsNothing);
+      expect(message(tester, 'guest.claimSuccess'), findsNothing);
+
+      app.resendOutcome = AppNotice(
+        titleKey: 'notice.emailVerification.title',
+        messageKey: notice,
+        kind: kind,
+      );
+      final sending = app.heldResend = Completer<void>();
+      await tap(tester, 'subscription-resend-verification');
+      await tester.pump();
+      expect(app.resends, 1);
+      final resend = tester.widget<OutlinedButton>(
+        find.byKey(const ValueKey('subscription-resend-verification')),
+      );
+      expect(resend.onPressed, isNull);
+      sending.complete();
+      await tester.pumpAndSettle();
+      expect(message(tester, notice), findsOneWidget);
+
+      // Confirmed in a browser: asking again reads the account too.
+      _account = _accountFor();
+      api.purchaseAllowed = true;
+      await tap(tester, 'subscription-retry-plans');
+      await tester.pumpAndSettle();
+      expect(app.profileReads, 1);
+      expect(message(tester, 'verification.message'), findsNothing);
+      expect(
+        find.byKey(const ValueKey('subscription-resend-verification')),
+        findsNothing,
+      );
+      expect(app.billing.purchaseAllowed, isTrue);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      _account = _accountFor(addressUnconfirmed: true);
+    }
+  });
+
+  void showOn(WidgetTester tester, Size size, double scale) {
+    tester.view.devicePixelRatio = 1;
+    tester.view.physicalSize = size;
+    tester.platformDispatcher.textScaleFactorTestValue = scale;
+    addTearDown(tester.view.reset);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+  }
+
+  testWidgets('the outcome of a restoration shows under a longer message of '
+      'the guest flow', (tester) async {
+    showOn(tester, const Size(360, 640), 2);
+    final (app, _, _) = await open(tester);
+    app.guestMessageKey = 'billing.playReceiptUnlinked';
+    app.notify();
+    await tester.pumpAndSettle();
+    await app.billing.restorePurchases();
+    await tester.pumpAndSettle();
+    expect(app.billing.messageKey, 'billing.restoreEmpty');
+    expect(
+      message(tester, 'billing.restoreEmpty').hitTestable(),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('the e-mail that confirms an address can be sent again on a '
+      'small screen with large text', (tester) async {
+    showOn(tester, const Size(320, 640), 2);
+    _account = _accountFor(addressUnconfirmed: true);
+    addTearDown(() => _account = _accountFor());
+    final (app, _, _) = await open(tester, purchaseAllowed: false);
+    app.resendOutcome = const AppNotice(
+      titleKey: 'notice.emailVerification.title',
+      messageKey: 'guest.verifyEmailReminder',
+      kind: AppNoticeKind.success,
+    );
+    await tap(tester, 'subscription-resend-verification');
+    await tester.pumpAndSettle();
+    expect(app.resends, 1);
+    // Both do not fit: the page shows the answer from its beginning.
+    expect(
+      find
+          .byKey(const ValueKey('subscription-resend-verification'))
+          .hitTestable(),
+      findsOneWidget,
+    );
+    expect(message(tester, 'notice.emailVerification.title'), findsOneWidget);
+    expect(
+      tester.getRect(message(tester, 'notice.emailVerification.title')).bottom,
+      lessThanOrEqualTo(640),
+    );
+    expect(tester.takeException(), isNull);
+  });
+
+  for (final scale in const <double>[1, 1.3, 2]) {
+    testWidgets('a remote sends the e-mail that confirms an address again, and '
+        'reads what became of it (text x$scale)', (tester) async {
+      showOn(tester, const Size(960, 540), scale);
+      _account = _accountFor(addressUnconfirmed: true);
+      addTearDown(() => _account = _accountFor());
+      final (app, _, _) = await open(
+        tester,
+        device: const DeviceProfile(television: true),
+        purchaseAllowed: false,
+      );
+      final resend = find.byKey(
+        const ValueKey('subscription-resend-verification'),
+      );
+      await RemoteReader(tester, const <Finder>[]).pressTo(resend);
+      for (final outcome in const <AppNotice>[
+        AppNotice(
+          titleKey: 'notice.emailVerification.title',
+          messageKey: 'guest.verifyEmailReminder',
+          kind: AppNoticeKind.success,
+        ),
+        AppNotice(
+          titleKey: 'notice.api.title',
+          messageKey: 'notice.tooManyAttempts',
+          arguments: <String, Object?>{'code': 'rate_limited'},
+          diagnosticCode: 'API-HTTP-429 · rate_limited',
+        ),
+      ]) {
+        app.resendOutcome = outcome;
+        final sending = app.heldResend = Completer<void>();
+        await tester.sendKeyEvent(LogicalKeyboardKey.select);
+        await tester.pumpAndSettle();
+        expect(focusIsIn(resend), isTrue);
+        sending.complete();
+        await tester.pumpAndSettle();
+        final said = message(tester, outcome.messageKey);
+        final shown = shownArea(tester, tester.element(said));
+        for (final part in <Finder>[resend, said]) {
+          final rect = tester.getRect(part);
+          expect(rect.top, greaterThanOrEqualTo(shown.top - 0.5));
+          expect(rect.bottom, lessThanOrEqualTo(shown.bottom + 0.5));
+        }
+        // Another press acts on the same button.
+        expect(focusIsIn(resend), isTrue);
+      }
+      expect(app.resends, 2);
+      expect(tester.takeException(), isNull);
+    });
+  }
+
+  testWidgets('a subscription on hold in Google Play, seen from a device '
+      'without its receipt, offers its management', (tester) async {
+    final (app, store, api) = await open(tester, purchaseAllowed: false);
+    api.server = const BillingSubscription(
+      status: 'canceled',
+      hasAccess: false,
+      provider: 'google_play',
+      cancelAtPeriodEnd: false,
+    );
+    await tap(tester, 'subscription-retry-plans');
+    await tester.pumpAndSettle();
+    expect(message(tester, 'billing.playOnHold'), findsOneWidget);
+    expect(message(tester, 'billing.purchaseRefused'), findsNothing);
+    // Play has nothing on this device: the hold is still the reason.
+    await app.billing.restorePurchases();
+    await tester.pumpAndSettle();
+    expect(message(tester, 'billing.playOnHold'), findsOneWidget);
+    expect(message(tester, 'billing.restoreEmpty'), findsNothing);
+    await tap(tester, 'subscription-paywall-manage');
+    expect(store.managementRequests, 1);
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('a server that cannot be read is told once, with a way to ask '
+      'again', (tester) async {
+    final (app, _, api) = await open(tester);
+    api.contextFailure = const ApiException(
+      statusCode: 503,
+      errorCode: 'server_error',
+    );
+    await app.billing.loadPlans();
+    // The guest flow may have met the same failure, under its own key.
+    for (final relayed in [
+      null,
+      'billing.readError',
+      'guest.serviceUnavailable',
+    ]) {
+      app.guestMessageKey = relayed;
+      app.notify();
+      await tester.pumpAndSettle();
+      expect(
+        message(tester, 'billing.readError'),
+        findsOneWidget,
+        reason: relayed,
+      );
+    }
+    app.guestMessageKey = null;
+    api.contextFailure = null;
+    await tap(tester, 'subscription-retry-plans');
+    await tester.pumpAndSettle();
+    expect(message(tester, 'billing.readError'), findsNothing);
+    expect(app.billing.purchaseAllowed, isTrue);
   });
 
   testWidgets('a purchase refused for good offers Play management at the next '
@@ -396,13 +616,27 @@ void main() {
   });
 }
 
-final _account = BillingAccount(
+final _scope = Object();
+BillingAccount _accountFor({bool addressUnconfirmed = false}) => BillingAccount(
   userId: 'registered-fixture',
   accessToken: 'session-fixture',
-  scope: Object(),
+  scope: _scope,
+  addressUnconfirmed: addressUnconfirmed,
 );
+BillingAccount _account = _accountFor();
 
-Widget _page(VpnAppController controller, {Widget? home}) => MaterialApp(
+/// On a [television], the arrows and the margins of the app surround the page.
+Widget _page(
+  VpnAppController controller, {
+  Widget? home,
+  bool television = false,
+}) => MaterialApp(
+  builder: television
+      ? (context, child) => Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 48, vertical: 27),
+          child: TelevisionRemote(child: child!),
+        )
+      : null,
   debugShowCheckedModeBanner: false,
   locale: const Locale('fr'),
   supportedLocales: AppLanguages.supportedLocales,
@@ -436,6 +670,35 @@ class _PaywallController extends ChangeNotifier implements VpnAppController {
   @override
   bool get canShowHome => isSignedIn;
 
+  @override
+  AppNotice? notice;
+  @override
+  void clearNotice() => notice = null;
+
+  int resends = 0;
+  Completer<void>? heldResend;
+  AppNotice? resendOutcome;
+  @override
+  bool isResendingVerification = false;
+  @override
+  Future<void> resendVerification() async {
+    resends++;
+    isResendingVerification = true;
+    notice = null;
+    notifyListeners();
+    await heldResend?.future;
+    isResendingVerification = false;
+    notice = resendOutcome;
+    notifyListeners();
+  }
+
+  int profileReads = 0;
+  @override
+  Future<bool> refreshGuestAccount() async {
+    profileReads++;
+    return true;
+  }
+
   void notify() => notifyListeners();
 
   @override
@@ -455,6 +718,7 @@ class _Api implements BillingApiRepository {
   bool purchaseAllowed = true;
   Completer<void>? heldContext;
   ApiException? verifyFailure;
+  ApiException? contextFailure;
 
   @override
   Future<BillingSubscription> getSubscription(String token) async => server;
@@ -462,6 +726,8 @@ class _Api implements BillingApiRepository {
   @override
   Future<BillingPurchaseContext> getPurchaseContext(String token) async {
     await heldContext?.future;
+    final failure = contextFailure;
+    if (failure != null) throw failure;
     return BillingPurchaseContext(
       obfuscatedAccountId: _owner,
       purchaseAllowed: purchaseAllowed,

@@ -41,6 +41,10 @@ class AppLocalizationsUk extends AppLocalizations {
       'Ваш сеанс збережено. Повторіть спробу, щоб відновити обліковий запис; тут ви все ще можете керувати VPN-з’єднанням.';
 
   @override
+  String get network_cutByUpdate =>
+      'З моменту оновлення застосунок не зв’язався з жодним сервером. Android іноді блокує йому доступ до мережі. Перезавантажте пристрій.';
+
+  @override
   String get action_retry => 'Повторити';
 
   @override
@@ -477,7 +481,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Активний інший VPN. Якщо його налаштовано як «Постійна мережа VPN», вимкніть це в налаштуваннях VPN Android.';
+      'Інший VPN активний або налаштований як «Постійна мережа VPN». У другому випадку вимкніть цей параметр у налаштуваннях VPN Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -740,7 +744,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Почніть підключення знову та прийміть запит Android на дозвіл.';
+      'Прийміть запит Android. Якщо він не з’являється, вимкніть «Постійна мережа VPN» для іншого застосунку.';
 
   @override
   String get notice_wireguardTimeout_title => 'Сервер не відповідає';
@@ -1007,6 +1011,18 @@ class AppLocalizationsUk extends AppLocalizations {
   String get notice_retryLater => 'Спробуйте ще раз за кілька хвилин.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Забагато спроб. Зачекайте, перш ніж пробувати знову: це може тривати до години.';
+
+  @override
+  String get notice_claimPending =>
+      'Підписку для цієї адреси електронної пошти вже оплачено. Щоб створити обліковий запис, відкрийте лист, який ми щойно вам надіслали.';
+
+  @override
+  String get notice_checkoutPending =>
+      'На сайті оформлюється покупка з цією електронною адресою. Завершіть або скасуйте покупку чи вкажіть іншу адресу.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1161,7 +1177,7 @@ class AppLocalizationsUk extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth недоступний',
       'stealth_handshake_timeout': 'Stealth не відповів',
       'cached_profile_unavailable': 'Немає збереженого підключення',
-      'other': 'Некласифікована власна помилка VPN',
+      'other': 'Невідома помилка VPN',
     });
     return '$_temp0';
   }
@@ -1369,13 +1385,13 @@ class AppLocalizationsUk extends AppLocalizations {
       'stealth_entries_unavailable':
           'Для Stealth потрібен активний профіль WireGuard. Повторіть спробу, коли FuzeVPN стане доступним, або виберіть інший протокол.',
       'stealth_engine_unavailable':
-          'Stealth не може запуститися на цьому пристрої. Виберіть «Автоматично» або WireGuard.',
+          'Stealth не може запуститися на цьому пристрої. Виберіть інший протокол.',
       'stealth_handshake_timeout':
-          'Тунель не відповів через Stealth. Спробуйте пізніше або виберіть інше розташування.',
+          'Сервер не відповів через Stealth. Спробуйте пізніше або виберіть інший протокол.',
       'cached_profile_unavailable':
           'FuzeVPN недоступний, і жодне збережене підключення не відповідає цьому розташуванню. Спробуйте пізніше.',
       'other':
-          'Не задокументована власна гілка завершилася помилкою. Надішліть показаний нижче код діагностики до служби підтримки.',
+          'Сталася невідома помилка VPN. Надішліть показаний нижче код до служби підтримки.',
     });
     return '$_temp0';
   }
@@ -1403,6 +1419,10 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Не вдалося підтвердити з’єднання OpenVPN. Для безпеки його зупинено. Спробуйте ще раз.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Програмі не вдалося зберегти захищені дані. Звільніть місце на пристрої та спробуйте ще раз.';
 
   @override
   String get openvpnCleanup_title => 'Профіль OpenVPN відкликано';
@@ -1463,7 +1483,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'VPN у режимі постійного підключення увімкнено; увімкніть блокування поза VPN';
+      'Постійну мережу VPN увімкнено; увімкніть блокування поза VPN';
 
   @override
   String get protection_inactive => 'Системний захист неактивний';
@@ -1479,7 +1499,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android керує VPN у режимі постійного підключення та блокуванням з’єднань поза VPN. Переконайтеся, що вибрано FuzeVPN, і ввімкніть блокування в системних налаштуваннях.';
+      'Android керує постійною мережею VPN та блокуванням з’єднань поза VPN. Переконайтеся, що вибрано FuzeVPN, і ввімкніть блокування в системних налаштуваннях.';
 
   @override
   String get protection_dialogOpen => 'Відкрити налаштування';
@@ -1771,6 +1791,13 @@ class AppLocalizationsUk extends AppLocalizations {
       'Ваш вибір наразі застосовано, але його не вдалося зберегти. Спробуйте ще раз, щоб він зберігся після закриття програми.';
 
   @override
+  String get notice_choicesUnread_title => 'Не вдалося прочитати ваш вибір';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Програмі не вдалося прочитати вибраний раніше протокол або розташування. Перевірте ті, що показані зараз.';
+
+  @override
   String get connection_androidDisconnectHint =>
       'Якщо Android не вимикає VPN, вимкніть «Постійна мережа VPN» у відкритих налаштуваннях.';
 
@@ -1779,7 +1806,7 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get protection_guideWhy =>
-      'Цей захист не дає програмам напряму використовувати інтернет, якщо VPN відключиться. Його налаштовано в Android.';
+      'Цей захист не дає програмам напряму використовувати інтернет, якщо VPN відключиться. Увімкнути захист можна в налаштуваннях Android.';
 
   @override
   String get protection_guideAlwaysOnTitle => 'Постійна мережа VPN';
@@ -2120,7 +2147,8 @@ class AppLocalizationsUk extends AppLocalizations {
       'Зараз немає доступних планів. Спробуйте пізніше.';
 
   @override
-  String get billing_comingSoon => 'Підписки незабаром з’являться.';
+  String get billing_purchaseRefused =>
+      'Зараз із цим обліковим записом не можна оформити підписку. Можливо, ще обробляється платіж чи повернення коштів або ваш профіль заповнено не повністю: перевірте його на сайті FuzeVPN або спробуйте пізніше.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2269,6 +2297,26 @@ class AppLocalizationsUk extends AppLocalizations {
       'Цю покупку вже прив’язано до облікового запису FuzeVPN. Увійдіть до нього, щоб користуватися підпискою.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Без облікового запису цей пристрій не можна зареєструвати знову. Створіть обліковий запис або увійдіть, щоб користуватися підпискою тут.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Цей пристрій видалено з вашого облікового запису, тому його VPN більше не може працювати. Зупиніть VPN, а потім увійдіть до свого облікового запису, щоб повторно зареєструвати пристрій.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Попередні встановлення програми займають усі місця для пристроїв у вашій підписці. Створіть обліковий запис або увійдіть, щоб побачити їх і видалити одне з них.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Поточний сервер цього пристрою заповнений або недоступний. Спробуйте пізніше. Щоб змінити розташування вже зараз, створіть обліковий запис або увійдіть.';
+
+  @override
+  String get guest_removeDevice =>
+      'Ви користуєтеся FuzeVPN без входу в обліковий запис. Після видалення цей пристрій може втратити доступ до вашої підписки. Щоб зберегти доступ, спочатку створіть обліковий запис або увійдіть.';
+
+  @override
   String get guest_signOutWarning =>
       'Ви можете відновити підписку, відновивши покупки через той самий обліковий запис Google Play.';
 
@@ -2315,6 +2363,15 @@ class AppLocalizationsUk extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Не вдалося безпечно зберегти сеанс на цьому пристрої. Спробуйте ще раз.';
+
+  @override
+  String get guest_storageLost =>
+      'Захищені дані програми більше не можна прочитати на цьому пристрої. Увійдіть знову.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Якщо ви оформили підписку без облікового запису, виберіть «$restore».';
+  }
 
   @override
   String get guest_premiumRequired => 'Виберіть підписку, щоб активувати VPN.';

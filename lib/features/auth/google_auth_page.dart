@@ -12,6 +12,8 @@ import '../../widgets/external_link.dart';
 import '../../widgets/fuze_brand.dart';
 import '../../widgets/fuze_design.dart';
 import '../../widgets/google_sign_in_button.dart';
+import '../../widgets/page_messages.dart';
+import '../../widgets/television_remote.dart';
 import '../../widgets/validation_error.dart';
 import 'finished_sign_in.dart';
 
@@ -214,7 +216,7 @@ class _GoogleAuthenticationPageState extends State<GoogleAuthenticationPage> {
     if (_exit.closing) {
       return;
     }
-    FocusScope.of(context).unfocus();
+    closeKeyboard();
     setState(() {
       _cancelStarted();
       _exitFailure = null;
@@ -250,7 +252,7 @@ class _GoogleAuthenticationPageState extends State<GoogleAuthenticationPage> {
       setState(() => _showConsentErrors = true);
       return;
     }
-    FocusScope.of(context).unfocus();
+    closeKeyboard();
     await _auth.completeProfile(
       countryCode: _country!,
       termsAccepted: _terms,
@@ -263,7 +265,7 @@ class _GoogleAuthenticationPageState extends State<GoogleAuthenticationPage> {
     if (_proofForm.currentState?.validate() != true) {
       return;
     }
-    FocusScope.of(context).unfocus();
+    closeKeyboard();
     await _auth.linkWithPassword(_password.text);
   }
 
@@ -272,12 +274,12 @@ class _GoogleAuthenticationPageState extends State<GoogleAuthenticationPage> {
     if (_proofForm.currentState?.validate() != true) {
       return;
     }
-    FocusScope.of(context).unfocus();
+    closeKeyboard();
     await _auth.confirmEmailLink(_emailCode.text.trim());
   }
 
   Future<void> _solveSecurityChallenge() async {
-    FocusScope.of(context).unfocus();
+    closeKeyboard();
     await _auth.solveSecurityChallenge(
       title: context.copy('google.challengeTitle'),
       cancelLabel: context.copy('action.cancel'),
@@ -374,45 +376,9 @@ class _GoogleAuthenticationPageState extends State<GoogleAuthenticationPage> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: ListView(
-                key: const ValueKey('google-auth-scroll'),
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                padding: const EdgeInsets.all(24),
-                children: [
-                  FuzePageHeader(
-                    compact:
-                        MediaQuery.sizeOf(context).width < 360 ||
-                        MediaQuery.textScalerOf(context).scale(1) > 1.5,
-                    title: context.copy(
-                      profileStep
-                          ? 'google.settingUp'
-                          : state.step == GoogleAuthStep.linkRequired
-                          ? 'google.linkTitle'
-                          : 'google.title',
-                    ),
-                    description: profileStep
-                        ? context.copy(
-                            widget.purpose == GoogleAuthPurpose.claim
-                                ? 'google.claimDescription'
-                                : 'google.profileDescription',
-                          )
-                        : state.step == GoogleAuthStep.linkRequired
-                        ? context.copy('google.linkDescription')
-                        : null,
-                  ),
-                  if (state.context?.email case final String email
-                      when email.isNotEmpty)
-                    Padding(
-                      padding: const EdgeInsets.only(bottom: 20),
-                      child: Text(
-                        email,
-                        key: const ValueKey('google-selected-email'),
-                        textDirection: TextDirection.ltr,
-                        style: Theme.of(context).textTheme.bodyLarge,
-                      ),
-                    ),
-                  if (message != null || retrySeconds != null) ...[
+              child: PageMessages(
+                others: [
+                  if (message != null || retrySeconds != null)
                     FuzePanel(
                       tone: FuzePanelTone.wash,
                       child: Column(
@@ -437,81 +403,121 @@ class _GoogleAuthenticationPageState extends State<GoogleAuthenticationPage> {
                         ],
                       ),
                     ),
-                    const SizedBox(height: 20),
-                  ],
-                  if (challengeAction) ...[
-                    OutlinedButton(
-                      key: const ValueKey('google-solve-challenge'),
-                      onPressed: retryPending ? null : _solveSecurityChallenge,
-                      child: Text(
-                        context.copy('google.solveChallenge'),
-                        textAlign: TextAlign.center,
+                ],
+                child: ListView(
+                  key: const ValueKey('google-auth-scroll'),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  padding: const EdgeInsets.all(24),
+                  children: [
+                    FuzePageHeader(
+                      compact:
+                          MediaQuery.sizeOf(context).width < 360 ||
+                          MediaQuery.textScalerOf(context).scale(1) > 1.5,
+                      title: context.copy(
+                        profileStep
+                            ? 'google.settingUp'
+                            : state.step == GoogleAuthStep.linkRequired
+                            ? 'google.linkTitle'
+                            : 'google.title',
                       ),
+                      description: profileStep
+                          ? context.copy(
+                              widget.purpose == GoogleAuthPurpose.claim
+                                  ? 'google.claimDescription'
+                                  : 'google.profileDescription',
+                            )
+                          : state.step == GoogleAuthStep.linkRequired
+                          ? context.copy('google.linkDescription')
+                          : null,
                     ),
-                    const SizedBox(height: 16),
-                  ],
-                  if (busy)
-                    Semantics(
-                      liveRegion: true,
-                      child: Row(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          const SizedBox(
-                            width: 20,
-                            height: 20,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          ),
-                          const SizedBox(width: 12),
-                          Expanded(
-                            child: Text(
-                              context.copy(
-                                state.step == GoogleAuthStep.selectingAccount
-                                    ? 'google.selecting'
-                                    : 'google.verifying',
+                    if (state.context?.email case final String email
+                        when email.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(bottom: 20),
+                        child: Text(
+                          email,
+                          key: const ValueKey('google-selected-email'),
+                          textDirection: TextDirection.ltr,
+                          style: Theme.of(context).textTheme.bodyLarge,
+                        ),
+                      ),
+                    if (challengeAction) ...[
+                      OutlinedButton(
+                        key: const ValueKey('google-solve-challenge'),
+                        onPressed: retryPending
+                            ? null
+                            : _solveSecurityChallenge,
+                        child: Text(
+                          context.copy('google.solveChallenge'),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                      const SizedBox(height: 16),
+                    ],
+                    if (busy)
+                      Semantics(
+                        liveRegion: true,
+                        child: Row(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            const SizedBox(
+                              width: 20,
+                              height: 20,
+                              child: CircularProgressIndicator(strokeWidth: 2),
+                            ),
+                            const SizedBox(width: 12),
+                            Expanded(
+                              child: Text(
+                                context.copy(
+                                  state.step == GoogleAuthStep.selectingAccount
+                                      ? 'google.selecting'
+                                      : 'google.verifying',
+                                ),
                               ),
                             ),
-                          ),
-                        ],
+                          ],
+                        ),
+                      )
+                    else if (state.block != null)
+                      const SizedBox.shrink()
+                    else if (profileStep)
+                      _profile(context)
+                    else if (state.step == GoogleAuthStep.linkRequired)
+                      _proof(context)
+                    else if (state.step == GoogleAuthStep.uncertain &&
+                        _auth.canResume) ...[
+                      FilledButton(
+                        key: const ValueKey('google-resume'),
+                        onPressed: _auth.resume,
+                        child: Text(
+                          context.copy('google.resume'),
+                          textAlign: TextAlign.center,
+                        ),
                       ),
-                    )
-                  else if (state.block != null)
-                    const SizedBox.shrink()
-                  else if (profileStep)
-                    _profile(context)
-                  else if (state.step == GoogleAuthStep.linkRequired)
-                    _proof(context)
-                  else if (state.step == GoogleAuthStep.uncertain &&
-                      _auth.canResume) ...[
-                    FilledButton(
-                      key: const ValueKey('google-resume'),
-                      onPressed: _auth.resume,
+                    ] else if (state.step == GoogleAuthStep.uncertain ||
+                        state.step == GoogleAuthStep.failure ||
+                        state.step == GoogleAuthStep.idle) ...[
+                      GoogleSignInButton(
+                        key: const ValueKey('google-restart'),
+                        onPressed: _restart,
+                      ),
+                    ],
+                    const SizedBox(height: 20),
+                    TextButton(
+                      key: const ValueKey('google-cancel'),
+                      onPressed: _exit.closing ? null : _leave,
                       child: Text(
-                        context.copy('google.resume'),
+                        context.copy(
+                          widget.purpose == GoogleAuthPurpose.claim
+                              ? 'guest.skip'
+                              : 'action.cancel',
+                        ),
                         textAlign: TextAlign.center,
                       ),
                     ),
-                  ] else if (state.step == GoogleAuthStep.uncertain ||
-                      state.step == GoogleAuthStep.failure ||
-                      state.step == GoogleAuthStep.idle) ...[
-                    GoogleSignInButton(
-                      key: const ValueKey('google-restart'),
-                      onPressed: _restart,
-                    ),
                   ],
-                  const SizedBox(height: 20),
-                  TextButton(
-                    key: const ValueKey('google-cancel'),
-                    onPressed: _exit.closing ? null : _leave,
-                    child: Text(
-                      context.copy(
-                        widget.purpose == GoogleAuthPurpose.claim
-                            ? 'guest.skip'
-                            : 'action.cancel',
-                      ),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),

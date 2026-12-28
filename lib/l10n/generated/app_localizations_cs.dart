@@ -40,6 +40,10 @@ class AppLocalizationsCs extends AppLocalizations {
       'Vaše relace byla zachována. Opakováním obnovte účet; připojení VPN můžete stále spravovat zde.';
 
   @override
+  String get network_cutByUpdate =>
+      'Aplikace se od své aktualizace nespojila s žádným serverem. Android jí někdy zablokuje přístup k síti. Restartujte zařízení.';
+
+  @override
   String get action_retry => 'Opakovat';
 
   @override
@@ -473,7 +477,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Je aktivní jiná VPN. Pokud je nastavena jako „Trvalá síť VPN“, vypněte to v nastavení VPN v Androidu.';
+      'Jiná VPN je aktivní nebo nastavená jako „Trvalá síť VPN“. Ve druhém případě tuto možnost vypněte v nastavení VPN v Androidu.';
 
   @override
   String get status_unprotectedDetail =>
@@ -731,7 +735,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Spusťte připojení znovu a přijměte požadavek systému Android na oprávnění.';
+      'Potvrďte požadavek Androidu. Pokud se nezobrazí, vypněte možnost „Trvalá síť VPN“ u jiné aplikace.';
 
   @override
   String get notice_wireguardTimeout_title => 'Server neodpovídá';
@@ -996,6 +1000,18 @@ class AppLocalizationsCs extends AppLocalizations {
   String get notice_retryLater => 'Zkuste to znovu za chvíli.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Příliš mnoho pokusů. Před dalším pokusem počkejte, může to trvat až hodinu.';
+
+  @override
+  String get notice_claimPending =>
+      'Předplatné pro tuto e-mailovou adresu už bylo zaplaceno. Chcete-li vytvořit účet, otevřete e-mail, který jsme vám právě poslali.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Na webu probíhá nákup s touto e-mailovou adresou. Dokončete ho, zrušte ho nebo použijte jinou adresu.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1148,7 +1164,7 @@ class AppLocalizationsCs extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth není dostupný',
       'stealth_handshake_timeout': 'Stealth neodpověděl',
       'cached_profile_unavailable': 'Žádné uložené připojení',
-      'other': 'Neklasifikovaná nativní chyba VPN',
+      'other': 'Neznámá chyba VPN',
     });
     return '$_temp0';
   }
@@ -1353,13 +1369,13 @@ class AppLocalizationsCs extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth vyžaduje aktivní profil WireGuard. Zkuste to znovu, až bude služba FuzeVPN dostupná, nebo vyberte jiný protokol.',
       'stealth_engine_unavailable':
-          'Stealth nelze na tomto zařízení spustit. Zvolte Automaticky nebo WireGuard.',
+          'Stealth nelze na tomto zařízení spustit. Vyberte jiný protokol.',
       'stealth_handshake_timeout':
-          'Tunel přes Stealth neodpověděl. Zkuste to později nebo zvolte jiné umístění.',
+          'Server přes Stealth neodpověděl. Zkuste to později nebo vyberte jiný protokol.',
       'cached_profile_unavailable':
-          'FuzeVPN je nedostupný a žádné uložené připojení neodpovídá tomuto umístění. Zkuste to později.',
+          'FuzeVPN je nedostupný a žádné uložené připojení neodpovídá této lokalitě. Zkuste to později.',
       'other':
-          'Selhala nezdokumentovaná nativní větev. Odešlete níže zobrazený diagnostický kód podpoře.',
+          'Došlo k neznámé chybě VPN. Odešlete podpoře kód zobrazený níže.',
     });
     return '$_temp0';
   }
@@ -1387,6 +1403,10 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Připojení OpenVPN se nepodařilo potvrdit. Z bezpečnostních důvodů bylo zastaveno. Zkuste to znovu.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Aplikaci se nepodařilo uložit chráněná data. Uvolněte místo v zařízení a zkuste to znovu.';
 
   @override
   String get openvpnCleanup_title => 'Profil OpenVPN byl zrušen';
@@ -1446,7 +1466,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'VPN stále zapnutá; zapněte blokování mimo VPN';
+      'Trvalá síť VPN je zapnutá; zapněte blokování mimo VPN';
 
   @override
   String get protection_inactive => 'Systémová ochrana je neaktivní';
@@ -1462,7 +1482,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android spravuje VPN stále zapnutou a blokování připojení mimo VPN. Zkontrolujte, že je vybrána FuzeVPN, a zapněte blokování v nastavení systému.';
+      'Android spravuje trvalou síť VPN a blokování připojení mimo VPN. Zkontrolujte, že je vybrána FuzeVPN, a zapněte blokování v nastavení systému.';
 
   @override
   String get protection_dialogOpen => 'Otevřít nastavení';
@@ -1753,6 +1773,13 @@ class AppLocalizationsCs extends AppLocalizations {
       'Vaše volba se nyní používá, ale nepodařilo se ji uložit. Zkuste to znovu, aby zůstala zachována po zavření aplikace.';
 
   @override
+  String get notice_choicesUnread_title => 'Váš výběr se nepodařilo načíst';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Aplikaci se nepodařilo načíst protokol nebo lokalitu, které jste si vybrali. Zkontrolujte ty, které jsou teď zobrazené.';
+
+  @override
   String get connection_androidDisconnectHint =>
       'Pokud Android udržuje VPN aktivní, vypněte v otevřeném nastavení možnost „Trvalá síť VPN“.';
 
@@ -1959,7 +1986,7 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String locations_viewServers(String name) {
-    return 'Zobrazit servery v zemi $name';
+    return 'Zobrazit servery v lokalitě $name';
   }
 
   @override
@@ -2098,7 +2125,8 @@ class AppLocalizationsCs extends AppLocalizations {
       'Momentálně nejsou dostupné žádné tarify. Zkuste to později.';
 
   @override
-  String get billing_comingSoon => 'Předplatné bude brzy dostupné.';
+  String get billing_purchaseRefused =>
+      'S tímto účtem si teď nemůžete zakoupit předplatné. Možná ještě probíhá platba nebo vrácení peněz, případně je váš profil neúplný: zkontrolujte jej na webu FuzeVPN nebo to zkuste později.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2244,6 +2272,26 @@ class AppLocalizationsCs extends AppLocalizations {
       'Tento nákup je již propojen s účtem FuzeVPN. Přihlaste se k tomuto účtu a využijte své předplatné.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Bez účtu nelze toto zařízení znovu zaregistrovat. Vytvořte si účet nebo se přihlaste, abyste zde mohli používat své předplatné.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Toto zařízení bylo odebráno z vašeho účtu, takže jeho VPN už nemůže fungovat. Zastavte ji a pak se přihlaste ke svému účtu, aby se zařízení opět zaregistrovalo.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Starší instalace aplikace zabírají všechna místa pro zařízení ve vašem předplatném. Vytvořte si účet nebo se přihlaste, abyste je viděli a mohli jednu odebrat.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Aktuální server tohoto zařízení je plný nebo nedostupný. Zkuste to později. Chcete-li změnit lokalitu hned teď, vytvořte si účet nebo se přihlaste.';
+
+  @override
+  String get guest_removeDevice =>
+      'Používáte FuzeVPN bez přihlášení k účtu. Po odebrání může toto zařízení ztratit přístup k vašemu předplatnému. Chcete-li si přístup zachovat, nejprve si vytvořte účet nebo se přihlaste.';
+
+  @override
   String get guest_signOutWarning =>
       'Předplatné můžete obnovit obnovením nákupů pomocí stejného účtu Google Play.';
 
@@ -2290,6 +2338,15 @@ class AppLocalizationsCs extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Relaci se nepodařilo bezpečně uložit v tomto zařízení. Zkuste to znovu.';
+
+  @override
+  String get guest_storageLost =>
+      'Chráněná data aplikace už na tomto zařízení nelze přečíst. Přihlaste se znovu.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Pokud jste si zakoupili předplatné bez účtu, zvolte „$restore“.';
+  }
 
   @override
   String get guest_premiumRequired => 'Vyberte předplatné a aktivujte VPN.';

@@ -5,6 +5,7 @@ import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.update
 import kotlinx.coroutines.withTimeoutOrNull
+import java.util.concurrent.TimeUnit
 
 /**
  * The physical networks a VPN start can use (validated), as Android's network callbacks report
@@ -52,10 +53,21 @@ internal class PhysicalNetworkSignal<N : Any> {
         }
     }
 
-    /** Waits [millis], or less when a usable network appears or leaves meanwhile. */
-    suspend fun pause(millis: Long) {
+    /**
+     * Waits [millis], or less when a usable network appears or leaves meanwhile. A coroutine's clock stops
+     * while the phone sleeps: a wait for a deadline kept on a clock that counts that sleep also ends once
+     * [isOver], looked at every few seconds.
+     */
+    suspend fun pause(millis: Long, isOver: () -> Boolean = { false }) {
         val seen = changes.value
-        withTimeoutOrNull(millis) { changes.first { it != seen } }
+        withTimeoutOrNull(millis) {
+            while (!isOver() && withTimeoutOrNull(DEADLINE_LOOK_MS) { changes.first { it != seen } } == null) Unit
+        }
+    }
+
+    companion object {
+        /** How often a wait for the API's delay looks at it again: the most that a sleep of the phone adds to it. */
+        const val DEADLINE_LOOK_MS = 10_000L
     }
 }
 
@@ -68,7 +80,7 @@ internal class PhysicalNetworkSignal<N : Any> {
  * that has reserved nothing yet waits here with its record READY (a process restart, Android's own
  * start of its permanent VPN): a death or a shutdown meanwhile is restored by the next start. Only
  * the wait of a restore that has reserved (a network lost since, or between two attempts) leaves
- * RESERVED behind.
+ * RESERVED behind, unless its last try gave the record back (UpdateNotes.networkMaybeCut).
  * True when it had to wait. [onWaiting] runs once, as that wait begins: right after the first check
  * that found no network, before anything waits (the caller shows the wait from there).
  */
@@ -87,38 +99,89 @@ internal suspend fun awaitSystemVpnNetwork(
 /**
  * A start that found no working path to the server (no network, no answer, transport lost during
  * the handshake, a gateway that answers for an API out of reach): the same start may succeed after
- * a network change. A renewal the API asked to hold (429) may succeed after its Retry-After.
- * Anything else (another refusal by the server, a profile, certificate, permission or storage
- * failure, an unconfirmed stop) is definitive.
+ * a network change. A renewal the API asked to hold (429) may succeed after its Retry-After. So may
+ * a start the encrypted storage or the Keystore refused for a moment, under the storage's own codes:
+ * a corrupt value or a lost key never comes under them (OpenVpnController.storageFailure).
+ * Anything else (another refusal by the server, a profile, certificate or permission failure, an
+ * unconfirmed stop) is definitive.
  */
 internal fun startFailureIsTransient(code: String?): Boolean = code in TRANSIENT_START_FAILURES
+
+/** The code of a failure the same start may not meet again ([startFailureIsTransient]); null: definitive. */
+internal fun transientStartFailure(error: Throwable): String? =
+    error.transientStorageCode() ?: (error as? VpnNativeException)?.code?.takeIf(::startFailureIsTransient)
+
+/** The storage's own code when [isTransientStorageFailure] tells that it failed for a moment only. */
+internal fun Throwable.transientStorageCode(): String? = if (!isTransientStorageFailure()) null
+    else generateSequence(this) { it.cause }.filterIsInstance<SecureStorageException>().first().code
 
 /** The pause after the [failures]th transient failure in a row: 5 s, doubled up to one minute. */
 internal fun reconnectBackoffMillis(failures: Int): Long =
     RECONNECT_BACKOFF_MS[failures.coerceIn(0, RECONNECT_BACKOFF_MS.lastIndex)]
 
 /**
+ * The pause after the [refusals]th access in a row the encrypted storage refused to a restore (counted from
+ * one): the same steps, taken once each. Null: it still refuses after more than two minutes, and the
+ * restore ends with an error that says so.
+ */
+internal fun storageRefusalPauseMillis(refusals: Int): Long? = RECONNECT_BACKOFF_MS.getOrNull(refusals - 1)
+
+/**
  * The pauses between the tries of one recovery or restore: [reconnectBackoffMillis] of the
  * transient failures in a row. A try that first waited for a network, or that follows a change of
  * the usable networks ([changes]: PhysicalNetworkSignal.changeCount) since the previous failure,
  * counts from the first again: a network that came back never inherits an earlier one's long pause.
+ * [cutNetwork] (UpdateNotes): the network that Android may keep from the app until the device restarts. Each try then
+ * raises a tunnel that nothing answers, and holds back every other app meanwhile: after a few in vain, they grow rare
+ * ([CUT_NETWORK_PAUSE_MS]). Only another default network then counts as a change: other apps turn mobile data on and
+ * off beside the Wi-Fi every minute (Android 15 VM, 27/12/2026).
  */
-internal class ReconnectBackoff(private val changes: () -> Long) {
+internal class ReconnectBackoff(private val cutNetwork: () -> Any? = { null }, private val changes: () -> Long) {
     private var failures = 0
     private var seen = changes()
+    /** The network the last try found, while it may be cut. */
+    var tried = cutNetwork()
+        private set
 
     /** The pause after a transient failure of a try; [waited]: that try first waited for a network. */
     fun next(waited: Boolean): Long {
         val current = changes()
-        if (waited || current != seen) failures = 0
+        val network = cutNetwork()
+        if (waited || (if (network == null) current != seen else network != tried)) failures = 0
+        // One that Android no longer found good, then did again, is another one too.
+        if (network != null || current != seen) tried = network
         seen = current
-        return reconnectBackoffMillis(failures++)
+        val pause = reconnectBackoffMillis(failures++)
+        return if (failures > TRIES_BEFORE_CUT && network != null) CUT_NETWORK_PAUSE_MS else pause
     }
+
+    companion object {
+        private const val TRIES_BEFORE_CUT = 3
+        /** Its caller ends it early, once a server answers. */
+        val CUT_NETWORK_PAUSE_MS = TimeUnit.MINUTES.toMillis(10)
+    }
+}
+
+/**
+ * What the app is told while a recovery or a restore goes on (VpnState.recoveryIssue): the storage's own code once
+ * it refused [SHOWN_AFTER] tries in a row. It never ends them, but it may last. The state shows any other failure already.
+ */
+internal class LastingStorageFailure {
+    private var failures = 0
+
+    /** After a try that failed with [code]; null: nothing worth telling. */
+    fun after(code: String): String? {
+        failures = if (code.startsWith("secure_storage_")) failures + 1 else 0
+        return code.takeIf { failures >= SHOWN_AFTER }
+    }
+
+    private companion object { const val SHOWN_AFTER = 3 }
 }
 
 private val TRANSIENT_START_FAILURES = setOf(
     "network_unavailable", "openvpn_connection_timeout", "openvpn_reconnect_required", "wireguard_handshake_timeout",
     "openvpn_renewal_rate_limited", "stealth_handshake_timeout",
+    "secure_storage_read_failed", "secure_storage_write_failed",
 )
 private val RECONNECT_BACKOFF_MS = longArrayOf(5_000L, 10_000L, 20_000L, 40_000L, 60_000L)
 

@@ -40,6 +40,10 @@ class AppLocalizationsUz extends AppLocalizations {
       'Seansingiz saqlab qolindi. Hisobingizni tiklash uchun qayta urinib koʻring. VPN ulanishini bu yerda hamon boshqarishingiz mumkin.';
 
   @override
+  String get network_cutByUpdate =>
+      'Ilova yangilanganidan beri hech bir server bilan bogʻlana olmadi: Android baʼzan ilovaning tarmogʻini bloklaydi. Qurilmani qayta ishga tushiring.';
+
+  @override
   String get action_retry => 'Qayta urinish';
 
   @override
@@ -475,7 +479,7 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Boshqa VPN faol. Agar u Doimiy VPN sifatida sozlangan boʻlsa, buni Android VPN sozlamalarida oʻchiring.';
+      'Boshqa VPN faol yoki “Doimiy VPN” sifatida sozlangan. Ikkinchi holatda buni Android VPN sozlamalarida oʻchiring.';
 
   @override
   String get status_unprotectedDetail =>
@@ -738,7 +742,7 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Ulanishni qaytadan boshlang va Android ruxsat soʻrovini qabul qiling.';
+      'Android soʻrovini qabul qiling. Agar u koʻrinmasa, boshqa ilovaning “Doimiy VPN” sozlamasini oʻchiring.';
 
   @override
   String get notice_wireguardTimeout_title => 'Server javob bermayapti';
@@ -1012,6 +1016,18 @@ class AppLocalizationsUz extends AppLocalizations {
   String get notice_retryLater => 'Bir ozdan soʻng qayta urinib koʻring.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Juda koʻp urindingiz. Qayta urinishdan oldin kuting: bu bir soatgacha davom etishi mumkin.';
+
+  @override
+  String get notice_claimPending =>
+      'Bu e-pochta manzili bilan obuna uchun allaqachon toʻlov qilingan. Hisob yaratish uchun sizga hozirgina yuborgan xatimizni oching.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Saytda bu elektron pochta manzili bilan xarid amalga oshirilmoqda. Xaridni yakunlang yoki bekor qiling yoxud boshqa manzildan foydalaning.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1099,12 +1115,12 @@ class AppLocalizationsUz extends AppLocalizations {
       'openvpn_profile_rejected': 'OpenVPN profili rad etildi',
       'openvpn_identity_inconsistent': 'OpenVPN identifikatori mos emas',
       'tls_handshake_failed': 'OpenVPN muzokarasi rad etildi',
-      'tls_alert_unknown_ca': 'OpenVPN mijoz sertifikati tanilmadi',
-      'tls_alert_bad_certificate': 'OpenVPN mijoz sertifikati rad etildi',
+      'tls_alert_unknown_ca': 'Qurilmaning OpenVPN sertifikati tanilmadi',
+      'tls_alert_bad_certificate': 'Qurilmaning OpenVPN sertifikati rad etildi',
       'tls_alert_unsupported_certificate':
           'OpenVPN sertifikati qoʻllab-quvvatlanmaydi',
       'tls_client_certificate_required':
-          'OpenVPN mijoz sertifikati talab qilinadi',
+          'Qurilmaning OpenVPN sertifikati talab qilinadi',
       'tls_alert_misc': 'OpenVPN TLS ogohlantirishi',
       'tls_signature_algorithm_rejected':
           'OpenVPN imzosi qoʻllab-quvvatlanmaydi',
@@ -1131,8 +1147,8 @@ class AppLocalizationsUz extends AppLocalizations {
       'openvpn_core_status_error': 'OpenVPN Core xato bilan tugadi',
       'openvpn_stopped_before_connected': 'OpenVPN ulanishdan oldin toʻxtadi',
       'openvpn_auth_failed': 'OpenVPN autentifikatsiyasi rad etildi',
-      'openvpn_client_setup_failed': 'OpenVPN mijozini sozlab boʻlmadi',
-      'openvpn_client_halted': 'OpenVPN mijozi uzildi',
+      'openvpn_client_setup_failed': 'OpenVPN dasturini sozlab boʻlmadi',
+      'openvpn_client_halted': 'OpenVPN dasturining ishi uzildi',
       'openvpn_client_restart': 'OpenVPN qayta ishga tushirilishi soʻraldi',
       'openvpn_inactive_timeout': 'OpenVPN uzoq vaqt faol emas',
       'openvpn_session_expired': 'OpenVPN seansi muddati tugagan',
@@ -1170,7 +1186,7 @@ class AppLocalizationsUz extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth mavjud emas',
       'stealth_handshake_timeout': 'Stealth javob bermadi',
       'cached_profile_unavailable': 'Saqlangan ulanish yoʻq',
-      'other': 'Tasniflanmagan ichki VPN xatosi',
+      'other': 'Nomaʼlum VPN xatosi',
     });
     return '$_temp0';
   }
@@ -1275,7 +1291,7 @@ class AppLocalizationsUz extends AppLocalizations {
       'tls_alert_unsupported_certificate':
           'Server Android ishlatadigan xavfsiz sertifikat turini qoʻllab-quvvatlamaydi.',
       'tls_client_certificate_required':
-          'Server mijoz sertifikatini talab qiladi, ammo OpenVPN Core uni taqdim eta olmadi.',
+          'Server qurilma sertifikatini talab qiladi, ammo OpenVPN Core uni taqdim eta olmadi.',
       'tls_alert_misc':
           'Server sertifikat va versiya toifalariga kirmaydigan TLS ogohlantirishini qaytardi.',
       'tls_signature_algorithm_rejected':
@@ -1283,7 +1299,7 @@ class AppLocalizationsUz extends AppLocalizations {
       'tls_handshake_rejected':
           'Server ulanishdan oldin TLS muzokarasini uzdi.',
       'tls_version_rejected':
-          'Mijoz va server umumiy TLS versiyasini topa olmadi.',
+          'Ilova va server umumiy TLS versiyasini topa olmadi.',
       'tls_certificate_expired':
           'Ulanish vaqtida taqdim etilgan sertifikat muddati tugagan.',
       'tls_certificate_revoked':
@@ -1323,9 +1339,9 @@ class AppLocalizationsUz extends AppLocalizations {
       'openvpn_auth_failed':
           'OpenVPN serveri profil autentifikatsiyasini rad etdi.',
       'openvpn_client_setup_failed':
-          'OpenVPN Core tarmoq ulanishidan oldin mijozni ishga tushira olmadi.',
+          'OpenVPN Core tarmoq ulanishidan oldin dasturni ishga tushira olmadi.',
       'openvpn_client_halted':
-          'OpenVPN Core mijozni yakuniy toʻxtatish buyrugʻini oldi.',
+          'OpenVPN Core dasturni yakuniy toʻxtatish buyrugʻini oldi.',
       'openvpn_client_restart':
           'OpenVPN Core transport seansini qayta ishga tushirishni soʻradi.',
       'openvpn_inactive_timeout':
@@ -1341,7 +1357,7 @@ class AppLocalizationsUz extends AppLocalizations {
       'openvpn_ntlm_crypto_unavailable':
           'Profil bu versiyada mavjud boʻlmagan NTLM shifrlashni soʻraydi.',
       'openvpn_feature_unsupported':
-          'Profil yoki server bu Android mijozida mavjud boʻlmagan funksiyani talab qiladi.',
+          'Profil yoki server bu Android ilovasida mavjud boʻlmagan funksiyani talab qiladi.',
       'network_unavailable':
           'Foydalanish mumkin boʻlgan jismoniy tarmoq mavjud emas.',
       'network_lost': 'Tarmoq uzilgandan soʻng tunnel toʻxtatildi.',
@@ -1382,13 +1398,13 @@ class AppLocalizationsUz extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth uchun faol WireGuard profili kerak. FuzeVPN xizmatiga ulanish imkoni boʻlganda qayta urinib koʻring yoki boshqa protokolni tanlang.',
       'stealth_engine_unavailable':
-          'Stealth bu qurilmada ishga tusha olmaydi. Avtomatik yoki WireGuard protokolini tanlang.',
+          'Stealth bu qurilmada ishga tusha olmaydi. Boshqa protokolni tanlang.',
       'stealth_handshake_timeout':
-          'Tunnel Stealth orqali javob bermadi. Keyinroq qayta urinib koʻring yoki boshqa joylashuvni tanlang.',
+          'Server Stealth orqali javob bermadi. Keyinroq qayta urinib koʻring yoki boshqa protokolni tanlang.',
       'cached_profile_unavailable':
           'FuzeVPN mavjud emas va hech bir saqlangan ulanish bu joylashuvga mos kelmaydi. Keyinroq qayta urinib koʻring.',
       'other':
-          'Hujjatlashtirilmagan ichki kod yoʻli ishlamay qoldi. Quyida koʻrsatilgan diagnostika kodini qoʻllab-quvvatlash xizmatiga yuboring.',
+          'VPN’da nomaʼlum xato yuz berdi. Quyida koʻrsatilgan kodni qoʻllab-quvvatlash xizmatiga yuboring.',
     });
     return '$_temp0';
   }
@@ -1416,6 +1432,10 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN ulanishini tasdiqlab boʻlmadi. Xavfsizlik uchun u toʻxtatildi. Qayta urinib koʻring.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Ilova himoyalangan maʼlumotlarini saqlay olmadi. Qurilmada joy boʻshating, soʻng qayta urinib koʻring.';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN profili bekor qilindi';
@@ -1782,6 +1802,13 @@ class AppLocalizationsUz extends AppLocalizations {
       'Tanlovingiz hozircha qoʻllanilgan, ammo saqlanmadi. Ilovani yopgandan keyin ham saqlab qolish uchun qayta urinib koʻring.';
 
   @override
+  String get notice_choicesUnread_title => 'Tanlovlar oʻqilmadi';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Ilova siz tanlagan protokol yoki joylashuvni oʻqiy olmadi. Koʻrsatilgan tanlovlarni tekshiring.';
+
+  @override
   String get connection_androidDisconnectHint =>
       'Agar Android VPN’ni faol holda ushlab tursa, ochiladigan sozlamalarda Doimiy VPN’ni oʻchiring.';
 
@@ -2126,7 +2153,8 @@ class AppLocalizationsUz extends AppLocalizations {
       'Hozircha tariflar mavjud emas. Keyinroq qayta urinib koʻring.';
 
   @override
-  String get billing_comingSoon => 'Obunalar tez orada mavjud boʻladi.';
+  String get billing_purchaseRefused =>
+      'Hozircha bu hisob bilan obuna boʻlish imkonsiz. Ehtimol, toʻlov yoki pulni qaytarish hali yakunlanmagan yoki profilingiz toʻliq toʻldirilmagan. Profilingizni FuzeVPN veb-saytida tekshiring yoki keyinroq qayta urinib koʻring.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2275,6 +2303,26 @@ class AppLocalizationsUz extends AppLocalizations {
       'Bu xarid allaqachon FuzeVPN hisobiga bogʻlangan. Obunangizdan foydalanish uchun oʻsha hisobga kiring.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Hisobsiz bu qurilmani qayta roʻyxatdan oʻtkazib boʻlmaydi. Obunangizdan shu yerda foydalanish uchun hisob yarating yoki hisobingizga kiring.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Bu qurilma hisobingizdan olib tashlandi, shuning uchun uning VPN’i endi ishlay olmaydi. VPN’ni toʻxtating, soʻng qurilmani qayta roʻyxatdan oʻtkazish uchun hisobingizga kiring.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Ilovaning avval oʻrnatilgan nusxalari obunangizdagi barcha qurilma oʻrinlarini band qilgan. Ularni koʻrish va birini olib tashlash uchun hisob yarating yoki hisobingizga kiring.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Bu qurilmaning hozirgi serveri toʻla yoki mavjud emas. Keyinroq qayta urinib koʻring. Joylashuvni hoziroq oʻzgartirish uchun hisob yarating yoki hisobingizga kiring.';
+
+  @override
+  String get guest_removeDevice =>
+      'Siz FuzeVPN’dan hisobga kirmasdan foydalanyapsiz. Olib tashlangandan soʻng bu qurilmada obunangizdan foydalanib boʻlmasligi mumkin. Bu imkoniyatni saqlab qolish uchun avval hisob yarating yoki hisobingizga kiring.';
+
+  @override
   String get guest_signOutWarning =>
       'Xuddi shu Google Play hisobi bilan xaridlarni tiklab, obunangizni qaytarib olishingiz mumkin.';
 
@@ -2321,6 +2369,15 @@ class AppLocalizationsUz extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Seansingizni bu qurilmada himoyalab boʻlmadi. Qayta urinib koʻring.';
+
+  @override
+  String get guest_storageLost =>
+      'Ilovaning himoyalangan maʼlumotlarini bu qurilmada endi oʻqib boʻlmaydi. Hisobingizga qayta kiring.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Agar hisobsiz obuna boʻlgan boʻlsangiz, “$restore” tugmasini bosing.';
+  }
 
   @override
   String get guest_premiumRequired =>

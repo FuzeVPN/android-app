@@ -168,7 +168,7 @@ internal class WireGuardController(
 
     private fun identitySlot(accountId: String, amnezia: Boolean): SecureStorageSlot =
         if (amnezia) SecureStorageKeyPolicy.amneziaPrivateKey(accountId)
-        else SecureStorageSlot(SecureKeystoreStore.accountScope(accountId), PRIVATE_KEY_SLOT)
+        else SecureStorageKeyPolicy.wireGuardPrivateKey(accountId)
 
     /** Bounded, and refused at once behind an abandoned start or stop. */
     fun getOrCreatePublicKey(accountId: String, amnezia: Boolean = false): String =
@@ -745,7 +745,7 @@ internal class WireGuardController(
         requireIdleIdentity()
         val scope = SecureKeystoreStore.accountScope(accountId)
         secureStore.deleteAtomically(scope, setOf(
-            PRIVATE_KEY_SLOT,
+            SecureStorageKeyPolicy.wireGuardPrivateKey(accountId).key,
             SecureStorageKeyPolicy.preparedProfile(accountId, amnezia = false).key,
             SecureStorageKeyPolicy.stealthEntries(accountId).key,
         ))
@@ -1173,7 +1173,6 @@ internal class WireGuardController(
 
     companion object {
         private const val TUNNEL_NAME = "fuzevpn"
-        private const val PRIVATE_KEY_SLOT = "fuzevpn.wireguard.private"
         private const val MAX_CONFIGURATION_FIELD = 512
         private const val MAX_PORT = 65_535
         private const val DIRECT_KEEPALIVE_SECONDS = 25

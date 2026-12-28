@@ -593,7 +593,11 @@ void main() {
       await tester.pump();
       release.complete();
       await tester.pumpAndSettle();
-      expect(_requests(h), <String>['GET', 'GET', 'PUT ip']);
+      // Refused each of the three times.
+      expect(_requests(h), <String>[
+        'GET',
+        for (var asked = 0; asked < 3; asked++) ...['GET', 'PUT ip'],
+      ]);
       expect(_addressFailure, findsOneWidget);
       expect(_focusIn(_authorize), isTrue);
       expect(find.byKey(const ValueKey('remote-focus-ring')), findsOneWidget);
@@ -1454,7 +1458,12 @@ void main() {
       await _showAccount(tester, h);
       await _reveal(tester, _card);
       expect(tester.takeException(), isNull);
-      await tester.tap(find.byKey(const ValueKey('smart-dns-open')));
+      // Taller than what the message kept above the page leaves of it: its
+      // middle is below the screen.
+      await tester.tapAt(
+        tester.getTopLeft(find.byKey(const ValueKey('smart-dns-open'))) +
+            const Offset(40, 40),
+      );
       await tester.pumpAndSettle();
       expect(_page, findsOneWidget);
       for (final Finder target in <Finder>[

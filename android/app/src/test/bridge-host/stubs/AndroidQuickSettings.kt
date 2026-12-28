@@ -34,6 +34,7 @@ open class TileService : Context() {
     /** SystemUI model only: TileService.H's listening flag for this instance (main thread). */
     @Volatile var harnessListening = false
         private set
+    open fun onCreate() {}
     open fun onStartListening() {}
     open fun onStopListening() {}
     open fun onTileRemoved() {}

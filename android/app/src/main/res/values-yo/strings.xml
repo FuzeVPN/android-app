@@ -21,4 +21,5 @@
     <string name="vpn_notification_waiting_network">Ń dúró de nẹ́tíwọ́ọ̀kì · %1$s</string>
     <string name="vpn_tile_waiting_network">Ń dúró de nẹ́tíwọ́ọ̀kì · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
+    <string name="vpn_network_cut_by_update">Ohun èlò náà kò tíì sopọ̀ mọ́ olùpín kankan láti ìgbà ìmúdójúìwọ̀n rẹ̀. Nígbà míì, Android máa ń dènà nẹ́tíwọ́ọ̀kì rẹ̀. Ẹ pa ẹ̀rọ yìí, kí ẹ sì tún tàn án.</string>
 </resources>

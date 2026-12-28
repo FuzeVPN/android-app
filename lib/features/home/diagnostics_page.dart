@@ -50,17 +50,19 @@ class _DiagnosticsSettingsCardState extends State<_DiagnosticsSettingsCard> {
             title: Text(context.copy('diagnostics.automaticTitle')),
             subtitle: Text(context.copy('diagnostics.automaticDescription')),
             value: widget.controller.automaticDiagnostics,
-            onChanged: _saving ? null : _setAutomatic,
+            // Without an account no error is sent: a former consent may only
+            // be withdrawn.
+            onChanged:
+                _saving ||
+                    !(widget.controller.canSendDiagnostics ||
+                        widget.controller.automaticDiagnostics)
+                ? null
+                : _setAutomatic,
           ),
+          if (!widget.controller.canSendDiagnostics)
+            Text(context.copy('diagnostics.signedOut')),
           const SizedBox(height: 8),
           _DiagnosticPrivacyNote(text: context.copy('diagnostics.privacy')),
-          if (widget.controller.diagnosticsPreferenceFailed) ...[
-            const SizedBox(height: 10),
-            _DiagnosticMessage(
-              text: context.copy('diagnostics.preferenceFailed'),
-              error: true,
-            ),
-          ],
           const SizedBox(height: 20),
           OutlinedButton.icon(
             key: const ValueKey('open-diagnostics'),
@@ -103,7 +105,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
   Future<void> _run() async {
     widget.controller.clearDiagnosticReport();
     await widget.controller.runDiagnostics(
-      sendReport: _sendReport && widget.controller.isSignedIn,
+      sendReport: _sendReport && widget.controller.canSendDiagnostics,
     );
   }
 
@@ -115,18 +117,43 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
       final report = controller.diagnosticReport;
       final status = controller.diagnosticStatus;
       final busy = controller.diagnosticsBusy;
-      final canSend = controller.isSignedIn;
+      final canSend = controller.canSendDiagnostics;
       final account = controller.profile?.userId;
       if (account != _consentAccount || !canSend) {
         _sendReport = false;
         _consentAccount = account;
       }
+      final failed =
+          controller.diagnosticsPreparationFailed ||
+          status == DiagnosticStatus.failed ||
+          status == DiagnosticStatus.authenticationRequired;
+      final progress =
+          busy ||
+              status != DiagnosticStatus.idle ||
+              controller.diagnosticsPreparationFailed
+          ? _DiagnosticMessage(
+              key: const ValueKey('diagnostics-status'),
+              text: context.copy(
+                controller.diagnosticsPreparationFailed
+                    ? 'diagnostics.preparationFailed'
+                    : status == DiagnosticStatus.failed && report == null
+                    ? 'diagnostics.reportGone'
+                    : _diagnosticStatusKey(status, busy),
+              ),
+              error: failed,
+            )
+          : null;
       return Scaffold(
         key: const ValueKey('diagnostics-page'),
         appBar: AppBar(title: Text(context.copy('diagnostics.title'))),
         body: SafeArea(
           top: false,
           child: _PageBody(
+            errors: [
+              if (failed) ?progress,
+              if (controller.diagnosticExportFailed)
+                _PageError(text: context.copy('diagnostics.exportFailed')),
+            ],
             children: [
               FuzePageHeader(
                 title: context.copy('diagnostics.heading'),
@@ -189,23 +216,7 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
                 ),
               ),
               const SizedBox(height: 20),
-              if (busy ||
-                  status != DiagnosticStatus.idle ||
-                  controller.diagnosticsPreparationFailed)
-                _DiagnosticMessage(
-                  key: const ValueKey('diagnostics-status'),
-                  text: context.copy(
-                    controller.diagnosticsPreparationFailed
-                        ? 'diagnostics.preparationFailed'
-                        : status == DiagnosticStatus.failed && report == null
-                        ? 'diagnostics.reportGone'
-                        : _diagnosticStatusKey(status, busy),
-                  ),
-                  error:
-                      controller.diagnosticsPreparationFailed ||
-                      status == DiagnosticStatus.failed ||
-                      status == DiagnosticStatus.authenticationRequired,
-                ),
+              if (!failed) ?progress,
               if (controller.diagnosticReceipt case final receipt?) ...[
                 const SizedBox(height: 12),
                 Card(
@@ -294,13 +305,6 @@ class _DiagnosticsPageState extends State<DiagnosticsPage> {
                   icon: const Icon(Icons.save_alt),
                   label: Text(context.copy('diagnostics.export')),
                 ),
-                if (controller.diagnosticExportFailed) ...[
-                  const SizedBox(height: 12),
-                  _DiagnosticMessage(
-                    text: context.copy('diagnostics.exportFailed'),
-                    error: true,
-                  ),
-                ],
               ] else if (!busy && status == DiagnosticStatus.idle) ...[
                 const SizedBox(height: 20),
                 FuzeEmptyState(

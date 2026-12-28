@@ -251,6 +251,51 @@ void main() {
     });
   });
 
+  group('a subscription read while the renewed token is being stored', () {
+    for (final (String name, bool answeredLate) in <(String, bool)>[
+      ('refused before the new token', false),
+      ('refused after it', true),
+    ]) {
+      test('$name: read again with that token', () async {
+        final h = await _signedInGuest();
+        addTearDown(h.close);
+        await pumpEventQueue();
+        expect(h.controller.billing.subscription?.hasAccess, isTrue);
+        _renewRefusedGuestToken(h);
+        final entered = Completer<void>();
+        final stored = Completer<void>();
+        h.store.onReplace = () {
+          entered.complete();
+          return stored.future;
+        };
+        final renewing = h.controller.refreshGuestAccount();
+        await entered.future;
+        expect(h.controller.token, 'guest-token');
+        final answer = Completer<void>();
+        h.api.onSubscription = (token) async {
+          if (token != 'guest-token') return;
+          await answer.future;
+          throw const ApiException(statusCode: 401, errorCode: 'unauthorized');
+        };
+        final opened = h.controller.billing.refreshSubscriptionIfStale();
+        await pumpEventQueue();
+        if (!answeredLate) answer.complete();
+        await pumpEventQueue();
+        stored.complete();
+        await renewing;
+        await pumpEventQueue();
+        if (answeredLate) answer.complete();
+        await opened;
+        await Future<void>.delayed(const Duration(milliseconds: 5));
+        await pumpEventQueue();
+        expect(h.controller.token, 'renewed-token');
+        expect(h.controller.billing.subscription?.hasAccess, isTrue);
+        expect(h.controller.billing.messageKey, isNull);
+        expect(h.api.createdCredentials, hasLength(1));
+      });
+    }
+  });
+
   test(
     'the recovery credential is durable before guest HTTP and payment acceptance grants no local access',
     () async {
@@ -348,17 +393,27 @@ void main() {
     });
   }
 
-  test('a guest checkout whose catalogue cannot be read says Google Play is '
-      'unavailable', () async {
-    final h = _Harness();
-    addTearDown(h.close);
-    await h.controller.initialize();
-    await h.controller.billing.loadPlans();
-    h.gateway.plansFailure = StateError('fixture');
-    expect(await h.controller.beginGuestPurchase(_monthly), isFalse);
-    expect(h.controller.guestMessageKey, 'billing.storeUnavailable');
-    expect(h.gateway.openedOwners, isEmpty);
-  });
+  for (final (String code, String key) in const <(String, String)>[
+    ('unavailable', 'billing.storeUnavailable'),
+    ('network', 'billing.catalogError'),
+  ]) {
+    test('a guest checkout whose catalogue cannot be read ($code) says why, '
+        'until it can', () async {
+      final h = _Harness();
+      addTearDown(h.close);
+      await h.controller.initialize();
+      await h.controller.billing.loadPlans();
+      h.gateway.plansFailure = PlayBillingException(code);
+      expect(await h.controller.beginGuestPurchase(_monthly), isFalse);
+      expect(h.controller.guestMessageKey, key);
+      expect(h.gateway.openedOwners, isEmpty);
+
+      h.gateway.plansFailure = null;
+      await h.controller.billing.loadPlans();
+      expect(h.controller.billing.plans, <PlaySubscriptionPlan>[_monthly]);
+      expect(h.controller.guestMessageKey, isNull);
+    });
+  }
 
   test(
     'email_exists preserves the guest token, premium access, device and connected VPN',
@@ -576,7 +631,7 @@ void main() {
 
   for (final (String relayed, NetworkReachability? reachability)
       in const <(String, NetworkReachability?)>[
-        ('billing.comingSoon', null),
+        ('billing.readError', null),
         ('network.offline', NetworkReachability.offline),
         ('network.apiUnreachable', NetworkReachability.online),
       ]) {
@@ -910,6 +965,13 @@ void main() {
           ),
         ),
         (
+          'too many attempts',
+          (h) => h.api.onLogin = (_, _) async => throw const ApiException(
+            statusCode: 429,
+            errorCode: 'rate_limited',
+          ),
+        ),
+        (
           'a restricted account',
           (h) => h.api.profiles['registered-token'] = const UserProfile(
             userId: 'registered-fixture',
@@ -932,6 +994,10 @@ void main() {
         isFalse,
       );
       expect(accepted, 0);
+      expect(
+        h.controller.notice?.messageKey == 'notice.tooManyAttempts',
+        refusal == 'too many attempts',
+      );
       _expectSeparateLoginPreservedGuest(h);
     });
   }
@@ -1091,6 +1157,22 @@ void main() {
           ),
         ),
         (
+          'a web checkout awaiting payment confirmation',
+          'notice.checkoutPending',
+          (h) => h.api.onClaim = (_, _, _) async => throw const ApiException(
+            statusCode: 409,
+            errorCode: 'guest_checkout_pending',
+          ),
+        ),
+        (
+          'a paid web purchase awaiting a claim',
+          'notice.claimPending',
+          (h) => h.api.onClaim = (_, _, _) async => throw const ApiException(
+            statusCode: 409,
+            errorCode: 'guest_claim_pending',
+          ),
+        ),
+        (
           'an account to sign in to',
           'guest.loginRequired',
           (h) => h.api.onClaim = (_, _, _) async {
@@ -1117,6 +1199,9 @@ void main() {
       );
       expect(accepted, 0);
       expect(h.controller.guestMessageKey, messageKey);
+      expect(h.controller.token, 'guest-token');
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.connected);
+      expect(h.tunnel.disconnectCalls, 0);
     });
   }
 
@@ -2254,10 +2339,12 @@ void main() {
         migrationWriteFailure: const NativeVpnException(
           'secure_storage_write_failed',
         ),
+        migrationDelay: (_) async {},
       );
       addTearDown(h.close);
       await pumpEventQueue();
-      expect(h.store.migrationWrites, 1);
+      // Written again after each pause, then given up.
+      expect(h.store.migrationWrites, 4);
       expect(h.api.migrationPolls, 0);
       expect(h.controller.locationMigration, same(pending));
       h.tunnel.emit(
@@ -2580,10 +2667,11 @@ void main() {
       h.store.deviceIds['guest-fixture'] = 'device-fixture';
       h.gateway.owned = <PlayPurchase>[_purchase];
       h.api.onRestore = (_, credential) async {
-        expect(credential, _credential);
-        expect(h.store.credential, _credential);
-        expect(h.store.pendingCredential, _credential);
-        if (h.api.restoredCredentials.length == 1) {
+        expectSync(credential, _credential);
+        expectSync(h.store.credential, _credential);
+        expectSync(h.store.pendingCredential, _credential);
+        // Asked again twice after its short delay, then said.
+        if (h.api.restoredCredentials.length <= 3) {
           throw const ApiException(
             statusCode: 503,
             errorCode: 'google_play_unavailable',
@@ -2598,8 +2686,10 @@ void main() {
         );
       };
       await h.controller.initialize();
-      expect(await h.controller.restoreGuestPurchases(), isFalse);
-      expect(h.api.restoredCredentials, <String>[_credential]);
+      final restoring = h.controller.restoreGuestPurchases();
+      await tester.pump(const Duration(seconds: 2));
+      expect(await restoring, isFalse);
+      expect(h.api.restoredCredentials, List.filled(3, _credential));
       expect(h.store.pendingCredential, _credential);
       expect(h.store.credential, _credential);
       expect(h.store.deviceIds['guest-fixture'], 'device-fixture');
@@ -2608,10 +2698,10 @@ void main() {
       expect(h.store.clearCalls, 0);
       expect(h.controller.guestMessageKey, 'guest.serviceUnavailable');
       expect(await h.controller.restoreGuestPurchases(), isFalse);
-      expect(h.api.restoredCredentials, hasLength(1));
+      expect(h.api.restoredCredentials, hasLength(3));
       await tester.pump(const Duration(seconds: 1));
       expect(await h.controller.restoreGuestPurchases(), isTrue);
-      expect(h.api.restoredCredentials, <String>[_credential, _credential]);
+      expect(h.api.restoredCredentials, List.filled(4, _credential));
       expect(h.events.where((event) => event == 'store.pending'), hasLength(1));
       expect(h.store.credential, _credential);
       expect(h.store.pendingCredential, isNull);
@@ -2747,7 +2837,11 @@ void main() {
         errorCode: 'google_play_unavailable',
         retryAfterSeconds: 1,
       );
-      await h.controller.initialize();
+      // Asked again twice after its short delay, then said.
+      final initializing = h.controller.initialize();
+      await tester.pump(const Duration(seconds: 2));
+      await initializing;
+      expect(h.api.createdCredentials, hasLength(3));
       expect(h.store.storedSession, same(expired));
       expect(h.store.credential, _credential);
       expect(h.store.deviceIds['guest-fixture'], 'device-fixture');
@@ -2761,14 +2855,14 @@ void main() {
       expect(h.tunnel.disconnectCalls, 0);
       expect(h.tunnel.clearedIdentities, isEmpty);
       await h.controller.onAppResumed();
-      expect(h.api.createdCredentials, hasLength(1));
+      expect(h.api.createdCredentials, hasLength(3));
       await tester.pump(const Duration(seconds: 1));
       h.api.onCreate = (_) async => GuestSessionResult(
         session: _session('recovered-token'),
         userId: 'guest-fixture',
       );
       await h.controller.onAppResumed();
-      expect(h.api.createdCredentials, <String>[_credential, _credential]);
+      expect(h.api.createdCredentials, List.filled(4, _credential));
       expect(h.controller.token, 'recovered-token');
       expect(h.controller.profile?.isGuest, isTrue);
       expect(h.controller.currentDeviceId, 'device-fixture');
@@ -3037,6 +3131,7 @@ Future<_Harness> _signedInGuest({
     protocol: VpnProtocol.wireGuard,
   ),
   Object? migrationWriteFailure,
+  Future<void> Function(Duration)? migrationDelay,
   AppPreferenceStore? preferences,
   DiagnosticService? diagnostics,
   _Tunnel? tunnel,
@@ -3045,6 +3140,7 @@ Future<_Harness> _signedInGuest({
     preferences: preferences,
     diagnostics: diagnostics,
     tunnel: tunnel,
+    migrationDelay: migrationDelay,
   );
   h.store.storedSession = _session('guest-token');
   h.store.credential = _credential;
@@ -3116,7 +3212,10 @@ void _expectSeparateLoginPreservedGuest(_Harness h) {
   expect(h.store.clearCalls, 0);
   expect(h.tunnel.disconnectCalls, 0);
   expect(h.tunnel.clearedIdentities, isEmpty);
-  expect(h.api.logoutTokens, isEmpty);
+  // The candidate's session, if the server opened one, is the only one ended.
+  expect(h.api.logoutTokens, [
+    if (h.api.meTokens.contains('registered-token')) 'registered-token',
+  ]);
   expect(h.api.claimCalls, 0);
   expect(h.api.restoredTokens, isEmpty);
   expect(h.api.verifiedTokens, isEmpty);
@@ -3128,17 +3227,20 @@ class _Harness {
     AppPreferenceStore? preferences,
     DiagnosticService? diagnostics,
     _Tunnel? tunnel,
+    Future<void> Function(Duration)? migrationDelay,
+    _Api Function(List<String> events) api = _Api.new,
   }) : tunnel = tunnel ?? _Tunnel() {
     store = _Store(events, this.tunnel);
-    api = _Api(events);
+    this.api = api(events);
     controller = VpnAppController(
-      api: api,
+      api: this.api,
       sessionStore: store,
       preferences: preferences ?? _Preferences(),
       tunnel: this.tunnel,
       billingGateway: gateway,
-      billingApi: api,
+      billingApi: this.api,
       diagnostics: diagnostics,
+      migrationDelay: migrationDelay,
     );
   }
   final events = <String>[];
@@ -3155,6 +3257,8 @@ class _Harness {
     await tunnel.close();
   }
 }
+
+enum _BillingRequest { subscription, context, verification }
 
 class _Api extends Fake
     implements VpnApiRepository, GuestApiRepository, BillingApiRepository {
@@ -3305,17 +3409,27 @@ class _Api extends Fake
   }
 
   Object? subscriptionFailure;
+  Future<void> Function(String)? onSubscription;
+
+  /// The server's answer to a purchase; by default, refused with an access.
+  bool? allowPurchase;
+
+  /// Called with each billing request and its access token; may throw.
+  void Function(_BillingRequest, String)? onBilling;
   @override
   Future<BillingSubscription> getSubscription(String token) async {
+    onBilling?.call(_BillingRequest.subscription, token);
+    if (onSubscription != null) await onSubscription!(token);
     if (subscriptionFailure != null) throw subscriptionFailure!;
     return subscription;
   }
   @override
   Future<BillingPurchaseContext> getPurchaseContext(String token) async {
+    onBilling?.call(_BillingRequest.context, token);
     billingContextTokens.add(token);
     return BillingPurchaseContext(
       obfuscatedAccountId: 'owner-fixture',
-      purchaseAllowed: !subscription.hasAccess,
+      purchaseAllowed: allowPurchase ?? !subscription.hasAccess,
     );
   }
 
@@ -3324,11 +3438,120 @@ class _Api extends Fake
     required String token,
     required String purchaseToken,
   }) async {
+    onBilling?.call(_BillingRequest.verification, token);
     verifiedTokens.add(purchaseToken);
     if (onVerify != null) await onVerify!();
     if (verifyFailure != null) throw verifyFailure!;
     return BillingVerification(
       purchaseStatus: verificationStatus,
+      subscription: subscription,
+    );
+  }
+}
+
+/// The rules of the real server: a guest credential is bound to the first
+/// device it registers, for good; a removed key is refused as revoked, and any
+/// other key of a bound credential as not found.
+class _BindingApi extends _Api {
+  _BindingApi(super.events);
+  final credentials = <String, String>{'guest-token': _credential};
+  final bound = <String, String>{_credential: _device.deviceId};
+  final keys = <String, String>{_wireGuardPublicKey: _device.deviceId};
+  final retired = <String>{};
+  bool revocationAnswerLost = false;
+
+  /// The session belongs to a claimed account, no longer limited to a device.
+  bool accountSession = false;
+
+  /// Devices no list shows this session hold every place of the account.
+  bool placesTaken = false;
+  String purchaseOwner = 'guest-fixture';
+  ApiException? restoreFailure;
+  Future<void> Function()? onRestoring;
+  int _registered = 0;
+
+  @override
+  Future<DeviceList> listDevices(String token) async {
+    final id = bound[credentials[token]];
+    return DeviceList(
+      limit: 5,
+      devices: <VpnDevice>[
+        if (id != null && keys.containsValue(id) && !retired.contains(id))
+          VpnDevice(
+            deviceId: id,
+            name: 'FuzeVPN — Android',
+            location: _location,
+            createdAt: null,
+          ),
+      ],
+    );
+  }
+
+  @override
+  Future<void> revokeDevice({
+    required String token,
+    required String deviceId,
+  }) async {
+    retired.add(deviceId);
+    if (revocationAnswerLost) throw const ApiNetworkException();
+  }
+
+  @override
+  Future<DeviceConfiguration> registerDevice({
+    required String token,
+    required String name,
+    required String publicKey,
+    required String locationId,
+    bool requestIpv6 = false,
+  }) async {
+    registeredKeys.add(publicKey);
+    final known = keys[publicKey];
+    if (retired.contains(known)) {
+      throw const ApiException(
+        statusCode: 409,
+        errorCode: 'device_identity_revoked',
+      );
+    }
+    final credential = credentials[token];
+    final own = bound[credential];
+    if (!accountSession && (known == null ? own != null : own != known)) {
+      throw const ApiException(statusCode: 404, errorCode: 'not_found');
+    }
+    if (known == null && placesTaken) {
+      throw const ApiException(statusCode: 409, errorCode: 'device_limit');
+    }
+    final id = keys[publicKey] = known ?? 'device-${++_registered}';
+    if (credential != null) bound.putIfAbsent(credential, () => id);
+    return DeviceConfiguration(
+      deviceId: id,
+      address: _deviceConfiguration.address,
+      dns: _deviceConfiguration.dns,
+      serverPublicKey: _deviceConfiguration.serverPublicKey,
+      endpoint: _deviceConfiguration.endpoint,
+      allowedIps: _deviceConfiguration.allowedIps,
+    );
+  }
+
+  @override
+  Future<GuestRestoreResult> restoreGuestSession({
+    required String purchaseToken,
+    required String guestCredential,
+  }) async {
+    events.add('api.restore');
+    restoredTokens.add(purchaseToken);
+    restoredCredentials.add(guestCredential);
+    if (onRestoring case final wait?) {
+      onRestoring = null;
+      await wait();
+    }
+    if (restoreFailure case final failure?) throw failure;
+    final token = 'restored-${restoredCredentials.length}';
+    credentials[token] = guestCredential;
+    profiles[token] = _guest(userId: purchaseOwner);
+    return GuestRestoreResult(
+      session: _session(token),
+      userId: purchaseOwner,
+      purchaseStatus: 'verified',
       subscription: subscription,
     );
   }
@@ -3547,12 +3770,27 @@ class _Tunnel extends Fake implements VpnTunnelGateway {
   Future<void> close() => _states.close();
 }
 
+/// Creates another key each time the previous one was erased.
+class _FreshKeyTunnel extends _Tunnel {
+  @override
+  Future<String> getOrCreateWireGuardPublicKey({
+    required String accountId,
+  }) async => wireGuardKeys.putIfAbsent(
+    accountId,
+    () => base64Encode(List<int>.filled(32, 10 + ++keyCreations)),
+  );
+}
+
 /// Says what native code sees of the physical networks (stealth contract
 /// §3.3).
-class _ReachabilityTunnel extends _Tunnel implements NetworkReachabilityProbe {
-  _ReachabilityTunnel(this.reachability);
+class _ReachabilityTunnel extends _Tunnel
+    implements NetworkReachabilityProbe, UpdateNetworkProbe {
+  _ReachabilityTunnel(this.reachability, {this.networkCut = false});
 
   NetworkReachability reachability;
+  bool networkCut;
+  @override
+  Future<bool> networkCutByUpdate() async => networkCut;
   int probes = 0;
   Future<void> Function()? onProbe;
 
@@ -3621,6 +3859,7 @@ class _NoDiagnosticTransport extends ApiHttpTransport {
 class _Gateway extends Fake
     implements PlayBillingGateway, BillingSessionGateway {
   List<PlayPurchase> owned = const <PlayPurchase>[];
+  PlayBillingException? ownedFailure;
   final openedOwners = <String>[];
   int ownedQueries = 0;
   int accountInvalidations = 0;
@@ -3641,6 +3880,7 @@ class _Gateway extends Fake
   @override
   Future<List<PlayPurchase>> queryOwnedPurchases() async {
     ownedQueries++;
+    if (ownedFailure case final failure?) throw failure;
     return owned;
   }
 
@@ -3655,6 +3895,341 @@ class _Gateway extends Fake
 
 // Regressions adapted from reaudit-20261028/checks/06; real controller imports.
 void _guestAdmissionCorrectionTests() {
+  group('a guest session whose device the server retired', () {
+    Future<_Harness> opened() async {
+      final h = _Harness(tunnel: _FreshKeyTunnel(), api: _BindingApi.new);
+      addTearDown(h.close);
+      h.api.subscription = _active;
+      h.gateway.owned = const <PlayPurchase>[_purchase];
+      h.store.storedSession = _session('guest-token');
+      h.store.credential = _credential;
+      h.store.autoResume = true;
+      h.store.deviceIds['guest-fixture'] = _device.deviceId;
+      await h.controller.initialize();
+      await pumpEventQueue();
+      expect(h.controller.currentDevice?.deviceId, _device.deviceId);
+      expect(h.controller.billing.subscription?.hasAccess, isTrue);
+      return h;
+    }
+
+    Future<void> connect(_Harness h) async {
+      await h.controller.connect();
+      await pumpEventQueue();
+    }
+
+    void expectAccountAsked(_Harness h) {
+      expect(h.tunnel.connectedDeviceIds, isEmpty);
+      expect(h.controller.isConnecting, isFalse);
+      expect(h.controller.notice?.messageKey, 'guest.deviceBlocked');
+      expect(h.controller.deviceNeedsAccount, isTrue);
+    }
+
+    test('removed here, it registers again with a credential of its own', () async {
+      final h = await opened();
+      expect(
+        await h.controller.revokeDevice(h.controller.currentDevice!),
+        isTrue,
+      );
+      await connect(h);
+      expect(h.tunnel.connectedDeviceIds, <String>['device-1']);
+      expect(h.controller.notice, isNull);
+      expect(h.controller.deviceNeedsAccount, isFalse);
+      // The same guest, whose own purchase opened a session bound to nothing.
+      expect(h.controller.profile?.userId, 'guest-fixture');
+      expect(h.api.restoredTokens, <String>[_purchase.purchaseToken]);
+      final fresh = h.api.restoredCredentials.single;
+      expect(fresh, isNot(_credential));
+      expect(h.store.credential, fresh);
+      expect(h.store.pendingCredential, isNull);
+      expect(h.store.autoResume, isTrue);
+      expect(h.store.storedSession?.accessToken, 'restored-1');
+      expect(h.controller.token, 'restored-1');
+      // Durable before the server knows it, and before the session it opens.
+      expect(
+        h.events.indexOf('store.pending'),
+        lessThan(h.events.indexOf('api.restore')),
+      );
+      expect(h.store.clearCalls, 0);
+    });
+
+    test('removed although its answer was lost, it registers again', () async {
+      final h = await opened();
+      (h.api as _BindingApi).revocationAnswerLost = true;
+      await h.controller.revokeDevice(h.controller.currentDevice!);
+      await connect(h);
+      expect(h.tunnel.connectedDeviceIds, <String>['device-1']);
+      expect(h.api.restoredCredentials, hasLength(1));
+    });
+
+    test('left, then restored with its former credential', () async {
+      final h = await opened();
+      await h.controller.revokeDevice(h.controller.currentDevice!);
+      await h.controller.signOut();
+      await pumpEventQueue();
+      expect(await h.controller.restoreGuestPurchases(), isTrue);
+      expect(h.api.restoredCredentials.single, _credential);
+      await connect(h);
+      expect(h.tunnel.connectedDeviceIds, <String>['device-1']);
+      expect(h.api.restoredCredentials.last, isNot(_credential));
+    });
+
+    test('restored with a fresh credential beside a former key', () async {
+      final h = _Harness(tunnel: _FreshKeyTunnel(), api: _BindingApi.new);
+      addTearDown(h.close);
+      h.api.subscription = _active;
+      h.gateway.owned = const <PlayPurchase>[_purchase];
+      h.store.deviceIds['guest-fixture'] = _device.deviceId;
+      await h.controller.initialize();
+      expect(await h.controller.restoreGuestPurchases(), isTrue);
+      expect(h.api.restoredCredentials, hasLength(1));
+      await connect(h);
+      expect(h.tunnel.connectedDeviceIds, <String>['device-1']);
+      expect(h.api.registeredKeys.first, _wireGuardPublicKey);
+      expect(h.api.registeredKeys.last, isNot(_wireGuardPublicKey));
+      // A new key was enough.
+      expect(h.api.restoredCredentials, hasLength(1));
+    });
+
+    for (final (String name, void Function(_Harness) setUp)
+        in <(String, void Function(_Harness))>[
+          (
+            'without its purchase on this phone',
+            (h) => h.gateway.owned = const <PlayPurchase>[],
+          ),
+          (
+            'with two purchases on this phone',
+            (h) => h.gateway.owned = const <PlayPurchase>[
+              _purchase,
+              _otherGuestPurchase,
+            ],
+          ),
+          (
+            'with the purchase of another guest',
+            (h) => (h.api as _BindingApi).purchaseOwner = 'other-guest',
+          ),
+          (
+            'with a purchase a registered account owns',
+            (h) => (h.api as _BindingApi).restoreFailure = const ApiException(
+              statusCode: 409,
+              errorCode: 'account_login_required',
+            ),
+          ),
+        ]) {
+      test('$name, it asks for an account, which then connects', () async {
+        final h = await opened();
+        setUp(h);
+        await h.controller.revokeDevice(h.controller.currentDevice!);
+        await connect(h);
+        expectAccountAsked(h);
+        expect(h.controller.token, 'guest-token');
+        expect(h.controller.profile?.userId, 'guest-fixture');
+        expect(h.store.credential, _credential);
+        expect(h.store.replacements, isEmpty);
+        expect(h.store.clearCalls, 0);
+        h.api.onClaim = (_, _, _) async {
+          (h.api as _BindingApi).accountSession = true;
+          h.api.profiles['guest-token'] = _claimed();
+          return const GuestClaimResult(
+            emailVerified: false,
+            verificationEmailSent: true,
+          );
+        };
+        expect(
+          await h.controller.claimGuestAccount(
+            email: 'new@example.test',
+            password: 'fixture-password',
+          ),
+          isTrue,
+        );
+        // What asked for an account is no longer said.
+        expect(h.controller.notice, isNull);
+        expect(h.controller.deviceNeedsAccount, isFalse);
+        await connect(h);
+        expect(h.tunnel.connectedDeviceIds, <String>['device-1']);
+      });
+    }
+
+    test('a service down for now is not a refusal, and keeps the credential '
+        'already sent', () async {
+      final h = await opened();
+      await h.controller.revokeDevice(h.controller.currentDevice!);
+      (h.api as _BindingApi).restoreFailure = const ApiException(
+        statusCode: 503,
+        errorCode: 'service_unavailable',
+        retryAfterSeconds: 1,
+      );
+      await connect(h);
+      expect(h.tunnel.connectedDeviceIds, isEmpty);
+      expect(h.controller.notice?.messageKey, 'guest.serviceUnavailable');
+      expect(h.controller.deviceNeedsAccount, isFalse);
+      expect(h.controller.isSignedIn, isTrue);
+      final pending = h.store.pendingCredential;
+      // Asked again twice after its short delay, then said.
+      expect(h.api.restoredCredentials, List.filled(3, pending));
+      (h.api as _BindingApi).restoreFailure = null;
+      await Future<void>.delayed(const Duration(milliseconds: 1100));
+      await connect(h);
+      expect(h.api.restoredCredentials, List.filled(4, pending));
+      expect(h.tunnel.connectedDeviceIds, <String>['device-1']);
+    });
+
+    // Google Play off, absent or without an account, or an app installed from
+    // elsewhere: this phone gives no purchase, today as at the next tap.
+    for (final code in ['unavailable', 'other_store']) {
+      test('without a usable Google Play ($code), it asks for an account', () async {
+        final h = await opened();
+        await h.controller.revokeDevice(h.controller.currentDevice!);
+        h.gateway.ownedFailure = PlayBillingException(code);
+        for (var tap = 0; tap < 2; tap++) {
+          await connect(h);
+          expectAccountAsked(h);
+          expect(h.controller.noticeNeedsAccount, isTrue);
+          expect(h.controller.guestMessageKey, isNull);
+          expect(h.controller.token, 'guest-token');
+          expect(h.store.credential, _credential);
+          expect(h.api.restoredCredentials, isEmpty);
+        }
+        // Nothing is given up: it is read again at each tap.
+        h.gateway.ownedFailure = null;
+        await connect(h);
+        expect(h.tunnel.connectedDeviceIds, <String>['device-1']);
+        expect(h.controller.deviceNeedsAccount, isFalse);
+      });
+    }
+
+    for (final code in ['network', 'busy']) {
+      test('a Google Play that fails for now ($code) refuses nothing', () async {
+        final h = await opened();
+        await h.controller.revokeDevice(h.controller.currentDevice!);
+        h.gateway.ownedFailure = PlayBillingException(code);
+        await connect(h);
+        expect(h.controller.notice?.messageKey, 'guest.serviceUnavailable');
+        expect(h.controller.deviceNeedsAccount, isFalse);
+        h.gateway.ownedFailure = null;
+        await connect(h);
+        expect(h.tunnel.connectedDeviceIds, <String>['device-1']);
+      });
+    }
+
+    test('an app stopped between the two writes goes on with the credential '
+        'it kept', () async {
+      final h = await opened();
+      await h.controller.revokeDevice(h.controller.currentDevice!);
+      h.store.onReplace = () => Completer<void>().future;
+      unawaited(h.controller.connect());
+      await pumpEventQueue();
+      final kept = h.api.restoredCredentials.single;
+      expect(h.store.credential, kept);
+      final next = _Harness(tunnel: _FreshKeyTunnel(), api: _BindingApi.new);
+      addTearDown(next.close);
+      final server = h.api as _BindingApi;
+      (next.api as _BindingApi)
+        ..subscription = _active
+        ..credentials.addAll(server.credentials)
+        ..bound.addAll(server.bound)
+        ..keys.addAll(server.keys)
+        ..retired.addAll(server.retired);
+      next.gateway.owned = const <PlayPurchase>[_purchase];
+      next.store
+        ..storedSession = _session('guest-token')
+        ..credential = kept
+        ..autoResume = true;
+      await next.controller.initialize();
+      await pumpEventQueue();
+      await connect(next);
+      expect(next.tunnel.connectedDeviceIds, hasLength(1));
+      expect(next.controller.profile?.userId, 'guest-fixture');
+    });
+
+    test('cancelled while the purchase is checked, nothing connects', () async {
+      final h = await opened();
+      await h.controller.revokeDevice(h.controller.currentDevice!);
+      final entered = Completer<void>();
+      final reply = Completer<void>();
+      (h.api as _BindingApi).onRestoring = () {
+        entered.complete();
+        return reply.future;
+      };
+      final connecting = h.controller.connect();
+      await entered.future;
+      await h.controller.disconnect();
+      reply.complete();
+      await connecting;
+      await pumpEventQueue();
+      expect(h.tunnel.connectedDeviceIds, isEmpty);
+      expect(h.controller.isConnecting, isFalse);
+      expect(h.controller.notice?.messageKey, isNot('guest.deviceBlocked'));
+      // The next tap goes on from there.
+      await connect(h);
+      expect(h.tunnel.connectedDeviceIds, hasLength(1));
+    });
+
+    test('claimed on another phone, it is told to sign in and restores '
+        'nothing', () async {
+      final h = await opened();
+      h.api.profiles['guest-token'] = _claimed(redacted: true);
+      await h.controller.refreshGuestAccount();
+      expect(h.controller.profile?.isGuest, isFalse);
+      (h.api as _BindingApi).retired.add(_device.deviceId);
+      await connect(h);
+      expectAccountAsked(h);
+      expect(h.api.restoredTokens, isEmpty);
+      expect(h.controller.isSignedIn, isTrue);
+      expect(h.store.clearCalls, 0);
+    });
+
+    test('claimed on another phone, then removed here, it needs its account '
+        'at once', () async {
+      final h = await opened();
+      h.api.profiles['guest-token'] = _claimed(redacted: true);
+      await h.controller.refreshGuestAccount();
+      expect(
+        await h.controller.revokeDevice(h.controller.currentDevice!),
+        isTrue,
+      );
+      expect(h.controller.deviceNeedsAccount, isTrue);
+    });
+
+    test('places taken by former installations are not called a list to '
+        'empty', () async {
+      final h = _Harness(tunnel: _FreshKeyTunnel(), api: _BindingApi.new);
+      addTearDown(h.close);
+      h.api.subscription = _active;
+      h.gateway.owned = const <PlayPurchase>[_purchase];
+      (h.api as _BindingApi).placesTaken = true;
+      await h.controller.initialize();
+      expect(await h.controller.restoreGuestPurchases(), isTrue);
+      await connect(h);
+      expect(h.tunnel.connectedDeviceIds, isEmpty);
+      expect(h.controller.notice?.titleKey, 'notice.deviceLimit.title');
+      expect(h.controller.notice?.messageKey, 'guest.deviceLimit');
+      expect(h.controller.notice?.diagnosticCode, isNotNull);
+    });
+
+    test('a former key replaced at the limit says the same', () async {
+      final h = await opened();
+      (h.api as _BindingApi)
+        ..retired.add(_device.deviceId)
+        ..bound.remove(_credential)
+        ..placesTaken = true;
+      await connect(h);
+      expect(h.controller.notice?.messageKey, 'guest.deviceLimit');
+    });
+
+    test('an account keeps its own words at the limit', () async {
+      final h = await opened();
+      h.api.profiles['guest-token'] = _claimed();
+      await h.controller.refreshGuestAccount();
+      (h.api as _BindingApi)
+        ..accountSession = true
+        ..placesTaken = true;
+      await h.controller.revokeDevice(h.controller.currentDevice!);
+      await connect(h);
+      expect(h.controller.notice?.titleKey, 'notice.api.title');
+      expect(h.controller.notice?.arguments['code'], 'device_limit');
+    });
+  });
+
   group('guest network messages (stealth contract §3.3)', () {
     Future<_Harness> resumeWithoutApi(NetworkReachability reachability) async {
       final h = _Harness(tunnel: _ReachabilityTunnel(reachability));
@@ -3890,6 +4465,53 @@ void _guestAdmissionCorrectionTests() {
       }
     });
 
+    test('a network Android keeps from the app since its update is told in '
+        'place of what the networks show', () async {
+      const failure = ApiNetworkException(stage: 'connect');
+      Future<_Harness> guest() async {
+        final h = _Harness(
+          tunnel: _ReachabilityTunnel(
+            NetworkReachability.online,
+            networkCut: true,
+          ),
+        );
+        addTearDown(h.close);
+        h.store.storedSession = _session('guest-token');
+        h.store.credential = _credential;
+        h.store.autoResume = true;
+        await h.controller.initialize();
+        await pumpEventQueue();
+        return h;
+      }
+
+      var h = await guest();
+      h.api.onClaim = (_, _, _) async => throw failure;
+      h.api.onMe = (_) async => throw failure;
+      expect(
+        await h.controller.claimGuestAccount(
+          email: 'new@example.test',
+          password: 'fixture-password',
+        ),
+        isFalse,
+      );
+      expect(h.controller.guestMessageKey, 'network.cutByUpdate');
+      // What the networks show is still read: a guest near the end of its
+      // session connects from its cache with it.
+      expect((h.tunnel as _ReachabilityTunnel).probes, greaterThan(0));
+
+      h = await guest();
+      h.api.subscriptionFailure = failure;
+      await h.controller.billing.refreshSubscription();
+      expect(h.controller.billing.messageKey, 'network.cutByUpdate');
+      await h.controller.restoreGuestPurchases();
+      expect(h.controller.guestMessageKey, 'network.cutByUpdate');
+      // It answers after all: nothing says so any more.
+      h.api.subscriptionFailure = null;
+      await h.controller.billing.loadPlans();
+      expect(h.controller.billing.messageKey, isNull);
+      expect(h.controller.guestMessageKey, isNull);
+    });
+
     test('a refused renewal for a server answer keeps its message on a '
         'location change', () async {
       final h = _Harness(
@@ -3949,7 +4571,7 @@ void _guestAdmissionCorrectionTests() {
         (NetworkReachability.captive, 'network.captivePortal'),
         (NetworkReachability.unvalidated, 'network.unvalidated'),
         (NetworkReachability.online, 'network.apiUnreachable'),
-        (NetworkReachability.unknown, 'billing.comingSoon'),
+        (NetworkReachability.unknown, 'billing.readError'),
       ]) {
         final h = _Harness(tunnel: _ReachabilityTunnel(reachability));
         h.store.storedSession = _session('guest-token');
@@ -3983,7 +4605,7 @@ void _guestAdmissionCorrectionTests() {
         errorCode: 'server_error',
       );
       await h.controller.billing.refreshSubscription();
-      expect(h.controller.billing.messageKey, 'billing.comingSoon');
+      expect(h.controller.billing.messageKey, 'billing.readError');
       h.tunnel.state = const VpnRuntimeState(
         phase: VpnRuntimePhase.connected,
         protocol: VpnProtocol.wireGuard,
@@ -3991,7 +4613,7 @@ void _guestAdmissionCorrectionTests() {
       h.controller.tunnelState = h.tunnel.state;
       h.api.subscriptionFailure = const ApiNetworkException(stage: 'tls');
       await h.controller.billing.refreshSubscription();
-      expect(h.controller.billing.messageKey, 'billing.comingSoon');
+      expect(h.controller.billing.messageKey, 'billing.readError');
       expect((h.tunnel as _ReachabilityTunnel).probes, before);
     });
 
@@ -4073,7 +4695,7 @@ void _guestAdmissionCorrectionTests() {
         expect(h.controller.sessionTermination, isNull);
         // Recovery and its message survive the purge (A02-guest-01).
         expect(h.store.autoResume, isTrue);
-        expect(h.controller.guestMessageKey, 'guest.secureStorageError');
+        expect(h.controller.guestMessageKey, 'guest.storageFull');
         h.store.onWrite = null;
         expect(
           await h.controller.signIn(
@@ -4243,23 +4865,29 @@ void _guestAdmissionCorrectionTests() {
         expiresAt: DateTime.now().add(const Duration(minutes: 1)),
       );
       h.api.subscription = _active;
+      // The renewal ahead of the end finds no network.
+      h.api.onCreate = (_) async => throw const ApiNetworkException();
       await h.controller.initialize();
       await pumpEventQueue();
+      expect(h.store.replacements, isEmpty);
       h.api.onCreate = (_) async => GuestSessionResult(
         session: _session('renewed-token'),
         userId: 'guest-fixture',
       );
       h.store.onReplace = () async =>
           throw const NativeVpnException('secure_storage_write_failed');
+      h.api.createdCredentials.clear();
       await h.controller.connect();
       await pumpEventQueue();
-      expect(h.store.replacements, ['renewed-token']);
+      // One session, whose write is asked again before it is given up.
+      expect(h.api.createdCredentials, hasLength(1));
+      expect(h.store.replacements, List.filled(4, 'renewed-token'));
       // The uncertain write is erased; recovery and its message are kept.
       expect(h.store.clearCalls, 1);
       expect(h.store.storedSession, isNull);
       expect(h.store.autoResume, isTrue);
       expect(h.controller.sessionTermination, isNull);
-      expect(h.controller.guestMessageKey, 'guest.secureStorageError');
+      expect(h.controller.guestMessageKey, 'guest.storageFull');
       expect(h.controller.notice, isNull);
       h.store.onReplace = null;
       h.api.onCreate = null;
@@ -4561,6 +5189,8 @@ void _reauditFinalGuestTests() {
 
   _technicalGuestRestoreTests();
   _paidProfileTests();
+  _refusedBillingAccessTests();
+  _overloadedServerTests();
 
   for (final failedOptOut in [false, true]) {
     test(
@@ -4702,7 +5332,8 @@ void _technicalGuestRestoreTests() {
         expect(h.store.credential, h.api.restoredCredentials.single);
         expect(h.store.pendingCredential, isNull);
         expect(h.store.autoResume, isTrue);
-        expect(h.api.logoutTokens, isEmpty);
+        // Nothing resumes the session it left, which is closed at the server.
+        expect(h.api.logoutTokens, ['guest-token']);
         expect(h.gateway.openedOwners, isEmpty);
         expect(h.api.verifiedTokens, isEmpty);
       });
@@ -5097,6 +5728,32 @@ void _paidProfileTests() {
       expect(h.tunnel.connectedDeviceIds, isEmpty);
     });
 
+    test('what a connection said of its late profile ends once it is read',
+        () async {
+      for (final unconfirmed in <bool>[false, true]) {
+        final h = await paid(readFails: false);
+        if (unconfirmed) {
+          h.api.profiles['registered-token'] = _personal(
+            canUseVpn: false,
+            emailVerified: false,
+          );
+        } else {
+          h.api.onMe = (_) async => throw const ApiNetworkException();
+        }
+        await h.controller.connect();
+        await pumpEventQueue();
+        expect(h.controller.notice?.kind, AppNoticeKind.error);
+        expect(h.controller.connectionFailure, same(h.controller.notice));
+        h.api.onMe = null;
+        h.api.profiles['registered-token'] = _personal(canUseVpn: true);
+        h.controller.onAppPaused();
+        await h.controller.onAppResumed();
+        await pumpEventQueue();
+        expect(h.controller.profile?.canUseVpn, isTrue);
+        expect(h.controller.notice, isNull, reason: 'address: $unconfirmed');
+      }
+    });
+
     test('reads its profile once per action while it stays denied', () async {
       final h = await paid(readFails: false);
       h.api.profiles['registered-token'] = _personal(canUseVpn: false);
@@ -5135,5 +5792,521 @@ void _paidProfileTests() {
     await h.controller.connect();
     await pumpEventQueue();
     expect(h.controller.notice?.messageKey, 'guest.premiumRequired');
+  });
+
+  group('a connection refused for want of a subscription', () {
+    Future<_Harness> refused({
+      required String token,
+      required UserProfile account,
+    }) async {
+      final h = token == 'guest-token' ? await _signedInGuest() : _Harness();
+      addTearDown(h.close);
+      h.api.subscription = _inactive;
+      h.api.profiles[token] = account;
+      if (token == 'guest-token') {
+        h.tunnel.emit(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
+      } else {
+        await h.controller.initialize();
+        await h.controller.signIn(
+          email: 'existing@example.test',
+          password: 'fixture-password',
+        );
+      }
+      await h.controller.billing.refreshSubscription();
+      await h.controller.refreshGuestAccount();
+      await pumpEventQueue();
+      expect(h.controller.profile?.canUseVpn, isFalse);
+      await h.controller.connect();
+      await pumpEventQueue();
+      expect(
+        h.controller.connectionFailure?.messageKey,
+        'guest.premiumRequired',
+      );
+      return h;
+    }
+
+    for (final readFails in <bool>[false, true]) {
+      test('no longer asks for the one bought since (profile '
+          '${readFails ? 'still unread' : 'read'})', () async {
+        final h = await refused(
+          token: 'registered-token',
+          account: _personal(canUseVpn: false),
+        );
+        h.api.subscription = _active;
+        if (readFails) {
+          h.api.onMe = (_) async => throw const ApiNetworkException();
+        } else {
+          h.api.profiles['registered-token'] = _personal(canUseVpn: true);
+        }
+        var told = 0;
+        h.controller.addListener(() {
+          if (h.controller.notice == null) told++;
+        });
+        await h.controller.billing.refreshSubscription();
+        await pumpEventQueue();
+        expect(h.controller.billing.subscription?.hasAccess, isTrue);
+        expect(h.controller.profile?.canUseVpn, !readFails);
+        expect(h.controller.notice, isNull);
+        expect(told, isPositive);
+      });
+    }
+
+    test('no longer asks for the one the account it became already has',
+        () async {
+      final h = await refused(
+        token: 'guest-token',
+        account: const UserProfile(
+          userId: 'guest-fixture',
+          identityKind: 'guest',
+          profileRedacted: true,
+          canManageAccount: false,
+          canClaimAccount: true,
+          canUseVpn: false,
+        ),
+      );
+      h.api.onClaim = (_, _, _) async {
+        h.api.profiles['guest-token'] = _claimed();
+        return const GuestClaimResult(
+          emailVerified: false,
+          verificationEmailSent: true,
+        );
+      };
+      expect(
+        await h.controller.claimGuestAccount(
+          email: 'new@example.test',
+          password: 'fixture-password',
+        ),
+        isTrue,
+      );
+      expect(h.controller.profile?.canUseVpn, isTrue);
+      expect(h.controller.notice, isNull);
+    });
+
+    test('still asks for it while a new read of the account lacks it',
+        () async {
+      final h = await refused(
+        token: 'registered-token',
+        account: _personal(canUseVpn: false),
+      );
+      final reason = h.controller.connectionFailure;
+      await h.controller.billing.refreshSubscription();
+      await h.controller.refreshGuestAccount();
+      await pumpEventQueue();
+      expect(h.controller.connectionFailure, same(reason));
+    });
+  });
+}
+
+/// The access of a signed-in guest is refused to [requests], and to its
+/// profile, until it is renewed. The reads of the opening end first: a profile
+/// refused meanwhile would renew the access in the place of billing.
+Future<void> _refuseGuestAccess(
+  _Harness h,
+  Set<_BillingRequest> requests,
+) async {
+  await pumpEventQueue();
+  _renewRefusedGuestToken(h);
+  h.api.onBilling = (request, token) {
+    if (token == 'guest-token' && requests.contains(request)) {
+      throw const ApiException(statusCode: 401, errorCode: 'unauthorized');
+    }
+  };
+}
+
+void _refusedBillingAccessTests() {
+  group('a guest whose access is refused to a billing request', () {
+    final actions = <String, Future<void> Function(_Harness)>{
+      'Refresh': (h) => h.controller.billing.refreshSubscription(),
+      'Restore': (h) => h.controller.billing.restorePurchases(),
+      'the plans': (h) => h.controller.billing.loadPlans(),
+      'a return to the app': (h) => h.controller.billing.onAppResumed(),
+      'a guest restoration': (h) => h.controller.restoreGuestPurchases(),
+    };
+    for (final MapEntry(key: action, value: run) in actions.entries) {
+      for (final request in _BillingRequest.values) {
+        // The plans never submit a receipt.
+        if (request == _BillingRequest.verification &&
+            (action == 'Refresh' || action == 'the plans')) {
+          continue;
+        }
+        test('has it renewed and is answered ($action, ${request.name})',
+            () async {
+          final h = await _signedInGuest();
+          addTearDown(h.close);
+          h.gateway.owned = const <PlayPurchase>[_purchase];
+          await _refuseGuestAccess(h, {request});
+          final notice = h.controller.notice;
+          await run(h);
+          await pumpEventQueue();
+          expect(h.api.createdCredentials, <String>[_credential]);
+          expect(h.controller.token, 'renewed-token');
+          expect(h.controller.profile?.userId, 'guest-fixture');
+          expect(h.controller.billing.subscription?.hasAccess, isTrue);
+          expect(h.controller.billing.isBusy, isFalse);
+          expect(
+            h.controller.billing.messageKey,
+            anyOf(isNull, 'billing.restored'),
+          );
+          expect(h.controller.guestMessageKey, isNull);
+          // Nothing is left of the profile read refused at the same time.
+          expect(h.controller.notice, anyOf(isNull, same(notice)));
+          expect(h.controller.isGuestActionBusy, isFalse);
+          expect(h.store.clearCalls, 0);
+          expect(h.tunnel.disconnectCalls, 0);
+        });
+      }
+    }
+
+    test('is told what the restoration it asked for has found', () async {
+      for (final (List<PlayPurchase> owned, String outcome) in [
+        (const <PlayPurchase>[], 'billing.restoreEmpty'),
+        (const <PlayPurchase>[_purchase], 'billing.restored'),
+      ]) {
+        final h = await _signedInGuest();
+        h.gateway.owned = owned;
+        await _refuseGuestAccess(h, {_BillingRequest.subscription});
+        await h.controller.billing.restorePurchases();
+        await pumpEventQueue();
+        expect(h.controller.token, 'renewed-token');
+        expect(h.controller.billing.messageKey, outcome);
+        await h.close();
+      }
+    });
+
+    test('is asked to try the purchase again, which then opens Play', () async {
+      final h = await _signedInGuest();
+      addTearDown(h.close);
+      h.api.subscription = _inactive;
+      await h.controller.billing.loadPlans();
+      await _refuseGuestAccess(h, {_BillingRequest.subscription});
+      expect(await h.controller.beginGuestPurchase(_monthly), isFalse);
+      expect(h.gateway.openedOwners, isEmpty);
+      expect(h.controller.token, 'renewed-token');
+      expect(h.controller.guestMessageKey, 'guest.serviceUnavailable');
+      expect(h.controller.isGuestActionBusy, isFalse);
+
+      await h.controller.billing.loadPlans();
+      expect(await h.controller.beginGuestPurchase(_monthly), isTrue);
+      expect(h.gateway.openedOwners, <String>['owner-fixture']);
+      expect(h.controller.guestMessageKey, isNull);
+    });
+
+    // Without a tunnel, the network is asked what it shows: it is never blamed
+    // for an answer of the server.
+    Future<_Harness> guestOn(NetworkReachability? network) => _signedInGuest(
+      tunnel: network == null ? null : _ReachabilityTunnel(network),
+      tunnelState: const VpnRuntimeState(phase: VpnRuntimePhase.idle),
+    );
+    const networks = <NetworkReachability?>[
+      null,
+      NetworkReachability.online,
+      NetworkReachability.unvalidated,
+    ];
+
+    for (final requests in <Set<_BillingRequest>>[
+      _BillingRequest.values.toSet(),
+      for (final request in _BillingRequest.values) {request},
+    ]) {
+      final names = requests.map((request) => request.name).join(', ');
+      test('renews it once when the new one is refused too ($names)', () async {
+        for (final network in networks) {
+          final h = await guestOn(network);
+          addTearDown(h.close);
+          h.gateway.owned = const <PlayPurchase>[_purchase];
+          await _refuseGuestAccess(h, requests);
+          final refusedAtFirst = h.api.onBilling!;
+          final renew = h.api.onCreate!;
+          h.api.onCreate = (credential) async =>
+              h.api.createdCredentials.length > 5
+              ? throw StateError('renewed without end')
+              : renew(credential);
+          h.api.onBilling = (request, token) {
+            if (requests.contains(request)) {
+              throw const ApiException(
+                statusCode: 401,
+                errorCode: 'unauthorized',
+              );
+            }
+          };
+          for (var attempt = 0; attempt < 2; attempt++) {
+            await h.controller.billing.restorePurchases();
+            await pumpEventQueue();
+            expect(h.api.createdCredentials, hasLength(1));
+            expect(h.controller.isSignedIn, isTrue);
+            expect(h.controller.token, 'renewed-token');
+            expect(
+              h.controller.billing.messageKey,
+              requests.length == 1 &&
+                      requests.contains(_BillingRequest.verification)
+                  ? 'billing.verificationError'
+                  : 'billing.readError',
+              reason: '$network',
+            );
+          }
+
+          // Accepted again, then refused much later: that is another expiry.
+          h.api.onBilling = refusedAtFirst;
+          await h.controller.billing.restorePurchases();
+          expect(h.controller.billing.messageKey, 'billing.restored');
+          h.api.onBilling = (request, token) {
+            if (token == 'renewed-token') refusedAtFirst(request, 'guest-token');
+          };
+          h.api.onCreate = (_) async => GuestSessionResult(
+            session: _session('next-token'),
+            userId: 'guest-fixture',
+          );
+          await h.controller.billing.restorePurchases();
+          await pumpEventQueue();
+          expect(h.api.createdCredentials, hasLength(2));
+          expect(h.controller.token, 'next-token');
+          expect(h.controller.billing.messageKey, 'billing.restored');
+          await h.close();
+        }
+      });
+    }
+
+    test('keeps its session while it cannot be renewed, and is told what '
+        'prevents it', () async {
+      for (final network in networks) {
+        for (final failure in const <ApiFailure>[
+          ApiNetworkException(stage: 'dns'),
+          ApiException(statusCode: 429, errorCode: 'rate_limited'),
+          ApiException(statusCode: 503, errorCode: 'server_error'),
+        ]) {
+          final h = await guestOn(network);
+          addTearDown(h.close);
+          await _refuseGuestAccess(h, {_BillingRequest.subscription});
+          h.api.onCreate = (_) async => throw failure;
+          final (String own, String relayed) = switch ((failure, network)) {
+            (ApiNetworkException(), NetworkReachability.online) => (
+              'network.apiUnreachable',
+              'guest.apiUnreachable',
+            ),
+            (ApiNetworkException(), NetworkReachability.unvalidated) => (
+              'network.unvalidated',
+              'guest.apiUnreachable',
+            ),
+            _ => ('billing.readError', 'guest.serviceUnavailable'),
+          };
+          // The second one meets the delay before the next renewal.
+          for (var attempt = 0; attempt < 2; attempt++) {
+            await h.controller.billing.refreshSubscription();
+            await pumpEventQueue();
+            final reason = '$network, $failure';
+            expect(h.controller.token, 'guest-token', reason: reason);
+            expect(h.controller.billing.messageKey, own, reason: reason);
+            expect(h.controller.guestMessageKey, relayed, reason: reason);
+          }
+          expect(h.store.clearCalls, 0);
+          expect(h.tunnel.disconnectCalls, 0);
+          await h.close();
+        }
+      }
+    });
+
+    test('is not told of a network failure that is over', () async {
+      final h = await guestOn(NetworkReachability.online);
+      addTearDown(h.close);
+      await _refuseGuestAccess(h, {_BillingRequest.subscription});
+      h.api.onCreate = (_) async => throw const ApiNetworkException();
+      await h.controller.billing.refreshSubscription();
+      expect(h.controller.billing.messageKey, 'network.apiUnreachable');
+
+      // The server answers another action, and holds the next renewal.
+      h.api.onMe = (_) async => _guest();
+      h.api.onClaim = (_, _, _) async =>
+          throw const ApiException(statusCode: 503, errorCode: 'server_error');
+      await h.controller.claimGuestAccount(
+        email: 'new@example.test',
+        password: 'fixture-password',
+      );
+      final renewals = h.api.createdCredentials.length;
+      await h.controller.billing.refreshSubscription();
+      expect(h.api.createdCredentials, hasLength(renewals));
+      expect(h.controller.billing.messageKey, 'billing.readError');
+    });
+
+    test('is signed out, as by any other request, once its credential is '
+        'refused too', () async {
+      final h = await _signedInGuest();
+      addTearDown(h.close);
+      await _refuseGuestAccess(h, {_BillingRequest.subscription});
+      h.api.onCreate = (_) async =>
+          throw const ApiException(statusCode: 401, errorCode: 'unauthorized');
+      await h.controller.billing.refreshSubscription();
+      await pumpEventQueue();
+      expect(h.controller.isSignedIn, isFalse);
+      expect(h.controller.notice?.arguments['code'], 'unauthorized');
+      expect(h.store.clearCalls, 1);
+    });
+  });
+
+  test('an account without a confirmed address is told so instead of a '
+      'refused purchase', () async {
+    final h = _Harness();
+    addTearDown(h.close);
+    h.api.profiles['registered-token'] = _personal(
+      canUseVpn: false,
+      emailVerified: false,
+    );
+    h.api.allowPurchase = false;
+    await h.controller.initialize();
+    await h.controller.signIn(
+      email: 'existing@example.test',
+      password: 'fixture-password',
+    );
+    await h.controller.billing.loadPlans();
+    expect(
+      h.controller.billing.purchaseBlockedMessageKey,
+      'verification.message',
+    );
+
+    // Confirmed elsewhere: only another reason can still refuse the purchase.
+    h.api.profiles['registered-token'] = _personal(canUseVpn: false);
+    await h.controller.refreshGuestAccount();
+    expect(
+      h.controller.billing.purchaseBlockedMessageKey,
+      'billing.purchaseRefused',
+    );
+    h.api.allowPurchase = null;
+    await h.controller.billing.loadPlans();
+    expect(h.controller.billing.purchaseAllowed, isTrue);
+    expect(h.controller.billing.purchaseBlockedMessageKey, isNull);
+  });
+}
+
+void _overloadedServerTests() {
+  const failures = <ApiException>[
+    ApiException(statusCode: 429, errorCode: 'rate_limited'),
+    ApiException(statusCode: 500, errorCode: 'server_error'),
+    ApiException(statusCode: 502, errorCode: 'api_error'),
+    ApiException(statusCode: 503, errorCode: 'google_play_unavailable'),
+    ApiException(statusCode: 504, errorCode: 'api_error'),
+  ];
+  for (final failure in failures) {
+    final status = failure.statusCode;
+    // The server limits a new guest or a new account for up to an hour, and
+    // gives no delay: only a restoration can be tried again a minute later.
+    final expected = status == 429
+        ? 'notice.tooManyAttempts'
+        : 'guest.serviceUnavailable';
+    test('a guest restoration met by an overloaded server ($status) does not '
+        'blame the Google Play account', () async {
+      final h = _Harness();
+      addTearDown(h.close);
+      h.gateway.owned = const <PlayPurchase>[_purchase];
+      h.api.onRestore = (_, _) async => throw failure;
+      await h.controller.initialize();
+      expect(await h.controller.restoreGuestPurchases(), isFalse);
+      expect(h.controller.guestMessageKey, 'guest.serviceUnavailable');
+    });
+
+    test('a guest purchase met by an overloaded server ($status) says so',
+        () async {
+      final h = _Harness();
+      addTearDown(h.close);
+      h.api.onCreate = (_) async => throw failure;
+      await h.controller.initialize();
+      await h.controller.billing.loadPlans();
+      expect(await h.controller.beginGuestPurchase(_monthly), isFalse);
+      expect(h.controller.guestMessageKey, expected);
+    });
+
+    // The other requests of a purchase are not limited for that long: the
+    // receipt it looks up first is the request of a restoration.
+    for (final (String request, Future<_Harness> Function() open)
+        in <(String, Future<_Harness> Function())>[
+          (
+            'the receipt of a phone without a session',
+            () async {
+              final h = _Harness();
+              addTearDown(h.close);
+              h.gateway.owned = const <PlayPurchase>[_purchase];
+              await h.controller.initialize();
+              await h.controller.billing.loadPlans();
+              return h;
+            },
+          ),
+          ('the receipt another guest paid', _technicalGuest),
+          (
+            'the profile of the new guest',
+            () async {
+              final h = _Harness();
+              addTearDown(h.close);
+              await h.controller.initialize();
+              await h.controller.billing.loadPlans();
+              h.api.onMe = (_) async => throw failure;
+              return h;
+            },
+          ),
+        ]) {
+      test('a guest purchase met by an overloaded server ($status) for '
+          '$request announces no long wait', () async {
+        final h = await open();
+        h.api.onRestore = (_, _) async => throw failure;
+        h.events.clear();
+        expect(await h.controller.beginGuestPurchase(_monthly), isFalse);
+        expect(h.controller.guestMessageKey, 'guest.serviceUnavailable');
+        expect(
+          h.events.contains('api.restore'),
+          !h.events.contains('api.create'),
+        );
+      });
+    }
+
+    test('a claim met by an overloaded server ($status) says so', () async {
+      final h = await _signedInGuest();
+      addTearDown(h.close);
+      h.api.onClaim = (_, _, _) async => throw failure;
+      expect(
+        await h.controller.claimGuestAccount(
+          email: 'new@example.test',
+          password: 'fixture-password',
+        ),
+        isFalse,
+      );
+      expect(h.controller.guestMessageKey, expected);
+    });
+  }
+
+  test('a limit reached that gives its delay announces a long wait only when '
+      'it is one', () async {
+    for (final (int seconds, String message) in const <(int, String)>[
+      (60, 'guest.serviceUnavailable'),
+      (900, 'notice.tooManyAttempts'),
+    ]) {
+      final h = await _signedInGuest();
+      h.api.onClaim = (_, _, _) async => throw ApiException(
+        statusCode: 429,
+        errorCode: 'rate_limited',
+        retryAfterSeconds: seconds,
+      );
+      await h.controller.claimGuestAccount(
+        email: 'new@example.test',
+        password: 'fixture-password',
+      );
+      expect(h.controller.guestMessageKey, message);
+      await h.close();
+    }
+  });
+
+  test('a refusal, or a network that answers for the API, keeps the advice '
+      'of a restoration', () async {
+    for (final failure in const <ApiException>[
+      ApiException(statusCode: 422, errorCode: 'google_play_purchase_invalid'),
+      ApiException(statusCode: 511, errorCode: 'api_error'),
+    ]) {
+      final h = _Harness();
+      h.gateway.owned = const <PlayPurchase>[_purchase];
+      h.api.onRestore = (_, _) async => throw failure;
+      await h.controller.initialize();
+      expect(await h.controller.restoreGuestPurchases(), isFalse);
+      expect(
+        h.controller.guestMessageKey,
+        'guest.restoreError',
+        reason: '$failure',
+      );
+      await h.close();
+    }
   });
 }

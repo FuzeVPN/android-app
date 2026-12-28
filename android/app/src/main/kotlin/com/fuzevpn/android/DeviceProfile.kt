@@ -22,17 +22,16 @@ internal object DeviceProfile {
     fun register(context: Context, messenger: BinaryMessenger) {
         val appContext = context.applicationContext
         MethodChannel(messenger, "com.fuzevpn/device").setMethodCallHandler { call, result ->
-            if (call.method != "getProfile" || call.arguments != null) {
-                result.notImplemented()
-                return@setMethodCallHandler
+            when (call.method.takeIf { call.arguments == null }) {
+                // Unreadable: a phone sold through Google Play, the app's usual behaviour. No error code.
+                "getProfile" -> result.success(try { read(appContext) } catch (_: RuntimeException) { HANDHELD })
+                "networkAnswered" -> {
+                    UpdateNotes.networkKept(appContext)
+                    result.success(null)
+                }
+                "networkMaybeCut" -> result.success(UpdateNotes.networkMaybeCut(appContext))
+                else -> result.notImplemented()
             }
-            // Unreadable: a phone sold through Google Play, the app's usual behaviour. No error code.
-            val profile = try {
-                read(appContext)
-            } catch (_: RuntimeException) {
-                HANDHELD
-            }
-            result.success(profile)
         }
     }
 

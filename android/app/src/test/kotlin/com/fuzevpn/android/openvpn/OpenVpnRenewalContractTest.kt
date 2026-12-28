@@ -248,6 +248,33 @@ class OpenVpnRenewalContractTest {
         assertEquals("http_503", limited("60", status = 503).reason)
     }
 
+    // 409 openvpn_operation_pending: the node has not applied the renewal yet. The API names when to ask
+    // again with the same CSR; taken for a refusal, it ended the recovery for good.
+    @Test fun aPendingRenewalCarriesItsRetryAfter() {
+        fun pending(header: String?, status: Int = 409, body: String = """{"error":"openvpn_operation_pending","message":"m"}""") =
+            assertThrows(OpenVpnRenewalRefused::class.java) { activation(body.toByteArray(), status = status, retryAfter = header) }
+        assertEquals("openvpn_operation_pending", pending("2").reason)
+        assertEquals(2, pending("2").retryAfterSeconds)
+        assertEquals(null, pending(null).retryAfterSeconds)
+        assertEquals("http_403", pending("2", status = 403).reason)
+        // Another conflict names no delay.
+        val revoked = pending("2", body = """{"error":"openvpn_profile_revoked","message":"m"}""")
+        assertEquals("http_409", revoked.reason)
+        assertEquals(null, revoked.retryAfterSeconds)
+    }
+
+    // What the API could not do is no refusal: a recovery tries again, or starts with the certificate it has.
+    @Test fun onlyAnUnansweredRequestIsTransient() {
+        for (reason in listOf(OpenVpnRenewalRefused.NETWORK, OpenVpnRenewalRefused.TRANSPORT, OpenVpnRenewalRefused.TIMEOUT,
+            OpenVpnRenewalRefused.OPERATION_PENDING)) assertTrue(reason, OpenVpnRenewalRefused(reason).isTransient)
+        for (status in listOf(500, 502, 503, 504, 520)) assertTrue("$status", OpenVpnRenewalRefused.status(status).isTransient)
+        for (reason in listOf(OpenVpnRenewalRefused.SESSION, OpenVpnRenewalRefused.REQUEST, OpenVpnRenewalRefused.RESPONSE,
+            OpenVpnRenewalRefused.RENEWAL_EXPIRED)) assertFalse(reason, OpenVpnRenewalRefused(reason).isTransient)
+        for (status in listOf(200, 400, 401, 402, 403, 404, 409, 429)) {
+            assertFalse("$status", OpenVpnRenewalRefused.status(status).isTransient)
+        }
+    }
+
     // 409 openvpn_renewal_expired: the certificate this CSR obtained has expired since, so only a
     // new key can renew. Any other conflict keeps its status; no other code is ever kept.
     @Test fun anExpiredRenewalIsToldApartFromOtherConflicts() {

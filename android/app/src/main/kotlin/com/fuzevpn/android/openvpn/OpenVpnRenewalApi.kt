@@ -3,8 +3,7 @@ package com.fuzevpn.android.openvpn
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
-import android.net.NetworkCapabilities
-import android.os.Build
+import com.fuzevpn.android.UpdateNotes
 import com.fuzevpn.android.VpnNativeException
 import kotlinx.coroutines.delay
 import java.io.ByteArrayOutputStream
@@ -25,7 +24,8 @@ import kotlin.concurrent.thread
  * also with "Block connections without VPN".
  */
 internal class OpenVpnRenewalApi(context: Context, private val baseUrl: String) {
-    private val connectivity = context.applicationContext.getSystemService(ConnectivityManager::class.java)
+    private val appContext = context.applicationContext
+    private val connectivity = appContext.getSystemService(ConnectivityManager::class.java)
 
     /**
      * One request, never repeated here: after a lost response the next
@@ -89,6 +89,7 @@ internal class OpenVpnRenewalApi(context: Context, private val baseUrl: String) 
             request.headers.forEach { (name, value) -> connection.setRequestProperty(name, value) }
             connection.outputStream.use { it.write(request.body) }
             val status = connection.responseCode
+            UpdateNotes.networkKept(appContext)
             val body = when (status) {
                 201 -> connection.inputStream.use(::readBounded)
                 // Only a conflict's error code is read: openvpn_renewal_expired asks for a new key.
@@ -134,41 +135,4 @@ internal class OpenVpnRenewalApi(context: Context, private val baseUrl: String) 
         const val REQUEST_TIMEOUT_MS = 25_000L
         const val POLL_MS = 100L
     }
-}
-
-/**
- * A validated physical network this app may bind to. A network Android
- * only keeps up in the background (mobile data beside Wi-Fi) refuses the
- * socket of an ordinary app, so the system default physical network is
- * preferred: under our VPN, the legacy active network info describes it.
- * On Android 11 the process's ConnectivityManager can refuse every
- * capability read (see AndroidVpnBridge.physicalCallbackRegistered): that
- * default is then found through the legacy readings alone, which have no
- * package check. Shared with the session renewal (SessionRenewalApi).
- */
-@Suppress("DEPRECATION")
-internal fun ConnectivityManager.physicalApiNetwork(): Network? = try {
-    val connectivity = this
-    val default = connectivity.activeNetworkInfo?.takeIf { it.type != ConnectivityManager.TYPE_VPN && it.isConnected }
-    try {
-        val usable = connectivity.allNetworks.filter { network ->
-            connectivity.getNetworkCapabilities(network)?.let { capabilities ->
-                capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_INTERNET) &&
-                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_VPN) &&
-                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_NOT_RESTRICTED) &&
-                    capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_VALIDATED) &&
-                    (Build.VERSION.SDK_INT < Build.VERSION_CODES.P ||
-                        capabilities.hasCapability(NetworkCapabilities.NET_CAPABILITY_FOREGROUND))
-            } == true
-        }
-        usable.firstOrNull { default != null && connectivity.getNetworkInfo(it)?.type == default.type }
-            ?: usable.firstOrNull()
-    } catch (_: SecurityException) {
-        if (default == null) null
-        else connectivity.allNetworks.firstOrNull { network ->
-            connectivity.getNetworkInfo(network)?.let { it.type == default.type && it.isConnected } == true
-        }
-    }
-} catch (_: Exception) {
-    null
 }

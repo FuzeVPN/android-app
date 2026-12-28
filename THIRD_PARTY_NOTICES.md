@@ -11,8 +11,8 @@ du mode furtif (Xray-core et les modules Go qu’il lie à `libwg-go.so`).
 La mise à jour du **12 décembre 2026** ajoute AmneziaWG 3.1 pour la version 1.3.1.
 [LICENSING.md](LICENSING.md) distingue le code propre MPL-2.0, ses exceptions,
 les composants tiers et les marques. Les versions actuelles sont celles de ce
-document et de l’inventaire SPDX de la 1.4.2
-([docs/SBOM.release.1.4.2.spdx.json](docs/SBOM.release.1.4.2.spdx.json), voir
+document et de l’inventaire SPDX de la 1.4.3
+([docs/SBOM.release.1.4.3.spdx.json](docs/SBOM.release.1.4.3.spdx.json), voir
 [docs/SBOM.release.md](docs/SBOM.release.md)). [docs/SBOM.spdx.json](docs/SBOM.spdx.json)
 reste l’inventaire **historique** de l’audit du 14 octobre : il décrit l’ancien
 moteur WireGuard et n’est pas mis à jour. Ces inventaires distinguent les
@@ -154,7 +154,8 @@ ses textes de licence et leurs empreintes sont conservés dans
 | `golang.org/x/exp` / `golang.org/x/crypto/x509roots/fallback` | v0.0.0-20240506185415-9bf2ced13842 / v0.0.0-20261020153306-9f2b28d4331a | BSD-3-Clause |
 
 Le correctif `xray-udp-queue.patch`, décrit par `xray-udp-queue.json`, agrandit
-les files UDP dans `app/proxyman/inbound/worker.go`, rattache le cache XHTTP
+les files UDP et limite le retrait d’une session UDP à sa propre connexion dans
+`app/proxyman/inbound/worker.go`, rattache le cache XHTTP
 à chaque sortie dans `transport/internet/splithttp/dialer.go` et ferme la
 connexion d’une négociation REALITY qui échoue dans
 `transport/internet/reality/reality.go`. Ces trois fichiers restent sous
@@ -257,7 +258,7 @@ l’artefact. Le sous-module `wireguard-tools` possède ses propres notices ; la
 licence Apache du tunnel Java ne décrit pas à elle seule tous les fichiers natifs.
 
 L'AAR approuvé a pour SHA-256
-`35c3e2932dbfda8cd093b05d61e8d21cdd58797ca8fec1e4f2ce2804c0979815`
+`0d563df342537d27aa4f9a07f257475676205d02c744d3a323b521d77275961b`
 (`WireGuardAarPolicy.APPROVED_SHA256` et `tunnel-1.0.20260102-fuzevpn-fgs.metadata.json`).
 Pour WireGuard, les quatre versions de `libwg-go.so` fixent le socket UAPI local à
 `/data/data/com.fuzevpn/cache/wireguard`. Les autres bibliothèques natives

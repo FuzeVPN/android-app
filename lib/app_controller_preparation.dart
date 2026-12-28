@@ -15,6 +15,12 @@ class _ProfilePreparation {
 
   /// Both configurations are asked for again: no node answers those kept.
   bool renews = false;
+
+  /// The API accepted the AmneziaWG profile, which its node still activates.
+  bool activating = false;
+
+  /// It ended without an answer of the API.
+  bool unanswered = false;
   String? boundId;
   int? boundEpoch;
 }
@@ -49,12 +55,21 @@ bool _activeWireGuard(VpnDevice? device) =>
     ) ??
     false;
 
+bool _activeOpenVpn(VpnDevice? device) =>
+    device?.profiles.any(
+      (profile) =>
+          profile.protocol == VpnProtocol.openVpn && profile.status == 'active',
+    ) ??
+    false;
+
 extension VpnDeviceDoubt on VpnAppController {
   /// Between two reads of the list that only a silent start asked for.
   static const Duration _rereadPause = Duration(seconds: 30);
 
-  /// What a connection waits for the list before it trusts the prepared
-  /// profile all the same: an API that is out of reach must not hold it.
+  /// What a connection waits for the API (the access, the list) before it
+  /// trusts the prepared profile all the same: an API that is out of reach
+  /// must not hold it. The first wait it leaves unanswered is the last one
+  /// ([IpActivationAttempt.apiSilent]).
   static const Duration _doubtWait = Duration(seconds: 5);
 
   /// A start whose servers all stayed silent.
@@ -76,7 +91,17 @@ extension VpnDeviceDoubt on VpnAppController {
     deviceList = received;
     _deviceListKnown = true;
     deviceListMayBeOutdated = false;
-    if (identical(doubt, _deviceDoubt)) _deviceDoubt = null;
+    if (identical(doubt, _deviceDoubt)) {
+      _deviceDoubt = null;
+      // Still listed there, it was not removed: that request never arrived.
+      if (hasAmneziaProfile) {
+        _removedAmneziaAt.remove((
+          _sessionOperation.lineage,
+          activeDeviceLocation?.id,
+        ));
+      }
+    }
+    _selectTiedLocation();
   }
 
   /// An accepted change is in [deviceList]: an older read must not erase it.
@@ -133,13 +158,16 @@ extension VpnDeviceDoubt on VpnAppController {
       const {'dns', 'connect', 'tls'}.contains(error.stage);
 
   /// Whether [error] proves that a request to move the device moved nothing:
-  /// refused, or it never reached the API. A 503 of another code may come
-  /// after a part of the move.
+  /// refused, or it never reached the API. A migration is refused with
+  /// target_unavailable before anything is written. A 503 of another code may
+  /// come after a part of the move.
   bool _movedNothing(ApiFailure error) => switch (error) {
     ApiNetworkException() => _neverSent(error),
     ApiException(
       statusCode: 503,
-      code: 'capacity_unavailable' || 'ipv6_unavailable',
+      code: 'capacity_unavailable' ||
+          'ipv6_unavailable' ||
+          'target_unavailable',
     ) =>
       true,
     _ => _refusedChange(error),
@@ -163,10 +191,13 @@ extension VpnDeviceDoubt on VpnAppController {
       return _sendDeviceChange(send);
     }
     await _safe<void>(
-      gateway.leaveQuickTilePlace(
-        accountId: account,
-        deviceId: device,
-        locationId: location.id,
+      _stored(
+        () => gateway.leaveQuickTilePlace(
+          accountId: account,
+          deviceId: device,
+          locationId: location.id,
+        ),
+        check: check,
       ),
     );
     var mayHaveMoved = false;
@@ -180,7 +211,16 @@ extension VpnDeviceDoubt on VpnAppController {
     } finally {
       if (!mayHaveMoved) {
         await _safe<void>(
-          gateway.keepQuickTilePlace(accountId: account, deviceId: device),
+          _stored(
+            () => gateway.keepQuickTilePlace(
+              accountId: account,
+              deviceId: device,
+            ),
+            // Cancelled or not: native code keeps what is newer.
+            check: () {
+              if (_disposed) throw const SessionOperationCancelled();
+            },
+          ),
         );
       }
     }
@@ -271,7 +311,8 @@ extension VpnDeviceDoubt on VpnAppController {
       currentDevice == null;
 
   /// The account no longer lists this device: it was removed elsewhere, and
-  /// only the next connection of the user registers it again. Told once, also
+  /// only the next connection of the user registers it again, or its account
+  /// once this session cannot ([_claimedElsewhere]). Told once, also
   /// in place of the failed start it explains. Any other notice keeps the
   /// slot: a later read tells it. A list still in doubt may be older than the
   /// device itself.
@@ -279,18 +320,27 @@ extension VpnDeviceDoubt on VpnAppController {
     if (!_deviceGone || isIdentityBusy || _removedDeviceTold == _deviceEpoch) {
       return;
     }
-    final shown = notice;
+    final shown = _heldNotice;
     if (shown != null &&
         !(_isNativeNotice(shown) &&
             _silentStartCodes.contains(shown.arguments['code']))) {
       return;
     }
     _removedDeviceTold = _deviceEpoch;
+    final account = _claimedElsewhere;
+    if (account) _deviceBlockedAt = _deviceEpoch;
     notice = AppNotice(
       titleKey: 'notice.controller.title',
-      messageKey: isTunnelActive ? 'devices.removedVpnOn' : 'devices.removed',
+      messageKey: switch ((account, isTunnelActive)) {
+        (false, false) => 'devices.removed',
+        (false, true) => 'devices.removedVpnOn',
+        (true, false) => 'guest.deviceBlocked',
+        (true, true) => 'guest.deviceRemovedVpnOn',
+      },
       arguments: const {'code': 'device_revoked'},
     );
+    // It explains the failed start whose notice it replaces.
+    if (shown != null) _connectionNotice = notice;
   }
 
   bool _configurationsDoubted(String? device, String location) {
@@ -330,7 +380,7 @@ extension VpnDeviceDoubt on VpnAppController {
   /// be out of reach and the profile still good: nothing here refuses it.
   Future<void> _settleDevicesForConnection(IpActivationAttempt attempt) async {
     final doubt = _deviceDoubt;
-    if (doubt == null) return;
+    if (doubt == null || attempt.apiSilent) return;
     final rereads =
         _preparedGateway != null &&
         _connectionPreference != ProtocolPreference.openVpn &&
@@ -348,8 +398,10 @@ extension VpnDeviceDoubt on VpnAppController {
       }().timeout(_doubtWait);
     } on TimeoutException {
       // Its answer, even late, still settles the doubt.
+      attempt.apiSilent = true;
     } on ApiFailure catch (error) {
       if (error.statusCode == 401 || error.code == 'unauthorized') rethrow;
+      attempt.apiSilent = ApiErrorMessages.networkFailure(error);
     } finally {
       waiting = false;
       if (identical(_deviceAnswerAwaitedBy, attempt)) {
@@ -454,6 +506,7 @@ extension _PreparedProfiles on VpnAppController {
       } on SessionOperationCancelled {
         // A superseded response must not bind or activate a new identity.
       } on ApiFailure catch (error) {
+        job.unanswered = ApiErrorMessages.networkFailure(error);
         try {
           attempt.check();
           await _handleSessionFailure(error, operation);
@@ -466,7 +519,14 @@ extension _PreparedProfiles on VpnAppController {
         // A locked Keystore or a partial response leaves the existing cache
         // intact. The next foreground event can safely retry.
       } finally {
-        if (!job.binding.isCompleted) job.binding.complete();
+        if (!job.binding.isCompleted) {
+          // The API may have registered the device before a write that follows
+          // was refused: the tap waiting here goes on with it, writes it again
+          // and shows that refusal if it lasts.
+          job.boundId = attempt.deviceId;
+          job.boundEpoch = attempt.deviceEpoch;
+          job.binding.complete();
+        }
         if (identical(_profilePreparation, job)) {
           _profilePreparation = null;
           if (!_disposed && operation.isCurrent) notifyListeners();
@@ -480,6 +540,7 @@ extension _PreparedProfiles on VpnAppController {
         _disposed ||
         !_sessionOperation.isCurrent ||
         (failure is! ApiNetworkException &&
+            failure.code != 'account_changed_concurrently' &&
             failure.statusCode != 429 &&
             (failure.statusCode ?? 0) < 500)) {
       return;
@@ -528,11 +589,14 @@ extension _PreparedProfiles on VpnAppController {
       if (device == null) {
         for (final amnezia in [false, true]) {
           attempt.check();
-          await gateway.discardPreparedProfile(
-            accountId: account.userId,
-            deviceId: bound,
-            locationId: location.id,
-            amnezia: amnezia,
+          await _stored(
+            () => gateway.discardPreparedProfile(
+              accountId: account.userId,
+              deviceId: bound,
+              locationId: location.id,
+              amnezia: amnezia,
+            ),
+            check: attempt.check,
           );
         }
         attempt.check();
@@ -559,11 +623,14 @@ extension _PreparedProfiles on VpnAppController {
                 !_amneziaKeyRevoked
           : _activeWireGuard(currentDevice);
       if (active) return true;
-      await gateway.discardPreparedProfile(
-        accountId: account.userId,
-        deviceId: id,
-        locationId: location.id,
-        amnezia: amnezia,
+      await _stored(
+        () => gateway.discardPreparedProfile(
+          accountId: account.userId,
+          deviceId: id,
+          locationId: location.id,
+          amnezia: amnezia,
+        ),
+        check: attempt.check,
       );
       attempt.check();
       if (!amnezia) {
@@ -633,8 +700,8 @@ extension _PreparedProfiles on VpnAppController {
       if ((!hasAmnezia || job.renews) &&
           amneziaProposable &&
           !_amneziaKeyRevoked &&
-          _removedAmneziaAt != (job.session.lineage, location.id)) {
-        _checkAmneziaRetry();
+          !_removedAmneziaAt.contains((job.session.lineage, location.id))) {
+        _checkAmneziaRetry(location.id);
         attempt.requestIpv6 = location.supportsAmneziaIpv6;
         try {
           await _activateAmnezia(
@@ -649,15 +716,8 @@ extension _PreparedProfiles on VpnAppController {
           if (error.code == 'device_identity_revoked') {
             _amneziaRenewalLineage = job.session.lineage;
           }
-          if ((error.statusCode == 429 || error.statusCode == 503) &&
-              error.retryAfterSeconds != null) {
-            _amneziaRetry = (
-              lineage: job.session.lineage,
-              deadline: DateTime.now().add(
-                Duration(seconds: error.retryAfterSeconds!),
-              ),
-              error: error,
-            );
+          if (error.retryAfterSeconds != null) {
+            _keepAmneziaRetry(error, job.session.lineage, location.id);
           }
           rethrow;
         }
@@ -704,7 +764,8 @@ extension _PreparedProfiles on VpnAppController {
 
   /// When the tap races the first registration, adopt only that job's
   /// binding. Once WireGuard is available, bound the wait for secondary
-  /// profiles so a slow node cannot hold the direct connection indefinitely.
+  /// profiles so a silent API or a slow node cannot hold the direct connection
+  /// indefinitely.
   Future<void> _joinProfilePreparation(
     IpActivationAttempt attempt,
     Location location,
@@ -715,16 +776,21 @@ extension _PreparedProfiles on VpnAppController {
         job.locationId != location.id) {
       return;
     }
+    Future<void> rest(Duration limit, {void Function()? onTimeout}) async {
+      await job.session.wait(
+        job.scope.wait(job.done.timeout(limit, onTimeout: onTimeout ?? () {})),
+      );
+      attempt.check();
+      if (job.unanswered) attempt.apiSilent = true;
+    }
+
     if (job.renews) {
       // No node answered these caches twice: what replaces them is awaited,
       // within what a blocked API may cost.
-      await job.session.wait(
-        job.scope.wait(
-          job.done.timeout(VpnDeviceDoubt._doubtWait, onTimeout: () {}),
-        ),
+      return rest(
+        VpnDeviceDoubt._doubtWait,
+        onTimeout: () => attempt.apiSilent = true,
       );
-      attempt.check();
-      return;
     }
     // Existing caches have priority over a blocked API. The initial
     // registration owns the only slot and must be shared, including by
@@ -768,22 +834,50 @@ extension _PreparedProfiles on VpnAppController {
         preference == ProtocolPreference.wireGuard) {
       return;
     }
-    final duration = preference == ProtocolPreference.amneziaWg
-        ? const Duration(seconds: 30)
-        : const Duration(seconds: 10);
-    await job.session.wait(
-      job.scope.wait(
-        job.done.timeout(
-          duration,
-          onTimeout: () {
-            if (preference == ProtocolPreference.amneziaWg) {
-              throw const _ControllerFailure('amneziawg_activating');
-            }
-          },
-        ),
-      ),
-    );
-    attempt.check();
+    if (preference == ProtocolPreference.amneziaWg) {
+      return rest(
+        const Duration(seconds: 30),
+        onTimeout: () => throw const _ControllerFailure('amneziawg_activating'),
+      );
+    }
+    if (preference == ProtocolPreference.automatic) {
+      // WireGuard is ready: a silent API holds it no longer than any other
+      // prepared profile. A node that activates AmneziaWG has as long again.
+      await rest(
+        VpnDeviceDoubt._doubtWait,
+        onTimeout: () => attempt.apiSilent = !job.activating,
+      );
+      if (attempt.apiSilent) return;
+      return rest(VpnDeviceDoubt._doubtWait);
+    }
+    // Stealth cannot start without its entries.
+    return rest(const Duration(seconds: 10));
+  }
+
+  /// Waits for [renewal], the access asked for a connection to [location].
+  /// Native code starts a prepared profile without it: a silent API then holds
+  /// that start [VpnDeviceDoubt._doubtWait] at most. The renewal goes on, and
+  /// its answer, even late, is adopted or ends the session as any other.
+  Future<bool> _renewalBeforeStart(
+    Future<bool> renewal,
+    IpActivationAttempt attempt,
+    Location location,
+  ) async {
+    final request = _accessRequest;
+    final preference = _connectionPreference;
+    if (request == null ||
+        !await _preparedProfileAvailable(
+          profile!.userId,
+          location,
+          preference,
+        ) ||
+        (preference == ProtocolPreference.stealth &&
+            !await _stealthCacheProposable())) {
+      return renewal;
+    }
+    if (!attempt.apiSilent && await request.answered) return renewal;
+    attempt.apiSilent = true;
+    return true;
   }
 
   Future<bool> _preparedProfileAvailable(
@@ -862,6 +956,7 @@ extension _PreparedProfiles on VpnAppController {
         }
         final target = state.target;
         if (preference == ProtocolPreference.automatic &&
+            !attempt.apiSilent &&
             target != null &&
             !_stealthCacheServes(state, target) &&
             state.availability?.available == true) {

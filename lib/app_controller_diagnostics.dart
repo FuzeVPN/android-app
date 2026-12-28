@@ -13,6 +13,10 @@ extension VpnDiagnostics on VpnAppController {
       _diagnostics?.status ?? DiagnosticStatus.idle;
   DiagnosticReceipt? get diagnosticReceipt => _diagnostics?.lastReceipt;
   bool get diagnosticCanRetry => _diagnostics?.canRetry ?? false;
+
+  /// The service takes the reports of an account only: those of a guest, or of
+  /// a phone whose guest became an account elsewhere, stay on this device.
+  bool get canSendDiagnostics => isSignedIn && !_limitedSession;
   bool get canExportDiagnosticReport =>
       diagnosticReport != null && _tunnel is DiagnosticPlatformGateway;
 
@@ -33,13 +37,13 @@ extension VpnDiagnostics on VpnAppController {
     final bool valid = session != null && _sessionLive(session);
     _diagnostics?.setSession(
       accountId: valid ? profile!.userId : null,
-      token: valid ? token : null,
+      token: valid && canSendDiagnostics ? token : null,
       // That clock cannot judge a session it already places in the past,
       // nor a renewable one, whose access is renewed before each send.
       expiresAt:
           valid &&
               !identical(session, _clockAheadSession) &&
-              _identityOf(session)!.renewal != _AccessRenewal.renewable
+              !_outlivesItsAccess(session)
           ? session.expiresAt
           : null,
     );
@@ -138,15 +142,10 @@ extension VpnDiagnostics on VpnAppController {
       }
       // A timeout cannot cancel a native write. Keep their actual completion
       // order so a late enable can never undo a more recent revocation.
-      final write = _diagnosticPreferenceWrites.then(
-        (_) => (preferences as DiagnosticPreferenceStore)
-            .writeAutomaticDiagnostics(enabled ? userId : null),
+      await _storeDiagnosticConsent(
+        preferences as DiagnosticPreferenceStore,
+        enabled ? userId : null,
       );
-      _diagnosticPreferenceWrites = write.then<void>(
-        (_) {},
-        onError: (Object _) {},
-      );
-      await write;
       if (!_disposed &&
           epoch == _diagnosticPreferenceEpoch &&
           _isDiagnosticSession(operation.lineage, userId)) {
@@ -164,6 +163,30 @@ extension VpnDiagnostics on VpnAppController {
     }
   }
 
+  /// Written in the order they were given and withdrawn: one the storage
+  /// refused for a moment gives way to the next.
+  Future<void> _storeDiagnosticConsent(
+    DiagnosticPreferenceStore preferences,
+    String? userId,
+  ) {
+    final int order = ++_diagnosticConsentOrder;
+    final write = _diagnosticPreferenceWrites.then(
+      (_) => _stored(
+        () => preferences.writeAutomaticDiagnostics(userId),
+        check: () {
+          if (order != _diagnosticConsentOrder) {
+            throw const SessionOperationCancelled();
+          }
+        },
+      ),
+    );
+    _diagnosticPreferenceWrites = write.then<void>(
+      (_) {},
+      onError: (Object _) {},
+    );
+    return write;
+  }
+
   /// The automatic consent belongs to the account session it was given in:
   /// a new admission starts without it, at once in memory and then in
   /// storage, so another account never sends reports on that consent.
@@ -178,13 +201,11 @@ extension VpnDiagnostics on VpnAppController {
     final preferences = _preferences;
     if (preferences is! DiagnosticPreferenceStore) return;
     // After any earlier write, so that a late enable cannot outlive it.
-    final write = _diagnosticPreferenceWrites.then(
-      (_) => (preferences as DiagnosticPreferenceStore)
-          .writeAutomaticDiagnostics(null),
-    );
-    _diagnosticPreferenceWrites = write.then<void>(
-      (_) {},
-      onError: (Object _) {},
+    unawaited(
+      _storeDiagnosticConsent(
+        preferences as DiagnosticPreferenceStore,
+        null,
+      ).then<void>((_) {}, onError: (Object _) {}),
     );
   }
 

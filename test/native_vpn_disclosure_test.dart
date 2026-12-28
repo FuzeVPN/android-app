@@ -10,7 +10,9 @@ void main() {
   late List<MethodCall> calls;
   late Object? status;
   late bool permission;
+  late int refusals;
   setUp(() {
+    refusals = 0;
     calls = [];
     status = {'accepted': false, 'android_permission': false};
     permission = true;
@@ -18,7 +20,13 @@ void main() {
         .setMockMethodCallHandler(channel, (call) async {
           calls.add(call);
           if (call.method == 'getVpnDisclosureStatus') return status;
-          if (call.method == 'requestVpnPermission') return permission;
+          if (call.method == 'disconnect') return null;
+          if (call.method == 'requestVpnPermission') {
+            if (refusals-- > 0) {
+              throw PlatformException(code: 'secure_storage_write_failed');
+            }
+            return permission;
+          }
           throw StateError('Unexpected native operation');
         });
   });
@@ -154,4 +162,54 @@ void main() {
       );
     },
   );
+  test(
+    'a passing storage refusal asks Android again, never the user',
+    () async {
+      refusals = 2;
+      var prompts = 0;
+      final bridge = NativeVpnBridge(
+        channel: channel,
+        storageDelay: (_) async {},
+        confirmVpnUse: () async => ++prompts == 1,
+      );
+      expect(await bridge.requestVpnPermission(), isTrue);
+      expect(prompts, 1);
+      expect(calls.map((c) => c.method), [
+        'getVpnDisclosureStatus',
+        for (var i = 0; i < 3; i++) 'requestVpnPermission',
+      ]);
+      expect(calls.last.arguments, {'disclosure_accepted': true});
+    },
+  );
+  test('a stop ends the request that waits for the storage', () async {
+    refusals = 1;
+    final pause = Completer<void>();
+    final bridge = NativeVpnBridge(
+      channel: channel,
+      storageDelay: (_) => pause.future,
+      confirmVpnUse: () async => true,
+    );
+    final waiting = expectLater(
+      bridge.requestVpnPermission(),
+      throwsA(
+        isA<NativeVpnException>().having(
+          (error) => error.code,
+          'code',
+          'session_operation_cancelled',
+        ),
+      ),
+    );
+    await pumpEventQueue();
+    await bridge.disconnect();
+    await waiting;
+    // The next connection makes its own request, whatever the first one does.
+    calls.clear();
+    expect(await bridge.requestVpnPermission(), isTrue);
+    pause.complete();
+    await pumpEventQueue();
+    expect(calls.map((c) => c.method), [
+      'getVpnDisclosureStatus',
+      'requestVpnPermission',
+    ]);
+  });
 }

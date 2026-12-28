@@ -10,7 +10,8 @@ import '../../widgets/external_link.dart';
 import '../../widgets/fuze_brand.dart';
 import '../../widgets/fuze_design.dart';
 import '../../widgets/google_sign_in_button.dart';
-import '../../widgets/notice_card.dart';
+import '../../widgets/page_messages.dart';
+import '../../widgets/television_remote.dart';
 import '../../widgets/validation_error.dart';
 import 'auth_page.dart';
 import 'google_auth_page.dart';
@@ -47,7 +48,7 @@ class _GuestClaimPageState extends State<GuestClaimPage> {
         _form.currentState?.validate() != true) {
       return;
     }
-    FocusScope.of(context).unfocus();
+    closeKeyboard();
     setState(() => _claiming = true);
     final bool claimed;
     try {
@@ -97,23 +98,11 @@ class _GuestClaimPageState extends State<GuestClaimPage> {
           child: Center(
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 560),
-              child: ListView(
-                padding: const EdgeInsets.all(24),
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                children: [
-                  FuzePageHeader(
-                    title: context.copy('guest.claimTitle'),
-                    description: context.copy('guest.claimDescription'),
-                  ),
-                  if (widget.controller.notice != null) ...[
-                    NoticeCard(
-                      notice: widget.controller.notice,
-                      onDismiss: widget.controller.clearNotice,
-                    ),
-                    const SizedBox(height: 16),
-                  ],
-                  if (widget.controller.guestMessageKey != null) ...[
+              child: PageMessages(
+                notice: widget.controller.notice,
+                onNoticeDismissed: widget.controller.clearNotice,
+                others: [
+                  if (widget.controller.guestMessageKey != null)
                     Semantics(
                       liveRegion: true,
                       child: FuzePanel(
@@ -122,170 +111,182 @@ class _GuestClaimPageState extends State<GuestClaimPage> {
                         ),
                       ),
                     ),
-                    const SizedBox(height: 16),
-                  ],
-                  if (canClaim) ...[
-                    GoogleSignInButton(
-                      key: const ValueKey('guest-claim-google'),
-                      onPressed: busy
-                          ? null
-                          : () => openGoogleAuthentication(
-                              context,
-                              widget.controller,
-                              GoogleAuthPurpose.claim,
-                            ),
+                ],
+                child: ListView(
+                  padding: const EdgeInsets.all(24),
+                  keyboardDismissBehavior:
+                      ScrollViewKeyboardDismissBehavior.onDrag,
+                  children: [
+                    FuzePageHeader(
+                      title: context.copy('guest.claimTitle'),
+                      description: context.copy('guest.claimDescription'),
                     ),
-                    const GoogleAuthMethodsDivider(),
-                    AutofillGroup(
-                      // Kept when a message appears or goes above it:
-                      // rebuilt, the group would end a context still in use.
-                      key: const ValueKey('guest-claim-autofill'),
-                      // Leaving, or a refusal that removes the form
-                      // (guest.loginRequired), never offers what it holds:
-                      // a claimed account's credentials were offered first.
-                      onDisposeAction: AutofillContextAction.cancel,
-                      child: Form(
-                        key: _form,
-                        child: Column(
-                          crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            TextFormField(
-                              key: const ValueKey('guest-claim-email'),
-                              controller: _email,
-                              enabled: !busy,
-                              keyboardType: TextInputType.emailAddress,
-                              textInputAction: TextInputAction.next,
-                              autofillHints: const [
-                                AutofillHints.email,
-                                AutofillHints.newUsername,
-                              ],
-                              decoration: InputDecoration(
-                                labelText: context.copy('form.email'),
+                    if (canClaim) ...[
+                      GoogleSignInButton(
+                        key: const ValueKey('guest-claim-google'),
+                        onPressed: busy
+                            ? null
+                            : () => openGoogleAuthentication(
+                                context,
+                                widget.controller,
+                                GoogleAuthPurpose.claim,
                               ),
-                              validator: (value) =>
-                                  RegExp(
-                                    r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
-                                  ).hasMatch(value?.trim() ?? '')
-                                  ? null
-                                  : context.copy('validation.email'),
-                              errorBuilder: buildValidationError,
-                            ),
-                            const SizedBox(height: 16),
-                            TextFormField(
-                              key: const ValueKey('guest-claim-password'),
-                              controller: _password,
-                              enabled: !busy,
-                              obscureText: _obscure,
-                              autocorrect: false,
-                              enableSuggestions: false,
-                              enableIMEPersonalizedLearning: false,
-                              keyboardType: _obscure
-                                  ? null
-                                  : TextInputType.visiblePassword,
-                              textInputAction: TextInputAction.done,
-                              onFieldSubmitted: (_) => _submit(),
-                              autofillHints: const [AutofillHints.newPassword],
-                              decoration: InputDecoration(
-                                labelText: context.copy('form.password'),
-                                helperText: context.copy('form.passwordMin'),
-                                helperMaxLines: 5,
-                                suffixIcon: IconButton(
-                                  tooltip: context.copy(
-                                    _obscure
-                                        ? 'form.showPassword'
-                                        : 'form.hidePassword',
-                                  ),
-                                  onPressed: busy
-                                      ? null
-                                      : () => setState(
-                                          () => _obscure = !_obscure,
-                                        ),
-                                  icon: Icon(
-                                    _obscure
-                                        ? Icons.visibility_outlined
-                                        : Icons.visibility_off_outlined,
+                      ),
+                      const GoogleAuthMethodsDivider(),
+                      AutofillGroup(
+                        // Kept when a message appears or goes above it:
+                        // rebuilt, the group would end a context still in use.
+                        key: const ValueKey('guest-claim-autofill'),
+                        // Leaving, or a refusal that removes the form
+                        // (guest.loginRequired), never offers what it holds:
+                        // a claimed account's credentials were offered first.
+                        onDisposeAction: AutofillContextAction.cancel,
+                        child: Form(
+                          key: _form,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              TextFormField(
+                                key: const ValueKey('guest-claim-email'),
+                                controller: _email,
+                                enabled: !busy,
+                                keyboardType: TextInputType.emailAddress,
+                                textInputAction: TextInputAction.next,
+                                autofillHints: const [
+                                  AutofillHints.email,
+                                  AutofillHints.newUsername,
+                                ],
+                                decoration: InputDecoration(
+                                  labelText: context.copy('form.email'),
+                                ),
+                                validator: (value) =>
+                                    RegExp(
+                                      r'^[^\s@]+@[^\s@]+\.[^\s@]+$',
+                                    ).hasMatch(value?.trim() ?? '')
+                                    ? null
+                                    : context.copy('validation.email'),
+                                errorBuilder: buildValidationError,
+                              ),
+                              const SizedBox(height: 16),
+                              TextFormField(
+                                key: const ValueKey('guest-claim-password'),
+                                controller: _password,
+                                enabled: !busy,
+                                obscureText: _obscure,
+                                autocorrect: false,
+                                enableSuggestions: false,
+                                enableIMEPersonalizedLearning: false,
+                                keyboardType: _obscure
+                                    ? null
+                                    : TextInputType.visiblePassword,
+                                textInputAction: TextInputAction.done,
+                                onFieldSubmitted: (_) => _submit(),
+                                autofillHints: const [
+                                  AutofillHints.newPassword,
+                                ],
+                                decoration: InputDecoration(
+                                  labelText: context.copy('form.password'),
+                                  helperText: context.copy('form.passwordMin'),
+                                  helperMaxLines: 5,
+                                  suffixIcon: IconButton(
+                                    tooltip: context.copy(
+                                      _obscure
+                                          ? 'form.showPassword'
+                                          : 'form.hidePassword',
+                                    ),
+                                    onPressed: busy
+                                        ? null
+                                        : () => setState(
+                                            () => _obscure = !_obscure,
+                                          ),
+                                    icon: Icon(
+                                      _obscure
+                                          ? Icons.visibility_outlined
+                                          : Icons.visibility_off_outlined,
+                                    ),
                                   ),
                                 ),
+                                validator: (value) =>
+                                    switch (validatePasswordLength(value)) {
+                                      PasswordLengthIssue.tooShort =>
+                                        context.copy('validation.password'),
+                                      PasswordLengthIssue.tooLong =>
+                                        context.copy(
+                                          'validation.passwordTooLong',
+                                        ),
+                                      null => null,
+                                    },
+                                errorBuilder: buildValidationError,
                               ),
-                              validator: (value) =>
-                                  switch (validatePasswordLength(value)) {
-                                    PasswordLengthIssue.tooShort =>
-                                      context.copy('validation.password'),
-                                    PasswordLengthIssue.tooLong => context.copy(
-                                      'validation.passwordTooLong',
-                                    ),
-                                    null => null,
-                                  },
-                              errorBuilder: buildValidationError,
-                            ),
-                            const SizedBox(height: 20),
-                            const OnboardingLegalLinks(),
-                            const SizedBox(height: 20),
-                            FilledButton(
-                              key: const ValueKey('guest-claim-submit'),
-                              onPressed: busy ? null : _submit,
-                              child: Wrap(
-                                alignment: WrapAlignment.center,
-                                crossAxisAlignment: WrapCrossAlignment.center,
-                                spacing: 12,
-                                children: [
-                                  if (busy)
-                                    const SizedBox(
-                                      width: 20,
-                                      height: 20,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
+                              const SizedBox(height: 20),
+                              const OnboardingLegalLinks(),
+                              const SizedBox(height: 20),
+                              FilledButton(
+                                key: const ValueKey('guest-claim-submit'),
+                                onPressed: busy ? null : _submit,
+                                child: Wrap(
+                                  alignment: WrapAlignment.center,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
+                                  spacing: 12,
+                                  children: [
+                                    if (busy)
+                                      const SizedBox(
+                                        width: 20,
+                                        height: 20,
+                                        child: CircularProgressIndicator(
+                                          strokeWidth: 2,
+                                        ),
                                       ),
+                                    Text(
+                                      context.copy('action.createMyAccount'),
+                                      textAlign: TextAlign.center,
                                     ),
-                                  Text(
-                                    context.copy('action.createMyAccount'),
-                                    textAlign: TextAlign.center,
-                                  ),
-                                ],
+                                  ],
+                                ),
                               ),
-                            ),
-                          ],
+                            ],
+                          ),
                         ),
                       ),
-                    ),
-                  ],
-                  if (const {
-                    'guest.emailExists',
-                    'guest.loginRequired',
-                  }.contains(widget.controller.guestMessageKey)) ...[
-                    const SizedBox(height: 12),
-                    OutlinedButton(
-                      key: const ValueKey('guest-claim-sign-in'),
-                      onPressed: busy
-                          ? null
-                          : () => Navigator.of(context).push<void>(
-                              MaterialPageRoute<void>(
-                                builder: (_) => AuthenticationPage(
-                                  controller: widget.controller,
-                                  loginOnly: true,
+                    ],
+                    if (const {
+                      'guest.emailExists',
+                      'guest.loginRequired',
+                    }.contains(widget.controller.guestMessageKey)) ...[
+                      const SizedBox(height: 12),
+                      OutlinedButton(
+                        key: const ValueKey('guest-claim-sign-in'),
+                        onPressed: busy
+                            ? null
+                            : () => Navigator.of(context).push<void>(
+                                MaterialPageRoute<void>(
+                                  builder: (_) => AuthenticationPage(
+                                    controller: widget.controller,
+                                    loginOnly: true,
+                                  ),
                                 ),
                               ),
-                            ),
+                        child: Text(
+                          context.copy('action.login'),
+                          textAlign: TextAlign.center,
+                        ),
+                      ),
+                    ],
+                    const SizedBox(height: 8),
+                    TextButton(
+                      key: const ValueKey('guest-claim-skip'),
+                      onPressed: busy
+                          ? null
+                          : () => Navigator.of(
+                              context,
+                            ).popUntil((route) => route.isFirst),
                       child: Text(
-                        context.copy('action.login'),
+                        context.copy('guest.skip'),
                         textAlign: TextAlign.center,
                       ),
                     ),
                   ],
-                  const SizedBox(height: 8),
-                  TextButton(
-                    key: const ValueKey('guest-claim-skip'),
-                    onPressed: busy
-                        ? null
-                        : () => Navigator.of(
-                            context,
-                          ).popUntil((route) => route.isFirst),
-                    child: Text(
-                      context.copy('guest.skip'),
-                      textAlign: TextAlign.center,
-                    ),
-                  ),
-                ],
+                ),
               ),
             ),
           ),

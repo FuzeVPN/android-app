@@ -31,6 +31,16 @@ class OpenVpnNetworkLossWiringTest {
         assertFalse(signal, signal.contains("hasUsableNetwork"))
     }
 
+    // Android gives a protected socket the default network as it connects: Core protects it just before.
+    @Test fun theBridgeReadsTheNetworkAsCoreOpensItsSocket() {
+        val protect = controller.substring(controller.indexOf("override fun onProtectSocket("),
+            controller.indexOf("override fun onPkiCertificate("))
+        assertTrue(protect, protect.contains("{ OpenVpnService.protectForCore(fd) }.also { if (it) onSocketOpening() }"))
+        assertTrue(bridge.contains("OpenVpnController(appContext) { openVpnSocketOpening() }"))
+        val opening = block(bridge, "private fun openVpnSocketOpening()")
+        assertTrue(opening, opening.contains("openVpnCarrier = connectivity.defaultPhysicalNetwork()"))
+    }
+
     @Test fun theRecoveryStopKeepsTheTunInterface() {
         val stopOld = block(bridge, "stopOld = {")
         assertTrue(stopOld, stopOld.contains("openVpn.disconnect()"))

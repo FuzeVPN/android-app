@@ -61,7 +61,7 @@ class VerificationBanner extends StatelessWidget {
   }
 }
 
-class TunnelHero extends StatelessWidget {
+class TunnelHero extends StatefulWidget {
   const TunnelHero({
     super.key,
     required this.controller,
@@ -72,7 +72,52 @@ class TunnelHero extends StatelessWidget {
   final VoidCallback? onBrowseLocations;
 
   @override
+  State<TunnelHero> createState() => _TunnelHeroState();
+}
+
+class _TunnelHeroState extends State<TunnelHero> {
+  final GlobalKey _reasonKey = GlobalKey();
+  final GlobalKey _actionKey = GlobalKey();
+  AppNotice? _shownFailure;
+
+  /// Brings a new reason into view, with the button it answers when both fit:
+  /// enlarged text or a small screen can put either out of sight. The status
+  /// card is already in place at the usual sizes, and nothing moves.
+  void _revealReason() {
+    final RenderObject? reason = _reasonKey.currentContext?.findRenderObject();
+    final RenderObject? action = _actionKey.currentContext?.findRenderObject();
+    final ScrollPosition? page = mounted
+        ? Scrollable.maybeOf(context)?.position
+        : null;
+    if (reason is! RenderBox ||
+        action is! RenderBox ||
+        page == null ||
+        !page.hasContentDimensions ||
+        page.isScrollingNotifier.value) {
+      return;
+    }
+    final RenderAbstractViewport view = RenderAbstractViewport.of(reason);
+    // The user went on reading below the button meanwhile.
+    if (view.getOffsetToReveal(action, 0).offset + action.size.height <=
+        page.pixels) {
+      return;
+    }
+    const double margin = 8;
+    final double reasonFirst =
+        view.getOffsetToReveal(reason, 0).offset - margin;
+    final double actionLast = view.getOffsetToReveal(action, 1).offset + margin;
+    final double target =
+        (actionLast <= reasonFirst
+                ? page.pixels.clamp(actionLast, reasonFirst)
+                : reasonFirst)
+            .clamp(page.minScrollExtent, page.maxScrollExtent);
+    if ((target - page.pixels).abs() >= 1) page.jumpTo(target);
+  }
+
+  @override
   Widget build(BuildContext context) {
+    final VpnAppController controller = widget.controller;
+    final VoidCallback? onBrowseLocations = widget.onBrowseLocations;
     final bool compact = _compactConnectionLayout(context);
     final VpnRuntimePhase phase = controller.presentedTunnelPhase;
     final _StatusPresentation presentation = _statusPresentation(
@@ -80,6 +125,48 @@ class TunnelHero extends StatelessWidget {
       controller.tunnelState,
       phase,
     );
+    // Also during a recovery, which a refused change leaves in place and a
+    // missing stealth entry holds up.
+    final bool recovering =
+        phase == VpnRuntimePhase.connecting &&
+        controller.tunnelState.isReconnecting;
+    final AppNotice? failure = switch (phase) {
+      VpnRuntimePhase.idle ||
+      VpnRuntimePhase.error ||
+      VpnRuntimePhase.connected => controller.connectionFailure,
+      _ => recovering ? controller.connectionFailure : null,
+    };
+    // Two details of an error give its cause: it is not said twice, and the
+    // reason of a later refusal takes their place.
+    final bool causeDetail =
+        phase == VpnRuntimePhase.error &&
+        const {
+          'status.vpnRevokedDetail',
+          'status.otherVpnDetail',
+        }.contains(_errorDetailKey(controller.tunnelState));
+    final AppNotice? reason =
+        causeDetail &&
+            failure?.arguments['code'] == controller.tunnelState.messageCode
+        ? null
+        : failure;
+    // At rest the reason replaces the advice to connect. What an error or a
+    // running tunnel leaves protected stays said.
+    final bool showsDetail =
+        reason == null || (phase != VpnRuntimePhase.idle && !causeDetail);
+    if (!identical(failure, _shownFailure)) {
+      _shownFailure = failure;
+      if (failure != null) {
+        WidgetsBinding.instance.addPostFrameCallback((_) => _revealReason());
+      }
+    }
+    // The decorative signal gives its room to the reason: one size smaller,
+    // or none in an error or a recovery, whose card also says what is
+    // protected.
+    final _SignalSize? signal = reason == null
+        ? (compact ? _SignalSize.compact : _SignalSize.full)
+        : phase == VpnRuntimePhase.error || recovering
+        ? null
+        : (compact ? _SignalSize.small : _SignalSize.compact);
     final Color statusColor = switch (phase) {
       VpnRuntimePhase.connected => FuzeVpnTheme.successDark,
       VpnRuntimePhase.error => FuzeVpnTheme.errorDark,
@@ -120,15 +207,20 @@ class TunnelHero extends StatelessWidget {
                     ),
                   ),
                   SizedBox(height: compact ? 8 : 10),
-                  ExcludeSemantics(
-                    child: _ConnectionSignal(
-                      color: statusColor,
-                      icon: presentation.icon,
-                      compact: compact,
+                  if (signal != null) ...<Widget>[
+                    ExcludeSemantics(
+                      child: _ConnectionSignal(
+                        color: statusColor,
+                        icon: presentation.icon,
+                        size: signal,
+                      ),
                     ),
-                  ),
-                  SizedBox(height: compact ? 8 : 10),
+                    SizedBox(height: compact ? 8 : 10),
+                  ],
+                  // Its own node: a screen reader announces the state and the
+                  // reason, not the whole card with its location.
                   Semantics(
+                    container: true,
                     liveRegion: true,
                     child: Column(
                       children: <Widget>[
@@ -148,12 +240,18 @@ class TunnelHero extends StatelessWidget {
                                   ?.copyWith(color: FuzeVpnTheme.paper),
                         ),
                         const SizedBox(height: 7),
-                        Text(
-                          presentation.detail,
-                          textAlign: TextAlign.center,
-                          style: Theme.of(context).textTheme.bodyMedium
-                              ?.copyWith(color: const Color(0xFFC6BEB2)),
-                        ),
+                        if (reason != null)
+                          _ConnectionReason(key: _reasonKey, reason: reason),
+                        if (reason != null && showsDetail)
+                          const SizedBox(height: 6),
+                        if (showsDetail)
+                          Text(
+                            presentation.detail,
+                            key: reason == null ? _reasonKey : null,
+                            textAlign: TextAlign.center,
+                            style: Theme.of(context).textTheme.bodyMedium
+                                ?.copyWith(color: const Color(0xFFC6BEB2)),
+                          ),
                       ],
                     ),
                   ),
@@ -180,7 +278,7 @@ class TunnelHero extends StatelessWidget {
                       ),
                     ),
                   SizedBox(height: compact ? 16 : 22),
-                  PrimaryVpnAction(controller: controller),
+                  PrimaryVpnAction(key: _actionKey, controller: controller),
                 ],
               ),
             ),
@@ -188,11 +286,60 @@ class TunnelHero extends StatelessWidget {
           if (onBrowseLocations != null)
             ConnectionLocationSelector(
               controller: controller,
-              onPressed: onBrowseLocations!,
+              onPressed: onBrowseLocations,
               embedded: true,
             ),
         ],
       ),
+    );
+  }
+}
+
+/// Why the connection asked for did not start, or why it ended: the title and
+/// the text of its notice, whose reference and help buttons stay below the
+/// card.
+class _ConnectionReason extends StatelessWidget {
+  const _ConnectionReason({super.key, required this.reason});
+
+  final AppNotice reason;
+
+  @override
+  Widget build(BuildContext context) {
+    final TextTheme texts = Theme.of(context).textTheme;
+    final bool error = reason.kind == AppNoticeKind.error;
+    final String? message = noticeMessage(context, reason);
+    return Column(
+      children: <Widget>[
+        Row(
+          mainAxisSize: MainAxisSize.min,
+          children: <Widget>[
+            Icon(
+              error ? Icons.error_outline : Icons.info_outline,
+              color: error ? FuzeVpnTheme.errorDark : FuzeVpnTheme.signal,
+              size: 18,
+            ),
+            const SizedBox(width: 6),
+            Flexible(
+              child: Text(
+                context.copy(reason.titleKey, arguments: reason.arguments),
+                textAlign: TextAlign.center,
+                style: texts.titleSmall?.copyWith(
+                  color: FuzeVpnTheme.paper,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+            ),
+          ],
+        ),
+        if (message != null) ...<Widget>[
+          const SizedBox(height: 2),
+          Text(
+            message,
+            textAlign: TextAlign.center,
+            style: texts.bodyMedium?.copyWith(color: FuzeVpnTheme.paper),
+          ),
+        ],
+      ],
     );
   }
 }
@@ -219,29 +366,51 @@ class _ConnectionGridPainter extends CustomPainter {
   bool shouldRepaint(_ConnectionGridPainter oldDelegate) => false;
 }
 
+enum _SignalSize {
+  full(orbit: 132, disc: 76, emblem: 38, badge: 28, right: 23, bottom: 24),
+  compact(orbit: 90, disc: 56, emblem: 30, badge: 24, right: 12, bottom: 12),
+  small(orbit: 56, disc: 40, emblem: 20, badge: 20, right: 2, bottom: 2);
+
+  const _SignalSize({
+    required this.orbit,
+    required this.disc,
+    required this.emblem,
+    required this.badge,
+    required this.right,
+    required this.bottom,
+  });
+
+  final double orbit;
+  final double disc;
+  final double emblem;
+  final double badge;
+  final double right;
+  final double bottom;
+}
+
 class _ConnectionSignal extends StatelessWidget {
   const _ConnectionSignal({
     required this.color,
     required this.icon,
-    required this.compact,
+    required this.size,
   });
 
   final Color color;
   final IconData icon;
-  final bool compact;
+  final _SignalSize size;
 
   @override
   Widget build(BuildContext context) => Center(
     child: SizedBox.square(
-      dimension: compact ? 90 : 132,
+      dimension: size.orbit,
       child: CustomPaint(
         painter: _ConnectionOrbitPainter(color: color),
         child: Stack(
           alignment: Alignment.center,
           children: <Widget>[
             Container(
-              width: compact ? 56 : 76,
-              height: compact ? 56 : 76,
+              width: size.disc,
+              height: size.disc,
               decoration: BoxDecoration(
                 color: const Color(0xFF17242C),
                 shape: BoxShape.circle,
@@ -256,17 +425,17 @@ class _ConnectionSignal extends StatelessWidget {
               ),
               child: Center(
                 child: FuzeEmblem(
-                  size: compact ? 30 : 38,
+                  size: size.emblem,
                   color: FuzeVpnTheme.signal,
                 ),
               ),
             ),
             Positioned(
-              right: compact ? 12 : 23,
-              bottom: compact ? 12 : 24,
+              right: size.right,
+              bottom: size.bottom,
               child: Container(
-                width: compact ? 24 : 28,
-                height: compact ? 24 : 28,
+                width: size.badge,
+                height: size.badge,
                 decoration: BoxDecoration(
                   color: const Color(0xFF17242C),
                   shape: BoxShape.circle,

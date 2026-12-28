@@ -40,6 +40,10 @@ class AppLocalizationsVi extends AppLocalizations {
       'Phiên của bạn vẫn được giữ lại. Hãy thử lại để khôi phục tài khoản; bạn vẫn có thể quản lý kết nối VPN tại đây.';
 
   @override
+  String get network_cutByUpdate =>
+      'Ứng dụng chưa kết nối được với máy chủ nào từ khi cập nhật: đôi khi Android chặn mạng của ứng dụng. Hãy khởi động lại thiết bị.';
+
+  @override
   String get action_retry => 'Thử lại';
 
   @override
@@ -320,7 +324,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Dành cho mạng chặn WireGuard. Chỉ chọn khi không thể kết nối bằng cách khác.';
 
   @override
-  String get connection_renewAmneziaTitle => 'Gia hạn danh tính AmneziaWG?';
+  String get connection_renewAmneziaTitle => 'Tạo lại danh tính AmneziaWG?';
 
   @override
   String get connection_renewAmneziaBody =>
@@ -472,7 +476,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Một VPN khác đang hoạt động. Nếu VPN đó được đặt là VPN luôn bật, hãy tắt tùy chọn này trong phần cài đặt VPN của Android.';
+      'Một VPN khác đang hoạt động hoặc được đặt là “VPN luôn bật”. Nếu là trường hợp sau, hãy tắt tùy chọn này trong phần cài đặt VPN của Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -690,7 +694,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'Hãy xóa một thiết bị hiện có trước khi thêm thiết bị khác.';
 
   @override
-  String get notice_identityRenewal_title => 'Cần gia hạn danh tính VPN';
+  String get notice_identityRenewal_title => 'Cần tạo lại danh tính VPN';
 
   @override
   String get notice_identityRenewal_message =>
@@ -731,7 +735,7 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Hãy bắt đầu lại kết nối và chấp nhận yêu cầu cấp quyền của Android.';
+      'Hãy chấp nhận yêu cầu của Android. Nếu không thấy yêu cầu, hãy tắt “VPN luôn bật” của ứng dụng khác.';
 
   @override
   String get notice_wireguardTimeout_title => 'Máy chủ không phản hồi';
@@ -789,8 +793,8 @@ class AppLocalizationsVi extends AppLocalizations {
       'flutter_disconnect_unexpected': 'Không thể ngắt kết nối',
       'device_revoked': 'Đã xóa thiết bị',
       'revoke_unexpected': 'Không thể xóa thiết bị',
-      'identity_renewal_unexpected': 'Không thể gia hạn danh tính',
-      'openvpn_renewal_unexpected': 'Không thể gia hạn OpenVPN',
+      'identity_renewal_unexpected': 'Không thể tạo lại danh tính',
+      'openvpn_renewal_unexpected': 'Không thể tạo lại hồ sơ OpenVPN',
       'location_migration_blocked': 'Thay đổi vị trí bị chặn',
       'location_migration_slow': 'Quá trình thay đổi vị trí vẫn đang diễn ra',
       'location_migration_conflict': 'Cần làm mới để thay đổi vị trí',
@@ -839,7 +843,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'identity_renewal_unexpected':
           'Không thể tạo danh tính VPN mới. Hãy làm mới danh sách thiết bị rồi thử lại.',
       'openvpn_renewal_unexpected':
-          'Không thể gia hạn hồ sơ OpenVPN. Hãy thử lại hoặc kiểm tra mã chẩn đoán.',
+          'Không thể tạo lại hồ sơ OpenVPN. Hãy thử lại hoặc kiểm tra mã chẩn đoán.',
       'location_migration_blocked':
           'Máy chủ hiện không thể hoàn tất thay đổi này. Thiết bị và danh tính cục bộ của thiết bị vẫn được giữ lại.',
       'location_migration_slow':
@@ -879,7 +883,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'invalid_location': 'Vị trí không khả dụng',
       'device_limit': 'Đã đạt giới hạn thiết bị',
       'device_exists': 'Danh tính VPN đã được sử dụng',
-      'device_identity_revoked': 'Cần gia hạn danh tính VPN',
+      'device_identity_revoked': 'Cần tạo lại danh tính VPN',
       'device_location_locked': 'Cần làm mới để thay đổi vị trí',
       'location_migration_pending': 'Đang thay đổi vị trí',
       'location_migration_blocked': 'Thay đổi vị trí bị chặn',
@@ -951,7 +955,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'not_found': 'Mục này không còn khả dụng trên tài khoản của bạn.',
       'invalid_openvpn_csr': 'Hãy tạo danh tính OpenVPN mới rồi thử lại.',
       'openvpn_profile_exists': 'Thiết bị này đã có hồ sơ OpenVPN.',
-      'openvpn_profile_revoked': 'Hãy gia hạn hồ sơ OpenVPN để tiếp tục.',
+      'openvpn_profile_revoked': 'Hãy tạo lại hồ sơ OpenVPN để tiếp tục.',
       'openvpn_operation_pending':
           'Thay đổi vẫn đang được cập nhật. Hãy thử lại sau.',
       'openvpn_operation_terminal':
@@ -991,6 +995,18 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get notice_retryLater => 'Hãy thử lại sau ít phút.';
+
+  @override
+  String get notice_tooManyAttempts =>
+      'Bạn đã thử quá nhiều lần. Hãy đợi trước khi thử lại, có thể mất đến một giờ.';
+
+  @override
+  String get notice_claimPending =>
+      'Đã có một gói đăng ký được thanh toán với địa chỉ email này. Để tạo tài khoản, hãy mở email chúng tôi vừa gửi cho bạn.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Có một giao dịch mua đang diễn ra trên trang web với địa chỉ email này. Vui lòng hoàn tất hoặc hủy giao dịch, hoặc dùng địa chỉ email khác.';
 
   @override
   String notice_retryAfter(int seconds) {
@@ -1041,8 +1057,8 @@ class AppLocalizationsVi extends AppLocalizations {
       'system_vpn_resume_error_invalid': 'Lỗi tiếp tục VPN không hợp lệ',
       'wireguard_identity_store_failed': 'Chưa lưu danh tính WireGuard',
       'wireguard_identity_unavailable': 'Danh tính WireGuard không khả dụng',
-      'vpn_host_destroyed': 'Máy chủ VPN Android đã dừng',
-      'vpn_host_unavailable': 'Máy chủ VPN Android không khả dụng',
+      'vpn_host_destroyed': 'Thành phần VPN của Android đã dừng',
+      'vpn_host_unavailable': 'Thành phần VPN của Android không khả dụng',
       'vpn_permission_required': 'Cần cấp quyền VPN',
       'vpn_permission_denied': 'Quyền VPN bị từ chối',
       'vpn_permission_other_vpn': 'Một VPN khác đang hoạt động',
@@ -1140,7 +1156,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth không khả dụng',
       'stealth_handshake_timeout': 'Stealth không phản hồi',
       'cached_profile_unavailable': 'Không có kết nối đã lưu',
-      'other': 'Lỗi VPN gốc chưa được phân loại',
+      'other': 'Lỗi VPN không xác định',
     });
     return '$_temp0';
   }
@@ -1173,9 +1189,9 @@ class AppLocalizationsVi extends AppLocalizations {
       'wireguard_identity_unavailable':
           'Không có danh tính WireGuard khả dụng cho kết nối này.',
       'vpn_host_destroyed':
-          'Thành phần Android lưu trữ VPN đã dừng. Hãy bắt đầu kết nối mới.',
+          'Thành phần Android chạy VPN đã dừng. Hãy bắt đầu kết nối mới.',
       'vpn_host_unavailable':
-          'Android không thể tạo thành phần lưu trữ VPN. Hãy kiểm tra cài đặt VPN rồi thử lại.',
+          'Android không thể tạo thành phần chạy VPN. Hãy kiểm tra cài đặt VPN rồi thử lại.',
       'openvpn_renewal_required':
           'Không thể tự động gia hạn chứng chỉ OpenVPN. Hãy bắt đầu kết nối mới trong ứng dụng.',
       'openvpn_recovery_failed':
@@ -1295,7 +1311,7 @@ class AppLocalizationsVi extends AppLocalizations {
       'openvpn_client_setup_failed':
           'OpenVPN Core không thể khởi tạo máy khách trước khi kết nối mạng.',
       'openvpn_client_halted':
-          'OpenVPN Core nhận được yêu cầu dừng máy khách cuối cùng.',
+          'OpenVPN Core nhận được lệnh dừng hẳn máy khách.',
       'openvpn_client_restart':
           'OpenVPN Core yêu cầu khởi động lại phiên truyền tải.',
       'openvpn_inactive_timeout':
@@ -1348,13 +1364,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth cần một hồ sơ WireGuard đang hoạt động. Hãy thử lại khi có thể kết nối với FuzeVPN hoặc chọn giao thức khác.',
       'stealth_engine_unavailable':
-          'Stealth không thể khởi động trên thiết bị này. Hãy chọn Tự động hoặc WireGuard.',
+          'Stealth không thể khởi động trên thiết bị này. Hãy chọn giao thức khác.',
       'stealth_handshake_timeout':
-          'Đường hầm không phản hồi qua Stealth. Hãy thử lại sau hoặc chọn vị trí khác.',
+          'Máy chủ không phản hồi qua Stealth. Hãy thử lại sau hoặc chọn giao thức khác.',
       'cached_profile_unavailable':
           'Không thể truy cập FuzeVPN và không có kết nối đã lưu nào khớp với vị trí này. Hãy thử lại sau.',
       'other':
-          'Một nhánh gốc chưa được ghi nhận đã thất bại. Hãy gửi mã chẩn đoán bên dưới cho bộ phận hỗ trợ.',
+          'VPN đã gặp lỗi không xác định. Hãy gửi mã hiển thị bên dưới cho bộ phận hỗ trợ.',
     });
     return '$_temp0';
   }
@@ -1382,6 +1398,10 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Không thể xác nhận kết nối OpenVPN. Kết nối đã được dừng để đảm bảo an toàn. Hãy thử lại.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Ứng dụng không thể lưu dữ liệu được bảo vệ. Hãy giải phóng dung lượng trên thiết bị rồi thử lại.';
 
   @override
   String get openvpnCleanup_title => 'Hồ sơ OpenVPN đã bị thu hồi';
@@ -1746,6 +1766,13 @@ class AppLocalizationsVi extends AppLocalizations {
       'Lựa chọn của bạn hiện đã được áp dụng nhưng không thể lưu. Hãy thử lại để giữ lựa chọn sau khi đóng ứng dụng.';
 
   @override
+  String get notice_choicesUnread_title => 'Không đọc được lựa chọn của bạn';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Ứng dụng không đọc được giao thức hoặc vị trí bạn đã chọn. Hãy kiểm tra các lựa chọn đang hiển thị.';
+
+  @override
   String get connection_androidDisconnectHint =>
       'Nếu Android vẫn giữ VPN hoạt động, hãy tắt VPN luôn bật trong phần cài đặt được mở.';
 
@@ -2087,7 +2114,8 @@ class AppLocalizationsVi extends AppLocalizations {
       'Hiện chưa có gói nào. Vui lòng thử lại sau.';
 
   @override
-  String get billing_comingSoon => 'Các gói đăng ký sẽ sớm có mặt.';
+  String get billing_purchaseRefused =>
+      'Tài khoản này hiện không thể đăng ký gói. Có thể một khoản thanh toán hoặc hoàn tiền vẫn đang được xử lý, hoặc hồ sơ cá nhân của bạn chưa đầy đủ. Hãy kiểm tra hồ sơ trên trang web FuzeVPN hoặc thử lại sau.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2234,6 +2262,26 @@ class AppLocalizationsVi extends AppLocalizations {
       'Giao dịch mua này đã liên kết với một tài khoản FuzeVPN. Đăng nhập vào tài khoản đó để truy cập gói đăng ký.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Nếu không có tài khoản, bạn không thể đăng ký lại thiết bị này. Hãy tạo tài khoản hoặc đăng nhập để dùng gói đăng ký của bạn tại đây.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Thiết bị này đã bị xóa khỏi tài khoản của bạn nên VPN trên thiết bị không thể hoạt động nữa. Hãy dừng VPN, sau đó đăng nhập vào tài khoản của bạn để đăng ký lại thiết bị.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Các bản cài đặt cũ đã chiếm hết số thiết bị mà gói đăng ký của bạn cho phép. Hãy tạo tài khoản hoặc đăng nhập để xem và xóa bớt một bản cài đặt.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Máy chủ hiện tại của thiết bị này đã đầy hoặc không khả dụng. Hãy thử lại sau. Để thay đổi vị trí ngay bây giờ, hãy tạo tài khoản hoặc đăng nhập.';
+
+  @override
+  String get guest_removeDevice =>
+      'Bạn đang dùng FuzeVPN mà chưa đăng nhập vào tài khoản. Sau khi bị xóa, thiết bị này có thể không còn quyền truy cập gói đăng ký của bạn. Để giữ quyền truy cập này, trước tiên hãy tạo tài khoản hoặc đăng nhập.';
+
+  @override
   String get guest_signOutWarning =>
       'Bạn có thể khôi phục gói đăng ký bằng cách khôi phục giao dịch mua bằng cùng tài khoản Google Play.';
 
@@ -2280,6 +2328,15 @@ class AppLocalizationsVi extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Không thể lưu phiên một cách an toàn trên thiết bị này. Vui lòng thử lại.';
+
+  @override
+  String get guest_storageLost =>
+      'Không thể đọc dữ liệu được bảo vệ của ứng dụng trên thiết bị này nữa. Hãy đăng nhập lại.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Nếu bạn đã mua gói đăng ký mà không có tài khoản, hãy chọn “$restore”.';
+  }
 
   @override
   String get guest_premiumRequired => 'Chọn một gói đăng ký để kích hoạt VPN.';

@@ -53,8 +53,10 @@ class WireGuardPatchSeriesTests(unittest.TestCase):
         self.upstream = self.reconstruct_upstream()
 
     def git(self, directory, *arguments, check=True):
+        # Windows can lose empty config values after patch.dict restores os.environ.
+        # Pass the Python mapping explicitly to both Git and its PowerShell caller.
         return subprocess.run(["git", "-c", "core.autocrlf=false", "-c", "core.eol=lf", *arguments], cwd=directory,
-                              capture_output=True, text=True, check=check)
+                              env=os.environ.copy(), capture_output=True, text=True, check=check)
 
     def reconstruct_upstream(self):
         recon = self.root / "reconstruction"
@@ -82,7 +84,7 @@ class WireGuardPatchSeriesTests(unittest.TestCase):
         command = (f". '{str(HELPER).replace(chr(39), chr(39) * 2)}'; $ErrorActionPreference = 'Stop'; "
                    f"Invoke-WireGuardPatchSeries -StagedSource '{str(staged).replace(chr(39), chr(39) * 2)}' -Patches @({patches})")
         return subprocess.run([powershell(), "-NoProfile", "-NonInteractive", "-ExecutionPolicy", "Bypass", "-Command", command],
-                              capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
+                              env=os.environ.copy(), capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=180)
 
     def test_reconstructed_upstream_reproduces_the_audit_failure_with_strict_application(self):
         # The previous import applied the reviewed bytes directly (git apply --check).

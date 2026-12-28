@@ -21,4 +21,5 @@
     <string name="vpn_notification_waiting_network">ನೆಟ್‌ವರ್ಕ್‌ಗಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ · %1$s</string>
     <string name="vpn_tile_waiting_network">ನೆಟ್‌ವರ್ಕ್‌ಗಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
+    <string name="vpn_network_cut_by_update">ಅಪ್‌ಡೇಟ್ ಆದ ನಂತರ ಆ್ಯಪ್‌ಗೆ ಯಾವುದೇ ಸರ್ವರ್ ಅನ್ನು ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾಗಿಲ್ಲ: Android ಕೆಲವೊಮ್ಮೆ ಆ್ಯಪ್‌ನ ನೆಟ್‌ವರ್ಕ್ ಅನ್ನು ನಿರ್ಬಂಧಿಸುತ್ತದೆ. ಸಾಧನವನ್ನು ಮರುಪ್ರಾರಂಭಿಸಿ.</string>
 </resources>

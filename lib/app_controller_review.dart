@@ -63,9 +63,16 @@ extension _ReviewPrompt on VpnAppController {
           await gateway.readReviewPromptState(),
         );
         final ReviewPromptState? next = await change(current);
-        if (next != null) await gateway.writeReviewPromptState(next.encode());
+        if (next != null) {
+          await _stored(
+            () => gateway.writeReviewPromptState(next.encode()),
+            check: () {
+              if (_disposed) throw const SessionOperationCancelled();
+            },
+          );
+        }
       } catch (_) {
-        // Optional: a storage or Play failure is never shown or retried.
+        // Optional: a lasting storage or Play failure is never shown.
       }
     });
   }

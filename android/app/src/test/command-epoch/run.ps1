@@ -55,7 +55,7 @@ if (-not $BridgeSource) { $BridgeSource="$native/AndroidVpnBridge.kt" }
 $bridge=[IO.File]::ReadAllText($BridgeSource)
 $blocks=@{
     CANCEL=@('    private fun cancelSystemStart()', '    private fun invalidateSystemResume()');
-    SYSTEM=@('    internal fun onSystemVpnStart()', '    internal fun captureHostLoss()');
+    SYSTEM=@('    internal fun onSystemVpnStart()', '    internal fun captureHostLoss(');
     TILE=@('    internal fun toggleFromQuickTile(', '    internal fun quickTileState()')
 }
 $generated=[IO.File]::ReadAllText("$PSScriptRoot/SystemVpnCommandEpoch.template.kt")
@@ -90,7 +90,7 @@ $state=[IO.File]::ReadAllText("$native/VpnState.kt")
 [IO.File]::WriteAllText("$OutputDirectory/VpnPrimitives.generated.kt",$state.Substring(0,$state.IndexOf('internal data class VpnState')))
 $classes="$OutputDirectory/classes"
 New-Item -ItemType Directory -Path $classes -Force | Out-Null
-$sources=@("$OutputDirectory/SystemVpnCommandEpoch.generated.kt","$OutputDirectory/VpnPrimitives.generated.kt","$native/QuickTileAction.kt","$native/SystemVpnNetworkWait.kt")
+$sources=@("$OutputDirectory/SystemVpnCommandEpoch.generated.kt","$OutputDirectory/VpnPrimitives.generated.kt","$native/QuickTileAction.kt","$native/SystemVpnNetworkWait.kt","$native/SecureStorageFailures.kt")
 function Invoke-Native([string]$Executable, [string[]]$Arguments) {
     # Windows PowerShell 5.1 turns redirected native stderr (the JAVA_TOOL_OPTIONS
     # notice, compiler warnings) into terminating NativeCommandError records
@@ -111,7 +111,7 @@ $code=$LASTEXITCODE
 [IO.File]::WriteAllLines("$OutputDirectory/result.log", [string[]]@($output | ForEach-Object { $_.ToString() }), [Text.UTF8Encoding]::new($false))
 $hashes=[ordered]@{}
 # The runner counts the cases and decides the exit code: it is part of what this receipt proves.
-foreach ($path in "$native/VpnState.kt","$native/QuickTileAction.kt","$native/SystemVpnNetworkWait.kt",$junitRunner) { $hashes[[IO.Path]::GetFileName($path)]=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
+foreach ($path in "$native/VpnState.kt","$native/QuickTileAction.kt","$native/SystemVpnNetworkWait.kt","$native/SecureStorageFailures.kt",$junitRunner) { $hashes[[IO.Path]::GetFileName($path)]=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
 [ordered]@{started_utc=$started;ended_utc=(Get-Date).ToUniversalTime().ToString('o');bridge_source=$BridgeSource;bridge_sha256=(Get-FileHash -LiteralPath $BridgeSource -Algorithm SHA256).Hash.ToLowerInvariant();java=$Java;module_cache=$ModuleCache;runner_sha256=(Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash.ToLowerInvariant();template_sha256=(Get-FileHash -LiteralPath "$PSScriptRoot/SystemVpnCommandEpoch.template.kt" -Algorithm SHA256).Hash.ToLowerInvariant();sources_sha256=$hashes;junit_exit_code=$code;expect_failure=[bool]$ExpectFailure} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$OutputDirectory/execution.json"
 $output
 if ($ExpectFailure) {

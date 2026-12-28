@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/rendering.dart';
 import 'package:flutter/services.dart';
 
 import '../../app_controller.dart';
@@ -24,6 +25,8 @@ import '../../widgets/language_settings.dart';
 import '../../widgets/licenses_title.dart';
 import '../../widgets/main_action_focus.dart';
 import '../../widgets/notice_card.dart';
+import '../../widgets/page_messages.dart';
+import '../../widgets/television_remote.dart';
 import '../../widgets/third_party_notices.dart';
 import '../../widgets/whole_words.dart';
 import '../auth/auth_page.dart';

@@ -21,4 +21,5 @@
     <string name="vpn_notification_waiting_network">ନେଟୱର୍କ ପାଇଁ ଅପେକ୍ଷା କରୁଛି · %1$s</string>
     <string name="vpn_tile_waiting_network">ନେଟୱର୍କ ପାଇଁ ଅପେକ୍ଷା କରୁଛି · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
+    <string name="vpn_network_cut_by_update">ଅପଡେଟ୍ ପରଠାରୁ ଆପ୍ କୌଣସି ସର୍ଭର ସହ ସଂଯୋଗ କରିପାରିନାହିଁ। Android ବେଳେବେଳେ ଆପ୍‌ର ନେଟୱର୍କକୁ ଅବରୋଧ କରେ। ଡିଭାଇସ୍ ରିଷ୍ଟାର୍ଟ କରନ୍ତୁ।</string>
 </resources>

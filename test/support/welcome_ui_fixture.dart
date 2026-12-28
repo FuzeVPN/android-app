@@ -75,6 +75,8 @@ class WelcomeUiController extends ChangeNotifier implements VpnAppController {
   // (host_without_tunnel): none here.
   @override
   bool get canStopHostWithoutTunnel => false;
+  @override
+  bool get deviceNeedsAccount => false;
   int restores = 0, claims = 0;
   bool restoreSucceeds = false;
   String purchaseResultKey = 'billing.success';

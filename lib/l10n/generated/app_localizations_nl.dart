@@ -9,7 +9,7 @@ class AppLocalizationsNl extends AppLocalizations {
   AppLocalizationsNl([String locale = 'nl']) : super(locale);
 
   @override
-  String get vpnDisclosure_title => 'Bescherm uw verbinding';
+  String get vpnDisclosure_title => 'Bescherm je verbinding';
 
   @override
   String get vpnDisclosure_body =>
@@ -17,11 +17,11 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get vpnDisclosure_dataBody =>
-      'Wanneer de VPN actief is, lopen het internetverkeer van uw apps, bestemmingsadressen en DNS-verzoeken door deze tunnel om uw verbinding te routeren, ook wanneer FuzeVPN op de achtergrond draait.';
+      'Wanneer de VPN actief is, lopen het internetverkeer van je apps, bestemmingsadressen en DNS-verzoeken door deze tunnel om je verbinding te routeren, ook wanneer FuzeVPN op de achtergrond draait.';
 
   @override
   String get vpnDisclosure_statusBody =>
-      'De app gebruikt de verbindingsstatus, de duur en de hoeveelheid overgedragen gegevens om uw VPN-verbinding weer te geven. U kunt deze op elk moment stoppen.';
+      'De app gebruikt de verbindingsstatus, de duur en de hoeveelheid overgedragen gegevens om je VPN-verbinding weer te geven. Je kunt deze op elk moment stoppen.';
 
   @override
   String get vpnDisclosure_privacy => 'Privacy';
@@ -38,6 +38,10 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get accountRestoration_message =>
       'Je sessie is bewaard. Probeer het opnieuw om je account te herstellen; je kunt de VPN-verbinding hier nog steeds beheren.';
+
+  @override
+  String get network_cutByUpdate =>
+      'De app heeft sinds de update geen enkele server bereikt: Android blokkeert soms het netwerk van de app. Start het apparaat opnieuw op.';
 
   @override
   String get action_retry => 'Opnieuw proberen';
@@ -475,7 +479,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Er is een andere VPN actief. Als deze is ingesteld als ‘Always-on VPN’, schakel dat dan uit in de VPN-instellingen van Android.';
+      'Een andere VPN is actief of ingesteld als ‘Always-on VPN’. Schakel in dat laatste geval deze instelling uit in de VPN-instellingen van Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -738,7 +742,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Start de verbinding opnieuw en accepteer het Android-toestemmingsverzoek.';
+      'Accepteer het Android-verzoek. Verschijnt het niet? Schakel dan ‘Always-on VPN’ van een andere app uit.';
 
   @override
   String get notice_wireguardTimeout_title => 'De server reageert niet';
@@ -1016,6 +1020,18 @@ class AppLocalizationsNl extends AppLocalizations {
       'Probeer het over enkele ogenblikken opnieuw.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Je hebt het te vaak geprobeerd. Wacht voordat je het opnieuw probeert; dat kan tot een uur duren.';
+
+  @override
+  String get notice_claimPending =>
+      'Met dit e-mailadres is al een abonnement betaald. Open de e-mail die we je zojuist hebben gestuurd en maak daarmee het account aan.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Op de website loopt een aankoop met dit e-mailadres. Rond de aankoop af, annuleer deze of gebruik een ander e-mailadres.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1172,7 +1188,7 @@ class AppLocalizationsNl extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth niet beschikbaar',
       'stealth_handshake_timeout': 'Stealth reageerde niet',
       'cached_profile_unavailable': 'Geen opgeslagen verbinding',
-      'other': 'Niet-geclassificeerde native VPN-fout',
+      'other': 'Onbekende VPN-fout',
     });
     return '$_temp0';
   }
@@ -1381,17 +1397,18 @@ class AppLocalizationsNl extends AppLocalizations {
           'Android kon de WireGuard-sleutel niet aanmaken of uit de beveiligde opslag lezen.',
       'csr_generation_failed':
           'Android Keystore kon de OpenVPN P-256-CSR niet aanmaken of ondertekenen.',
-      'openvpn_renewal_rate_limited': 'Wacht even voordat u opnieuw probeert.',
+      'openvpn_renewal_rate_limited':
+          'Wacht even voordat je het opnieuw probeert.',
       'stealth_entries_unavailable':
           'Stealth vereist een actief WireGuard-profiel. Probeer het opnieuw zodra FuzeVPN bereikbaar is of kies een ander protocol.',
       'stealth_engine_unavailable':
-          'Stealth kan niet starten op dit apparaat. Kies Automatisch of WireGuard.',
+          'Stealth kan niet starten op dit apparaat. Kies een ander protocol.',
       'stealth_handshake_timeout':
-          'De tunnel reageerde niet via Stealth. Probeer het later opnieuw of kies een andere locatie.',
+          'De server reageerde niet via Stealth. Probeer het later opnieuw of kies een ander protocol.',
       'cached_profile_unavailable':
           'FuzeVPN is niet bereikbaar en geen opgeslagen verbinding past bij deze locatie. Probeer het later opnieuw.',
       'other':
-          'Een niet-gedocumenteerde native tak is mislukt. Stuur de hieronder weergegeven diagnosecode naar de ondersteuning.',
+          'Er is een onbekende fout opgetreden in de VPN. Stuur de hieronder weergegeven code naar de ondersteuning.',
     });
     return '$_temp0';
   }
@@ -1419,6 +1436,10 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'De OpenVPN-verbinding kon niet worden bevestigd. Om veiligheidsredenen is deze gestopt. Probeer het opnieuw.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'De app kon de beveiligde gegevens niet opslaan. Maak ruimte vrij op het apparaat en probeer het opnieuw.';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN-profiel ingetrokken';
@@ -1478,7 +1499,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'Altijd ingeschakelde VPN actief; schakel blokkeren buiten de VPN in';
+      'Always-on VPN actief; schakel blokkeren buiten de VPN in';
 
   @override
   String get protection_inactive => 'Systeembeveiliging inactief';
@@ -1494,7 +1515,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android beheert de altijd ingeschakelde VPN en het blokkeren van verbindingen buiten de VPN. Controleer of FuzeVPN is geselecteerd en schakel blokkeren in via de systeeminstellingen.';
+      'Android beheert ‘Always-on VPN’ en het blokkeren van verbindingen buiten de VPN. Controleer of FuzeVPN is geselecteerd en schakel blokkeren in via de systeeminstellingen.';
 
   @override
   String get protection_dialogOpen => 'Instellingen openen';
@@ -1783,6 +1804,13 @@ class AppLocalizationsNl extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'Je keuze is voorlopig toegepast, maar kon niet worden opgeslagen. Probeer het opnieuw om deze te behouden nadat je de app hebt gesloten.';
+
+  @override
+  String get notice_choicesUnread_title => 'Keuzes niet geladen';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'De app kon het protocol of de locatie die je had gekozen niet laden. Controleer de keuzes die worden weergegeven.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2128,7 +2156,8 @@ class AppLocalizationsNl extends AppLocalizations {
       'Er zijn nu geen abonnementen beschikbaar. Probeer het later opnieuw.';
 
   @override
-  String get billing_comingSoon => 'Abonnementen zijn binnenkort beschikbaar.';
+  String get billing_purchaseRefused =>
+      'Met dit account kun je nu geen abonnement nemen. Misschien wordt er nog een betaling of terugbetaling verwerkt, of is je profiel niet volledig. Controleer je profiel op de FuzeVPN-website of probeer het later opnieuw.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2277,6 +2306,26 @@ class AppLocalizationsNl extends AppLocalizations {
       'Deze aankoop is al gekoppeld aan een FuzeVPN-account. Meld je aan bij dat account om je abonnement te gebruiken.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Zonder account kan dit apparaat niet opnieuw worden geregistreerd. Maak je account aan of meld je aan om je abonnement hier te gebruiken.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Dit apparaat is uit je account verwijderd, waardoor de VPN er niet meer op kan werken. Stop de VPN en meld je daarna aan bij je account om het apparaat weer te registreren.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Oude installaties bezetten alle apparaatplaatsen van je abonnement. Maak je account aan of meld je aan om ze te bekijken en er één te verwijderen.';
+
+  @override
+  String get guest_deviceHeld =>
+      'De huidige server van dit apparaat is vol of niet beschikbaar. Probeer het later opnieuw. Maak je account aan of meld je aan om de locatie nu meteen te wijzigen.';
+
+  @override
+  String get guest_removeDevice =>
+      'Je gebruikt FuzeVPN zonder dat je bij een account bent aangemeld. Na het verwijderen heeft dit apparaat mogelijk geen toegang meer tot je abonnement. Maak eerst je account aan of meld je aan om die toegang te behouden.';
+
+  @override
   String get guest_signOutWarning =>
       'Je kunt je abonnement herstellen door je aankopen met hetzelfde Google Play-account te herstellen.';
 
@@ -2325,6 +2374,15 @@ class AppLocalizationsNl extends AppLocalizations {
       'Je sessie kon niet veilig worden opgeslagen op dit apparaat. Probeer het opnieuw.';
 
   @override
+  String get guest_storageLost =>
+      'De beveiligde gegevens van de app zijn niet meer leesbaar op dit apparaat. Meld je opnieuw aan.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Had je een abonnement genomen zonder account? Kies dan ‘$restore’.';
+  }
+
+  @override
   String get guest_premiumRequired =>
       'Kies een abonnement om je VPN te activeren.';
 
@@ -2338,28 +2396,28 @@ class AppLocalizationsNl extends AppLocalizations {
   String get google_or => 'of';
 
   @override
-  String get google_title => 'Uw FuzeVPN-account';
+  String get google_title => 'Je FuzeVPN-account';
 
   @override
-  String get google_settingUp => 'Maak uw account compleet';
+  String get google_settingUp => 'Maak je account compleet';
 
   @override
   String get google_country => 'Woonland';
 
   @override
   String get google_profileDescription =>
-      'Kies uw land en lees beide documenten om uw FuzeVPN-account te maken.';
+      'Kies je land en lees beide documenten om je FuzeVPN-account te maken.';
 
   @override
   String get google_claimDescription =>
-      'Koppel uw gastaccount aan Google. Uw abonnement en apparaat blijven aan dit account gekoppeld.';
+      'Koppel je gastaccount aan Google. Je abonnement en apparaat blijven aan dit account gekoppeld.';
 
   @override
   String get google_linkTitle => 'Google aan FuzeVPN koppelen';
 
   @override
   String get google_linkDescription =>
-      'Bevestig toegang tot uw bestaande FuzeVPN-account. Uw Google-wachtwoord wordt niet gevraagd.';
+      'Bevestig toegang tot je bestaande FuzeVPN-account. Je Google-wachtwoord wordt niet gevraagd.';
 
   @override
   String get google_password => 'FuzeVPN-wachtwoord';
@@ -2388,7 +2446,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get google_unavailable =>
-      'Aanmelden met Google is niet beschikbaar. U kunt e-mail en wachtwoord gebruiken.';
+      'Aanmelden met Google is niet beschikbaar. Je kunt e-mail en wachtwoord gebruiken.';
 
   @override
   String get google_expired =>
@@ -2396,28 +2454,28 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get google_conflict =>
-      'Dit Google-account is al elders gekoppeld. Uw huidige account en abonnement blijven behouden.';
+      'Dit Google-account is al elders gekoppeld. Je huidige account en abonnement blijven behouden.';
 
   @override
   String get google_error =>
-      'Aanmelden met Google is mislukt. Probeer opnieuw; uw huidige toegang blijft behouden.';
+      'Aanmelden met Google is mislukt. Probeer opnieuw; je huidige toegang blijft behouden.';
 
   @override
   String get google_uncertain =>
-      'Het resultaat kon niet worden bevestigd. Controleer deze poging of annuleer voordat u opnieuw begint.';
+      'Het resultaat kon niet worden bevestigd. Controleer deze poging of annuleer voordat je opnieuw begint.';
 
   @override
   String get google_cancelFailed =>
-      'De annulering kon niet worden bevestigd. Probeer opnieuw te annuleren voordat u dit scherm verlaat.';
+      'De annulering kon niet worden bevestigd. Probeer opnieuw te annuleren voordat je dit scherm verlaat.';
 
   @override
   String get google_cancelled => 'Aanmelden met Google geannuleerd.';
 
   @override
-  String get google_selecting => 'Kies uw Google-account…';
+  String get google_selecting => 'Kies je Google-account…';
 
   @override
-  String get google_verifying => 'Uw account wordt gecontroleerd…';
+  String get google_verifying => 'Je account wordt gecontroleerd…';
 
   @override
   String get google_emailUnavailable =>
@@ -2425,10 +2483,11 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get google_emailSent =>
-      'Bevestigingsmail verzonden. Controleer uw inbox.';
+      'Bevestigingsmail verzonden. Controleer je inbox.';
 
   @override
-  String get google_rateLimited => 'Wacht even voordat u opnieuw probeert.';
+  String get google_rateLimited =>
+      'Wacht even voordat je het opnieuw probeert.';
 
   @override
   String get google_busy =>
@@ -2436,7 +2495,7 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get google_invalidPassword =>
-      'Het FuzeVPN-wachtwoord is onjuist. Uw huidige account blijft behouden.';
+      'Het FuzeVPN-wachtwoord is onjuist. Je huidige account blijft behouden.';
 
   @override
   String get google_invalidCode =>
@@ -2444,23 +2503,23 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get google_accountChanged =>
-      'De sessie is gewijzigd. Annuleer deze poging voordat u opnieuw begint.';
+      'De sessie is gewijzigd. Annuleer deze poging voordat je opnieuw begint.';
 
   @override
   String get google_invalidResponse =>
-      'Het antwoord kon niet worden gevalideerd. Uw huidige toegang blijft behouden.';
+      'Het antwoord kon niet worden gevalideerd. Je huidige toegang blijft behouden.';
 
   @override
   String get google_invalidRegistration =>
-      'Controleer uw land en beide toestemmingen.';
+      'Controleer je land en beide toestemmingen.';
 
   @override
   String get google_consentRequired =>
-      'Kies uw land en accepteer beide documenten om door te gaan.';
+      'Kies je land en accepteer beide documenten om door te gaan.';
 
   @override
   String get google_challengeRequired =>
-      'Een extra beveiligingscontrole is vereist. Uw huidige toegang blijft behouden.';
+      'Een extra beveiligingscontrole is vereist. Je huidige toegang blijft behouden.';
 
   @override
   String get google_challengeUnavailable =>

@@ -4,7 +4,7 @@ Audit de qualification du 14 octobre 2026 : [Q002](VALIDATION.md#q002), [Q004](V
 
 
 Le dépôt public **FuzeVPN/android-app** contient les sources de la version
-**1.4.2+80402** et ses dépendances natives. L’intégration
+**1.4.3+80403** et ses dépendances natives. L’intégration
 des sources ne publie aucun binaire. Lors d’une distribution sur GitHub,
 joindre les APK signés et leur archive de sources (option `--apk`).
 L’AAB reste hors des fichiers publiés.
@@ -211,7 +211,7 @@ Les entrées natives actuellement revues sont :
 | Xray-core (mode furtif) | Module `v1.260327.1-0.20261109052709-676eaf66f8f0` (commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, 26.11.9), MPL-2.0, ZIP canonique vérifié contre `go.sum`. Les fichiers `app/proxyman/inbound/worker.go`, `transport/internet/splithttp/dialer.go` et `transport/internet/reality/reality.go` compilés avec le correctif `xray-udp-queue.patch` (`tunnel/tools/libwg-go`) sont publiés sous `android/source-distribution/modified/` |
 | Modules Go | ZIP exact de chaque module qui a une empreinte de ZIP dans `go.sum` (29, dont les 28 liés dans `libwg-go.so`), avec ses `.mod` et `.info`. Cinq modules fournissent leur `.mod` seul pour le graphe élagué. btree, time et gVisor accompagnent le module WireGuard complet |
 | Runtime Go | Source officielle 1.27.4 (`go1.27.4.src.tar.gz`) de l’AAR approuvé et son patch `goruntime-go1.27.4-boottime.diff` avec son manifeste `goruntime-go1.27.4-boottime.json`, conservés dans `tunnel/tools/libwg-go` et épinglés par le patch 0003 (recette dans `android/source-distribution/README.md`) ; sans binaire de compilateur |
-| AAR WireGuard approuvé | `tunnel-1.0.20260102-fuzevpn-fgs.aar`, SHA-256 `35c3e2932dbfda8cd093b05d61e8d21cdd58797ca8fec1e4f2ce2804c0979815` (`WireGuardAarPolicy.APPROVED_SHA256`), avec AmneziaWG et Xray-core, assemblé à partir de l’AAR officiel (voir NATIVE_DEPENDENCIES.md) |
+| AAR WireGuard approuvé | `tunnel-1.0.20260102-fuzevpn-fgs.aar`, SHA-256 `0d563df342537d27aa4f9a07f257475676205d02c744d3a323b521d77275961b` (`WireGuardAarPolicy.APPROVED_SHA256`), avec AmneziaWG et Xray-core, assemblé à partir de l’AAR officiel (voir NATIVE_DEPENDENCIES.md) |
 
 `tools/import_wireguard_android.ps1` exporte l’étiquette amont avec
 `core.autocrlf=false` puis applique la série par

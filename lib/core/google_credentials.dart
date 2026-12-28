@@ -2,6 +2,8 @@ import 'dart:convert';
 
 import 'package:flutter/services.dart';
 
+import 'storage_retry.dart';
+
 abstract interface class GoogleCredentialGateway {
   Future<GoogleCredentialCapabilities> getCapabilities();
   Future<GoogleCredentialResult> signIn({
@@ -77,6 +79,7 @@ class NativeGoogleCredentialGateway
   NativeGoogleCredentialGateway({MethodChannel? channel})
     : _channel = channel ?? const MethodChannel('com.fuzevpn/google_auth');
   final MethodChannel _channel;
+  final StorageRetry _storage = StorageRetry();
 
   /// The one sign-in in flight. A cancelled or finished request is no longer
   /// this object, even if a later request reuses its identifier.
@@ -166,7 +169,7 @@ class NativeGoogleCredentialGateway
 
   @override
   Future<String?> readPendingAuthentication() async {
-    final raw = await _invoke('readPendingAuthentication');
+    final raw = await _stored('readPendingAuthentication');
     if (raw == null) return null;
     if (raw is! String || !_validPendingAuthentication(raw)) {
       throw GoogleCredentialException('secure_storage_corrupt');
@@ -179,13 +182,23 @@ class NativeGoogleCredentialGateway
     if (!_validPendingAuthentication(payload)) {
       throw GoogleCredentialException('invalid_pending_authentication');
     }
-    await _invoke('writePendingAuthentication', {'payload': payload});
+    await _stored('writePendingAuthentication', {'payload': payload});
   }
 
   @override
   Future<void> clearPendingAuthentication() async {
-    await _invoke('clearPendingAuthentication');
+    await _stored('clearPendingAuthentication');
   }
+
+  /// The ticket has one owner, who waits for each request before the next: one
+  /// refused for a moment is asked again here, in the same order.
+  Future<dynamic> _stored(String method, [Map<String, Object?>? arguments]) =>
+      _storage.run<dynamic>(
+        () => _invoke(method, arguments),
+        refused: (error) =>
+            error is GoogleCredentialException &&
+            error.code == 'secure_storage_failed',
+      );
 
   Future<dynamic> _invoke(
     String method, [

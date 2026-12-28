@@ -81,7 +81,7 @@ class SessionRenewalTest {
         override fun commit(rotation: SessionRotation) {
             commits += rotation
             memory[rotation.slots.access] = rotation.access
-            memory[rotation.slots.refresh] = rotation.refresh
+            rotation.refresh?.let { memory[rotation.slots.refresh] = it }
             memory.remove(rotation.slots.pending)
         }
         override val physical: Boolean get() = false
@@ -118,7 +118,7 @@ class SessionRenewalTest {
     @After fun noValueReachesTheLog() {
         val secrets = sent.flatMap { listOfNotNull(it.authorization?.removePrefix("Bearer "), it.request.url) } +
             sent.mapNotNull { runCatching { it.requestId }.getOrNull() } +
-            listOf(LEGACY, ACCESS_2, REFRESH_1, REFRESH_2, REFRESH_3)
+            listOf(LEGACY, ACCESS_2, REFRESH_1, REFRESH_2, REFRESH_3, GUEST)
         for (line in logs) for (secret in secrets) assertFalse("$line names a value", line.contains(secret))
     }
 
@@ -159,6 +159,12 @@ class SessionRenewalTest {
         assertEquals(mapOf("accept" to "application/json", "cache-control" to "no-store", "connection" to "close",
             "authorization" to "Bearer $REFRESH_1"), logout.headers)
         assertEquals(0, logout.body.size)
+        // A guest: its credential in the body, no token, and no consent (it was given with the guest).
+        val guest = SessionRenewalContract.guest(BASE, GUEST)
+        assertEquals("${BASE}v1/auth/guest", guest.url)
+        assertEquals(mapOf("accept" to "application/json", "cache-control" to "no-store", "connection" to "close",
+            "content-type" to "application/json; charset=utf-8"), guest.headers)
+        assertEquals("""{"guest_credential":"$GUEST"}""", String(guest.body, StandardCharsets.UTF_8))
     }
 
     @Test fun storedValuesHaveTheFormatDartWritesAndReads() {
@@ -702,6 +708,35 @@ class SessionRenewalTest {
         assertTrue(background.isEmpty())
     }
 
+    // Its token is nowhere else: the end erases it, and the server kept that session open until it expired.
+    @Test fun aStoredSessionThatAwaitsItsAdmissionIsLoggedOutToo() = runBlocking {
+        val pending = SecureStorageKeyPolicy.pendingSession()
+        val payload = """{"access_token":"pending-access","expires_at":"2099-01-01T00:00:00Z","admission":"registered"}"""
+        val waiting = PendingLogout("pending-access", PendingLogout.ACCESS)
+        fun queued() = PendingLogout.decode(memory.getValue(logouts))
+        // Dart could not read it, holds it already, or opened it over the session of an account.
+        memory[pending] = payload
+        assertTrue(renewal().logout(null, null))
+        assertEquals(listOf(waiting), queued())
+        reset()
+        memory[pending] = payload
+        assertTrue(renewal().logout(null, "pending-access"))
+        assertEquals(listOf(waiting), queued())
+        reset()
+        renewable(accessIn = Duration.ofMinutes(1))
+        memory[pending] = payload
+        assertTrue(renewal().logout(ACCOUNT, null))
+        assertEquals(listOf(PendingLogout(REFRESH_1, PendingLogout.REFRESH), waiting), queued())
+        // Unreadable, it holds back nothing of the rest.
+        for (unreadable in listOf("{not a session", UNAVAILABLE)) {
+            reset()
+            classic()
+            memory[pending] = unreadable
+            assertTrue(renewal().logout(ACCOUNT, null))
+            assertEquals(listOf(PendingLogout(LEGACY, PendingLogout.ACCESS)), queued())
+        }
+    }
+
     @Test fun anAnsweredLogoutIsRemovedAndA401IsDroppedAsAClientDefect() = runBlocking {
         for (status in listOf(200, 204, 401)) {
             reset()
@@ -1066,6 +1101,108 @@ class SessionRenewalTest {
         assertEquals(1, sent.size)
     }
 
+    // A guest holds no renewal grant: its credential opens its session again, when its access ends or
+    // when the API refuses it, and never for an access that is still good.
+    @Test fun aGuestSessionIsOpenedAgainOnlyWhenItsAccessEndsOrIsRefused() = runBlocking {
+        guest(accessIn = Duration.ofMinutes(6))
+        val renewal = renewal()
+        val first = guestPayload(Duration.ofMinutes(6))
+        assertEquals(first, renewal.guestAccessHoldingTunnel(ACCOUNT, GUEST, host))
+        assertTrue(sent.isEmpty())
+        clock = clock.plusSeconds(120)
+        answers += { guestAnswer() }
+        val second = renewal.guestAccessHoldingTunnel(ACCOUNT, GUEST, host)
+        assertEquals(AccessGrant(ACCESS_2, clock.plus(Duration.ofDays(30))).encode(), second)
+        assertEquals(second, memory[slots.access])
+        assertEquals("v1/auth/guest", sent.single().path)
+        assertEquals(first, commits.single().previousAccess)
+        assertNull("a guest holds no renewal grant", commits.single().refresh)
+        assertNull(memory[slots.refresh])
+        // Refused: opened again. Refused once Flutter had replaced it: the stored access answers.
+        answers += { guestAnswer("access-3") }
+        val third = renewal.guestAccessHoldingTunnel(ACCOUNT, GUEST, host, refusedAccess = second)
+        assertEquals("access-3", AccessGrant.decode(third)!!.token)
+        assertEquals(third, renewal.guestAccessHoldingTunnel(ACCOUNT, GUEST, host, refusedAccess = second))
+        assertEquals(2, sent.size)
+    }
+
+    @Test fun aDeviceClockAheadNeverChurnsGuestSessions() = runBlocking {
+        skew = Duration.ofDays(60)
+        guest(accessIn = Duration.ofMinutes(1))
+        val renewal = renewal()
+        answers += { guestAnswer() }
+        val access = renewal.guestAccessHoldingTunnel(ACCOUNT, GUEST, host)
+        // Over for that clock, for thirty days more by the lifetime the server stated.
+        clock = clock.plus(Duration.ofDays(20))
+        assertEquals(access, renewal.guestAccessHoldingTunnel(ACCOUNT, GUEST, host))
+        assertEquals(1, sent.size)
+        clock = clock.plus(Duration.ofDays(10))
+        answers += { guestAnswer("access-3") }
+        assertEquals("access-3", AccessGrant.decode(renewal.guestAccessHoldingTunnel(ACCOUNT, GUEST, host))!!.token)
+    }
+
+    @Test fun eachAnswerToAGuestCredentialHasItsOutcome() = runBlocking {
+        val refused = SessionRenewalException.UNAUTHORIZED
+        val passing = SessionRenewalException.UNAVAILABLE
+        fun body(user: String = ACCOUNT, kind: String = "guest") =
+            """{"access_token":"$ACCESS_2","expires_at":"${clock.plus(Duration.ofDays(30))}","user_id":"$user","identity_kind":"$kind"}"""
+        for ((case, code, answer) in listOf<Triple<String, String, () -> SessionRenewalContract.Response>>(
+            Triple("malformed or unknown", refused) { response(400, """{"error":"invalid_guest_request"}""") },
+            Triple("revoked", refused) { response(401, """{"error":"unauthorized"}""") },
+            Triple("an account now", refused) { response(409, """{"error":"account_login_required"}""") },
+            Triple("another account", refused) { response(201, body(user = "account-2")) },
+            Triple("no answer", passing) { throw SessionTransportFailure() },
+            Triple("busy", passing) { response(429, """{"error":"rate_limited"}""", retryAfter = "40") },
+            Triple("down", passing) { response(503, """{"error":"server_error"}""") },
+            Triple("captive portal", passing) { response(302, "<html>") },
+            Triple("unreadable", passing) { response(201, "{}") },
+            Triple("not a guest", passing) { response(201, body(kind = "registered")) },
+            Triple("may be cached", passing) { response(201, body(), cacheControl = "max-age=60") },
+        )) {
+            // Over: nothing to present. Still valid: kept whatever the answer.
+            for ((accessIn, kept) in listOf(Duration.ofMinutes(-1) to false, Duration.ofMinutes(2) to true)) {
+                reset()
+                guest(accessIn)
+                val renewal = renewal()
+                answers += { answer() }
+                val outcome = runCatching { renewal.guestAccessHoldingTunnel(ACCOUNT, GUEST, host) }
+                if (kept) assertEquals(case, guestPayload(accessIn), outcome.getOrThrow())
+                else assertEquals(case, code, (outcome.exceptionOrNull() as SessionRenewalException).code)
+                assertEquals(case, guestPayload(accessIn), memory[slots.access])
+                assertTrue(case, commits.isEmpty())
+                assertEquals(case, 1, sent.size)
+                // Refused by the API, that access is presented no more.
+                answers += { answer() }
+                clock = clock.plusSeconds(60)
+                assertEquals(case, code, assertThrows(SessionRenewalException::class.java) {
+                    runBlocking { renewal.guestAccessHoldingTunnel(ACCOUNT, GUEST, host, refusedAccess = memory[slots.access]) } }.code)
+            }
+        }
+    }
+
+    @Test fun aGuestSessionWaitsForTheDelayTheServerAskedFor() = runBlocking {
+        guest(accessIn = Duration.ofMinutes(-1))
+        val renewal = renewal()
+        answers += { response(429, """{"error":"rate_limited"}""", retryAfter = "40") }
+        fun asked() = assertThrows(SessionRenewalException::class.java) {
+            runBlocking { renewal.guestAccessHoldingTunnel(ACCOUNT, GUEST, host) } }
+        assertEquals(40L, asked().retryAfterSeconds)
+        clock = clock.plusSeconds(30)
+        assertEquals(10L, asked().retryAfterSeconds)
+        assertEquals(1, sent.size)
+        clock = clock.plusSeconds(10)
+        answers += { guestAnswer() }
+        assertEquals(ACCESS_2, AccessGrant.decode(renewal.guestAccessHoldingTunnel(ACCOUNT, GUEST, host))!!.token)
+    }
+
+    @Test fun aGuestAnswerForASessionThatEndedIsNeverCommitted() = runBlocking {
+        guest(accessIn = Duration.ofMinutes(-1))
+        answers += { current = false; guestAnswer() }
+        assertThrows(VpnNativeException::class.java) {
+            runBlocking { renewal().guestAccessHoldingTunnel(ACCOUNT, GUEST, host) } }
+        assertTrue(commits.isEmpty())
+    }
+
     @Test fun logsNameOnlyRoutesAndStatuses() = runBlocking {
         renewable(accessIn = Duration.ofMinutes(1))
         answers += { response(503, """{"error":"server_error"}""") }
@@ -1100,6 +1237,17 @@ class SessionRenewalTest {
         memory[slots.refresh] = RefreshGrant(REFRESH_1, clock.plus(refreshIn)).encode()
     }
 
+    private fun guestPayload(accessIn: Duration) = AccessGrant("access-1", START.plus(accessIn)).encode()
+
+    /** A guest whose access ends [accessIn] from START. */
+    private fun guest(accessIn: Duration) {
+        clock = START
+        memory[slots.access] = guestPayload(accessIn)
+    }
+
+    private fun guestAnswer(access: String = ACCESS_2) = response(201, """{"access_token":"$access",""" +
+        """"expires_at":"${clock.plus(Duration.ofDays(30))}","user_id":"$ACCOUNT","identity_kind":"guest"}""")
+
     private fun newAccess() = AccessGrant(ACCESS_2, clock.plus(Duration.ofHours(1)))
 
     private fun pairBody(access: String = ACCESS_2, refresh: String = REFRESH_2, accessExpiry: Instant = clock.plus(Duration.ofHours(1))) =
@@ -1128,6 +1276,7 @@ class SessionRenewalTest {
         const val REFRESH_1 = "fr1.refresh-1"
         const val REFRESH_2 = "fr1.refresh-2"
         const val REFRESH_3 = "fr1.refresh-3"
+        const val GUEST = "AAECAwQFBgcICQoLDA0ODxAREhMUFRYXGBkaGxwdHh8"
         const val ID = "AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"
         /** Stored values whose read throws, as SecureKeystoreStore's would. */
         const val UNDECRYPTABLE = "<undecryptable>"

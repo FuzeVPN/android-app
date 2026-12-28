@@ -21,4 +21,5 @@
     <string name="vpn_notification_waiting_network">در انتظار شبکه · %1$s</string>
     <string name="vpn_tile_waiting_network">در انتظار شبکه · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
+    <string name="vpn_network_cut_by_update">برنامه از زمان به‌روزرسانی به هیچ سروری وصل نشده است. گاهی Android شبکهٔ برنامه را مسدود می‌کند. دستگاه را دوباره راه‌اندازی کنید.</string>
 </resources>

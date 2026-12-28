@@ -40,6 +40,10 @@ class AppLocalizationsHa extends AppLocalizations {
       'An ajiye zaman shiganku. Ku sake gwadawa don dawo da asusunku; har yanzu kuna iya sarrafa haɗin VPN a nan.';
 
   @override
+  String get network_cutByUpdate =>
+      'Tun bayan da aka sabunta manhajar, ba ta haɗu da wata sabar ba. Wani lokaci Android tana toshe hanyar sadarwar manhajar. Ku kashe na’urar, sannan ku sake kunna ta.';
+
+  @override
   String get action_retry => 'Sake gwadawa';
 
   @override
@@ -199,7 +203,7 @@ class AppLocalizationsHa extends AppLocalizations {
   String get validation_required => 'Ana buƙatar cika wannan filin.';
 
   @override
-  String get validation_email => 'Shigar da ingantaccen adireshin imel.';
+  String get validation_email => 'Ku shigar da ingantaccen adireshin imel.';
 
   @override
   String get validation_password =>
@@ -211,18 +215,18 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get validation_phone =>
-      'Yi amfani da tsarin ƙasa da ƙasa, misali +33612345678.';
+      'Ku yi amfani da tsarin ƙasa da ƙasa, misali +33612345678.';
 
   @override
   String get validation_country =>
-      'Yi amfani da lambar ƙasa mai haruffa biyu, misali FR.';
+      'Ku yi amfani da lambar ƙasa mai haruffa biyu, misali FR.';
 
   @override
   String get passwordReset_title => 'Sake saita kalmar sirri';
 
   @override
   String get passwordReset_description =>
-      'Shigar da adireshin imel na asusunku don neman hanyar haɗin sake saita kalmar sirri.';
+      'Ku shigar da adireshin imel na asusunku don neman hanyar haɗin sake saita kalmar sirri.';
 
   @override
   String get passwordReset_send => 'Aika hanyar haɗi';
@@ -279,11 +283,11 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get splitTunnel_lockdownActive =>
-      'An kunna “Toshe haɗi ba tare da VPN ba” a Android: manhajojin da aka yi wa alama ba su da damar shiga intanet ko kaɗan.';
+      'An kunna “Toshe haɗi ba tare da VPN ba” (Block connections without VPN) a Android: manhajojin da aka yi wa alama ba su da damar shiga intanet ko kaɗan.';
 
   @override
   String get splitTunnel_lockdownNote =>
-      'Idan an kunna “Toshe haɗi ba tare da VPN ba” a Android, manhajojin da aka yi wa alama ba su da damar shiga intanet ko kaɗan.';
+      'Idan an kunna “Toshe haɗi ba tare da VPN ba” (Block connections without VPN) a Android, manhajojin da aka yi wa alama ba su da damar shiga intanet ko kaɗan.';
 
   @override
   String get connection_location => 'Wuri';
@@ -474,7 +478,7 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Wani VPN yana aiki. Idan an saita shi a matsayin VPN mai aiki koyaushe, ku kashe hakan a saitunan VPN na Android.';
+      'Wani VPN yana aiki ko an saita shi a matsayin “VPN mai aiki koyaushe” (Always-on VPN). Idan haka aka saita shi, ku kashe wannan saitin a saitunan VPN na Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -731,7 +735,7 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Ku sake fara haɗi, kuma ku karɓi buƙatar izinin Android.';
+      'Ku karɓi buƙatar Android. Idan ba ta bayyana ba, ku kashe “VPN mai aiki koyaushe” na wata manhaja.';
 
   @override
   String get notice_wireguardTimeout_title => 'Sabar ba ta amsawa';
@@ -823,7 +827,7 @@ class AppLocalizationsHa extends AppLocalizations {
       'vpn_permission_denied':
           'Android ta ƙi izinin VPN. Ku sake fara haɗi, kuma ku karɓi buƙatar tsarin.',
       'vpn_permission_other_vpn':
-          'Android ba ta ba FuzeVPN izinin VPN ba saboda wata manhajar VPN tana aiki. Idan an saita ta a matsayin VPN mai aiki koyaushe, ku kashe hakan a saitunan VPN na Android, sannan ku sake gwadawa.',
+          'Android ba ta ba FuzeVPN izinin VPN ba saboda wata manhajar VPN tana aiki. Idan an saita ta a matsayin “VPN mai aiki koyaushe” (Always-on VPN), ku kashe hakan a saitunan VPN na Android, sannan ku sake gwadawa.',
       'revoked_identity_device_limit':
           'An cire damar VPN ta wannan na’ura kuma an kai iyakar na’urori. Ku cire na’ura a ƙarƙashin Asusu → Sarrafa na’urorina.',
       'tunnel_start_unexpected':
@@ -993,10 +997,22 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get notice_apiUnreachable_stealth =>
-      'FuzeVPN ba ta amsawa daga wannan cibiyar sadarwa. Ku zaɓi yarjejeniyar Atomatik ko Stealth don haɗawa duk da haka.';
+      'FuzeVPN ba ta amsawa daga wannan cibiyar sadarwa. Ku zaɓi ƙa’idar Atomatik ko Stealth don haɗawa duk da haka.';
 
   @override
   String get notice_retryLater => 'Ku sake gwadawa bayan ɗan lokaci.';
+
+  @override
+  String get notice_tooManyAttempts =>
+      'Kun gwada sau da yawa. Ku jira kafin ku sake gwadawa; hakan na iya ɗaukar har zuwa awa ɗaya.';
+
+  @override
+  String get notice_claimPending =>
+      'An riga an sayi biyan kuɗin VPN da wannan adireshin imel. Don ƙirƙirar asusun, ku buɗe imel ɗin da muka aiko muku yanzun nan.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Ana kan yin sayayya a shafin yanar gizon da wannan adireshin imel. Ku kammala sayayyar ko ku soke ta, ko kuma ku yi amfani da wani adireshin imel.';
 
   @override
   String notice_retryAfter(int seconds) {
@@ -1085,14 +1101,12 @@ class AppLocalizationsHa extends AppLocalizations {
       'openvpn_profile_rejected': 'An ƙi bayanin martabar OpenVPN',
       'openvpn_identity_inconsistent': 'Shaidar OpenVPN ba ta dace ba',
       'tls_handshake_failed': 'An ƙi tattaunawar OpenVPN',
-      'tls_alert_unknown_ca':
-          'Ba a gane takardar shaidar abokin ciniki ta OpenVPN ba',
-      'tls_alert_bad_certificate':
-          'An ƙi takardar shaidar abokin ciniki ta OpenVPN',
+      'tls_alert_unknown_ca': 'Ba a gane takardar shaidar na’ura ta OpenVPN ba',
+      'tls_alert_bad_certificate': 'An ƙi takardar shaidar na’ura ta OpenVPN',
       'tls_alert_unsupported_certificate':
           'Ba a goyi bayan takardar shaidar OpenVPN ba',
       'tls_client_certificate_required':
-          'Ana buƙatar takardar shaidar abokin ciniki ta OpenVPN',
+          'Ana buƙatar takardar shaidar na’ura ta OpenVPN',
       'tls_alert_misc': 'Gargaɗin TLS na OpenVPN',
       'tls_signature_algorithm_rejected':
           'Ba a goyi bayan sa hannun OpenVPN ba',
@@ -1119,8 +1133,8 @@ class AppLocalizationsHa extends AppLocalizations {
       'openvpn_core_status_error': 'OpenVPN Core ya ƙare da kuskure',
       'openvpn_stopped_before_connected': 'OpenVPN ya tsaya kafin haɗi',
       'openvpn_auth_failed': 'An ƙi tantancewar OpenVPN',
-      'openvpn_client_setup_failed': 'Saitin abokin ciniki na OpenVPN ya gaza',
-      'openvpn_client_halted': 'Abokin ciniki na OpenVPN ya katse',
+      'openvpn_client_setup_failed': 'Saitin manhajar OpenVPN ya gaza',
+      'openvpn_client_halted': 'Manhajar OpenVPN ta katse',
       'openvpn_client_restart': 'An nemi sake farawar OpenVPN',
       'openvpn_inactive_timeout': 'OpenVPN bai yi aiki ba na dogon lokaci',
       'openvpn_session_expired': 'Zaman OpenVPN ya ƙare',
@@ -1157,7 +1171,7 @@ class AppLocalizationsHa extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth ba ya samuwa',
       'stealth_handshake_timeout': 'Stealth bai amsa ba',
       'cached_profile_unavailable': 'Babu haɗin da aka adana',
-      'other': 'Kuskuren VPN na asali wanda ba a rarraba ba',
+      'other': 'Kuskuren VPN da ba a sani ba',
     });
     return '$_temp0';
   }
@@ -1204,7 +1218,7 @@ class AppLocalizationsHa extends AppLocalizations {
       'vpn_permission_denied':
           'Ku ba da izini ga FuzeVPN a cikin buƙatar Android don ci gaba.',
       'vpn_permission_other_vpn':
-          'Android ba ta ba FuzeVPN izinin VPN ba saboda wata manhajar VPN tana aiki. Idan an saita ta a matsayin VPN mai aiki koyaushe, ku kashe hakan a saitunan VPN na Android, sannan ku sake gwadawa.',
+          'Android ba ta ba FuzeVPN izinin VPN ba saboda wata manhajar VPN tana aiki. Idan an saita ta a matsayin “VPN mai aiki koyaushe” (Always-on VPN), ku kashe hakan a saitunan VPN na Android, sannan ku sake gwadawa.',
       'vpn_permission_request_failed':
           'Android ba ta iya buɗe allon izinin VPN ba.',
       'wireguard_foreground_service_unavailable':
@@ -1261,14 +1275,13 @@ class AppLocalizationsHa extends AppLocalizations {
       'tls_alert_unsupported_certificate':
           'Sabar ba ta goyi bayan nau’in takardar shaida mai tsaro da Android ke amfani da shi ba.',
       'tls_client_certificate_required':
-          'Sabar tana buƙatar takardar shaidar abokin ciniki, amma OpenVPN Core ya kasa gabatar da ɗaya.',
+          'Sabar tana buƙatar takardar shaidar na’ura, amma OpenVPN Core ya kasa gabatar da ita.',
       'tls_alert_misc':
           'Sabar ta aika gargaɗin TLS wanda ba ya cikin rukunin takardar shaida ko sigar.',
       'tls_signature_algorithm_rejected':
           'Sabar ta ƙi tsarin ECDSA P-256 na maɓallin Android Keystore.',
       'tls_handshake_rejected': 'Sabar ta katse tattaunawar TLS kafin haɗi.',
-      'tls_version_rejected':
-          'Abokin ciniki da sabar ba su da sigar TLS iri ɗaya.',
+      'tls_version_rejected': 'Na’ura da sabar ba su da sigar TLS iri ɗaya.',
       'tls_certificate_expired':
           'Takardar shaidar da aka gabatar yayin haɗi ta ƙare.',
       'tls_certificate_revoked':
@@ -1309,9 +1322,9 @@ class AppLocalizationsHa extends AppLocalizations {
           'Madauki na OpenVPN na asali ya tsaya kafin CONNECTED, ba tare da bayyanannen kuskure daga Core ba.',
       'openvpn_auth_failed': 'Sabar OpenVPN ta ƙi tantance bayanin martaba.',
       'openvpn_client_setup_failed':
-          'OpenVPN Core ya kasa shirya abokin ciniki kafin haɗin hanyar sadarwa.',
+          'OpenVPN Core ya kasa shirya manhajar OpenVPN kafin haɗin hanyar sadarwa.',
       'openvpn_client_halted':
-          'OpenVPN Core ya karɓi umarnin dakatar da abokin ciniki na ƙarshe.',
+          'OpenVPN Core ya karɓi umarnin ƙarshe na dakatar da manhajar OpenVPN.',
       'openvpn_client_restart':
           'OpenVPN Core ya nemi sake farawar zaman sufurinsa.',
       'openvpn_inactive_timeout':
@@ -1326,7 +1339,7 @@ class AppLocalizationsHa extends AppLocalizations {
       'openvpn_ntlm_crypto_unavailable':
           'Bayanin martaba yana neman ɓoyewar NTLM wadda ba ta samuwa a wannan sigar.',
       'openvpn_feature_unsupported':
-          'Bayanin martaba ko sabar yana buƙatar fasalin da ya ɓace daga wannan abokin ciniki na Android.',
+          'Bayanin martaba ko sabar yana buƙatar fasalin da ya ɓace daga wannan manhajar Android.',
       'network_unavailable':
           'Babu hanyar sadarwa ta zahiri da za a iya amfani da ita.',
       'network_lost': 'An dakatar da ramin bayan hanyar sadarwa ta ɓace.',
@@ -1367,13 +1380,13 @@ class AppLocalizationsHa extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth yana buƙatar bayanin martabar WireGuard da ke aiki. Ku sake gwadawa idan ana iya isa ga FuzeVPN ko ku zaɓi wata ƙa’ida.',
       'stealth_engine_unavailable':
-          'Stealth ba zai iya farawa a wannan na’urar ba. Ku zaɓi Atomatik ko WireGuard.',
+          'Stealth ba zai iya farawa a wannan na’urar ba. Ku zaɓi wata ƙa’ida.',
       'stealth_handshake_timeout':
-          'Rami bai amsa ta hanyar Stealth ba. Ku sake gwadawa daga baya ko ku zaɓi wani wuri.',
+          'Sabar ba ta amsa ta hanyar Stealth ba. Ku sake gwadawa daga baya ko ku zaɓi wata ƙa’ida.',
       'cached_profile_unavailable':
           'Ba a iya isa FuzeVPN kuma babu haɗin da aka adana da ya dace da wannan wuri. Ku sake gwadawa daga baya.',
       'other':
-          'Wani reshe na asali wanda ba a rubuta ba ya gaza. Ku aika lambar rahoton bincike da ke ƙasa ga tallafi.',
+          'VPN ya ci karo da kuskuren da ba a sani ba. Ku aika lambar da ke ƙasa ga tallafi.',
     });
     return '$_temp0';
   }
@@ -1401,6 +1414,10 @@ class AppLocalizationsHa extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Ba a iya tabbatar da haɗin OpenVPN ba. An dakatar da shi don tsaro. Ku sake gwadawa.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Manhajar ba ta iya ajiye bayananta da aka kare ba. Ku samar da sarari a na’urar, sannan ku sake gwadawa.';
 
   @override
   String get openvpnCleanup_title => 'An soke bayanin martabar OpenVPN';
@@ -1460,7 +1477,7 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'An kunna VPN mai aiki koyaushe; ana buƙatar kunna toshe haɗi ba tare da VPN ba';
+      'An kunna “VPN mai aiki koyaushe”; ana buƙatar kunna toshe haɗi ba tare da VPN ba';
 
   @override
   String get protection_inactive => 'Kariyar tsarin ba ta aiki';
@@ -1476,7 +1493,7 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android tana sarrafa VPN mai aiki koyaushe da toshe haɗin da ke wajen VPN. Ku tabbata an zaɓi FuzeVPN, sannan ku kunna toshewa a saitunan tsarin.';
+      'Android tana sarrafa “VPN mai aiki koyaushe” (Always-on VPN) da toshe haɗin da ke wajen VPN. Ku tabbata an zaɓi FuzeVPN, sannan ku kunna toshewa a saitunan tsarin.';
 
   @override
   String get protection_dialogOpen => 'Buɗe saituna';
@@ -1764,8 +1781,15 @@ class AppLocalizationsHa extends AppLocalizations {
       'Zaɓinku yana aiki yanzu, amma ba a iya ajiye shi ba. Ku sake gwadawa don ci gaba da shi bayan kun rufe manhajar.';
 
   @override
+  String get notice_choicesUnread_title => 'Ba a iya karanta zaɓuɓɓukanku ba';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Manhajar ba ta iya karanta ƙa’ida ko wurin da kuka zaɓa ba. Ku duba ƙa’ida da wurin da ake nunawa.';
+
+  @override
   String get connection_androidDisconnectHint =>
-      'Idan Android ta ci gaba da kunna VPN, ku kashe VPN mai aiki koyaushe a saitunan da za su buɗe.';
+      'Idan Android ta ci gaba da kunna VPN, ku kashe “VPN mai aiki koyaushe” (Always-on VPN) a saitunan da za su buɗe.';
 
   @override
   String get protection_learnMore => 'Koyi game da kariyar Android';
@@ -1805,7 +1829,7 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get protection_guideStep3 =>
-      'Ku kunna VPN mai aiki koyaushe, sannan ku kunna Toshe haɗi ba tare da VPN ba, idan waɗannan zaɓuɓɓukan suna nan.';
+      'Ku kunna “VPN mai aiki koyaushe” (Always-on VPN), sannan ku kunna “Toshe haɗi ba tare da VPN ba” (Block connections without VPN), idan waɗannan zaɓuɓɓukan suna nan.';
 
   @override
   String get protection_guideManufacturers =>
@@ -1816,7 +1840,7 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get protection_guideDisable =>
-      'A cikin waɗannan saitunan, ku kashe toshe haɗi ba tare da VPN ba don ba da damar shiga intanet ba tare da VPN ba. Ku kuma kashe VPN mai aiki koyaushe idan ba ku son Android ta sake kunna shi.';
+      'A cikin waɗannan saitunan, ku kashe “Toshe haɗi ba tare da VPN ba” (Block connections without VPN) don ba da damar shiga intanet ba tare da VPN ba. Ku kuma kashe “VPN mai aiki koyaushe” (Always-on VPN) idan ba ku son Android ta sake kunna shi.';
 
   @override
   String get protection_guideManual =>
@@ -2037,7 +2061,7 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get externalLink_elsewhere =>
-      'Buɗe wannan hanyar haɗi a wayarka ko kwamfutarka.';
+      'Ku buɗe wannan hanyar haɗi a wayarku ko kwamfutarku.';
 
   @override
   String get externalLink_copy => 'Kwafi hanyar haɗi';
@@ -2104,8 +2128,8 @@ class AppLocalizationsHa extends AppLocalizations {
       'Babu tsare-tsare da ake samu yanzu. Ku sake gwadawa daga baya.';
 
   @override
-  String get billing_comingSoon =>
-      'Biyan kuɗi zai kasance nan ba da jimawa ba.';
+  String get billing_purchaseRefused =>
+      'Ba za a iya sayen biyan kuɗi da wannan asusun a yanzu ba. Wataƙila wani biya ko mayar da kuɗi yana gudana har yanzu, ko kuma bayanan asusunku ba su cika ba: ku duba su a gidan yanar gizon FuzeVPN, ko ku sake gwadawa daga baya.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2253,6 +2277,26 @@ class AppLocalizationsHa extends AppLocalizations {
       'An riga an danganta wannan sayayya da asusun FuzeVPN. Ku shiga wannan asusun don samun damar biyan kuɗinku.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Idan babu asusu, ba za a iya sake yi wa wannan na’ura rajista ba. Ku ƙirƙiri asusunku ko ku shiga asusu don amfani da biyan kuɗinku a nan.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'An cire wannan na’ura daga asusunku, don haka VPN ɗinta ba zai iya ci gaba da aiki ba. Ku dakatar da shi, sannan ku shiga asusunku don sake yi wa na’urar rajista.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Kwafe-kwafen manhajar da aka shigar a baya sun cike duk guraben na’urori na biyan kuɗinku. Ku ƙirƙiri asusunku ko ku shiga asusu don ganin su da cire ɗaya.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Sabar da wannan na’ura ke amfani da ita yanzu ta cika ko ba ta samuwa. Ku sake gwadawa daga baya. Don canza wuri yanzun nan, ku ƙirƙiri asusunku ko ku shiga asusu.';
+
+  @override
+  String get guest_removeDevice =>
+      'Kuna amfani da FuzeVPN ba tare da kun shiga asusu ba. Da zarar an cire ta, wannan na’ura na iya rasa damar amfani da biyan kuɗinku. Don kiyaye wannan damar, da farko ku ƙirƙiri asusunku ko ku shiga asusu.';
+
+  @override
   String get guest_signOutWarning =>
       'Kuna iya sake samun biyan kuɗinku ta hanyar dawo da sayayya da asusun Google Play iri ɗaya.';
 
@@ -2299,6 +2343,15 @@ class AppLocalizationsHa extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Ba a iya kare zaman shiganku a wannan na’ura ba. Ku sake gwadawa.';
+
+  @override
+  String get guest_storageLost =>
+      'A wannan na’ura, ba za a iya ƙara karanta bayanan manhajar da aka kare ba. Ku sake shiga asusu.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Idan kun yi biyan kuɗi ba tare da asusu ba, ku zaɓi “$restore”.';
+  }
 
   @override
   String get guest_premiumRequired => 'Ku zaɓi biyan kuɗi don kunna VPN ɗinku.';

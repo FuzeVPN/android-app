@@ -13,6 +13,7 @@ import 'package:fuzevpn_android/l10n/app_copy.dart';
 import 'package:fuzevpn_android/l10n/app_languages.dart';
 import 'package:fuzevpn_android/l10n/app_localization_delegates.dart';
 import 'package:fuzevpn_android/l10n/generated/app_localizations.dart';
+import 'package:fuzevpn_android/widgets/page_messages.dart';
 
 const _billingReview = bool.fromEnvironment('FUZEVPN_BILLING_REVIEW');
 
@@ -80,6 +81,52 @@ void main() {
     expect(find.byKey(const ValueKey('subscription-manage')), findsNothing);
     expect(find.byKey(const ValueKey('subscription-restore')), findsNothing);
   });
+
+  for (final double scale in const [1, 2]) {
+    testWidgets('the buttons stay in place while the access is checked, text '
+        'at ${(scale * 100).round()} %', (tester) async {
+      tester.view.physicalSize = const Size(360, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = scale;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      final semantics = tester.ensureSemantics();
+      final api = _BillingApi();
+      final account = BillingAccount(
+        userId: 'amazon-user',
+        accessToken: 'amazon-session',
+        scope: Object(),
+      );
+      final billing = BillingController(
+        gateway: const UnavailablePlayBillingGateway.otherStore(),
+        api: api,
+        currentAccount: () => account,
+      );
+      addTearDown(billing.dispose);
+      await billing.refreshSubscription();
+      await tester.pumpWidget(_app(billing));
+      final refresh = find.byKey(const ValueKey('subscription-refresh'));
+      await tester.ensureVisible(refresh);
+      await tester.pumpAndSettle();
+      final copy = AppLocalizations.of(tester.element(refresh));
+      Finder read(String text) =>
+          find.bySemanticsLabel(RegExp(RegExp.escape(text)));
+      final Rect place = tester.getRect(refresh);
+
+      final answer = api.heldSubscription = Completer<void>();
+      await tester.tap(refresh);
+      await tester.pump();
+      expect(read(copy.billing_checkingAccess), findsOne);
+      expect(read(copy.billing_otherStore), findsNothing);
+      expect(tester.getRect(refresh), place);
+      answer.complete();
+      await tester.pumpAndSettle();
+      expect(read(copy.billing_checkingAccess), findsNothing);
+      expect(read(copy.billing_otherStore), findsOne);
+      expect(tester.getRect(refresh), place);
+      semantics.dispose();
+    });
+  }
 
   setUpAll(() async {
     if (!_billingReview) return;
@@ -203,7 +250,12 @@ void main() {
       final copy = AppLocalizations.of(
         tester.element(find.byKey(const ValueKey('subscription-selection'))),
       );
-      expect(find.text(copy.billing_comingSoon), findsWidgets);
+      // The API cannot be read: this is said, with a way to ask again.
+      expect(find.text(copy.guest_serviceUnavailable), findsWidgets);
+      expect(
+        find.byKey(const ValueKey('subscription-retry-plans')),
+        findsOneWidget,
+      );
       expect(fixture.gateway.launchedPlans, isEmpty);
       expect(tester.takeException(), isNull);
     },
@@ -425,27 +477,28 @@ void main() {
     },
   );
 
-  testWidgets('active web access hides purchase and Google management', (
-    tester,
-  ) async {
-    final fixture = _BillingFixture()
-      ..api.subscription = const BillingSubscription(
-        status: 'active',
-        hasAccess: true,
-        provider: 'sumup',
+  for (final provider in ['sumup', 'paypal', 'nowpayments']) {
+    testWidgets('active web access ($provider) hides purchase and Google '
+        'management', (tester) async {
+      final fixture = _BillingFixture()
+        ..api.subscription = BillingSubscription(
+          status: 'active',
+          hasAccess: true,
+          provider: provider,
+        );
+      addTearDown(fixture.controller.dispose);
+      await tester.pumpWidget(_app(fixture.controller));
+      await tester.tap(find.byKey(const ValueKey('subscription-refresh')));
+      await tester.pumpAndSettle();
+      final copy = AppLocalizations.of(
+        tester.element(find.byType(SubscriptionCard)),
       );
-    addTearDown(fixture.controller.dispose);
-    await tester.pumpWidget(_app(fixture.controller));
-    await tester.tap(find.byKey(const ValueKey('subscription-refresh')));
-    await tester.pumpAndSettle();
-    final copy = AppLocalizations.of(
-      tester.element(find.byType(SubscriptionCard)),
-    );
-    expect(find.text(copy.billing_webManaged), findsOneWidget);
-    expect(find.byKey(const ValueKey('subscription-open')), findsNothing);
-    expect(find.byKey(const ValueKey('subscription-manage')), findsNothing);
-    expect(fixture.gateway.launchedPlans, isEmpty);
-  });
+      expect(find.text(copy.billing_webManaged), findsOneWidget);
+      expect(find.byKey(const ValueKey('subscription-open')), findsNothing);
+      expect(find.byKey(const ValueKey('subscription-manage')), findsNothing);
+      expect(fixture.gateway.launchedPlans, isEmpty);
+    });
+  }
 
   // Review round 2 (probe W1): a web subscriber whose device holds another
   // account's Play receipt is never told Google Play manages the subscription.
@@ -580,7 +633,7 @@ void main() {
     final copy = AppLocalizations.of(
       tester.element(find.byKey(const ValueKey('subscription-selection'))),
     );
-    expect(find.text(copy.billing_comingSoon), findsNothing);
+    expect(find.text(copy.billing_purchaseRefused), findsNothing);
     expect(find.text(copy.billing_restoreEmpty), findsNothing);
     final manage = find.byKey(const ValueKey('subscription-selection-manage'));
     await tester.ensureVisible(manage);
@@ -843,9 +896,19 @@ Widget _app(
         )
       : null,
   home: Scaffold(
-    body: SingleChildScrollView(
-      padding: const EdgeInsets.all(16),
-      child: SubscriptionCard(controller: controller),
+    // As the account page, which tells what became of the card's actions.
+    body: ListenableBuilder(
+      listenable: controller,
+      builder: (context, _) => PageMessages(
+        others: [
+          if (controller.outcomeMessageKey case final String key)
+            BillingMessage(messageKey: key),
+        ],
+        child: SingleChildScrollView(
+          padding: const EdgeInsets.all(16),
+          child: SubscriptionCard(controller: controller),
+        ),
+      ),
     ),
   ),
 );
@@ -952,6 +1015,7 @@ PlaySubscriptionPlan _withTrial(PlaySubscriptionPlan recurring) =>
 class _BillingApi implements BillingApiRepository {
   bool contextUnavailable = false;
   Completer<void>? heldContext;
+  Completer<void>? heldSubscription;
   int subscriptionRequests = 0;
   int contextRequests = 0;
   BillingSubscription subscription = const BillingSubscription(
@@ -961,6 +1025,7 @@ class _BillingApi implements BillingApiRepository {
   @override
   Future<BillingSubscription> getSubscription(String token) async {
     subscriptionRequests++;
+    await heldSubscription?.future;
     return subscription;
   }
 

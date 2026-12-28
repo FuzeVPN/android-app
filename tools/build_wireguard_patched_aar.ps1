@@ -44,7 +44,7 @@ $runtimeUpdatePatch = Join-Path $root 'patches\wireguard-android\0003-go-runtime
 $copiedRuntimeUpdatePatch = Join-Path $sourceRoot 'patches\fuzevpn\0003-go-runtime-and-handshake-update.patch'
 $stealthEnginePatch = Join-Path $root 'patches\wireguard-android\0004-stealth-engine-xray-core.patch'
 $copiedStealthEnginePatch = Join-Path $sourceRoot 'patches\fuzevpn\0004-stealth-engine-xray-core.patch'
-$expectedStealthEnginePatchSha256 = '74ac14262ff305bf427c51957664c7671270f190b579d315d90d39812e8b3be7'
+$expectedStealthEnginePatchSha256 = 'd2ca1576e0076ecf8e5eb1afce4586982cedd90e0b94f49d116a995ea6d73316'
 $amneziaWgPatch = Join-Path $root 'patches\wireguard-android\0005-amneziawg.patch'
 $copiedAmneziaWgPatch = Join-Path $sourceRoot 'patches\fuzevpn\0005-amneziawg.patch'
 $expectedAmneziaWgPatchSha256 = '0ae0faa4f428425df4641e46c9e3c1880bf7815edc5ac24ab00b0f7a219ac350'
@@ -63,7 +63,7 @@ $expectedXrayCore = [ordered]@{
     commit = '676eaf66f8f05d4d558ee7a74b4736623d3feeb9'
     engineVersion = '26.11.9'
 }
-$expectedXrayPatchManifestSha256 = '08d43e5302bce1ae7326df82df18b0951a7378da43a76719f403f23de0d5798a'
+$expectedXrayPatchManifestSha256 = '6a9b865a2803e4e98adbb954612adba7152b9395edd825243741d0b2fec744a8'
 $outputDirectory = Join-Path $sourceRoot 'dist'
 $outputAar = Join-Path $outputDirectory "tunnel-$version-fuzevpn-fgs.aar"
 $verificationMetadata = Join-Path $root 'android\gradle\verification-metadata.xml'
@@ -130,7 +130,7 @@ if ($importMetadata.source.commit -ne $expectedCommit) {
     throw "Unexpected WireGuard source commit: $($importMetadata.source.commit)"
 }
 $runtimeUpdatePatchHash = (Get-FileHash -LiteralPath $runtimeUpdatePatch -Algorithm SHA256).Hash.ToLowerInvariant()
-if ($runtimeUpdatePatchHash -ne 'e95ea9af4db4be0b50dab879b143e87d56262cfbefe8cd0bbc8e9c68ed3ae21f' -or
+if ($runtimeUpdatePatchHash -ne 'f7c4bf6a72c56f1016b90d9085f77cac8b2001cf6a52dae132bd36e5564bc3e6' -or
     $runtimeUpdatePatchHash -ne $importMetadata.nativeRuntimePatch.sha256 -or
     $runtimeUpdatePatchHash -ne (Get-FileHash -LiteralPath $copiedRuntimeUpdatePatch -Algorithm SHA256).Hash.ToLowerInvariant()) {
     throw 'Go runtime and handshake source patch does not match its reviewed metadata.'
@@ -154,7 +154,7 @@ Require-Path $nativeMetadataPath 'Rebuilt WireGuard native metadata'
 $nativeMetadata = Get-Content -LiteralPath $nativeMetadataPath -Raw | ConvertFrom-Json
 if ($nativeMetadata.go -ne 'go version go1.27.4 windows/amd64' -or
     $nativeMetadata.module -ne 'golang.zx2c4.com/wireguard v0.0.0-20261024220952-b3bc704ef0ee' -or
-    $nativeMetadata.runtimePatchManifestSha256 -ne 'd91f7f4fe3410eff447e4845a8af2431db8114eae13a0c90cd36e062cdadfc54') {
+    $nativeMetadata.runtimePatchManifestSha256 -ne '1757e73050f5859d27db11351ece0b028a75cd1cf8dd4895d0ccae77d4969675') {
     throw 'Native metadata does not identify the reviewed Go 1.27.4 runtime and WireGuard handshake and IPv6 length corrections.'
 }
 $amneziaWgPatchHash = (Get-FileHash -LiteralPath $amneziaWgPatch -Algorithm SHA256).Hash.ToLowerInvariant()

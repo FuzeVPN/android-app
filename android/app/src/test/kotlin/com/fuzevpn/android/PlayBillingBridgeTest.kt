@@ -1,6 +1,7 @@
 package com.fuzevpn.android
 
 import com.android.billingclient.api.BillingClient.BillingResponseCode
+import com.android.billingclient.api.BillingClient.FeatureType
 import com.android.billingclient.api.BillingClientStateListener
 import com.android.billingclient.api.BillingResult
 import com.android.billingclient.api.Purchase
@@ -498,53 +499,125 @@ class PlayBillingBridgeTest {
     }
 
     @Test
-    fun aClientReadyBeforeItsSetupAnswerServesNewWorkOnceAndKeepsWaitingCalls() {
+    fun callsMadeDuringTheSetupWaitForItsAnswerAndRunOnce() {
         val waiting = call(bridge, "queryOwnedPurchases")
         val client = host.clients.single()
+        val later = call(bridge, "queryOwnedPurchases")
         assertEquals(0, client.pendingPurchaseQueries)
-        // The SDK is connected, but its setup answer has not reached the main thread yet.
-        client.ready = true
-        val direct = call(bridge, "queryOwnedPurchases")
-        assertEquals(1, client.pendingPurchaseQueries)
+        assertEquals(1, client.setupRequests)
         client.finishSetup()
         assertEquals(2, client.pendingPurchaseQueries)
-        client.answerPurchases(receipt("token-a", "owner-a"))
         client.answerPurchases()
-        assertEquals(listOf("success" to listOf(evidence("token-a", "owner-a"))), direct.outcomes)
+        client.answerPurchases(receipt("token-a", "owner-a"))
         assertEquals(listOf("success" to emptyList<Any?>()), waiting.outcomes)
+        assertEquals(listOf("success" to listOf(evidence("token-a", "owner-a"))), later.outcomes)
 
         // A repeated setup answer and the cancelled setup timeout find nothing left to do.
         client.finishSetup()
         assertEquals(0, client.pendingPurchaseQueries)
         host.advance(OPERATION_TIMEOUT)
-        assertEquals(1, direct.outcomes.size)
         assertEquals(1, waiting.outcomes.size)
+        assertEquals(1, later.outcomes.size)
         assertEquals(1, host.clients.size)
         assertFalse(client.ended)
     }
 
+    /**
+     * With automatic reconnection, the SDK reports itself ready before any connection, and answers
+     * a feature check without waiting for Play: neither tells that Play is missing.
+     */
     @Test
-    fun aClientReadyBeforeAnySetupIsUsedDirectlyUntilItStopsReportingReady() {
-        host.clientsStartReady = true
-        val owned = call(bridge, "queryOwnedPurchases")
-        val client = host.clients.single()
-        assertFalse(client.setupRequested)
-        assertEquals(1, client.pendingPurchaseQueries)
-        client.answerPurchases()
-        assertEquals(listOf("success" to emptyList<Any?>()), owned.outcomes)
-
-        // The same client then goes through the normal setup, with its bound.
-        client.ready = false
+    fun theFirstCallOfAClientWaitsForPlay() {
         val plans = call(bridge, "queryPremiumPlans")
-        assertTrue(client.setupRequested)
-        assertEquals(0, client.pendingProductQueries)
+        val client = host.clients.single()
+        assertEquals(emptyList<Any?>(), plans.outcomes)
+        assertEquals(1, client.setupRequests)
+        assertEquals(0, client.featureChecks)
         host.advance(SETUP_TIMEOUT - 1)
         client.finishSetup()
         client.answerPlans(MONTHLY)
         assertEquals(listOf("success" to listOf(MONTHLY.channelValue())), plans.outcomes)
-        host.advance(OPERATION_TIMEOUT)
+
+        // A launch has a client of its own, which waits as well.
+        bridge.onActivityResumed()
+        val launch = call(bridge, "launchSubscription", selection(MONTHLY, "owner-a"))
+        assertEquals(1, host.clients.last().setupRequests)
+        assertEquals(0, host.clients.last().pendingPurchaseQueries)
+        assertTrue(launch.outcomes.isEmpty())
+    }
+
+    @Test
+    fun aLostServiceIsConnectedAgainBeforeTheNextCall() {
+        val client = readyClient()
+        client.loseService()
+        val plans = call(bridge, "queryPremiumPlans")
+        assertEquals(emptyList<Any?>(), plans.outcomes)
+        assertEquals(2, client.setupRequests)
+        assertEquals(1, client.featureChecks)
+        client.finishSetup()
+        client.answerPlans(MONTHLY)
+        assertEquals(listOf("success" to listOf(MONTHLY.channelValue())), plans.outcomes)
         assertEquals(1, host.clients.size)
         assertFalse(client.ended)
+    }
+
+    /** The SDK refuses a setup while it reconnects by itself: the listener of its first one gets the outcome. */
+    @Test
+    fun aServiceTheSdkAlreadyReconnectsIsWaitedFor() {
+        val client = readyClient()
+        val first = client.setupListener
+        client.loseService()
+        val plans = call(bridge, "queryPremiumPlans")
+        client.finishSetup(BillingResponseCode.DEVELOPER_ERROR)
+        assertEquals(emptyList<Any?>(), plans.outcomes)
+        client.finishSetup(listener = first)
+        client.answerPlans(MONTHLY)
+        assertEquals(listOf("success" to listOf(MONTHLY.channelValue())), plans.outcomes)
+
+        // Without an outcome, the wait is that of any setup, and the next call starts afresh.
+        client.loseService()
+        val owned = call(bridge, "queryOwnedPurchases")
+        client.finishSetup(BillingResponseCode.DEVELOPER_ERROR)
+        host.advance(SETUP_TIMEOUT - 1)
+        assertTrue(owned.outcomes.isEmpty())
+        host.advance(1)
+        assertEquals(listOf("error" to "network"), owned.outcomes)
+        assertTrue(client.ended)
+        call(bridge, "queryOwnedPurchases")
+        assertEquals(2, host.clients.size)
+
+        // A client refused at its very first setup is not reconnecting.
+        host.clients.last().finishSetup(BillingResponseCode.DEVELOPER_ERROR)
+        assertTrue(host.clients.last().ended)
+    }
+
+    @Test
+    fun theLateLossOfAReplacedClientLeavesItsSuccessorConnected() {
+        val old = readyClient()
+        val client = openSheet("owner-a")
+        old.loseService()
+        val owned = call(bridge, "queryOwnedPurchases")
+        assertEquals(1, client.setupRequests)
+        client.answerPurchases()
+        assertEquals(listOf("success" to emptyList<Any?>()), owned.outcomes)
+    }
+
+    @Test
+    fun aServiceLostUnnoticedIsNotAMissingPlay() {
+        val client = readyClient()
+        for (code in listOf(
+            BillingResponseCode.SERVICE_DISCONNECTED, BillingResponseCode.SERVICE_UNAVAILABLE,
+            BillingResponseCode.NETWORK_ERROR,
+        )) {
+            client.featureCode = code
+            assertEquals(listOf("error" to "network"), call(bridge, "queryPremiumPlans").outcomes)
+        }
+        for (code in listOf(
+            BillingResponseCode.FEATURE_NOT_SUPPORTED, BillingResponseCode.BILLING_UNAVAILABLE,
+        )) {
+            client.featureCode = code
+            assertEquals(listOf("error" to "unavailable"), call(bridge, "queryPremiumPlans").outcomes)
+        }
     }
 
     @Test
@@ -601,6 +674,16 @@ class PlayBillingBridgeTest {
         assertNull(gate.currentFlowId())
     }
 
+    /** A client connected by a first reading of the plans, which has been answered. */
+    private fun readyClient(): FakeClient {
+        val plans = call(bridge, "queryPremiumPlans")
+        val client = host.clients.last()
+        client.finishSetup()
+        client.answerPlans(MONTHLY)
+        assertEquals("success", plans.outcomes.single().first)
+        return client
+    }
+
     /** Opens Play's sheet through the real pre-payment sequence and returns its client. */
     private fun openSheet(
         owner: String,
@@ -636,7 +719,6 @@ class PlayBillingBridgeTest {
     /** Main-thread host with a manual clock: delayed work runs only when a test advances it. */
     private class FakeHost : PlayBillingHost {
         var usable = true
-        var clientsStartReady = false
         val clients = mutableListOf<FakeClient>()
         val managementUrls = mutableListOf<String>()
         private var now = 0L
@@ -655,10 +737,7 @@ class PlayBillingBridgeTest {
             managementUrls += url
         }
         override fun newClient(updates: PurchasesUpdatedListener): PlayBillingClient =
-            FakeClient(updates).also {
-                it.ready = clientsStartReady
-                clients += it
-            }
+            FakeClient(updates).also { clients += it }
 
         fun advance(millis: Long) {
             val until = now + millis
@@ -675,25 +754,30 @@ class PlayBillingBridgeTest {
     /** One Play client generation; each SDK answer is delivered when the test decides. */
     private class FakeClient(private val updates: PurchasesUpdatedListener) : PlayBillingClient {
         var ended = false
-        var ready = false
+        private var connected = false
         var featureCode = BillingResponseCode.OK
+        var featureChecks = 0
         var launchCode = BillingResponseCode.OK
         var launchFailure: Exception? = null
         var launches = 0
         val prepared = mutableListOf<Pair<PlayBillingPlan, String>>()
-        private var setup: BillingClientStateListener? = null
+        /** Of the last setup asked for. */
+        var setupListener: BillingClientStateListener? = null
+        var setupRequests = 0
         private val purchaseQueries = ArrayDeque<PurchasesResponseListener>()
         private val productQueries =
             ArrayDeque<(BillingResult, () -> List<PlayBillingBridge.NativePlan>) -> Unit>()
-        val setupRequested: Boolean get() = setup != null
         val pendingPurchaseQueries: Int get() = purchaseQueries.size
         val pendingProductQueries: Int get() = productQueries.size
 
-        override val isReady: Boolean get() = ready
         override fun startConnection(listener: BillingClientStateListener) {
-            setup = listener
+            setupRequests += 1
+            setupListener = listener
         }
-        override fun isFeatureSupported(feature: String): BillingResult = result(featureCode)
+        override fun isFeatureSupported(feature: String): BillingResult {
+            if (feature == FeatureType.SUBSCRIPTIONS) featureChecks += 1
+            return result(if (connected) featureCode else BillingResponseCode.SERVICE_DISCONNECTED)
+        }
         override fun queryProductDetailsAsync(
             params: QueryProductDetailsParams,
             listener: (BillingResult, () -> List<PlayBillingBridge.NativePlan>) -> Unit,
@@ -715,8 +799,19 @@ class PlayBillingBridgeTest {
             ended = true
         }
 
-        fun finishSetup(code: Int = BillingResponseCode.OK) =
-            checkNotNull(setup).onBillingSetupFinished(result(code))
+        fun finishSetup(
+            code: Int = BillingResponseCode.OK,
+            listener: BillingClientStateListener? = setupListener,
+        ) {
+            if (code == BillingResponseCode.OK) connected = true
+            checkNotNull(listener).onBillingSetupFinished(result(code))
+        }
+
+        /** Play's service went away, by an update of Play for instance. */
+        fun loseService() {
+            connected = false
+            checkNotNull(setupListener).onBillingServiceDisconnected()
+        }
 
         fun answerPurchases(vararg purchases: Purchase, code: Int = BillingResponseCode.OK) =
             purchaseQueries.removeFirst().onQueryPurchasesResponse(result(code), purchases.toList())

@@ -110,6 +110,27 @@ class AmneziaWireGuardControllerTest {
         assertEquals(0, fixture.engine.startCalls.get())
     }
 
+    // The server enrols what it is given: a key that is not on the disk would leave a device nobody holds any more.
+    @Test fun aKeyTheDiskRefusedIsNeverEnrolled() {
+        for (amnezia in listOf(false, true)) {
+            val disk = WireGuardWorkerFixture.Preferences().apply { full = true }
+            val controller = fixture.track(WireGuardController(fixture.context(),
+                SecureKeystoreStore(disk, WireGuardWorkerFixture.Preferences(), fixture.keys::get), {}, { engine }))
+            // The preparation in the background, then two taps on Connect.
+            repeat(3) {
+                val error = assertThrows(SecureStorageException::class.java) {
+                    controller.getOrCreatePublicKey(fixture.account, amnezia)
+                }
+                assertEquals("secure_storage_write_failed", error.code)
+            }
+            assertThrows(VpnNativeException::class.java) { controller.existingIdentityFingerprint(fixture.account, amnezia) }
+            disk.full = false
+            val enrolled = controller.getOrCreatePublicKey(fixture.account, amnezia)
+            assertEquals(enrolled, controller.getOrCreatePublicKey(fixture.account, amnezia))
+            assertEquals(fixture.fingerprint(enrolled), controller.existingIdentityFingerprint(fixture.account, amnezia))
+        }
+    }
+
     @Test fun releaseBuildKeepsTheReflectedAmneziaEntryPoint() {
         val rules = listOf("proguard-rules.pro", "android/app/proguard-rules.pro").map(::File).first { it.isFile }
             .readLines().map { it.trim() }

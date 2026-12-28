@@ -175,7 +175,56 @@ extension VpnStealth on VpnAppController {
   Future<void> _discardBlockedEntries(_StealthState state) async {
     if (_preparedGateway == null || !identical(_stealth, state)) return;
     state.cache = null;
-    await _stealthGateway!.clearStealthEntries(accountId: state.accountId);
+    await _clearStealthEntries(state, state.accountId);
+  }
+
+  Future<void> _clearStealthEntries(_StealthState state, String accountId) =>
+      _stored(
+        () => _stealthGateway!.clearStealthEntries(accountId: accountId),
+        check: () {
+          if (_disposed || !identical(_stealth, state)) {
+            throw const SessionOperationCancelled();
+          }
+        },
+      );
+
+  /// Sends [request], again while the API only refuses for a moment. Not
+  /// while a connection in Automatic is under way, nor once one begins: it has
+  /// other ways, and what is known then decides. Its end, or the preparation,
+  /// asks again. One refusal is the exception, once: held back by another
+  /// change of the account, the API wrote nothing and takes it at once.
+  Future<T> _askStealth<T>(
+    _StealthState state,
+    Future<T> Function(String token) request, {
+    required void Function() check,
+  }) {
+    final Completer<void> hurried = state.hurried;
+    ApiException? refusal;
+    var sent = 0;
+    return _resendPassingRefusal(
+      () async {
+        sent++;
+        try {
+          return await _authorized(request, check: check);
+        } on ApiException catch (error) {
+          refusal = error;
+          rethrow;
+        }
+      },
+      check: () {
+        check();
+        if (refusal case final ApiException last
+            when (sent > 1 || last.code != 'account_changed_concurrently') &&
+                (hurried.isCompleted ||
+                    (isConnecting &&
+                        _connectionPreference ==
+                            ProtocolPreference.automatic))) {
+          throw last;
+        }
+      },
+      harmless: true,
+      until: hurried.future,
+    );
   }
 
   /// GET /v1/me/stealth. A 404 is an API older than the mode; 409
@@ -185,13 +234,16 @@ extension VpnStealth on VpnAppController {
   Future<void> _readStealthAvailability(_StealthState state) async {
     final StealthApiRepository api = _stealthApi!;
     try {
-      final StealthAvailability answer = await _authorized(
+      void check() {
+        if (!identical(_stealth, state)) {
+          throw const SessionOperationCancelled();
+        }
+      }
+
+      final StealthAvailability answer = await _askStealth(
+        state,
         api.stealthAvailability,
-        check: () {
-          if (!identical(_stealth, state)) {
-            throw const SessionOperationCancelled();
-          }
-        },
+        check: check,
       );
       if (!identical(_stealth, state)) return;
       state
@@ -314,73 +366,73 @@ extension VpnStealth on VpnAppController {
     final StealthApiRepository api = _stealthApi!;
     final StealthNativeGateway gateway = _stealthGateway!;
     final _StealthCache? previous = state.cache;
-    for (var attempt = 0; ; attempt++) {
-      try {
-        final StealthEntries entries = await _authorized(
-          (String token) => api.stealthEntries(
-            token: token,
-            deviceId: target.deviceId,
-            transports: stealthKnownTransports,
-            engineVersion: engine,
-          ),
-          check: () {
-            check?.call();
-            if (!_stealthTargetCurrent(state, target)) {
-              throw const SessionOperationCancelled();
-            }
-          },
-        );
-        if (!_stealthTargetCurrent(state, target) ||
-            (_preparedGateway != null &&
-                (state.loginRequired || stealthUpdateRequired))) {
-          return;
-        }
-        final StealthCacheStatus status = await gateway.importStealthEntries(
+    void wanted() {
+      check?.call();
+      if (!_stealthTargetCurrent(state, target)) {
+        throw const SessionOperationCancelled();
+      }
+    }
+
+    try {
+      final StealthEntries entries = await _askStealth(
+        state,
+        (String token) => api.stealthEntries(
+          token: token,
+          deviceId: target.deviceId,
+          transports: stealthKnownTransports,
+          engineVersion: engine,
+        ),
+        check: wanted,
+      );
+      if (!_stealthTargetCurrent(state, target) ||
+          (_preparedGateway != null &&
+              (state.loginRequired || stealthUpdateRequired))) {
+        return;
+      }
+      final StealthCacheStatus status = await _stored(
+        () => gateway.importStealthEntries(
           accountId: target.accountId,
           locationId: target.locationId,
           destination: target.destination,
           entries: entries,
-        );
-        if (!_stealthTargetCurrent(state, target)) return;
-        if (_preparedGateway != null &&
-            (state.loginRequired || stealthUpdateRequired)) {
-          await _discardBlockedEntries(state);
-          return;
-        }
-        state.cache = _StealthCache(
-          deviceId: target.deviceId,
-          locationId: target.locationId,
-          destination: target.destination,
-          status: status,
-        );
-        state.unavailableDevices.remove(target.deviceId);
-        // Suppress repeats only while the identical entries are still
-        // cached for this device, location and WireGuard endpoint.
-        state.sameEntries =
-            afterFailure &&
-                previous != null &&
-                previous.matches(target) &&
-                previous.status.fingerprint == status.fingerprint
-            ? state.cache
-            : null;
-        return;
-      } on ApiFailure catch (error) {
-        // A new destination cancels the old request's retry and local
-        // unavailability. Device refusals and Retry-After still apply.
-        if (!_stealthDeviceCurrent(state, target)) return;
-        if (error.code == 'account_changed_concurrently' && attempt == 0) {
-          if (!_stealthTargetCurrent(state, target)) return;
-          continue;
-        }
-        await _noteStealthRefusal(state, target, engine, error);
-        return;
-      } on SessionOperationCancelled {
-        // Nothing was sent (again): the caller checks what it still wants.
-        return;
-      } on NativeVpnException {
-        // stealth_entries_invalid, or storage: the cache stays as it was.
+        ),
+        check: () {
+          if (!_stealthTargetCurrent(state, target)) {
+            throw const SessionOperationCancelled();
+          }
+        },
+      );
+      if (!_stealthTargetCurrent(state, target)) return;
+      if (_preparedGateway != null &&
+          (state.loginRequired || stealthUpdateRequired)) {
+        await _discardBlockedEntries(state);
         return;
       }
+      state.cache = _StealthCache(
+        deviceId: target.deviceId,
+        locationId: target.locationId,
+        destination: target.destination,
+        status: status,
+      );
+      state.unavailableDevices.remove(target.deviceId);
+      // Suppress repeats only while the identical entries are still
+      // cached for this device, location and WireGuard endpoint.
+      state.sameEntries =
+          afterFailure &&
+              previous != null &&
+              previous.matches(target) &&
+              previous.status.fingerprint == status.fingerprint
+          ? state.cache
+          : null;
+    } on ApiFailure catch (error) {
+      // A new destination cancels the old request's retry and local
+      // unavailability. Device refusals and Retry-After still apply.
+      if (!_stealthDeviceCurrent(state, target)) return;
+      await _noteStealthRefusal(state, target, engine, error);
+    } on SessionOperationCancelled {
+      // Nothing was sent (again): the caller checks what it still wants.
+    } on NativeVpnException {
+      // stealth_entries_invalid, or storage: the cache stays as it was.
     }
   }
 
@@ -399,9 +451,7 @@ extension VpnStealth on VpnAppController {
         state
           ..refusedDevices.add(device)
           ..cache = null;
-        await _safe<void>(
-          _stealthGateway!.clearStealthEntries(accountId: target.accountId),
-        );
+        await _safe<void>(_clearStealthEntries(state, target.accountId));
         // The device, or its WireGuard profile, is gone from the account.
         if (currentDeviceId == device) {
           _doubtDevices();
@@ -416,7 +466,7 @@ extension VpnStealth on VpnAppController {
         }
       case ApiFailure(code: 'stealth_engine_outdated'):
         state.outdatedEngines[device] = engine;
-        notice ??= _controllerNotice('stealth_update_required');
+        notice = _heldNotice ?? _controllerNotice('stealth_update_required');
         await _discardBlockedEntries(state);
       case ApiFailure(code: 'account_login_required'):
         state.loginRequired = true;
@@ -828,6 +878,14 @@ class _StealthState {
 
   /// A background refresh is under way (its read, then its queued work).
   bool refreshing = false;
+
+  /// Completed as a connection in Automatic begins ([VpnStealth._askStealth]).
+  Completer<void> hurried = Completer<void>();
+
+  void hurry() {
+    hurried.complete();
+    hurried = Completer<void>();
+  }
 
   /// The engine minimum of the last answer that offered the mode.
   StealthEngineVersion? engineMinimum;

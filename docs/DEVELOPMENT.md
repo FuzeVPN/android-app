@@ -3,14 +3,15 @@
 Audit de qualification du 14 octobre 2026 : [Q001](VALIDATION.md#q001), [Q003](VALIDATION.md#q003), [Q004](VALIDATION.md#q004), [Q006](VALIDATION.md#q006), [Q008](VALIDATION.md#q008), [Q009](VALIDATION.md#q009), [Q010](VALIDATION.md#q010), [Q011](VALIDATION.md#q011), [Q012](VALIDATION.md#q012), [Q013](VALIDATION.md#q013), [Q014](VALIDATION.md#q014), [Q015](VALIDATION.md#q015), [Q016](VALIDATION.md#q016), [Q017](VALIDATION.md#q017), [Q026](VALIDATION.md#q026), [Q027](VALIDATION.md#q027), [Q028](VALIDATION.md#q028), [Q032](VALIDATION.md#q032).
 
 
-Version source **1.4.2+80402**. Le dépôt public contient
+Version source **1.4.3+80403**. Le dépôt public contient
 le code et les dépendances natives nécessaires à la compilation. Le
 [guide des APK](APK.fr.md) décrit les fichiers distribués sur GitHub.
 
 Les commandes de ce guide partent de la racine du dépôt, sauf
-indication contraire. Le 23 décembre 2026, la version 1.4.2 a passé
-5 527 tests Flutter, 844 tests JVM, 356 tests Python et 619 tests du pont
-`bridge-host`. Android Lint ne signale aucune erreur ni aucun avertissement.
+indication contraire. Le 28 décembre 2026, la version 1.4.3 a passé
+7 070 tests Flutter, 957 tests JVM, 360 tests Python et 788 tests du pont
+`bridge-host`. Android Lint ne signale aucune erreur ; son seul avertissement
+est une fausse alerte d’orthographe sur un texte allemand correct.
 L’APK universel et l’AAB de contrôle, tous deux non signés, contiennent
 les mêmes bibliothèques `libwg-go.so` pour ARMv7, ARM64 et x86_64.
 La [qualification AmneziaWG sur appareil](NATIVE_DEPENDENCIES.md#amneziawg-direct)
@@ -590,6 +591,7 @@ Les contrôles suivants couvrent le reste du cycle de vie du VPN.
 | Arrière-plan | Vérifier le tunnel et sa notification après verrouillage et fermeture de l'interface. |
 | Réglages rapides | Reconnecter et arrêter le dernier profil validé pour chaque protocole, sans appel API de préparation (hors renouvellement d'un certificat OpenVPN à échéance). |
 | VPN permanent / blocage sans VPN | Vérifier les options système, l'absence de fuite hors tunnel et la reprise après redémarrage et déverrouillage. |
+| Mise à jour de l'app | Connecté, sans VPN permanent, installer par-dessus la 1.4.2 ou plus récente, de même signature, avec et sans la tuile : le VPN revient seul (Android 10 et plus), sans ouvrir l'app, et la tuile suit. Refaire après « Se déconnecter » : rien ne démarre et la tuile ne dit pas « Connecté ». Refaire les deux depuis la 1.4.0, app en arrière-plan : le VPN revient seul sur Android 11 et plus, Android 17 compris, et reste coupé avant. Si l'app n'a plus de réseau après une mise à jour alors que les autres en ont, `dumpsys connectivity trafficcontroller` (Android 13 et plus, `dumpsys netd trafficcontroller` avant) montre `IIF_MATCH` sur son uid : c'est le défaut d'Android décrit dans `ARCHITECTURE.md`, et seul un redémarrage l'enlève. |
 | Coupure réseau OpenVPN | Sans « Bloquer les connexions sans VPN » : mode avion plus d'une minute pendant un tunnel OpenVPN, puis un réseau qui bloque le serveur. Vérifier qu'aucun paquet ne sort hors du tunnel pendant l'attente, l'état et la notification « trafic bloqué », la reconnexion au retour d'un réseau utile, et que « Se déconnecter » rend l'accès réseau aussitôt. Redémarrer avec le VPN permanent sans réseau : la reprise attend (état et notification « trafic non protégé », ou non, sous blocage par Android), puis se fait au retour du réseau. |
 | Révocation et session | Vérifier arrêt, effacement limité à l'identité concernée, perte de session et changement de compte. |
 | Renouvellement OpenVPN | Utiliser un certificat à J-7 ou expiré ; vérifier `/renew`, reprise du même CSR et conservation de l'identité active en cas d'échec API. |
@@ -607,7 +609,7 @@ pour cet envoi.
 
 ## Revue de publication des sources
 
-- [ ] Version de `pubspec.yaml` (**1.4.2+80402**), matrice du poste, dépendances et provenance natives
+- [ ] Version de `pubspec.yaml` (**1.4.3+80403**), matrice du poste, dépendances et provenance natives
       décrites ; entrées verrouillées et fixtures amont conservées.
 - [ ] Sources, patches, assets, licences, notices et instructions présentes,
       liens du dépôt utilisables sans historique de rapports locaux.
@@ -830,7 +832,7 @@ découvertes par les tests JVM Gradle ; leurs reçus restent séparés et
 obligatoires. Les seuils de `HOST_JUNIT_MINIMUMS` dans
 `tools/validation_support.py` imposent 44 tests JUnit et
 20 scénarios JavaScript pour `turnstile-bridge`, 31 tests pour
-`command-epochs` et 619 pour `bridge-host`. La suite du pont couvre
+`command-epochs` et 788 pour `bridge-host`. La suite du pont couvre
 notamment les autorisations de la tuile, les diagnostics, les invités, le
 démarrage par Android, la reprise furtive, les identités AmneziaWG, les
 profils préparés, leur consultation au démarrage hors ligne et le choix

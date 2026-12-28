@@ -40,6 +40,10 @@ class AppLocalizationsTe extends AppLocalizations {
       'మీ సెషన్ భద్రపరచబడింది. మీ ఖాతాను పునరుద్ధరించడానికి మళ్లీ ప్రయత్నించండి; మీరు ఇప్పటికీ ఇక్కడే VPN కనెక్షన్‌ను నిర్వహించవచ్చు.';
 
   @override
+  String get network_cutByUpdate =>
+      'అప్‌డేట్ అయినప్పటి నుండి యాప్ ఏ సర్వర్‌కూ కనెక్ట్ కాలేదు. Android కొన్నిసార్లు యాప్ నెట్‌వర్క్‌ను బ్లాక్ చేస్తుంది. పరికరాన్ని రీస్టార్ట్ చేయండి.';
+
+  @override
   String get action_retry => 'మళ్లీ ప్రయత్నించండి';
 
   @override
@@ -473,7 +477,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'మరొక VPN యాక్టివ్‌గా ఉంది. అది “ఎల్లప్పుడూ-ఆన్‌లో ఉండే VPN”గా సెట్ చేయబడి ఉంటే, Android VPN సెట్టింగ్‌లలో దాన్ని ఆఫ్ చేయండి.';
+      'మరొక VPN యాక్టివ్‌గా ఉంది లేదా “ఎల్లప్పుడూ-ఆన్‌లో ఉండే VPN”గా సెట్ చేయబడింది. అలా సెట్ చేయబడి ఉంటే, Android VPN సెట్టింగ్‌లలో దాన్ని ఆఫ్ చేయండి.';
 
   @override
   String get status_unprotectedDetail =>
@@ -649,7 +653,7 @@ class AppLocalizationsTe extends AppLocalizations {
   String get action_close => 'మూసివేయండి';
 
   @override
-  String get action_copy => 'కాపీ చేయి';
+  String get action_copy => 'కాపీ చేయండి';
 
   @override
   String get action_update => 'అప్‌డేట్ చేయండి';
@@ -733,7 +737,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'కనెక్షన్‌ను మళ్లీ ప్రారంభించి, Android అనుమతి అభ్యర్థనను అంగీకరించండి.';
+      'Android అభ్యర్థనను అంగీకరించండి. కనిపించకపోతే, మరో యాప్ యొక్క “ఎల్లప్పుడూ-ఆన్‌లో ఉండే VPN”ను ఆఫ్ చేయండి.';
 
   @override
   String get notice_wireguardTimeout_title => 'సర్వర్ స్పందించడం లేదు';
@@ -1003,6 +1007,18 @@ class AppLocalizationsTe extends AppLocalizations {
   String get notice_retryLater => 'కొద్ది క్షణాల తర్వాత మళ్లీ ప్రయత్నించండి.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'చాలాసార్లు ప్రయత్నించారు. మళ్లీ ప్రయత్నించే ముందు వేచి ఉండండి, దీనికి గంట వరకు పట్టవచ్చు.';
+
+  @override
+  String get notice_claimPending =>
+      'ఈ ఇమెయిల్ చిరునామాతో ఇప్పటికే ఒక సబ్‌స్క్రిప్షన్‌కు చెల్లింపు జరిగింది. ఖాతాను సృష్టించడానికి, మేము ఇప్పుడే మీకు పంపిన ఇమెయిల్‌ను తెరవండి.';
+
+  @override
+  String get notice_checkoutPending =>
+      'ఈ ఇమెయిల్ చిరునామాతో వెబ్‌సైట్‌లో కొనుగోలు జరుగుతోంది. దాన్ని పూర్తి చేయండి లేదా రద్దు చేయండి. లేదంటే వేరే ఇమెయిల్ చిరునామా వాడండి.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1153,7 +1169,7 @@ class AppLocalizationsTe extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth అందుబాటులో లేదు',
       'stealth_handshake_timeout': 'Stealth స్పందించలేదు',
       'cached_profile_unavailable': 'సేవ్ చేసిన కనెక్షన్ లేదు',
-      'other': 'వర్గీకరించని నేటివ్ VPN లోపం',
+      'other': 'తెలియని VPN లోపం',
     });
     return '$_temp0';
   }
@@ -1366,13 +1382,13 @@ class AppLocalizationsTe extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth కోసం సక్రియంగా ఉన్న WireGuard ప్రొఫైల్ అవసరం. FuzeVPN ను సంప్రదించగలిగినప్పుడు మళ్లీ ప్రయత్నించండి లేదా మరో ప్రోటోకాల్‌ను ఎంచుకోండి.',
       'stealth_engine_unavailable':
-          'ఈ పరికరంలో Stealth ప్రారంభం కాదు. స్వయంచాలక లేదా WireGuard ఎంచుకోండి.',
+          'ఈ పరికరంలో Stealth ప్రారంభం కాదు. మరో ప్రోటోకాల్‌ను ఎంచుకోండి.',
       'stealth_handshake_timeout':
-          'టన్నెల్ Stealth ద్వారా స్పందించలేదు. తర్వాత మళ్లీ ప్రయత్నించండి లేదా మరో లొకేషన్ ఎంచుకోండి.',
+          'Stealth ద్వారా సర్వర్ స్పందించలేదు. తర్వాత మళ్లీ ప్రయత్నించండి లేదా మరో ప్రోటోకాల్‌ను ఎంచుకోండి.',
       'cached_profile_unavailable':
-          'FuzeVPN అందుబాటులో లేదు, ఈ లొకేషన్‌కు సరిపోయే సేవ్ చేసిన కనెక్షన్ ఏదీ లేదు. తర్వాత మళ్లీ ప్రయత్నించండి.',
+          'FuzeVPN అందుబాటులో లేదు, ఈ స్థానానికి సరిపోయే సేవ్ చేసిన కనెక్షన్ ఏదీ లేదు. తర్వాత మళ్లీ ప్రయత్నించండి.',
       'other':
-          'డాక్యుమెంట్ చేయని నేటివ్ బ్రాంచ్ విఫలమైంది. దిగువ చూపిన డయాగ్నస్టిక్ కోడ్‌ను సపోర్ట్ బృందానికి పంపండి.',
+          'VPNలో తెలియని లోపం ఏర్పడింది. దిగువ చూపిన కోడ్‌ను సపోర్ట్ బృందానికి పంపండి.',
     });
     return '$_temp0';
   }
@@ -1400,6 +1416,10 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN కనెక్షన్‌ను నిర్ధారించలేకపోయాము. భద్రత కోసం దాన్ని ఆపివేశాము. మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'యాప్ తన రక్షిత డేటాను సేవ్ చేయలేకపోయింది. పరికరంలో కొంత నిల్వ స్థలాన్ని ఖాళీ చేసి, మళ్లీ ప్రయత్నించండి.';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN ప్రొఫైల్ రద్దు చేయబడింది';
@@ -1461,7 +1481,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'ఎల్లప్పుడూ ఆన్‌లో ఉండే VPN ప్రారంభించబడింది; VPN వెలుపల బ్లాక్ చేయడాన్ని ఆన్ చేయండి';
+      '“ఎల్లప్పుడూ-ఆన్‌లో ఉండే VPN” ప్రారంభించబడింది; VPN వెలుపల బ్లాక్ చేయడాన్ని ఆన్ చేయండి';
 
   @override
   String get protection_inactive => 'సిస్టమ్ రక్షణ యాక్టివ్‌గా లేదు';
@@ -1477,7 +1497,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'ఎల్లప్పుడూ ఆన్‌లో ఉండే VPN, VPN వెలుపల కనెక్షన్‌ల బ్లాకింగ్‌ను Android నిర్వహిస్తుంది. FuzeVPN ఎంచుకోబడిందో లేదో తనిఖీ చేసి, సిస్టమ్ సెట్టింగ్‌లలో బ్లాకింగ్‌ను ఆన్ చేయండి.';
+      '“ఎల్లప్పుడూ-ఆన్‌లో ఉండే VPN” సెట్టింగ్‌ను, VPN వెలుపల కనెక్షన్‌ల బ్లాకింగ్‌ను Android నిర్వహిస్తుంది. FuzeVPN ఎంచుకోబడిందో లేదో తనిఖీ చేసి, సిస్టమ్ సెట్టింగ్‌లలో బ్లాకింగ్‌ను ఆన్ చేయండి.';
 
   @override
   String get protection_dialogOpen => 'సెట్టింగ్‌లను తెరవండి';
@@ -1578,7 +1598,7 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String diagnostics_receipt(Object id) {
-    return 'సూచన: $id';
+    return 'రిఫరెన్స్ నంబర్: $id';
   }
 
   @override
@@ -1766,6 +1786,13 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'మీ ఎంపిక ప్రస్తుతానికి వర్తింపజేయబడింది, కానీ సేవ్ కాలేదు. యాప్‌ను మూసిన తర్వాత కూడా ఉంచడానికి మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get notice_choicesUnread_title => 'ఎంపికలను చదవలేకపోయాం';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'మీరు ఎంచుకున్న ప్రోటోకాల్‌ను లేదా స్థానాన్ని యాప్ చదవలేకపోయింది. ఇప్పుడు చూపిస్తున్న వాటిని తనిఖీ చేయండి.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2111,7 +2138,8 @@ class AppLocalizationsTe extends AppLocalizations {
       'ప్రస్తుతం ఏ ప్లాన్‌లూ అందుబాటులో లేవు. తర్వాత మళ్లీ ప్రయత్నించండి.';
 
   @override
-  String get billing_comingSoon => 'సబ్‌స్క్రిప్షన్‌లు త్వరలో వస్తాయి.';
+  String get billing_purchaseRefused =>
+      'ఈ ఖాతాతో ప్రస్తుతం సబ్‌స్క్రైబ్ చేయలేరు. ఒక చెల్లింపు లేదా రీఫండ్ ఇంకా ప్రాసెస్‌లో ఉండవచ్చు, లేదా మీ ప్రొఫైల్ అసంపూర్ణంగా ఉండవచ్చు: దాన్ని FuzeVPN వెబ్‌సైట్‌లో తనిఖీ చేయండి, లేదా తర్వాత మళ్లీ ప్రయత్నించండి.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2260,6 +2288,26 @@ class AppLocalizationsTe extends AppLocalizations {
       'ఈ కొనుగోలు ఇప్పటికే ఒక FuzeVPN ఖాతాకు లింక్ చేయబడింది. మీ సబ్‌స్క్రిప్షన్‌ను యాక్సెస్ చేయడానికి ఆ ఖాతాలో సైన్ ఇన్ చేయండి.';
 
   @override
+  String get guest_deviceBlocked =>
+      'ఖాతా లేకుండా ఈ పరికరాన్ని మళ్లీ నమోదు చేయలేరు. మీ సబ్‌స్క్రిప్షన్‌ను ఇక్కడ ఉపయోగించడానికి మీ ఖాతాను సృష్టించండి లేదా సైన్ ఇన్ చేయండి.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'ఈ పరికరం మీ ఖాతా నుండి తీసివేయబడింది, కాబట్టి దీని VPN ఇకపై పని చేయదు. VPNను ఆపి, పరికరాన్ని తిరిగి నమోదు చేయడానికి మీ ఖాతాలో సైన్ ఇన్ చేయండి.';
+
+  @override
+  String get guest_deviceLimit =>
+      'ఈ యాప్ పాత ఇన్‌స్టాలేషన్‌లు మీ సబ్‌స్క్రిప్షన్‌లోని పరికరాల పరిమితిని పూర్తిగా ఉపయోగించుకున్నాయి. వాటిని చూసి, ఒకదాన్ని తీసివేయడానికి మీ ఖాతాను సృష్టించండి లేదా సైన్ ఇన్ చేయండి.';
+
+  @override
+  String get guest_deviceHeld =>
+      'ఈ పరికరం యొక్క ప్రస్తుత సర్వర్ నిండిపోయింది లేదా అందుబాటులో లేదు. తర్వాత మళ్లీ ప్రయత్నించండి. ఇప్పుడే స్థానాన్ని మార్చడానికి, మీ ఖాతాను సృష్టించండి లేదా సైన్ ఇన్ చేయండి.';
+
+  @override
+  String get guest_removeDevice =>
+      'మీరు ఏ ఖాతాలోనూ సైన్ ఇన్ చేయకుండా FuzeVPNను ఉపయోగిస్తున్నారు. తీసివేసిన తర్వాత, ఈ పరికరానికి మీ సబ్‌స్క్రిప్షన్ యాక్సెస్ ఉండకపోవచ్చు. ఆ యాక్సెస్‌ను ఉంచుకోవడానికి, ముందుగా మీ ఖాతాను సృష్టించండి లేదా సైన్ ఇన్ చేయండి.';
+
+  @override
   String get guest_signOutWarning =>
       'అదే Google Play ఖాతాతో కొనుగోళ్లను పునరుద్ధరించడం ద్వారా మీ సబ్‌స్క్రిప్షన్‌ను తిరిగి పొందవచ్చు.';
 
@@ -2306,6 +2354,15 @@ class AppLocalizationsTe extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'ఈ పరికరంలో మీ సెషన్‌ను భద్రపరచడం సాధ్యం కాలేదు. మళ్లీ ప్రయత్నించండి.';
+
+  @override
+  String get guest_storageLost =>
+      'యాప్ యొక్క రక్షిత డేటాను ఈ పరికరంలో ఇకపై చదవడం సాధ్యం కాదు. మళ్లీ సైన్ ఇన్ చేయండి.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'మీరు ఖాతా లేకుండా సబ్‌స్క్రైబ్ చేసి ఉంటే, “$restore” ఎంచుకోండి.';
+  }
 
   @override
   String get guest_premiumRequired =>

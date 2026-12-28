@@ -58,6 +58,7 @@ Set<String> _apiCodes() {
   final codes = <String>{
     ..._selectorCodes('notice_api_title'),
     ..._selectorCodes('notice_api_message'),
+    ...ApiErrorMessages.webPurchaseNotices.keys,
     for (final match in RegExp(
       r"'([a-z][a-z0-9_]*)'\s*(?:=>|\|\|)",
     ).allMatches(messages))

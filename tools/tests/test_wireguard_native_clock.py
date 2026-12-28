@@ -138,6 +138,16 @@ class WireGuardNativeClockTests(unittest.TestCase):
         for abi, machine in MACHINES.items():
             self.assertEqual(self.libraries[abi].machine, machine, abi)
 
+    def test_android_amd64_page_size_fallback_cross_checks_mincore(self):
+        for abi, library in self.libraries.items():
+            with self.subTest(abi=abi):
+                _, address, code = library.function("runtime.sysargs")
+                calls = library.callees(address, code)
+                self.assertTrue(any(name.startswith("runtime.mincore") for name in calls))
+                # Only Android x86_64 emulates 16 KiB on a 4 KiB host.
+                self.assertEqual(any(name.startswith("runtime.madvise") for name in calls),
+                                 abi == "x86_64")
+
     def test_amd64_time_now_reads_boottime_on_both_clock_gettime_paths(self):
         library = self.libraries["x86_64"]
         _, _, code = library.function("time.now")

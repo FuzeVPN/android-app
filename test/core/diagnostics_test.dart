@@ -651,6 +651,20 @@ void main() {
     );
   }
 
+  test('a session the server lets send nothing is asked to sign in, once', () async {
+    final transport = _Transport()
+      ..respond = (_) => _failure(409, 'account_login_required');
+    final service = _service(transport, _Clock());
+    final report = _full(service);
+    await service.sendManual(report);
+    await service.retryPending();
+    expect(transport.requests, hasLength(1));
+    expect(service.pendingCount, 0);
+    expect(service.canRetry, isFalse);
+    expect(service.status, DiagnosticStatus.authenticationRequired);
+    expect(service.lastFailure?.code, 'account_login_required');
+  });
+
   test(
     'account switch rejects late results and drops old observations and content',
     () async {

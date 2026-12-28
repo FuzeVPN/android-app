@@ -21,4 +21,5 @@
     <string name="vpn_notification_waiting_network">កំពុងរង់ចាំបណ្តាញ · %1$s</string>
     <string name="vpn_tile_waiting_network">កំពុងរង់ចាំបណ្តាញ · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
+    <string name="vpn_network_cut_by_update">ចាប់តាំងពីពេលអាប់ដេតមក កម្មវិធីមិនទាន់បានតភ្ជាប់ទៅម៉ាស៊ីនមេណាមួយទេ។ ជួនកាល Android ទប់ស្កាត់បណ្តាញរបស់កម្មវិធី។ សូមចាប់ផ្តើមឧបករណ៍ឡើងវិញ។</string>
 </resources>

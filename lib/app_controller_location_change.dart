@@ -28,22 +28,25 @@ extension VpnLocationChange on VpnAppController {
   /// profile the tile started it from. The saved choice stays when it covers
   /// that protocol: Automatic also falls back to AmneziaWG and to Stealth,
   /// and Stealth never lets a direct tunnel replace its own. An AmneziaWG
-  /// key the API refused starts nothing: the saved choice does.
+  /// key the API refused starts nothing: the saved choice does. A choice that
+  /// could not be read covers nothing: the one shown is nobody's.
   ProtocolPreference _reconnectionPreference(Location location) {
     final saved = protocolPreference;
     final running = tunnelState.protocol;
+    final read = !_unreadUiPreferences.contains('protocol');
     if (tunnelState.transport == VpnTransport.stealth) {
-      return saved == ProtocolPreference.automatic
+      return read && saved == ProtocolPreference.automatic
           ? saved
           : ProtocolPreference.stealth;
     }
     final covered =
         running == null ||
-        running == saved.engine ||
         (running == VpnProtocol.amneziaWg && _amneziaKeyRevoked) ||
-        (saved == ProtocolPreference.automatic &&
-            running == VpnProtocol.amneziaWg &&
-            location.supports(saved.engine));
+        (read &&
+            (running == saved.engine ||
+                (saved == ProtocolPreference.automatic &&
+                    running == VpnProtocol.amneziaWg &&
+                    location.supports(saved.engine))));
     return covered ? saved : ProtocolPreference.ofEngine(running);
   }
 
@@ -66,12 +69,16 @@ extension VpnLocationChange on VpnAppController {
   bool get canChangeLocation =>
       _canConnectAtLocation && !amneziaRenewalRequired;
 
+  /// The current session is live, or a guest's: past its end, that one is
+  /// renewed by the connection it is needed for.
+  bool get _sessionCarriesOn =>
+      _session != null && (profile?.isGuest == true || _sessionLive(_session!));
+
   bool get _canConnectAtLocation =>
       !_disposed &&
       _sessionOperation.isCurrent &&
       isSignedIn &&
-      _session != null &&
-      _sessionLive(_session!) &&
+      _sessionCarriesOn &&
       sessionTermination == null &&
       !isInitializing &&
       !isAuthenticating &&
@@ -100,6 +107,7 @@ extension VpnLocationChange on VpnAppController {
       _locationChangeOperation = null;
     }
     _networkAttemptEpoch++;
+    _requestsGivenUp++;
     // A cancelled migration may finish server-side, but its stale completion
     // must never continue this connection or replace a newer screen's state.
     _resetMigration();
@@ -173,13 +181,13 @@ extension VpnLocationChange on VpnAppController {
         await _checkOpenVpnRequestDelay(account, device);
       } else if (protocol == VpnProtocol.amneziaWg &&
           currentDevice?.location?.id != target.id) {
-        _checkAmneziaRetry();
+        _checkAmneziaRetry(target.id);
       }
     } on ApiFailure catch (error) {
       change.check();
       _setApiFailureNotice(error);
       if (protocol == VpnProtocol.amneziaWg) {
-        _explainAmneziaFailure(error, amnezia: true);
+        _explainAmneziaFailure(error, amnezia: true, at: target.id);
       }
       return false;
     } on NativeVpnException catch (error) {
@@ -206,18 +214,42 @@ extension VpnLocationChange on VpnAppController {
             !amneziaRenewalRequired &&
             tunnelState.locationId == location.id);
     if (!canProceed()) return;
-    final candidates = locations.where((item) => item.id == location.id);
-    final Location? target = candidates.isEmpty ? null : candidates.first;
+    // An AmneziaWG key to renew, found during a wait below, was on no screen
+    // when the user asked for this change.
+    bool mayContinue() {
+      if (canProceed()) return true;
+      if (amneziaRenewalRequired) _noticeAmneziaRenewal();
+      return false;
+    }
+
+    if (_unreadUiPreferences.contains('protocol')) {
+      if (!await _rereadChoicesForConnection() || !mayContinue()) return;
+      // A tunnel stopped elsewhere meanwhile is not started again.
+      if (reconnect &&
+          (!isConnected || tunnelState.locationId != location.id)) {
+        return;
+      }
+    }
+    Location? listed() =>
+        locations.where((item) => item.id == location.id).firstOrNull;
+    final Location? kept = listed();
     // A tile can have started an older profile. Each new user request
     // follows the saved choice, including Automatic after a fallback; a
     // reconnection keeps the protocol of its tunnel.
     final active = tunnelState.protocol;
-    final preference = reconnect && target != null
-        ? _reconnectionPreference(target)
+    final preference = reconnect && kept != null
+        ? _reconnectionPreference(kept)
         : protocolPreference;
     final protocol = preference.engine;
+    if (_offerMayBeOutdated(kept, protocol) &&
+        (!await _rereadOfferForConnection(null) || !mayContinue())) {
+      return;
+    }
+    final Location? target = listed();
     if (target == null || !target.supports(protocol)) {
-      notice = _controllerNotice('protocol_unavailable_at_location');
+      _connectionNotice = notice = _controllerNotice(
+        'protocol_unavailable_at_location',
+      );
       notifyListeners();
       return;
     }
@@ -228,10 +260,16 @@ extension VpnLocationChange on VpnAppController {
     if (!reconnect && isConnected && activeLocation == target.id) return;
     // Renew a guest token about to expire while the current tunnel still
     // runs: a refused renewal leaves that tunnel untouched, with a notice
-    // that names the phone's network when it is the cause.
-    if (_guestSessionNearExpiry) {
-      if (!await _renewGuestForConnection(allowCache: false)) return;
-      if (!canProceed()) return;
+    // that names the phone's network when it is the cause. A tunnel that
+    // recovers carries no request: it is stopped first, then [_connect] renews.
+    if ((_guestSessionNearExpiry || _guestRenewal != null) &&
+        (reconnect || !tunnelState.isReconnecting)) {
+      if (!await _explained(
+        () => _renewGuestForConnection(allowCache: false),
+      )) {
+        return;
+      }
+      if (!mayContinue()) return;
       // Renewal may have refreshed the catalogue or replaced the tunnel.
       // A reconnect may only stop the tunnel for the original destination.
       if (reconnect &&
@@ -264,8 +302,7 @@ extension VpnLocationChange on VpnAppController {
           identical(lineage, _sessionOperation.lineage) &&
           (change.finished || identical(change, _locationChangeOperation)) &&
           profile?.userId == account &&
-          _session != null &&
-          _sessionLive(_session!) &&
+          _sessionCarriesOn &&
           (change.connecting ||
               (currentDeviceId == device && _deviceEpoch == deviceEpoch)),
     );
@@ -279,7 +316,7 @@ extension VpnLocationChange on VpnAppController {
         // With no tunnel to lose, [_connect] refuses once the location is
         // chosen, as it does from a VPN at rest.
         if (!VpnAppController._leavesNoTunnel(tunnelState) &&
-            !await _locationChangeAdmitted(change, target)) {
+            !await _explained(() => _locationChangeAdmitted(change, target))) {
           return;
         }
         // Told before the stop: once the tunnel is gone, the tile never
@@ -288,6 +325,9 @@ extension VpnLocationChange on VpnAppController {
         await disconnect(cancelPendingConnection: false);
         change.check();
         if (tunnelState.phase != VpnRuntimePhase.idle) return;
+        if (protocol == VpnProtocol.openVpn) {
+          change.openVpnMoveStop = _tunnelStopped;
+        }
       }
       change.check();
       _resetMigration();
@@ -305,11 +345,15 @@ extension VpnLocationChange on VpnAppController {
       // Existing connect owns device creation/migration from this point onward;
       // its identity and network-attempt guards validate those expected changes.
       change.connecting = true;
-      if (await _connect(locationChange: change)) {
-        await _connect(locationChange: change, afterGuestRenewal: true);
+      if (await _explained(() => _connect(locationChange: change))) {
+        await _explained(
+          () => _connect(locationChange: change, afterGuestRenewal: true),
+        );
       }
       change.check();
-      if (notice == null && preferenceNotice != null) notice = preferenceNotice;
+      if (_heldNotice == null && preferenceNotice != null) {
+        notice = preferenceNotice;
+      }
     } on SessionOperationCancelled {
       // Cancellation, a different account or a user stop never schedules a retry.
       // A registered token that expired during the change ends like any expiry
@@ -379,6 +423,10 @@ class _LocationChangeOperation extends SessionOperation {
   /// The tunnel to replace still runs: this controller has not asked for its
   /// stop yet.
   bool tunnelInPlace;
+
+  /// Only the stop made for this OpenVPN move can justify a late HTTP retry.
+  Duration? openVpnMoveStop;
+
   VpnProtocol get protocol => preference.engine;
   bool activating = false;
   bool connecting = false;

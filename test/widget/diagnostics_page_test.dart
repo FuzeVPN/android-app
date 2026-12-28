@@ -56,6 +56,64 @@ void main() {
     },
   );
 
+  // The server accepts the reports of an account only.
+  for (final (String name, UserProfile limited) in <(String, UserProfile)>[
+    ('a guest', _guestProfile),
+    ('a phone whose guest became an account elsewhere', _claimedElsewhere),
+  ]) {
+    _diagnosticsTest('$name keeps its report on this device, and is told '
+        'why', (tester, h) async {
+      await h.mount(tester);
+      final checkbox = find.byKey(const ValueKey('diagnostics-send-report'));
+      expect(tester.widget<CheckboxListTile>(checkbox).onChanged, isNull);
+      expect(
+        find.text('Connectez-vous à votre compte pour envoyer un rapport.'),
+        findsOneWidget,
+      );
+      await _tapDiagnostic(tester, 'diagnostics-send-report');
+      await _tapDiagnostic(tester, 'run-diagnostics');
+      await tester.pumpAndSettle();
+      expect(h.controller.diagnosticReport, isNotNull);
+      expect(h.transport.requests, isEmpty);
+      expect(h.controller.diagnosticStatus, DiagnosticStatus.prepared);
+      // Its consent of a former version sends nothing either, and may be
+      // withdrawn, never given again.
+      await h.controller.setAutomaticDiagnostics(true);
+      h.service.recordError('secure_storage_corrupt');
+      await tester.pumpAndSettle();
+      expect(h.transport.requests, isEmpty);
+      await h.mountSettings(tester);
+      const toggle = 'automatic-diagnostics-toggle';
+      SwitchListTile shown() =>
+          tester.widget<SwitchListTile>(find.byKey(const ValueKey(toggle)));
+      expect(shown().value, isTrue);
+      expect(
+        find.text('Connectez-vous à votre compte pour envoyer un rapport.'),
+        findsOneWidget,
+      );
+      await _tapDiagnostic(tester, toggle);
+      await tester.pumpAndSettle();
+      expect(h.controller.automaticDiagnostics, isFalse);
+      expect(shown().onChanged, isNull);
+    }, profile: limited);
+  }
+
+  _diagnosticsTest('the account a guest creates may send at once', (
+    tester,
+    h,
+  ) async {
+    await h.mount(tester);
+    h.controller
+      ..profile = const UserProfile(userId: 'guest-fixture')
+      ..notifyListeners();
+    await tester.pumpAndSettle();
+    await _tapDiagnostic(tester, 'diagnostics-send-report');
+    await _tapDiagnostic(tester, 'run-diagnostics');
+    await tester.pumpAndSettle();
+    expect(h.transport.requests, hasLength(1));
+    expect(h.controller.diagnosticStatus, DiagnosticStatus.sent);
+  }, profile: _guestProfile);
+
   _diagnosticsTest('checked report shows progress and a server receipt', (
     tester,
     h,
@@ -335,6 +393,8 @@ void main() {
       await tester.tap(find.text('Compte'));
       await tester.pumpAndSettle();
       await _tapDiagnostic(tester, 'automatic-diagnostics-toggle');
+      // Asked again after each pause of a refusal that lasts.
+      await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       expect(h.controller.automaticDiagnostics, isFalse);
       expect(
@@ -555,12 +615,24 @@ void main() {
   }
 }
 
+const _guestProfile = UserProfile(
+  userId: 'guest-fixture',
+  identityKind: 'guest',
+  profileRedacted: true,
+);
+const _claimedElsewhere = UserProfile(
+  userId: 'guest-fixture',
+  profileRedacted: true,
+  canManageAccount: false,
+);
+
 void _diagnosticsTest(
   String name,
-  Future<void> Function(WidgetTester, _DiagnosticHarness) body,
-) {
+  Future<void> Function(WidgetTester, _DiagnosticHarness) body, {
+  UserProfile? profile,
+}) {
   testWidgets(name, (tester) async {
-    final h = _DiagnosticHarness();
+    final h = _DiagnosticHarness(profile: profile);
     try {
       await h.controller.initialize();
       await body(tester, h);
@@ -598,7 +670,7 @@ Future<void> _ensureDiagnosticVisible(
 }
 
 class _DiagnosticHarness {
-  _DiagnosticHarness() {
+  _DiagnosticHarness({UserProfile? profile}) {
     service = DiagnosticService(
       transport: transport,
       baseUri: Uri.parse('https://fixture.invalid'),
@@ -606,7 +678,7 @@ class _DiagnosticHarness {
       monotonicMilliseconds: () => milliseconds,
     );
     controller = VpnAppController(
-      api: _DiagnosticApi(),
+      api: _DiagnosticApi(profile),
       sessionStore: store,
       preferences: preferences,
       tunnel: tunnel,
@@ -624,6 +696,7 @@ class _DiagnosticHarness {
     WidgetTester tester, {
     Locale locale = const Locale('fr'),
     ThemeMode theme = ThemeMode.light,
+    Widget? page,
   }) async {
     await tester.pumpWidget(
       MaterialApp(
@@ -633,10 +706,26 @@ class _DiagnosticHarness {
         themeMode: theme,
         localizationsDelegates: AppLocalizationDelegates.all,
         supportedLocales: AppLocalizations.supportedLocales,
-        home: DiagnosticsPage(controller: controller),
+        home: page ?? DiagnosticsPage(controller: controller),
       ),
     );
     await tester.pumpAndSettle();
+  }
+
+  Future<void> mountSettings(WidgetTester tester) async {
+    await mount(
+      tester,
+      page: Scaffold(
+        body: ListenableBuilder(
+          listenable: controller,
+          builder: (_, _) => AccountPage(controller: controller),
+        ),
+      ),
+    );
+    await _ensureDiagnosticVisible(
+      tester,
+      find.byKey(const ValueKey('automatic-diagnostics-toggle')),
+    );
   }
 }
 
@@ -677,6 +766,8 @@ class _DiagnosticTransport extends ApiHttpTransport {
 }
 
 class _DiagnosticApi implements VpnApiRepository {
+  _DiagnosticApi(this.profile);
+  final UserProfile? profile;
   @override
   Future<List<Location>> locations() async => const [
     Location(
@@ -688,18 +779,20 @@ class _DiagnosticApi implements VpnApiRepository {
     ),
   ];
   @override
-  Future<UserProfile> me(String token) async => const UserProfile(
-    userId: 'fixture-user',
-    email: 'fixture@example.test',
-    firstName: '',
-    lastName: '',
-    phone: '',
-    addressLine1: '',
-    addressLine2: '',
-    postalCode: '',
-    city: '',
-    countryCode: 'FR',
-  );
+  Future<UserProfile> me(String token) async =>
+      profile ??
+      const UserProfile(
+        userId: 'fixture-user',
+        email: 'fixture@example.test',
+        firstName: '',
+        lastName: '',
+        phone: '',
+        addressLine1: '',
+        addressLine2: '',
+        postalCode: '',
+        city: '',
+        countryCode: 'FR',
+      );
   @override
   Future<DeviceList> listDevices(String token) async =>
       const DeviceList(limit: 2, devices: []);

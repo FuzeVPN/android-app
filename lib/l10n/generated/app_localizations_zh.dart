@@ -39,6 +39,10 @@ class AppLocalizationsZh extends AppLocalizations {
   String get accountRestoration_message => '您的会话已保留。请重试以恢复账户；您仍可在此管理 VPN 连接。';
 
   @override
+  String get network_cutByUpdate =>
+      '应用更新后一直未能连接到任何服务器：Android 有时会阻止其访问网络。请重启设备。';
+
+  @override
   String get action_retry => '重试';
 
   @override
@@ -451,7 +455,7 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      '另一个 VPN 正在运行。如果它被设为“始终开启的 VPN”，请在 Android 的 VPN 设置中关闭此设置。';
+      '另一个 VPN 正在运行，或已被设为“始终开启的 VPN”。如果是后者，请在 Android 的 VPN 设置中关闭此设置。';
 
   @override
   String get status_unprotectedDetail => 'VPN 未连接：您的流量未受保护。';
@@ -657,7 +661,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get notice_deviceLimit_message => '请先移除现有设备，然后再添加其他设备。';
 
   @override
-  String get notice_identityRenewal_title => '必须续订 VPN 身份';
+  String get notice_identityRenewal_title => '需要更新 VPN 身份';
 
   @override
   String get notice_identityRenewal_message => '此身份已被移除。请创建新的本地身份。';
@@ -690,7 +694,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get notice_permissionDenied_title => 'VPN 权限被拒绝';
 
   @override
-  String get notice_permissionDenied_message => '请重新开始连接，并接受 Android 权限请求。';
+  String get notice_permissionDenied_message =>
+      '请接受 Android 的请求。如果未显示该请求，请关闭其他应用的“始终开启的 VPN”。';
 
   @override
   String get notice_wireguardTimeout_title => '服务器没有响应';
@@ -746,8 +751,8 @@ class AppLocalizationsZh extends AppLocalizations {
       'flutter_disconnect_unexpected': '无法断开连接',
       'device_revoked': '设备已移除',
       'revoke_unexpected': '无法移除设备',
-      'identity_renewal_unexpected': '无法续订身份',
-      'openvpn_renewal_unexpected': '无法续订 OpenVPN',
+      'identity_renewal_unexpected': '无法更新身份',
+      'openvpn_renewal_unexpected': '无法更新 OpenVPN 配置文件',
       'location_migration_blocked': '位置更改被阻止',
       'location_migration_slow': '位置更改仍在进行中',
       'location_migration_conflict': '位置更改需要刷新',
@@ -782,7 +787,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'device_revoked': '设备的 VPN 访问权限已被撤销，其本地密钥已移除。',
       'revoke_unexpected': '无法移除设备。请刷新列表后重试。',
       'identity_renewal_unexpected': '无法创建新的 VPN 身份。请刷新设备后重试。',
-      'openvpn_renewal_unexpected': '无法续订 OpenVPN 配置文件。请重试或查看诊断代码。',
+      'openvpn_renewal_unexpected': '无法更新 OpenVPN 配置文件。请重试或查看诊断代码。',
       'location_migration_blocked': '服务器目前无法完成此更改。设备及其本地身份已保留。',
       'location_migration_slow': '服务器仍在准备迁移到 $target。请稍后片刻使用“继续”。',
       'location_migration_conflict': '服务器上的设备状态发生了变化。请刷新设备，然后继续更改。',
@@ -812,7 +817,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'invalid_location': '位置不可用',
       'device_limit': '已达到设备上限',
       'device_exists': 'VPN 身份已在使用中',
-      'device_identity_revoked': '必须续订 VPN 身份',
+      'device_identity_revoked': '需要更新 VPN 身份',
       'device_location_locked': '位置更改需要刷新',
       'location_migration_pending': '正在更改位置',
       'location_migration_blocked': '位置更改被阻止',
@@ -872,7 +877,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'not_found': '此项目已不再属于您的账户。',
       'invalid_openvpn_csr': '请创建新的 OpenVPN 身份后重试。',
       'openvpn_profile_exists': '此设备已存在 OpenVPN 配置文件。',
-      'openvpn_profile_revoked': '请续订 OpenVPN 配置文件以继续。',
+      'openvpn_profile_revoked': '请更新 OpenVPN 配置文件以继续。',
       'openvpn_operation_pending': '更改仍在传播中。请稍后重试。',
       'openvpn_operation_terminal': '请创建新的 OpenVPN 身份后重试。',
       'openvpn_address_unavailable': '目前没有可用的 OpenVPN 地址。',
@@ -901,6 +906,17 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get notice_retryLater => '请过一会儿再重试。';
+
+  @override
+  String get notice_tooManyAttempts => '您已尝试太多次。请等待一段时间后再试，最长可能需要一小时。';
+
+  @override
+  String get notice_claimPending =>
+      '已有一项订阅使用此电子邮件地址完成付款。如要创建账户，请打开我们刚刚发送给您的邮件。';
+
+  @override
+  String get notice_checkoutPending =>
+      '网站上有一笔使用此邮箱地址的订单尚未完成。请完成或取消该订单，或改用其他邮箱地址。';
 
   @override
   String notice_retryAfter(int seconds) {
@@ -1045,7 +1061,7 @@ class AppLocalizationsZh extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth 不可用',
       'stealth_handshake_timeout': 'Stealth 无响应',
       'cached_profile_unavailable': '没有已保存的连接',
-      'other': '未分类的原生 VPN 错误',
+      'other': '未知的 VPN 错误',
     });
     return '$_temp0';
   }
@@ -1163,10 +1179,10 @@ class AppLocalizationsZh extends AppLocalizations {
       'openvpn_renewal_rate_limited': '请稍等后重试。',
       'stealth_entries_unavailable':
           'Stealth 需要已启用的 WireGuard 配置文件。请在能连接到 FuzeVPN 时重试，或选择其他协议。',
-      'stealth_engine_unavailable': 'Stealth 无法在此设备上启动。请选择“自动”或 WireGuard。',
-      'stealth_handshake_timeout': '隧道通过 Stealth 无响应。请稍后重试或选择其他位置。',
+      'stealth_engine_unavailable': 'Stealth 无法在此设备上启动。请选择其他协议。',
+      'stealth_handshake_timeout': '服务器在 Stealth 模式下没有响应。请稍后重试或选择其他协议。',
       'cached_profile_unavailable': '无法访问 FuzeVPN，且没有与此位置匹配的已保存连接。请稍后重试。',
-      'other': '未记录的原生分支失败。请将下方显示的诊断代码发送给支持人员。',
+      'other': 'VPN 发生未知错误。请将下方显示的代码发送给支持人员。',
     });
     return '$_temp0';
   }
@@ -1191,6 +1207,10 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       '无法确认 OpenVPN 连接。为安全起见，连接已停止。请重试。';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      '应用无法保存其受保护的数据。请释放设备上的存储空间，然后重试。';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN 配置文件已撤销';
@@ -1241,7 +1261,7 @@ class AppLocalizationsZh extends AppLocalizations {
   String get protection_active => '系统保护已启用';
 
   @override
-  String get protection_alwaysOnOnly => '始终开启 VPN 已启用；请开启 VPN 外部连接阻止功能';
+  String get protection_alwaysOnOnly => '“始终开启的 VPN”已启用；请开启 VPN 外部连接阻止功能';
 
   @override
   String get protection_inactive => '系统保护未启用';
@@ -1530,6 +1550,12 @@ class AppLocalizationsZh extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       '您的选择目前已应用，但无法保存。请重试，以便关闭应用后仍保留该选择。';
+
+  @override
+  String get notice_choicesUnread_title => '未能读取您的选择';
+
+  @override
+  String get notice_choicesUnread_message => '应用未能读取您之前选择的协议或位置。请检查当前显示的选项。';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -1844,7 +1870,8 @@ class AppLocalizationsZh extends AppLocalizations {
   String get billing_unavailable => '目前没有可用方案。请稍后重试。';
 
   @override
-  String get billing_comingSoon => '订阅即将推出。';
+  String get billing_purchaseRefused =>
+      '此账户目前无法订阅。可能仍有付款或退款正在处理，或者您的个人资料不完整。请在 FuzeVPN 网站上检查个人资料，或稍后重试。';
 
   @override
   String get billing_priceDisclosure => '价格由 Google Play 提供。您确认前会显示最终金额和适用税费。';
@@ -1974,6 +2001,24 @@ class AppLocalizationsZh extends AppLocalizations {
   String get guest_loginRequired => '此购买已关联到一个 FuzeVPN 账户。请登录该账户以使用您的订阅。';
 
   @override
+  String get guest_deviceBlocked => '没有账户就无法再次注册此设备。请创建账户或登录，以便在此设备上使用您的订阅。';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      '此设备已从您的账户中移除，因此其 VPN 无法再使用。请停止 VPN，然后登录您的账户，以再次注册此设备。';
+
+  @override
+  String get guest_deviceLimit =>
+      '以前安装的 FuzeVPN 已占满您订阅的所有设备名额。请创建账户或登录，以查看这些安装并移除其中一个。';
+
+  @override
+  String get guest_deviceHeld => '此设备当前的服务器已满或不可用。请稍后重试。如要立即更改位置，请创建账户或登录。';
+
+  @override
+  String get guest_removeDevice =>
+      '您正在使用 FuzeVPN，但尚未登录账户。移除后，此设备可能无法再使用您的订阅。如要继续使用订阅，请先创建账户或登录。';
+
+  @override
   String get guest_signOutWarning => '您可以通过同一个 Google Play 账户恢复购买，找回您的订阅。';
 
   @override
@@ -2009,6 +2054,14 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get guest_secureStorageError => '无法在此设备上安全保存您的会话。请重试。';
+
+  @override
+  String get guest_storageLost => '此设备已无法读取应用的受保护数据。请重新登录。';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return '如果您曾在没有账户的情况下订阅，请选择“$restore”。';
+  }
 
   @override
   String get guest_premiumRequired => '请选择订阅以激活您的 VPN。';
@@ -2280,6 +2333,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get accountRestoration_message => '您的会话已保留。请重试以恢复账户；您仍可在此管理 VPN 连接。';
 
   @override
+  String get network_cutByUpdate =>
+      '应用更新后一直未能连接到任何服务器：Android 有时会阻止其访问网络。请重启设备。';
+
+  @override
   String get action_retry => '重试';
 
   @override
@@ -2692,7 +2749,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get status_otherVpnDetail =>
-      '另一个 VPN 正在运行。如果它被设为“始终开启的 VPN”，请在 Android 的 VPN 设置中关闭此设置。';
+      '另一个 VPN 正在运行，或已被设为“始终开启的 VPN”。如果是后者，请在 Android 的 VPN 设置中关闭此设置。';
 
   @override
   String get status_unprotectedDetail => 'VPN 未连接：您的流量未受保护。';
@@ -2898,7 +2955,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get notice_deviceLimit_message => '请先移除现有设备，然后再添加其他设备。';
 
   @override
-  String get notice_identityRenewal_title => '必须续订 VPN 身份';
+  String get notice_identityRenewal_title => '需要更新 VPN 身份';
 
   @override
   String get notice_identityRenewal_message => '此身份已被移除。请创建新的本地身份。';
@@ -2931,7 +2988,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get notice_permissionDenied_title => 'VPN 权限被拒绝';
 
   @override
-  String get notice_permissionDenied_message => '请重新开始连接，并接受 Android 权限请求。';
+  String get notice_permissionDenied_message =>
+      '请接受 Android 的请求。如果未显示该请求，请关闭其他应用的“始终开启的 VPN”。';
 
   @override
   String get notice_wireguardTimeout_title => '服务器没有响应';
@@ -2987,8 +3045,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       'flutter_disconnect_unexpected': '无法断开连接',
       'device_revoked': '设备已移除',
       'revoke_unexpected': '无法移除设备',
-      'identity_renewal_unexpected': '无法续订身份',
-      'openvpn_renewal_unexpected': '无法续订 OpenVPN',
+      'identity_renewal_unexpected': '无法更新身份',
+      'openvpn_renewal_unexpected': '无法更新 OpenVPN 配置文件',
       'location_migration_blocked': '位置更改被阻止',
       'location_migration_slow': '位置更改仍在进行中',
       'location_migration_conflict': '位置更改需要刷新',
@@ -3023,7 +3081,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       'device_revoked': '设备的 VPN 访问权限已被撤销，其本地密钥已移除。',
       'revoke_unexpected': '无法移除设备。请刷新列表后重试。',
       'identity_renewal_unexpected': '无法创建新的 VPN 身份。请刷新设备后重试。',
-      'openvpn_renewal_unexpected': '无法续订 OpenVPN 配置文件。请重试或查看诊断代码。',
+      'openvpn_renewal_unexpected': '无法更新 OpenVPN 配置文件。请重试或查看诊断代码。',
       'location_migration_blocked': '服务器目前无法完成此更改。设备及其本地身份已保留。',
       'location_migration_slow': '服务器仍在准备迁移到 $target。请稍后片刻使用“继续”。',
       'location_migration_conflict': '服务器上的设备状态发生了变化。请刷新设备，然后继续更改。',
@@ -3053,7 +3111,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       'invalid_location': '位置不可用',
       'device_limit': '已达到设备上限',
       'device_exists': 'VPN 身份已在使用中',
-      'device_identity_revoked': '必须续订 VPN 身份',
+      'device_identity_revoked': '需要更新 VPN 身份',
       'device_location_locked': '位置更改需要刷新',
       'location_migration_pending': '正在更改位置',
       'location_migration_blocked': '位置更改被阻止',
@@ -3113,7 +3171,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       'not_found': '此项目已不再属于您的账户。',
       'invalid_openvpn_csr': '请创建新的 OpenVPN 身份后重试。',
       'openvpn_profile_exists': '此设备已存在 OpenVPN 配置文件。',
-      'openvpn_profile_revoked': '请续订 OpenVPN 配置文件以继续。',
+      'openvpn_profile_revoked': '请更新 OpenVPN 配置文件以继续。',
       'openvpn_operation_pending': '更改仍在传播中。请稍后重试。',
       'openvpn_operation_terminal': '请创建新的 OpenVPN 身份后重试。',
       'openvpn_address_unavailable': '目前没有可用的 OpenVPN 地址。',
@@ -3142,6 +3200,17 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get notice_retryLater => '请过一会儿再重试。';
+
+  @override
+  String get notice_tooManyAttempts => '您已尝试太多次。请等待一段时间后再试，最长可能需要一小时。';
+
+  @override
+  String get notice_claimPending =>
+      '已有一项订阅使用此电子邮件地址完成付款。如要创建账户，请打开我们刚刚发送给您的邮件。';
+
+  @override
+  String get notice_checkoutPending =>
+      '网站上有一笔使用此邮箱地址的订单尚未完成。请完成或取消该订单，或改用其他邮箱地址。';
 
   @override
   String notice_retryAfter(int seconds) {
@@ -3286,7 +3355,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       'stealth_engine_unavailable': 'Stealth 不可用',
       'stealth_handshake_timeout': 'Stealth 无响应',
       'cached_profile_unavailable': '没有已保存的连接',
-      'other': '未分类的原生 VPN 错误',
+      'other': '未知的 VPN 错误',
     });
     return '$_temp0';
   }
@@ -3404,10 +3473,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
       'openvpn_renewal_rate_limited': '请稍等后重试。',
       'stealth_entries_unavailable':
           'Stealth 需要已启用的 WireGuard 配置文件。请在能连接到 FuzeVPN 时重试，或选择其他协议。',
-      'stealth_engine_unavailable': 'Stealth 无法在此设备上启动。请选择“自动”或 WireGuard。',
-      'stealth_handshake_timeout': '隧道通过 Stealth 无响应。请稍后重试或选择其他位置。',
+      'stealth_engine_unavailable': 'Stealth 无法在此设备上启动。请选择其他协议。',
+      'stealth_handshake_timeout': '服务器在 Stealth 模式下没有响应。请稍后重试或选择其他协议。',
       'cached_profile_unavailable': '无法访问 FuzeVPN，且没有与此位置匹配的已保存连接。请稍后重试。',
-      'other': '未记录的原生分支失败。请将下方显示的诊断代码发送给支持人员。',
+      'other': 'VPN 发生未知错误。请将下方显示的代码发送给支持人员。',
     });
     return '$_temp0';
   }
@@ -3432,6 +3501,10 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get notice_openvpnProofMissing_message =>
       '无法确认 OpenVPN 连接。为安全起见，连接已停止。请重试。';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      '应用无法保存其受保护的数据。请释放设备上的存储空间，然后重试。';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN 配置文件已撤销';
@@ -3482,7 +3555,7 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get protection_active => '系统保护已启用';
 
   @override
-  String get protection_alwaysOnOnly => '始终开启 VPN 已启用；请开启 VPN 外部连接阻止功能';
+  String get protection_alwaysOnOnly => '“始终开启的 VPN”已启用；请开启 VPN 外部连接阻止功能';
 
   @override
   String get protection_inactive => '系统保护未启用';
@@ -3771,6 +3844,12 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   @override
   String get notice_preferenceSave_message =>
       '您的选择目前已应用，但无法保存。请重试，以便关闭应用后仍保留该选择。';
+
+  @override
+  String get notice_choicesUnread_title => '未能读取您的选择';
+
+  @override
+  String get notice_choicesUnread_message => '应用未能读取您之前选择的协议或位置。请检查当前显示的选项。';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -4085,7 +4164,8 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get billing_unavailable => '目前没有可用方案。请稍后重试。';
 
   @override
-  String get billing_comingSoon => '订阅即将推出。';
+  String get billing_purchaseRefused =>
+      '此账户目前无法订阅。可能仍有付款或退款正在处理，或者您的个人资料不完整。请在 FuzeVPN 网站上检查个人资料，或稍后重试。';
 
   @override
   String get billing_priceDisclosure => '价格由 Google Play 提供。您确认前会显示最终金额和适用税费。';
@@ -4215,6 +4295,24 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
   String get guest_loginRequired => '此购买已关联到一个 FuzeVPN 账户。请登录该账户以使用您的订阅。';
 
   @override
+  String get guest_deviceBlocked => '没有账户就无法再次注册此设备。请创建账户或登录，以便在此设备上使用您的订阅。';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      '此设备已从您的账户中移除，因此其 VPN 无法再使用。请停止 VPN，然后登录您的账户，以再次注册此设备。';
+
+  @override
+  String get guest_deviceLimit =>
+      '以前安装的 FuzeVPN 已占满您订阅的所有设备名额。请创建账户或登录，以查看这些安装并移除其中一个。';
+
+  @override
+  String get guest_deviceHeld => '此设备当前的服务器已满或不可用。请稍后重试。如要立即更改位置，请创建账户或登录。';
+
+  @override
+  String get guest_removeDevice =>
+      '您正在使用 FuzeVPN，但尚未登录账户。移除后，此设备可能无法再使用您的订阅。如要继续使用订阅，请先创建账户或登录。';
+
+  @override
   String get guest_signOutWarning => '您可以通过同一个 Google Play 账户恢复购买，找回您的订阅。';
 
   @override
@@ -4250,6 +4348,14 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get guest_secureStorageError => '无法在此设备上安全保存您的会话。请重试。';
+
+  @override
+  String get guest_storageLost => '此设备已无法读取应用的受保护数据。请重新登录。';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return '如果您曾在没有账户的情况下订阅，请选择“$restore”。';
+  }
 
   @override
   String get guest_premiumRequired => '请选择订阅以激活您的 VPN。';
@@ -4519,6 +4625,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get accountRestoration_message => '您的工作階段已保留。請重試以還原帳戶；您仍可在此管理 VPN 連線。';
+
+  @override
+  String get network_cutByUpdate =>
+      '應用程式自更新以來，尚未連上任何伺服器：Android 有時會封鎖其網路。請重新啟動裝置。';
 
   @override
   String get action_retry => '重試';
@@ -4933,7 +5043,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get status_otherVpnDetail =>
-      '另一個 VPN 正在運作。如果它設為「永久連線 VPN」，請在 Android 的 VPN 設定中關閉這項設定。';
+      '另一個 VPN 正在運作，或已設為「永久連線 VPN」。如果是後者，請在 Android 的 VPN 設定中關閉這項設定。';
 
   @override
   String get status_unprotectedDetail => 'VPN 未連線：您的流量未受保護。';
@@ -5173,7 +5283,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get notice_permissionDenied_title => 'VPN 權限遭拒';
 
   @override
-  String get notice_permissionDenied_message => '請重新開始連線並接受 Android 權限要求。';
+  String get notice_permissionDenied_message =>
+      '請接受 Android 的要求。如果未顯示該要求，請關閉其他應用程式的「永久連線 VPN」。';
 
   @override
   String get notice_wireguardTimeout_title => '伺服器沒有回應';
@@ -5263,7 +5374,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       'tunnel_start_unexpected': '非預期錯誤中斷了通道準備作業。請檢查診斷代碼並再試一次。',
       'flutter_disconnect_timeout': 'Android 未及時確認 VPN 已停止。請再次嘗試停止 VPN。',
       'flutter_disconnect_unexpected': '非預期錯誤導致無法確認通道已停止。',
-      'device_revoked': '裝置的 VPN 存取權已撤銷，其本機密碼已移除。',
+      'device_revoked': '裝置的 VPN 存取權已撤銷，其本機 VPN 金鑰已移除。',
       'revoke_unexpected': '無法移除裝置。請重新整理清單並再試一次。',
       'identity_renewal_unexpected': '無法建立新的 VPN 身分。請重新整理裝置並再試一次。',
       'openvpn_renewal_unexpected': '無法更新 OpenVPN 設定檔。請再試一次或檢查診斷代碼。',
@@ -5388,6 +5499,17 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get notice_retryLater => '請稍候片刻再試一次。';
 
   @override
+  String get notice_tooManyAttempts => '您已嘗試太多次。請等待一段時間後再試，最長可能需要一小時。';
+
+  @override
+  String get notice_claimPending =>
+      '已有一項訂閱使用此電子郵件地址完成付款。如要建立帳戶，請開啟我們剛剛傳送給您的郵件。';
+
+  @override
+  String get notice_checkoutPending =>
+      '網站上有一筆使用此電子郵件地址的訂單尚未完成。請完成或取消該筆訂單，或改用其他電子郵件地址。';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -5423,16 +5545,16 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String notice_native_title(String code, String protocol) {
     String _temp0 = intl.Intl.selectLogic(code, {
-      'system_vpn_resume_unavailable': '系統 VPN 無法繼續',
-      'system_vpn_resume_corrupt': '系統 VPN 繼續資料無效',
-      'system_vpn_resume_session_invalid': 'VPN 繼續工作階段無效',
+      'system_vpn_resume_unavailable': '系統 VPN 無法恢復',
+      'system_vpn_resume_corrupt': '系統 VPN 恢復資料無效',
+      'system_vpn_resume_session_invalid': '用於恢復 VPN 的工作階段無效',
       'system_vpn_resume_identity_changed': 'VPN 身分已變更',
-      'system_vpn_resume_identity_invalid': 'VPN 繼續身分無效',
-      'system_vpn_resume_storage_failed': 'VPN 繼續儲存空間無法使用',
-      'system_vpn_resume_network_timeout': 'VPN 繼續時沒有網路',
-      'system_vpn_resume_blocked': 'VPN 繼續遭封鎖',
-      'system_vpn_resume_failed': 'VPN 繼續失敗',
-      'system_vpn_resume_error_invalid': 'VPN 繼續錯誤無效',
+      'system_vpn_resume_identity_invalid': '用於恢復 VPN 的身分無效',
+      'system_vpn_resume_storage_failed': '無法存取 VPN 恢復資料',
+      'system_vpn_resume_network_timeout': '恢復 VPN 時沒有網路',
+      'system_vpn_resume_blocked': 'VPN 連線恢復遭封鎖',
+      'system_vpn_resume_failed': 'VPN 連線恢復失敗',
+      'system_vpn_resume_error_invalid': 'VPN 恢復錯誤資訊無效',
       'wireguard_identity_store_failed': 'WireGuard 身分未儲存',
       'wireguard_identity_unavailable': 'WireGuard 身分無法使用',
       'vpn_host_destroyed': 'Android VPN 主機已停止',
@@ -5530,7 +5652,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       'stealth_engine_unavailable': '無法使用 Stealth',
       'stealth_handshake_timeout': 'Stealth 沒有回應',
       'cached_profile_unavailable': '沒有已儲存的連線',
-      'other': '未分類的原生 VPN 錯誤',
+      'other': '未知的 VPN 錯誤',
     });
     return '$_temp0';
   }
@@ -5539,17 +5661,17 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String notice_native_message(String code, String protocol) {
     String _temp0 = intl.Intl.selectLogic(code, {
       'system_vpn_resume_unavailable':
-          'Android 找不到可繼續的 VPN 工作階段。請在應用程式中開始新的連線。',
-      'system_vpn_resume_corrupt': '儲存的 VPN 繼續資料無效，將不會使用。請開始新的連線。',
-      'system_vpn_resume_session_invalid': '儲存的工作階段無法再繼續 VPN。請在應用程式中再次登入。',
-      'system_vpn_resume_identity_changed': '本機 VPN 身分已變更。繼續作業已停止；請開始新的連線。',
-      'system_vpn_resume_identity_invalid': '用於繼續的身分無效。請開始新的連線。',
-      'system_vpn_resume_storage_failed': 'Android 無法讀取或更新加密的繼續資料。請開始新的連線。',
+          'Android 找不到可恢復的 VPN 工作階段。請在應用程式中開始新的連線。',
+      'system_vpn_resume_corrupt': '儲存的 VPN 恢復資料無效，將不會使用。請開始新的連線。',
+      'system_vpn_resume_session_invalid': '儲存的工作階段無法再用於恢復 VPN。請在應用程式中再次登入。',
+      'system_vpn_resume_identity_changed': '本機 VPN 身分已變更。恢復作業已停止；請開始新的連線。',
+      'system_vpn_resume_identity_invalid': '用於恢復 VPN 的身分無效。請開始新的連線。',
+      'system_vpn_resume_storage_failed': 'Android 無法讀取或更新加密的恢復資料。請開始新的連線。',
       'system_vpn_resume_network_timeout':
-          'Android 未能及時找到網路以繼續 VPN。請在有網路可用時再試一次。',
-      'system_vpn_resume_blocked': 'VPN 繼續作業遭封鎖。請檢查 Android 設定，然後開始新的連線。',
-      'system_vpn_resume_failed': 'Android VPN 繼續作業失敗。請在應用程式中開始新的連線。',
-      'system_vpn_resume_error_invalid': 'Android 傳回無法使用的繼續錯誤。請開始新的連線。',
+          'Android 未能及時找到網路以恢復 VPN。請在有網路可用時再試一次。',
+      'system_vpn_resume_blocked': 'VPN 恢復作業遭封鎖。請檢查 Android 設定，然後開始新的連線。',
+      'system_vpn_resume_failed': 'Android 未能恢復 VPN。請在應用程式中開始新的連線。',
+      'system_vpn_resume_error_invalid': 'Android 傳回無法使用的恢復錯誤資訊。請開始新的連線。',
       'wireguard_identity_store_failed': 'Android 無法儲存此帳戶的加密 WireGuard 身分。',
       'wireguard_identity_unavailable': '此連線沒有可用的 WireGuard 身分。',
       'vpn_host_destroyed': '承載 VPN 的 Android 元件已停止。請開始新的連線。',
@@ -5625,7 +5747,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       'openvpn_client_restart': 'OpenVPN Core 要求重新啟動其傳輸工作階段。',
       'openvpn_inactive_timeout': 'OpenVPN Core 在閒置逾時後關閉了工作階段。',
       'openvpn_session_expired': '伺服器回報 OpenVPN 工作階段已過期。',
-      'openvpn_credentials_required': '伺服器或代理伺服器要求互動式憑證，而此憑證設定檔不包含這些憑證。',
+      'openvpn_credentials_required': '伺服器或代理伺服器要求互動式登入資訊，但此憑證設定檔不包含這些資訊。',
       'openvpn_proxy_failed': 'OpenVPN Core 回報設定的代理伺服器或中繼失敗。',
       'openvpn_compression_failed': 'OpenVPN Core 拒絕了設定檔或伺服器宣告的壓縮模式。',
       'openvpn_ntlm_crypto_unavailable': '設定檔要求此版本無法使用的 NTLM 加密。',
@@ -5652,10 +5774,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
       'openvpn_renewal_rate_limited': '請稍候再重試。',
       'stealth_entries_unavailable':
           'Stealth 需要已啟用的 WireGuard 設定檔。請在能連上 FuzeVPN 時再試一次，或選擇其他通訊協定。',
-      'stealth_engine_unavailable': 'Stealth 無法在此裝置上啟動。請選擇「自動」或 WireGuard。',
-      'stealth_handshake_timeout': '通道透過 Stealth 沒有回應。請稍後再試或選擇其他位置。',
+      'stealth_engine_unavailable': 'Stealth 無法在此裝置上啟動。請選擇其他通訊協定。',
+      'stealth_handshake_timeout': '伺服器在 Stealth 模式下沒有回應。請稍後再試或選擇其他通訊協定。',
       'cached_profile_unavailable': '無法連上 FuzeVPN，且沒有符合此位置的已儲存連線。請稍後再試。',
-      'other': '未記錄的原生分支失敗。請將下方顯示的診斷代碼傳送給支援人員。',
+      'other': 'VPN 發生未知錯誤。請將下方顯示的代碼傳送給支援人員。',
     });
     return '$_temp0';
   }
@@ -5680,6 +5802,10 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get notice_openvpnProofMissing_message =>
       '無法確認 OpenVPN 連線。為了安全起見，連線已停止。請再試一次。';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      '應用程式無法儲存受保護的資料。請釋出裝置的儲存空間，然後再試一次。';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN 設定檔已撤銷';
@@ -5725,13 +5851,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get protection_title => '網路保護';
 
   @override
-  String get protection_subtitle => '如果 VPN 中斷連線，請封鎖直接存取網際網路。';
+  String get protection_subtitle => 'VPN 中斷連線時，封鎖對網際網路的直接存取。';
 
   @override
   String get protection_active => '系統保護已啟用';
 
   @override
-  String get protection_alwaysOnOnly => '永遠開啟的 VPN 已啟用；請開啟 VPN 外部的封鎖功能';
+  String get protection_alwaysOnOnly => '「永久連線 VPN」已啟用；請開啟 VPN 外部的封鎖功能';
 
   @override
   String get protection_inactive => '系統保護未啟用';
@@ -5747,7 +5873,7 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get protection_dialogMessage =>
-      'Android 會管理永遠開啟的 VPN，以及 VPN 外部的連線封鎖。請確認已選取 FuzeVPN，並在系統設定中啟用封鎖功能。';
+      'Android 會管理「永久連線 VPN」，以及 VPN 外部的連線封鎖。請確認已選取 FuzeVPN，並在系統設定中啟用封鎖功能。';
 
   @override
   String get protection_dialogOpen => '開啟設定';
@@ -6020,6 +6146,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   @override
   String get notice_preferenceSave_message =>
       '您的選擇目前已套用，但無法儲存。請再試一次，以便關閉應用程式後仍保留設定。';
+
+  @override
+  String get notice_choicesUnread_title => '無法讀取您的選擇';
+
+  @override
+  String get notice_choicesUnread_message =>
+      '應用程式無法讀取您先前選擇的通訊協定或位置。請檢查目前顯示的選項。';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -6334,7 +6467,8 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get billing_unavailable => '目前沒有可用方案。請稍後重試。';
 
   @override
-  String get billing_comingSoon => '訂閱即將推出。';
+  String get billing_purchaseRefused =>
+      '此帳戶目前無法訂閱。可能仍有付款或退款正在處理，或者您的個人資料不完整。請在 FuzeVPN 網站上檢查個人資料，或稍後再試。';
 
   @override
   String get billing_priceDisclosure => '價格由 Google Play 提供。您確認前會顯示最終金額及適用稅費。';
@@ -6464,6 +6598,24 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
   String get guest_loginRequired => '此購買項目已連結至一個 FuzeVPN 帳戶。請登入該帳戶以使用您的訂閱。';
 
   @override
+  String get guest_deviceBlocked => '沒有帳戶就無法再次註冊此裝置。請建立帳戶或登入，以便在此裝置上使用您的訂閱。';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      '此裝置已從您的帳戶中移除，因此其 VPN 無法再運作。請停止 VPN，然後登入您的帳戶，以再次註冊此裝置。';
+
+  @override
+  String get guest_deviceLimit =>
+      '先前安裝的 FuzeVPN 已佔滿您訂閱的所有裝置名額。請建立帳戶或登入，以檢視這些安裝並移除其中一個。';
+
+  @override
+  String get guest_deviceHeld => '此裝置目前的伺服器已滿或無法使用。請稍後再試。如要立即變更位置，請建立帳戶或登入。';
+
+  @override
+  String get guest_removeDevice =>
+      '您正在使用 FuzeVPN，但尚未登入帳戶。移除後，此裝置可能無法再使用您的訂閱。如要繼續使用訂閱，請先建立帳戶或登入。';
+
+  @override
   String get guest_signOutWarning => '您可以透過同一個 Google Play 帳戶還原購買項目，找回您的訂閱。';
 
   @override
@@ -6499,6 +6651,14 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get guest_secureStorageError => '無法在此裝置上安全儲存您的工作階段。請重試。';
+
+  @override
+  String get guest_storageLost => '此裝置已無法讀取應用程式受保護的資料。請再次登入。';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return '如果您曾在沒有帳戶的情況下訂閱，請選擇「$restore」。';
+  }
 
   @override
   String get guest_premiumRequired => '請選擇訂閱以啟用您的 VPN。';

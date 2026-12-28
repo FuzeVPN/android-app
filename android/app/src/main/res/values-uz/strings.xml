@@ -3,7 +3,7 @@
     <string name="vpn_notification_channel_description">FuzeVPN ulanishi faol boʻlganini koʻrsatadi.</string>
     <string name="vpn_notification_title">FuzeVPN</string>
     <string name="vpn_notification_connected">%1$s ulanishi faol</string>
-    <string name="vpn_notification_connecting">%1$s ulanishi davom etmoqda</string>
+    <string name="vpn_notification_connecting">%1$s ulanmoqda</string>
     <string name="vpn_notification_disconnecting">%1$s uzilmoqda</string>
     <string name="vpn_notification_interrupted">%1$s ulanishi uzildi</string>
     <string name="vpn_tile_label">FuzeVPN</string>
@@ -21,4 +21,5 @@
     <string name="vpn_notification_waiting_network">Tarmoq kutilmoqda · %1$s</string>
     <string name="vpn_tile_waiting_network">Tarmoq kutilmoqda · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
+    <string name="vpn_network_cut_by_update">Ilova yangilanganidan beri hech bir server bilan bogʻlana olmadi: Android baʼzan ilovaning tarmogʻini bloklaydi. Qurilmani qayta ishga tushiring.</string>
 </resources>

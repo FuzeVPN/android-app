@@ -37,7 +37,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get accountRestoration_message =>
-      'Deine Sitzung wurde gespeichert. Versuche erneut, dein Konto zu laden. Du kannst die VPN-Verbindung hier weiterhin verwalten.';
+      'Ihre Sitzung wurde gespeichert. Versuchen Sie erneut, Ihr Konto zu laden. Sie können die VPN-Verbindung hier weiterhin verwalten.';
+
+  @override
+  String get network_cutByUpdate =>
+      'Die App hat seit dem Update keinen Server erreicht: Android blockiert manchmal das Netzwerk der App. Starten Sie das Gerät neu.';
 
   @override
   String get action_retry => 'Erneut versuchen';
@@ -51,11 +55,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get session_stopFailed =>
-      'Das Beenden des VPN ist nicht bestätigt. Versuche es vor der erneuten Anmeldung noch einmal.';
+      'Das Beenden des VPN ist nicht bestätigt. Versuchen Sie es vor der erneuten Anmeldung noch einmal.';
 
   @override
   String get session_cleanupFailed =>
-      'Das VPN ist beendet, aber das Löschen der Sitzung ist nicht bestätigt. Wiederhole die Bereinigung.';
+      'Das VPN ist beendet, aber das Löschen der Sitzung ist nicht bestätigt. Wiederholen Sie die Bereinigung.';
 
   @override
   String get session_retryStop => 'Beenden erneut versuchen';
@@ -108,11 +112,11 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get auth_tagline => 'Dein VPN. Ganz einfach.';
+  String get auth_tagline => 'Ihr VPN. Ganz einfach.';
 
   @override
   String get auth_keysLocal =>
-      'Deine privaten VPN-Schlüssel bleiben auf diesem Gerät.';
+      'Ihre privaten VPN-Schlüssel bleiben auf diesem Gerät.';
 
   @override
   String get form_email => 'E-Mail-Adresse';
@@ -177,7 +181,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get auth_requiredInformation =>
-      'Erstelle dein Konto in drei Schritten.';
+      'Erstellen Sie Ihr Konto in drei Schritten.';
 
   @override
   String get auth_termsPrefix => 'Ich akzeptiere die ';
@@ -222,7 +226,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get passwordReset_description =>
-      'Gib die E-Mail-Adresse deines Kontos ein, um einen Link zum Zurücksetzen anzufordern.';
+      'Geben Sie die E-Mail-Adresse Ihres Kontos ein, um einen Link zum Zurücksetzen anzufordern.';
 
   @override
   String get passwordReset_send => 'Link senden';
@@ -232,7 +236,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connection_subtitle =>
-      'Wähle einen Standort und aktiviere dein VPN.';
+      'Wählen Sie einen Standort und aktivieren Sie Ihr VPN.';
 
   @override
   String get connection_prepare => 'Bereit zum Verbinden?';
@@ -330,7 +334,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connection_amneziaActivating =>
-      'Dein AmneziaWG-Profil wird aktiviert. Versuche es gleich noch einmal.';
+      'Ihr AmneziaWG-Profil wird aktiviert. Versuchen Sie es gleich noch einmal.';
 
   @override
   String get connection_amneziaConflict =>
@@ -338,7 +342,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get connection_amneziaTimeout =>
-      'AmneziaWG konnte keine Verbindung herstellen. Versuche es mit einem anderen Protokoll oder Netzwerk.';
+      'AmneziaWG konnte keine Verbindung herstellen. Versuchen Sie es mit einem anderen Protokoll oder Netzwerk.';
 
   @override
   String get connection_amneziaNoAnswer => 'AmneziaWG antwortet nicht';
@@ -392,7 +396,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get verification_message =>
-      'Bestätige deine E-Mail-Adresse, um das VPN auf diesem Gerät zu nutzen.';
+      'Bestätigen Sie Ihre E-Mail-Adresse, um das VPN auf diesem Gerät zu nutzen.';
 
   @override
   String get verification_resend => 'E-Mail erneut senden';
@@ -429,14 +433,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get status_authorizingDetail =>
-      'Bestätige die Android-Anfrage, um das VPN zuzulassen.';
+      'Bestätigen Sie die Android-Anfrage, um das VPN zuzulassen.';
 
   @override
   String get status_preparing => 'Vorbereitung';
 
   @override
   String get status_preparingDetail =>
-      'Deine sichere Verbindung wird vorbereitet.';
+      'Ihre sichere Verbindung wird vorbereitet.';
 
   @override
   String get status_reconnecting => 'Verbindung wird wiederhergestellt…';
@@ -456,49 +460,49 @@ class AppLocalizationsDe extends AppLocalizations {
   String get status_connected => 'Verbunden';
 
   @override
-  String get status_connectedDetail => 'Deine VPN-Verbindung ist aktiv.';
+  String get status_connectedDetail => 'Ihre VPN-Verbindung ist aktiv.';
 
   @override
   String get status_disconnecting => 'Trennung läuft';
 
   @override
-  String get status_disconnectingDetail => 'Deine VPN-Verbindung wird beendet.';
+  String get status_disconnectingDetail => 'Ihre VPN-Verbindung wird beendet.';
 
   @override
   String get status_error => 'Verbindung nicht verfügbar';
 
   @override
   String get status_errorDetail =>
-      'Die VPN-Verbindung wurde nicht bestätigt. Versuche es erneut.';
+      'Die VPN-Verbindung wurde nicht bestätigt. Versuchen Sie es erneut.';
 
   @override
   String get status_vpnRevokedDetail =>
-      'Ein anderes VPN hat übernommen oder das VPN wurde in den Android-Einstellungen beendet. Tippe auf „Verbinden“, um fortzufahren.';
+      'Ein anderes VPN hat übernommen oder das VPN wurde in den Android-Einstellungen beendet. Tippen Sie auf „Verbinden“, um fortzufahren.';
 
   @override
   String get status_otherVpnDetail =>
-      'Ein anderes VPN ist aktiv. Wenn es als „Durchgehend aktives VPN“ eingestellt ist, deaktiviere das in den VPN-Einstellungen von Android.';
+      'Ein anderes VPN ist aktiv oder als „Durchgehend aktives VPN“ eingestellt. Im zweiten Fall deaktivieren Sie das in den VPN-Einstellungen von Android.';
 
   @override
   String get status_unprotectedDetail =>
-      'Das VPN ist nicht verbunden: Dein Datenverkehr ist nicht geschützt.';
+      'Das VPN ist nicht verbunden: Ihr Datenverkehr ist nicht geschützt.';
 
   @override
   String get status_idle => 'Getrennt';
 
   @override
   String get status_idleDetail =>
-      'Verbinde das VPN, um deine Verbindung zu schützen.';
+      'Verbinden Sie das VPN, um Ihre Verbindung zu schützen.';
 
   @override
   String get trust_note =>
-      'Das Schließen der App beendet das VPN nicht. Tippe auf Trennen, um es zu beenden.';
+      'Das Schließen der App beendet das VPN nicht. Tippen Sie auf Trennen, um es zu beenden.';
 
   @override
   String get locations_none => 'Derzeit sind keine Standorte verfügbar.';
 
   @override
-  String get locations_available => 'Wähle deinen nächsten Standort.';
+  String get locations_available => 'Wählen Sie Ihren nächsten Standort.';
 
   @override
   String get locations_selected => 'Ausgewählter Standort';
@@ -508,11 +512,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get locations_lockedTunnel =>
-      'Trenne das VPN, um den Standort zu ändern.';
+      'Trennen Sie das VPN, um den Standort zu ändern.';
 
   @override
   String get locations_lockedMigration =>
-      'Warte, bis der Standortwechsel abgeschlossen ist.';
+      'Warten Sie, bis der Standortwechsel abgeschlossen ist.';
 
   @override
   String get devices_title => 'Ihre Geräte';
@@ -563,7 +567,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settings_subtitle =>
-      'Deine Einstellungen und dein Konto an einem Ort.';
+      'Ihre Einstellungen und Ihr Konto an einem Ort.';
 
   @override
   String get settings_appearance => 'Darstellung';
@@ -603,7 +607,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get settings_background =>
-      'Das VPN bleibt aktiv, wenn du die App verlässt. Tippe im Tab Verbindung auf Trennen, um es zu beenden.';
+      'Das VPN bleibt aktiv, wenn Sie die App verlassen. Tippen Sie im Tab Verbindung auf Trennen, um es zu beenden.';
 
   @override
   String get theme_system => 'System';
@@ -646,7 +650,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get dialog_signOutMessage =>
-      'Das VPN wird beendet und du musst dich erneut anmelden. Deine verschlüsselten VPN-Schlüssel bleiben für die nächste Verbindung auf diesem Gerät.';
+      'Das VPN wird beendet und Sie müssen sich erneut anmelden. Ihre verschlüsselten VPN-Schlüssel bleiben für die nächste Verbindung auf diesem Gerät.';
 
   @override
   String get action_cancel => 'Abbrechen';
@@ -741,21 +745,21 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Starte die Verbindung erneut und bestätige die Android-Berechtigung.';
+      'Bestätigen Sie die Android-Anfrage. Fehlt sie, deaktivieren Sie „Durchgehend aktives VPN“ anderer Apps.';
 
   @override
   String get notice_wireguardTimeout_title => 'Der Server antwortet nicht';
 
   @override
   String get notice_wireguardTimeout_message =>
-      'Die WireGuard-Verbindung hat zu lange gedauert. Versuche es erneut oder wähle einen anderen Standort.';
+      'Die WireGuard-Verbindung hat zu lange gedauert. Versuchen Sie es erneut oder wählen Sie einen anderen Standort.';
 
   @override
   String get notice_tlsFailed_title => 'Sichere Verbindung abgelehnt';
 
   @override
   String get notice_tlsFailed_message =>
-      'Der Server hat die OpenVPN-Verbindung nicht akzeptiert. Versuche es erneut. Wenn das Problem bleibt, starte eine Diagnose.';
+      'Der Server hat die OpenVPN-Verbindung nicht akzeptiert. Versuchen Sie es erneut. Wenn das Problem bleibt, starten Sie eine Diagnose.';
 
   @override
   String get notice_tunRejected_title =>
@@ -837,13 +841,13 @@ class AppLocalizationsDe extends AppLocalizations {
       'vpn_permission_denied':
           'Android hat die VPN-Berechtigung abgelehnt. Starten Sie die Verbindung erneut und bestätigen Sie die Systemanfrage.',
       'vpn_permission_other_vpn':
-          'Android hat FuzeVPN die VPN-Berechtigung nicht erteilt, weil eine andere VPN-App aktiv ist. Wenn sie als „Durchgehend aktives VPN“ eingestellt ist, deaktiviere das in den VPN-Einstellungen von Android und versuche es dann erneut.',
+          'Android hat FuzeVPN die VPN-Berechtigung nicht erteilt, weil eine andere VPN-App aktiv ist. Wenn sie als „Durchgehend aktives VPN“ eingestellt ist, deaktivieren Sie das in den VPN-Einstellungen von Android und versuchen Sie es dann erneut.',
       'revoked_identity_device_limit':
-          'Der VPN-Zugang dieses Geräts wurde entfernt und das Gerätelimit ist erreicht. Entferne ein Gerät unter Konto → Meine Geräte verwalten.',
+          'Der VPN-Zugang dieses Geräts wurde entfernt und das Gerätelimit ist erreicht. Entfernen Sie ein Gerät unter Konto → Meine Geräte verwalten.',
       'tunnel_start_unexpected':
           'Ein unerwarteter Fehler hat die Tunnelvorbereitung unterbrochen. Prüfen Sie den Diagnosecode und versuchen Sie es erneut.',
       'flutter_disconnect_timeout':
-          'Android hat das Beenden des VPN nicht rechtzeitig bestätigt. Versuche erneut, es zu beenden.',
+          'Android hat das Beenden des VPN nicht rechtzeitig bestätigt. Versuchen Sie erneut, es zu beenden.',
       'flutter_disconnect_unexpected':
           'Ein unerwarteter Fehler hat die Bestätigung des Tunnelstopps verhindert.',
       'device_revoked':
@@ -869,7 +873,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'device_clock_ahead':
           'Die Uhr dieses Geräts scheint vorzugehen. Aktivieren Sie die automatische Datums- und Uhrzeiteinstellung, um angemeldet zu bleiben.',
       'stealth_preference_unavailable':
-          'Stealth ist derzeit nicht verfügbar. Versuche es erneut oder wähle ein anderes Protokoll.',
+          'Stealth ist derzeit nicht verfügbar. Versuchen Sie es erneut oder wählen Sie ein anderes Protokoll.',
       'stealth_update_required':
           'Stealth benötigt eine neuere Version von FuzeVPN. Aktualisieren Sie die App über Google Play.',
       'other':
@@ -959,9 +963,9 @@ class AppLocalizationsDe extends AppLocalizations {
       'location_migration_conflict':
           'Aktualisieren Sie die Geräte und versuchen Sie den Standortwechsel erneut.',
       'server_full':
-          'Dieser Standort hat sein Verbindungslimit erreicht. Wähle einen anderen Standort oder versuche es später erneut.',
+          'Dieser Standort hat sein Verbindungslimit erreicht. Wählen Sie einen anderen Standort oder versuchen Sie es später erneut.',
       'capacity_unavailable':
-          'Die Verfügbarkeit dieses Standorts kann gerade nicht bestätigt werden. Wähle einen anderen Standort oder versuche es später erneut.',
+          'Die Verfügbarkeit dieses Standorts kann gerade nicht bestätigt werden. Wählen Sie einen anderen Standort oder versuchen Sie es später erneut.',
       'target_unavailable': 'Dieser Server ist vorübergehend nicht verfügbar.',
       'not_found': 'Dieses Element ist in Ihrem Konto nicht mehr verfügbar.',
       'invalid_openvpn_csr':
@@ -995,7 +999,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'invalid_ip_families':
           'Die Tunnelkonfiguration ist unvollständig oder entspricht nicht den autorisierten Adressen. Versuchen Sie es erneut in der App.',
       'openvpn_renewal_expired':
-          'Das OpenVPN-Zertifikat ist abgelaufen. Starte eine neue Verbindung in der App, um es zu erneuern.',
+          'Das OpenVPN-Zertifikat ist abgelaufen. Starten Sie eine neue Verbindung in der App, um es zu erneuern.',
       'network_offline':
           'Prüfen Sie WLAN oder mobile Daten und versuchen Sie es erneut.',
       'network_captive_portal':
@@ -1016,6 +1020,18 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get notice_retryLater => 'Versuchen Sie es in Kürze erneut.';
+
+  @override
+  String get notice_tooManyAttempts =>
+      'Sie haben es zu oft versucht. Warten Sie vor dem nächsten Versuch; das kann bis zu einer Stunde dauern.';
+
+  @override
+  String get notice_claimPending =>
+      'Mit dieser E-Mail-Adresse wurde bereits ein Abonnement bezahlt. Um das Konto zu erstellen, öffnen Sie die E-Mail, die wir Ihnen gerade gesendet haben.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Auf der Website läuft ein Kauf mit dieser E-Mail-Adresse. Schließen Sie ihn ab, brechen Sie ihn ab oder verwenden Sie eine andere Adresse.';
 
   @override
   String notice_retryAfter(int seconds) {
@@ -1179,7 +1195,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth nicht verfügbar',
       'stealth_handshake_timeout': 'Stealth hat nicht geantwortet',
       'cached_profile_unavailable': 'Keine gespeicherte Verbindung',
-      'other': 'Nicht klassifizierter nativer VPN-Fehler',
+      'other': 'Unbekannter VPN-Fehler',
     });
     return '$_temp0';
   }
@@ -1216,17 +1232,17 @@ class AppLocalizationsDe extends AppLocalizations {
       'vpn_host_unavailable':
           'Android kann die Komponente für das VPN nicht erstellen. Prüfen Sie die VPN-Einstellungen und versuchen Sie es erneut.',
       'openvpn_renewal_required':
-          'Das OpenVPN-Zertifikat konnte nicht automatisch erneuert werden. Starte eine neue Verbindung in der App.',
+          'Das OpenVPN-Zertifikat konnte nicht automatisch erneuert werden. Starten Sie eine neue Verbindung in der App.',
       'openvpn_recovery_failed':
-          'Die automatische Wiederverbindung ist fehlgeschlagen. Starte eine neue Verbindung in der App.',
+          'Die automatische Wiederverbindung ist fehlgeschlagen. Starten Sie eine neue Verbindung in der App.',
       'openvpn_recovery_exhausted':
-          'Die automatische Wiederverbindung wurde bereits genutzt. Starte eine neue Verbindung in der App.',
+          'Die automatische Wiederverbindung wurde bereits genutzt. Starten Sie eine neue Verbindung in der App.',
       'vpn_permission_required':
           'Android verlangt vor dem Tunnelstart eine neue VPN-Berechtigung.',
       'vpn_permission_denied':
           'Erlauben Sie FuzeVPN in der Android-Anfrage, um fortzufahren.',
       'vpn_permission_other_vpn':
-          'Android hat FuzeVPN die VPN-Berechtigung nicht erteilt, weil eine andere VPN-App aktiv ist. Wenn sie als „Durchgehend aktives VPN“ eingestellt ist, deaktiviere das in den VPN-Einstellungen von Android und versuche es dann erneut.',
+          'Android hat FuzeVPN die VPN-Berechtigung nicht erteilt, weil eine andere VPN-App aktiv ist. Wenn sie als „Durchgehend aktives VPN“ eingestellt ist, deaktivieren Sie das in den VPN-Einstellungen von Android und versuchen Sie es dann erneut.',
       'vpn_permission_request_failed':
           'Android konnte den Bildschirm für die VPN-Berechtigung nicht öffnen.',
       'wireguard_foreground_service_unavailable':
@@ -1256,7 +1272,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'openvpn_profile_unavailable':
           'Für diese Verbindung kann kein geprüftes OpenVPN-Profil gelesen werden.',
       'openvpn_native_failed':
-          'Ein App-Fehler hat OpenVPN unterbrochen. Versuche erneut, eine Verbindung herzustellen. Wenn das Problem bleibt, starte eine Diagnose.',
+          'Ein App-Fehler hat OpenVPN unterbrochen. Versuchen Sie erneut, eine Verbindung herzustellen. Wenn das Problem bleibt, starten Sie eine Diagnose.',
       'openvpn_key_generation_failed':
           'Android Keystore konnte den nicht exportierbaren privaten P-256-Schlüssel nicht erstellen oder lesen.',
       'openvpn_csr_generation_failed':
@@ -1362,7 +1378,7 @@ class AppLocalizationsDe extends AppLocalizations {
       'certificate_validation_failed':
           'Die Identität des OpenVPN-Servers konnte nicht geprüft werden.',
       'openvpn_certificate_expired':
-          'Das OpenVPN-Zertifikat ist abgelaufen. Starte eine neue Verbindung in der App, um es zu erneuern.',
+          'Das OpenVPN-Zertifikat ist abgelaufen. Starten Sie eine neue Verbindung in der App, um es zu erneuern.',
       'tunnel_active_for_another_account':
           'Ein Tunnel eines anderen Kontos muss vor dieser Verbindung beendet werden.',
       'tunnel_already_active':
@@ -1372,11 +1388,11 @@ class AppLocalizationsDe extends AppLocalizations {
       'tunnel_disconnected':
           'Die native Engine meldete nach dem Start ein unerwartetes Ende des Tunnels.',
       'native_bridge_unavailable':
-          'Die App kann nicht auf den Android-VPN-Dienst zugreifen. Schließe die App, öffne sie erneut und versuche es noch einmal.',
+          'Die App kann nicht auf den Android-VPN-Dienst zugreifen. Schließen Sie die App, öffnen Sie sie erneut und versuchen Sie es noch einmal.',
       'native_operation_failed':
-          'Ein App-Fehler hat den VPN-Vorgang unterbrochen. Versuche es erneut. Wenn das Problem bleibt, starte eine Diagnose.',
+          'Ein App-Fehler hat den VPN-Vorgang unterbrochen. Versuchen Sie es erneut. Wenn das Problem bleibt, starten Sie eine Diagnose.',
       'invalid_arguments':
-          'Die für diesen VPN-Vorgang benötigten Angaben sind unvollständig. Versuche es erneut. Wenn das Problem bleibt, starte eine Diagnose.',
+          'Die für diesen VPN-Vorgang benötigten Angaben sind unvollständig. Versuchen Sie es erneut. Wenn das Problem bleibt, starten Sie eine Diagnose.',
       'invalid_account_id':
           'Der native Vorgang ist keiner gültigen Kontokennung zugeordnet.',
       'invalid_device_id':
@@ -1394,15 +1410,15 @@ class AppLocalizationsDe extends AppLocalizations {
       'openvpn_renewal_rate_limited':
           'Bitte warten Sie vor einem neuen Versuch.',
       'stealth_entries_unavailable':
-          'Stealth erfordert ein aktives WireGuard-Profil. Versuche es erneut, wenn FuzeVPN erreichbar ist, oder wähle ein anderes Protokoll.',
+          'Stealth erfordert ein aktives WireGuard-Profil. Versuchen Sie es erneut, wenn FuzeVPN erreichbar ist, oder wählen Sie ein anderes Protokoll.',
       'stealth_engine_unavailable':
-          'Stealth kann auf diesem Gerät nicht starten. Wählen Sie Automatisch oder WireGuard.',
+          'Stealth kann auf diesem Gerät nicht starten. Wählen Sie ein anderes Protokoll.',
       'stealth_handshake_timeout':
-          'Der Tunnel hat über Stealth nicht geantwortet. Versuchen Sie es später erneut oder wählen Sie einen anderen Standort.',
+          'Der Server hat über Stealth nicht geantwortet. Versuchen Sie es später erneut oder wählen Sie ein anderes Protokoll.',
       'cached_profile_unavailable':
           'FuzeVPN ist nicht erreichbar und keine gespeicherte Verbindung passt zu diesem Standort. Versuchen Sie es später erneut.',
       'other':
-          'Ein nicht dokumentierter nativer Zweig ist fehlgeschlagen. Senden Sie den unten angezeigten Diagnosecode an den Support.',
+          'Im VPN ist ein unbekannter Fehler aufgetreten. Senden Sie den unten angezeigten Code an den Support.',
     });
     return '$_temp0';
   }
@@ -1429,7 +1445,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get notice_openvpnProofMissing_message =>
-      'Die OpenVPN-Verbindung konnte nicht bestätigt werden. Sie wurde aus Sicherheitsgründen beendet. Versuche es erneut.';
+      'Die OpenVPN-Verbindung konnte nicht bestätigt werden. Sie wurde aus Sicherheitsgründen beendet. Versuchen Sie es erneut.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Die App konnte ihre geschützten Daten nicht speichern. Geben Sie Speicherplatz auf dem Gerät frei und versuchen Sie es dann erneut.';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN-Profil widerrufen';
@@ -1482,14 +1502,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get protection_subtitle =>
-      'Blockiere den direkten Internetzugang, wenn das VPN unterbrochen wird.';
+      'Blockieren Sie den direkten Internetzugang, wenn das VPN unterbrochen wird.';
 
   @override
   String get protection_active => 'Systemschutz aktiv';
 
   @override
   String get protection_alwaysOnOnly =>
-      'Dauerhaftes VPN aktiv; Blockierung außerhalb des VPN einschalten';
+      '„Durchgehend aktives VPN“ eingeschaltet; Blockierung außerhalb des VPN aktivieren';
 
   @override
   String get protection_inactive => 'Systemschutz inaktiv';
@@ -1505,7 +1525,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android verwaltet das dauerhafte VPN und das Blockieren von Verbindungen außerhalb des VPN. Prüfen Sie, dass FuzeVPN ausgewählt ist, und aktivieren Sie die Blockierung in den Systemeinstellungen.';
+      'Android verwaltet „Durchgehend aktives VPN“ und das Blockieren von Verbindungen außerhalb des VPN. Prüfen Sie, dass FuzeVPN ausgewählt ist, und aktivieren Sie die Blockierung in den Systemeinstellungen.';
 
   @override
   String get protection_dialogOpen => 'Einstellungen öffnen';
@@ -1525,7 +1545,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get diagnostics_automaticDescription =>
-      'Teile einen kurzen technischen Bericht, wenn ein wichtiger Fehler auftritt.';
+      'Teilen Sie einen kurzen technischen Bericht, wenn ein wichtiger Fehler auftritt.';
 
   @override
   String get diagnostics_privacy =>
@@ -1536,7 +1556,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get diagnostics_localDescription =>
-      'Erstelle einen Bericht zum Zustand der App und des VPN. Deine Verbindung bleibt unverändert.';
+      'Erstellen Sie einen Bericht zum Zustand der App und des VPN. Ihre Verbindung bleibt unverändert.';
 
   @override
   String get diagnostics_sendReport => 'Bericht senden';
@@ -1551,7 +1571,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get diagnostics_localLifetime =>
-      'Speichere diesen Bericht auf diesem Gerät, um ihn nach dem Schließen der App zu behalten.';
+      'Speichern Sie diesen Bericht auf diesem Gerät, um ihn nach dem Schließen der App zu behalten.';
 
   @override
   String get diagnostics_run => 'Diagnose starten';
@@ -1726,14 +1746,14 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get locations_noResultsHint =>
-      'Versuche eine andere Stadt oder ein anderes Land.';
+      'Versuchen Sie eine andere Stadt oder ein anderes Land.';
 
   @override
-  String get locations_noFavorites => 'Deine Favoriten, schnell erreichbar';
+  String get locations_noFavorites => 'Ihre Favoriten, schnell erreichbar';
 
   @override
   String get locations_noFavoritesHint =>
-      'Tippe auf den Stern neben einem Standort, um ihn hier zu speichern.';
+      'Tippen Sie auf den Stern neben einem Standort, um ihn hier zu speichern.';
 
   @override
   String get locations_showAll => 'Alle Standorte anzeigen';
@@ -1750,26 +1770,26 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get locations_favoriteSaveFailed =>
-      'Der Favorit konnte nicht gespeichert werden. Versuche es erneut.';
+      'Der Favorit konnte nicht gespeichert werden. Versuchen Sie es erneut.';
 
   @override
   String get locations_emptyTitle => 'Keine Standorte verfügbar';
 
   @override
   String get locations_emptyHint =>
-      'Aktualisiere die Liste, um es erneut zu versuchen.';
+      'Aktualisieren Sie die Liste, um es erneut zu versuchen.';
 
   @override
   String get devices_manage => 'Meine Geräte verwalten';
 
   @override
-  String get settings_personalization => 'Ganz nach deinem Geschmack';
+  String get settings_personalization => 'Ganz nach Ihrem Geschmack';
 
   @override
   String get settings_safety => 'Schutz';
 
   @override
-  String get settings_help => 'Brauchst du Hilfe?';
+  String get settings_help => 'Brauchen Sie Hilfe?';
 
   @override
   String get settings_about => 'Über FuzeVPN';
@@ -1794,18 +1814,25 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get notice_preferenceSave_message =>
-      'Deine Auswahl gilt vorerst, konnte aber nicht gespeichert werden. Versuche es erneut, damit sie nach dem Schließen der App erhalten bleibt.';
+      'Ihre Auswahl gilt vorerst, konnte aber nicht gespeichert werden. Versuchen Sie es erneut, damit sie nach dem Schließen der App erhalten bleibt.';
+
+  @override
+  String get notice_choicesUnread_title => 'Auswahl nicht geladen';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Die App konnte das von Ihnen gewählte Protokoll oder den gewählten Standort nicht laden. Prüfen Sie die angezeigte Auswahl.';
 
   @override
   String get connection_androidDisconnectHint =>
-      'Wenn Android das VPN aktiv hält, deaktiviere „Durchgehend aktives VPN“ in den Einstellungen, die sich öffnen.';
+      'Wenn Android das VPN aktiv hält, deaktivieren Sie „Durchgehend aktives VPN“ in den Einstellungen, die sich öffnen.';
 
   @override
   String get protection_learnMore => 'Android-Schutz verstehen';
 
   @override
   String get protection_guideWhy =>
-      'Dieser Schutz verhindert, dass Apps bei einer VPN-Unterbrechung direkt auf das Internet zugreifen. Du richtest ihn in Android ein.';
+      'Dieser Schutz verhindert, dass Apps bei einer VPN-Unterbrechung direkt auf das Internet zugreifen. Sie richten ihn in Android ein.';
 
   @override
   String get protection_guideAlwaysOnTitle => 'Durchgehend aktives VPN';
@@ -1830,30 +1857,30 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get protection_guideStep1 =>
-      'Öffne die Android-VPN-Einstellungen mit der Schaltfläche unten.';
+      'Öffnen Sie die Android-VPN-Einstellungen mit der Schaltfläche unten.';
 
   @override
   String get protection_guideStep2 =>
-      'Öffne die Optionen über das Zahnradsymbol neben FuzeVPN.';
+      'Öffnen Sie die Optionen über das Zahnradsymbol neben FuzeVPN.';
 
   @override
   String get protection_guideStep3 =>
-      'Aktiviere „Durchgehend aktives VPN“ und dann „Verbindungen ohne VPN blockieren“, sofern diese Optionen verfügbar sind.';
+      'Aktivieren Sie „Durchgehend aktives VPN“ und dann „Verbindungen ohne VPN blockieren“, sofern diese Optionen verfügbar sind.';
 
   @override
   String get protection_guideManufacturers =>
-      'Die Bezeichnungen unterscheiden sich je nach Telefon. Suche bei Bedarf in den Einstellungen nach „VPN“, häufig unter Netzwerk & Internet.';
+      'Die Bezeichnungen unterscheiden sich je nach Telefon. Suchen Sie bei Bedarf in den Einstellungen nach „VPN“, häufig unter Netzwerk & Internet.';
 
   @override
   String get protection_guideDisableTitle => 'Diesen Schutz deaktivieren';
 
   @override
   String get protection_guideDisable =>
-      'Deaktiviere dort „Verbindungen ohne VPN blockieren“, um Internetzugang ohne VPN zuzulassen. Deaktiviere auch „Durchgehend aktives VPN“, wenn Android es nicht mehr neu starten soll.';
+      'Deaktivieren Sie dort „Verbindungen ohne VPN blockieren“, um Internetzugang ohne VPN zuzulassen. Deaktivieren Sie auch „Durchgehend aktives VPN“, wenn Android es nicht mehr neu starten soll.';
 
   @override
   String get protection_guideManual =>
-      'Du wählst diese Einstellungen in Android. FuzeVPN ändert sie nicht für dich.';
+      'Sie wählen diese Einstellungen in Android. FuzeVPN ändert sie nicht für Sie.';
 
   @override
   String get adBlocker_title => 'Werbeblocker';
@@ -1986,7 +2013,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get locations_changeBusy =>
-      'Ein Wechsel läuft bereits. Warte, bevor du einen anderen Standort auswählst.';
+      'Ein Wechsel läuft bereits. Warten Sie, bevor Sie einen anderen Standort auswählen.';
 
   @override
   String get locations_automaticSelection => 'Automatische Auswahl';
@@ -2140,11 +2167,12 @@ class AppLocalizationsDe extends AppLocalizations {
       'Derzeit sind keine Tarife verfügbar. Versuchen Sie es später erneut.';
 
   @override
-  String get billing_comingSoon => 'Abonnements sind bald verfügbar.';
+  String get billing_purchaseRefused =>
+      'Mit diesem Konto können Sie derzeit kein Abonnement abschließen. Möglicherweise ist noch eine Zahlung oder Rückerstattung in Bearbeitung oder Ihr Profil unvollständig. Prüfen Sie Ihr Profil auf der FuzeVPN-Website oder versuchen Sie es später erneut.';
 
   @override
   String get billing_priceDisclosure =>
-      'Preis von Google Play. Der Endbetrag und anfallende Steuern werden vor deiner Bestätigung angezeigt.';
+      'Preis von Google Play. Der Endbetrag und anfallende Steuern werden vor Ihrer Bestätigung angezeigt.';
 
   @override
   String get billing_renewalMonthly =>
@@ -2238,11 +2266,11 @@ class AppLocalizationsDe extends AppLocalizations {
       'Auf diesem Gerät können keine Abos gekauft werden. Schließen Sie das Abo in der FuzeVPN-App auf einem Android-Smartphone ab und melden Sie sich dann hier mit demselben Konto an.';
 
   @override
-  String get welcome_title => 'Dein VPN, ganz einfach.';
+  String get welcome_title => 'Ihr VPN, ganz einfach.';
 
   @override
   String get welcome_description =>
-      'Schütze deine Verbindung. Behalte die Kontrolle über deine Privatsphäre.';
+      'Schützen Sie Ihre Verbindung. Behalten Sie die Kontrolle über Ihre Privatsphäre.';
 
   @override
   String get welcome_start => 'Loslegen';
@@ -2251,14 +2279,15 @@ class AppLocalizationsDe extends AppLocalizations {
   String get welcome_alreadyPurchased => 'Bereits gekauft?';
 
   @override
-  String get welcome_noAccountRequired => 'Zum Starten brauchst du kein Konto.';
+  String get welcome_noAccountRequired =>
+      'Zum Starten brauchen Sie kein Konto.';
 
   @override
   String get guest_accountTitle => 'Konto nicht verknüpft';
 
   @override
   String get guest_accountDescription =>
-      'Stelle deine Käufe mit demselben Google Play-Konto wieder her, um dein Abo auf einem anderen Gerät zu nutzen.';
+      'Stellen Sie Ihre Käufe mit demselben Google Play-Konto wieder her, um Ihr Abo auf einem anderen Gerät zu nutzen.';
 
   @override
   String get guest_existingSubscriberSignIn => 'Bereits abonniert? Anmelden';
@@ -2268,7 +2297,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get guest_claimDescription =>
-      'Erstelle ein Konto, um dein Abo auf weiteren Geräten zu nutzen. Dieser Schritt ist optional.';
+      'Erstellen Sie ein Konto, um Ihr Abo auf weiteren Geräten zu nutzen. Dieser Schritt ist optional.';
 
   @override
   String get guest_skip => 'Später';
@@ -2278,34 +2307,54 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get guest_activationDescription =>
-      'Dein Abo ist bereit. Nutze dein VPN und erstelle ein Konto, wann du möchtest.';
+      'Ihr Abo ist bereit. Nutzen Sie Ihr VPN und erstellen Sie ein Konto, wann Sie möchten.';
 
   @override
   String get guest_useVpn => 'Mein VPN nutzen';
 
   @override
   String get guest_loginRequired =>
-      'Dieser Kauf ist bereits mit einem FuzeVPN-Konto verknüpft. Melde dich bei diesem Konto an, um dein Abo zu nutzen.';
+      'Dieser Kauf ist bereits mit einem FuzeVPN-Konto verknüpft. Melden Sie sich bei diesem Konto an, um Ihr Abo zu nutzen.';
+
+  @override
+  String get guest_deviceBlocked =>
+      'Ohne Konto kann dieses Gerät nicht erneut registriert werden. Erstellen Sie Ihr Konto oder melden Sie sich an, um Ihr Abonnement hier zu nutzen.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Dieses Gerät wurde aus Ihrem Konto entfernt, daher kann sein VPN nicht mehr funktionieren. Beenden Sie das VPN und melden Sie sich dann bei Ihrem Konto an, um das Gerät wieder zu registrieren.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Ältere Installationen belegen alle Geräteplätze Ihres Abonnements. Erstellen Sie Ihr Konto oder melden Sie sich an, um sie anzuzeigen und eine davon zu entfernen.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Der aktuelle Server dieses Geräts ist voll oder nicht verfügbar. Versuchen Sie es später erneut. Um den Standort sofort zu wechseln, erstellen Sie Ihr Konto oder melden Sie sich an.';
+
+  @override
+  String get guest_removeDevice =>
+      'Sie nutzen FuzeVPN, ohne bei einem Konto angemeldet zu sein. Nach dem Entfernen hat dieses Gerät möglicherweise keinen Zugriff mehr auf Ihr Abonnement. Um den Zugriff zu behalten, erstellen Sie zuerst Ihr Konto oder melden Sie sich an.';
 
   @override
   String get guest_signOutWarning =>
-      'Du kannst dein Abo wiederherstellen, indem du deine Käufe mit demselben Google Play-Konto wiederherstellst.';
+      'Sie können Ihr Abo wiederherstellen, indem Sie Ihre Käufe mit demselben Google Play-Konto wiederherstellen.';
 
   @override
   String get guest_profileUnavailable =>
-      'Dein Konto ist bereits verknüpft. Melde dich an, um deine Daten anzuzeigen und zu verwalten.';
+      'Ihr Konto ist bereits verknüpft. Melden Sie sich an, um Ihre Daten anzuzeigen und zu verwalten.';
 
   @override
   String get billing_acceptance =>
-      'Indem du fortfährst, akzeptierst du die Nutzungsbedingungen und die Datenschutzerklärung.';
+      'Indem Sie fortfahren, akzeptieren Sie die Nutzungsbedingungen und die Datenschutzerklärung.';
 
   @override
   String get guest_verifyEmailReminder =>
-      'Bestätige deine E-Mail-Adresse, um dein Konto abzusichern. Du kannst dein VPN weiterhin nutzen.';
+      'Bestätigen Sie Ihre E-Mail-Adresse, um Ihr Konto abzusichern. Sie können Ihr VPN weiterhin nutzen.';
 
   @override
   String get guest_serviceUnavailable =>
-      'Der Dienst ist vorübergehend nicht verfügbar. Versuche es gleich noch einmal.';
+      'Der Dienst ist vorübergehend nicht verfügbar. Versuchen Sie es gleich noch einmal.';
 
   @override
   String get guest_networkOffline =>
@@ -2317,27 +2366,36 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get guest_restoreError =>
-      'Deine Käufe konnten nicht wiederhergestellt werden. Versuche es mit dem Google Play-Konto, das du für den Kauf verwendet hast.';
+      'Ihre Käufe konnten nicht wiederhergestellt werden. Versuchen Sie es mit dem Google Play-Konto, das Sie für den Kauf verwendet haben.';
 
   @override
   String get guest_claimSuccess =>
-      'Dein Konto wurde erstellt. Dein Abo und dein VPN-Zugang bleiben erhalten.';
+      'Ihr Konto wurde erstellt. Ihr Abo und Ihr VPN-Zugang bleiben erhalten.';
 
   @override
   String get guest_emailExists =>
-      'Diese E-Mail-Adresse wird bereits verwendet. Wähle eine andere Adresse oder melde dich bei deinem vorhandenen Konto an. Dein Kauf bleibt über Google Play verfügbar.';
+      'Diese E-Mail-Adresse wird bereits verwendet. Wählen Sie eine andere Adresse oder melden Sie sich bei Ihrem vorhandenen Konto an. Ihr Kauf bleibt über Google Play verfügbar.';
 
   @override
   String get guest_claimError =>
-      'Dein Konto konnte nicht erstellt werden. Du kannst dein VPN weiterhin nutzen und es später noch einmal versuchen.';
+      'Ihr Konto konnte nicht erstellt werden. Sie können Ihr VPN weiterhin nutzen und es später noch einmal versuchen.';
 
   @override
   String get guest_secureStorageError =>
-      'Deine Sitzung konnte auf diesem Gerät nicht abgesichert werden. Versuche es erneut.';
+      'Ihre Sitzung konnte auf diesem Gerät nicht abgesichert werden. Versuchen Sie es erneut.';
+
+  @override
+  String get guest_storageLost =>
+      'Die geschützten Daten der App sind auf diesem Gerät nicht mehr lesbar. Melden Sie sich erneut an.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Wenn Sie ein Abonnement ohne Konto abgeschlossen hatten, wählen Sie „$restore“.';
+  }
 
   @override
   String get guest_premiumRequired =>
-      'Wähle ein Abo, um dein VPN zu aktivieren.';
+      'Wählen Sie ein Abo, um Ihr VPN zu aktivieren.';
 
   @override
   String get welcome_viewPlans => 'Tarife ansehen';
@@ -2479,7 +2537,7 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get google_intentMismatch =>
-      'Ein vorheriger Google-Anmeldeversuch ist noch offen. Brich ihn ab, bevor du diesen Vorgang startest.';
+      'Ein vorheriger Google-Anmeldeversuch ist noch offen. Brechen Sie ihn ab, bevor Sie diesen Vorgang starten.';
 
   @override
   String get google_challengeBlocked =>
@@ -2493,25 +2551,25 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get google_challengeReady =>
-      'Prüfung abgeschlossen. Du kannst jetzt die Erstellung deines Kontos bestätigen.';
+      'Prüfung abgeschlossen. Sie können jetzt die Erstellung Ihres Kontos bestätigen.';
 
   @override
   String get google_challengeExpired =>
-      'Die Prüfung ist abgelaufen. Wiederhole sie vor dem Bestätigen.';
+      'Die Prüfung ist abgelaufen. Wiederholen Sie sie vor dem Bestätigen.';
 
   @override
   String get google_challengeCancelled =>
-      'Prüfung abgebrochen. Du kannst sie erneut durchführen.';
+      'Prüfung abgebrochen. Sie können sie erneut durchführen.';
 
   @override
   String get google_challengeFailed =>
-      'Die Sicherheitsprüfung ist fehlgeschlagen. Versuche es erneut.';
+      'Die Sicherheitsprüfung ist fehlgeschlagen. Versuchen Sie es erneut.';
 
   @override
   String get billing_trialTitle => 'Fuze Premium kostenlos testen';
 
   @override
-  String get billing_trialSubtitle => 'Schütze deine Verbindung ab heute.';
+  String get billing_trialSubtitle => 'Schützen Sie Ihre Verbindung ab heute.';
 
   @override
   String get billing_trialWeeks => '2 Wochen kostenlos testen';
@@ -2526,12 +2584,12 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String billing_trialFirstCharge(String date) {
-    return 'Wenn du heute startest, erfolgt die erste Abbuchung voraussichtlich am $date.';
+    return 'Wenn Sie heute starten, erfolgt die erste Abbuchung voraussichtlich am $date.';
   }
 
   @override
   String get billing_trialTerms =>
-      'Automatische Verlängerung zum angegebenen Preis. Kündige vor Ablauf des Tests in Google Play, um eine Abbuchung zu vermeiden.';
+      'Automatische Verlängerung zum angegebenen Preis. Kündigen Sie vor Ablauf des Tests in Google Play, um eine Abbuchung zu vermeiden.';
 
   @override
   String billing_trialThenMonthly(String price) {
@@ -2544,10 +2602,10 @@ class AppLocalizationsDe extends AppLocalizations {
   }
 
   @override
-  String get billing_choosePeriod => 'Wähle dein Abo';
+  String get billing_choosePeriod => 'Wählen Sie Ihr Abo';
 
   @override
-  String get billing_selectionHint => 'Wähle ein Abo, um fortzufahren.';
+  String get billing_selectionHint => 'Wählen Sie ein Abo, um fortzufahren.';
 
   @override
   String get billing_benefitConnection => 'Verschlüsselte Verbindung';
@@ -2562,11 +2620,11 @@ class AppLocalizationsDe extends AppLocalizations {
   String get billing_cancellation => 'Kündigung in Google Play';
 
   @override
-  String get billing_premiumTitle => 'Deine Verbindung, besser geschützt.';
+  String get billing_premiumTitle => 'Ihre Verbindung, besser geschützt.';
 
   @override
   String get billing_premiumSubtitle =>
-      'Schütze deine Verbindung in deinem Tempo.';
+      'Schützen Sie Ihre Verbindung in Ihrem Tempo.';
 
   @override
   String get billing_priceMonthly => 'pro Monat';
@@ -2579,11 +2637,11 @@ class AppLocalizationsDe extends AppLocalizations {
 
   @override
   String get billing_trialConfirmation =>
-      'Google Play bestätigt vor deiner Bestätigung die Termine, den Endbetrag und anfallende Steuern.';
+      'Google Play bestätigt vor Ihrer Bestätigung die Termine, den Endbetrag und anfallende Steuern.';
 
   @override
   String get billing_offerChanged =>
-      'Die Bedingungen dieses Angebots haben sich geändert. Aktualisiere die Abos und wähle erneut.';
+      'Die Bedingungen dieses Angebots haben sich geändert. Aktualisieren Sie die Abos und wählen Sie erneut.';
 
   @override
   String get status_waitingNetwork => 'Warten auf Netzwerk';

@@ -24,8 +24,8 @@ Android n’est interrogé à son sujet (`VpnService.prepare`, qui peut couper l
 VPN d’une autre application) qu’une fois la mention acceptée.
 
 L’accord est enregistré chiffré sur l’appareil. Un enregistrement qui ne
-pourra plus jamais être déchiffré (clé Android Keystore perdue, donnée
-corrompue) ne vaut pas accord : la mention est présentée de nouveau, et son
+pourra plus jamais être déchiffré (clé Android Keystore perdue ou reconnue
+abîmée, donnée corrompue) ne vaut pas accord : la mention est présentée de nouveau, et son
 acceptation remplace l’enregistrement. Un stockage seulement indisponible
 reste une erreur, sans nouvelle présentation.
 

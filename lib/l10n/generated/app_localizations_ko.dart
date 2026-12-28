@@ -40,6 +40,10 @@ class AppLocalizationsKo extends AppLocalizations {
       '세션은 유지되었습니다. 다시 시도하여 계정을 복구하세요. 여기에서 VPN 연결을 계속 관리할 수 있습니다.';
 
   @override
+  String get network_cutByUpdate =>
+      '업데이트 이후 앱이 어떤 서버에도 연결하지 못했습니다. Android가 앱 네트워크를 차단하기도 합니다. 기기를 다시 시작하세요.';
+
+  @override
   String get action_retry => '다시 시도';
 
   @override
@@ -460,7 +464,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      '다른 VPN이 활성 상태입니다. “연결 유지 VPN”으로 설정되어 있다면 Android VPN 설정에서 끄세요.';
+      '다른 VPN이 활성 상태이거나 “연결 유지 VPN”으로 설정되어 있습니다. “연결 유지 VPN”으로 설정되어 있다면 Android VPN 설정에서 끄세요.';
 
   @override
   String get status_unprotectedDetail => 'VPN이 연결되어 있지 않습니다. 트래픽이 보호되지 않습니다.';
@@ -704,7 +708,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      '연결을 다시 시작하고 Android 권한 요청을 승인하세요.';
+      'Android 요청을 승인하세요. 요청이 표시되지 않으면 다른 앱의 “연결 유지 VPN”을 끄세요.';
 
   @override
   String get notice_wireguardTimeout_title => '서버가 응답하지 않음';
@@ -940,6 +944,18 @@ class AppLocalizationsKo extends AppLocalizations {
   String get notice_retryLater => '잠시 후 다시 시도하세요.';
 
   @override
+  String get notice_tooManyAttempts =>
+      '너무 여러 번 시도했습니다. 시간을 두고 다시 시도하세요. 최대 1시간까지 걸릴 수 있습니다.';
+
+  @override
+  String get notice_claimPending =>
+      '이 이메일 주소로 이미 결제된 구독이 있습니다. 계정을 만들려면 방금 보내 드린 이메일을 여세요.';
+
+  @override
+  String get notice_checkoutPending =>
+      '웹사이트에서 이 이메일 주소로 구매가 진행 중입니다. 구매를 완료하거나 취소해 주세요. 다른 이메일 주소를 사용하셔도 됩니다.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1082,7 +1098,7 @@ class AppLocalizationsKo extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth 사용 불가',
       'stealth_handshake_timeout': 'Stealth 응답 없음',
       'cached_profile_unavailable': '저장된 연결 없음',
-      'other': '분류되지 않은 네이티브 VPN 오류',
+      'other': '알 수 없는 VPN 오류',
     });
     return '$_temp0';
   }
@@ -1251,12 +1267,12 @@ class AppLocalizationsKo extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth를 사용하려면 활성화된 WireGuard 프로필이 필요합니다. FuzeVPN에 연결할 수 있을 때 다시 시도하거나 다른 프로토콜을 선택하세요.',
       'stealth_engine_unavailable':
-          '이 기기에서 Stealth를 시작할 수 없습니다. 자동 또는 WireGuard를 선택하세요.',
+          '이 기기에서 Stealth를 시작할 수 없습니다. 다른 프로토콜을 선택하세요.',
       'stealth_handshake_timeout':
-          'Stealth를 통해 터널이 응답하지 않았습니다. 나중에 다시 시도하거나 다른 위치를 선택하세요.',
+          'Stealth 모드에서 서버가 응답하지 않았습니다. 나중에 다시 시도하거나 다른 프로토콜을 선택하세요.',
       'cached_profile_unavailable':
           'FuzeVPN에 연결할 수 없으며 이 위치와 일치하는 저장된 연결도 없습니다. 나중에 다시 시도하세요.',
-      'other': '문서화되지 않은 네이티브 분기에서 오류가 발생했습니다. 아래에 표시된 진단 코드를 지원팀에 보내세요.',
+      'other': 'VPN에 알 수 없는 오류가 발생했습니다. 아래에 표시된 코드를 지원팀에 보내세요.',
     });
     return '$_temp0';
   }
@@ -1281,6 +1297,10 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN 연결을 확인할 수 없어 안전을 위해 중지했습니다. 다시 시도하세요.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      '앱의 보호된 데이터를 저장하지 못했습니다. 기기의 저장 공간을 확보한 후 다시 시도하세요.';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN 프로필 취소됨';
@@ -1336,7 +1356,7 @@ class AppLocalizationsKo extends AppLocalizations {
   String get protection_active => '시스템 보호 활성화됨';
 
   @override
-  String get protection_alwaysOnOnly => '항상 사용 VPN이 활성화됨. VPN 외부 차단을 켜세요';
+  String get protection_alwaysOnOnly => '“연결 유지 VPN”이 활성화됨. VPN 외부 차단을 켜세요';
 
   @override
   String get protection_inactive => '시스템 보호 비활성화됨';
@@ -1352,7 +1372,7 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android는 항상 사용 VPN과 VPN 외부의 연결 차단을 관리합니다. FuzeVPN이 선택되어 있는지 확인하고 시스템 설정에서 차단을 활성화하세요.';
+      'Android는 “연결 유지 VPN”과 VPN 외부의 연결 차단을 관리합니다. FuzeVPN이 선택되어 있는지 확인하고 시스템 설정에서 차단을 활성화하세요.';
 
   @override
   String get protection_dialogOpen => '설정 열기';
@@ -1628,6 +1648,13 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       '선택 사항은 현재 적용되었지만 저장하지 못했습니다. 앱을 닫은 후에도 유지하려면 다시 시도하세요.';
+
+  @override
+  String get notice_choicesUnread_title => '이전 선택을 불러오지 못함';
+
+  @override
+  String get notice_choicesUnread_message =>
+      '이전에 선택한 프로토콜이나 위치를 불러오지 못했습니다. 현재 표시된 프로토콜과 위치를 확인하세요.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -1951,7 +1978,8 @@ class AppLocalizationsKo extends AppLocalizations {
   String get billing_unavailable => '현재 이용 가능한 요금제가 없습니다. 나중에 다시 시도하세요.';
 
   @override
-  String get billing_comingSoon => '구독 서비스가 곧 제공됩니다.';
+  String get billing_purchaseRefused =>
+      '지금은 이 계정으로 구독할 수 없습니다. 결제나 환불이 아직 처리 중이거나 프로필 정보가 완전하지 않을 수 있습니다. FuzeVPN 웹사이트에서 프로필을 확인하거나 나중에 다시 시도하세요.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2087,6 +2115,26 @@ class AppLocalizationsKo extends AppLocalizations {
       '이 구매는 이미 FuzeVPN 계정에 연결되어 있습니다. 해당 계정에 로그인하여 구독을 이용하세요.';
 
   @override
+  String get guest_deviceBlocked =>
+      '계정이 없으면 이 기기를 다시 등록할 수 없습니다. 여기에서 구독을 사용하려면 계정을 만들거나 로그인하세요.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      '이 기기가 계정에서 삭제되어 VPN이 더 이상 작동할 수 없습니다. 기기를 다시 등록하려면 VPN을 중지한 다음 계정에 로그인하세요.';
+
+  @override
+  String get guest_deviceLimit =>
+      '이전에 설치한 FuzeVPN이 구독의 기기 한도를 모두 사용하고 있습니다. 목록을 확인하고 하나를 삭제하려면 계정을 만들거나 로그인하세요.';
+
+  @override
+  String get guest_deviceHeld =>
+      '이 기기가 현재 사용하는 서버가 가득 찼거나 사용할 수 없는 상태입니다. 나중에 다시 시도하세요. 지금 바로 위치를 변경하려면 계정을 만들거나 로그인하세요.';
+
+  @override
+  String get guest_removeDevice =>
+      '계정에 로그인하지 않고 FuzeVPN을 사용하고 있습니다. 이 기기를 삭제하면 더 이상 구독을 이용하지 못할 수 있습니다. 계속 이용하려면 먼저 계정을 만들거나 로그인하세요.';
+
+  @override
   String get guest_signOutWarning =>
       '같은 Google Play 계정으로 구매를 복원하면 구독을 복구할 수 있습니다.';
 
@@ -2131,6 +2179,15 @@ class AppLocalizationsKo extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       '이 기기에서 세션을 안전하게 저장할 수 없습니다. 다시 시도하세요.';
+
+  @override
+  String get guest_storageLost =>
+      '이 기기에서 앱의 보호된 데이터를 더 이상 읽을 수 없습니다. 다시 로그인하세요.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return '계정 없이 구독하셨다면 “$restore”를 선택하세요.';
+  }
 
   @override
   String get guest_premiumRequired => 'VPN을 활성화하려면 구독을 선택하세요.';

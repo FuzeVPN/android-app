@@ -40,6 +40,10 @@ class AppLocalizationsRw extends AppLocalizations {
       'Igihe cyanyu cyo kwinjira cyabitswe. Mwongere mugerageze kugarura konti yanyu. Mushobora gukomeza gucunga ihuza rya VPN hano.';
 
   @override
+  String get network_cutByUpdate =>
+      'Porogaramu ntirabasha kugera kuri seriveri n’imwe kuva yavugururwa: Android rimwe na rimwe iyibuza gukoresha urusobe. Muzimye igikoresho, mwongere mucyatse.';
+
+  @override
   String get action_retry => 'Kongera kugerageza';
 
   @override
@@ -280,11 +284,11 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get splitTunnel_lockdownActive =>
-      'Igenamiterere “Guhagarika ihuza ridafite VPN” rirafunguye muri Android: porogaramu zashyizweho ikimenyetso ntizishobora kugera kuri interineti.';
+      'Igenamiterere “Guhagarika ihuza ridafite VPN” (Block connections without VPN) rirafunguye muri Android: porogaramu zashyizweho ikimenyetso ntizishobora kugera kuri interineti.';
 
   @override
   String get splitTunnel_lockdownNote =>
-      'Niba igenamiterere “Guhagarika ihuza ridafite VPN” rifunguye muri Android, porogaramu zashyizweho ikimenyetso ntizishobora kugera kuri interineti.';
+      'Niba igenamiterere “Guhagarika ihuza ridafite VPN” (Block connections without VPN) rifunguye muri Android, porogaramu zashyizweho ikimenyetso ntizishobora kugera kuri interineti.';
 
   @override
   String get connection_location => 'Ahantu';
@@ -339,7 +343,7 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get connection_amneziaTimeout =>
-      'Guhuza ukoresheje AmneziaWG byanze. Mugerageze indi protokole cyangwa undi muyoboro.';
+      'Guhuza mukoresheje AmneziaWG byanze. Mugerageze indi protokole cyangwa undi muyoboro.';
 
   @override
   String get connection_amneziaNoAnswer => 'AmneziaWG ntisubiza';
@@ -474,11 +478,11 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get status_vpnRevokedDetail =>
-      'Indi VPN yafashe umwanya, cyangwa VPN yahagaritswe mu igenamiterere rya Android. Kanda Guhuza kugira ngo ukomeze.';
+      'Indi VPN yafashe umwanya, cyangwa VPN yahagaritswe mu igenamiterere rya Android. Mukande “Guhuza” kugira ngo mukomeze.';
 
   @override
   String get status_otherVpnDetail =>
-      'Hari indi VPN ikora. Niba yashyizweho nka “VPN ihora ikora”, zimya iryo genamiterere mu igenamiterere rya VPN rya Android.';
+      'Hari indi VPN ikora cyangwa yashyizweho nka “VPN ihora ikora” (Always-on VPN). Niba ari uko yashyizweho, muzimye iryo genamiterere mu igenamiterere rya VPN rya Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -653,7 +657,7 @@ class AppLocalizationsRw extends AppLocalizations {
   String get action_cancel => 'Kureka';
 
   @override
-  String get action_close => 'Funga';
+  String get action_close => 'Gufunga';
 
   @override
   String get action_copy => 'Koporora';
@@ -742,7 +746,7 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Mwongere mutangire ihuza, hanyuma mwemere icyifuzo cy’uruhushya rwa Android.';
+      'Mwemere icyifuzo cya Android. Nikitaboneka, muzimye “VPN ihora ikora” (Always-on VPN) y’indi porogaramu.';
 
   @override
   String get notice_wireguardTimeout_title => 'Seriveri ntisubiza';
@@ -837,7 +841,7 @@ class AppLocalizationsRw extends AppLocalizations {
       'vpn_permission_denied':
           'Android yanze uruhushya rwa VPN. Mwongere mutangire ihuza, hanyuma mwemere icyifuzo cya sisitemu.',
       'vpn_permission_other_vpn':
-          'Android ntiyahaye FuzeVPN uruhushya rwa VPN kubera ko hari indi porogaramu ya VPN ikora. Niba yashyizweho nka “VPN ihora ikora”, zimya iryo genamiterere mu igenamiterere rya VPN rya Android, hanyuma wongere ugerageze.',
+          'Android ntiyahaye FuzeVPN uruhushya rwa VPN kubera ko hari indi porogaramu ya VPN ikora. Niba yashyizweho nka “VPN ihora ikora” (Always-on VPN), muzimye iryo genamiterere mu igenamiterere rya VPN rya Android, hanyuma mwongere mugerageze.',
       'revoked_identity_device_limit':
           'Uburenganzira bwa VPN bw’iki gikoresho bwakuweho, kandi umubare ntarengwa w’ibikoresho wagezweho. Mukureho igikoresho muri Konti → Gucunga ibikoresho byanyu.',
       'tunnel_start_unexpected':
@@ -1015,6 +1019,18 @@ class AppLocalizationsRw extends AppLocalizations {
   String get notice_retryLater => 'Mwongere mugerageze nyuma y’akanya gato.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Mwagerageje inshuro nyinshi cyane. Mutegereze mbere yo kongera kugerageza; bishobora gufata igihe kigera ku isaha imwe.';
+
+  @override
+  String get notice_claimPending =>
+      'Hari ifatabuguzi ryamaze kwishyurwa hakoreshejwe iyi aderesi y’imeyili. Kugira ngo mukore konti, mufungure imeyili tumaze kuboherereza.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Hari igikorwa cyo kugura kiri gukorwa ku rubuga hakoreshejwe iyi aderesi ya imeri. Kirangize cyangwa ugihagarike, cyangwa ukoreshe indi aderesi.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1174,7 +1190,7 @@ class AppLocalizationsRw extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth ntiboneka',
       'stealth_handshake_timeout': 'Stealth ntiyasubije',
       'cached_profile_unavailable': 'Nta huza ryabitswe',
-      'other': 'Ikosa kavukire rya VPN ritashyizwe mu byiciro',
+      'other': 'Ikosa rya VPN ritazwi',
     });
     return '$_temp0';
   }
@@ -1221,7 +1237,7 @@ class AppLocalizationsRw extends AppLocalizations {
       'vpn_permission_denied':
           'Mwemerere FuzeVPN mu cyifuzo cya Android kugira ngo mukomeze.',
       'vpn_permission_other_vpn':
-          'Android ntiyahaye FuzeVPN uruhushya rwa VPN kubera ko hari indi porogaramu ya VPN ikora. Niba yashyizweho nka “VPN ihora ikora”, zimya iryo genamiterere mu igenamiterere rya VPN rya Android, hanyuma wongere ugerageze.',
+          'Android ntiyahaye FuzeVPN uruhushya rwa VPN kubera ko hari indi porogaramu ya VPN ikora. Niba yashyizweho nka “VPN ihora ikora” (Always-on VPN), muzimye iryo genamiterere mu igenamiterere rya VPN rya Android, hanyuma mwongere mugerageze.',
       'vpn_permission_request_failed':
           'Android ntiyashoboye gufungura urupapuro rw’uruhushya rwa VPN.',
       'wireguard_foreground_service_unavailable':
@@ -1328,9 +1344,9 @@ class AppLocalizationsRw extends AppLocalizations {
           'Umuzingo kavukire wa OpenVPN wahagaze mbere ya CONNECTED, nta kosa ryihariye rya Core ryagaragaye.',
       'openvpn_auth_failed': 'Seriveri ya OpenVPN yanze kwemeza profayili.',
       'openvpn_client_setup_failed':
-          'OpenVPN Core ntiyashoboye gutegura umukiriya mbere yo guhuza n’urusobe.',
+          'OpenVPN Core ntiyashoboye gutegura porogaramu ya OpenVPN mbere yo guhuza n’urusobe.',
       'openvpn_client_halted':
-          'OpenVPN Core yakiriye ikimenyetso cyo guhagarika burundu umukiriya.',
+          'OpenVPN Core yakiriye ikimenyetso cyo guhagarika porogaramu ya OpenVPN.',
       'openvpn_client_restart':
           'OpenVPN Core yasabye gutangiza bundi bushya igihe cyayo cyo kohereza amakuru.',
       'openvpn_inactive_timeout':
@@ -1385,13 +1401,13 @@ class AppLocalizationsRw extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth ikenera profayili ya WireGuard ikora. Mwongere mugerageze igihe FuzeVPN izaba igerwaho cyangwa muhitemo indi protokole.',
       'stealth_engine_unavailable':
-          'Stealth ntishobora gutangira kuri iki gikoresho. Muhitemo Byikora cyangwa WireGuard.',
+          'Stealth ntishobora gutangira kuri iki gikoresho. Muhitemo indi protokole.',
       'stealth_handshake_timeout':
-          'Umuyoboro w’ibanga ntiwasubije unyuze kuri Stealth. Mwongere mugerageze nyuma cyangwa muhitemo ahandi hantu.',
+          'Seriveri ntiyasubije ikoresheje Stealth. Mwongere mugerageze nyuma cyangwa muhitemo indi protokole.',
       'cached_profile_unavailable':
           'FuzeVPN ntigerwaho kandi nta huza ryabitswe rihuye n’aha hantu. Mwongere mugerageze nyuma.',
       'other':
-          'Igice kavukire kitari cyanditswe ntikigenze neza. Mwohereze ku bufasha kode y’isuzuma iri hepfo.',
+          'VPN yahuye n’ikosa ritazwi. Mwohereze ku bufasha kode iri hepfo.',
     });
     return '$_temp0';
   }
@@ -1419,6 +1435,10 @@ class AppLocalizationsRw extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Ihuza rya OpenVPN ntiryemejwe. Ryahagaritswe kubera umutekano. Mwongere mugerageze.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Porogaramu ntiyashoboye kubika amakuru yayo arinzwe. Mugabanye ibibitse ku gikoresho kugira ngo haboneke umwanya, hanyuma mwongere mugerageze.';
 
   @override
   String get openvpnCleanup_title => 'Profayili ya OpenVPN yakuweho';
@@ -1786,8 +1806,15 @@ class AppLocalizationsRw extends AppLocalizations {
       'Ihitamo ryanyu rikoreshwa ubu, ariko ntiryabitswe. Mwongere mugerageze kugira ngo rikomeze nyuma yo gufunga porogaramu.';
 
   @override
+  String get notice_choicesUnread_title => 'Amahitamo yanyu ntiyasomwe';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Porogaramu ntiyashoboye gusoma protokole cyangwa ahantu mwari mwahisemo. Mugenzure protokole n’ahantu bigaragara ubu.';
+
+  @override
   String get connection_androidDisconnectHint =>
-      'Niba Android ikomeje gutuma VPN ikora, muzimye “VPN ihora ikora” mu igenamiterere rifunguka.';
+      'Niba Android ikomeje gutuma VPN ikora, muzimye “VPN ihora ikora” (Always-on VPN) mu igenamiterere rifunguka.';
 
   @override
   String get protection_learnMore => 'Mumenye byinshi ku burinzi bwa Android';
@@ -1827,7 +1854,7 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get protection_guideStep3 =>
-      'Mufungure “VPN ihora ikora”, hanyuma “Guhagarika ihuza ridafite VPN”, niba ayo mahitamo ahari.';
+      'Mufungure “VPN ihora ikora” (Always-on VPN), hanyuma “Guhagarika ihuza ridafite VPN” (Block connections without VPN), niba ayo mahitamo ahari.';
 
   @override
   String get protection_guideManufacturers =>
@@ -1838,7 +1865,7 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get protection_guideDisable =>
-      'Muri ayo magenamiterere, muzimye “Guhagarika ihuza ridafite VPN” kugira ngo mushobore gukoresha interineti nta VPN. Muzimye kandi “VPN ihora ikora” niba mutagishaka ko Android yongera kuyitangiza.';
+      'Muri ayo magenamiterere, muzimye “Guhagarika ihuza ridafite VPN” (Block connections without VPN) kugira ngo mushobore gukoresha interineti nta VPN. Muzimye kandi “VPN ihora ikora” (Always-on VPN) niba mutagishaka ko Android yongera kuyitangiza.';
 
   @override
   String get protection_guideManual =>
@@ -2058,7 +2085,7 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get externalLink_elsewhere =>
-      'Fungura uyu murongo kuri telefoni cyangwa mudasobwa yawe.';
+      'Mufungure uyu murongo kuri telefoni cyangwa mudasobwa yanyu.';
 
   @override
   String get externalLink_copy => 'Gukopera umurongo';
@@ -2127,7 +2154,8 @@ class AppLocalizationsRw extends AppLocalizations {
       'Nta bwoko bw’ifatabuguzi buboneka ubu. Mwongere mugerageze nyuma.';
 
   @override
-  String get billing_comingSoon => 'Amafatabuguzi azaboneka vuba.';
+  String get billing_purchaseRefused =>
+      'Iyi konti ntishobora gufata ifatabuguzi ubu. Kwishyura cyangwa gusubizwa amafaranga bishobora kuba bigikorwa, cyangwa umwirondoro wanyu ukaba utuzuye: muwugenzure ku rubuga rwa FuzeVPN, cyangwa mwongere mugerageze nyuma.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2277,6 +2305,26 @@ class AppLocalizationsRw extends AppLocalizations {
       'Uku kugura kumaze guhuzwa na konti ya FuzeVPN. Mwinjire muri iyo konti kugira ngo mubone ifatabuguzi ryanyu.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Mudafite konti, iki gikoresho ntigishobora kongera kwandikwa. Mukore konti yanyu cyangwa mwinjire kugira ngo mukoreshe ifatabuguzi ryanyu hano.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Iki gikoresho cyakuwe kuri konti yanyu, bityo VPN yacyo ntigishobora gukora. Muyihagarike, hanyuma mwinjire muri konti yanyu kugira ngo igikoresho cyongere cyandikwe.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Kopi z’iyi porogaramu zashyizweho mbere zafashe imyanya yose y’ibikoresho y’ifatabuguzi ryanyu. Mukore konti yanyu cyangwa mwinjire kugira ngo muzirebe kandi mukureho imwe.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Seriveri iki gikoresho gikoresha ubu iruzuye cyangwa ntiboneka. Mwongere mugerageze nyuma. Kugira ngo muhindure ahantu nonaha, mukore konti yanyu cyangwa mwinjire.';
+
+  @override
+  String get guest_removeDevice =>
+      'Mukoresha FuzeVPN mutinjiye muri konti. Iki gikoresho nikimara gukurwaho, gishobora kutongera gukoresha ifatabuguzi ryanyu. Kugira ngo mutabura ubwo burenganzira, mubanze mukore konti yanyu cyangwa mwinjire.';
+
+  @override
   String get guest_signOutWarning =>
       'Mushobora kugarura ifatabuguzi ryanyu mu gusubizaho ibyaguzwe mukoresheje konti imwe ya Google Play.';
 
@@ -2323,6 +2371,15 @@ class AppLocalizationsRw extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Ntibyashobotse kurinda igihe cyanyu cyo kwinjira kuri iki gikoresho. Mwongere mugerageze.';
+
+  @override
+  String get guest_storageLost =>
+      'Amakuru arinzwe ya porogaramu ntagishobora gusomwa kuri iki gikoresho. Mwongere mwinjire.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Niba mwari mwarafashe ifatabuguzi mudafite konti, muhitemo “$restore”.';
+  }
 
   @override
   String get guest_premiumRequired =>
@@ -2388,7 +2445,7 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get google_unavailable =>
-      'Kwinjira ukoresheje Google ntibiboneka. Mushobora gukoresha imeyili n’ijambobanga.';
+      'Kwinjira mukoresheje Google ntibiboneka. Mushobora gukoresha imeyili n’ijambobanga.';
 
   @override
   String get google_expired =>
@@ -2400,7 +2457,7 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get google_error =>
-      'Kwinjira ukoresheje Google ntibyashobotse. Mwongere mugerageze. Uburenganzira bwanyu bugumaho.';
+      'Kwinjira mukoresheje Google ntibyashobotse. Mwongere mugerageze. Uburenganzira bwanyu bugumaho.';
 
   @override
   String get google_uncertain =>
@@ -2411,7 +2468,7 @@ class AppLocalizationsRw extends AppLocalizations {
       'Ntibyashobotse kwemeza ko byahagaritswe. Mwongere mugerageze kureka mbere yo kuva kuri uru rupapuro.';
 
   @override
-  String get google_cancelled => 'Kwinjira ukoresheje Google kwahagaritswe.';
+  String get google_cancelled => 'Kwinjira mukoresheje Google kwahagaritswe.';
 
   @override
   String get google_selecting => 'Muhitemo konti yanyu ya Google…';
@@ -2468,7 +2525,7 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get google_intentMismatch =>
-      'Igerageza ryabanje ryo kwinjira ukoresheje Google riracyategereje. Murireke mbere yo gutangira iki gikorwa.';
+      'Igerageza ryabanje ryo kwinjira mukoresheje Google riracyategereje. Murireke mbere yo gutangira iki gikorwa.';
 
   @override
   String get google_challengeBlocked =>

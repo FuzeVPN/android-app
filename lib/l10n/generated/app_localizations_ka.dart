@@ -40,6 +40,10 @@ class AppLocalizationsKa extends AppLocalizations {
       'თქვენი სესია შენარჩუნებულია. ანგარიშის აღსადგენად სცადეთ ხელახლა. VPN კავშირის მართვა აქაც შეგიძლიათ.';
 
   @override
+  String get network_cutByUpdate =>
+      'განახლების შემდეგ აპი ვერცერთ სერვერს ვერ დაუკავშირდა. Android ზოგჯერ ბლოკავს აპის ქსელს. გადატვირთეთ მოწყობილობა.';
+
+  @override
   String get action_retry => 'ხელახლა ცდა';
 
   @override
@@ -475,7 +479,7 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'აქტიურია სხვა VPN. თუ ის დაყენებულია, როგორც „მუდამ VPN-ზე“, გამორთეთ ეს პარამეტრი Android-ის VPN პარამეტრებში.';
+      'სხვა VPN აქტიურია ან დაყენებულია, როგორც „მუდამ VPN-ზე“. მეორე შემთხვევაში გამორთეთ ეს პარამეტრი Android-ის VPN პარამეტრებში.';
 
   @override
   String get status_unprotectedDetail =>
@@ -732,7 +736,7 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'ხელახლა დაიწყეთ კავშირი და დაადასტურეთ Android-ის ნებართვის მოთხოვნა.';
+      'დაეთანხმეთ Android-ის მოთხოვნას. თუ ის არ ჩანს, სხვა აპისთვის გამორთეთ „მუდამ VPN-ზე“.';
 
   @override
   String get notice_wireguardTimeout_title => 'სერვერი არ პასუხობს';
@@ -998,6 +1002,18 @@ class AppLocalizationsKa extends AppLocalizations {
   String get notice_retryLater => 'ცოტა ხანში ხელახლა სცადეთ.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'მცდელობების ლიმიტი ამოიწურა. ხელახლა ცდამდე დაელოდეთ: ამას შეიძლება ერთ საათამდე დასჭირდეს.';
+
+  @override
+  String get notice_claimPending =>
+      'ამ ელფოსტის მისამართით გამოწერის საფასური უკვე გადახდილია. ანგარიშის შესაქმნელად გახსენით წერილი, რომელიც ახლახან გამოგიგზავნეთ.';
+
+  @override
+  String get notice_checkoutPending =>
+      'საიტზე ამ ელფოსტის მისამართით შესყიდვა მიმდინარეობს. დაასრულეთ ან გააუქმეთ შესყიდვა, ან გამოიყენეთ სხვა მისამართი.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1049,8 +1065,8 @@ class AppLocalizationsKa extends AppLocalizations {
       'system_vpn_resume_error_invalid': 'VPN-ის გაგრძელების შეცდომა არასწორია',
       'wireguard_identity_store_failed': 'WireGuard-ის იდენტობა ვერ შეინახა',
       'wireguard_identity_unavailable': 'WireGuard-ის იდენტობა მიუწვდომელია',
-      'vpn_host_destroyed': 'Android-ის VPN მასპინძელი გაჩერდა',
-      'vpn_host_unavailable': 'Android-ის VPN მასპინძელი მიუწვდომელია',
+      'vpn_host_destroyed': 'Android-ის VPN კომპონენტი გაჩერდა',
+      'vpn_host_unavailable': 'Android-ის VPN კომპონენტი მიუწვდომელია',
       'vpn_permission_required': 'VPN-ის ნებართვა საჭიროა',
       'vpn_permission_denied': 'VPN-ის ნებართვა უარყოფილია',
       'vpn_permission_other_vpn': 'აქტიურია სხვა VPN',
@@ -1155,7 +1171,7 @@ class AppLocalizationsKa extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth მიუწვდომელია',
       'stealth_handshake_timeout': 'Stealth-მა არ უპასუხა',
       'cached_profile_unavailable': 'შენახული კავშირი არ არის',
-      'other': 'არაკლასიფიცირებული ნატიური VPN შეცდომა',
+      'other': 'უცნობი VPN შეცდომა',
     });
     return '$_temp0';
   }
@@ -1369,13 +1385,13 @@ class AppLocalizationsKa extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth-ს სჭირდება WireGuard-ის აქტიური პროფილი. სცადეთ ხელახლა, როცა FuzeVPN ხელმისაწვდომი იქნება, ან აირჩიეთ სხვა პროტოკოლი.',
       'stealth_engine_unavailable':
-          'Stealth ამ მოწყობილობაზე ვერ ეშვება. აირჩიეთ „ავტომატური“ ან WireGuard.',
+          'Stealth ამ მოწყობილობაზე ვერ ეშვება. აირჩიეთ სხვა პროტოკოლი.',
       'stealth_handshake_timeout':
-          'გვირაბმა Stealth-ით არ უპასუხა. სცადეთ მოგვიანებით ან აირჩიეთ სხვა მდებარეობა.',
+          'სერვერმა Stealth-ით არ უპასუხა. სცადეთ მოგვიანებით ან აირჩიეთ სხვა პროტოკოლი.',
       'cached_profile_unavailable':
           'FuzeVPN მიუწვდომელია და არცერთი შენახული კავშირი ამ მდებარეობას არ შეესაბამება. სცადეთ მოგვიანებით.',
       'other':
-          'მოხდა გაუთვალისწინებელი ნატიური შეცდომა. გაუგზავნეთ მხარდაჭერას ქვემოთ ნაჩვენები დიაგნოსტიკის კოდი.',
+          'VPN-ის მუშაობისას უცნობი შეცდომა მოხდა. გაუგზავნეთ მხარდაჭერას ქვემოთ ნაჩვენები კოდი.',
     });
     return '$_temp0';
   }
@@ -1403,6 +1419,10 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN კავშირის დადასტურება ვერ მოხერხდა. უსაფრთხოების მიზნით ის გაითიშა. სცადეთ ხელახლა.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'აპმა დაცული მონაცემების შენახვა ვერ შეძლო. გაათავისუფლეთ ადგილი მოწყობილობაზე და სცადეთ ხელახლა.';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN პროფილი გაუქმებულია';
@@ -1462,7 +1482,7 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      '„ყოველთვის ჩართული VPN“ ჩართულია; ჩართეთ „VPN-ის გარეშე კავშირების დაბლოკვა“';
+      '„მუდამ VPN-ზე“ ჩართულია; ჩართეთ „VPN-ის გარეშე კავშირების დაბლოკვა“';
 
   @override
   String get protection_inactive => 'სისტემური დაცვა გამორთულია';
@@ -1478,7 +1498,7 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android მართავს „ყოველთვის ჩართულ VPN-ს“ და VPN-ის გარეშე კავშირების დაბლოკვას. შეამოწმეთ, რომ არჩეულია FuzeVPN, და სისტემის პარამეტრებში ჩართეთ დაბლოკვა.';
+      'Android მართავს პარამეტრს „მუდამ VPN-ზე“ და VPN-ის გარეშე კავშირების დაბლოკვას. შეამოწმეთ, რომ არჩეულია FuzeVPN, და სისტემის პარამეტრებში ჩართეთ დაბლოკვა.';
 
   @override
   String get protection_dialogOpen => 'პარამეტრების გახსნა';
@@ -1764,6 +1784,13 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'თქვენი არჩევანი ამჟამად გამოიყენება, მაგრამ შენახვა ვერ მოხერხდა. სცადეთ ხელახლა, რომ აპის დახურვის შემდეგაც შენარჩუნდეს.';
+
+  @override
+  String get notice_choicesUnread_title => 'არჩევანის წაკითხვა ვერ მოხერხდა';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'აპმა თქვენ მიერ არჩეული პროტოკოლი ან მდებარეობა ვერ წაიკითხა. შეამოწმეთ ნაჩვენები არჩევანი.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2108,7 +2135,8 @@ class AppLocalizationsKa extends AppLocalizations {
       'ამჟამად გეგმები ხელმისაწვდომი არ არის. სცადეთ მოგვიანებით.';
 
   @override
-  String get billing_comingSoon => 'გამოწერები მალე ხელმისაწვდომი იქნება.';
+  String get billing_purchaseRefused =>
+      'ამ ანგარიშით გამოწერა ამჟამად შეუძლებელია. შესაძლოა, გადახდა ან თანხის დაბრუნება ჯერ არ დასრულებულა, ან თქვენი პროფილი ბოლომდე შევსებული არ არის. შეამოწმეთ პროფილი FuzeVPN-ის ვებსაიტზე ან სცადეთ მოგვიანებით.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2255,6 +2283,26 @@ class AppLocalizationsKa extends AppLocalizations {
       'ეს შესყიდვა უკვე მიბმულია FuzeVPN-ის ანგარიშზე. თქვენს გამოწერაზე წვდომისთვის შედით ამ ანგარიშში.';
 
   @override
+  String get guest_deviceBlocked =>
+      'ანგარიშის გარეშე ამ მოწყობილობის ხელახლა რეგისტრაცია შეუძლებელია. აქ თქვენი გამოწერის გამოსაყენებლად შექმენით ანგარიში ან შედით არსებულში.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'ეს მოწყობილობა თქვენი ანგარიშიდან წაიშალა, ამიტომ მისი VPN ვეღარ იმუშავებს. გათიშეთ VPN, შემდეგ კი შედით თქვენს ანგარიშში, რომ მოწყობილობა თავიდან დარეგისტრირდეს.';
+
+  @override
+  String get guest_deviceLimit =>
+      'აპის ძველ ინსტალაციებს თქვენი გამოწერით მოწყობილობებისთვის განკუთვნილი ყველა ადგილი უკავია. მათ სანახავად და ერთ-ერთის წასაშლელად შექმენით ანგარიში ან შედით არსებულში.';
+
+  @override
+  String get guest_deviceHeld =>
+      'ამ მოწყობილობის ამჟამინდელი სერვერი სავსეა ან მიუწვდომელია. სცადეთ მოგვიანებით. მდებარეობის ახლავე შესაცვლელად შექმენით ანგარიში ან შედით არსებულში.';
+
+  @override
+  String get guest_removeDevice =>
+      'FuzeVPN-ს ანგარიშში შესვლის გარეშე იყენებთ. წაშლის შემდეგ ამ მოწყობილობას შეიძლება თქვენს გამოწერაზე წვდომა აღარ ჰქონდეს. წვდომის შესანარჩუნებლად ჯერ შექმენით ანგარიში ან შედით არსებულში.';
+
+  @override
   String get guest_signOutWarning =>
       'თქვენი გამოწერის აღდგენა შეგიძლიათ იმავე Google Play-ის ანგარიშით, შესყიდვების აღდგენის გზით.';
 
@@ -2301,6 +2349,15 @@ class AppLocalizationsKa extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'სესიის დაცვა ამ მოწყობილობაზე ვერ მოხერხდა. სცადეთ ხელახლა.';
+
+  @override
+  String get guest_storageLost =>
+      'აპის დაცული მონაცემების წაკითხვა ამ მოწყობილობაზე აღარ არის შესაძლებელი. ხელახლა შედით ანგარიშში.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'თუ გამოწერა ანგარიშის გარეშე შეიძინეთ, აირჩიეთ „$restore“.';
+  }
 
   @override
   String get guest_premiumRequired =>

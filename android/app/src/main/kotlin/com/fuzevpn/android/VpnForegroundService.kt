@@ -173,6 +173,9 @@ class VpnForegroundService : Service() {
                 protocol, status, reconnecting, actionRequired, waitingForNetwork, stealth, stealthStalled, openApp, amnezia,
                 stealthLabel = localized.getString(R.string.vpn_protocol_stealth),
             )
+            // Added below them, never in their place: nobody but the user can end what UpdateNotes describes.
+            val cut = (status == VpnStatus.CONNECTING || status == VpnStatus.ERROR) &&
+                UpdateNotes.triedInVain && UpdateNotes.networkMaybeCut(context)
             return Notification.Builder(context, CHANNEL_ID)
                 .setSmallIcon(R.drawable.ic_fuzevpn_notification)
                 .setContentTitle(words.title(localized))
@@ -182,6 +185,10 @@ class VpnForegroundService : Service() {
                 .setOngoing(status != VpnStatus.IDLE && status != VpnStatus.ERROR)
                 .setShowWhen(false)
                 .apply {
+                    if (cut) {
+                        setStyle(Notification.BigTextStyle()
+                            .bigText(words.text(localized) + "\n" + localized.getString(R.string.vpn_network_cut_by_update)))
+                    }
                     // Android 12+ holds back the notification of a foreground service that has just started,
                     // for about ten seconds, unless it asks to be shown at once: the user would see a tunnel
                     // come up with nothing in the shade (VM campaign of 13/12, A1).

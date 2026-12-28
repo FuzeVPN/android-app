@@ -40,6 +40,10 @@ class AppLocalizationsSq extends AppLocalizations {
       'Sesioni juaj është ruajtur. Provoni përsëri për ta rikthyer llogarinë tuaj; mund ta menaxhoni ende lidhjen VPN këtu.';
 
   @override
+  String get network_cutByUpdate =>
+      'Aplikacioni nuk është lidhur me asnjë server që nga përditësimi i tij. Ndonjëherë, Android ia bllokon rrjetin. Riniseni pajisjen.';
+
+  @override
   String get action_retry => 'Provo përsëri';
 
   @override
@@ -217,7 +221,7 @@ class AppLocalizationsSq extends AppLocalizations {
       'Përdorni një kod vendi me dy shkronja, për shembull FR.';
 
   @override
-  String get passwordReset_title => 'Rivendos fjalëkalimin';
+  String get passwordReset_title => 'Rivendosni fjalëkalimin';
 
   @override
   String get passwordReset_description =>
@@ -290,7 +294,7 @@ class AppLocalizationsSq extends AppLocalizations {
   String get connection_location => 'Vendndodhja';
 
   @override
-  String get connection_chooseLocation => 'Zgjidh një vendndodhje';
+  String get connection_chooseLocation => 'Zgjidhni një vendndodhje';
 
   @override
   String get connection_protocol => 'Protokolli';
@@ -323,7 +327,7 @@ class AppLocalizationsSq extends AppLocalizations {
 
   @override
   String get connection_renewAmneziaTitle =>
-      'Ta rinovosh identitetin AmneziaWG?';
+      'Ta rinovoni identitetin AmneziaWG?';
 
   @override
   String get connection_renewAmneziaBody =>
@@ -331,7 +335,7 @@ class AppLocalizationsSq extends AppLocalizations {
 
   @override
   String get connection_amneziaActivating =>
-      'Profili AmneziaWG po aktivizohet. Provo përsëri pas pak.';
+      'Profili AmneziaWG po aktivizohet. Provoni përsëri pas pak.';
 
   @override
   String get connection_amneziaConflict =>
@@ -339,7 +343,7 @@ class AppLocalizationsSq extends AppLocalizations {
 
   @override
   String get connection_amneziaTimeout =>
-      'Lidhja me AmneziaWG dështoi. Provo një protokoll ose rrjet tjetër.';
+      'Lidhja me AmneziaWG dështoi. Provoni një protokoll ose rrjet tjetër.';
 
   @override
   String get connection_amneziaNoAnswer => 'AmneziaWG nuk po përgjigjet';
@@ -477,7 +481,7 @@ class AppLocalizationsSq extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Një VPN tjetër është aktive. Nëse është caktuar si «Rrjeti VPN gjithmonë aktiv», çaktivizojeni këtë te cilësimet e VPN-së në Android.';
+      'Një VPN tjetër është aktive ose e caktuar si «Rrjeti VPN gjithmonë aktiv». Në rastin e dytë, çaktivizoni këtë opsion te cilësimet e VPN-së në Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -740,7 +744,7 @@ class AppLocalizationsSq extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Nisni lidhjen sërish dhe pranoni kërkesën e lejes së Android.';
+      'Pranoni kërkesën e Android. Nëse nuk del, çaktivizoni «Rrjeti VPN gjithmonë aktiv» të aplikacionit tjetër.';
 
   @override
   String get notice_wireguardTimeout_title => 'Serveri nuk po përgjigjet';
@@ -868,7 +872,7 @@ class AppLocalizationsSq extends AppLocalizations {
       'device_clock_ahead':
           'Ora e kësaj pajisjeje duket se është përpara. Aktivizoni datën dhe orën automatike që të mos dilni nga llogaria.',
       'stealth_preference_unavailable':
-          'Stealth nuk është i disponueshëm për momentin. Provo përsëri ose zgjidh një protokoll tjetër.',
+          'Stealth nuk është i disponueshëm për momentin. Provoni përsëri ose zgjidhni një protokoll tjetër.',
       'stealth_update_required':
           'Stealth kërkon një version më të ri të FuzeVPN. Përditësoni aplikacionin nga Google Play.',
       'other':
@@ -1016,6 +1020,18 @@ class AppLocalizationsSq extends AppLocalizations {
 
   @override
   String get notice_retryLater => 'Provoni përsëri pas disa çastesh.';
+
+  @override
+  String get notice_tooManyAttempts =>
+      'Shumë përpjekje. Prisni përpara se të provoni përsëri; kjo mund të zgjasë deri në një orë.';
+
+  @override
+  String get notice_claimPending =>
+      'Një abonim është paguar tashmë me këtë adresë emaili. Për të krijuar llogarinë, hapni emailin që sapo ju dërguam.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Në faqen e internetit po kryhet një blerje me këtë adresë emaili. Përfundoni ose anuloni blerjen, ose përdorni një adresë tjetër.';
 
   @override
   String notice_retryAfter(int seconds) {
@@ -1173,7 +1189,7 @@ class AppLocalizationsSq extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth nuk disponohet',
       'stealth_handshake_timeout': 'Stealth nuk u përgjigj',
       'cached_profile_unavailable': 'Nuk ka lidhje të ruajtur',
-      'other': 'Gabim nativ i paklasifikuar i VPN-së',
+      'other': 'Gabim i panjohur i VPN-së',
     });
     return '$_temp0';
   }
@@ -1382,15 +1398,15 @@ class AppLocalizationsSq extends AppLocalizations {
       'openvpn_renewal_rate_limited':
           'Ju lutemi prisni përpara se të provoni përsëri.',
       'stealth_entries_unavailable':
-          'Stealth kërkon një profil aktiv WireGuard. Provo përsëri kur të kesh qasje te FuzeVPN ose zgjidh një protokoll tjetër.',
+          'Stealth kërkon një profil aktiv WireGuard. Provoni përsëri kur të keni qasje te FuzeVPN ose zgjidhni një protokoll tjetër.',
       'stealth_engine_unavailable':
-          'Stealth nuk mund të niset në këtë pajisje. Zgjidhni Automatik ose WireGuard.',
+          'Stealth nuk mund të niset në këtë pajisje. Zgjidhni një protokoll tjetër.',
       'stealth_handshake_timeout':
-          'Tuneli nuk u përgjigj përmes Stealth. Provoni më vonë ose zgjidhni një vendndodhje tjetër.',
+          'Serveri nuk u përgjigj përmes Stealth. Provoni përsëri më vonë ose zgjidhni një protokoll tjetër.',
       'cached_profile_unavailable':
           'FuzeVPN nuk është i arritshëm dhe asnjë lidhje e ruajtur nuk përputhet me këtë vendndodhje. Provoni më vonë.',
       'other':
-          'Një degë native e padokumentuar dështoi. Dërgoni kodin e diagnostikimit të shfaqur më poshtë te mbështetja.',
+          'VPN-ja hasi një gabim të panjohur. Dërgoni kodin e shfaqur më poshtë te mbështetja.',
     });
     return '$_temp0';
   }
@@ -1418,6 +1434,10 @@ class AppLocalizationsSq extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Lidhja OpenVPN nuk mund të konfirmohej. U ndal për siguri. Provoni përsëri.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Aplikacioni nuk arriti t’i ruajë të dhënat e tij të mbrojtura. Lironi hapësirë në pajisje, pastaj provoni përsëri.';
 
   @override
   String get openvpnCleanup_title => 'Profili OpenVPN u revokua';
@@ -1477,7 +1497,7 @@ class AppLocalizationsSq extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'VPN gjithmonë aktive është aktivizuar; aktivizoni bllokimin jashtë VPN-së';
+      '«Rrjeti VPN gjithmonë aktiv» është aktivizuar; aktivizoni bllokimin jashtë VPN-së';
 
   @override
   String get protection_inactive => 'Mbrojtja e sistemit nuk është aktive';
@@ -1493,7 +1513,7 @@ class AppLocalizationsSq extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android menaxhon VPN-në gjithmonë aktive dhe bllokimin e lidhjeve jashtë VPN-së. Kontrolloni që FuzeVPN të jetë zgjedhur dhe aktivizoni bllokimin te cilësimet e sistemit.';
+      'Android menaxhon opsionin «Rrjeti VPN gjithmonë aktiv» dhe bllokimin e lidhjeve jashtë VPN-së. Kontrolloni që FuzeVPN të jetë zgjedhur dhe aktivizoni bllokimin te cilësimet e sistemit.';
 
   @override
   String get protection_dialogOpen => 'Hap cilësimet';
@@ -1782,6 +1802,13 @@ class AppLocalizationsSq extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'Zgjedhja juaj është aplikuar për momentin, por nuk mund të ruhej. Provoni përsëri që të mbahet edhe pasi të mbyllet aplikacioni.';
+
+  @override
+  String get notice_choicesUnread_title => 'Preferencat nuk u lexuan';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Aplikacioni nuk arriti të lexojë protokollin ose vendndodhjen që kishit zgjedhur. Kontrolloni ato që shfaqen.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2127,7 +2154,8 @@ class AppLocalizationsSq extends AppLocalizations {
       'Për momentin nuk ka plane në dispozicion. Provoni përsëri më vonë.';
 
   @override
-  String get billing_comingSoon => 'Abonimet vijnë së shpejti.';
+  String get billing_purchaseRefused =>
+      'Për momentin nuk mund të abonoheni me këtë llogari. Një pagesë ose një rimbursim mund të jetë ende në vazhdim, ose profili juaj mund të jetë i paplotë: kontrollojeni në faqen e internetit të FuzeVPN ose provoni përsëri më vonë.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2275,6 +2303,26 @@ class AppLocalizationsSq extends AppLocalizations {
       'Kjo blerje është tashmë e lidhur me një llogari FuzeVPN. Hyni në atë llogari për të përdorur abonimin tuaj.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Pa llogari, kjo pajisje nuk mund të regjistrohet përsëri. Krijoni llogarinë tuaj ose hyni për ta përdorur abonimin tuaj këtu.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Kjo pajisje u hoq nga llogaria juaj, prandaj VPN-ja e saj nuk mund të funksionojë më. Ndalni VPN-në, pastaj hyni në llogarinë tuaj për ta regjistruar sërish pajisjen.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Instalime të mëparshme të aplikacionit po zënë të gjitha vendet për pajisje në abonimin tuaj. Krijoni llogarinë tuaj ose hyni për t’i parë dhe për të hequr një prej tyre.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Serveri aktual i kësaj pajisjeje është plot ose nuk disponohet. Provoni përsëri më vonë. Për ta ndryshuar vendndodhjen që tani, krijoni një llogari ose hyni në llogarinë tuaj.';
+
+  @override
+  String get guest_removeDevice =>
+      'Po e përdorni FuzeVPN pa hyrë në një llogari. Pasi të hiqet, kjo pajisje mund të mos ketë më qasje në abonimin tuaj. Për ta ruajtur këtë qasje, fillimisht krijoni një llogari ose hyni në llogarinë tuaj.';
+
+  @override
   String get guest_signOutWarning =>
       'Mund ta rikuperoni abonimin tuaj duke rikthyer blerjet me të njëjtën llogari Google Play.';
 
@@ -2321,6 +2369,15 @@ class AppLocalizationsSq extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Sesioni juaj nuk mund të mbrohej në këtë pajisje. Provoni përsëri.';
+
+  @override
+  String get guest_storageLost =>
+      'Të dhënat e mbrojtura të aplikacionit nuk mund të lexohen më në këtë pajisje. Hyni sërish.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Nëse ishit abonuar pa llogari, zgjidhni «$restore».';
+  }
 
   @override
   String get guest_premiumRequired =>
@@ -2547,7 +2604,7 @@ class AppLocalizationsSq extends AppLocalizations {
   String get billing_benefitNoAccount => 'Nuk kërkohet regjistrim';
 
   @override
-  String get billing_cancellation => 'Anulo në Google Play';
+  String get billing_cancellation => 'Anulimi në Google Play';
 
   @override
   String get billing_premiumTitle => 'Një lidhje më e mbrojtur.';

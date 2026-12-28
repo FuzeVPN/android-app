@@ -132,6 +132,38 @@ Tant qu’une intention est en attente (défi Turnstile compris) et que l’acc�
 reste valable, aucune rotation n’a lieu ; un accès déjà expiré ou un `401`
 peut seul la forcer.
 
+### Refus du serveur
+
+`_refusals`, dans `lib/google_auth_controller.dart`, est la seule table qui relie
+un code du serveur à un message. Les routes et l’étape n’y changent rien, une fois
+la tentative créée. Avant (contexte ou défi non obtenu), il n’y a rien à vérifier :
+sauf `rate_limited`, tout ce que `_refusals` ne nomme pas, panne du réseau comprise,
+dit la connexion Google indisponible, ou ce que montre le réseau du téléphone.
+
+| Code | Message | Suite |
+|---|---|---|
+| `guest_claim_pending` (**409**) | Un abonnement a déjà été payé avec cette adresse ; ouvrir l’e-mail que le serveur vient de renvoyer pour créer le compte | Recommencer |
+| `guest_checkout_pending` (**409**) | Un achat est en cours sur le site avec cette adresse. Le terminer, l’annuler ou choisir une autre adresse. | Recommencer |
+| `google_context_expired` (**410**) | Tentative expirée | Recommencer |
+| `account_context_changed`, `account_login_required` (**409**) | La session a changé | Recommencer |
+| `google_context_consumed` (**409**), `google_invalid_identity` (**401**), tout autre **4xx** | La connexion Google a échoué | Recommencer |
+| `google_identity_conflict`, `invalid_registration`, `country_required`, `invalid_current_password`, `google_invalid_email_code` | Ce que la réponse refuse : compte Google déjà associé, pays, consentements, mot de passe ou code | Formulaire rouvert |
+| `turnstile_*` | Vérification de sécurité | Défi, puis formulaire |
+| `rate_limited` (**429**) | Avec `Retry-After`, le temps restant ; sans délai, une attente qui peut durer une heure | Formulaire rouvert |
+| `google_auth_disabled`, `google_unavailable` (**503**) | Connexion Google indisponible | Vérifier la tentative |
+| `unauthorized` (**401**), **408**, autre **5xx**, réseau | Résultat inconnu | Vérifier la tentative |
+
+« Recommencer » est « Continuer avec Google » : un refus définitif n’est plus
+proposé à la vérification, qui ne montrerait que le même refus. Le ticket est
+quand même annulé côté API, sauf s’il est déjà expiré, consommé ou inconnu
+(`google_invalid_identity`).
+
+Un `429` ou un `503` dont le `Retry-After` ne dépasse pas cinq secondes est
+d’abord renvoyé, deux fois au plus, avant d’afficher ce tableau ; pas une demande
+qui porte une preuve Turnstile, valable une seule fois. La lecture et
+l’annulation d’une tentative le sont aussi après tout `429` ou `5xx`. Annuler
+met fin à cette attente aussitôt.
+
 ## Stockage, annulation et réponse perdue
 
 Le JWT d’identité Google existe seulement en mémoire pendant son échange avec
@@ -151,18 +183,22 @@ l’annulation serveur ne peut pas être confirmée, Android garde l’intention
 affiche un état incertain ; il ne la remplace pas silencieusement par un nouveau
 choix Google. « Vérifier cette tentative » n’est proposé que si le serveur peut
 encore la décrire : étape de continuation, échéance non atteinte, même session
-et aucun contexte déjà déclaré expiré ou consommé. Sinon (aucun compte Google
-à sélectionner, réponse de vérification perdue, tentative expirée), l’écran
-propose « Continuer avec Google », qui annule d’abord l’intention côté API puis
+et aucun refus définitif déjà reçu (voir [Refus du serveur](#refus-du-serveur)).
+Sinon (aucun compte Google à sélectionner, réponse de vérification perdue,
+tentative expirée ou refusée), l’écran propose « Continuer avec Google », qui
+annule d’abord l’intention côté API puis
 relance un choix. Une demande de code par e-mail reste liée à l’intention : si
 l’annulation est refusée, la reprise rouvre le champ du code avec le délai de
-renvoi en cours. Les refus `google_context_expired` et `google_context_consumed`
-(contexte déjà consommé par une finalisation dont la réponse a été perdue)
+renvoi en cours. Les refus `google_context_expired`, `google_context_consumed`
+(contexte déjà consommé par une finalisation dont la réponse a été perdue) et
+`google_invalid_identity` (le serveur efface une tentative 24 h après son
+échéance et ne connaît plus son ticket : l’app fermée pendant une connexion
+Google puis rouverte des jours plus tard y restait enfermée jusqu’à la 1.4.2)
 confirment en revanche qu’il ne reste rien à annuler : le ticket est effacé,
 après la relecture `/v1/me` décrite ci-dessous pour un claim. Ce traitement de
 `google_context_consumed` est une hypothèse du client, à confirmer dans le
 contrat serveur. Une fois l’annulation confirmée par l’API (succès ou l’un de
-ces deux refus), l’écran se ferme même si l’effacement local du ticket échoue,
+ces trois refus), l’écran se ferme même si l’effacement local du ticket échoue,
 comme après une connexion admise. Dans ces deux cas, le contrôleur Google, qui
 vit autant que le processus de l’application, retient ce ticket : s’il relit la copie
 périmée restée sur le disque (ouverture de l’écran, reprise, Retour ou
@@ -178,8 +214,8 @@ redémarrage, la réouverture d’une copie périmée affiche l’état incertai
 puisque l’API ne la décrit plus ; la reprise, tant qu’elle est proposée,
 l’interroge de nouveau sans l’annuler, et seuls Annuler, Retour ou « Continuer
 avec Google » la réannulent côté API, puis retentent son effacement. Le
-client attend alors du serveur un succès ou l’un de ces deux refus ; toute
-autre réponse à cette deuxième annulation (par exemple 401 ou 404) reste une
+client attend alors du serveur un succès ou l’un de ces trois refus ; toute
+autre réponse à cette deuxième annulation (par exemple 404) reste une
 annulation non confirmée : l’écran reste ouvert et indique que l’annulation
 n’a pas pu être confirmée. C’est la limite qui reste, entre deux processus
 seulement : la réponse du serveur à une deuxième annulation d’un même ticket
@@ -195,8 +231,8 @@ même invité, la relecture de `/v1/me` reconnaît d’abord une conversion déj
 commise ; sinon l’intention est annulée côté API avant d’être effacée. Si
 l’annulation n’est pas confirmée, le ticket est conservé et chargé : l’écran
 reste incertain et propose la reprise si elle est encore possible. Si le
-stockage chiffré est
-temporairement indisponible (`secure_storage_failed`), rien n’est chargé ni
+stockage chiffré refuse encore après trois nouveaux essais en une seconde et demie
+(`secure_storage_failed`), rien n’est chargé ni
 effacé : l’écran peut être quitté, le ticket reste pour une relecture
 ultérieure et, tant qu’il reste illisible, l’écran Google indique que Google
 est indisponible sans lancer de nouveau choix. Dès que la lecture réussit,

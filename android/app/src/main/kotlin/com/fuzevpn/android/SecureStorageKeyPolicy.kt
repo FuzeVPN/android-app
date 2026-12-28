@@ -6,6 +6,13 @@ internal data class SecureStorageSlot(
     val key: String,
 )
 
+/** What goes with another writer's records, in its own commit or not at all. [stored] runs once that commit is made. */
+internal class RelatedRecords(
+    val values: Map<SecureStorageSlot, String> = emptyMap(),
+    val deleted: Set<SecureStorageSlot> = emptySet(),
+    val stored: () -> Unit = {},
+)
+
 internal enum class SecureAppPreference(internal val storageKey: String) {
     THEME_MODE("fuzevpn.preference.ui.theme_mode"),
     LOCALE("fuzevpn.preference.ui.locale"),
@@ -36,6 +43,7 @@ internal object SecureStorageKeyPolicy {
     private const val SESSION_LOGOUT_PENDING = "fuzevpn.session.logout_pending"
     private const val DEVICE_CURRENT = "fuzevpn.device.current"
     private const val DEVICE_LOCATION_MIGRATION_PREFIX = "fuzevpn.device.location_migration."
+    private const val WIREGUARD_PRIVATE = "fuzevpn.wireguard.private"
     private const val AMNEZIA_PRIVATE = "fuzevpn.amneziawg.private"
     private const val PREPARED_WIREGUARD = "fuzevpn.prepared.wireguard"
     private const val PREPARED_AMNEZIA = "fuzevpn.prepared.amneziawg"
@@ -49,6 +57,12 @@ internal object SecureStorageKeyPolicy {
     private const val GUEST_PENDING_CREDENTIAL = "fuzevpn.guest.pending_credential"
     private const val GUEST_AUTO_RESUME = "fuzevpn.guest.auto_resume"
     private const val GUEST_ONBOARDING_COMPLETED = "fuzevpn.preference.guest.onboarding_completed"
+    // OpenVpnController names its records from the opaque identity of the device: "fuzevpn.openvpn.<identity>.csr".
+    private const val OPENVPN_PREFIX = "fuzevpn.openvpn."
+    private const val OPENVPN_CSR_SUFFIX = ".csr"
+    private val CONFIRMED = setOf(WIREGUARD_PRIVATE, AMNEZIA_PRIVATE, SESSION_RENEWAL_PENDING,
+        GUEST_CREDENTIAL, GUEST_PENDING_CREDENTIAL,
+        SecureAppPreference.EXCLUDED_APPS.storageKey, SecureAppPreference.FAVORITE_LOCATIONS.storageKey)
     private val safeIdentifier = Regex("[A-Za-z0-9._-]{1,160}")
 
     fun pendingSession() = global(SESSION_PENDING)
@@ -95,6 +109,9 @@ internal object SecureStorageKeyPolicy {
 
     fun currentDevice(accountId: String) = account(accountId, DEVICE_CURRENT)
 
+    /** Native X25519 key of the account's WireGuard profiles. */
+    fun wireGuardPrivateKey(accountId: String) = account(accountId, WIREGUARD_PRIVATE)
+
     /**
      * Native X25519 key for the account's current AmneziaWG profile. It is generated before
      * enrolment, when the logical device may have no id yet. Like WireGuard's separate key,
@@ -104,6 +121,20 @@ internal object SecureStorageKeyPolicy {
     fun amneziaPrivateKey(accountId: String) = account(accountId, AMNEZIA_PRIVATE)
 
     fun isAmneziaPrivateKey(key: String): Boolean = key == AMNEZIA_PRIVATE
+
+    /**
+     * Records of no use until they are on the disk: a refused write takes them back to their last saved value.
+     * They leave this device after their write (the private keys and OpenVPN requests whose public half is enrolled,
+     * a renewal request, a guest credential), and the server remembers what it received: a value kept in memory
+     * alone would be sent by the next try, then lost with the process. The app also takes the excluded apps and the
+     * favorite locations back to their last saved list.
+     *
+     * Every other refused write keeps applying, and a later commit saves it: an answer of the server replaces a
+     * value that is dead there (a renewed session, a device id), and the app says that a refused choice (theme,
+     * language, protocol, location) is not saved.
+     */
+    fun isConfirmedRecord(key: String): Boolean = key in CONFIRMED ||
+        (key.startsWith(OPENVPN_PREFIX) && key.endsWith(OPENVPN_CSR_SUFFIX))
 
     /** One encrypted profile per protocol for this account's current logical device. */
     fun preparedProfile(accountId: String, amnezia: Boolean) =

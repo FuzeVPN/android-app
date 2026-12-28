@@ -3,7 +3,7 @@
     <string name="vpn_notification_channel_description">Angiver, når en FuzeVPN-forbindelse er aktiv.</string>
     <string name="vpn_notification_title">FuzeVPN</string>
     <string name="vpn_notification_connected">%1$s-forbindelse aktiv</string>
-    <string name="vpn_notification_connecting">%1$s-forbindelse i gang</string>
+    <string name="vpn_notification_connecting">Opretter %1$s-forbindelse</string>
     <string name="vpn_notification_disconnecting">Afbryder %1$s</string>
     <string name="vpn_notification_interrupted">%1$s-forbindelse afbrudt</string>
     <string name="vpn_tile_label">FuzeVPN</string>
@@ -21,4 +21,5 @@
     <string name="vpn_notification_waiting_network">Venter på netværk · %1$s</string>
     <string name="vpn_tile_waiting_network">Venter på netværk · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
+    <string name="vpn_network_cut_by_update">Appen har ikke haft kontakt med nogen server siden opdateringen: Android blokerer nogle gange appens netværksadgang. Genstart enheden.</string>
 </resources>

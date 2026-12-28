@@ -60,7 +60,7 @@ internal object SharedVpnHost {
                     val runtime = AndroidVpnBridge.obtain(context)
                     // A revoked VPN is never restored after a process death: disarm now.
                     val release = runtime.holdProcessRestart()
-                    val event = runtime.captureHostLoss()
+                    val event = runtime.captureHostLoss(revoked = true)
                     callbackHandler.post {
                         if (event.second) runtime.onVpnHostLost("tun_permission_revoked", event.first, release)
                         else release()
@@ -73,7 +73,7 @@ internal object SharedVpnHost {
                     OpenVpnService.releaseRetainedTun()
                     val runtime = AndroidVpnBridge.obtain(context)
                     val release = runtime.holdProcessRestart()
-                    val event = runtime.captureHostLoss()
+                    val event = runtime.captureHostLoss(revoked = false)
                     callbackHandler.post {
                         if (event.second) runtime.onVpnHostLost("vpn_host_destroyed", event.first, release)
                         else {
@@ -251,6 +251,8 @@ class FuzeVpnApplication : Application() {
     override fun onCreate() {
         super.onCreate()
         SharedVpnHost.initialize(this)
+        // First: the bridge itself may ask for the tile.
+        VpnQuickTileService.holdRequests(SystemVpnResumeSentinel.tileBindingLost(this))
         // Build the process-retained controller before Android can start the
         // permanent VPN service. Its constructor registers observers only.
         AndroidVpnBridge.obtain(this).onSystemLanguages(resources.configuration.locales.toLanguageTags())
@@ -262,6 +264,7 @@ class FuzeVpnApplication : Application() {
         // most for the answer: SystemUI binds the tile and saves it meanwhile, slowly on a busy device.
         registerReceiver(object : BroadcastReceiver() {
             override fun onReceive(context: Context, intent: Intent) {
+                AndroidVpnBridge.obtain(applicationContext).onDeviceStopping()
                 val answer = goAsync()
                 val main = Handler(Looper.getMainLooper())
                 var answered = false

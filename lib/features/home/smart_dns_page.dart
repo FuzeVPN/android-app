@@ -210,7 +210,8 @@ class _SmartDnsPageState extends State<SmartDnsPage> {
       final SmartDnsStatus? state = controller.smartDns;
       _awaitNextChange(state);
       final String? failure = _failure(context);
-      // Under the section the refused change came from.
+      // That of an address is said beside its buttons. The servers are a list,
+      // longer than what is left of the screen under the one just chosen.
       final bool serverRefused = controller.smartDnsServerRefused;
       return Scaffold(
         key: const ValueKey('smart-dns-page'),
@@ -228,6 +229,14 @@ class _SmartDnsPageState extends State<SmartDnsPage> {
         body: SafeArea(
           top: false,
           child: _PageBody(
+            errors: <Widget>[
+              if (serverRefused)
+                _PageError(
+                  key: const ValueKey('smart-dns-node-failure'),
+                  of: context.copy('locations.servers'),
+                  text: failure!,
+                ),
+            ],
             children: <Widget>[
               _SmartDnsRemoteStop(
                 key: const ValueKey('smart-dns-description'),
@@ -287,7 +296,6 @@ class _SmartDnsPageState extends State<SmartDnsPage> {
                   _SmartDnsNodeCard(
                     controller: controller,
                     state: state,
-                    failure: serverRefused ? failure : null,
                     onChoose: controller.chooseSmartDnsNode,
                   ),
                 ],
@@ -611,13 +619,11 @@ class _SmartDnsNodeCard extends StatelessWidget {
   const _SmartDnsNodeCard({
     required this.controller,
     required this.state,
-    required this.failure,
     required this.onChoose,
   });
 
   final VpnAppController controller;
   final SmartDnsStatus state;
-  final String? failure;
   final ValueChanged<String> onChoose;
 
   @override
@@ -678,19 +684,14 @@ class _SmartDnsNodeCard extends StatelessWidget {
                 leading: CountryFlag(countryCode: node.countryCode),
                 title: node.displayName,
               ),
-            if (state.fallback || failure != null)
+            if (state.fallback)
               Padding(
                 padding: const EdgeInsets.only(top: 8),
-                child: failure != null
-                    ? _SmartDnsError(
-                        key: const ValueKey('smart-dns-node-failure'),
-                        text: failure!,
-                      )
-                    : _SmartDnsNote(
-                        key: const ValueKey('smart-dns-fallback'),
-                        icon: Icons.info_outline,
-                        text: context.copy('smartDns.fallback'),
-                      ),
+                child: _SmartDnsNote(
+                  key: const ValueKey('smart-dns-fallback'),
+                  icon: Icons.info_outline,
+                  text: context.copy('smartDns.fallback'),
+                ),
               ),
           ],
         ),

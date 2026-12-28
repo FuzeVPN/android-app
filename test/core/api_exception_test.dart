@@ -84,6 +84,89 @@ void main() {
       expect(message.diagnosticCode, 'API-HTTP-429 · rate_limited');
     });
 
+    test('sans délai, une limite atteinte n annonce une longue attente que '
+        'là où elle peut durer', () {
+      ApiErrorMessage message(String code, {bool longLimit = false}) =>
+          ApiErrorMessages.fromFailure(
+            ApiException(statusCode: 429, errorCode: code),
+            longLimit: longLimit,
+          );
+      for (final (bool longLimit, String key) in const <(bool, String)>[
+        (true, 'notice.tooManyAttempts'),
+        (false, 'notice.retryLater'),
+      ]) {
+        final ApiErrorMessage limited = message(
+          'rate_limited',
+          longLimit: longLimit,
+        );
+        expect(limited.messageKey, key);
+        expect(limited.arguments['code'], 'rate_limited');
+        expect(limited.arguments, isNot(contains('seconds')));
+        expect(limited.diagnosticCode, 'API-HTTP-429 · rate_limited');
+      }
+      // Le renvoi d'un e-mail n'attend qu'une minute.
+      expect(
+        message('verification_email_cooldown', longLimit: true).messageKey,
+        'notice.retryLater',
+      );
+      // Le délai du serveur l'emporte.
+      expect(
+        ApiErrorMessages.fromFailure(
+          const ApiException(
+            statusCode: 429,
+            errorCode: 'rate_limited',
+            retryAfterSeconds: 40,
+          ),
+          longLimit: true,
+        ).messageKey,
+        'notice.retryAfter',
+      );
+    });
+
+    test('un achat déjà payé renvoie à l e-mail reçu', () {
+      final ApiErrorMessage message = ApiErrorMessages.fromFailure(
+        const ApiException(statusCode: 409, errorCode: 'guest_claim_pending'),
+      );
+      expect(message.titleKey, 'billing.title');
+      expect(message.messageKey, 'notice.claimPending');
+      expect(message.diagnosticCode, 'API-HTTP-409 · guest_claim_pending');
+    });
+
+    test('un achat en cours ne confirme ni paiement ni envoi d’e-mail', () {
+      final ApiErrorMessage message = ApiErrorMessages.fromFailure(
+        const ApiException(
+          statusCode: 409,
+          errorCode: 'guest_checkout_pending',
+        ),
+      );
+      expect(message.titleKey, 'billing.title');
+      expect(message.messageKey, 'notice.checkoutPending');
+      expect(message.diagnosticCode, 'API-HTTP-409 · guest_checkout_pending');
+    });
+
+    test('un pays manquant est une information à corriger', () {
+      final ApiErrorMessage message = ApiErrorMessages.fromFailure(
+        const ApiException(statusCode: 409, errorCode: 'country_required'),
+      );
+      expect(message.arguments['code'], 'invalid_registration');
+      expect(message.diagnosticCode, 'API-HTTP-409 · country_required');
+    });
+
+    test('un compte occupé par une autre demande invite à réessayer', () {
+      final ApiErrorMessage message = ApiErrorMessages.fromFailure(
+        const ApiException(
+          statusCode: 409,
+          errorCode: 'account_changed_concurrently',
+        ),
+      );
+
+      expect(message.messageKey, 'notice.retryLater');
+      expect(
+        message.diagnosticCode,
+        'API-HTTP-409 · account_changed_concurrently',
+      );
+    });
+
     test('normalise les alias sans perdre le code diagnostic original', () {
       final ApiErrorMessage message = ApiErrorMessages.fromFailure(
         const ApiNetworkException(code: 'network_timeout'),

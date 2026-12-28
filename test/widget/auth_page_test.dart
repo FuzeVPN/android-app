@@ -354,6 +354,64 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  // The server gives no delay with these limits, some of which last an hour.
+  for (final (ApiException failure, String Function(AppLocalizations) text)
+      in <(ApiException, String Function(AppLocalizations))>[
+        (
+          const ApiException(statusCode: 429, errorCode: 'rate_limited'),
+          (l10n) => l10n.notice_tooManyAttempts,
+        ),
+        (
+          const ApiException(statusCode: 409, errorCode: 'guest_claim_pending'),
+          (l10n) => l10n.notice_claimPending,
+        ),
+        (
+          const ApiException(
+            statusCode: 409,
+            errorCode: 'guest_checkout_pending',
+          ),
+          (l10n) => l10n.notice_checkoutPending,
+        ),
+      ]) {
+    testWidgets('${failure.errorCode} says what to do on each e-mail form', (
+      tester,
+    ) async {
+      final controller = _controller(api: _RefusingApi(failure));
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(_testApp(controller));
+      final expected = text(
+        AppLocalizations.of(tester.element(find.byType(AuthenticationPage))),
+      );
+      for (final attempt in <Future<bool> Function()>[
+        () => controller.signIn(email: 'user@example.test', password: 'secret'),
+        () => controller.register(
+          const RegisterAccountRequest(
+            email: 'user@example.test',
+            password: 'fixture-password',
+            firstName: 'Test',
+            lastName: 'Fixture',
+            phone: '',
+            addressLine1: '',
+            postalCode: '',
+            city: '',
+            countryCode: 'FR',
+            termsAccepted: true,
+            privacyAccepted: true,
+          ),
+        ),
+        () => controller.requestPasswordReset('user@example.test'),
+      ]) {
+        controller.clearNotice();
+        await tester.pumpAndSettle();
+        expect(find.text(expected), findsNothing);
+        expect(await attempt(), isFalse);
+        await tester.pumpAndSettle();
+        expect(find.text(expected), findsOneWidget);
+        expect(tester.takeException(), isNull);
+      }
+    });
+  }
+
   testWidgets('login keeps its existing nonempty password validation', (
     tester,
   ) async {
@@ -574,6 +632,25 @@ class _RejectedLoginApi extends _UnusedApi {
     statusCode: 401,
     errorCode: 'invalid_credentials',
   );
+}
+
+/// Answers every form without a session with the same [failure].
+class _RefusingApi extends _UnusedApi {
+  _RefusingApi(this.failure);
+  final ApiException failure;
+
+  @override
+  Future<AuthSession> login({
+    required String email,
+    required String password,
+  }) async => throw failure;
+
+  @override
+  Future<RegistrationResult> register(RegisterAccountRequest request) async =>
+      throw failure;
+
+  @override
+  Future<void> requestPasswordReset(String email) async => throw failure;
 }
 
 class _UnusedStore implements SecureSessionStore {

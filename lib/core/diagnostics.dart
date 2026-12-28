@@ -781,9 +781,12 @@ class DiagnosticService extends ChangeNotifier {
           } else {
             delivery.end = const _Refused();
             _queue.remove(report);
+            // A session without an account sends nothing, whatever its access.
             _showDelivery(
               report,
-              DiagnosticSendStatus.failed,
+              failure.code == 'account_login_required'
+                  ? DiagnosticSendStatus.authenticationRequired
+                  : DiagnosticSendStatus.failed,
               failure: failure,
             );
           }
@@ -1041,6 +1044,7 @@ class _DiagnosticSender {
             const {
               'invalid_diagnostic',
               'unauthorized',
+              'account_login_required',
               'not_found',
               'diagnostic_conflict',
               'diagnostic_too_large',

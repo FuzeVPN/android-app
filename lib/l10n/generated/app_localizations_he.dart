@@ -40,6 +40,10 @@ class AppLocalizationsHe extends AppLocalizations {
       'ההפעלה שלך נשמרה. נסה שוב כדי לשחזר את החשבון שלך. עדיין אפשר לנהל את חיבור ה-VPN מכאן.';
 
   @override
+  String get network_cutByUpdate =>
+      'האפליקציה לא הצליחה להתחבר לאף שרת מאז שעודכנה: לפעמים Android חוסם את הגישה שלה לרשת. הפעל מחדש את המכשיר.';
+
+  @override
   String get action_retry => 'נסה שוב';
 
   @override
@@ -466,7 +470,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'VPN אחר פעיל. אם הוא מוגדר כ“‏VPN שפועל כל הזמן”, כבה זאת בהגדרות ה-VPN של Android.';
+      'VPN אחר פעיל או מוגדר כ“VPN שפועל כל הזמן”. במקרה השני, כבה את ההגדרה הזו בהגדרות ה-VPN של Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -716,7 +720,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'התחל שוב את החיבור ואשר את בקשת ההרשאה של Android.';
+      'אשר את הבקשה של Android. אם היא לא מופיעה, כבה את “VPN שפועל כל הזמן” של אפליקציה אחרת.';
 
   @override
   String get notice_wireguardTimeout_title => 'השרת לא מגיב';
@@ -964,6 +968,18 @@ class AppLocalizationsHe extends AppLocalizations {
   String get notice_retryLater => 'נסה שוב בעוד כמה רגעים.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'ניסית יותר מדי פעמים. המתן לפני שתנסה שוב, זה עשוי להימשך עד שעה.';
+
+  @override
+  String get notice_claimPending =>
+      'כבר שולם עבור מנוי עם כתובת האימייל הזו. כדי ליצור את החשבון, פתח את האימייל ששלחנו לך זה עתה.';
+
+  @override
+  String get notice_checkoutPending =>
+      'יש רכישה בתהליך באתר עם כתובת האימייל הזו. יש להשלים את הרכישה, לבטל אותה או להשתמש בכתובת אחרת.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1109,7 +1125,7 @@ class AppLocalizationsHe extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth לא זמין',
       'stealth_handshake_timeout': 'Stealth לא הגיב',
       'cached_profile_unavailable': 'אין חיבור שמור',
-      'other': 'שגיאת VPN מקומית לא מסווגת',
+      'other': 'שגיאת VPN לא ידועה',
     });
     return '$_temp0';
   }
@@ -1302,13 +1318,12 @@ class AppLocalizationsHe extends AppLocalizations {
       'stealth_entries_unavailable':
           'כדי להשתמש ב-Stealth נדרש פרופיל WireGuard פעיל. נסה שוב כשניתן יהיה להתחבר ל-FuzeVPN או בחר פרוטוקול אחר.',
       'stealth_engine_unavailable':
-          'לא ניתן להפעיל את Stealth במכשיר הזה. בחר אוטומטי או WireGuard.',
+          'לא ניתן להפעיל את Stealth במכשיר הזה. בחר פרוטוקול אחר.',
       'stealth_handshake_timeout':
-          'המנהרה לא הגיבה דרך Stealth. נסה שוב מאוחר יותר או בחר מיקום אחר.',
+          'השרת לא הגיב דרך Stealth. נסה שוב מאוחר יותר או בחר פרוטוקול אחר.',
       'cached_profile_unavailable':
           'אין גישה ל-FuzeVPN ואף חיבור שמור לא מתאים למיקום הזה. נסה שוב מאוחר יותר.',
-      'other':
-          'אירעה שגיאה מקומית לא מתועדת. שלח לתמיכה את קוד האבחון המוצג למטה.',
+      'other': 'אירעה שגיאה לא ידועה ב-VPN. שלח לתמיכה את הקוד המוצג למטה.',
     });
     return '$_temp0';
   }
@@ -1335,6 +1350,10 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'לא ניתן היה לאשר את חיבור OpenVPN. החיבור הופסק מטעמי אבטחה. נסה שוב.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'האפליקציה לא הצליחה לשמור את הנתונים המוגנים שלה. פנה מקום אחסון במכשיר ונסה שוב.';
 
   @override
   String get openvpnCleanup_title => 'פרופיל OpenVPN בוטל';
@@ -1393,7 +1412,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      '“VPN תמיד פעיל” מופעל; יש להפעיל את חסימת החיבורים ללא VPN';
+      '“VPN שפועל כל הזמן” מופעל; יש להפעיל את חסימת החיבורים ללא VPN';
 
   @override
   String get protection_inactive => 'הגנת המערכת אינה פעילה';
@@ -1409,7 +1428,7 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android מנהל את ההגדרה “VPN תמיד פעיל” ואת חסימת החיבורים ללא VPN. ודא ש-FuzeVPN נבחר והפעל את החסימה בהגדרות המערכת.';
+      'Android מנהל את ההגדרה “VPN שפועל כל הזמן” ואת חסימת החיבורים ללא VPN. ודא ש-FuzeVPN נבחר והפעל את החסימה בהגדרות המערכת.';
 
   @override
   String get protection_dialogOpen => 'פתח הגדרות';
@@ -1695,6 +1714,13 @@ class AppLocalizationsHe extends AppLocalizations {
       'הבחירה שלך הופעלה לעת עתה, אך לא ניתן היה לשמור אותה. נסה שוב כדי שתישמר גם אחרי סגירת האפליקציה.';
 
   @override
+  String get notice_choicesUnread_title => 'לא ניתן היה לקרוא את הבחירות שלך';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'האפליקציה לא הצליחה לקרוא את הפרוטוקול או את המיקום שבחרת. בדוק את אלה שמוצגים.';
+
+  @override
   String get connection_androidDisconnectHint =>
       'אם Android משאיר את ה-VPN פעיל, כבה את “‏VPN שפועל כל הזמן” בהגדרות שייפתחו.';
 
@@ -1966,7 +1992,7 @@ class AppLocalizationsHe extends AppLocalizations {
       'לא ניתן לפתוח את הקישור הזה. אפשר להעתיק אותו ולפתוח אותו בדפדפן.';
 
   @override
-  String get externalLink_elsewhere => 'פתחו את הקישור הזה בטלפון או במחשב.';
+  String get externalLink_elsewhere => 'פתח את הקישור הזה בטלפון או במחשב.';
 
   @override
   String get externalLink_copy => 'העתק קישור';
@@ -2033,7 +2059,8 @@ class AppLocalizationsHe extends AppLocalizations {
       'אין תוכניות זמינות כרגע. נסה שוב מאוחר יותר.';
 
   @override
-  String get billing_comingSoon => 'מנויים יהיו זמינים בקרוב.';
+  String get billing_purchaseRefused =>
+      'לא ניתן להצטרף למנוי עם החשבון הזה כרגע. ייתכן שתשלום או החזר כספי עדיין בתהליך, או שהפרופיל שלך אינו מלא: בדוק אותו באתר של FuzeVPN, או נסה שוב מאוחר יותר.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2172,6 +2199,26 @@ class AppLocalizationsHe extends AppLocalizations {
       'הרכישה הזו כבר מקושרת לחשבון FuzeVPN. היכנס לחשבון הזה כדי לגשת למנוי שלך.';
 
   @override
+  String get guest_deviceBlocked =>
+      'ללא חשבון, לא ניתן לרשום שוב את המכשיר הזה. צור את החשבון שלך או היכנס כדי להשתמש כאן במנוי שלך.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'המכשיר הזה הוסר מהחשבון שלך, ולכן ה-VPN שלו כבר לא יכול לפעול. עצור את ה-VPN ואז היכנס לחשבון שלך כדי לרשום את המכשיר מחדש.';
+
+  @override
+  String get guest_deviceLimit =>
+      'התקנות קודמות של האפליקציה תופסות את כל המקומות למכשירים במנוי שלך. צור את החשבון שלך או היכנס כדי לראות אותן ולהסיר אחת מהן.';
+
+  @override
+  String get guest_deviceHeld =>
+      'השרת הנוכחי של המכשיר הזה מלא או לא זמין. נסה שוב מאוחר יותר. כדי לשנות מיקום כבר עכשיו, צור את החשבון שלך או היכנס.';
+
+  @override
+  String get guest_removeDevice =>
+      'אתה משתמש ב-FuzeVPN בלי להיות מחובר לחשבון. לאחר ההסרה, ייתכן שלמכשיר הזה כבר לא תהיה גישה למנוי שלך. כדי לשמור על הגישה, צור קודם את החשבון שלך או היכנס.';
+
+  @override
   String get guest_signOutWarning =>
       'אפשר לשחזר את המנוי שלך על ידי שחזור הרכישות עם אותו חשבון Google Play.';
 
@@ -2218,6 +2265,15 @@ class AppLocalizationsHe extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'לא ניתן לאבטח את ההפעלה במכשיר הזה. נסה שוב.';
+
+  @override
+  String get guest_storageLost =>
+      'כבר לא ניתן לקרוא את הנתונים המוגנים של האפליקציה במכשיר הזה. היכנס שוב.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'אם הצטרפת למנוי ללא חשבון, בחר “$restore”.';
+  }
 
   @override
   String get guest_premiumRequired => 'בחר מנוי כדי להפעיל את ה-VPN שלך.';

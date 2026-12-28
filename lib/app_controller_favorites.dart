@@ -77,7 +77,14 @@ extension VpnFavorites on VpnAppController {
         }
         // Await the actual write: a timeout would allow older writes to
         // complete after a newer selection and restore stale preferences.
-        await (store as FavoriteLocationStore).writeFavoriteLocations(next);
+        await _stored(
+          () => (store as FavoriteLocationStore).writeFavoriteLocations(next),
+          check: () {
+            if (epoch != _favoriteEpoch) {
+              throw const SessionOperationCancelled();
+            }
+          },
+        );
         _savedFavoriteLocationIds = next;
         if (!_disposed && epoch == _favoriteEpoch) favoritesSaveFailed = false;
       } catch (_) {

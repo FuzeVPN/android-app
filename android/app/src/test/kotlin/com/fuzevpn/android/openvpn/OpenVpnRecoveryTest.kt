@@ -1,6 +1,7 @@
 package com.fuzevpn.android.openvpn
 
 import com.fuzevpn.android.PhysicalNetworkSignal
+import com.fuzevpn.android.SecureStorageException
 import com.fuzevpn.android.VpnNativeException
 import com.fuzevpn.android.VpnStatus
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -608,6 +609,28 @@ class OpenVpnRecoveryTest {
         }
     }
 
+    // The storage or the Keystore that failed for a moment refused nothing: tried again as a lost network,
+    // whichever exception carries it. What it can never read again ends the recovery at once.
+    @Test fun aStorageFailureThatCanPassIsTriedAgain() = runTest {
+        val read = SecureStorageException("secure_storage_read_failed")
+        val failures = listOf(read, VpnNativeException("secure_storage_read_failed", read),
+            VpnNativeException("openvpn_identity_clear_failed", SecureStorageException("secure_storage_write_failed")))
+        val attempts = mutableListOf<Long>()
+        recover(PhysicalNetworkSignal(), { true }, {
+            attempts += currentTime
+            failures.getOrNull(attempts.size - 1)?.let { throw it }
+        })
+        assertEquals(listOf(2_000L, 7_000L, 17_000L, 37_000L), attempts)
+        for (final in listOf(SecureStorageException("secure_storage_read_failed", keyMissing = true),
+            SecureStorageException("secure_storage_corrupt"),
+            VpnNativeException("openvpn_identity_store_failed", SecureStorageException("secure_storage_corrupt")))) {
+            var tries = 0
+            val ended = runCatching { recover(PhysicalNetworkSignal(), { true }, { tries++; throw final }) }.exceptionOrNull()
+            assertEquals(final, ended)
+            assertEquals(1, tries)
+        }
+    }
+
     // A repeated interruption (the failure retry spent) waits 30 s, or for a network change, first.
     @Test fun aRepeatedInterruptionWaitsLongerOrForANetworkChangeBeforeItsFirstRestart() = runTest {
         for (change in listOf(false, true)) {
@@ -655,6 +678,21 @@ class OpenVpnRecoveryTest {
         }
         assertFalse(OpenVpnCertificateStatus("valid", null, false).renewalDue)
         assertFalse(OpenVpnCertificateStatus("missing", null, false).renewalDue)
+    }
+
+    // A certificate that is due can wait for its renewal as long as it still proves this device: neither
+    // expired, nor without its key, nor refused by the server.
+    @Test fun onlyAnUnusableCertificateRequiresItsRenewal() {
+        for (pending in listOf(false, true)) {
+            assertFalse(OpenVpnCertificateStatus("expiring", null, pending).renewalRequired)
+            assertTrue(OpenVpnCertificateStatus("expired", null, pending).renewalRequired)
+            assertTrue(OpenVpnCertificateStatus("expiring", null, pending, presentable = false).renewalRequired)
+            assertFalse(OpenVpnCertificateStatus("missing", null, pending).usable)
+        }
+        assertFalse(OpenVpnCertificateStatus("valid", null, true).renewalRequired)
+        assertTrue(OpenVpnCertificateStatus("valid", null, true, presentable = false).renewalRequired)
+        // Not due, it is started and the server's refusal is final, as before.
+        assertFalse(OpenVpnCertificateStatus("valid", null, false, presentable = false).renewalRequired)
     }
 
     // One rule for the reported status, the local restart's refusals and the bridge's renewal.

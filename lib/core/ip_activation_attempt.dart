@@ -14,6 +14,10 @@ class IpActivationAttempt {
   bool requestIpv6 = false;
   bool fellBack = false;
 
+  /// The API left a wait of this attempt without an answer: a prepared profile,
+  /// which starts without it, waits for nothing more of it.
+  bool apiSilent = false;
+
   void check() {
     if (!matches(this)) throw const SessionOperationCancelled();
   }

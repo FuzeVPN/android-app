@@ -69,7 +69,12 @@ void main() {
         if (failure is NativeVpnException) {
           h.store.deviceReadFailure = failure;
         } else {
-          h.api.meScript['token-a1'] = <Object>[guestA, failure];
+          // A 503 without a delay is asked again twice before it is told.
+          final told = failure is ApiException ? 3 : 1;
+          h.api.meScript['token-a1'] = <Object>[
+            guestA,
+            ...List.filled(told, failure),
+          ];
         }
         await h.controller.initialize();
         expect(h.store.replacements, ['token-a1'], reason: observe(h));
@@ -307,8 +312,9 @@ void main() {
       expect(h.store.clears, [true], reason: observe(h));
       expect(h.store.stored, isNull);
       expect(h.store.autoResume, isTrue);
-      expect(h.controller.guestMessageKey, 'guest.secureStorageError');
+      expect(h.controller.guestMessageKey, 'guest.storageFull');
       expect(h.controller.sessionTermination, isNull);
+      h.store.writeFailure = null;
       await h.controller.onAppResumed();
       expect(h.controller.profile?.userId, 'guest-a', reason: observe(h));
     });
@@ -323,7 +329,7 @@ void main() {
       await h.controller.initialize();
       expect(h.store.clears, [true], reason: observe(h));
       expect(h.store.autoResume, isTrue);
-      expect(h.controller.guestMessageKey, 'guest.secureStorageError');
+      expect(h.controller.guestMessageKey, 'guest.storageFull');
       final next = h.nextProcess();
       addTearDown(next.close);
       await next.controller.initialize();

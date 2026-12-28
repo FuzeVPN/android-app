@@ -111,6 +111,106 @@ class SystemVpnResumeTest {
         assertNotNull(registry.complete(session(), identity))
     }
 
+    // Audit of 24/12/2026 (D113, D114): the storage refused what a reserved start still had to read or write.
+    // The next start is not to find an interrupted restore; every other record stays as it is.
+    @Test fun aReservationGivenBackIsReadyAgainAndNothingElseIs() {
+        val memory = Memory()
+        val registry = registry(memory)
+        registry.arm(openVpnProfile(), session(), identity)
+        notNull(registry.consumeRecovery(session(), identity))
+        val ready = memory.value
+        val reserved = notNull(registry.reserve(session(), identity))
+        registry.release(reserved)
+        assertEquals(ready, memory.value)
+        assertNotNull(registry(memory).reserve(session(), identity))
+        registry.block("wireguard_stop_timeout")
+        val blocked = memory.value
+        registry.release(reserved)
+        assertEquals(blocked, memory.value)
+        registry.invalidate()
+        val tombstone = memory.value
+        registry.release(reserved)
+        assertEquals(tombstone, memory.value)
+        memory.value = null
+        registry.release(reserved)
+        assertNull(memory.value)
+    }
+
+    // READY as this process reads it, RESERVED on the disk that refused that write: given back, it is written all the
+    // same, for the session the record names now, and an access refused is told.
+    @Test fun aReservationGivenBackAsksTheDiskEachTime() {
+        val memory = Memory()
+        var refused = false
+        val registry = countedRegistry(memory) { if (refused) throw SecureStorageException("secure_storage_write_failed") }
+        registry.arm(profile(), session(), identity)
+        val reserved = notNull(registry.reserve(session(), identity))
+        registry.release(reserved)
+        refused = true
+        assertThrows(SecureStorageException::class.java) { registry.release(reserved) }
+        refused = false
+        registry.moveSession(session(), otherSession()) { memory.value = it }
+        registry.release(reserved)
+        assertEquals(SystemVpnResumeStatus.READY, registry.snapshot()!!.status)
+        assertNotNull(registry.reserve(otherSession(), identity))
+    }
+
+    // A write the disk refused stays in this process's copy: READY there, RESERVED on the disk. The start that
+    // tries again reserves it again, for the session the record names now, and never revives another record.
+    @Test fun aRecordReadBackReadyAfterARefusedWriteIsReservedAgain() {
+        val memory = Memory()
+        val registry = registry(memory)
+        registry.arm(profile(), session(), identity)
+        val reserved = notNull(registry.reserve(session(), identity))
+        val raw = memory.value
+        registry.reserveAgain(reserved)
+        assertEquals(raw, memory.value)
+        notNull(registry.complete(session(), identity))
+        registry.reserveAgain(reserved)
+        assertEquals(raw, memory.value)
+        registry.release(reserved)
+        registry.moveSession(session(), otherSession()) { memory.value = it }
+        registry.reserveAgain(reserved)
+        assertEquals(SystemVpnResumeStatus.RESERVED, registry.snapshot()!!.status)
+        assertNotNull(registry.complete(otherSession(), identity))
+        registry.block("wireguard_stop_timeout")
+        val blocked = memory.value
+        registry.reserveAgain(reserved)
+        assertEquals(blocked, memory.value)
+        registry.invalidate()
+        registry.reserveAgain(reserved)
+        assertNull(registry.snapshot())
+    }
+
+    // Written again though it still reads RESERVED: a disk that refuses is known before a tunnel is raised for nothing.
+    @Test fun reservingAgainAsksTheDiskEachTime() {
+        val memory = Memory()
+        var refused = false
+        val registry = countedRegistry(memory) { if (refused) throw SecureStorageException("secure_storage_write_failed") }
+        registry.arm(profile(), session(), identity)
+        val reserved = notNull(registry.reserve(session(), identity))
+        refused = true
+        assertThrows(SecureStorageException::class.java) { registry.reserveAgain(reserved) }
+        refused = false
+        registry.reserveAgain(reserved)
+        assertEquals(SystemVpnResumeStatus.RESERVED, registry.snapshot()!!.status)
+    }
+
+    // The restore renewed the certificate, then gives its record back: that record names the identity in place and the
+    // network of its activation, or the next start would take it for another device's.
+    @Test fun aRecordGivenBackAfterARenewalNamesItsNewIdentityAndNetwork() {
+        val registry = registry()
+        registry.arm(openVpnProfile(), session(), identity)
+        registry.consumeRecovery(session(), identity)
+        val reserved = notNull(registry.reserve(session(), identity))
+        val network = TunnelNetworkSpec.ipv4("10.8.0.9/32", listOf("0.0.0.0/0"))
+        registry.release(reserved.renewed(otherIdentity, network))
+        val ready = notNull(SystemVpnResumeRecord.decode(registry.snapshot()!!.encode()))
+        assertEquals(openVpnProfile().copy(openVpnNetwork = network), ready.profile)
+        assertTrue("the spent recovery stays spent", ready.recoveryConsumed)
+        assertNull(registry.reserve(session(), identity))
+        assertNotNull(registry.reserve(session(), otherIdentity))
+    }
+
     @Test fun openVpnRecoveryBudgetIsPersistedAndNeverResetByCompletion() {
         val registry = registry()
         registry.arm(openVpnProfile(), session(), identity)
@@ -421,6 +521,16 @@ class SystemVpnResumeTest {
             assertNull(registry.reserve(replacement, identity))
             assertThrows(SystemVpnResumeException::class.java) { registry.arm(profile(), replacement, identity) }
         }
+    }
+
+    // The credential on the device opens that session again: a clock ahead takes nothing away.
+    @Test fun aGuestRenewalAlreadyDueByTheDeviceClockKeepsATunnelItsCredentialCanRenew() {
+        val memory = Memory()
+        val registry = SystemVpnResumeRegistry(readRaw = { memory.value }, writeRaw = { memory.value = it }, now = { now },
+            renewableUntil = { Instant.MAX })
+        registry.arm(profile(), session(), identity)
+        assertTrue(registry.renewSession(session(), expiredSession(), profile(), identity) { memory.value = it })
+        assertNotNull(registry.reserve(expiredSession(), identity))
     }
 
     @Test fun malformedReplacementSessionNeverInvokesTheDurableCommit() {

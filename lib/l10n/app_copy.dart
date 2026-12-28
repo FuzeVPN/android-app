@@ -86,6 +86,11 @@ abstract final class AppCopy {
         localizations.guest_activationDescription,
       'guest.useVpn' => localizations.guest_useVpn,
       'guest.loginRequired' => localizations.guest_loginRequired,
+      'guest.deviceBlocked' => localizations.guest_deviceBlocked,
+      'guest.deviceRemovedVpnOn' => localizations.guest_deviceRemovedVpnOn,
+      'guest.deviceLimit' => localizations.guest_deviceLimit,
+      'guest.deviceHeld' => localizations.guest_deviceHeld,
+      'guest.removeDevice' => localizations.guest_removeDevice,
       'guest.signOutWarning' => localizations.guest_signOutWarning,
       'guest.profileUnavailable' => localizations.guest_profileUnavailable,
       'guest.verifyEmailReminder' => localizations.guest_verifyEmailReminder,
@@ -107,11 +112,17 @@ abstract final class AppCopy {
         'network_unvalidated',
       ),
       'network.apiUnreachable' => localizations.guest_apiUnreachable,
+      'network.cutByUpdate' => localizations.network_cutByUpdate,
       'guest.restoreError' => localizations.guest_restoreError,
       'guest.claimSuccess' => localizations.guest_claimSuccess,
       'guest.emailExists' => localizations.guest_emailExists,
       'guest.claimError' => localizations.guest_claimError,
       'guest.secureStorageError' => localizations.guest_secureStorageError,
+      'guest.storageFull' => localizations.notice_secureWriteFailed_message,
+      'guest.storageLost' => localizations.guest_storageLost,
+      'guest.storageLostPurchase' => localizations.guest_storageLostPurchase(
+        localizations.welcome_alreadyPurchased,
+      ),
       'guest.premiumRequired' => localizations.guest_premiumRequired,
       'billing.acceptance' => localizations.billing_acceptance,
       'billing.title' => localizations.billing_title,
@@ -160,7 +171,8 @@ abstract final class AppCopy {
       'billing.refresh' => localizations.billing_refresh,
       'billing.loadingPlans' => localizations.billing_loadingPlans,
       'billing.unavailable' => localizations.billing_unavailable,
-      'billing.comingSoon' => localizations.billing_comingSoon,
+      'billing.purchaseRefused' => localizations.billing_purchaseRefused,
+      'billing.readError' => localizations.guest_serviceUnavailable,
       'billing.priceDisclosure' => localizations.billing_priceDisclosure,
       'billing.renewalMonthly' => localizations.billing_renewalMonthly,
       'billing.renewalYearly' => localizations.billing_renewalYearly,
@@ -298,6 +310,9 @@ abstract final class AppCopy {
         localizations.notice_preferenceSave_title,
       'notice.preferenceSave.message' =>
         localizations.notice_preferenceSave_message,
+      'notice.choicesUnread.title' => localizations.notice_choicesUnread_title,
+      'notice.choicesUnread.message' =>
+        localizations.notice_choicesUnread_message,
       'connection.androidDisconnectHint' =>
         localizations.connection_androidDisconnectHint,
       'devices.profileStatus' => localizations.devices_profileStatus(
@@ -713,6 +728,9 @@ abstract final class AppCopy {
       'notice.apiUnreachable.stealth' =>
         localizations.notice_apiUnreachable_stealth,
       'notice.retryLater' => localizations.notice_retryLater,
+      'notice.tooManyAttempts' => localizations.notice_tooManyAttempts,
+      'notice.claimPending' => localizations.notice_claimPending,
+      'notice.checkoutPending' => localizations.notice_checkoutPending,
       'notice.retryAfter' => _retryAfter(
         localizations,
         _wholeNumber(arguments['seconds']),
@@ -772,6 +790,8 @@ abstract final class AppCopy {
       localizations.notice_permissionRequestInterrupted_message,
     'openvpn_connection_proof_missing' =>
       localizations.notice_openvpnProofMissing_message,
+    'secure_storage_write_failed' =>
+      localizations.notice_secureWriteFailed_message,
     'tun_network_mismatch' ||
     'invalid_tunnel_network' => localizations.network_rejectedMessage,
     'openvpn_network_metadata_invalid' =>

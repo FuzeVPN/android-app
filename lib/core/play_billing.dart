@@ -285,16 +285,31 @@ class BillingSubscription {
     required this.hasAccess,
     this.provider,
     this.expiresAt,
+    this.cancelAtPeriodEnd,
   });
   final String status;
   final bool hasAccess;
   final String? provider;
   final DateTime? expiresAt;
+
+  /// Whether the renewal was ended; null when the API does not say.
+  final bool? cancelAtPeriodEnd;
+
+  /// On hold or paused in Google Play. The server withdraws the access of such
+  /// a subscription and calls it cancelled too, but only a real cancellation
+  /// ends its renewal.
+  bool get heldInPlay =>
+      provider == 'google_play' &&
+      !hasAccess &&
+      (status == 'past_due' ||
+          (status == 'canceled' && cancelAtPeriodEnd == false));
+
   factory BillingSubscription.fromJson(Map<String, dynamic> json) {
     final status = _text(json, 'status');
     final access = json['has_access'];
     final provider = json['provider'];
     final expiry = json['expires_at'];
+    final cancelled = json['cancel_at_period_end'];
     if (!const [
           'inactive',
           'active',
@@ -305,6 +320,7 @@ class BillingSubscription {
         ].contains(status) ||
         access is! bool ||
         (provider != null && provider is! String) ||
+        (cancelled != null && cancelled is! bool) ||
         (expiry != null &&
             (expiry is! String || tryParseApiDate(expiry) == null))) {
       throw const FormatException('invalid_subscription');
@@ -314,6 +330,7 @@ class BillingSubscription {
       hasAccess: access,
       provider: provider as String?,
       expiresAt: expiry == null ? null : DateTime.parse(expiry as String),
+      cancelAtPeriodEnd: cancelled as bool?,
     );
   }
 }

@@ -40,6 +40,10 @@ class AppLocalizationsFa extends AppLocalizations {
       'نشست شما حفظ شده است. برای بازیابی حساب دوباره تلاش کنید؛ همچنان می‌توانید اتصال وی‌پی‌ان را از اینجا مدیریت کنید.';
 
   @override
+  String get network_cutByUpdate =>
+      'برنامه از زمان به‌روزرسانی به هیچ سروری وصل نشده است. گاهی Android شبکهٔ برنامه را مسدود می‌کند. دستگاه را دوباره راه‌اندازی کنید.';
+
+  @override
   String get action_retry => 'دوباره تلاش کنید';
 
   @override
@@ -475,7 +479,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'وی‌پی‌ان دیگری فعال است. اگر به‌عنوان «‏VPN همیشه روشن» تنظیم شده است، این تنظیم را در تنظیمات وی‌پی‌ان Android خاموش کنید.';
+      'وی‌پی‌ان دیگری فعال است یا به‌عنوان «VPN همیشه روشن» تنظیم شده است. در حالت دوم، این تنظیم را در تنظیمات وی‌پی‌ان Android خاموش کنید.';
 
   @override
   String get status_unprotectedDetail =>
@@ -686,7 +690,7 @@ class AppLocalizationsFa extends AppLocalizations {
   String get notice_rateLimited_title => 'تلاش‌های بیش از حد';
 
   @override
-  String get notice_deviceLimit_title => 'محدودیت دستگاه‌ها به پایان رسید';
+  String get notice_deviceLimit_title => 'به سقف تعداد دستگاه‌ها رسیده‌اید';
 
   @override
   String get notice_deviceLimit_message =>
@@ -732,7 +736,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'اتصال را دوباره آغاز و درخواست اجازه Android را بپذیرید.';
+      'درخواست Android را بپذیرید. اگر نمایش داده نشد، «VPN همیشه روشن» را برای برنامهٔ دیگر خاموش کنید.';
 
   @override
   String get notice_wireguardTimeout_title => 'سرور پاسخ نمی‌دهد';
@@ -784,7 +788,7 @@ class AppLocalizationsFa extends AppLocalizations {
       'protocol_unavailable_at_location': 'پروتکل در دسترس نیست',
       'vpn_permission_denied': 'اجازه وی‌پی‌ان رد شد',
       'vpn_permission_other_vpn': 'وی‌پی‌ان دیگری فعال است',
-      'revoked_identity_device_limit': 'محدودیت دستگاه‌ها به پایان رسید',
+      'revoked_identity_device_limit': 'به سقف تعداد دستگاه‌ها رسیده‌اید',
       'tunnel_start_unexpected': 'وی‌پی‌ان شروع نشد',
       'flutter_disconnect_timeout': 'قطع اتصال تأیید نشد',
       'flutter_disconnect_unexpected': 'قطع اتصال ممکن نشد',
@@ -824,7 +828,7 @@ class AppLocalizationsFa extends AppLocalizations {
       'vpn_permission_other_vpn':
           'Android اجازه وی‌پی‌ان را به FuzeVPN نداد، چون برنامه وی‌پی‌ان دیگری فعال است. اگر به‌عنوان «‏VPN همیشه روشن» تنظیم شده است، این تنظیم را در تنظیمات وی‌پی‌ان Android خاموش کنید و دوباره تلاش کنید.',
       'revoked_identity_device_limit':
-          'دسترسی وی‌پی‌ان این دستگاه حذف شده و محدودیت دستگاه‌ها به پایان رسیده است. یک دستگاه را از مسیر حساب ← مدیریت دستگاه‌های من حذف کنید.',
+          'دسترسی وی‌پی‌ان این دستگاه حذف شده است و به سقف تعداد دستگاه‌ها رسیده‌اید. یک دستگاه را از مسیر حساب ← مدیریت دستگاه‌های من حذف کنید.',
       'tunnel_start_unexpected':
           'خطایی پیش‌بینی‌نشده آماده‌سازی تونل را قطع کرد. کد تشخیص را بررسی و دوباره تلاش کنید.',
       'flutter_disconnect_timeout':
@@ -876,7 +880,7 @@ class AppLocalizationsFa extends AppLocalizations {
       'invalid_profile': 'نمایه نامعتبر است',
       'invalid_device': 'دستگاه نامعتبر است',
       'invalid_location': 'مکان در دسترس نیست',
-      'device_limit': 'محدودیت دستگاه‌ها به پایان رسید',
+      'device_limit': 'به سقف تعداد دستگاه‌ها رسیده‌اید',
       'device_exists': 'هویت وی‌پی‌ان از قبل استفاده شده است',
       'device_identity_revoked': 'هویت وی‌پی‌ان باید نوسازی شود',
       'device_location_locked': 'تغییر مکان به تازه‌سازی نیاز دارد',
@@ -988,6 +992,18 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get notice_retryLater => 'چند لحظه دیگر دوباره تلاش کنید.';
+
+  @override
+  String get notice_tooManyAttempts =>
+      'بیش از حد تلاش کرده‌اید. پیش از تلاش دوباره صبر کنید؛ ممکن است تا یک ساعت طول بکشد.';
+
+  @override
+  String get notice_claimPending =>
+      'هزینهٔ یک اشتراک قبلاً با این نشانی ایمیل پرداخت شده است. برای ایجاد حساب، ایمیلی را که همین حالا برایتان فرستادیم باز کنید.';
+
+  @override
+  String get notice_checkoutPending =>
+      'در وب‌سایت خریدی با این نشانی ایمیل در جریان است. خرید را تکمیل یا لغو کنید، یا از نشانی دیگری استفاده کنید.';
 
   @override
   String notice_retryAfter(int seconds) {
@@ -1135,7 +1151,7 @@ class AppLocalizationsFa extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth در دسترس نیست',
       'stealth_handshake_timeout': 'Stealth پاسخ نداد',
       'cached_profile_unavailable': 'اتصال ذخیره‌شده‌ای وجود ندارد',
-      'other': 'خطای طبقه‌بندی‌نشده وی‌پی‌ان محلی',
+      'other': 'خطای ناشناختهٔ VPN',
     });
     return '$_temp0';
   }
@@ -1338,13 +1354,13 @@ class AppLocalizationsFa extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth به یک نمایهٔ فعال WireGuard نیاز دارد. وقتی FuzeVPN در دسترس بود، دوباره تلاش کنید یا پروتکل دیگری انتخاب کنید.',
       'stealth_engine_unavailable':
-          'Stealth روی این دستگاه اجرا نمی‌شود. خودکار یا WireGuard را انتخاب کنید.',
+          'Stealth روی این دستگاه اجرا نمی‌شود. پروتکل دیگری انتخاب کنید.',
       'stealth_handshake_timeout':
-          'تونل از طریق Stealth پاسخ نداد. بعداً دوباره تلاش کنید یا مکان دیگری را انتخاب کنید.',
+          'سرور از طریق Stealth پاسخ نداد. بعداً دوباره تلاش کنید یا پروتکل دیگری انتخاب کنید.',
       'cached_profile_unavailable':
           'FuzeVPN در دسترس نیست و هیچ اتصال ذخیره‌شده‌ای با این مکان مطابقت ندارد. بعداً دوباره تلاش کنید.',
       'other':
-          'یک شاخه محلی مستندنشده ناموفق بود. کد تشخیص نمایش‌داده‌شده در زیر را برای پشتیبانی ارسال کنید.',
+          'VPN با خطای ناشناخته‌ای روبه‌رو شد. کد نمایش‌داده‌شده در زیر را برای پشتیبانی ارسال کنید.',
     });
     return '$_temp0';
   }
@@ -1371,6 +1387,10 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'اتصال OpenVPN تأیید نشد. برای ایمنی متوقف شد. دوباره تلاش کنید.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'برنامه نتوانست داده‌های محافظت‌شدهٔ خود را ذخیره کند. فضایی در دستگاه آزاد کنید، سپس دوباره تلاش کنید.';
 
   @override
   String get openvpnCleanup_title => 'نمایه OpenVPN لغوشده';
@@ -1430,7 +1450,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'وی‌پی‌ان همیشه‌روشن فعال است؛ مسدودسازی خارج از وی‌پی‌ان را روشن کنید';
+      '«VPN همیشه روشن» فعال است؛ مسدودسازی خارج از وی‌پی‌ان را روشن کنید';
 
   @override
   String get protection_inactive => 'محافظت سیستمی غیرفعال است';
@@ -1446,7 +1466,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android وی‌پی‌ان همیشه‌روشن و مسدودسازی اتصال‌های خارج از وی‌پی‌ان را مدیریت می‌کند. بررسی کنید FuzeVPN انتخاب شده باشد و مسدودسازی را در تنظیمات سیستم فعال کنید.';
+      'Android «VPN همیشه روشن» و مسدودسازی اتصال‌های خارج از وی‌پی‌ان را مدیریت می‌کند. بررسی کنید FuzeVPN انتخاب شده باشد و مسدودسازی را در تنظیمات سیستم فعال کنید.';
 
   @override
   String get protection_dialogOpen => 'باز کردن تنظیمات';
@@ -1733,6 +1753,13 @@ class AppLocalizationsFa extends AppLocalizations {
       'انتخاب شما فعلاً اعمال شده است، اما ذخیره نشد. برای نگه داشتن آن پس از بستن برنامه دوباره تلاش کنید.';
 
   @override
+  String get notice_choicesUnread_title => 'انتخاب‌های شما خوانده نشد';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'برنامه نتوانست پروتکل یا مکانی را که انتخاب کرده بودید بخواند. پروتکل و مکان نمایش‌داده‌شده را بررسی کنید.';
+
+  @override
   String get connection_androidDisconnectHint =>
       'اگر Android وی‌پی‌ان را فعال نگه می‌دارد، «‏VPN همیشه روشن» را در تنظیماتی که باز می‌شوند خاموش کنید.';
 
@@ -1778,7 +1805,7 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get protection_guideManufacturers =>
-      'نام‌ها بر اساس تلفن متفاوت‌اند. در صورت نیاز، در تنظیمات عبارت وی‌پی‌ان را جست‌وجو کنید؛ این گزینه معمولاً زیر «شبکه و اینترنت» است.';
+      'نام‌ها بر اساس تلفن متفاوت‌اند. در صورت نیاز، در تنظیمات عبارت «VPN» را جست‌وجو کنید؛ این گزینه معمولاً زیر «شبکه و اینترنت» است.';
 
   @override
   String get protection_guideDisableTitle => 'خاموش کردن این محافظت';
@@ -2070,7 +2097,8 @@ class AppLocalizationsFa extends AppLocalizations {
       'فعلاً طرحی موجود نیست. بعداً دوباره تلاش کنید.';
 
   @override
-  String get billing_comingSoon => 'اشتراک‌ها به‌زودی در دسترس خواهند بود.';
+  String get billing_purchaseRefused =>
+      'در حال حاضر نمی‌توان با این حساب اشتراک گرفت. ممکن است پرداخت یا بازپرداختی هنوز در جریان باشد یا نمایهٔ شما کامل نباشد: آن را در وب‌سایت FuzeVPN بررسی کنید یا بعداً دوباره تلاش کنید.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2215,6 +2243,26 @@ class AppLocalizationsFa extends AppLocalizations {
       'این خرید قبلاً به یک حساب FuzeVPN پیوند داده شده است. برای دسترسی به اشتراک، وارد همان حساب شوید.';
 
   @override
+  String get guest_deviceBlocked =>
+      'بدون حساب نمی‌توان این دستگاه را دوباره ثبت کرد. برای استفاده از اشتراک خود در اینجا، حساب خود را ایجاد کنید یا وارد شوید.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'این دستگاه از حساب شما حذف شده است، بنابراین وی‌پی‌ان آن دیگر نمی‌تواند کار کند. وی‌پی‌ان را متوقف کنید، سپس وارد حساب خود شوید تا دستگاه از نو ثبت شود.';
+
+  @override
+  String get guest_deviceLimit =>
+      'نصب‌های قدیمی برنامه، ظرفیت دستگاه‌های اشتراک شما را پر کرده‌اند. برای دیدن آن‌ها و حذف یکی، حساب خود را ایجاد کنید یا وارد شوید.';
+
+  @override
+  String get guest_deviceHeld =>
+      'سرور فعلی این دستگاه پر است یا در دسترس نیست. بعداً دوباره تلاش کنید. اگر می‌خواهید همین حالا مکان را تغییر دهید، حساب خود را ایجاد کنید یا وارد شوید.';
+
+  @override
+  String get guest_removeDevice =>
+      'شما بدون ورود به حساب از FuzeVPN استفاده می‌کنید. پس از حذف، این دستگاه ممکن است دیگر به اشتراک شما دسترسی نداشته باشد. برای حفظ این دسترسی، ابتدا حساب خود را ایجاد کنید یا وارد شوید.';
+
+  @override
   String get guest_signOutWarning =>
       'می‌توانید با بازیابی خریدها از طریق همان حساب Google Play، اشتراک خود را بازیابی کنید.';
 
@@ -2261,6 +2309,15 @@ class AppLocalizationsFa extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'نشست شما روی این دستگاه به‌صورت امن ذخیره نشد. دوباره تلاش کنید.';
+
+  @override
+  String get guest_storageLost =>
+      'داده‌های محافظت‌شدهٔ برنامه دیگر در این دستگاه قابل خواندن نیستند. دوباره وارد شوید.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'اگر بدون حساب اشتراک گرفته بودید، «$restore» را انتخاب کنید.';
+  }
 
   @override
   String get guest_premiumRequired =>

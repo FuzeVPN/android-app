@@ -213,10 +213,10 @@ try {
             engineVersion = '26.11.9'
             license = 'MPL-2.0'
             patch = 'tunnel/tools/libwg-go/xray-udp-queue.patch'
-            patchSha256 = 'b00c0aa2f4a3a328a6c7dea4e150791ccf00b9cfd010a997701c37c8d96ebabf'
+            patchSha256 = 'ba0ad20a5f15fe234af8796cc0654e9cc983bc566f2bba4e95c13e5c96d177f5'
             patchManifest = 'tunnel/tools/libwg-go/xray-udp-queue.json'
-            patchManifestSha256 = '08d43e5302bce1ae7326df82df18b0951a7378da43a76719f403f23de0d5798a'
-            purpose = 'VLESS + REALITY envelope of WireGuard (raw TCP or XHTTP), with larger UDP queues for the local tunnel inbound, an XHTTP cache scoped to the outbound and failed REALITY negotiations closed at once.'
+            patchManifestSha256 = '6a9b865a2803e4e98adbb954612adba7152b9395edd825243741d0b2fec744a8'
+            purpose = 'VLESS + REALITY envelope of WireGuard (raw TCP or XHTTP), with larger UDP queues for the local tunnel inbound, UDP sessions whose end leaves the next one alone, an XHTTP cache scoped to the outbound and failed REALITY negotiations closed at once.'
         }
         nativeRuntime = [ordered]@{
             goVersion = '1.27.4'
@@ -225,9 +225,9 @@ try {
             reviewedAt = '2026-10-29'
             reviewedChanges = @('device: noise: reject response consumption after intermediate initiation', 'tun: clear virtioNetHdr when deleting item from tcpGROTable', "device: don't overflow uint16 when adding v4 header length")
             runtimePatch = 'tunnel/tools/libwg-go/goruntime-go1.27.4-boottime.diff'
-            runtimePatchSha256 = '8da409e78eb0ba5fa6ea5584f0e7608ab68efcfff2829ea8646b77e44bf9fe54'
+            runtimePatchSha256 = '54f5641da83451033d23fbcb118aa19778991d8e42740eda088562e023442f1c'
             runtimePatchManifest = 'tunnel/tools/libwg-go/goruntime-go1.27.4-boottime.json'
-            runtimePatchManifestSha256 = 'd91f7f4fe3410eff447e4845a8af2431db8114eae13a0c90cd36e062cdadfc54'
+            runtimePatchManifestSha256 = '1757e73050f5859d27db11351ece0b028a75cd1cf8dd4895d0ccae77d4969675'
             purpose = 'Use a maintained Go release and the upstream handshake concurrency and IPv6 length corrections while preserving the reviewed CLOCK_BOOTTIME semantics, extended to time.now on linux/amd64, and protected-start JNI.'
         }
     } | ConvertTo-Json -Depth 5

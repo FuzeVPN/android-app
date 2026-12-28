@@ -11,10 +11,19 @@ import android.security.keystore.KeyProperties
 import android.util.Base64
 import com.fuzevpn.android.OpenVpnService
 import com.fuzevpn.android.NativeConnectionTiming
+import com.fuzevpn.android.RelatedRecords
 import com.fuzevpn.android.SecureKeystoreStore
+import com.fuzevpn.android.SecureStorageException
+import com.fuzevpn.android.SecureStorageSlot
+import com.fuzevpn.android.StorageKey
+import com.fuzevpn.android.StoragePatience
+import com.fuzevpn.android.StoragePatience.Access
 import com.fuzevpn.android.TunnelStatistics
+import com.fuzevpn.android.UpdateNotes
 import com.fuzevpn.android.VpnNativeException
+import com.fuzevpn.android.isTransientStorageFailure
 import com.fuzevpn.android.legacyDefaultNetworkUsable
+import com.fuzevpn.android.transientStorageCode
 import com.fuzevpn.android.VpnStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.CancellationException
@@ -42,9 +51,12 @@ import java.util.concurrent.atomic.AtomicLong
  * Android Keystore and makes the Core ask synchronously for every certificate
  * or P-256 signature through [OpenVpnNative.Callback].
  */
-internal class OpenVpnController(context: Context) {
+internal class OpenVpnController(context: Context, private val patience: StoragePatience = StoragePatience.shared,
+    /** On Core's thread: its socket is about to connect, and Android gives it a network. */
+    private val onSocketOpening: () -> Unit = {}) {
     private val appContext = context.applicationContext
-    private val secureStore = SecureKeystoreStore(appContext)
+    private val secureStore = SecureKeystoreStore(appContext, patience)
+    private val evidence = appContext.getSharedPreferences(SecureKeystoreStore.PRIVACY_PREFERENCES_NAME, Context.MODE_PRIVATE)
     private val operationMutex = Mutex()
     private val revocations = OpenVpnRevocation(
         readMarker = { account, device ->
@@ -71,11 +83,21 @@ internal class OpenVpnController(context: Context) {
     @Volatile
     private var sessionNotAfter: Instant? = null
 
+    // Kept after its stop too: what Core could not be given of the identity.
+    @Volatile
+    private var sessionPki = OpenVpnPkiAnswers()
+
+    // The certificate the server last refused, by its key's alias and its end, until it accepts it again. It
+    // never starts Core again once it is due; a process restart forgets it, and the server then refuses it once more.
+    @Volatile
+    private var refusedCertificate: Pair<String, Instant>? = null
+
     /**
-     * The certificate this session started with is due for renewal by now: a refusal for expiry then
-     * calls for that renewal. Read from memory, so it never waits for a connection.
+     * The certificate this session started with is due for renewal by now, or Android lost its key: the
+     * refusal of that certificate then calls for that renewal. Read from memory, so it never waits for a
+     * connection.
      */
-    fun sessionCertificateDue(): Boolean =
+    fun sessionCertificateDue(): Boolean = sessionPki.keyLost ||
         sessionNotAfter?.let { OpenVpnCertificateLifetime.at(Instant.now(), it).renewalDue } == true
 
     private val connectivityManager by lazy { appContext.getSystemService(ConnectivityManager::class.java) }
@@ -121,10 +143,15 @@ internal class OpenVpnController(context: Context) {
     var provenNetworkFamilies: List<String> = emptyList()
         private set
 
-    private fun nativeCallback(generation: Long, identity: ActiveSession, network: TunnelNetworkSpec) = object : OpenVpnNative.Callback {
+    private fun nativeCallback(generation: Long, identity: ActiveSession, network: TunnelNetworkSpec, notAfter: Instant,
+        pki: OpenVpnPkiAnswers) = object : OpenVpnNative.Callback {
         override fun onNativeState(state: String, reason: String) {
+            val code = pki.code(reason)
+            val certificate = identity.identityAlias to notAfter
+            if (state == "error" && certificateRefusedByServer(code)) refusedCertificate = certificate
+            if (state == "connected" && refusedCertificate == certificate) refusedCertificate = null
             // First: whoever then finds no proof reads what ended the session, which says whether to try again.
-            sessionEvents.publish(generation, OpenVpnNativeState.fromNative(state, reason))
+            sessionEvents.publish(generation, OpenVpnNativeState.fromNative(state, code))
             if ((state == "error" || state == "idle") && sessionGeneration == generation) {
                 clearConnectionIdentity()
             }
@@ -138,15 +165,14 @@ internal class OpenVpnController(context: Context) {
             }
 
         override fun onProtectSocket(fd: Int): Boolean =
-            sessionEvents.callback(generation, false) { OpenVpnService.protectForCore(fd) }
+            // Told outside the monitor of these events: the bridge asks Android for the network.
+            sessionEvents.callback(generation, false) { OpenVpnService.protectForCore(fd) }.also { if (it) onSocketOpening() }
 
         override fun onPkiCertificate(alias: String): String? = sessionEvents.slowCallback(generation, null) {
             if (alias != identity.identityAlias) return@slowCallback null
-            try {
+            pki.answer {
                 secureStore.read(identity.scope, certificateSlot(identity.identityId))
                     ?.takeIf { isCertificatePem(it) }
-            } catch (_: Exception) {
-                null
             }
         }
 
@@ -158,7 +184,7 @@ internal class OpenVpnController(context: Context) {
             saltLen: String,
         ): String? = sessionEvents.slowCallback(generation, null) {
             if (alias != identity.identityAlias) null
-            else signForCore(alias, dataBase64, algorithm, hashAlg, saltLen)
+            else pki.answer { signForCore(alias, dataBase64, algorithm, hashAlg, saltLen) }
         }
     }
 
@@ -200,10 +226,8 @@ internal class OpenVpnController(context: Context) {
         if (!isCsrPem(csr)) throw VpnNativeException("openvpn_csr_required")
         val existing = try {
             if (identityKeyLost(identity)) null else requireExistingIdentity(identity, removeCorrupt = false)
-        } catch (error: VpnNativeException) {
-            throw error
         } catch (error: Exception) {
-            throw VpnNativeException("openvpn_identity_unavailable", error)
+            throw storageFailure(error, "openvpn_identity_unavailable")
         }
         val certificate = readResumeIdentityValue(
             identity,
@@ -219,10 +243,8 @@ internal class OpenVpnController(context: Context) {
         val storedNotAfter = try {
             readResumeIdentityValue(identity, notAfterSlot(identity.identityId), "openvpn_certificate_expiry_mismatch")
                 .let(Instant::parse)
-        } catch (error: VpnNativeException) {
-            throw error
         } catch (error: Exception) {
-            throw VpnNativeException("openvpn_certificate_expiry_mismatch", error)
+            throw storageFailure(error, "openvpn_certificate_expiry_mismatch")
         }
         if (!sameCertificateInstant(storedNotAfter, certificateNotAfter)) {
             throw VpnNativeException("openvpn_certificate_expiry_mismatch")
@@ -238,7 +260,7 @@ internal class OpenVpnController(context: Context) {
         val networkFingerprint = try {
             secureStore.read(identity.scope, networkSlot(identity.identityId), removeCorrupt = false)
         } catch (error: Exception) {
-            throw VpnNativeException("openvpn_identity_store_failed", error)
+            throw storageFailure(error, "openvpn_identity_store_failed")
         }?.let { network ->
             try {
                 TunnelNetworkSpec.decode(network)
@@ -359,13 +381,16 @@ internal class OpenVpnController(context: Context) {
             val existing = try {
                 secureStore.read(identity.scope, csrSlot(identity.identityId))
             } catch (error: Exception) {
-                throw VpnNativeException("openvpn_identity_store_failed", error)
+                throw storageFailure(error, "openvpn_identity_store_failed")
             }
             if (existing != null && isCsrPem(existing)) {
                 try {
                     requireExistingIdentity(identity)
                     return@withLock existing
                 } catch (error: VpnNativeException) {
+                    // A storage or a Keystore that failed for a moment replaces nothing: the server may have
+                    // issued the certificate of the pending key already, and answers its CSR again.
+                    if (error.isTransientStorageFailure()) throw error
                     // The active key is only replaced here when Android has lost it before its first
                     // certificate: nothing to renew. With one, readCertificateStatus asks for the renewal.
                     if (!renewal && (!identityKeyLost(identity) || secureStore.read(
@@ -378,10 +403,19 @@ internal class OpenVpnController(context: Context) {
             val keyMaterial = try {
                 getOrCreateP256Key(identity.identityAlias)
             } catch (error: Exception) {
-                throw VpnNativeException("openvpn_key_generation_failed", error)
+                throw VpnNativeException("openvpn_key_generation_failed", keystoreFailure(error, "secure_storage_write_failed"))
             }
             val csr = try {
-                Pkcs10Csr.create(keyMaterial.certificate.publicKey, keyMaterial.privateKey)
+                val identityKey = identityKey(identity.identityAlias)
+                keystore(Access.READ, identity.identityAlias) {
+                    try {
+                        Pkcs10Csr.create(keyMaterial.certificate.publicKey, keyMaterial.privateKey).also { identityKey.worked() }
+                    } catch (error: Exception) {
+                        // Judged for the next request, which replaces a key that is lost.
+                        identityKey.isLost(error)
+                        throw error
+                    }
+                }
             } catch (error: Exception) {
                 throw VpnNativeException("openvpn_csr_generation_failed", error)
             }
@@ -415,11 +449,11 @@ internal class OpenVpnController(context: Context) {
         operationMutex.withLock { readCertificateStatus(accountId, deviceId) }
 
     /**
-     * Whether a reconnection would renew the certificate first, as stored now: for the tile's render, which
-     * waits for no connection that holds the identity mutex and removes nothing it cannot read.
+     * Whether a reconnection can only start once the certificate is renewed, as stored now: for the tile's
+     * render, which waits for no connection that holds the identity mutex and removes nothing it cannot read.
      */
-    fun peekRenewalDue(accountId: String, deviceId: String): Boolean =
-        readCertificateStatus(accountId, deviceId, removeCorrupt = false).renewalDue
+    fun peekRenewalRequired(accountId: String, deviceId: String): Boolean =
+        readCertificateStatus(accountId, deviceId, removeCorrupt = false).renewalRequired
 
     private fun readCertificateStatus(accountId: String, deviceId: String, removeCorrupt: Boolean = true): OpenVpnCertificateStatus {
             val identity = identityFor(accountId, deviceId, removeCorrupt)
@@ -427,7 +461,7 @@ internal class OpenVpnController(context: Context) {
             val certificate = try {
                 secureStore.read(identity.scope, certificateSlot(identity.identityId), removeCorrupt)
             } catch (error: Exception) {
-                throw VpnNativeException("openvpn_identity_store_failed", error)
+                throw storageFailure(error, "openvpn_identity_store_failed")
             }
             if (certificate == null) {
                 return OpenVpnCertificateStatus("missing", null, pending != null)
@@ -437,7 +471,7 @@ internal class OpenVpnController(context: Context) {
             val storedNotAfter = try {
                 secureStore.read(identity.scope, notAfterSlot(identity.identityId), removeCorrupt)?.let(Instant::parse)
             } catch (error: Exception) {
-                throw VpnNativeException("openvpn_profile_unavailable", error)
+                throw storageFailure(error, "openvpn_profile_unavailable")
             }
             if (storedNotAfter == null || !sameCertificateInstant(storedNotAfter, notAfter)) {
                 throw VpnNativeException("openvpn_certificate_expiry_mismatch")
@@ -445,23 +479,28 @@ internal class OpenVpnController(context: Context) {
             val lifetime = OpenVpnCertificateLifetime.at(Instant.now(), notAfter)
             // A certificate whose key is lost can never prove this device again, however long it stays
             // valid: only a renewal, which prepares the key of the other generation, repairs it.
-            val status = if (lifetime == OpenVpnCertificateLifetime.VALID && identityKeyLost(identity)) {
+            val keyLost = identityKeyLost(identity)
+            val status = if (lifetime == OpenVpnCertificateLifetime.VALID && keyLost) {
                 OpenVpnCertificateLifetime.EXPIRING
             } else lifetime
-            return OpenVpnCertificateStatus(status.status, notAfter, pending != null)
+            val refused = refusedCertificate?.let { (alias, end) ->
+                alias == identity.identityAlias && sameCertificateInstant(end, notAfter)
+            } == true
+            return OpenVpnCertificateStatus(status.status, notAfter, pending != null, presentable = !keyLost && !refused)
         }
 
     /**
      * Starts only after the Android service is ready and Core proves CONNECTED. [replacing] receives the
-     * fingerprint of the identity this activation is about to store, before it takes the place of the
-     * former one: the tunnel may still never be proven. It fails this start by throwing.
+     * fingerprint of the identity this activation is about to store in the place of the former one, and
+     * answers what goes with it in the same commit: the tunnel may still never be proven. It fails this
+     * start by throwing.
      */
     suspend fun connect(
         accountId: String,
         deviceId: String,
         activation: Map<String, Any?>,
         timing: NativeConnectionTiming.TraceContext? = null,
-        replacing: (String) -> Unit = {},
+        replacing: (String) -> RelatedRecords = { RelatedRecords() },
         isCurrent: () -> Boolean = { true },
     ): OpenVpnStartResult = operationMutex.withLock {
         val cancellation = cancellationEpoch.get()
@@ -556,13 +595,10 @@ internal class OpenVpnController(context: Context) {
                 networkFingerprint = validatedProfile.network.encode(),
             )
             NativeConnectionTiming.span(timing, "openvpn_identity_profile_persist") {
-                replacing(connection.fingerprint)
-                persistActivation(identity, validatedProfile, renewal)
+                persistActivation(identity, validatedProfile, renewal, replacing(connection.fingerprint))
             }
-        } catch (error: VpnNativeException) {
-            return@withLock failed(error.code)
-        } catch (_: Exception) {
-            return@withLock failed("openvpn_identity_store_failed")
+        } catch (error: Exception) {
+            return@withLock failed(storageFailure(error, "openvpn_identity_store_failed").code)
         }
 
         // A successful activation response now means that the target agent has
@@ -582,8 +618,11 @@ internal class OpenVpnController(context: Context) {
      * Restarts from the authenticated local profile/identity for a recovery, a
      * tile start or a system restore; no API request, CSR regeneration, or new
      * certificate is attempted here. The bridge bounds how often it is used.
+     * [acceptDue]: the renewal of a certificate that is due could not be made, so that certificate starts
+     * Core while it is usable ([OpenVpnCertificateStatus.usable]); a pending renewal stays pending.
      */
-    suspend fun reconnectLocal(accountId: String, deviceId: String, expectedNetwork: TunnelNetworkSpec? = null, isCurrent: () -> Boolean = { true }): OpenVpnStartResult =
+    suspend fun reconnectLocal(accountId: String, deviceId: String, expectedNetwork: TunnelNetworkSpec? = null,
+        acceptDue: Boolean = false, isCurrent: () -> Boolean = { true }): OpenVpnStartResult =
         operationMutex.withLock {
         val cancellation = cancellationEpoch.get()
         fun requestIsCurrent() = cancellationEpoch.get() == cancellation && isCurrent()
@@ -594,13 +633,13 @@ internal class OpenVpnController(context: Context) {
         // Recheck under the identity mutex: renewal can begin after the bridge
         // preflight while it is preparing the foreground service.
         val certificate = readCertificateStatus(accountId, deviceId)
-        OpenVpnRecoveryAttempt.profileFailure(certificate.status, certificate.renewalPending)?.let {
+        val dueAccepted = acceptDue && certificate.usable
+        if (!dueAccepted) OpenVpnRecoveryAttempt.profileFailure(certificate.status, certificate.renewalPending)?.let {
             return@withLock failed(it)
         }
         if (nativeHandle != 0L || operationUncertain) {
             if (!stopCurrentLocked()) return@withLock failed("openvpn_operation_pending")
         }
-        if (!OpenVpnNative.isCoreAvailable()) return@withLock failed("openvpn_core_unavailable")
         val identity = try {
             identityFor(accountId, deviceId)
         } catch (error: VpnNativeException) {
@@ -610,8 +649,8 @@ internal class OpenVpnController(context: Context) {
             secureStore.read(identity.scope, profileSlot(identity.identityId))
                 ?.takeIf { it.isNotBlank() && it.length <= MAX_PROFILE_LENGTH }
                 ?: return@withLock failed("openvpn_profile_unavailable")
-        } catch (_: Exception) {
-            return@withLock failed("openvpn_profile_unavailable")
+        } catch (error: Exception) {
+            return@withLock failed(storageFailure(error, "openvpn_profile_unavailable").code)
         }
         val certificateNotAfter: Instant
         val certificatePem: String
@@ -622,12 +661,12 @@ internal class OpenVpnController(context: Context) {
                 ?: return@withLock failed("openvpn_profile_unavailable")
             when (OpenVpnCertificateLifetime.at(Instant.now(), notAfter)) {
                 OpenVpnCertificateLifetime.EXPIRED -> return@withLock failed("openvpn_certificate_expired")
-                OpenVpnCertificateLifetime.EXPIRING -> return@withLock failed("openvpn_renewal_required")
+                OpenVpnCertificateLifetime.EXPIRING -> if (!dueAccepted) return@withLock failed("openvpn_renewal_required")
                 OpenVpnCertificateLifetime.VALID -> Unit
             }
             certificateNotAfter = notAfter
-        } catch (_: Exception) {
-            return@withLock failed("openvpn_profile_unavailable")
+        } catch (error: Exception) {
+            return@withLock failed(storageFailure(error, "openvpn_profile_unavailable").code)
         }
         try {
             val existing = requireExistingIdentity(identity)
@@ -638,25 +677,24 @@ internal class OpenVpnController(context: Context) {
             if (!sameCertificateInstant(certificateNotAfter, validatedNotAfter)) {
                 return@withLock failed("openvpn_certificate_expiry_mismatch")
             }
-            if (OpenVpnCertificateLifetime.at(Instant.now(), validatedNotAfter).renewalDue) {
+            if (!dueAccepted && OpenVpnCertificateLifetime.at(Instant.now(), validatedNotAfter).renewalDue) {
                 return@withLock failed("openvpn_renewal_required")
             }
             certificatePem = certificate
             csr = existing.csr
-        } catch (error: VpnNativeException) {
-            return@withLock failed(error.code)
-        } catch (_: Exception) {
-            return@withLock failed("openvpn_profile_unavailable")
+        } catch (error: Exception) {
+            return@withLock failed(storageFailure(error, "openvpn_profile_unavailable").code)
         }
         val networkFingerprint: String
         val network = try {
             val rawNetwork = secureStore.read(identity.scope, networkSlot(identity.identityId), removeCorrupt = false)
             networkFingerprint = rawNetwork ?: LEGACY_IPV4_NETWORK_FINGERPRINT
             TunnelNetworkSpec.decode(rawNetwork)
-        } catch (_: Exception) {
-            return@withLock failed("openvpn_network_metadata_invalid")
+        } catch (error: Exception) {
+            return@withLock failed(storageFailure(error, "openvpn_network_metadata_invalid").code)
         }
         if (expectedNetwork != null && expectedNetwork != network) return@withLock failed("openvpn_network_metadata_invalid")
+        if (!OpenVpnNative.isCoreAvailable()) return@withLock failed("openvpn_core_unavailable")
         val started = startValidatedProfileLocked(identity, canonicalProfile, network, certificateNotAfter, ::requestIsCurrent)
         if (started.isConnected()) {
             connectionIdentity = newConnectionIdentity(
@@ -696,9 +734,13 @@ internal class OpenVpnController(context: Context) {
     fun peekRevocation(accountId: String, deviceId: String): OpenVpnRevocationState? =
         revocations.peek(accountId, deviceId)
 
+    /**
+     * A marker that can never be read again blocks as a revocation does. A storage that only failed for a
+     * moment says nothing of it: that failure goes through, for the caller to try again.
+     */
     fun isRevocationBlocked(accountId: String, deviceId: String): Boolean = try {
         revocations.isBlocked(accountId, deviceId)
-    } catch (_: Exception) { true }
+    } catch (error: Exception) { if (error.isTransientStorageFailure()) throw error else true }
 
     suspend fun cleanRevokedIdentity(
         target: RevokedOpenVpnIdentity,
@@ -852,11 +894,12 @@ internal class OpenVpnController(context: Context) {
         if (!isCurrent()) return failed("session_operation_cancelled")
         activeSession = identity
         sessionNotAfter = notAfter
+        val pki = OpenVpnPkiAnswers().also { sessionPki = it }
         provenNetworkFamilies = emptyList()
         val generation = sessionEvents.begin()
         val handle = try {
             NativeConnectionTiming.span(timing, "openvpn_native_create") {
-                createNativeHandleLocked(nativeCallback(generation, identity, network))
+                createNativeHandleLocked(nativeCallback(generation, identity, network, notAfter, pki))
             }
         } catch (error: VpnNativeException) {
             activeSession = null
@@ -908,6 +951,11 @@ internal class OpenVpnController(context: Context) {
             // Connected, then lost before that look: what ended the session is its failure.
             ?: if (terminal?.isConnected() == true) sessionFailure ?: "openvpn_connection_proof_missing"
             else "openvpn_connection_timeout"
+        // Core gives up a server that stays silent before this wait does: it then asks for a reconnection. So does a
+        // session lost once connected, whose server did answer.
+        if (terminal?.isConnected() != true && (code == "openvpn_connection_timeout" || code == "openvpn_reconnect_required")) {
+            UpdateNotes.unanswered(appContext)
+        }
         return failAndStopLocked(code)
     }
 
@@ -915,6 +963,7 @@ internal class OpenVpnController(context: Context) {
         identity: ActiveSession,
         profile: CanonicalProfile,
         activateGeneration: Boolean,
+        related: RelatedRecords,
     ) {
         clearConnectionIdentity()
         val values = mutableMapOf(
@@ -928,11 +977,12 @@ internal class OpenVpnController(context: Context) {
         if (activateGeneration) {
             values.putAll(renewalGenerations(identity.baseIdentityId, identity.generation))
         }
-        secureStore.updateAtomically(
-            identity.scope,
-            values,
-            if (activateGeneration) setOf(renewalPendingSlot(identity.baseIdentityId)) else emptySet(),
+        val retired = if (activateGeneration) setOf(renewalPendingSlot(identity.baseIdentityId)) else emptySet()
+        secureStore.updateSlotsAtomically(
+            values.mapKeys { SecureStorageSlot(identity.scope, it.key) } + related.values,
+            retired.map { SecureStorageSlot(identity.scope, it) }.toSet() + related.deleted,
         )
+        related.stored()
     }
 
     private fun deleteIdentity(identity: ActiveSession) {
@@ -951,19 +1001,94 @@ internal class OpenVpnController(context: Context) {
                 notAfterSlot(identity.identityId),
             ),
         )
-        keyStore().takeIf { it.containsAlias(identity.identityAlias) }?.deleteEntry(identity.identityAlias)
+        try {
+            keystore(Access.ERASE, identity.identityAlias) { store -> if (store.containsAlias(identity.identityAlias)) store.deleteEntry(identity.identityAlias) }
+            identityKey(identity.identityAlias).worked()
+        } catch (error: Exception) {
+            throw keystoreFailure(error, "secure_storage_write_failed")
+        }
     }
 
-    private fun getOrCreateP256Key(alias: String): KeyMaterial {
-        val store = keyStore()
-        val existingPrivate = store.getKey(alias, null) as? PrivateKey
+    /**
+     * One access to the Keystore itself, asked again as the store's are. The store answers with a key of its own: it says
+     * nothing of the one named [alias] (or of those that start with it), which can be damaged alone.
+     */
+    private fun <T> keystore(access: Access, alias: String, action: (KeyStore) -> T): T = patience.ask(access, alias) {
+        try {
+            action(keyStore())
+        } catch (error: Exception) {
+            throw keystoreFailure(error, if (access == Access.READ) "secure_storage_read_failed" else "secure_storage_write_failed")
+        }
+    }
+
+    /** The key of an identity, judged once it refuses to serve: one that Android still lists may be lost for good. */
+    private fun identityKey(alias: String) = StorageKey(
+        evidence,
+        provide = { keyStore().getKey(alias, null) as? PrivateKey ?: throw VpnNativeException(OpenVpnPkiAnswers.KEY_LOST) },
+        renew = { throw VpnNativeException(OpenVpnPkiAnswers.KEY_LOST) }, // Only a renewal replaces it.
+        keystoreWorks = ::keystoreWorks,
+        use = ::useKey,
+        record = "openvpn_key_unusable.${sha256(alias).take(16)}",
+    )
+
+    private fun keystoreWorks(): Boolean = try {
+        generateP256Key(TRIAL_KEY_ALIAS)
+        useKey(keyStore().getKey(TRIAL_KEY_ALIAS, null) as PrivateKey)
+        keyStore().deleteEntry(TRIAL_KEY_ALIAS)
+        true
+    } catch (_: Exception) {
+        false
+    }
+
+    private fun useKey(key: PrivateKey) {
+        Signature.getInstance("SHA256withECDSA").run {
+            initSign(key)
+            update(0)
+            sign()
+        }
+    }
+
+    /**
+     * An exception of the Keystore itself does not say that a key is lost, unless [identityKey] proves it: it is
+     * the failure of a storage that may answer a moment later. A [VpnNativeException] is one of ours, and a
+     * [SecureStorageException] one of [keystore]: already told apart.
+     */
+    private fun keystoreFailure(error: Exception, code: String): Exception =
+        if (error is VpnNativeException || error is SecureStorageException) error else SecureStorageException(code, error)
+
+    /**
+     * What a step of the storage or the Keystore that failed ends in: [code], or the storage's own code when it
+     * failed for a moment only. A start's result carries nothing else, and that code alone tells a recovery to
+     * try again (startFailureIsTransient).
+     */
+    private fun storageFailure(error: Exception, code: String): VpnNativeException {
+        val storage = error.transientStorageCode()
+        return when {
+            storage != null -> VpnNativeException(storage, error)
+            error is VpnNativeException -> error
+            else -> VpnNativeException(code, error)
+        }
+    }
+
+    private fun getOrCreateP256Key(alias: String): KeyMaterial = keystore(Access.WRITE, alias) { store ->
+        // Without a CSR, no certificate depends on the key in place: one that is lost has only to be replaced.
+        val existingPrivate = heldKey(alias)
         val existingCertificate = store.getCertificate(alias)
         if (existingPrivate != null && existingCertificate != null &&
             existingCertificate.publicKey.algorithm.equals("EC", ignoreCase = true)
         ) {
-            return KeyMaterial(existingPrivate, existingCertificate)
+            return@keystore KeyMaterial(existingPrivate, existingCertificate)
         }
         if (store.containsAlias(alias)) store.deleteEntry(alias)
+        generateP256Key(alias)
+        identityKey(alias).worked()
+        val privateKey = store.getKey(alias, null) as? PrivateKey
+            ?: throw VpnNativeException("openvpn_key_generation_failed")
+        // Null for the key just made: the Keystore could not read it (requireExistingIdentity). The next try finds that key.
+        KeyMaterial(privateKey, store.getCertificate(alias) ?: error("keystore certificate unreadable"))
+    }
+
+    private fun generateP256Key(alias: String) {
         val generator = KeyPairGenerator.getInstance(KeyProperties.KEY_ALGORITHM_EC, ANDROID_KEYSTORE)
         generator.initialize(
             KeyGenParameterSpec.Builder(
@@ -984,11 +1109,6 @@ internal class OpenVpnController(context: Context) {
                 .build(),
         )
         generator.generateKeyPair()
-        val privateKey = store.getKey(alias, null) as? PrivateKey
-            ?: throw VpnNativeException("openvpn_key_generation_failed")
-        val certificate = store.getCertificate(alias)
-            ?: throw VpnNativeException("openvpn_key_generation_failed")
-        return KeyMaterial(privateKey, certificate)
     }
 
     private fun requireExistingIdentity(
@@ -998,16 +1118,20 @@ internal class OpenVpnController(context: Context) {
         val csr = try {
             secureStore.read(identity.scope, csrSlot(identity.identityId), removeCorrupt)
         } catch (error: Exception) {
-            throw VpnNativeException("openvpn_identity_store_failed", error)
+            throw storageFailure(error, "openvpn_identity_store_failed")
         }
         if (csr == null || !isCsrPem(csr)) {
             throw VpnNativeException("openvpn_csr_required")
         }
-        val store = keyStore()
-        val privateKey = store.getKey(identity.identityAlias, null) as? PrivateKey
-            ?: throw VpnNativeException("openvpn_identity_unavailable")
-        val certificate = store.getCertificate(identity.identityAlias)
-            ?: throw VpnNativeException("openvpn_identity_unavailable")
+        val (privateKey, certificate) = try {
+            keystore(Access.READ, identity.identityAlias) { store ->
+                val key = heldKey(identity.identityAlias) ?: throw VpnNativeException("openvpn_identity_unavailable")
+                // For a key it holds, null is how the Keystore says that it could not read its certificate.
+                key to (store.getCertificate(identity.identityAlias) ?: error("keystore certificate unreadable"))
+            }
+        } catch (error: Exception) {
+            throw storageFailure(keystoreFailure(error, "secure_storage_read_failed"), "openvpn_identity_unavailable")
+        }
         if (!privateKey.algorithm.equals("EC", ignoreCase = true) ||
             !certificate.publicKey.algorithm.equals("EC", ignoreCase = true)
         ) {
@@ -1016,14 +1140,26 @@ internal class OpenVpnController(context: Context) {
         return ExistingIdentity(KeyMaterial(privateKey, certificate), csr)
     }
 
-    /**
-     * True only when Android answers that it holds no key for [identity]. A Keystore that fails proves
-     * nothing: the step that needs the key meets the same failure and reports it.
-     */
+    /** A Keystore that fails proves no loss, and says so: taken for a held key, a lost one ended the recovery that renews it. */
     private fun identityKeyLost(identity: ActiveSession): Boolean = try {
-        keyStore().getKey(identity.identityAlias, null) == null
-    } catch (_: Exception) {
-        false
+        keystore(Access.READ, identity.identityAlias) { heldKey(identity.identityAlias) } == null
+    } catch (error: Exception) {
+        throw storageFailure(error, "openvpn_identity_unavailable")
+    }
+
+    /**
+     * Null when Android answers that it holds no key for [alias], or when the one it still lists is proven damaged
+     * ([StorageKey]). A Keystore that fails without that proof throws. A key handed out may still refuse to sign: only a
+     * signature voids what was found against it.
+     */
+    private fun heldKey(alias: String): PrivateKey? {
+        val identityKey = identityKey(alias)
+        if (identityKey.wasLost()) return null
+        return try {
+            keyStore().getKey(alias, null) as? PrivateKey
+        } catch (error: Exception) {
+            if (identityKey.isLost(error)) null else throw error
+        }
     }
 
     private fun certificateNotAfter(certificatePem: String): Instant? = try {
@@ -1077,16 +1213,19 @@ internal class OpenVpnController(context: Context) {
         } catch (_: IllegalArgumentException) {
             return null
         }
+        val identityKey = identityKey(alias)
         return try {
-            val key = keyStore().getKey(alias, null) as? PrivateKey ?: return null
+            val key = keyStore().getKey(alias, null) as? PrivateKey ?: throw VpnNativeException(OpenVpnPkiAnswers.KEY_LOST)
             val signature = Signature.getInstance(signatureAlgorithm).run {
                 initSign(key)
                 update(payload)
                 sign()
             }
+            identityKey.worked()
             Base64.encodeToString(signature, Base64.NO_WRAP)
-        } catch (_: Exception) {
-            null
+        } catch (error: Exception) {
+            if (identityKey.isLost(error)) throw VpnNativeException(OpenVpnPkiAnswers.KEY_LOST, error)
+            throw keystoreFailure(error, "secure_storage_read_failed")
         } finally {
             payload.fill(0)
         }
@@ -1191,7 +1330,7 @@ internal class OpenVpnController(context: Context) {
                 ?.let(IdentityGeneration::fromWireValue)
                 ?: IdentityGeneration.LEGACY
         } catch (error: Exception) {
-            throw VpnNativeException("openvpn_identity_store_failed", error)
+            throw storageFailure(error, "openvpn_identity_store_failed")
         }
         return identityForGeneration(accountId, deviceId, generation)
     }
@@ -1232,7 +1371,7 @@ internal class OpenVpnController(context: Context) {
         )
             ?.let(IdentityGeneration::fromWireValue)
     } catch (error: Exception) {
-        throw VpnNativeException("openvpn_identity_store_failed", error)
+        throw storageFailure(error, "openvpn_identity_store_failed")
     }
 
     private fun identityForGeneration(
@@ -1265,11 +1404,15 @@ internal class OpenVpnController(context: Context) {
         "fuzevpn.ovpn.${sha256(accountId).take(32)}."
 
     private fun deleteKeyStoreAliases(prefix: String) {
-        val store = keyStore()
-        val aliases = store.aliases()
-        while (aliases.hasMoreElements()) {
-            val alias = aliases.nextElement()
-            if (alias.startsWith(prefix)) store.deleteEntry(alias)
+        keystore(Access.ERASE, prefix) { store ->
+            val aliases = store.aliases()
+            while (aliases.hasMoreElements()) {
+                val alias = aliases.nextElement()
+                if (alias.startsWith(prefix)) {
+                    store.deleteEntry(alias)
+                    identityKey(alias).worked()
+                }
+            }
         }
     }
 
@@ -1289,10 +1432,8 @@ internal class OpenVpnController(context: Context) {
     ): String = try {
         secureStore.read(identity.scope, slot, removeCorrupt = false)
             ?: throw VpnNativeException(missingCode)
-    } catch (error: VpnNativeException) {
-        throw error
     } catch (error: Exception) {
-        throw VpnNativeException("openvpn_identity_store_failed", error)
+        throw storageFailure(error, "openvpn_identity_store_failed")
     }
 
     private fun fingerprintIdentity(vararg components: String): String {
@@ -1477,6 +1618,7 @@ internal class OpenVpnController(context: Context) {
 
     companion object {
         private const val ANDROID_KEYSTORE = "AndroidKeyStore"
+        private const val TRIAL_KEY_ALIAS = "fuzevpn.ovpn.trial"
         private const val OPENVPN_SLOT_PREFIX = "fuzevpn.openvpn."
         private const val MAX_IDENTIFIER_LENGTH = 128
         private const val MAX_PKI_REQUEST_BASE64 = 16 * 1024
@@ -1582,9 +1724,19 @@ internal data class OpenVpnCertificateStatus(
     val status: String,
     val notAfter: Instant?,
     val renewalPending: Boolean,
+    /** Android still holds its key, and the server did not refuse it the last time it was presented by this process. */
+    private val presentable: Boolean = true,
 ) {
     /** The certificate must be replaced before the next connection, by the application or a reconnection. */
     val renewalDue: Boolean get() = OpenVpnCertificateLifetime.renewalDue(status, renewalPending)
+
+    /** It can still prove this device: a reconnection starts with it when its renewal cannot be made. */
+    val usable: Boolean get() = presentable && OpenVpnCertificateLifetime.entries.any {
+        it != OpenVpnCertificateLifetime.EXPIRED && it.status == status
+    }
+
+    /** Nothing can start before the renewal. */
+    val renewalRequired: Boolean get() = renewalDue && !usable
 
     fun toMap(): Map<String, Any?> = mapOf(
         "status" to status,
@@ -1619,6 +1771,17 @@ internal enum class OpenVpnCertificateLifetime(val status: String) {
             renewalPending || entries.any { it.renewalDue && it.status == status }
     }
 }
+
+/**
+ * What Core reports when the server refuses this device's certificate, or the login it stands for. Once that
+ * certificate is due, a renewal replaces it instead of ending the session. Never this device's own refusal of
+ * the server's certificate (certificate_validation_failed), which stays final.
+ */
+internal fun certificateRefusedByServer(code: String): Boolean = code in setOf(
+    "tls_certificate_expired", "tls_certificate_revoked", "tls_alert_bad_certificate",
+    "tls_alert_unsupported_certificate", "tls_alert_unknown_ca", "tls_client_certificate_required",
+    "tls_handshake_rejected", "tls_alert_misc", "openvpn_auth_failed",
+)
 
 /**
  * A migration may replace node material but never a client certificate already

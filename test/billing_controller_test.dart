@@ -108,9 +108,9 @@ void main() {
         await fixture.controller.loadPlans();
         fixture.api.onContext = (_) async => throw offline;
         await fixture.controller.purchase(_monthly);
-        expect(fixture.controller.messageKey, 'billing.comingSoon');
+        expect(fixture.controller.messageKey, 'billing.readError');
         await fixture.controller.restorePurchases();
-        expect(fixture.controller.messageKey, 'billing.comingSoon');
+        expect(fixture.controller.messageKey, 'billing.readError');
         fixture.dispose();
       }
     });
@@ -372,7 +372,7 @@ void main() {
       await fixture.controller.purchase(_monthly);
       expect(fixture.gateway.launchRequests, isEmpty);
       expect(fixture.controller.purchaseAllowed, isFalse);
-      expect(fixture.controller.messageKey, 'billing.comingSoon');
+      expect(fixture.controller.messageKey, 'billing.readError');
       expect(fixture.controller.isBusy, isFalse);
     },
   );
@@ -429,7 +429,7 @@ void main() {
         await buying;
         expect(f.gateway.launchRequests, isEmpty);
         expect(f.controller.purchaseAllowed, isFalse);
-        expect(f.controller.messageKey, 'billing.comingSoon');
+        expect(f.controller.messageKey, 'billing.purchaseRefused');
         expect(f.controller.isBusy, isFalse);
       });
 
@@ -1870,7 +1870,7 @@ void main() {
       );
       await fixture.controller.refreshSubscription();
       expect(fixture.controller.purchaseAllowed, isFalse);
-      expect(fixture.controller.messageKey, 'billing.comingSoon');
+      expect(fixture.controller.messageKey, 'billing.readError');
       fixture.api.verification = BillingVerification(
         purchaseStatus: 'verified',
         subscription: _active(),

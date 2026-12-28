@@ -1036,7 +1036,7 @@
 +}
 --- /dev/null
 +++ b/tunnel/tools/libwg-go/stealth/stealth.go
-@@ -0,0 +1,595 @@
+@@ -0,0 +1,615 @@
 +/* SPDX-License-Identifier: Apache-2.0
 + *
 + * The one Xray-core instance of the process. libwg-go's JNI glue
@@ -1054,8 +1054,13 @@
 + *   again after Close.
 + * - Every connection the dialer opens is tracked: stopping or switching
 + *   closes those of the previous candidate, including the ones a transport
-+ *   keeps in a pool beyond its sessions (XHTTP's HTTP/2 connections). One whose
-+ *   REALITY negotiation fails is closed at once (xray-udp-queue.patch).
++ *   keeps in a pool beyond its sessions (XHTTP's HTTP/2 connections), and
++ *   interrupts its pending dials. One whose REALITY negotiation fails is closed
++ *   at once (xray-udp-queue.patch).
++ * - A cancelled session gives its place back at once, whatever its transport
++ *   still waits for: the next datagram of WireGuard is the next candidate's.
++ *   Its end then frees its own place only (xray-udp-queue.patch): each datagram
++ *   would otherwise open a session that ends the previous one.
 + * - The datagrams handed to the WireGuard source are counted from the last
 + *   Start or Switch (DownlinkPackets), each before it is written: a handshake
 + *   WireGuard sees while the count is 0 did not come through the current
@@ -1225,7 +1230,7 @@
 +		// Registered after the controller: Xray accepts a controller only while
 +		// its default dialer is in place, and the tracking dialer still dials
 +		// through it, controllers included.
-+		internet.UseAlternativeSystemDialer(&trackingDialer{})
++		internet.UseAlternativeSystemDialer(&trackingDialer{&internet.DefaultSystemDialer{}})
 +	})
 +	return controllerErr
 +}
@@ -1233,36 +1238,35 @@
 +// connections are the sockets the dialer opened for the current candidate.
 +// Sessions are cancelled by their context, but a transport may keep a
 +// connection beyond them: XHTTP pools its HTTP/2 connections across sessions,
-+// idle for up to 300 s with keepalive pings. Each change of
-+// candidate (switch, stop) starts a new generation and closes the connections
-+// of the previous one.
-+var connections struct {
++// idle for up to 300 s with keepalive pings, and dials them with a context that
++// no session cancels. Each change of candidate (switch, stop) starts a new
++// generation and ends the previous one: its pending dials and its connections.
++var connections = struct {
 +	lock       sync.Mutex
-+	generation uint64
++	generation context.Context // done once the generation ended
++	end        context.CancelFunc
 +	open       map[net.Conn]struct{}
-+}
++}{generation: context.Background(), end: func() {}}
 +
-+// newConnectionGeneration starts a new generation and returns the connections
-+// of the previous one, for the caller to close once their sessions are
-+// cancelled (a session whose connection breaks first may dial again). A
-+// connection still being dialled for the previous generation is closed when its
-+// dial returns.
-+func newConnectionGeneration() map[net.Conn]struct{} {
++// newConnectionGeneration starts a new generation and returns what ends the
++// previous one, for the caller to call once their sessions are cancelled (a
++// session whose dial or connection breaks first may dial again). A dial of the
++// previous generation that succeeds all the same is closed when it returns.
++func newConnectionGeneration() (endPrevious func()) {
 +	connections.lock.Lock()
 +	defer connections.lock.Unlock()
-+	connections.generation++
-+	previous := connections.open
++	end, open := connections.end, connections.open
++	connections.generation, connections.end = context.WithCancel(context.Background())
 +	connections.open = nil
-+	return previous
-+}
-+
-+func closeAll(previous map[net.Conn]struct{}) {
-+	for conn := range previous {
-+		conn.Close()
++	return func() {
++		end()
++		for conn := range open {
++			conn.Close()
++		}
 +	}
 +}
 +
-+func connectionGeneration() uint64 {
++func connectionGeneration() context.Context {
 +	connections.lock.Lock()
 +	defer connections.lock.Unlock()
 +	return connections.generation
@@ -1290,7 +1294,7 @@
 +
 +// track keeps conn until the next change of candidate, or closes it if that
 +// change already happened while it was being dialled.
-+func track(generation uint64, conn net.Conn) bool {
++func track(generation context.Context, conn net.Conn) bool {
 +	connections.lock.Lock()
 +	defer connections.lock.Unlock()
 +	if generation != connections.generation {
@@ -1305,16 +1309,20 @@
 +	return true
 +}
 +
-+// trackingDialer is Xray's default system dialer whose connections are
-+// tracked. They are returned unwrapped: transports type-assert them.
++// trackingDialer is Xray's default system dialer (replaced by tests) whose
++// connections are tracked. They are returned unwrapped: transports type-assert
++// them.
 +type trackingDialer struct {
-+	internet.DefaultSystemDialer
++	internet.SystemDialer
 +}
 +
 +func (d *trackingDialer) Dial(ctx context.Context, source xnet.Address, destination xnet.Destination,
 +	options *internet.SocketConfig) (net.Conn, error) {
 +	generation := connectionGeneration()
-+	conn, err := d.DefaultSystemDialer.Dial(ctx, source, destination, options)
++	ctx, cancel := context.WithCancel(ctx)
++	defer cancel() // no effect on a connection already established
++	defer context.AfterFunc(generation, cancel)()
++	conn, err := d.SystemDialer.Dial(ctx, source, destination, options)
 +	if err != nil {
 +		return nil, err
 +	}
@@ -1408,15 +1416,27 @@
 +			g.cancel = nil
 +		}
 +		g.lock.Unlock()
++	}()
++	finished := make(chan struct{})
++	go func() {
++		defer close(finished)
++		// All sessions of this candidate share its XHTTP pool and limits. A new
++		// guard never inherits the previous candidate's settings or clients.
++		g.Handler.Dispatch(g.dialers.WithContext(ctx), &transport.Link{Reader: link.Reader, Writer: &downlinkWriter{Writer: link.Writer, packets: &g.downlink}})
 +		// The session's own connections are closed by now; XHTTP's pooled ones
 +		// stay open for the next session.
 +		connections.lock.Lock()
 +		forgetClosed()
 +		connections.lock.Unlock()
 +	}()
-+	// All sessions of this candidate share its XHTTP pool and limits. A new
-+	// guard never inherits the previous candidate's settings or clients.
-+	g.Handler.Dispatch(g.dialers.WithContext(ctx), &transport.Link{Reader: link.Reader, Writer: &downlinkWriter{Writer: link.Writer, packets: &g.downlink}})
++	// Until this returns, the inbound gives this session every datagram of
++	// WireGuard. The outbound may outlive its cancellation (VLESS sleeps between
++	// its dials, XHTTP waits for its connection): it then ends on its own.
++	select {
++	case <-finished:
++	case <-ctx.Done():
++		drop(link)
++	}
 +}
 +
 +func (g *guard) retire() {
@@ -1506,7 +1526,7 @@
 +	}
 +	target := config.Server.AddrPort()
 +	allowed.Store(&target)
-+	closeAll(newConnectionGeneration())
++	newConnectionGeneration()()
 +	for attempt := 0; attempt < portAttempts; attempt++ {
 +		port, err := pickPort()
 +		// WireGuard binds its ListenPort after this entry: the kernel may have
@@ -1579,17 +1599,17 @@
 +	replacement := newGuard(handler, current.wireGuardPort)
 +	previous := current.guard
 +	target := server.AddrPort()
-+	// From here on, the previous candidate cannot be dialled again, and its
-+	// connections, pooled ones included, are closed once its sessions are.
++	// From here on, the previous candidate cannot be dialled again. Its pending
++	// dials and its connections, pooled ones included, end once its sessions do.
 +	allowed.Store(&target)
-+	previousConnections := newConnectionGeneration()
++	endPrevious := newConnectionGeneration()
 +	ctx := context.Background()
 +	current.outbounds.RemoveHandler(ctx, outboundTag)
 +	err = current.outbounds.AddHandler(ctx, replacement)
 +	if previous != nil {
 +		previous.Close()
 +	}
-+	closeAll(previousConnections)
++	endPrevious()
 +	if err != nil {
 +		allowed.Store(nil)
 +		replacement.Close()
@@ -1622,9 +1642,9 @@
 +	stopping := current
 +	current = nil
 +	allowed.Store(nil)
-+	previousConnections := newConnectionGeneration()
-+	stopping.cancel() // sessions first, then their connections
-+	closeAll(previousConnections)
++	endPrevious := newConnectionGeneration()
++	stopping.cancel() // sessions first, then their dials and connections
++	endPrevious()
 +	stopping.shutdown()
 +}
 +
@@ -1634,7 +1654,7 @@
 +}
 --- /dev/null
 +++ b/tunnel/tools/libwg-go/stealth/stealth_test.go
-@@ -0,0 +1,1080 @@
+@@ -0,0 +1,1223 @@
 +/* SPDX-License-Identifier: Apache-2.0 */
 +
 +package stealth
@@ -1657,6 +1677,7 @@
 +	"net"
 +	"net/http"
 +	"net/http/httptest"
++	"reflect"
 +	"strings"
 +	"sync"
 +	"sync/atomic"
@@ -1670,6 +1691,7 @@
 +	xlog "github.com/xtls/xray-core/common/log"
 +	xnet "github.com/xtls/xray-core/common/net"
 +	"github.com/xtls/xray-core/common/session"
++	"github.com/xtls/xray-core/features/inbound"
 +	"github.com/xtls/xray-core/features/outbound"
 +	"github.com/xtls/xray-core/transport"
 +	"github.com/xtls/xray-core/transport/internet"
@@ -2049,6 +2071,147 @@
 +	}
 +}
 +
++// silentAddress (RFC 5737) stands for an entry whose network drops every packet.
++const silentAddress = "192.0.2.1"
++
++func silentServer(transport string) string {
++	extra := ""
++	if transport == TransportXHTTP {
++		extra = `,"path":"/p"`
++	}
++	return serverJSONText(silentAddress, 443, transport, "0123", extra)
++}
++
++// silentDialer leaves the dials of silentAddress unanswered, as net.Dialer does without any reply:
++// each lasts until its context ends, or Xray's 16 seconds. The others go through Xray's dialer.
++type silentDialer struct {
++	internet.DefaultSystemDialer
++	opened, pending atomic.Int32
++}
++
++func (d *silentDialer) Dial(ctx context.Context, source xnet.Address, destination xnet.Destination,
++	options *internet.SocketConfig) (net.Conn, error) {
++	if destination.Address.String() != silentAddress {
++		return d.DefaultSystemDialer.Dial(ctx, source, destination, options)
++	}
++	if ctx.Err() != nil {
++		return nil, ctx.Err()
++	}
++	d.opened.Add(1)
++	d.pending.Add(1)
++	defer d.pending.Add(-1)
++	ctx, cancel := context.WithTimeout(ctx, 16*time.Second)
++	defer cancel()
++	<-ctx.Done()
++	return nil, ctx.Err()
++}
++
++// silence puts a silentDialer behind the engine's dialer until the test ends.
++func silence(t *testing.T) *silentDialer {
++	t.Helper()
++	if err := registerController(); err != nil {
++		t.Fatal(err)
++	}
++	d := new(silentDialer)
++	internet.UseAlternativeSystemDialer(&trackingDialer{d})
++	t.Cleanup(func() { internet.UseAlternativeSystemDialer(&trackingDialer{&internet.DefaultSystemDialer{}}) })
++	return d
++}
++
++// The application gives each candidate about eight seconds and WireGuard sends an initiation every
++// five: a silent entry must hold neither the next candidate's initiation nor a socket.
++func TestSilentEntryIsLeftAtOnce(t *testing.T) {
++	for _, transport := range []string{TransportRaw, TransportXHTTP} {
++		t.Run(transport, func(t *testing.T) {
++			silent := silence(t)
++			install(t)
++			next := newEntry(t)
++			wg := wireGuard(t)
++			handle, local := start(t, wg, silentServer(transport))
++			dialling := func(opened int32) {
++				t.Helper()
++				send(t, wg, local)
++				if !eventually(5*time.Second, func() bool { return silent.pending.Load() == 1 }) || silent.opened.Load() != opened {
++					t.Fatalf("%d dials pending, %d opened", silent.pending.Load(), silent.opened.Load())
++				}
++			}
++			dialling(1)
++			if code := Switch(handle, []byte(next.server())); code != 0 {
++				t.Fatalf("switch: %d", code)
++			}
++			abandoned := eventually(time.Second, func() bool { return silent.pending.Load() == 0 })
++			// A single initiation, half a second after the switch: WireGuard's next one is five seconds away.
++			time.Sleep(500 * time.Millisecond)
++			send(t, wg, local)
++			next.await(t, 3*time.Second)
++			if !abandoned || silent.opened.Load() != 1 {
++				t.Fatalf("after the switch: dial abandoned %v, %d opened", abandoned, silent.opened.Load())
++			}
++			if code := Switch(handle, []byte(silentServer(transport))); code != 0 {
++				t.Fatalf("switch back: %d", code)
++			}
++			time.Sleep(500 * time.Millisecond)
++			dialling(2)
++			Stop(handle)
++			if !eventually(time.Second, func() bool { return silent.pending.Load() == 0 }) || silent.opened.Load() != 2 {
++				t.Fatalf("after stop: %d dials pending, %d opened", silent.pending.Load(), silent.opened.Load())
++			}
++		})
++	}
++}
++
++// forgetSession takes the running session out of the local entry's table (worker.go), once. The end
++// of a session did that to its successor when a datagram opened it between the close of the previous
++// connection and its removal: an instant too short to be hit from here.
++func forgetSession(t *testing.T) {
++	t.Helper()
++	handler, err := current.xray.GetFeature(inbound.ManagerType()).(inbound.Manager).GetHandler(context.Background(), inboundTag)
++	if err != nil {
++		t.Fatal(err)
++	}
++	worker := reflect.ValueOf(handler).Elem().FieldByName("workers").Index(0).Elem().Elem()
++	access := (*sync.RWMutex)(unsafe.Pointer(worker.FieldByName("RWMutex").UnsafeAddr()))
++	field := worker.FieldByName("activeConn")
++	table := reflect.NewAt(field.Type(), unsafe.Pointer(field.UnsafeAddr())).Elem()
++	access.Lock()
++	defer access.Unlock()
++	if table.Len() != 1 {
++		t.Fatalf("%d sessions in the local entry", table.Len())
++	}
++	table.Clear()
++}
++
++// The end of a session must leave the place of the next one alone. Otherwise each datagram of
++// WireGuard opens a session that replaces the previous one before it is negotiated, whose end frees
++// the new place in turn: the tunnel carries nothing any more.
++func TestEndOfASessionLeavesTheNextOneAlone(t *testing.T) {
++	for _, transport := range []string{TransportRaw, TransportXHTTP} {
++		t.Run(transport, func(t *testing.T) {
++			install(t)
++			e := newEntry(t)
++			wg := wireGuard(t)
++			extra := ""
++			if transport == TransportXHTTP {
++				extra = `,"path":"/p"`
++			}
++			_, local := start(t, wg, serverJSONText("127.0.0.1", e.port(), transport, "0123", extra))
++			send(t, wg, local)
++			e.await(t, 5*time.Second)
++			forgetSession(t)
++			for i := 0; i < 100; i++ {
++				send(t, wg, local)
++				time.Sleep(5 * time.Millisecond)
++			}
++			current.guard.lock.Lock()
++			sessions := current.guard.session
++			current.guard.lock.Unlock()
++			if sessions != 2 { // the first one and the one that replaced it
++				t.Fatalf("%d sessions for 100 datagrams", sessions)
++			}
++		})
++	}
++}
++
 +func TestPortInUse(t *testing.T) {
 +	install(t)
 +	busy, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
@@ -2188,6 +2351,7 @@
 +	if goneTracked || !keptTracked {
 +		t.Fatalf("tracked: closed connection %v, open connection %v", goneTracked, keptTracked)
 +	}
++	stale := connectionGeneration()
 +	if code := Switch(handle, []byte(xhttp(second))); code != 0 {
 +		t.Fatalf("switch: %d", code)
 +	}
@@ -2210,7 +2374,6 @@
 +	connections.lock.Lock()
 +	delete(connections.open, late)
 +	connections.lock.Unlock()
-+	stale := connectionGeneration() - 1
 +	if track(stale, late) {
 +		t.Fatal("a connection of the previous candidate was tracked")
 +	}
@@ -2781,21 +2944,21 @@
 +}
 --- /dev/null
 +++ b/tunnel/tools/libwg-go/xray-udp-queue.json
-@@ -0,0 +1,68 @@
+@@ -0,0 +1,78 @@
 +{
 +  "schema": 1,
-+  "purpose": "Larger UDP queues for the local tunnel inbound (LAB 2026-12-02): pipe limit 16 KiB -> 1 MiB, UDP hub capacity 256 -> 2048. Scope the XHTTP client pool to the lifetime of its outbound. Close the TCP connection of a REALITY negotiation that fails.",
++  "purpose": "Larger UDP queues for the local tunnel inbound (LAB 2026-12-02): pipe limit 16 KiB -> 1 MiB, UDP hub capacity 256 -> 2048. The end of a UDP session removes only its own connection from the inbound. Scope the XHTTP client pool to the lifetime of its outbound. Close the TCP connection of a REALITY negotiation that fails.",
 +  "module": "github.com/xtls/xray-core",
 +  "version": "v1.260327.1-0.20261109052709-676eaf66f8f0",
 +  "commit": "676eaf66f8f05d4d558ee7a74b4736623d3feeb9",
 +  "license": "MPL-2.0",
 +  "patch": "xray-udp-queue.patch",
-+  "patch_sha256": "b00c0aa2f4a3a328a6c7dea4e150791ccf00b9cfd010a997701c37c8d96ebabf",
++  "patch_sha256": "ba0ad20a5f15fe234af8796cc0654e9cc983bc566f2bba4e95c13e5c96d177f5",
 +  "files": [
 +    {
 +      "path": "app/proxyman/inbound/worker.go",
 +      "original_sha256": "670e88f15842e56b9b6cfd681618d2c737c34c4f9debf850935fb52fb6e196e6",
-+      "patched_sha256": "111c19dfda5e299a091f0c66380a5d84a250c2cee1849a5636ae1795f016ca44",
++      "patched_sha256": "0675857770b882ea636f3fb27b0217aa86f06d22e41fa37fb1bc598f2f1cf989",
 +      "substitutions": [
 +        {
 +          "before": "pipe.New(pipe.DiscardOverflow(), pipe.WithSizeLimit(16*1024))",
@@ -2805,6 +2968,16 @@
 +        {
 +          "before": "udp.HubCapacity(256)",
 +          "after": "udp.HubCapacity(2048)",
++          "count": 1
++        },
++        {
++          "before": "w.removeConn(id)",
++          "after": "w.removeConn(id, conn)",
++          "count": 1
++        },
++        {
++          "before": "func (w *udpWorker) removeConn(id connID) {\n\tw.Lock()\n\tdelete(w.activeConn, id)\n\tw.Unlock()\n}",
++          "after": "// FuzeVPN: a newer connection of the same source may have taken its place already.\nfunc (w *udpWorker) removeConn(id connID, conn *udpConn) {\n\tw.Lock()\n\tif w.activeConn[id] == conn {\n\t\tdelete(w.activeConn, id)\n\t}\n\tw.Unlock()\n}",
 +          "count": 1
 +        }
 +      ]
@@ -2852,9 +3025,9 @@
 +}
 --- /dev/null
 +++ b/tunnel/tools/libwg-go/xray-udp-queue.patch
-@@ -0,0 +1,125 @@
+@@ -0,0 +1,147 @@
 +diff --git a/app/proxyman/inbound/worker.go b/app/proxyman/inbound/worker.go
-+index 4a3bb6d..e809876 100644
++index 4a3bb6d..6c63b10 100644
 +--- a/app/proxyman/inbound/worker.go
 ++++ b/app/proxyman/inbound/worker.go
 +@@ -286,7 +286,7 @@ func (w *udpWorker) getConnection(id connID) (*udpConn, bool) {
@@ -2866,7 +3039,29 @@
 + 	conn := &udpConn{
 + 		reader: pReader,
 + 		writer: pWriter,
-+@@ -413,7 +413,7 @@ func (w *udpWorker) clean() error {
++@@ -365,15 +365,18 @@ func (w *udpWorker) callback(b *buf.Buffer, source net.Destination, originalDest
++ 			// conn not removed by checker TODO may be lock worker here is better
++ 			if !conn.inactive {
++ 				conn.setInactive()
++-				w.removeConn(id)
+++				w.removeConn(id, conn)
++ 			}
++ 		}()
++ 	}
++ }
++ 
++-func (w *udpWorker) removeConn(id connID) {
+++// FuzeVPN: a newer connection of the same source may have taken its place already.
+++func (w *udpWorker) removeConn(id connID, conn *udpConn) {
++ 	w.Lock()
++-	delete(w.activeConn, id)
+++	if w.activeConn[id] == conn {
+++		delete(w.activeConn, id)
+++	}
++ 	w.Unlock()
++ }
++ 
++@@ -413,7 +416,7 @@ func (w *udpWorker) clean() error {
 + func (w *udpWorker) Start() error {
 + 	w.activeConn = make(map[connID]*udpConn, 16)
 + 	ctx := context.Background()

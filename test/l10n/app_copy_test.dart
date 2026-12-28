@@ -17,7 +17,7 @@ void main() {
     'fr': 'Choisissez un autre emplacement ou réessayez plus tard.',
     'en': 'Choose another location or try again later.',
     'es': 'Elige otra ubicación o inténtalo más tarde.',
-    'de': 'Wähle einen anderen Standort oder versuche es später erneut.',
+    'de': 'Wählen Sie einen anderen Standort oder versuchen Sie es später erneut.',
   };
   for (final language in ['fr', 'en', 'es', 'de']) {
     test(
@@ -178,6 +178,7 @@ void main() {
         'network.ipv4',
         'network.dualStack',
         'network.ipv4Fallback',
+        'network.cutByUpdate',
         'validation.passwordTooLong',
       ]) {
         expect(AppCopy.resolve(l, key), isNot(key));
@@ -309,8 +310,8 @@ void main() {
 
       expect(
         find.text(
-          'Ein nicht dokumentierter nativer Zweig ist fehlgeschlagen. '
-          'Senden Sie den unten angezeigten Diagnosecode an den Support.',
+          'Im VPN ist ein unbekannter Fehler aufgetreten. '
+          'Senden Sie den unten angezeigten Code an den Support.',
         ),
         findsOneWidget,
       );
@@ -432,6 +433,30 @@ void main() {
       expect(
         find.text('Vuelve a intentarlo dentro de 12 segundos.'),
         findsOneWidget,
+      );
+    });
+
+    // Un disque plein refuse chaque nouvel essai : le message dit quoi faire,
+    // pour une connexion comme pour un achat sans compte.
+    test('une écriture refusée demande de libérer de l’espace', () {
+      final l = lookupAppLocalizations(const Locale('fr'));
+      final message = AppCopy.resolve(
+        l,
+        'notice.native.message',
+        arguments: const {'code': 'secure_storage_write_failed'},
+      );
+      expect(message, contains('Libérez de l’espace sur l’appareil'));
+      expect(message, contains('réessayez'));
+      expect(message, isNot(contains('Keystore')));
+      expect(AppCopy.resolve(l, 'guest.storageFull'), message);
+      // Une lecture refusée n’a rien à voir avec la place.
+      expect(
+        AppCopy.resolve(
+          l,
+          'notice.native.message',
+          arguments: const {'code': 'secure_storage_read_failed'},
+        ),
+        isNot(contains('espace')),
       );
     });
 

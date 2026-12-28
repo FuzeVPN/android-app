@@ -433,7 +433,11 @@ extension VpnSmartDns on VpnAppController {
   /// is free to use IPv6.
   Future<bool> _apiAnswersOtherwise() async {
     try {
-      await _api.locations();
+      await _readLocations(
+        check: () {
+          if (_disposed) throw const SessionOperationCancelled();
+        },
+      );
       return true;
     } catch (_) {
       return false;

@@ -40,6 +40,10 @@ class AppLocalizationsSk extends AppLocalizations {
       'Vaša relácia zostala zachovaná. Ak chcete obnoviť účet, skúste to znova. VPN pripojenie môžete spravovať aj tu.';
 
   @override
+  String get network_cutByUpdate =>
+      'Od aktualizácie sa aplikácia nedokázala spojiť so žiadnym serverom: Android jej niekedy blokuje prístup k sieti. Reštartujte zariadenie.';
+
+  @override
   String get action_retry => 'Skúsiť znova';
 
   @override
@@ -474,7 +478,7 @@ class AppLocalizationsSk extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Je aktívna iná VPN. Ak je nastavená ako Vždy zapnutá VPN, vypnite to v nastaveniach VPN v Androide.';
+      'Iná VPN je aktívna alebo nastavená ako „Vždy zapnutá VPN“. V druhom prípade túto možnosť vypnite v nastaveniach VPN v Androide.';
 
   @override
   String get status_unprotectedDetail =>
@@ -734,7 +738,7 @@ class AppLocalizationsSk extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Spustite pripojenie znova a potvrďte žiadosť systému Android o oprávnenie.';
+      'Potvrďte žiadosť Androidu. Ak sa nezobrazí, vypnite možnosť „Vždy zapnutá VPN“ pre inú aplikáciu.';
 
   @override
   String get notice_wireguardTimeout_title => 'Server neodpovedá';
@@ -1000,6 +1004,18 @@ class AppLocalizationsSk extends AppLocalizations {
   String get notice_retryLater => 'Skúste to znova o chvíľu.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Príliš veľa pokusov. Pred ďalším pokusom počkajte, môže to trvať až hodinu.';
+
+  @override
+  String get notice_claimPending =>
+      'Predplatné pre túto e-mailovú adresu už bolo zaplatené. Ak chcete vytvoriť účet, otvorte e-mail, ktorý sme vám práve poslali.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Na webe prebieha nákup s touto e-mailovou adresou. Dokončite alebo zrušte nákup, prípadne použite inú adresu.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1155,7 +1171,7 @@ class AppLocalizationsSk extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth nie je dostupný',
       'stealth_handshake_timeout': 'Stealth neodpovedal',
       'cached_profile_unavailable': 'Žiadne uložené pripojenie',
-      'other': 'Nezaradená natívna chyba VPN',
+      'other': 'Neznáma chyba VPN',
     });
     return '$_temp0';
   }
@@ -1363,13 +1379,13 @@ class AppLocalizationsSk extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth vyžaduje aktívny profil WireGuard. Skúste to znova, keď bude služba FuzeVPN dostupná, alebo vyberte iný protokol.',
       'stealth_engine_unavailable':
-          'Stealth sa na tomto zariadení nedá spustiť. Zvoľte Automaticky alebo WireGuard.',
+          'Stealth sa na tomto zariadení nedá spustiť. Vyberte iný protokol.',
       'stealth_handshake_timeout':
-          'Tunel cez Stealth neodpovedal. Skúste to neskôr alebo zvoľte iné umiestnenie.',
+          'Server cez Stealth neodpovedal. Skúste to neskôr alebo vyberte iný protokol.',
       'cached_profile_unavailable':
-          'FuzeVPN je nedostupný a žiadne uložené pripojenie nezodpovedá tomuto umiestneniu. Skúste to neskôr.',
+          'FuzeVPN je nedostupný a žiadne uložené pripojenie nezodpovedá tejto lokalite. Skúste to neskôr.',
       'other':
-          'Nezdokumentovaná natívna vetva zlyhala. Pošlite podpore diagnostický kód zobrazený nižšie.',
+          'Došlo k neznámej chybe VPN. Pošlite podpore kód zobrazený nižšie.',
     });
     return '$_temp0';
   }
@@ -1397,6 +1413,10 @@ class AppLocalizationsSk extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Pripojenie OpenVPN sa nepodarilo potvrdiť. Z bezpečnostných dôvodov bolo zastavené. Skúste to znova.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Aplikácii sa nepodarilo uložiť chránené údaje. Uvoľnite miesto v zariadení a skúste to znova.';
 
   @override
   String get openvpnCleanup_title => 'Profil OpenVPN bol zrušený';
@@ -1765,6 +1785,13 @@ class AppLocalizationsSk extends AppLocalizations {
       'Vaša voľba sa zatiaľ uplatňuje, ale nepodarilo sa ju uložiť. Skúste to znova, aby sa zachovala aj po zatvorení aplikácie.';
 
   @override
+  String get notice_choicesUnread_title => 'Váš výber sa nepodarilo načítať';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Aplikácii sa nepodarilo načítať protokol alebo lokalitu, ktoré ste si vybrali. Skontrolujte tie, ktoré sú teraz zobrazené.';
+
+  @override
   String get connection_androidDisconnectHint =>
       'Ak Android ponecháva VPN aktívnu, v nastaveniach, ktoré sa otvoria, vypnite možnosť Vždy zapnutá VPN.';
 
@@ -2110,7 +2137,8 @@ class AppLocalizationsSk extends AppLocalizations {
       'Momentálne nie sú k dispozícii žiadne plány. Skúste to neskôr.';
 
   @override
-  String get billing_comingSoon => 'Predplatné bude čoskoro k dispozícii.';
+  String get billing_purchaseRefused =>
+      'S týmto účtom si teraz nemôžete zakúpiť predplatné. Možno ešte prebieha platba alebo vrátenie peňazí, prípadne je váš profil neúplný: skontrolujte ho na webovej stránke FuzeVPN alebo to skúste neskôr.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2258,6 +2286,26 @@ class AppLocalizationsSk extends AppLocalizations {
       'Tento nákup je už prepojený s účtom FuzeVPN. Ak chcete získať prístup k predplatnému, prihláste sa do tohto účtu.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Bez účtu sa toto zariadenie nedá znova zaregistrovať. Vytvorte si účet alebo sa prihláste, aby ste tu mohli používať svoje predplatné.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Toto zariadenie bolo odstránené z vášho účtu, takže jeho VPN už nemôže fungovať. Zastavte ju a potom sa prihláste do svojho účtu, aby sa zariadenie opäť zaregistrovalo.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Staršie inštalácie aplikácie zaberajú všetky miesta pre zariadenia vo vašom predplatnom. Vytvorte si účet alebo sa prihláste, aby ste ich videli a mohli jednu odstrániť.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Aktuálny server tohto zariadenia je plný alebo nedostupný. Skúste to neskôr. Ak chcete zmeniť lokalitu hneď teraz, vytvorte si účet alebo sa prihláste.';
+
+  @override
+  String get guest_removeDevice =>
+      'Používate FuzeVPN bez prihlásenia do účtu. Po odstránení môže toto zariadenie stratiť prístup k vášmu predplatnému. Ak si chcete prístup zachovať, najprv si vytvorte účet alebo sa prihláste.';
+
+  @override
   String get guest_signOutWarning =>
       'Predplatné získate späť obnovením nákupov pomocou rovnakého účtu Google Play.';
 
@@ -2304,6 +2352,15 @@ class AppLocalizationsSk extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Reláciu sa na tomto zariadení nepodarilo zabezpečiť. Skúste to znova.';
+
+  @override
+  String get guest_storageLost =>
+      'Chránené údaje aplikácie sa už na tomto zariadení nedajú prečítať. Prihláste sa znova.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Ak ste si zakúpili predplatné bez účtu, vyberte „$restore“.';
+  }
 
   @override
   String get guest_premiumRequired =>

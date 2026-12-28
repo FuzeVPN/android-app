@@ -3,7 +3,7 @@
     <string name="vpn_notification_channel_description">Zobrazuje, kedy je pripojenie FuzeVPN aktívne.</string>
     <string name="vpn_notification_title">FuzeVPN</string>
     <string name="vpn_notification_connected">Pripojenie %1$s je aktívne</string>
-    <string name="vpn_notification_connecting">Prebieha pripojenie %1$s</string>
+    <string name="vpn_notification_connecting">Prebieha pripájanie %1$s</string>
     <string name="vpn_notification_disconnecting">Odpájanie %1$s</string>
     <string name="vpn_notification_interrupted">Pripojenie %1$s bolo prerušené</string>
     <string name="vpn_tile_label">FuzeVPN</string>
@@ -21,4 +21,5 @@
     <string name="vpn_notification_waiting_network">Čaká sa na sieť · %1$s</string>
     <string name="vpn_tile_waiting_network">Čaká sa na sieť · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
+    <string name="vpn_network_cut_by_update">Od aktualizácie sa aplikácia nedokázala spojiť so žiadnym serverom: Android jej niekedy blokuje prístup k sieti. Reštartujte zariadenie.</string>
 </resources>

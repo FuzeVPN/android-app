@@ -55,7 +55,15 @@ class OpenVpnControllerWiringTest {
             val body = callbacks.substringAfter("override fun $method(").substringBefore("override fun ")
             assertTrue(method, body.contains("sessionEvents.slowCallback(generation, null) {"))
             assertTrue(method, body.contains(keystore))
+            // OpenVpnPkiAnswersTest proves the rest: asked again, or named, when the storage fails for a moment.
+            assertTrue(method, body.contains("pki.answer {"))
         }
+        val state = callbacks.substringAfter("override fun onNativeState(").substringBefore("override fun ")
+        assertTrue(state, state.contains("val code = pki.code(reason)"))
+        assertTrue(state, state.contains("OpenVpnNativeState.fromNative(state, code)"))
+        val signature = source.substringAfter("private fun signForCore(").substringBefore("private fun signatureAlgorithm(")
+        assertTrue(signature, signature.contains("throw VpnNativeException(OpenVpnPkiAnswers.KEY_LOST)"))
+        assertTrue(signature, signature.contains("""throw keystoreFailure(error, "secure_storage_read_failed")"""))
         for (quick in callbacks.split("sessionEvents.callback(").drop(1).map { it.substringBefore("override fun ") }) {
             assertTrue(quick, !quick.contains("secureStore") && !quick.contains("signForCore"))
         }
@@ -65,7 +73,9 @@ class OpenVpnControllerWiringTest {
     @Test fun anActivationIsValidatedBeforeItReplacesTheStoredProfile() {
         val connect = source.substringAfter("suspend fun connect(").substringBefore("suspend fun reconnectLocal(")
         val validated = connect.indexOf("OpenVpnActivation.from(activation, accountId, deviceId).toCanonicalProfile()")
-        assertTrue(validated in 0 until connect.indexOf("persistActivation(identity, validatedProfile, renewal)"))
+        // What the tile becomes goes in the same commit (QuickTileProfileStoreTest).
+        assertTrue(validated in 0 until connect.indexOf(
+            "persistActivation(identity, validatedProfile, renewal, replacing(connection.fingerprint))"))
         assertEquals("persisted elsewhere", 1, Regex("""(?<!fun )persistActivation\(""").findAll(source).count())
     }
 
@@ -77,9 +87,25 @@ class OpenVpnControllerWiringTest {
         assertEquals("forgotten or written elsewhere", 1, Regex("""sessionNotAfter = """).findAll(source).count())
         assertTrue(source.contains("startValidatedProfileLocked(identity, profile.canonical, profile.network, profile.notAfter,"))
         assertTrue(source.contains("startValidatedProfileLocked(identity, canonicalProfile, network, certificateNotAfter,"))
-        assertTrue(Regex("""fun sessionCertificateDue\(\): Boolean =\s+""" +
+        // A key Android lost under the tunnel calls for the same renewal.
+        assertTrue(Regex("""fun sessionCertificateDue\(\): Boolean = sessionPki\.keyLost \|\|\s+""" +
             """sessionNotAfter\?\.let \{ OpenVpnCertificateLifetime\.at\(Instant\.now\(\), it\)\.renewalDue \} == true""")
             .containsMatchIn(source))
+    }
+
+    // The server refuses it once: it never starts Core again while it is due, and its renewal alone can. Noted
+    // before the session ends, since the recovery that reads it starts there.
+    @Test fun aCertificateTheServerRefusedIsNotedBeforeItsSessionEnds() {
+        // OpenVpnLostKeyTest proves what it notes, and that the same certificate accepted again clears it.
+        val state = source.substringAfter("override fun onNativeState(").substringBefore("override fun ")
+        val noted = state.indexOf("""if (state == "error" && certificateRefusedByServer(code)) refusedCertificate = certificate""")
+        assertTrue(state, noted in 0 until state.indexOf("sessionEvents.publish("))
+        assertTrue(source.contains("presentable = !keyLost && !refused)"))
+        for (code in listOf("tls_certificate_revoked", "tls_certificate_expired", "tls_alert_unknown_ca",
+            "tls_client_certificate_required", "openvpn_auth_failed")) assertTrue(code, certificateRefusedByServer(code))
+        // This device's own refusal of the server, a lost transport or no answer say nothing of its certificate.
+        for (code in listOf("certificate_validation_failed", "openvpn_reconnect_required", "openvpn_connection_timeout",
+            "tls_version_rejected", "openvpn_external_pki_failed")) assertTrue(code, !certificateRefusedByServer(code))
     }
 
     // JNI_OnLoad registers these methods explicitly: one descriptor that differs from its Kotlin
@@ -147,7 +173,9 @@ class OpenVpnControllerWiringTest {
         assertEquals(2, source.split("val started = startValidatedProfileLocked(").size - 1)
         val persist = source.substringAfter("private fun persistActivation(").substringBefore("private fun deleteIdentity(")
         assertTrue(persist.contains("values.putAll(renewalGenerations(identity.baseIdentityId, identity.generation))"))
-        assertTrue(persist.contains("secureStore.updateAtomically("))
+        assertEquals("one commit", 1, persist.split("secureStore.").size - 1)
+        assertTrue(persist.contains("secureStore.updateSlotsAtomically("))
+        assertTrue(persist.substringAfter("secureStore.updateSlotsAtomically(").contains("related.stored()"))
     }
 
     @Test fun aLocalProofAfterProcessDeathCompletesThePersistedRenewalOnceInEitherDirection() {

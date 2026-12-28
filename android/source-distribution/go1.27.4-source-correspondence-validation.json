@@ -1,7 +1,7 @@
 {
   "go_version": "1.27.4",
   "official_source_sha256": "73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099",
-  "matching_source_files": 12017,
+  "matching_source_files": 12016,
   "changed_files": [
     "src/runtime/sys_linux_386.s",
     "src/runtime/sys_linux_amd64.s",
@@ -11,11 +11,12 @@
     "src/runtime/sys_linux_mipsx.s",
     "src/runtime/sys_linux_ppc64x.s",
     "src/runtime/sys_linux_s390x.s",
-    "src/runtime/time_linux_amd64.s"
+    "src/runtime/time_linux_amd64.s",
+    "src/runtime/os_linux.go"
   ],
   "missing_files": [],
   "patch": "android/third_party/wireguard-android/tunnel/tools/libwg-go/goruntime-go1.27.4-boottime.diff",
-  "patch_sha256": "8da409e78eb0ba5fa6ea5584f0e7608ab68efcfff2829ea8646b77e44bf9fe54",
+  "patch_sha256": "54f5641da83451033d23fbcb118aa19778991d8e42740eda088562e023442f1c",
   "patch_application": "tools/build_wireguard_native.ps1",
-  "reviewed_sites": 14
+  "reviewed_sites": 15
 }

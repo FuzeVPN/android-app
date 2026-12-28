@@ -13,11 +13,15 @@ import '../../l10n/app_formats.dart';
 import '../../widgets/external_link.dart';
 import '../../widgets/fuze_brand.dart';
 import '../../widgets/fuze_design.dart';
+import '../../widgets/notice_card.dart';
+import '../../widgets/page_messages.dart';
 import '../auth/auth_page.dart';
 import '../auth/guest_claim_page.dart';
 import 'premium_offer_widgets.dart';
 
 /// Billing listens to its own state, independently of tunnel traffic updates.
+/// What became of an action ([BillingController.outcomeMessageKey]) is for the
+/// page around this card to tell: here, it would push the button away.
 class SubscriptionCard extends StatelessWidget {
   const SubscriptionCard({
     super.key,
@@ -50,18 +54,33 @@ class SubscriptionCard extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleLarge,
               ),
               const SizedBox(height: 8),
-              Text(
-                context.copy(
-                  controller.isCheckingAccess
-                      ? 'billing.checkingAccess'
-                      : hasAccess
-                      ? _subscriptionManagerKey(subscription)
-                      : controller.supportsPlay
-                      ? 'billing.subtitle'
-                      : 'billing.otherStore',
-                ),
+              DefaultTextStyle.merge(
                 style: Theme.of(context).textTheme.bodyMedium?.copyWith(
                   color: scheme.onSurfaceVariant,
+                ),
+                child: Stack(
+                  children: <Widget>[
+                    // Keeps its height: the button just pressed stays in place.
+                    Visibility(
+                      visible: !controller.isCheckingAccess,
+                      maintainSize: true,
+                      maintainAnimation: true,
+                      maintainState: true,
+                      child: Text(
+                        context.copy(
+                          hasAccess
+                              ? BillingController.managementMessageKey(
+                                  subscription,
+                                )
+                              : controller.supportsPlay
+                              ? 'billing.subtitle'
+                              : 'billing.otherStore',
+                        ),
+                      ),
+                    ),
+                    if (controller.isCheckingAccess)
+                      Text(context.copy('billing.checkingAccess')),
+                  ],
                 ),
               ),
               if (hasAccess && subscription?.expiresAt != null) ...<Widget>[
@@ -77,17 +96,6 @@ class SubscriptionCard extends StatelessWidget {
                     },
                   ),
                   style: Theme.of(context).textTheme.bodySmall,
-                ),
-              ],
-              if (controller.messageKey != null) ...<Widget>[
-                const SizedBox(height: 16),
-                _BillingMessage(messageKey: controller.messageKey!),
-              ] else if (controller.playCheckoutBlockedMessageKey
-                  case final String blockKey) ...<Widget>[
-                const SizedBox(height: 16),
-                _BillingMessage(
-                  key: const ValueKey('subscription-play-block'),
-                  messageKey: blockKey,
                 ),
               ],
               const SizedBox(height: 20),
@@ -160,6 +168,19 @@ class SubscriptionCard extends StatelessWidget {
                   ),
                 ],
               ),
+              // Below the buttons, which stay in place when it leaves.
+              if (controller.foundMessageKey case final String key) ...<Widget>[
+                const SizedBox(height: 16),
+                BillingMessage(messageKey: key),
+              ] else if (controller.playCheckoutBlockedMessageKey
+                  case final String blockKey
+                  when blockKey != controller.messageKey) ...<Widget>[
+                const SizedBox(height: 16),
+                BillingMessage(
+                  key: const ValueKey('subscription-play-block'),
+                  messageKey: blockKey,
+                ),
+              ],
             ],
           ),
         ),
@@ -262,6 +283,14 @@ class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage>
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
+  void _askAgain() {
+    // Confirmed in a browser or on another device: the profile says so.
+    if (_billing.purchaseBlock?.remedy == PurchaseRemedy.confirmAddress) {
+      unawaited(widget.controller.refreshGuestAccount());
+    }
+    unawaited(_billing.loadPlans());
+  }
+
   void _signIn() => Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
       builder: (_) =>
@@ -291,7 +320,11 @@ class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage>
           billing.isLoadingCatalog || _requestedRevision == null;
       final blockedReason = hasAccess
           ? null
-          : _blockedReason(billing, relayed: controller.guestMessageKey);
+          : _blockedReason(
+              context,
+              billing,
+              relayed: controller.guestMessageKey,
+            );
       final selected = _offeredPlan(billing, _selectedOffer);
       final canPurchase =
           !busy &&
@@ -302,188 +335,201 @@ class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage>
         key: const ValueKey('subscription-paywall-page'),
         appBar: AppBar(title: const FuzeBrand(emblemSize: 28)),
         body: SafeArea(
-          child: SingleChildScrollView(
-            key: const ValueKey('subscription-selection'),
-            padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: BoxConstraints(maxWidth: activated ? 560 : 1120),
-                child: activated
-                    ? Column(
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
-                        children: _activation(context),
-                      )
-                    : PremiumOfferLayout(
-                        introduction: PremiumIntroduction(
-                          hasTrial: selected != null
-                              ? selected.freeTrialDays != null
-                              : billing.plans.any(
-                                  (plan) => plan.freeTrialDays != null,
-                                ),
-                          active: hasAccess,
-                          showNoAccount:
-                              !controller.isSignedIn ||
-                              profile?.isGuest == true,
-                        ),
-                        checkout: Column(
+          child: PageMessages(
+            margin: 20,
+            maxWidth: 1120,
+            others: [
+              if (!activated) ...[
+                if (controller.guestMessageKey case final String key)
+                  BillingMessage(messageKey: key),
+                // The guest flow may relay the same message.
+                if (billing.messageKey case final String key
+                    when !_sameText(context, key, controller.guestMessageKey))
+                  BillingMessage(key: ValueKey(key), messageKey: key),
+              ],
+            ],
+            child: SingleChildScrollView(
+              key: const ValueKey('subscription-selection'),
+              padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: activated ? 560 : 1120),
+                  child: activated
+                      ? Column(
                           crossAxisAlignment: CrossAxisAlignment.stretch,
-                          children: [
-                            if (loadingPlans)
-                              _BillingProgress(
-                                label: context.copy('billing.loadingPlans'),
-                              )
-                            else if (!hasAccess)
-                              PremiumPlanChoices(
-                                plans: billing.plans,
-                                selected: selected,
-                                onSelected: busy
-                                    ? null
-                                    : (plan) =>
-                                          setState(() => _selectedOffer = plan),
-                              ),
-                            if (hasAccess && profile?.canUseVpn != true) ...[
-                              _BillingMessage(
-                                messageKey: 'billing.checkingAccess',
-                              ),
-                              const SizedBox(height: 12),
-                              OutlinedButton.icon(
-                                key: const ValueKey(
-                                  'subscription-access-refresh',
-                                ),
-                                onPressed: busy
-                                    ? null
-                                    : controller.refreshGuestAccount,
-                                icon: const Icon(Icons.refresh),
-                                label: Text(context.copy('billing.refresh')),
-                              ),
-                            ],
-                            if (controller.guestMessageKey != null) ...[
-                              const SizedBox(height: 12),
-                              _BillingMessage(
-                                messageKey: controller.guestMessageKey!,
-                              ),
-                            ],
-                            // The guest flow may relay the same message.
-                            if (billing.messageKey != null &&
-                                billing.messageKey !=
-                                    controller.guestMessageKey) ...[
-                              const SizedBox(height: 12),
-                              _BillingMessage(messageKey: billing.messageKey!),
-                            ],
-                            if (blockedReason != null) ...[
-                              const SizedBox(height: 12),
-                              blockedReason,
-                            ] else if (billing.messageKey == null &&
-                                !loadingPlans &&
-                                billing.catalogLoaded &&
-                                !hasAccess &&
-                                billing.plans.isEmpty)
-                              const _BillingMessage(
-                                messageKey: 'billing.unavailable',
-                              ),
-                            if (billing.supportsPlay &&
-                                !loadingPlans &&
-                                !hasAccess &&
-                                (billing.plans.isEmpty ||
-                                    _refusedByServer(billing))) ...[
-                              const SizedBox(height: 12),
-                              OutlinedButton.icon(
-                                key: const ValueKey('subscription-retry-plans'),
-                                onPressed: busy ? null : billing.loadPlans,
-                                icon: const Icon(Icons.refresh),
-                                label: Text(context.copy('action.retry')),
-                              ),
-                            ],
-                            if (busy && !loadingPlans) ...[
-                              const SizedBox(height: 16),
-                              _BillingProgress(
-                                label: context.copy(
-                                  billing.isRestoring
-                                      ? 'billing.restoring'
-                                      : 'billing.verifying',
-                                ),
-                              ),
-                            ],
-                            if (!hasAccess && billing.plans.isNotEmpty) ...[
-                              const SizedBox(height: 16),
-                              PremiumCheckoutSummary(plan: selected),
-                              const SizedBox(height: 16),
-                              const PremiumLegalLinks(),
-                              const SizedBox(height: 20),
-                              FilledButton(
-                                key: const ValueKey('subscription-continue'),
-                                onPressed: canPurchase
-                                    ? () => _purchase(selected)
-                                    : null,
-                                child: Text(
-                                  context.copy(
-                                    selected?.freeTrialDays != null
-                                        ? 'billing.trialStart'
-                                        : 'billing.continue',
+                          children: _activation(context),
+                        )
+                      : PremiumOfferLayout(
+                          introduction: PremiumIntroduction(
+                            hasTrial: selected != null
+                                ? selected.freeTrialDays != null
+                                : billing.plans.any(
+                                    (plan) => plan.freeTrialDays != null,
                                   ),
-                                  textAlign: TextAlign.center,
+                            active: hasAccess,
+                            showNoAccount:
+                                !controller.isSignedIn ||
+                                profile?.isGuest == true,
+                          ),
+                          checkout: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              if (loadingPlans)
+                                _BillingProgress(
+                                  label: context.copy('billing.loadingPlans'),
+                                )
+                              else if (!hasAccess)
+                                PremiumPlanChoices(
+                                  plans: billing.plans,
+                                  selected: selected,
+                                  onSelected: busy
+                                      ? null
+                                      : (plan) => setState(
+                                          () => _selectedOffer = plan,
+                                        ),
                                 ),
-                              ),
+                              if (hasAccess && profile?.canUseVpn != true) ...[
+                                BillingMessage(
+                                  messageKey: 'billing.checkingAccess',
+                                ),
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  key: const ValueKey(
+                                    'subscription-access-refresh',
+                                  ),
+                                  onPressed: busy
+                                      ? null
+                                      : controller.refreshGuestAccount,
+                                  icon: const Icon(Icons.refresh),
+                                  label: Text(context.copy('billing.refresh')),
+                                ),
+                              ],
+                              if (blockedReason != null) ...[
+                                const SizedBox(height: 12),
+                                blockedReason,
+                              ] else if (billing.messageKey == null &&
+                                  !loadingPlans &&
+                                  billing.catalogLoaded &&
+                                  !hasAccess &&
+                                  billing.plans.isEmpty)
+                                const BillingMessage(
+                                  messageKey: 'billing.unavailable',
+                                ),
+                              if (billing.purchaseBlock?.remedy ==
+                                  PurchaseRemedy.confirmAddress) ...[
+                                const SizedBox(height: 12),
+                                _ConfirmAddress(controller: controller),
+                              ],
+                              if (billing.supportsPlay &&
+                                  !loadingPlans &&
+                                  !hasAccess &&
+                                  (billing.plans.isEmpty ||
+                                      _refusedByServer(billing))) ...[
+                                const SizedBox(height: 12),
+                                OutlinedButton.icon(
+                                  key: const ValueKey(
+                                    'subscription-retry-plans',
+                                  ),
+                                  onPressed: busy ? null : _askAgain,
+                                  icon: const Icon(Icons.refresh),
+                                  label: Text(context.copy('action.retry')),
+                                ),
+                              ],
+                              if (busy && !loadingPlans) ...[
+                                const SizedBox(height: 16),
+                                _BillingProgress(
+                                  label: context.copy(
+                                    billing.isRestoring
+                                        ? 'billing.restoring'
+                                        : 'billing.verifying',
+                                  ),
+                                ),
+                              ],
+                              if (!hasAccess && billing.plans.isNotEmpty) ...[
+                                const SizedBox(height: 16),
+                                PremiumCheckoutSummary(plan: selected),
+                                const SizedBox(height: 16),
+                                const PremiumLegalLinks(),
+                                const SizedBox(height: 20),
+                                FilledButton(
+                                  key: const ValueKey('subscription-continue'),
+                                  onPressed: canPurchase
+                                      ? () => _purchase(selected)
+                                      : null,
+                                  child: Text(
+                                    context.copy(
+                                      selected?.freeTrialDays != null
+                                          ? 'billing.trialStart'
+                                          : 'billing.continue',
+                                    ),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              ],
+                              if (hasAccess && profile?.canUseVpn == true) ...[
+                                const SizedBox(height: 16),
+                                FilledButton(
+                                  key: const ValueKey('subscription-use-vpn'),
+                                  onPressed: busy
+                                      ? null
+                                      : () => Navigator.of(
+                                          context,
+                                        ).popUntil((route) => route.isFirst),
+                                  child: Text(
+                                    context.copy('guest.useVpn'),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              ],
+                              const SizedBox(height: 8),
+                              if (billing.supportsPlay)
+                                TextButton(
+                                  key: const ValueKey(
+                                    'subscription-selection-restore',
+                                  ),
+                                  onPressed: busy ? null : _restorePurchases,
+                                  child: Text(
+                                    context.copy('billing.restore'),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              if (controller.guestMessageKey ==
+                                      'guest.loginRequired' ||
+                                  (!billing.supportsPlay &&
+                                      !controller.isSignedIn))
+                                OutlinedButton(
+                                  key: const ValueKey('subscription-sign-in'),
+                                  onPressed: busy ? null : _signIn,
+                                  child: Text(
+                                    context.copy('action.login'),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
+                              if (billing.supportsPlay &&
+                                  ((hasAccess &&
+                                          _isGooglePlay(
+                                            billing.subscription,
+                                          )) ||
+                                      billing.playCheckoutBlocked))
+                                OutlinedButton(
+                                  key: const ValueKey(
+                                    'subscription-paywall-manage',
+                                  ),
+                                  onPressed: busy
+                                      ? null
+                                      : () => _manageSubscription(
+                                          context,
+                                          billing,
+                                        ),
+                                  child: Text(
+                                    context.copy('billing.manage'),
+                                    textAlign: TextAlign.center,
+                                  ),
+                                ),
                             ],
-                            if (hasAccess && profile?.canUseVpn == true) ...[
-                              const SizedBox(height: 16),
-                              FilledButton(
-                                key: const ValueKey('subscription-use-vpn'),
-                                onPressed: busy
-                                    ? null
-                                    : () => Navigator.of(
-                                        context,
-                                      ).popUntil((route) => route.isFirst),
-                                child: Text(
-                                  context.copy('guest.useVpn'),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ),
-                            ],
-                            const SizedBox(height: 8),
-                            if (billing.supportsPlay)
-                              TextButton(
-                                key: const ValueKey(
-                                  'subscription-selection-restore',
-                                ),
-                                onPressed: busy ? null : _restorePurchases,
-                                child: Text(
-                                  context.copy('billing.restore'),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ),
-                            if (controller.guestMessageKey ==
-                                    'guest.loginRequired' ||
-                                (!billing.supportsPlay &&
-                                    !controller.isSignedIn))
-                              OutlinedButton(
-                                key: const ValueKey('subscription-sign-in'),
-                                onPressed: busy ? null : _signIn,
-                                child: Text(
-                                  context.copy('action.login'),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ),
-                            if (billing.supportsPlay &&
-                                ((hasAccess &&
-                                        _isGooglePlay(billing.subscription)) ||
-                                    billing.playCheckoutBlocked))
-                              OutlinedButton(
-                                key: const ValueKey(
-                                  'subscription-paywall-manage',
-                                ),
-                                onPressed: busy
-                                    ? null
-                                    : () =>
-                                          _manageSubscription(context, billing),
-                                child: Text(
-                                  context.copy('billing.manage'),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ),
-                          ],
+                          ),
                         ),
-                      ),
+                ),
               ),
             ),
           ),
@@ -566,34 +612,45 @@ mixin _PurchaseScreen<T extends StatefulWidget> on State<T> {
   }
 }
 
+/// Two messages can say the same thing under different keys: it is shown once.
+bool _sameText(BuildContext context, String? first, String? second) =>
+    first == second ||
+    (first != null &&
+        second != null &&
+        context.copy(first) == context.copy(second));
+
 /// Why Continue stays disabled, or null when the purchase is offered or when
 /// the message on screen, or the one [relayed] by the guest flow, says it.
-Widget? _blockedReason(BillingController billing, {String? relayed}) {
-  final reason = billing.purchaseBlockedMessageKey;
+Widget? _blockedReason(
+  BuildContext context,
+  BillingController billing, {
+  String? relayed,
+}) {
+  final block = billing.purchaseBlock;
   final shown = {billing.messageKey, relayed};
-  if (reason == null ||
-      shown.contains(reason) ||
+  if (block == null ||
+      shown.any((key) => _sameText(context, key, block.messageKey)) ||
       shown.contains('billing.verifying')) {
     return null;
   }
-  return _BillingMessage(
-    key: ValueKey(
-      billing.playCheckoutBlocked
-          ? 'subscription-play-block'
-          : billing.hasUnsettledPurchase
-          ? 'subscription-unsettled'
-          : 'subscription-blocked',
-    ),
-    messageKey: reason,
+  return BillingMessage(
+    key: ValueKey(switch (block.remedy) {
+      PurchaseRemedy.managePlay => 'subscription-play-block',
+      PurchaseRemedy.restore => 'subscription-unsettled',
+      PurchaseRemedy.confirmAddress ||
+      PurchaseRemedy.retry => 'subscription-blocked',
+    }),
+    messageKey: block.messageKey,
   );
 }
 
 /// The answer of the server, or its absence, is all that prevents the purchase:
 /// loading the plans again asks for a new one.
 bool _refusedByServer(BillingController billing) =>
-    billing.purchaseBlockedMessageKey != null &&
-    !billing.playCheckoutBlocked &&
-    !billing.hasUnsettledPurchase;
+    switch (billing.purchaseBlock?.remedy) {
+      PurchaseRemedy.confirmAddress || PurchaseRemedy.retry => true,
+      PurchaseRemedy.managePlay || PurchaseRemedy.restore || null => false,
+    };
 
 /// A subscription is managed on a phone or a computer, not on a TV: like for
 /// every other link, a TV gets the address and its QR code.
@@ -620,13 +677,6 @@ bool _offerWithdrawn(BillingController billing, PlaySubscriptionPlan? offer) =>
 
 bool _isGooglePlay(BillingSubscription? subscription) =>
     subscription?.provider == 'google_play';
-
-String _subscriptionManagerKey(BillingSubscription? subscription) =>
-    switch (subscription?.provider) {
-      'google_play' => 'billing.playManaged',
-      'sumup' => 'billing.webManaged',
-      _ => 'billing.active',
-    };
 
 // A16-01: like the trial date, the financial date follows the real system
 // region (en-GB, fr-CA...) and spells out the month to avoid ambiguity.
@@ -738,7 +788,7 @@ class _SubscriptionSelectionState extends State<_SubscriptionSelection>
       final plans = controller.plans;
       final blockedReason = hasAccess || controller.isLoadingCatalog
           ? null
-          : _blockedReason(controller);
+          : _blockedReason(context, controller);
       final selected = _offeredPlan(controller, _selectedOffer);
       final canPurchase =
           _currentAccount &&
@@ -783,8 +833,10 @@ class _SubscriptionSelectionState extends State<_SubscriptionSelection>
               if (controller.isLoadingCatalog)
                 _BillingProgress(label: context.copy('billing.loadingPlans'))
               else if (hasAccess)
-                _BillingMessage(
-                  messageKey: _subscriptionManagerKey(controller.subscription),
+                BillingMessage(
+                  messageKey: BillingController.managementMessageKey(
+                    controller.subscription,
+                  ),
                 )
               else if (plans.isNotEmpty)
                 PremiumPlanChoices(
@@ -797,14 +849,14 @@ class _SubscriptionSelectionState extends State<_SubscriptionSelection>
               else if (controller.catalogLoaded &&
                   controller.messageKey == null &&
                   blockedReason == null)
-                const _BillingMessage(messageKey: 'billing.unavailable'),
+                const BillingMessage(messageKey: 'billing.unavailable'),
               if (blockedReason != null) ...<Widget>[
                 const SizedBox(height: 8),
                 blockedReason,
               ],
               if (controller.messageKey != null) ...<Widget>[
                 const SizedBox(height: 8),
-                _BillingMessage(messageKey: controller.messageKey!),
+                BillingMessage(messageKey: controller.messageKey!),
               ],
               if (!controller.isLoadingCatalog &&
                   !hasAccess &&
@@ -890,8 +942,58 @@ class _SubscriptionSelectionState extends State<_SubscriptionSelection>
   );
 }
 
-class _BillingMessage extends StatelessWidget {
-  const _BillingMessage({super.key, required this.messageKey});
+/// Sends the e-mail that confirms the address again, and says what became of
+/// it: that answer is otherwise only shown on the pages behind this one.
+class _ConfirmAddress extends StatefulWidget {
+  const _ConfirmAddress({required this.controller});
+  final VpnAppController controller;
+
+  @override
+  State<_ConfirmAddress> createState() => _ConfirmAddressState();
+}
+
+class _ConfirmAddressState extends State<_ConfirmAddress> {
+  bool _requested = false;
+
+  /// The answer opens below the button, which a remote then never loses, and
+  /// the page scrolls just enough to show both.
+  Future<void> _resend() async {
+    setState(() => _requested = true);
+    await widget.controller.resendVerification();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) context.findRenderObject()!.showOnScreen();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final controller = widget.controller;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        OutlinedButton.icon(
+          key: const ValueKey('subscription-resend-verification'),
+          onPressed: controller.isResendingVerification ? null : _resend,
+          icon: const Icon(Icons.send_outlined),
+          label: Text(
+            context.copy('verification.resend'),
+            textAlign: TextAlign.center,
+          ),
+        ),
+        if (_requested && controller.notice != null) ...[
+          const SizedBox(height: 12),
+          NoticeCard(
+            notice: controller.notice,
+            onDismiss: controller.clearNotice,
+          ),
+        ],
+      ],
+    );
+  }
+}
+
+class BillingMessage extends StatelessWidget {
+  const BillingMessage({super.key, required this.messageKey});
   final String messageKey;
 
   @override

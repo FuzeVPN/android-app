@@ -501,15 +501,25 @@ void main() {
         'turnstile_required',
         'turnstile_invalid',
         'turnstile_unavailable',
+        // Each asks something of the user, which only its code tells.
+        'guest_claim_pending',
+        'guest_checkout_pending',
+        'country_required',
       ]) {
-        transport.statusCode = error == 'turnstile_unavailable' ? 503 : 403;
+        transport.statusCode = switch (error) {
+          'turnstile_unavailable' => 503,
+          'guest_claim_pending' ||
+          'guest_checkout_pending' ||
+          'country_required' => 409,
+          _ => 403,
+        };
         transport.response = {'error': error};
         await expectLater(
           _call('claim', api),
           throwsA(
             isA<ApiException>().having(
               (e) => e.code,
-              'anti-abuse error retained',
+              'public error retained',
               error,
             ),
           ),

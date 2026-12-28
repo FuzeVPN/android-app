@@ -60,6 +60,8 @@ internal data class VpnState(
     val stealth: Boolean = false,
     /** A copy of the TUN actually retained across an OpenVPN restart, when known. */
     val openVpnInterfaceHeld: Boolean? = null,
+    /** While an OpenVPN recovery or a system start goes on: the failure that keeps it from ending, once it lasts. Sent as recovery_issue. */
+    val recoveryIssue: String? = null,
     /** AmneziaWG shares WireGuard's lifecycle but has its own public protocol and identity. */
     val amnezia: Boolean = false,
 ) {
@@ -123,6 +125,7 @@ internal data class VpnState(
         }
         if (status == VpnStatus.ERROR && hostWithoutTunnel) put("host_without_tunnel", true)
         if (isOpenVpnRecovery) openVpnInterfaceHeld?.let { put("openvpn_interface_held", it) }
+        if (isOpenVpnRecovery || isSystemRestore) recoveryIssue?.let { put("recovery_issue", it) }
         if (stealth && !amnezia && protocol == VpnProtocol.WIREGUARD) put("transport", "stealth")
     }
 }

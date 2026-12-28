@@ -274,7 +274,10 @@ void main() {
     (tester, h) async {
       h.api.failure = null;
       h.store.failAccountWrite = true;
-      await h.controller.initialize();
+      // Asked again after each pause of a refusal that lasts.
+      final opening = h.controller.initialize();
+      await tester.pump(const Duration(seconds: 2));
+      await opening;
       await tester.pumpWidget(
         FuzeVpnApp(controller: h.controller, autoInitialize: false),
       );
@@ -375,11 +378,7 @@ void main() {
       find.byKey(const ValueKey('restoration-disconnect-vpn')),
       limit: 10,
     );
-    await remote.pressTo(
-      retry,
-      arrow: LogicalKeyboardKey.arrowUp,
-      limit: 5,
-    );
+    await remote.pressTo(retry, arrow: LogicalKeyboardKey.arrowUp, limit: 5);
 
     h.api.failure = null;
     final Completer<UserProfile> account = Completer<UserProfile>();
@@ -596,6 +595,52 @@ void main() {
     );
   });
 
+  // Android 16 VM, 26/12/2026: updated with its VPN on, the app had no network
+  // left, and this page offered « Réessayer » for as long as one liked.
+  for (final locale in ['fr', 'ar', 'de']) {
+    _restorationTest('a network that Android keeps from the app since its '
+        'update is told with the failure ($locale)', (tester, h) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      h.tunnel.networkCut = true;
+      h.preferences.language = locale;
+      // Android's own start of the VPN, which has no network either.
+      h.tunnel.state = const VpnRuntimeState(
+        phase: VpnRuntimePhase.connecting,
+        protocol: VpnProtocol.wireGuard,
+      );
+      await h.controller.initialize();
+      await tester.pumpWidget(
+        FuzeVpnApp(controller: h.controller, autoInitialize: false),
+      );
+      await tester.pumpAndSettle();
+      final said = find.text(
+        lookupAppLocalizations(Locale(locale)).network_cutByUpdate,
+      );
+      expect(said, findsOneWidget);
+      await tester.ensureVisible(said);
+      final retry = find.byKey(const ValueKey('retry-account-restoration'));
+      await tester.ensureVisible(retry);
+      await tester.pumpAndSettle();
+      expect(retry.hitTestable(), findsOneWidget);
+      expect(tester.takeException(), isNull);
+      // That start connects after all: nothing is to be restarted.
+      h.tunnel.events.add(
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(said, findsNothing);
+      expect(h.controller.notice, isNull);
+    });
+  }
+
   for (final locale in ['fr', 'en', 'es', 'de']) {
     for (final theme in [ThemeMode.light, ThemeMode.dark]) {
       _restorationTest(
@@ -736,6 +781,7 @@ class _RestorationApi implements VpnApiRepository {
       ),
     ];
   }
+
   @override
   Future<DeviceList> listDevices(String token) async =>
       const DeviceList(limit: 2, devices: []);
@@ -805,14 +851,20 @@ class _RestorationPreferences implements AppPreferenceStore {
 }
 
 class _RestorationTunnel
-    implements VpnTunnelGateway, VpnSystemProtectionGateway {
+    implements
+        VpnTunnelGateway,
+        VpnSystemProtectionGateway,
+        UpdateNetworkProbe {
   final events = StreamController<VpnRuntimeState>.broadcast();
   VpnRuntimeState state = const VpnRuntimeState(
     phase: VpnRuntimePhase.connected,
     protocol: VpnProtocol.wireGuard,
   );
+  bool networkCut = false;
   int userStops = 0;
   Duration stateDelay = Duration.zero;
+  @override
+  Future<bool> networkCutByUpdate() async => networkCut;
   @override
   Stream<VpnRuntimeState> get states => events.stream;
   @override

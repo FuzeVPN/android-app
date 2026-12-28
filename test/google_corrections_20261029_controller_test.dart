@@ -714,7 +714,7 @@ void _reviewFollowUpTests() {
       );
       await h.submit();
       expect(h.api.registrations, 2);
-      expect(h.c.state.messageKey, 'google.rateLimited');
+      expect(h.c.state.messageKey, 'notice.tooManyAttempts');
       expect(h.c.state.retryAfter, isNull);
       await h.submit();
       expect(h.api.registrations, 3);
@@ -1237,11 +1237,13 @@ void _afterCrashTests() {
       expect(h.c.state.step, GoogleAuthStep.failure);
       expect(h.c.state.messageKey, 'google.error');
       expect(h.c.isBusy, isFalse);
-      expect(slot.clears, 1);
+      // Asked again after each pause of a refusal that lasts.
+      expect(slot.clears, 4);
       expect(slot.value, _NativeSlot.undecryptable);
       // Continue with Google: Cancel removes it, then a new choice proceeds.
+      slot.clearFailure = null;
       expect(await h.c.cancel(), isTrue);
-      expect(slot.clears, 2);
+      expect(slot.clears, 5);
       expect(slot.value, isNull);
       await h.c.begin(GoogleAuthPurpose.authenticate);
       expect(h.gateway.selections, 1);
@@ -1741,7 +1743,6 @@ class _NativeSlot {
         case 'clearPendingAuthentication':
           clears++;
           final failure = clearFailure;
-          clearFailure = null;
           if (failure != null) throw PlatformException(code: failure);
           value = null;
           return null;
@@ -1755,6 +1756,8 @@ class _NativeSlot {
   static const _channel = MethodChannel('fuzevpn.test/google_after_crash');
   String? value = undecryptable;
   String verdict = 'secure_storage_corrupt';
+
+  /// What erasing the slot throws each time, until it is null again.
   String? clearFailure;
   int clears = 0;
   final store = NativeGoogleCredentialGateway(channel: _channel);

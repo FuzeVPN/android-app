@@ -18,9 +18,10 @@ internal class SystemVpnResumeRegistry(
     private val writeRaw: (String) -> Unit,
     private val now: () -> Instant = { Instant.now() },
     /**
-     * Until when the account's session may still be renewed (the refresh slot's expiry), or
-     * null for a classic session. Read only once a session's access has expired: a renewable
-     * session stays usable after its one-hour access, as the session-renewal contract allows.
+     * Until when the account's session may still be renewed (the refresh slot's expiry, or without
+     * end for a guest whose credential is on this device), or null for a classic session. Read only
+     * once a session's access has expired: a renewable session stays usable after its one-hour
+     * access, as the session-renewal contract allows.
      */
     private val renewableUntil: (accountId: String) -> Instant? = { null },
 ) {
@@ -95,12 +96,12 @@ internal class SystemVpnResumeRegistry(
         return reserved
     }
 
-    /** Re-arm a successfully completed system start for a later process loss. */
+    /** Re-arm a successfully completed system start for a later process loss. [givenBack]: its record may be READY ([giveBack]). */
     @Synchronized
-    fun complete(sessionPayload: String, identityFingerprint: String): SystemVpnResumeRecord? {
+    fun complete(sessionPayload: String, identityFingerprint: String, givenBack: Boolean = false): SystemVpnResumeRecord? {
         revokeAcknowledgement()
         val current = readRecord() ?: return null
-        if (current.status != SystemVpnResumeStatus.RESERVED ||
+        if (!(current.status == SystemVpnResumeStatus.RESERVED || givenBack && current.isResumable) ||
             !matchesCurrentSession(current, sessionPayload, identityFingerprint)
         ) return null
         val ready = current.copy(status = SystemVpnResumeStatus.READY, errorCode = null)
@@ -109,8 +110,9 @@ internal class SystemVpnResumeRegistry(
     }
 
     /** Adopt the guest session just verified online. If the device clock already
-     * considers it expired, the owner persists the access and a tombstone together.
-     * Only a locally valid access can carry a previously proven tunnel forward. */
+     * considers it expired and nothing on this device opens it again, the owner
+     * persists the access and a tombstone together. Only a usable access can
+     * carry a previously proven tunnel forward. */
     @Synchronized
     fun renewSession(
         oldSessionPayload: String,
@@ -128,8 +130,9 @@ internal class SystemVpnResumeRegistry(
             ?: throw SystemVpnResumeException("system_vpn_resume_session_invalid")
         val current = readRecord()
         val renewed = current?.takeIf {
-            renewedSession.expiresAt.isAfter(now()) && it.status == SystemVpnResumeStatus.READY &&
+            it.status == SystemVpnResumeStatus.READY &&
                 provenProfile != null && it.profile == provenProfile &&
+                usableSession(newSessionPayload, provenProfile.accountId) != null &&
                 provenIdentityFingerprint == it.identityFingerprint &&
                 previousSession.fingerprint == it.sessionFingerprint
         }?.copy(sessionFingerprint = renewedSession.fingerprint)
@@ -139,7 +142,8 @@ internal class SystemVpnResumeRegistry(
     }
 
     /**
-     * A renewable session's rotation keeps the account's server session: the record that names
+     * A renewable session's rotation keeps the account's server session, and a guest's new session its
+     * account and its device (the bridge moves it without a proven tunnel only): the record that names
      * [oldSessionPayload], whatever its status, follows the new access unchanged otherwise.
      * [commit] receives that record, or null when there is none (absent, invalidated, unreadable
      * as a record, or naming another session): the record is then left as it is, and stays
@@ -159,6 +163,43 @@ internal class SystemVpnResumeRegistry(
             ?.copy(sessionFingerprint = renewed.fingerprint)
         commit(moved?.encode())
         return moved != null
+    }
+
+    /**
+     * Gives [reservation] back unused: the storage refused what its start still had to read or write, that start has
+     * no host, or the user is told to restart the device meanwhile (UpdateNotes.networkMaybeCut), and the next start is
+     * not to find an interrupted restore.
+     */
+    @Synchronized
+    fun release(reservation: SystemVpnResumeRecord) = writeAgain(reservation, SystemVpnResumeStatus.READY)
+
+    /**
+     * The device stops while a start still tries: whatever record is reserved then is READY for the next one. Written
+     * too when it reads READY already, which the disk may have refused ([writeAgain]).
+     */
+    @Synchronized
+    fun giveBack() {
+        val current = readRecord()?.takeIf { it.isResumable || it.status == SystemVpnResumeStatus.RESERVED } ?: return
+        revokeAcknowledgement()
+        writeRaw(current.copy(status = SystemVpnResumeStatus.READY).encode())
+    }
+
+    /**
+     * The start that holds [reservation], and had given it back ([release]), goes on: its record is reserved again.
+     * Written each time, so that a disk that still refuses is known before a tunnel is raised only to be cut.
+     */
+    @Synchronized
+    fun reserveAgain(reservation: SystemVpnResumeRecord) = writeAgain(reservation, SystemVpnResumeStatus.RESERVED)
+
+    /**
+     * For the session the record names now. Whatever its status reads: a write the disk refused stays in this
+     * process's copy of the storage, so a record read back READY may still be RESERVED there, and the reverse. A
+     * record that is gone, or blocked, stays so.
+     */
+    private fun writeAgain(reservation: SystemVpnResumeRecord, status: SystemVpnResumeStatus) {
+        revokeAcknowledgement()
+        val current = readRecord()?.takeIf { it.isResumable || it.status == SystemVpnResumeStatus.RESERVED } ?: return
+        writeRaw(reservation.copy(status = status, sessionFingerprint = current.sessionFingerprint).encode())
     }
 
     /** Gives back the [record] a proof had replaced, once the tunnel it proved could not be shown as connected. */
@@ -273,7 +314,7 @@ internal data class SystemVpnResumeSession(
 
 /**
  * The access payload `{access_token, expires_at}` (exactly these two keys), usable at [now]:
- * its access has not expired, or [renewableUntil] (the session's refresh expiry) has not.
+ * its access has not expired, or [renewableUntil] (the end of what renews the session) has not.
  */
 internal fun validateSystemVpnSessionPayload(
     payload: String,
@@ -323,6 +364,12 @@ internal data class SystemVpnResumeRecord(
             ?: throw SystemVpnResumeException("system_vpn_resume_corrupt")
 
     val isResumable: Boolean get() = status == SystemVpnResumeStatus.READY
+
+    /** The same record once its restore has renewed the certificate: [identity] is the one in place, on [network]. */
+    fun renewed(identity: String, network: TunnelNetworkSpec): SystemVpnResumeRecord {
+        val payload = profile.copy(openVpnNetwork = network).encode()
+        return copy(profilePayload = payload, profileFingerprint = sha256Hex(payload), identityFingerprint = identity)
+    }
 
     override fun toString() = "SystemVpnResumeRecord(status=$status, redacted=true)"
 

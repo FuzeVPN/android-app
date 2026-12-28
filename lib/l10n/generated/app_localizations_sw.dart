@@ -40,6 +40,10 @@ class AppLocalizationsSw extends AppLocalizations {
       'Kipindi chako kimehifadhiwa. Jaribu tena ili kurejesha akaunti yako; bado unaweza kudhibiti muunganisho wa VPN hapa.';
 
   @override
+  String get network_cutByUpdate =>
+      'Programu haijafikia seva yoyote tangu iliposasishwa: mara nyingine Android huzuia mtandao wa programu. Zima kisha uwashe kifaa.';
+
+  @override
   String get action_retry => 'Jaribu tena';
 
   @override
@@ -475,7 +479,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'VPN nyingine inatumika. Ikiwa imewekwa kama “VPN Iliyowashwa kila mara”, zima mpangilio huo kwenye mipangilio ya VPN ya Android.';
+      'VPN nyingine inatumika au imewekwa kama “VPN Iliyowashwa kila mara”. Ikiwa imewekwa hivyo, zima mpangilio huo kwenye mipangilio ya VPN ya Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -736,7 +740,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Anza muunganisho tena kisha ukubali ombi la ruhusa la Android.';
+      'Kubali ombi la Android. Lisipoonekana, zima “VPN Iliyowashwa kila mara” ya programu nyingine.';
 
   @override
   String get notice_wireguardTimeout_title => 'Seva haijibu';
@@ -1004,6 +1008,18 @@ class AppLocalizationsSw extends AppLocalizations {
   String get notice_retryLater => 'Jaribu tena baada ya muda mfupi.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Umejaribu mara nyingi mno. Subiri kabla ya kujaribu tena; inaweza kuchukua hadi saa moja.';
+
+  @override
+  String get notice_claimPending =>
+      'Usajili tayari umelipiwa kwa anwani hii ya barua pepe. Ili kuunda akaunti, fungua barua pepe ambayo tumekutumia sasa hivi.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Ununuzi unaendelea kwenye tovuti kwa anwani hii ya barua pepe. Kamilisha au ghairi ununuzi huo, au tumia anwani nyingine.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1091,11 +1107,11 @@ class AppLocalizationsSw extends AppLocalizations {
       'openvpn_profile_rejected': 'Wasifu wa OpenVPN umekataliwa',
       'openvpn_identity_inconsistent': 'Utambulisho wa OpenVPN hauendani',
       'tls_handshake_failed': 'Mazungumzo ya OpenVPN yamekataliwa',
-      'tls_alert_unknown_ca': 'Cheti cha mteja cha OpenVPN hakitambuliwi',
-      'tls_alert_bad_certificate': 'Cheti cha mteja cha OpenVPN kimekataliwa',
+      'tls_alert_unknown_ca': 'Cheti cha kifaa cha OpenVPN hakitambuliwi',
+      'tls_alert_bad_certificate': 'Cheti cha kifaa cha OpenVPN kimekataliwa',
       'tls_alert_unsupported_certificate': 'Cheti cha OpenVPN hakiungwi mkono',
       'tls_client_certificate_required':
-          'Cheti cha mteja cha OpenVPN kinahitajika',
+          'Cheti cha kifaa cha OpenVPN kinahitajika',
       'tls_alert_misc': 'Tahadhari ya TLS ya OpenVPN',
       'tls_signature_algorithm_rejected': 'Saini ya OpenVPN haiungwi mkono',
       'tls_handshake_rejected': 'Mazungumzo ya TLS ya OpenVPN yamekataliwa',
@@ -1123,8 +1139,9 @@ class AppLocalizationsSw extends AppLocalizations {
       'openvpn_stopped_before_connected':
           'OpenVPN imesimama kabla ya kuunganishwa',
       'openvpn_auth_failed': 'Uthibitishaji wa OpenVPN umekataliwa',
-      'openvpn_client_setup_failed': 'Usanidi wa mteja wa OpenVPN umeshindwa',
-      'openvpn_client_halted': 'Mteja wa OpenVPN amekatizwa',
+      'openvpn_client_setup_failed':
+          'Usanidi wa programu ya OpenVPN umeshindwa',
+      'openvpn_client_halted': 'Programu ya OpenVPN imekatizwa',
       'openvpn_client_restart': 'OpenVPN imeomba kuanzishwa upya',
       'openvpn_inactive_timeout': 'OpenVPN haijatumika kwa muda mrefu',
       'openvpn_session_expired': 'Kipindi cha OpenVPN kimeisha muda',
@@ -1162,7 +1179,7 @@ class AppLocalizationsSw extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth haipatikani',
       'stealth_handshake_timeout': 'Stealth haikujibu',
       'cached_profile_unavailable': 'Hakuna muunganisho uliohifadhiwa',
-      'other': 'Hitilafu asilia ya VPN isiyoainishwa',
+      'other': 'Hitilafu isiyojulikana ya VPN',
     });
     return '$_temp0';
   }
@@ -1266,7 +1283,7 @@ class AppLocalizationsSw extends AppLocalizations {
       'tls_alert_unsupported_certificate':
           'Seva haiungi mkono aina ya cheti salama inayotumiwa na Android.',
       'tls_client_certificate_required':
-          'Seva inahitaji cheti cha mteja, lakini OpenVPN Core haikuweza kukiwasilisha.',
+          'Seva inahitaji cheti cha kifaa, lakini OpenVPN Core haikuweza kukiwasilisha.',
       'tls_alert_misc':
           'Seva imerudisha tahadhari ya TLS isiyohusu cheti wala toleo.',
       'tls_signature_algorithm_rejected':
@@ -1274,7 +1291,7 @@ class AppLocalizationsSw extends AppLocalizations {
       'tls_handshake_rejected':
           'Seva imekatiza mazungumzo ya TLS kabla ya muunganisho.',
       'tls_version_rejected':
-          'Mteja na seva hawakupata toleo la TLS linalofanana.',
+          'Kifaa na seva havikupata toleo la TLS linalofanana.',
       'tls_certificate_expired':
           'Cheti kilichowasilishwa wakati wa muunganisho kimeisha muda.',
       'tls_certificate_revoked':
@@ -1317,9 +1334,9 @@ class AppLocalizationsSw extends AppLocalizations {
       'openvpn_auth_failed':
           'Seva ya OpenVPN imekataa uthibitishaji wa wasifu.',
       'openvpn_client_setup_failed':
-          'OpenVPN Core haikuweza kuanzisha mteja kabla ya muunganisho wa mtandao.',
+          'OpenVPN Core haikuweza kuanzisha programu ya OpenVPN kabla ya muunganisho wa mtandao.',
       'openvpn_client_halted':
-          'OpenVPN Core imepokea amri ya mwisho ya kusimamisha mteja.',
+          'OpenVPN Core imepokea amri ya mwisho ya kusimamisha programu ya OpenVPN.',
       'openvpn_client_restart':
           'OpenVPN Core imeomba kuanzisha upya kipindi chake cha usafirishaji.',
       'openvpn_inactive_timeout':
@@ -1335,7 +1352,7 @@ class AppLocalizationsSw extends AppLocalizations {
       'openvpn_ntlm_crypto_unavailable':
           'Wasifu unaomba usimbaji fiche wa NTLM usiopatikana katika toleo hili.',
       'openvpn_feature_unsupported':
-          'Wasifu au seva inahitaji kipengele kisichopo kwenye mteja huu wa Android.',
+          'Wasifu au seva inahitaji kipengele kisichopo kwenye programu hii ya Android.',
       'network_unavailable': 'Hakuna mtandao halisi unaoweza kutumika.',
       'network_lost': 'Handaki limesimamishwa baada ya mtandao kupotea.',
       'certificate_validation_failed':
@@ -1375,13 +1392,13 @@ class AppLocalizationsSw extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth inahitaji wasifu wa WireGuard unaotumika. Jaribu tena FuzeVPN inapofikika au chagua itifaki nyingine.',
       'stealth_engine_unavailable':
-          'Stealth haiwezi kuanza kwenye kifaa hiki. Chagua Kiotomatiki au WireGuard.',
+          'Stealth haiwezi kuanza kwenye kifaa hiki. Chagua itifaki nyingine.',
       'stealth_handshake_timeout':
-          'Handaki halikujibu kupitia Stealth. Jaribu tena baadaye au chagua eneo lingine.',
+          'Seva haikujibu kupitia Stealth. Jaribu tena baadaye au chagua itifaki nyingine.',
       'cached_profile_unavailable':
           'FuzeVPN haifikiki na hakuna muunganisho uliohifadhiwa unaolingana na eneo hili. Jaribu tena baadaye.',
       'other':
-          'Hitilafu isiyoandikiwa nyaraka imetokea kwenye sehemu asilia. Tuma msimbo wa uchunguzi ulioonyeshwa hapa chini kwa usaidizi.',
+          'VPN imekumbana na hitilafu isiyojulikana. Tuma msimbo ulioonyeshwa hapa chini kwa usaidizi.',
     });
     return '$_temp0';
   }
@@ -1409,6 +1426,10 @@ class AppLocalizationsSw extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Muunganisho wa OpenVPN haukuweza kuthibitishwa. Umesimamishwa kwa usalama. Jaribu tena.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Programu haikuweza kuhifadhi data yake iliyolindwa. Ongeza nafasi ya hifadhi kwenye kifaa, kisha ujaribu tena.';
 
   @override
   String get openvpnCleanup_title => 'Wasifu wa OpenVPN umebatilishwa';
@@ -1468,7 +1489,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'VPN ya kila wakati imewashwa; washa kuzuia miunganisho bila VPN';
+      '“VPN Iliyowashwa kila mara” inatumika; washa kuzuia miunganisho bila VPN';
 
   @override
   String get protection_inactive => 'Ulinzi wa mfumo haujawashwa';
@@ -1484,7 +1505,7 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android hudhibiti VPN ya kila wakati na kuzuia miunganisho bila VPN. Hakikisha FuzeVPN imechaguliwa kisha uwashe kuzuia kwenye mipangilio ya mfumo.';
+      'Android hudhibiti “VPN Iliyowashwa kila mara” na kuzuia miunganisho bila VPN. Hakikisha FuzeVPN imechaguliwa kisha uwashe kuzuia kwenye mipangilio ya mfumo.';
 
   @override
   String get protection_dialogOpen => 'Fungua mipangilio';
@@ -1772,6 +1793,13 @@ class AppLocalizationsSw extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'Chaguo lako limetumika kwa sasa, lakini halikuweza kuhifadhiwa. Jaribu tena ili ubaki nalo baada ya kufunga programu.';
+
+  @override
+  String get notice_choicesUnread_title => 'Chaguo zako hazikusomeka';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Programu haikuweza kusoma itifaki au eneo ulilokuwa umechagua. Angalia itifaki na eneo vinavyoonyeshwa.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2116,7 +2144,8 @@ class AppLocalizationsSw extends AppLocalizations {
       'Hakuna mipango inayopatikana kwa sasa. Jaribu tena baadaye.';
 
   @override
-  String get billing_comingSoon => 'Usajili utapatikana hivi karibuni.';
+  String get billing_purchaseRefused =>
+      'Huwezi kununua usajili kwa akaunti hii kwa sasa. Huenda malipo au urejeshaji wa pesa bado unashughulikiwa, au wasifu wako haujakamilika: uangalie kwenye tovuti ya FuzeVPN, au ujaribu tena baadaye.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2261,6 +2290,26 @@ class AppLocalizationsSw extends AppLocalizations {
       'Ununuzi huu tayari umeunganishwa na akaunti ya FuzeVPN. Ingia kwenye akaunti hiyo ili kupata usajili wako.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Bila akaunti, kifaa hiki hakiwezi kusajiliwa tena. Unda akaunti yako au uingie ili utumie usajili wako hapa.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Kifaa hiki kimeondolewa kwenye akaunti yako, kwa hivyo VPN yake haiwezi kufanya kazi tena. Isimamishe, kisha uingie kwenye akaunti yako ili kusajili kifaa hiki upya.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Nafasi zote za vifaa kwenye usajili wako zimechukuliwa na usakinishaji wa zamani wa programu hii. Unda akaunti yako au uingie ili kuona vifaa hivyo na kuondoa kimoja.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Seva ya sasa ya kifaa hiki imejaa au haipatikani. Jaribu tena baadaye. Ili kubadilisha eneo sasa hivi, unda akaunti yako au uingie.';
+
+  @override
+  String get guest_removeDevice =>
+      'Unatumia FuzeVPN bila kuingia kwenye akaunti. Kikishaondolewa, huenda kifaa hiki kisiweze tena kufikia usajili wako. Ili kudumisha ufikiaji huo, kwanza unda akaunti yako au uingie.';
+
+  @override
   String get guest_signOutWarning =>
       'Unaweza kupata tena usajili wako kwa kurejesha manunuzi ukitumia akaunti ile ile ya Google Play.';
 
@@ -2307,6 +2356,15 @@ class AppLocalizationsSw extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Kipindi chako hakikuweza kulindwa kwenye kifaa hiki. Jaribu tena.';
+
+  @override
+  String get guest_storageLost =>
+      'Data iliyolindwa ya programu haiwezi kusomwa tena kwenye kifaa hiki. Ingia tena.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Ikiwa ulinunua usajili bila akaunti, chagua “$restore”.';
+  }
 
   @override
   String get guest_premiumRequired => 'Chagua usajili ili kuwasha VPN yako.';

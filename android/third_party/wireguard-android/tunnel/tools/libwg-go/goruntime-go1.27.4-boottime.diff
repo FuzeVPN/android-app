@@ -143,3 +143,18 @@
  	LEAQ	0(SP), SI
  	MOVQ	$SYS_clock_gettime, AX
  	SYSCALL
+--- a/src/runtime/os_linux.go
++++ b/src/runtime/os_linux.go
+@@ -271,2 +271,10 @@
+-			if err == 0 {
+-				physPageSize = n
++			if err == 0 {
++				// On Android x86-64 with 16 KiB page emulation, mincore may
++				// accept 4 KiB offsets. Check only this fresh scratch mapping.
++				// Keep mincore's answer if even the aligned probe is rejected.
++				if GOOS == "android" && GOARCH == "amd64" && n < 16<<10 &&
++					madvise(add(p, n), 1, _MADV_DONTNEED) == -_EINVAL &&
++					madvise(p, 1, _MADV_DONTNEED) == 0 {
++					continue
++				}
++				physPageSize = n

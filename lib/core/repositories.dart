@@ -503,6 +503,7 @@ class VpnRuntimeState {
     this.noTunnelLeft = false,
     this.hostWithoutTunnel = false,
     this.openVpnInterfaceHeld,
+    this.storageIssue,
   });
 
   final VpnRuntimePhase phase;
@@ -555,6 +556,17 @@ class VpnRuntimeState {
 
   /// During OpenVPN recovery only. An older bridge may not report the TUN.
   final bool? openVpnInterfaceHeld;
+
+  /// During an OpenVPN recovery or a system restore only (`recovery_issue`):
+  /// the failure of the encrypted storage that keeps it from ending, once it
+  /// lasts. It goes on, a recovery with its interface held.
+  final String? storageIssue;
+
+  /// Why a recovery that goes on does not bring the tunnel back, when native
+  /// code says it: no error, but shown like one (`_noticeNativeError`).
+  String? get recoveryIssue =>
+      isStealthRecoveryStalled ? messageCode : storageIssue;
+
   List<String> get connectedIpFamilies =>
       isConnected ? ipFamilies : const <String>[];
 
@@ -609,11 +621,15 @@ class VpnRuntimeState {
     final VpnProtocol? protocol = rawProtocol is String
         ? VpnProtocol.fromApi(rawProtocol)
         : null;
-    final String? messageCode =
-        rawMessageCode is String &&
-            RegExp(r'^[a-z0-9_]{1,64}$').hasMatch(rawMessageCode)
-        ? rawMessageCode
+    String? stableCode(Object? raw) =>
+        raw is String && RegExp(r'^[a-z0-9_]{1,64}$').hasMatch(raw)
+        ? raw
         : null;
+    final String? messageCode = stableCode(rawMessageCode);
+    final bool openVpnRecovery =
+        rawPhase == 'connecting' &&
+        protocol == VpnProtocol.openVpn &&
+        messageCode == 'openvpn_reconnecting';
     DateTime? timestamp(String key) {
       final Object? raw = value[key];
       if (raw is! int || raw <= 0) return null;
@@ -664,11 +680,13 @@ class VpnRuntimeState {
       hostWithoutTunnel:
           rawPhase == 'error' && value['host_without_tunnel'] == true,
       openVpnInterfaceHeld:
-          rawPhase == 'connecting' &&
-              protocol == VpnProtocol.openVpn &&
-              messageCode == 'openvpn_reconnecting' &&
-              value['openvpn_interface_held'] is bool
+          openVpnRecovery && value['openvpn_interface_held'] is bool
           ? value['openvpn_interface_held'] as bool
+          : null,
+      storageIssue:
+          openVpnRecovery ||
+              rawPhase == 'connecting' && messageCode == 'system_vpn_restoring'
+          ? stableCode(value['recovery_issue'])
           : null,
       ipFamilies: switch (value['ip_families']) {
         ['ipv4', 'ipv6'] => const ['ipv4', 'ipv6'],
@@ -723,6 +741,7 @@ class VpnRuntimeState {
         noTunnelLeft: noTunnelLeft,
         hostWithoutTunnel: hostWithoutTunnel,
         openVpnInterfaceHeld: openVpnInterfaceHeld,
+        storageIssue: storageIssue,
       );
 
   @override

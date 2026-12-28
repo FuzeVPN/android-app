@@ -166,13 +166,13 @@ void main() {
     await f.controller.loadPlans();
     f.api.failingContexts.add(2);
     await f.controller.refreshSubscription();
-    expect(f.controller.messageKey, 'billing.comingSoon');
+    expect(f.controller.messageKey, 'billing.readError');
     f.api.failingContexts.add(3);
     await f.controller.loadPlans();
-    expect(f.controller.messageKey, 'billing.comingSoon');
+    expect(f.controller.messageKey, 'billing.readError');
     f.api.failingContexts.add(4);
     await f.controller.restorePurchases();
-    expect(f.controller.messageKey, 'billing.comingSoon');
+    expect(f.controller.messageKey, 'billing.readError');
     await f.controller.restorePurchases();
     expect(f.controller.messageKey, 'billing.restoreEmpty');
     f.gateway.plans = const [];
@@ -193,7 +193,7 @@ void main() {
     expect(f.controller.messageKey, 'billing.success');
     f.api.failingContexts.add(f.api.contextCalls + 1);
     await f.controller.refreshSubscription();
-    expect(f.controller.messageKey, 'billing.comingSoon');
+    expect(f.controller.messageKey, 'billing.readError');
   });
 }
 

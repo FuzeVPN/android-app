@@ -40,6 +40,10 @@ class AppLocalizationsId extends AppLocalizations {
       'Sesi Anda tetap tersimpan. Coba lagi untuk memulihkan akun; Anda masih dapat mengelola koneksi VPN di sini.';
 
   @override
+  String get network_cutByUpdate =>
+      'Aplikasi belum berhasil menjangkau server mana pun sejak diperbarui. Android terkadang memblokir jaringan aplikasi. Mulai ulang perangkat.';
+
+  @override
   String get action_retry => 'Coba lagi';
 
   @override
@@ -474,7 +478,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'VPN lain sedang aktif. Jika VPN itu disetel sebagai VPN selalu aktif, matikan pengaturan tersebut di pengaturan VPN Android.';
+      'VPN lain sedang aktif atau disetel sebagai “VPN selalu aktif”. Jika disetel demikian, matikan pengaturan tersebut di pengaturan VPN Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -736,7 +740,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Mulai kembali koneksi dan terima permintaan izin Android.';
+      'Terima permintaan Android. Jika tidak muncul, matikan “VPN selalu aktif” untuk aplikasi lain.';
 
   @override
   String get notice_wireguardTimeout_title => 'Server tidak merespons';
@@ -1000,6 +1004,18 @@ class AppLocalizationsId extends AppLocalizations {
   String get notice_retryLater => 'Coba lagi beberapa saat lagi.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Anda sudah terlalu sering mencoba. Tunggu dulu sebelum mencoba lagi; mungkin perlu waktu hingga satu jam.';
+
+  @override
+  String get notice_claimPending =>
+      'Langganan sudah dibayar dengan alamat email ini. Untuk membuat akun, buka email yang baru saja kami kirimkan kepada Anda.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Ada pembelian yang sedang berlangsung di situs web dengan alamat email ini. Selesaikan atau batalkan pembelian tersebut, atau gunakan alamat email lain.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1062,7 +1078,7 @@ class AppLocalizationsId extends AppLocalizations {
       'wireguard_identity_in_use': 'Identitas WireGuard sudah digunakan',
       'wireguard_configuration_invalid': 'Konfigurasi WireGuard tidak valid',
       'wireguard_operation_pending': 'Operasi WireGuard masih aktif',
-      'wireguard_start_failed': 'Pemulai WireGuard ditolak',
+      'wireguard_start_failed': 'WireGuard gagal dimulai',
       'wireguard_stop_timeout': 'Penghentian WireGuard belum dikonfirmasi',
       'wireguard_handshake_timeout': 'WireGuard tidak merespons',
       'openvpn_connection_timeout': 'OpenVPN tidak merespons',
@@ -1106,7 +1122,7 @@ class AppLocalizationsId extends AppLocalizations {
       'tun_establish_returned_null': 'Android menolak antarmuka VPN',
       'openvpn_service_start_failed': 'Layanan OpenVPN tidak tersedia',
       'openvpn_operation_timeout': 'Waktu panggilan OpenVPN habis',
-      'openvpn_start_failed': 'Pemulai OpenVPN ditolak',
+      'openvpn_start_failed': 'OpenVPN gagal dimulai',
       'openvpn_connection_failed': 'Koneksi OpenVPN terputus',
       'openvpn_core_status_error': 'OpenVPN Core berakhir dengan kesalahan',
       'openvpn_stopped_before_connected': 'OpenVPN berhenti sebelum terhubung',
@@ -1147,7 +1163,7 @@ class AppLocalizationsId extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth tidak tersedia',
       'stealth_handshake_timeout': 'Stealth tidak merespons',
       'cached_profile_unavailable': 'Tidak ada koneksi tersimpan',
-      'other': 'Kesalahan VPN asli yang tidak terklasifikasi',
+      'other': 'Kesalahan VPN tidak dikenal',
     });
     return '$_temp0';
   }
@@ -1358,13 +1374,13 @@ class AppLocalizationsId extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth memerlukan profil WireGuard yang aktif. Coba lagi saat FuzeVPN dapat dijangkau atau pilih protokol lain.',
       'stealth_engine_unavailable':
-          'Stealth tidak dapat dimulai di perangkat ini. Pilih Otomatis atau WireGuard.',
+          'Stealth tidak dapat dimulai di perangkat ini. Pilih protokol lain.',
       'stealth_handshake_timeout':
-          'Terowongan tidak merespons melalui Stealth. Coba lagi nanti atau pilih lokasi lain.',
+          'Server tidak merespons melalui Stealth. Coba lagi nanti atau pilih protokol lain.',
       'cached_profile_unavailable':
           'FuzeVPN tidak dapat dijangkau dan tidak ada koneksi tersimpan yang cocok dengan lokasi ini. Coba lagi nanti.',
       'other':
-          'Cabang asli yang tidak terdokumentasi gagal. Kirim kode diagnostik yang ditampilkan di bawah kepada dukungan.',
+          'VPN mengalami kesalahan yang tidak dikenal. Kirim kode yang ditampilkan di bawah kepada dukungan.',
     });
     return '$_temp0';
   }
@@ -1392,6 +1408,10 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Koneksi OpenVPN tidak dapat dikonfirmasi. Koneksi dihentikan demi keamanan. Coba lagi.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Aplikasi tidak dapat menyimpan data yang dilindungi. Kosongkan sebagian ruang penyimpanan di perangkat, lalu coba lagi.';
 
   @override
   String get openvpnCleanup_title => 'Profil OpenVPN dicabut';
@@ -1757,6 +1777,13 @@ class AppLocalizationsId extends AppLocalizations {
       'Pilihan Anda diterapkan untuk saat ini, tetapi tidak dapat disimpan. Coba lagi agar pilihan tetap tersimpan setelah aplikasi ditutup.';
 
   @override
+  String get notice_choicesUnread_title => 'Pilihan tidak dapat dibaca';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Aplikasi tidak dapat membaca protokol atau lokasi yang telah Anda pilih. Periksa pilihan yang ditampilkan.';
+
+  @override
   String get connection_androidDisconnectHint =>
       'Jika Android tetap mempertahankan VPN aktif, matikan VPN selalu aktif di pengaturan yang terbuka.';
 
@@ -1779,7 +1806,7 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get protection_guideBlock =>
-      'Pengaturan ini mencegah lalu lintas melewati VPN, termasuk saat koneksi terputus.';
+      'Pengaturan ini mencegah lalu lintas mengalir di luar VPN, termasuk saat koneksi terputus.';
 
   @override
   String get protection_guideWarning =>
@@ -2099,7 +2126,8 @@ class AppLocalizationsId extends AppLocalizations {
       'Belum ada paket yang tersedia. Coba lagi nanti.';
 
   @override
-  String get billing_comingSoon => 'Langganan segera tersedia.';
+  String get billing_purchaseRefused =>
+      'Akun ini tidak dapat berlangganan untuk saat ini. Pembayaran atau pengembalian dana mungkin masih diproses, atau profil Anda belum lengkap. Periksa profil Anda di situs web FuzeVPN, atau coba lagi nanti.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2247,6 +2275,26 @@ class AppLocalizationsId extends AppLocalizations {
       'Pembelian ini sudah ditautkan ke akun FuzeVPN. Masuk ke akun tersebut untuk mengakses langganan Anda.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Tanpa akun, perangkat ini tidak dapat didaftarkan lagi. Buat akun Anda atau masuk untuk menggunakan langganan Anda di sini.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Perangkat ini telah dihapus dari akun Anda, sehingga VPN-nya tidak dapat berfungsi lagi. Hentikan VPN, lalu masuk ke akun Anda untuk mendaftarkan perangkat ini lagi.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Instalasi lama telah memakai semua slot perangkat dalam langganan Anda. Buat akun Anda atau masuk untuk melihatnya dan menghapus salah satunya.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Server yang sedang digunakan perangkat ini penuh atau tidak tersedia. Coba lagi nanti. Untuk mengubah lokasi sekarang juga, buat akun Anda atau masuk.';
+
+  @override
+  String get guest_removeDevice =>
+      'Anda menggunakan FuzeVPN tanpa masuk ke akun. Setelah dihapus, perangkat ini mungkin tidak lagi memiliki akses ke langganan Anda. Untuk mempertahankan akses tersebut, buat akun Anda atau masuk terlebih dahulu.';
+
+  @override
   String get guest_signOutWarning =>
       'Anda dapat memulihkan langganan dengan memulihkan pembelian menggunakan akun Google Play yang sama.';
 
@@ -2293,6 +2341,15 @@ class AppLocalizationsId extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Sesi Anda tidak dapat diamankan di perangkat ini. Coba lagi.';
+
+  @override
+  String get guest_storageLost =>
+      'Data aplikasi yang dilindungi tidak dapat dibaca lagi di perangkat ini. Masuk kembali.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Jika Anda pernah berlangganan tanpa akun, pilih “$restore”.';
+  }
 
   @override
   String get guest_premiumRequired =>

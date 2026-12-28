@@ -3,7 +3,7 @@
     <string name="vpn_notification_channel_description">जब FuzeVPN कनेक्शन सक्रिय होता है तब दिखाता है।</string>
     <string name="vpn_notification_title">FuzeVPN</string>
     <string name="vpn_notification_connected">%1$s कनेक्शन सक्रिय है</string>
-    <string name="vpn_notification_connecting">%1$s कनेक्शन जारी है</string>
+    <string name="vpn_notification_connecting">%1$s कनेक्ट किया जा रहा है</string>
     <string name="vpn_notification_disconnecting">%1$s डिस्कनेक्ट किया जा रहा है</string>
     <string name="vpn_notification_interrupted">%1$s कनेक्शन बाधित हुआ</string>
     <string name="vpn_tile_label">FuzeVPN</string>
@@ -21,4 +21,5 @@
     <string name="vpn_notification_waiting_network">नेटवर्क की प्रतीक्षा · %1$s</string>
     <string name="vpn_tile_waiting_network">नेटवर्क की प्रतीक्षा · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
+    <string name="vpn_network_cut_by_update">अपडेट होने के बाद से ऐप किसी भी सर्वर तक नहीं पहुंच पाया है। Android कभी-कभी ऐप का नेटवर्क ब्लॉक कर देता है। डिवाइस रीस्टार्ट करें।</string>
 </resources>

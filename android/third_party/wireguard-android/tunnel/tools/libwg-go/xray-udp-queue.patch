@@ -1,5 +1,5 @@
 diff --git a/app/proxyman/inbound/worker.go b/app/proxyman/inbound/worker.go
-index 4a3bb6d..e809876 100644
+index 4a3bb6d..6c63b10 100644
 --- a/app/proxyman/inbound/worker.go
 +++ b/app/proxyman/inbound/worker.go
 @@ -286,7 +286,7 @@ func (w *udpWorker) getConnection(id connID) (*udpConn, bool) {
@@ -11,7 +11,29 @@ index 4a3bb6d..e809876 100644
  	conn := &udpConn{
  		reader: pReader,
  		writer: pWriter,
-@@ -413,7 +413,7 @@ func (w *udpWorker) clean() error {
+@@ -365,15 +365,18 @@ func (w *udpWorker) callback(b *buf.Buffer, source net.Destination, originalDest
+ 			// conn not removed by checker TODO may be lock worker here is better
+ 			if !conn.inactive {
+ 				conn.setInactive()
+-				w.removeConn(id)
++				w.removeConn(id, conn)
+ 			}
+ 		}()
+ 	}
+ }
+ 
+-func (w *udpWorker) removeConn(id connID) {
++// FuzeVPN: a newer connection of the same source may have taken its place already.
++func (w *udpWorker) removeConn(id connID, conn *udpConn) {
+ 	w.Lock()
+-	delete(w.activeConn, id)
++	if w.activeConn[id] == conn {
++		delete(w.activeConn, id)
++	}
+ 	w.Unlock()
+ }
+ 
+@@ -413,7 +416,7 @@ func (w *udpWorker) clean() error {
  func (w *udpWorker) Start() error {
  	w.activeConn = make(map[connID]*udpConn, 16)
  	ctx := context.Background()

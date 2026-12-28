@@ -278,6 +278,20 @@ void main() {
       expect(h.controller.isChangingLocation, isFalse);
     });
 
+    test('a read of the account keeps why that renewal failed', () async {
+      final h = await _signedInGuest(remaining: const Duration(seconds: 90));
+      addTearDown(h.close);
+      h.api.createFailures.add(const ApiNetworkException());
+      await h.controller.connect();
+      await pumpEventQueue();
+      final reason = h.controller.connectionFailure;
+      expect(reason?.messageKey, 'guest.serviceUnavailable');
+      // It always allowed the VPN: only a delivered session ends that reason.
+      expect(await h.controller.refreshGuestAccount(), isTrue);
+      expect(h.controller.profile?.canUseVpn, isTrue);
+      expect(h.controller.connectionFailure, same(reason));
+    });
+
     test('control: a far expiry changes location without renewal', () async {
       final h = await _signedInGuest(tunnel: connectedAt(frankfurt));
       addTearDown(h.close);

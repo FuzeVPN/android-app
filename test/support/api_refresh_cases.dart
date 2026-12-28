@@ -84,7 +84,7 @@ void apiRefreshTests() {
               expect(h.loading(devices), isTrue);
             }
             latest.reply.completeError(
-              const ApiException(statusCode: 503, errorCode: 'server_error'),
+              const ApiException(statusCode: 400, errorCode: 'invalid_request'),
             );
             await latestRequest;
             if (!olderFirst) {
@@ -93,7 +93,7 @@ void apiRefreshTests() {
             }
             expect(h.snapshotId(devices), before);
             expect(h.loading(devices), isFalse);
-            expect(h.controller.notice?.arguments['code'], 'server_error');
+            expect(h.controller.notice?.arguments['code'], 'invalid_request');
             expect(h.controller.token, 'session-a');
             expect(h.store.clearSessionCalls, 0);
           },

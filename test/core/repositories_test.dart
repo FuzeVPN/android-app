@@ -118,6 +118,53 @@ void main() {
     expect(stalled.isReconnecting, isFalse);
   });
 
+  test('une reprise OpenVPN ou une relance dit ce qui l’empêche d’aboutir, '
+      'elle seule', () {
+    VpnRuntimeState state(
+      Object? issue, {
+      String? status,
+      String? code,
+      String protocol = 'openvpn',
+    }) => VpnRuntimeState.fromWire(<Object?, Object?>{
+      'status': status ?? 'connecting',
+      'protocol': protocol,
+      'message_code': code ?? 'openvpn_reconnecting',
+      'recovery_issue': issue,
+    });
+    const String issue = 'secure_storage_read_failed';
+    expect(state(issue).recoveryIssue, issue);
+    expect(state(issue).copyWith().recoveryIssue, issue);
+    expect(state(issue).isReconnecting, isTrue);
+    expect(state(null).recoveryIssue, isNull);
+    expect(state('tls-key=secret').recoveryIssue, isNull);
+    expect(state(42).recoveryIssue, isNull);
+    expect(state(issue, status: 'error').recoveryIssue, isNull);
+    expect(state(issue, code: 'openvpn_other').recoveryIssue, isNull);
+    for (final String protocol in <String>[
+      'openvpn',
+      'wireguard',
+      'amneziawg',
+    ]) {
+      expect(
+        state(
+          issue,
+          code: 'system_vpn_restoring',
+          protocol: protocol,
+        ).recoveryIssue,
+        issue,
+        reason: protocol,
+      );
+    }
+    expect(
+      state(
+        issue,
+        code: 'wireguard_recovering',
+        protocol: 'wireguard',
+      ).recoveryIssue,
+      isNull,
+    );
+  });
+
   test('ne relaie pas de détail natif non stable comme message', () {
     final VpnRuntimeState state = VpnRuntimeState.fromWire(<Object?, Object?>{
       'phase': 'error',

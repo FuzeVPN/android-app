@@ -6,7 +6,8 @@ source filter (only 127.0.0.1:<WireGuard port> is carried), the dialer
 controller (closed by default, the current candidate only, protected sockets),
 the entry port that is never WireGuard's, Stop/Switch, which leave no
 session, pending dial or pooled XHTTP connection towards the previous
-candidate, refused REALITY negotiations, whose connections close at once
+candidate, even one that never answers, sessions, whose end leaves the next
+one alone, refused REALITY negotiations, whose connections close at once
 without costing XHTTP its pool or a real site its browser-like visit, the log
 limit, which a civil clock set back cannot mute, and the count of datagrams handed to WireGuard since Start or
 Switch, by which the application tells a reply of the candidate from a late
@@ -59,6 +60,8 @@ OFFLINE_TESTS = (
     "TestSwitchReplacesTheOutboundOnly",
     "TestStopLeavesNoSocket",
     "TestStopCancelsPendingDials",
+    "TestSilentEntryIsLeftAtOnce",
+    "TestEndOfASessionLeavesTheNextOneAlone",
     "TestPortInUse",
     "TestEntryPortIsNeverTheWireGuardPort",
     "TestStopAndSwitchCloseXHTTPConnections",

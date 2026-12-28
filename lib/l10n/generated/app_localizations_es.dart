@@ -40,6 +40,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'Tu sesión se ha conservado. Reintenta para recuperar tu cuenta; puedes seguir gestionando la conexión VPN aquí.';
 
   @override
+  String get network_cutByUpdate =>
+      'La app no ha contactado con ningún servidor desde su actualización: a veces, Android le bloquea la red. Reinicia el dispositivo.';
+
+  @override
   String get action_retry => 'Reintentar';
 
   @override
@@ -475,7 +479,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Hay otra VPN activa. Si está configurada como « VPN siempre activada », desactívalo en los ajustes de VPN de Android.';
+      'Otra VPN está activa o configurada como «VPN siempre activada». En este último caso, desactiva esa opción en los ajustes de VPN de Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -736,7 +740,7 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Vuelve a conectar y acepta la solicitud de permiso de Android.';
+      'Acepta la solicitud de Android. Si no aparece, desactiva la «VPN siempre activada» de otra app.';
 
   @override
   String get notice_wireguardTimeout_title => 'El servidor no responde';
@@ -984,9 +988,9 @@ class AppLocalizationsEs extends AppLocalizations {
       'invalid_api_response':
           'El servidor devolvió una respuesta inesperada. Inténtalo más tarde.',
       'ipv6_unavailable':
-          'El servidor no puede activar IPv6 en este momento. Reinténtelo más tarde.',
+          'El servidor no puede activar IPv6 en este momento. Reinténtalo más tarde.',
       'invalid_ip_families':
-          'La configuración del túnel está incompleta o no coincide con las direcciones autorizadas. Reinténtelo desde la aplicación.',
+          'La configuración del túnel está incompleta o no coincide con las direcciones autorizadas. Reinténtalo desde la aplicación.',
       'openvpn_renewal_expired':
           'El certificado OpenVPN ha caducado. Inicia una nueva conexión en la aplicación para renovarlo.',
       'network_offline':
@@ -1009,6 +1013,18 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get notice_retryLater =>
       'Vuelve a intentarlo dentro de unos instantes.';
+
+  @override
+  String get notice_tooManyAttempts =>
+      'Demasiados intentos. Espera antes de volver a intentarlo; puede llevar hasta una hora.';
+
+  @override
+  String get notice_claimPending =>
+      'Ya se ha pagado una suscripción con esta dirección de correo. Para crear la cuenta, abre el correo que acabamos de enviarte.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Hay una compra en curso en el sitio web con esta dirección de correo electrónico. Complétela o cancélela, o use otra dirección.';
 
   @override
   String notice_retryAfter(int seconds) {
@@ -1162,7 +1178,7 @@ class AppLocalizationsEs extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth no disponible',
       'stealth_handshake_timeout': 'Stealth no respondió',
       'cached_profile_unavailable': 'Ninguna conexión guardada',
-      'other': 'Error VPN nativo sin clasificar',
+      'other': 'Error VPN desconocido',
     });
     return '$_temp0';
   }
@@ -1171,33 +1187,33 @@ class AppLocalizationsEs extends AppLocalizations {
   String notice_native_message(String code, String protocol) {
     String _temp0 = intl.Intl.selectLogic(code, {
       'system_vpn_resume_unavailable':
-          'Android no encuentra una sesión VPN que se pueda reanudar. Inicie una nueva conexión en la aplicación.',
+          'Android no encuentra una sesión VPN que se pueda reanudar. Inicia una nueva conexión en la aplicación.',
       'system_vpn_resume_corrupt':
-          'Los datos de reanudación de VPN guardados no son válidos y no se usarán. Inicie una nueva conexión.',
+          'Los datos de reanudación de VPN guardados no son válidos y no se usarán. Inicia una nueva conexión.',
       'system_vpn_resume_session_invalid':
-          'La sesión guardada ya no permite reanudar la VPN. Vuelva a iniciar sesión en la aplicación.',
+          'La sesión guardada ya no permite reanudar la VPN. Vuelve a iniciar sesión en la aplicación.',
       'system_vpn_resume_identity_changed':
-          'La identidad VPN local ha cambiado. Se detuvo la reanudación; inicie una nueva conexión.',
+          'La identidad VPN local ha cambiado. Se detuvo la reanudación; inicia una nueva conexión.',
       'system_vpn_resume_identity_invalid':
-          'La identidad para reanudar no es válida. Inicie una nueva conexión.',
+          'La identidad para reanudar no es válida. Inicia una nueva conexión.',
       'system_vpn_resume_storage_failed':
-          'Android no pudo leer ni actualizar los datos de reanudación cifrados. Inicie una nueva conexión.',
+          'Android no pudo leer ni actualizar los datos de reanudación cifrados. Inicia una nueva conexión.',
       'system_vpn_resume_network_timeout':
-          'Android no encontró una red a tiempo para reanudar la VPN. Inténtelo de nuevo cuando haya red disponible.',
+          'Android no encontró una red a tiempo para reanudar la VPN. Inténtalo de nuevo cuando haya red disponible.',
       'system_vpn_resume_blocked':
-          'La reanudación de VPN está bloqueada. Compruebe los ajustes de Android e inicie una nueva conexión.',
+          'La reanudación de VPN está bloqueada. Comprueba los ajustes de Android e inicia una nueva conexión.',
       'system_vpn_resume_failed':
-          'Falló la reanudación de VPN de Android. Inicie una nueva conexión en la aplicación.',
+          'Falló la reanudación de VPN de Android. Inicia una nueva conexión en la aplicación.',
       'system_vpn_resume_error_invalid':
-          'Android devolvió un error de reanudación no utilizable. Inicie una nueva conexión.',
+          'Android devolvió un error de reanudación no utilizable. Inicia una nueva conexión.',
       'wireguard_identity_store_failed':
           'Android no pudo guardar la identidad WireGuard cifrada de esta cuenta.',
       'wireguard_identity_unavailable':
           'No hay una identidad WireGuard utilizable para esta conexión.',
       'vpn_host_destroyed':
-          'Se detuvo el componente de Android que alojaba la VPN. Inicie una nueva conexión.',
+          'Se detuvo el componente de Android que alojaba la VPN. Inicia una nueva conexión.',
       'vpn_host_unavailable':
-          'Android no puede crear el componente que aloja la VPN. Inténtelo de nuevo tras comprobar los ajustes de VPN.',
+          'Android no puede crear el componente que aloja la VPN. Inténtalo de nuevo tras comprobar los ajustes de VPN.',
       'openvpn_renewal_required':
           'El certificado OpenVPN no se ha podido renovar automáticamente. Inicia una nueva conexión en la aplicación.',
       'openvpn_recovery_failed':
@@ -1376,13 +1392,13 @@ class AppLocalizationsEs extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth requiere un perfil de WireGuard activo. Inténtalo de nuevo cuando puedas acceder a FuzeVPN o elige otro protocolo.',
       'stealth_engine_unavailable':
-          'Stealth no puede iniciarse en este dispositivo. Elige Automático o WireGuard.',
+          'Stealth no puede iniciarse en este dispositivo. Elige otro protocolo.',
       'stealth_handshake_timeout':
-          'El túnel no respondió a través de Stealth. Inténtalo más tarde o elige otra ubicación.',
+          'El servidor no respondió a través de Stealth. Inténtalo más tarde o elige otro protocolo.',
       'cached_profile_unavailable':
           'No se puede contactar con FuzeVPN y ninguna conexión guardada corresponde a esta ubicación. Inténtalo más tarde.',
       'other':
-          'Falló una rama nativa no documentada. Envía al soporte el código de diagnóstico mostrado abajo.',
+          'Se produjo un error desconocido en la VPN. Envía al soporte el código que aparece abajo.',
     });
     return '$_temp0';
   }
@@ -1412,6 +1428,10 @@ class AppLocalizationsEs extends AppLocalizations {
       'No se pudo confirmar la conexión OpenVPN. Se detuvo por seguridad. Inténtalo de nuevo.';
 
   @override
+  String get notice_secureWriteFailed_message =>
+      'La app no ha podido guardar sus datos protegidos. Libera espacio en el dispositivo e inténtalo de nuevo.';
+
+  @override
   String get openvpnCleanup_title => 'Perfil OpenVPN revocado';
 
   @override
@@ -1420,15 +1440,15 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get openvpnCleanup_stopFailed =>
-      'No se ha confirmado la detención de OpenVPN. Reinténtelo antes de crear un perfil nuevo.';
+      'No se ha confirmado la detención de OpenVPN. Reinténtalo antes de crear un perfil nuevo.';
 
   @override
   String get openvpnCleanup_cleanupFailed =>
-      'No se pudo eliminar por completo el perfil OpenVPN revocado. Reintente la limpieza.';
+      'No se pudo eliminar por completo el perfil OpenVPN revocado. Reintenta la limpieza.';
 
   @override
   String get openvpnCleanup_complete =>
-      'Se ha eliminado el perfil OpenVPN revocado. Pulse Conectar para crear uno nuevo.';
+      'Se ha eliminado el perfil OpenVPN revocado. Pulsa Conectar para crear uno nuevo.';
 
   @override
   String get network_title => 'Configuración de red';
@@ -1442,14 +1462,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get network_rejectedMessage =>
-      'La configuración del túnel está incompleta o no coincide con las direcciones autorizadas. Reinténtelo desde la aplicación.';
+      'La configuración del túnel está incompleta o no coincide con las direcciones autorizadas. Reinténtalo desde la aplicación.';
 
   @override
   String get network_unreadableTitle => 'Configuración local ilegible';
 
   @override
   String get network_unreadableMessage =>
-      'No se puede utilizar la configuración de red OpenVPN guardada. Vuelva a conectarse desde la aplicación para actualizarla.';
+      'No se puede utilizar la configuración de red OpenVPN guardada. Vuelve a conectarte desde la aplicación para actualizarla.';
 
   @override
   String get network_ipv4 => 'IPv4';
@@ -1469,13 +1489,13 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'VPN siempre activa; active el bloqueo fuera de la VPN';
+      'VPN siempre activada; falta activar el bloqueo fuera de la VPN';
 
   @override
   String get protection_inactive => 'Protección del sistema inactiva';
 
   @override
-  String get protection_unknown => 'Compruebe la protección del sistema';
+  String get protection_unknown => 'Comprueba la protección del sistema';
 
   @override
   String get protection_openSettings => 'Abrir ajustes de Android';
@@ -1485,14 +1505,14 @@ class AppLocalizationsEs extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android administra la VPN siempre activa y el bloqueo de conexiones fuera de la VPN. Compruebe que FuzeVPN está seleccionada y active el bloqueo en los ajustes del sistema.';
+      'Android administra la VPN siempre activada y el bloqueo de conexiones fuera de la VPN. Comprueba que FuzeVPN está seleccionada. Después, activa el bloqueo en los ajustes del sistema.';
 
   @override
   String get protection_dialogOpen => 'Abrir ajustes';
 
   @override
   String get session_systemProtectionNote =>
-      'Si Android sigue bloqueando el tráfico fuera de la VPN, abra los ajustes del sistema para comprobar o cambiar esta protección.';
+      'Si Android sigue bloqueando el tráfico fuera de la VPN, abre los ajustes del sistema para comprobar o cambiar esta protección.';
 
   @override
   String get diagnostics_title => 'Diagnóstico';
@@ -1774,6 +1794,13 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'Tu elección se aplica por ahora, pero no se ha podido guardar. Inténtalo de nuevo para conservarla al cerrar la aplicación.';
+
+  @override
+  String get notice_choicesUnread_title => 'Preferencias no recuperadas';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'La app no ha podido leer el protocolo o la ubicación que habías elegido. Comprueba los que se muestran.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2119,7 +2146,8 @@ class AppLocalizationsEs extends AppLocalizations {
       'No hay planes disponibles ahora. Inténtalo más tarde.';
 
   @override
-  String get billing_comingSoon => 'Suscripciones disponibles próximamente.';
+  String get billing_purchaseRefused =>
+      'Por ahora no es posible suscribirse con esta cuenta. Puede que aún haya un pago o un reembolso en curso, o que tu perfil esté incompleto: compruébalo en el sitio web de FuzeVPN o inténtalo más tarde.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2269,6 +2297,26 @@ class AppLocalizationsEs extends AppLocalizations {
       'Esta compra ya está vinculada a una cuenta de FuzeVPN. Inicia sesión en esa cuenta para acceder a tu suscripción.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Sin una cuenta, este dispositivo no se puede volver a registrar. Crea tu cuenta o inicia sesión para usar tu suscripción aquí.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Este dispositivo se ha eliminado de tu cuenta, así que su VPN ya no puede funcionar. Detenla y luego inicia sesión en tu cuenta para registrar el dispositivo de nuevo.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Hay instalaciones anteriores de la app que ocupan todas las plazas de tu suscripción. Crea tu cuenta o inicia sesión para verlas y eliminar una.';
+
+  @override
+  String get guest_deviceHeld =>
+      'El servidor actual de este dispositivo está lleno o no está disponible. Inténtalo más tarde. Para cambiar de ubicación ahora mismo, crea tu cuenta o inicia sesión.';
+
+  @override
+  String get guest_removeDevice =>
+      'Estás usando FuzeVPN sin haber iniciado sesión en una cuenta. Una vez eliminado, es posible que este dispositivo ya no tenga acceso a tu suscripción. Para conservar ese acceso, primero crea tu cuenta o inicia sesión.';
+
+  @override
   String get guest_signOutWarning =>
       'Puedes recuperar tu suscripción restaurando las compras con la misma cuenta de Google Play.';
 
@@ -2315,6 +2363,15 @@ class AppLocalizationsEs extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'No se ha podido proteger tu sesión en este dispositivo. Vuelve a intentarlo.';
+
+  @override
+  String get guest_storageLost =>
+      'Los datos protegidos de la app ya no se pueden leer en este dispositivo. Vuelve a iniciar sesión.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Si te habías suscrito sin cuenta, elige «$restore».';
+  }
 
   @override
   String get guest_premiumRequired =>

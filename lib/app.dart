@@ -12,6 +12,7 @@ import 'core/device_profile.dart';
 import 'core/diagnostics.dart';
 import 'core/google_credentials.dart';
 import 'core/play_billing.dart';
+import 'core/update_network.dart';
 import 'features/auth/welcome_page.dart';
 import 'features/home/home_shell.dart';
 import 'l10n/app_copy.dart';
@@ -23,7 +24,7 @@ import 'play_billing_bridge.dart';
 import 'widgets/fuze_brand.dart';
 import 'widgets/fuze_design.dart';
 import 'widgets/language_settings.dart';
-import 'widgets/notice_card.dart';
+import 'widgets/page_messages.dart';
 import 'widgets/remote_focus.dart';
 import 'widgets/television_remote.dart';
 import 'widgets/vpn_disclosure_dialog.dart';
@@ -54,7 +55,10 @@ class _FuzeVpnAppState extends State<FuzeVpnApp> with WidgetsBindingObserver {
   ApiHttpTransport? _diagnosticTransport;
   var _navigatorKey = GlobalKey<NavigatorState>();
   _RootScope? _navigatorScope;
-  bool _pendingSettled = false;
+
+  /// The restoration page is what the app shows, for as long as the account
+  /// restoration pending now lasts.
+  bool _restorationRevealed = false;
 
   /// What owns the whole screen: a mandatory cleanup replaces the application
   /// and its routes.
@@ -67,17 +71,20 @@ class _FuzeVpnAppState extends State<FuzeVpnApp> with WidgetsBindingObserver {
   /// A pending account restoration is owned by the restoration page, whatever
   /// produced it: a sign-in accepted by the server, or an automatic guest
   /// admission on resume. Once it appears and settles, drop the routes that
-  /// would hide it.
-  bool get _pendingRestorationSettled =>
-      _controller.hasPendingAccountRestoration &&
-      !_controller.isRestoringAccount &&
-      !_controller.isAuthenticating;
-
+  /// would hide it: once only, since what is open later was opened from that
+  /// page, whatever ends there, a retry or a start. So was what is open during
+  /// startup.
   void _revealPendingRestoration() {
-    final bool settled = _pendingRestorationSettled;
-    final bool appeared = settled && !_pendingSettled;
-    _pendingSettled = settled;
-    if (!appeared) return;
+    if (!_controller.hasPendingAccountRestoration) {
+      _restorationRevealed = false;
+      return;
+    }
+    if (_restorationRevealed ||
+        !_controller.isInitializing &&
+            (_controller.isRestoringAccount || _controller.isAuthenticating)) {
+      return;
+    }
+    _restorationRevealed = true;
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted || !_controller.hasPendingAccountRestoration) return;
       _navigatorKey.currentState?.popUntil((route) => route.isFirst);
@@ -109,7 +116,11 @@ class _FuzeVpnAppState extends State<FuzeVpnApp> with WidgetsBindingObserver {
         },
       );
       final NativeSecureStore store = NativeSecureStore(bridge);
-      final ApiClient api = ApiClient(baseUri: _debugBaseUri());
+      final transport = AnswerReportingTransport(IoApiHttpTransport());
+      final ApiClient api = ApiClient(
+        baseUri: _debugBaseUri(),
+        transport: transport,
+      );
       final google = NativeGoogleCredentialGateway();
       _diagnosticTransport = IoApiHttpTransport();
       _controller = VpnAppController(
@@ -117,6 +128,7 @@ class _FuzeVpnAppState extends State<FuzeVpnApp> with WidgetsBindingObserver {
         sessionStore: store,
         preferences: store,
         tunnel: bridge,
+        apiAnswered: transport.answered,
         // Fire TV has no Google Play: an account subscribed elsewhere signs in.
         billingGateway: widget.device.amazon
             ? const UnavailablePlayBillingGateway.otherStore()
@@ -131,7 +143,8 @@ class _FuzeVpnAppState extends State<FuzeVpnApp> with WidgetsBindingObserver {
     } else {
       _controller = widget.controller!;
     }
-    _pendingSettled = _pendingRestorationSettled;
+    // Nothing is open yet that could hide it.
+    _restorationRevealed = _controller.hasPendingAccountRestoration;
     _controller.addListener(_revealPendingRestoration);
     if (widget.autoInitialize) unawaited(_controller.initialize());
   }
@@ -200,9 +213,10 @@ class _FuzeVpnAppState extends State<FuzeVpnApp> with WidgetsBindingObserver {
           controller: _controller,
         ),
         _RootScope.app =>
-          _controller.isInitializing
+          _controller.isStartupHeld
               ? _StartupPage(controller: _controller)
-              : _controller.hasPendingAccountRestoration
+              : _controller.isInitializing ||
+                    _controller.hasPendingAccountRestoration
               ? _AccountRestorationPage(controller: _controller)
               : _controller.canShowHome
               ? HomeShell(controller: _controller)
@@ -279,6 +293,8 @@ class _AccountRestorationPage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final bool restoring =
+        controller.isInitializing || controller.isRestoringAccount;
     return _ApplicationStateFrame(
       key: const ValueKey('account-restoration-page'),
       title: context.copy('accountRestoration.title'),
@@ -290,56 +306,65 @@ class _AccountRestorationPage extends StatelessWidget {
         onChanged: controller.setLocale,
         compact: true,
       ),
+      noticesOf: controller,
       children: [
         _VpnStatusPanel(
           controller: controller,
           textKey: const ValueKey('restoration-vpn-status'),
         ),
         const SizedBox(height: 20),
-        if (controller.offlinePreparedTarget case final target?) ...[
-          Text(
-            '${target.locationName} · ${_offlineProtocol(context)}',
-            textAlign: TextAlign.center,
+        PageMainAction(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (controller.offlinePreparedTarget case final target?) ...[
+                Text(
+                  '${target.locationName} · ${_offlineProtocol(context)}',
+                  textAlign: TextAlign.center,
+                ),
+                const SizedBox(height: 8),
+                FilledButton.icon(
+                  key: const ValueKey('restoration-connect-vpn'),
+                  onPressed: controller.connectOfflinePrepared,
+                  icon: const Icon(Icons.shield_outlined),
+                  label: Text(context.copy('connection.connect')),
+                ),
+                const SizedBox(height: 12),
+              ],
+              FilledButton.icon(
+                key: const ValueKey('retry-account-restoration'),
+                // A running guest recovery or its Retry-After delay owns the
+                // retry.
+                onPressed:
+                    restoring ||
+                        controller.isConnecting ||
+                        controller.isGuestActionBusy ||
+                        controller.guestRetryAfter != null
+                    ? null
+                    : controller.retryAccountRestoration,
+                icon: restoring
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.refresh),
+                label: Text(context.copy('action.retry')),
+              ),
+              if (controller.guestRetryAfter case final DateTime deadline) ...[
+                const SizedBox(height: 8),
+                _RetryCountdown(deadline: deadline),
+              ],
+              if (_hasVpnToStop(controller)) ...[
+                const SizedBox(height: 12),
+                _DisconnectButton(
+                  controller: controller,
+                  buttonKey: const ValueKey('restoration-disconnect-vpn'),
+                ),
+              ],
+            ],
           ),
-          const SizedBox(height: 8),
-          FilledButton.icon(
-            key: const ValueKey('restoration-connect-vpn'),
-            onPressed: controller.connectOfflinePrepared,
-            icon: const Icon(Icons.shield_outlined),
-            label: Text(context.copy('connection.connect')),
-          ),
-          const SizedBox(height: 12),
-        ],
-        FilledButton.icon(
-          key: const ValueKey('retry-account-restoration'),
-          // A running guest recovery or its Retry-After delay owns the retry.
-          onPressed:
-              controller.isRestoringAccount ||
-                  controller.isConnecting ||
-                  controller.isGuestActionBusy ||
-                  controller.guestRetryAfter != null
-              ? null
-              : controller.retryAccountRestoration,
-          icon: controller.isRestoringAccount
-              ? const SizedBox(
-                  width: 18,
-                  height: 18,
-                  child: CircularProgressIndicator(strokeWidth: 2),
-                )
-              : const Icon(Icons.refresh),
-          label: Text(context.copy('action.retry')),
         ),
-        if (controller.guestRetryAfter case final DateTime deadline) ...[
-          const SizedBox(height: 8),
-          _RetryCountdown(deadline: deadline),
-        ],
-        if (_hasVpnToStop(controller)) ...[
-          const SizedBox(height: 12),
-          _DisconnectButton(
-            controller: controller,
-            buttonKey: const ValueKey('restoration-disconnect-vpn'),
-          ),
-        ],
         // A TV has no VPN settings to open.
         if (controller.supportsSystemProtectionSettings &&
             !DeviceProfile.of(context).television) ...[
@@ -355,13 +380,6 @@ class _AccountRestorationPage extends StatelessWidget {
           onPressed: controller.signOut,
           child: Text(context.copy('settings.signOut')),
         ),
-        if (controller.notice != null) ...[
-          const SizedBox(height: 16),
-          NoticeCard(
-            notice: controller.notice,
-            onDismiss: controller.clearNotice,
-          ),
-        ],
       ],
     );
   }
@@ -438,6 +456,13 @@ class _DisconnectButton extends StatelessWidget {
       onPressed:
           controller.presentedTunnelPhase == VpnRuntimePhase.disconnecting
           ? null
+          // As Cancel on the connection card: until a VPN is established,
+          // Android's settings, where a permanent one is stopped, hold nothing
+          // of a start under way here.
+          : controller.isConnecting &&
+                !controller.isConnected &&
+                !controller.tunnelState.isReconnecting
+          ? controller.cancelConnectionAttempt
           : controller.requestUserDisconnect,
       icon: compact ? null : const Icon(Icons.link_off),
       label: Text(
@@ -684,6 +709,7 @@ class _ApplicationStateFrame extends StatelessWidget {
     required this.message,
     required this.icon,
     required this.children,
+    this.noticesOf,
     this.headerAction,
   });
 
@@ -691,69 +717,79 @@ class _ApplicationStateFrame extends StatelessWidget {
   final String message;
   final IconData icon;
   final List<Widget> children;
+
+  /// Set for a page that tells them.
+  final VpnAppController? noticesOf;
   final Widget? headerAction;
+
+  static const double _maxWidth = 520;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     body: SafeArea(
-      child: LayoutBuilder(
-        builder: (context, constraints) => SingleChildScrollView(
-          padding: const EdgeInsets.all(24),
-          child: ConstrainedBox(
-            constraints: BoxConstraints(
-              minHeight: constraints.maxHeight > 48
-                  ? constraints.maxHeight - 48
-                  : 0,
-            ),
-            child: Center(
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 520),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Wrap(
-                      alignment: WrapAlignment.spaceBetween,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      spacing: 16,
-                      runSpacing: 12,
-                      children: [
-                        const FuzeBrand(emblemSize: 32),
-                        if (headerAction != null) headerAction!,
-                      ],
-                    ),
-                    const SizedBox(height: 24),
-                    FuzePanel(
-                      child: Column(
-                        mainAxisSize: MainAxisSize.min,
-                        crossAxisAlignment: CrossAxisAlignment.stretch,
+      child: PageMessages(
+        notice: noticesOf?.notice,
+        onNoticeDismissed: () => noticesOf?.clearNotice(),
+        maxWidth: _maxWidth,
+        child: LayoutBuilder(
+          builder: (context, constraints) => SingleChildScrollView(
+            padding: const EdgeInsets.all(24),
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: constraints.maxHeight > 48
+                    ? constraints.maxHeight - 48
+                    : 0,
+              ),
+              child: Center(
+                child: ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: _maxWidth),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      Wrap(
+                        alignment: WrapAlignment.spaceBetween,
+                        crossAxisAlignment: WrapCrossAlignment.center,
+                        spacing: 16,
+                        runSpacing: 12,
                         children: [
-                          Align(
-                            alignment: AlignmentDirectional.centerStart,
-                            child: ExcludeSemantics(
-                              child: Container(
-                                width: 48,
-                                height: 48,
-                                alignment: Alignment.center,
-                                decoration: BoxDecoration(
-                                  color: FuzeVpnTheme.signal,
-                                  borderRadius: BorderRadius.circular(8),
-                                ),
-                                child: Icon(icon, color: FuzeVpnTheme.ink),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(height: 16),
-                          FuzePageHeader(
-                            title: title,
-                            description: message,
-                            compact: true,
-                          ),
-                          ...children,
+                          const FuzeBrand(emblemSize: 32),
+                          if (headerAction != null) headerAction!,
                         ],
                       ),
-                    ),
-                  ],
+                      const SizedBox(height: 24),
+                      FuzePanel(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: ExcludeSemantics(
+                                child: Container(
+                                  width: 48,
+                                  height: 48,
+                                  alignment: Alignment.center,
+                                  decoration: BoxDecoration(
+                                    color: FuzeVpnTheme.signal,
+                                    borderRadius: BorderRadius.circular(8),
+                                  ),
+                                  child: Icon(icon, color: FuzeVpnTheme.ink),
+                                ),
+                              ),
+                            ),
+                            const SizedBox(height: 16),
+                            FuzePageHeader(
+                              title: title,
+                              description: message,
+                              compact: true,
+                            ),
+                            ...children,
+                          ],
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ),

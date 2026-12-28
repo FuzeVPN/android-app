@@ -40,6 +40,10 @@ class AppLocalizationsRo extends AppLocalizations {
       'Sesiunea a fost păstrată. Încearcă din nou pentru a-ți restaura contul; poți gestiona în continuare conexiunea VPN aici.';
 
   @override
+  String get network_cutByUpdate =>
+      'De la actualizare, aplicația nu a reușit să contacteze niciun server: Android îi blochează uneori accesul la rețea. Repornește dispozitivul.';
+
+  @override
   String get action_retry => 'Încearcă din nou';
 
   @override
@@ -298,7 +302,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Recomandat. FuzeVPN folosește cea mai rapidă conexiune și schimbă protocolul doar dacă rețeaua dumneavoastră o blochează. Nu trebuie să configurați nimic.';
+      'Recomandat. FuzeVPN folosește cea mai rapidă conexiune și schimbă protocolul doar dacă rețeaua ta o blochează. Nu trebuie să configurezi nimic.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -313,11 +317,11 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get connection_protocolStealthHint =>
-      'Ca ultimă soluție, pentru rețelele care blochează toate VPN-urile. Mai lent decât celelalte protocoale: folosiți-l doar dacă niciun altul nu se conectează.';
+      'Ca ultimă soluție, pentru rețelele care blochează toate VPN-urile. Mai lent decât celelalte protocoale: folosește-l doar dacă niciun altul nu se conectează.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'Pentru rețelele care blochează WireGuard. Alegeți-l doar dacă altfel conexiunea nu reușește.';
+      'Pentru rețelele care blochează WireGuard. Alege-l doar dacă altfel conexiunea nu reușește.';
 
   @override
   String get connection_renewAmneziaTitle =>
@@ -475,7 +479,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Un alt VPN este activ. Dacă este setat ca „VPN activat permanent”, dezactivează această opțiune în setările VPN din Android.';
+      'Un alt VPN este activ sau setat ca „VPN activat permanent”. În acest din urmă caz, dezactivează opțiunea în setările VPN din Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -576,7 +580,7 @@ class AppLocalizationsRo extends AppLocalizations {
   String get settings_account => 'Cont';
 
   @override
-  String get settings_signOut => 'Deconectare';
+  String get settings_signOut => 'Ieși din cont';
 
   @override
   String get settings_privacy => 'Politica de confidențialitate';
@@ -639,7 +643,7 @@ class AppLocalizationsRo extends AppLocalizations {
   }
 
   @override
-  String get dialog_signOut => 'Te deconectezi?';
+  String get dialog_signOut => 'Vrei să ieși din cont?';
 
   @override
   String get dialog_signOutMessage =>
@@ -649,16 +653,16 @@ class AppLocalizationsRo extends AppLocalizations {
   String get action_cancel => 'Anulează';
 
   @override
-  String get action_close => 'Închideți';
+  String get action_close => 'Închide';
 
   @override
-  String get action_copy => 'Copiați';
+  String get action_copy => 'Copiază';
 
   @override
   String get action_update => 'Actualizează';
 
   @override
-  String get action_signOut => 'Deconectare';
+  String get action_signOut => 'Ieși din cont';
 
   @override
   String get notice_close => 'Închide mesajul';
@@ -739,7 +743,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Pornește din nou conexiunea și acceptă solicitarea de permisiune Android.';
+      'Acceptă solicitarea Android. Dacă nu apare, dezactivează „VPN activat permanent” pentru altă aplicație.';
 
   @override
   String get notice_wireguardTimeout_title => 'Serverul nu răspunde';
@@ -1014,6 +1018,18 @@ class AppLocalizationsRo extends AppLocalizations {
   String get notice_retryLater => 'Încearcă din nou peste câteva momente.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Prea multe încercări. Așteaptă înainte de a încerca din nou; poate dura până la o oră.';
+
+  @override
+  String get notice_claimPending =>
+      'Un abonament a fost deja plătit cu această adresă de e-mail. Pentru a crea contul, deschide e-mailul pe care tocmai ți l-am trimis.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Pe site este în curs o achiziție cu această adresă de e-mail. Finalizați sau anulați achiziția ori folosiți altă adresă.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1173,7 +1189,7 @@ class AppLocalizationsRo extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth indisponibil',
       'stealth_handshake_timeout': 'Stealth nu a răspuns',
       'cached_profile_unavailable': 'Nicio conexiune salvată',
-      'other': 'Eroare VPN nativă neclasificată',
+      'other': 'Eroare VPN necunoscută',
     });
     return '$_temp0';
   }
@@ -1387,13 +1403,13 @@ class AppLocalizationsRo extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth necesită un profil WireGuard activ. Încearcă din nou când FuzeVPN este accesibil sau alege alt protocol.',
       'stealth_engine_unavailable':
-          'Stealth nu poate porni pe acest dispozitiv. Alege Automat sau WireGuard.',
+          'Stealth nu poate porni pe acest dispozitiv. Alege alt protocol.',
       'stealth_handshake_timeout':
-          'Tunelul nu a răspuns prin Stealth. Încearcă mai târziu sau alege altă locație.',
+          'Serverul nu a răspuns prin Stealth. Încearcă din nou mai târziu sau alege alt protocol.',
       'cached_profile_unavailable':
           'FuzeVPN nu poate fi accesat și nicio conexiune salvată nu corespunde acestei locații. Încearcă mai târziu.',
       'other':
-          'O ramură nativă nedocumentată a eșuat. Trimite codul de diagnosticare afișat mai jos serviciului de asistență.',
+          'VPN-ul a întâmpinat o eroare necunoscută. Trimite serviciului de asistență codul afișat mai jos.',
     });
     return '$_temp0';
   }
@@ -1421,6 +1437,10 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Conexiunea OpenVPN nu a putut fi confirmată. A fost oprită pentru siguranță. Încearcă din nou.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Aplicația nu și-a putut salva datele protejate. Eliberează spațiu pe dispozitiv, apoi încearcă din nou.';
 
   @override
   String get openvpnCleanup_title => 'Profilul OpenVPN a fost revocat';
@@ -1481,7 +1501,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'VPN-ul permanent este activat; activează blocarea în afara VPN-ului';
+      'VPN activat permanent; blocarea în afara VPN-ului trebuie activată';
 
   @override
   String get protection_inactive => 'Protecția sistemului este inactivă';
@@ -1497,7 +1517,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android gestionează VPN-ul permanent și blocarea conexiunilor din afara VPN-ului. Verifică dacă FuzeVPN este selectat și activează blocarea în setările sistemului.';
+      'Android gestionează opțiunea „VPN activat permanent” și blocarea conexiunilor din afara VPN-ului. Verifică dacă FuzeVPN este selectat, apoi activează blocarea în setările sistemului.';
 
   @override
   String get protection_dialogOpen => 'Deschide setările';
@@ -1789,6 +1809,13 @@ class AppLocalizationsRo extends AppLocalizations {
       'Alegerea ta se aplică momentan, dar nu a putut fi salvată. Încearcă din nou pentru a o păstra după închiderea aplicației.';
 
   @override
+  String get notice_choicesUnread_title => 'Preferințele nu au putut fi citite';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Aplicația nu a putut citi protocolul sau locația pe care le-ai ales. Verifică-le pe cele afișate.';
+
+  @override
   String get connection_androidDisconnectHint =>
       'Dacă Android menține VPN-ul activ, dezactivează „VPN activat permanent” din setările care se deschid.';
 
@@ -2066,7 +2093,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get externalLink_elsewhere =>
-      'Deschideți acest link pe telefon sau pe computer.';
+      'Deschide acest link pe telefon sau pe computer.';
 
   @override
   String get externalLink_copy => 'Copiază linkul';
@@ -2135,7 +2162,8 @@ class AppLocalizationsRo extends AppLocalizations {
       'Nu există planuri disponibile acum. Încearcă mai târziu.';
 
   @override
-  String get billing_comingSoon => 'Abonamente disponibile în curând.';
+  String get billing_purchaseRefused =>
+      'Momentan nu te poți abona cu acest cont. Este posibil ca o plată sau o rambursare să fie încă în curs ori ca profilul tău să fie incomplet: verifică-l pe site-ul FuzeVPN sau încearcă din nou mai târziu.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2230,7 +2258,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get billing_otherStore =>
-      'Abonamentele nu pot fi cumpărate pe acest dispozitiv. Abonează-te din aplicația FuzeVPN de pe un telefon Android, apoi conectează-te aici cu același cont.';
+      'Abonamentele nu pot fi cumpărate pe acest dispozitiv. Abonează-te din aplicația FuzeVPN de pe un telefon Android, apoi autentifică-te aici cu același cont.';
 
   @override
   String get welcome_title => 'VPN-ul tău, fără complicații.';
@@ -2258,7 +2286,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get guest_existingSubscriberSignIn =>
-      'Ai deja un abonament? Conectează-te';
+      'Ai deja un abonament? Autentifică-te';
 
   @override
   String get guest_claimTitle => 'Ia FuzeVPN cu tine';
@@ -2282,7 +2310,27 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get guest_loginRequired =>
-      'Această achiziție este deja asociată unui cont FuzeVPN. Conectează-te la acel cont pentru a accesa abonamentul.';
+      'Această achiziție este deja asociată unui cont FuzeVPN. Autentifică-te în acel cont pentru a accesa abonamentul.';
+
+  @override
+  String get guest_deviceBlocked =>
+      'Fără cont, acest dispozitiv nu poate fi înregistrat din nou. Creează-ți contul sau autentifică-te pentru a folosi abonamentul aici.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Acest dispozitiv a fost eliminat din contul tău, așa că VPN-ul lui nu mai poate funcționa. Oprește VPN-ul, apoi autentifică-te în cont pentru a înregistra din nou dispozitivul.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Instalări mai vechi ale aplicației ocupă toate locurile din abonamentul tău. Creează-ți contul sau autentifică-te pentru a le vedea și a elimina una.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Serverul actual al acestui dispozitiv este plin sau indisponibil. Încearcă din nou mai târziu. Pentru a schimba locația chiar acum, creează-ți contul sau autentifică-te.';
+
+  @override
+  String get guest_removeDevice =>
+      'Folosești FuzeVPN fără să fii autentificat într-un cont. După eliminare, este posibil ca acest dispozitiv să nu mai aibă acces la abonamentul tău. Pentru a păstra accesul, creează-ți mai întâi contul sau autentifică-te.';
 
   @override
   String get guest_signOutWarning =>
@@ -2290,7 +2338,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get guest_profileUnavailable =>
-      'Contul tău este deja asociat. Conectează-te pentru a vedea și gestiona informațiile tale.';
+      'Contul tău este deja asociat. Autentifică-te pentru a vedea și gestiona informațiile tale.';
 
   @override
   String get billing_acceptance =>
@@ -2322,7 +2370,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get guest_emailExists =>
-      'Această adresă de e-mail este deja folosită. Alege altă adresă sau conectează-te la contul existent. Achiziția rămâne disponibilă prin Google Play.';
+      'Această adresă de e-mail este deja folosită. Alege altă adresă sau autentifică-te în contul existent. Achiziția rămâne disponibilă prin Google Play.';
 
   @override
   String get guest_claimError =>
@@ -2331,6 +2379,15 @@ class AppLocalizationsRo extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Sesiunea nu a putut fi salvată în siguranță pe acest dispozitiv. Încearcă din nou.';
+
+  @override
+  String get guest_storageLost =>
+      'Datele protejate ale aplicației nu mai pot fi citite pe acest dispozitiv. Autentifică-te din nou.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Dacă te-ai abonat fără cont, alege „$restore”.';
+  }
 
   @override
   String get guest_premiumRequired =>
@@ -2475,7 +2532,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get google_intentMismatch =>
-      'O încercare anterioară de conectare cu Google este încă în așteptare. Anuleaz-o înainte de a începe această operațiune.';
+      'O încercare anterioară de autentificare cu Google este încă în așteptare. Anuleaz-o înainte de a începe această operațiune.';
 
   @override
   String get google_challengeBlocked =>
@@ -2590,7 +2647,7 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get locations_favoriteLoadFailed =>
-      'Favoritele nu au putut fi încărcate. Încercați din nou.';
+      'Favoritele nu au putut fi încărcate. Încearcă din nou.';
 
   @override
   String get locations_favoritesLoading => 'Se încarcă favoritele…';

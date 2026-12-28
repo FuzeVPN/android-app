@@ -40,6 +40,10 @@ class AppLocalizationsNb extends AppLocalizations {
       'Økten din er bevart. Prøv igjen for å gjenopprette kontoen; du kan fortsatt administrere VPN-tilkoblingen her.';
 
   @override
+  String get network_cutByUpdate =>
+      'Appen har ikke fått kontakt med noen server siden oppdateringen: Android blokkerer noen ganger appens nettverkstilgang. Start enheten på nytt.';
+
+  @override
   String get action_retry => 'Prøv igjen';
 
   @override
@@ -472,7 +476,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'En annen VPN er aktiv. Hvis den er satt som «Alltid-på-VPN», slår du det av i VPN-innstillingene i Android.';
+      'En annen VPN er aktiv eller satt som «Alltid-på-VPN». I det siste tilfellet slår du av denne innstillingen i VPN-innstillingene i Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -732,7 +736,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Start tilkoblingen på nytt og godta Android-tillatelsesforespørselen.';
+      'Godta Android-forespørselen. Hvis den ikke vises, slår du av «Alltid-på-VPN» for en annen app.';
 
   @override
   String get notice_wireguardTimeout_title => 'Serveren svarer ikke';
@@ -999,6 +1003,18 @@ class AppLocalizationsNb extends AppLocalizations {
   String get notice_retryLater => 'Prøv igjen om noen øyeblikk.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Du har prøvd for mange ganger. Vent før du prøver igjen; det kan ta opptil en time.';
+
+  @override
+  String get notice_claimPending =>
+      'Et abonnement er allerede betalt med denne e-postadressen. Åpne e-posten vi nettopp har sendt deg, for å opprette kontoen.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Et kjøp med denne e-postadressen pågår på nettstedet. Fullfør eller avbryt kjøpet, eller bruk en annen e-postadresse.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1072,7 +1088,7 @@ class AppLocalizationsNb extends AppLocalizations {
       'openvpn_operation_pending': 'OpenVPN-økten er fortsatt aktiv',
       'openvpn_stop_timeout': 'OpenVPN-stoppet er ikke bekreftet',
       'openvpn_profile_unavailable': 'Lokal OpenVPN-profil mangler',
-      'openvpn_native_failed': 'Det opprinnelige OpenVPN-kallet ble avbrutt',
+      'openvpn_native_failed': 'Det interne OpenVPN-kallet ble avbrutt',
       'openvpn_key_generation_failed':
           'Kunne ikke opprette OpenVPN P-256-nøkkel',
       'openvpn_csr_generation_failed': 'Kunne ikke opprette OpenVPN CSR',
@@ -1131,7 +1147,7 @@ class AppLocalizationsNb extends AppLocalizations {
       'openvpn_certificate_expired': 'OpenVPN-sertifikatet er utløpt',
       'tunnel_active_for_another_account':
           'En annen kontos tunnel er fortsatt aktiv',
-      'tunnel_already_active': 'Opprinnelig tunnel er allerede aktiv',
+      'tunnel_already_active': 'En VPN-tunnel er allerede aktiv',
       'tunnel_stop_timeout': 'Stopp av $protocol er ikke bekreftet',
       'tunnel_disconnected': '$protocol ble avbrutt',
       'native_bridge_unavailable': 'Android-broen er utilgjengelig',
@@ -1152,7 +1168,7 @@ class AppLocalizationsNb extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth er ikke tilgjengelig',
       'stealth_handshake_timeout': 'Stealth svarte ikke',
       'cached_profile_unavailable': 'Ingen lagret tilkobling',
-      'other': 'Uklassifisert opprinnelig VPN-feil',
+      'other': 'Ukjent VPN-feil',
     });
     return '$_temp0';
   }
@@ -1211,7 +1227,7 @@ class AppLocalizationsNb extends AppLocalizations {
       'wireguard_configuration_invalid':
           'Den mottatte WireGuard-adressen, DNS-en, servernøkkelen eller rutene er ugyldige.',
       'wireguard_operation_pending':
-          'Den forrige WireGuard-operasjonen har ennå ikke frigitt den opprinnelige tjenesten.',
+          'Den forrige WireGuard-operasjonen har ennå ikke frigitt den interne tjenesten.',
       'wireguard_start_failed':
           'WireGuard-motoren avviste aktiveringen av konfigurasjonen.',
       'wireguard_stop_timeout':
@@ -1223,9 +1239,9 @@ class AppLocalizationsNb extends AppLocalizations {
       'openvpn_core_unavailable':
           'Denne appversjonen inneholder ingen brukbar OpenVPN-motor.',
       'openvpn_operation_pending':
-          'Den opprinnelige motoren holder fortsatt den forrige OpenVPN-økten og nekter å opprette en ny.',
+          'VPN-motoren holder fortsatt på den forrige OpenVPN-økten og nekter å opprette en ny.',
       'openvpn_stop_timeout':
-          'OpenVPN Core bekreftet ikke at den opprinnelige økten ble stoppet og ødelagt innen tidsfristen.',
+          'OpenVPN Core bekreftet ikke at den interne økten ble stoppet og fjernet innen tidsfristen.',
       'openvpn_profile_unavailable':
           'Ingen godkjent OpenVPN-profil kan leses for denne tilkoblingen.',
       'openvpn_native_failed':
@@ -1239,7 +1255,7 @@ class AppLocalizationsNb extends AppLocalizations {
       'openvpn_identity_clear_failed':
           'Android kunne ikke fjerne hele den lokale OpenVPN-identiteten for denne kontoen.',
       'openvpn_identity_in_use':
-          'En opprinnelig OpenVPN-økt bruker fortsatt enhetens nøkkel eller sertifikat.',
+          'En intern OpenVPN-økt bruker fortsatt enhetens nøkkel eller sertifikat.',
       'openvpn_tls_verification_required':
           'Profilen krever ikke uttrykkelig bekreftelse av serversertifikatet.',
       'openvpn_cipher_invalid':
@@ -1300,9 +1316,9 @@ class AppLocalizationsNb extends AppLocalizations {
       'openvpn_connection_failed':
           'OpenVPN Core stoppet før CONNECTED-hendelsen ble sendt.',
       'openvpn_core_status_error':
-          'Den opprinnelige OpenVPN-løkken avsluttet med en feil uten en mer spesifikk slutthendelse.',
+          'Den interne OpenVPN-løkken ble avsluttet med en feil uten en mer spesifikk slutthendelse.',
       'openvpn_stopped_before_connected':
-          'Den opprinnelige OpenVPN-løkken stoppet før CONNECTED, uten en uttrykkelig Core-feil.',
+          'Den interne OpenVPN-løkken stoppet før CONNECTED, uten en uttrykkelig Core-feil.',
       'openvpn_auth_failed': 'OpenVPN-serveren avviste profilgodkjenningen.',
       'openvpn_client_setup_failed':
           'OpenVPN Core kunne ikke klargjøre klienten før nettverkstilkoblingen.',
@@ -1337,7 +1353,7 @@ class AppLocalizationsNb extends AppLocalizations {
       'tunnel_stop_timeout':
           '$protocol-motoren bekreftet ikke frigjøringen av VPN-grensesnittet innen tidsfristen.',
       'tunnel_disconnected':
-          'Den opprinnelige motoren rapporterte at tunnelen ble avsluttet uventet etter oppstart.',
+          'VPN-motoren rapporterte at tunnelen ble avsluttet uventet etter oppstart.',
       'native_bridge_unavailable':
           'Appen får ikke tilgang til Androids VPN-tjeneste. Lukk og åpne appen på nytt, og prøv igjen.',
       'native_operation_failed':
@@ -1345,9 +1361,9 @@ class AppLocalizationsNb extends AppLocalizations {
       'invalid_arguments':
           'Informasjonen som trengs for denne VPN-operasjonen, er ufullstendig. Prøv igjen. Kjør diagnostikk hvis problemet fortsetter.',
       'invalid_account_id':
-          'Den opprinnelige operasjonen er ikke knyttet til en gyldig kontoidentifikator.',
+          'Den interne operasjonen er ikke knyttet til en gyldig kontoidentifikator.',
       'invalid_device_id':
-          'Enhetsidentifikatoren som ble sendt til den opprinnelige motoren, mangler eller er ugyldig.',
+          'Enhetsidentifikatoren som ble sendt til VPN-motoren, mangler eller er ugyldig.',
       'storage_key_not_allowed':
           'Android-broen blokkerte en nøkkel utenfor listen over tillatt lagring.',
       'secure_storage_read_failed':
@@ -1362,13 +1378,13 @@ class AppLocalizationsNb extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth krever en aktiv WireGuard-profil. Prøv igjen når du får kontakt med FuzeVPN, eller velg en annen protokoll.',
       'stealth_engine_unavailable':
-          'Stealth kan ikke starte på denne enheten. Velg Automatisk eller WireGuard.',
+          'Stealth kan ikke starte på denne enheten. Velg en annen protokoll.',
       'stealth_handshake_timeout':
-          'Tunnelen svarte ikke via Stealth. Prøv igjen senere, eller velg en annen plassering.',
+          'Serveren svarte ikke via Stealth. Prøv igjen senere, eller velg en annen protokoll.',
       'cached_profile_unavailable':
-          'FuzeVPN kan ikke nås, og ingen lagret tilkobling passer til denne plasseringen. Prøv igjen senere.',
+          'FuzeVPN kan ikke nås, og ingen lagret tilkobling passer til denne lokasjonen. Prøv igjen senere.',
       'other':
-          'En udokumentert opprinnelig gren mislyktes. Send diagnostikkoden som vises nedenfor, til kundestøtte.',
+          'Det oppstod en ukjent feil i VPN. Send koden som vises nedenfor, til kundestøtte.',
     });
     return '$_temp0';
   }
@@ -1396,6 +1412,10 @@ class AppLocalizationsNb extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN-tilkoblingen kunne ikke bekreftes. Den ble stoppet av sikkerhetshensyn. Prøv igjen.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Appen kunne ikke lagre de beskyttede dataene sine. Frigjør plass på enheten, og prøv igjen.';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN-profil tilbakekalt';
@@ -1455,7 +1475,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'Alltid på-VPN er aktivert; slå på blokkering utenfor VPN';
+      'Alltid-på-VPN er aktivert; slå på blokkering utenfor VPN';
 
   @override
   String get protection_inactive => 'Systembeskyttelse inaktiv';
@@ -1471,7 +1491,7 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android styrer alltid på-VPN og blokkering av tilkoblinger utenfor VPN. Kontroller at FuzeVPN er valgt, og aktiver blokkering i systeminnstillingene.';
+      'Android styrer «Alltid-på-VPN» og blokkering av tilkoblinger utenfor VPN. Kontroller at FuzeVPN er valgt, og aktiver blokkering i systeminnstillingene.';
 
   @override
   String get protection_dialogOpen => 'Åpne innstillinger';
@@ -1758,6 +1778,13 @@ class AppLocalizationsNb extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'Valget ditt brukes nå, men kunne ikke lagres. Prøv igjen for å beholde det etter at appen lukkes.';
+
+  @override
+  String get notice_choicesUnread_title => 'Valgene ble ikke lastet inn';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Appen kunne ikke laste inn protokollen eller lokasjonen du hadde valgt. Kontroller valgene som vises.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2103,7 +2130,8 @@ class AppLocalizationsNb extends AppLocalizations {
       'Ingen abonnementer er tilgjengelige nå. Prøv igjen senere.';
 
   @override
-  String get billing_comingSoon => 'Abonnementer kommer snart.';
+  String get billing_purchaseRefused =>
+      'Du kan ikke abonnere med denne kontoen akkurat nå. En betaling eller refusjon er kanskje fortsatt under behandling, eller så er profilen din ufullstendig. Sjekk profilen din på FuzeVPN-nettstedet, eller prøv igjen senere.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2252,6 +2280,26 @@ class AppLocalizationsNb extends AppLocalizations {
       'Dette kjøpet er allerede knyttet til en FuzeVPN-konto. Logg inn på den kontoen for å bruke abonnementet ditt.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Uten en konto kan ikke denne enheten registreres på nytt. Opprett kontoen din eller logg inn for å bruke abonnementet ditt her.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Denne enheten er fjernet fra kontoen din, så VPN kan ikke lenger fungere på den. Stopp VPN, og logg deretter inn på kontoen din for å registrere enheten igjen.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Eldre installasjoner opptar alle enhetsplassene i abonnementet ditt. Opprett kontoen din eller logg inn for å se dem og fjerne en av dem.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Serveren denne enheten bruker nå, er full eller utilgjengelig. Prøv igjen senere. Hvis du vil endre lokasjon med en gang, må du opprette kontoen din eller logge inn.';
+
+  @override
+  String get guest_removeDevice =>
+      'Du bruker FuzeVPN uten å være logget inn på en konto. Når enheten er fjernet, har den kanskje ikke lenger tilgang til abonnementet ditt. Hvis du vil beholde tilgangen, må du først opprette kontoen din eller logge inn.';
+
+  @override
   String get guest_signOutWarning =>
       'Du kan få tilbake abonnementet ved å gjenopprette kjøp med den samme Google Play-kontoen.';
 
@@ -2298,6 +2346,15 @@ class AppLocalizationsNb extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Økten din kunne ikke lagres sikkert på denne enheten. Prøv igjen.';
+
+  @override
+  String get guest_storageLost =>
+      'De beskyttede dataene til appen kan ikke lenger leses på denne enheten. Logg inn på nytt.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Hvis du hadde kjøpt et abonnement uten konto, velger du «$restore».';
+  }
 
   @override
   String get guest_premiumRequired =>

@@ -40,6 +40,10 @@ class AppLocalizationsJa extends AppLocalizations {
       'セッションは保持されています。再試行してアカウントを復元してください。ここではVPN接続を引き続き管理できます。';
 
   @override
+  String get network_cutByUpdate =>
+      'アプリの更新後、どのサーバーにも接続できていません。Androidがアプリのネットワークをブロックすることがあります。デバイスを再起動してください。';
+
+  @override
   String get action_retry => '再試行';
 
   @override
@@ -95,7 +99,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get auth_stepAccount => 'アカウント';
 
   @override
-  String get auth_stepIdentity => '本人確認';
+  String get auth_stepIdentity => '氏名と電話番号';
 
   @override
   String get auth_stepAddress => '住所と同意事項';
@@ -458,7 +462,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      '別のVPNが有効になっています。「常時接続 VPN」に設定されている場合は、AndroidのVPN設定でオフにしてください。';
+      '別のVPNが有効になっているか、「常時接続 VPN」に設定されています。「常時接続 VPN」に設定されている場合は、AndroidのVPN設定でオフにしてください。';
 
   @override
   String get status_unprotectedDetail => 'VPNに接続されていません。通信は保護されていません。';
@@ -499,7 +503,7 @@ class AppLocalizationsJa extends AppLocalizations {
   }
 
   @override
-  String get devices_refresh => 'デバイスを更新';
+  String get devices_refresh => 'デバイスのリストを更新';
 
   @override
   String get devices_empty => 'VPNデバイスはまだ登録されていません。';
@@ -704,7 +708,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      '接続をもう一度開始し、Androidの権限リクエストを承認してください。';
+      'Androidのリクエストを承認してください。表示されない場合は、別のアプリの「常時接続 VPN」をオフにしてください。';
 
   @override
   String get notice_wireguardTimeout_title => 'サーバーが応答していません';
@@ -766,7 +770,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'openvpn_renewal_unexpected': 'OpenVPNを更新できませんでした',
       'location_migration_blocked': '場所の変更がブロックされました',
       'location_migration_slow': '場所の変更がまだ進行中です',
-      'location_migration_conflict': '場所の変更には更新が必要です',
+      'location_migration_conflict': '場所の変更情報が最新ではありません',
       'location_migration_verification_failed': '場所の変更を確認できません',
       'location_migration_device_changed': '場所の変更中にデバイスが変更されました',
       'tunnel_stop_failed': '場所を変更できません',
@@ -789,7 +793,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'location_migration_pending': '$targetへの移動はまだ準備中です。デバイスを作り直さずに再開できます。',
       'vpn_sign_in_required': 'VPNを開始する前に、アカウントにサインインしてください。',
       'protocol_unavailable_at_location':
-          '選択したプロトコルはこの場所では提供されていません。場所を更新するか、別のプロトコルを選択してください。',
+          '選択したプロトコルはこの場所では提供されていません。場所のリストを更新するか、別のプロトコルを選択してください。',
       'vpn_permission_denied':
           'AndroidがVPN権限を拒否しました。接続をもう一度開始し、システムのリクエストを承認してください。',
       'vpn_permission_other_vpn':
@@ -804,18 +808,18 @@ class AppLocalizationsJa extends AppLocalizations {
       'device_revoked': 'デバイスのVPNアクセスが取り消され、ローカルの秘密情報が削除されました。',
       'revoke_unexpected': 'デバイスを削除できませんでした。リストを更新して、もう一度試してください。',
       'identity_renewal_unexpected':
-          '新しいVPN IDを作成できませんでした。デバイスを更新して、もう一度試してください。',
+          '新しいVPN IDを作成できませんでした。デバイスのリストを更新して、もう一度試してください。',
       'openvpn_renewal_unexpected':
           'OpenVPNプロファイルを更新できませんでした。もう一度試すか、診断コードを確認してください。',
       'location_migration_blocked': 'サーバーは現在この変更を完了できません。デバイスとローカルIDは保持されています。',
       'location_migration_slow':
           'サーバーは$targetへの移動をまだ準備中です。しばらくしてから「再開」を使用してください。',
       'location_migration_conflict':
-          'サーバー上でデバイスの状態が変更されました。デバイスを更新してから、変更を再開してください。',
+          'サーバー上でデバイスの状態が変更されました。デバイスのリストを更新してから、変更を再開してください。',
       'location_migration_verification_failed':
           'サーバーが新しい場所を確認しませんでした。以前のローカルIDは保持されています。',
       'location_migration_device_changed':
-          'サーバーから返されたデバイスが、変更中のデバイスと一致しません。もう一度試す前にデバイスを更新してください。',
+          'サーバーから返されたデバイスが、変更中のデバイスと一致しません。もう一度試す前にデバイスのリストを更新してください。',
       'tunnel_stop_failed': '新しい接続を開始する前に、以前のトンネルを完全に停止する必要があります。',
       'device_clock_ahead':
           'この端末の時計が進んでいるようです。サインインしたままにするには、日付と時刻の自動設定をオンにしてください。',
@@ -844,11 +848,11 @@ class AppLocalizationsJa extends AppLocalizations {
       'device_limit': 'デバイス上限に達しました',
       'device_exists': 'VPN IDはすでに使用されています',
       'device_identity_revoked': 'VPN IDの更新が必要です',
-      'device_location_locked': '場所の変更には更新が必要です',
+      'device_location_locked': '場所の変更情報が最新ではありません',
       'location_migration_pending': '場所を変更しています',
       'location_migration_blocked': '場所の変更がブロックされました',
       'target_ca_mismatch': '互換性のないOpenVPNサーバーです',
-      'location_migration_conflict': '場所の変更には更新が必要です',
+      'location_migration_conflict': '場所の変更情報が最新ではありません',
       'server_full': 'サーバーが満員です',
       'capacity_unavailable': '場所を一時的に利用できません',
       'target_unavailable': 'サーバーを一時的に利用できません',
@@ -897,7 +901,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'location_migration_blocked':
           '場所の変更にはサーバー側の対応が必要です。後でもう一度試すか、サポートに連絡してください。',
       'target_ca_mismatch': 'このサーバーは現在のOpenVPNプロファイルとまだ互換性がありません。',
-      'location_migration_conflict': 'デバイスを更新してから、場所の変更をもう一度試してください。',
+      'location_migration_conflict': 'デバイスのリストを更新してから、場所の変更をもう一度試してください。',
       'server_full': 'この場所は接続上限に達しています。別の場所を選択するか、後でもう一度試してください。',
       'capacity_unavailable':
           'この場所が現在利用可能かどうかを確認できません。別の場所を選択するか、後でもう一度試してください。',
@@ -909,7 +913,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'openvpn_operation_pending': '変更はまだ反映中です。後でもう一度試してください。',
       'openvpn_operation_terminal': '新しいOpenVPN IDを作成して、もう一度試してください。',
       'openvpn_address_unavailable': '現在利用できるOpenVPNアドレスはありません。',
-      'openvpn_profile_conflict': 'プロファイルが変更されました。デバイスを更新して、もう一度試してください。',
+      'openvpn_profile_conflict': 'プロファイルが変更されました。デバイスのリストを更新して、もう一度試してください。',
       'openvpn_signer_unavailable': 'OpenVPNサービスは一時的に利用できません。',
       'email_delivery_unavailable': 'メールを送信できませんでした。後でもう一度試してください。',
       'invalid_token': 'このリンクは無効か、有効期限が切れています。新しいリンクをリクエストしてください。',
@@ -937,6 +941,18 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get notice_retryLater => 'しばらくしてからもう一度試してください。';
+
+  @override
+  String get notice_tooManyAttempts =>
+      '試行回数の上限に達しました。時間をおいてからもう一度お試しください（最長で1時間かかる場合があります）。';
+
+  @override
+  String get notice_claimPending =>
+      'このメールアドレスでは、すでにサブスクリプションのお支払いが済んでいます。アカウントを作成するには、先ほどお送りしたメールを開いてください。';
+
+  @override
+  String get notice_checkoutPending =>
+      'ウェブサイトでこのメールアドレスを使った購入手続きが進行中です。手続きを完了またはキャンセルするか、別のメールアドレスをご利用ください。';
 
   @override
   String notice_retryAfter(int seconds) {
@@ -1081,7 +1097,7 @@ class AppLocalizationsJa extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth は利用できません',
       'stealth_handshake_timeout': 'Stealth が応答しませんでした',
       'cached_profile_unavailable': '保存された接続がありません',
-      'other': '分類されていないネイティブVPNエラー',
+      'other': '不明なVPNエラー',
     });
     return '$_temp0';
   }
@@ -1241,12 +1257,12 @@ class AppLocalizationsJa extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth には有効な WireGuard プロファイルが必要です。FuzeVPN に接続できるようになってから再試行するか、別のプロトコルを選択してください。',
       'stealth_engine_unavailable':
-          'このデバイスでは Stealth を開始できません。「自動」または WireGuard を選択してください。',
+          'このデバイスでは Stealth を開始できません。別のプロトコルを選択してください。',
       'stealth_handshake_timeout':
-          'Stealth 経由でトンネルが応答しませんでした。しばらくしてからもう一度お試しいただくか、別のロケーションを選択してください。',
+          'Stealth でサーバーが応答しませんでした。しばらくしてからもう一度お試しいただくか、別のプロトコルを選択してください。',
       'cached_profile_unavailable':
           'FuzeVPN に接続できず、このロケーションに一致する保存済みの接続もありません。しばらくしてからもう一度お試しください。',
-      'other': '未文書化のネイティブ分岐が失敗しました。下に表示された診断コードをサポートに送信してください。',
+      'other': 'VPNで不明なエラーが発生しました。下に表示されているコードをサポートに送信してください。',
     });
     return '$_temp0';
   }
@@ -1271,6 +1287,10 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN接続を確認できなかったため、安全のため停止しました。もう一度試してください。';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'アプリの保護されたデータを保存できませんでした。デバイスの空き容量を増やしてから、もう一度お試しください。';
 
   @override
   String get openvpnCleanup_title => 'OpenVPNプロファイルが取り消されました';
@@ -1326,7 +1346,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get protection_active => 'システム保護は有効です';
 
   @override
-  String get protection_alwaysOnOnly => '常時接続VPNが有効です。VPN外の接続のブロックをオンにしてください';
+  String get protection_alwaysOnOnly =>
+      '「常時接続 VPN」が有効です。VPN外の接続のブロックをオンにしてください';
 
   @override
   String get protection_inactive => 'システム保護は無効です';
@@ -1342,7 +1363,7 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Androidは常時接続VPNと、VPN外の接続のブロックを管理します。FuzeVPNが選択されていることを確認し、システム設定でブロックを有効にしてください。';
+      'Androidは「常時接続 VPN」と、VPN外の接続のブロックを管理します。FuzeVPNが選択されていることを確認し、システム設定でブロックを有効にしてください。';
 
   @override
   String get protection_dialogOpen => '設定を開く';
@@ -1379,7 +1400,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get diagnostics_sendReport => 'レポートを送信';
 
   @override
-  String get diagnostics_sendHint => 'レポートをこのデバイスに保存するには、このボックスのチェックを外してください。';
+  String get diagnostics_sendHint =>
+      'このボックスにチェックを入れなければ、レポートは送信されず、このデバイス内にとどまります。';
 
   @override
   String get diagnostics_signedOut => 'レポートを送信するには、アカウントにサインインしてください。';
@@ -1620,6 +1642,13 @@ class AppLocalizationsJa extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       '選択は現在適用されていますが、保存できませんでした。アプリを閉じた後も保持するには、もう一度試してください。';
+
+  @override
+  String get notice_choicesUnread_title => '以前の選択を読み込めませんでした';
+
+  @override
+  String get notice_choicesUnread_message =>
+      '以前に選択したプロトコルまたは場所を読み込めませんでした。現在表示されているプロトコルと場所を確認してください。';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -1933,7 +1962,7 @@ class AppLocalizationsJa extends AppLocalizations {
   String get billing_deleteAccountContinue => 'アカウント削除の申請に進む';
 
   @override
-  String get billing_refresh => 'アクセスを更新';
+  String get billing_refresh => 'アクセス状況を更新';
 
   @override
   String get billing_loadingPlans => 'プランを読み込み中…';
@@ -1942,7 +1971,8 @@ class AppLocalizationsJa extends AppLocalizations {
   String get billing_unavailable => '現在利用できるプランはありません。後でもう一度お試しください。';
 
   @override
-  String get billing_comingSoon => 'サブスクリプションは近日公開予定です。';
+  String get billing_purchaseRefused =>
+      '現在、このアカウントではサブスクリプションに登録できません。お支払いまたは返金がまだ処理中か、プロフィールに不足している情報がある可能性があります。FuzeVPNのウェブサイトでプロフィールを確認するか、後でもう一度お試しください。';
 
   @override
   String get billing_priceDisclosure =>
@@ -2078,6 +2108,26 @@ class AppLocalizationsJa extends AppLocalizations {
       'この購入はすでにFuzeVPNアカウントに連携されています。そのアカウントにログインしてサブスクリプションを利用してください。';
 
   @override
+  String get guest_deviceBlocked =>
+      'アカウントがないと、このデバイスをもう一度登録することはできません。このデバイスでサブスクリプションを利用するには、アカウントを作成するか、サインインしてください。';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'このデバイスはアカウントから削除されたため、VPNは機能しなくなりました。デバイスをもう一度登録するには、VPNを停止してから、アカウントにサインインしてください。';
+
+  @override
+  String get guest_deviceLimit =>
+      '以前インストールしたFuzeVPNが、サブスクリプションのデバイス枠をすべて使用しています。リストを確認して1つ削除するには、アカウントを作成するか、サインインしてください。';
+
+  @override
+  String get guest_deviceHeld =>
+      'このデバイスが現在使用しているサーバーは、定員に達しているか、利用できません。後でもう一度お試しください。今すぐ場所を変更するには、アカウントを作成するか、サインインしてください。';
+
+  @override
+  String get guest_removeDevice =>
+      'アカウントにサインインせずにFuzeVPNを利用しています。削除すると、このデバイスではサブスクリプションを利用できなくなる可能性があります。引き続き利用するには、先にアカウントを作成するか、サインインしてください。';
+
+  @override
   String get guest_signOutWarning =>
       '同じGoogle Playアカウントで購入を復元すると、サブスクリプションを復旧できます。';
 
@@ -2120,6 +2170,15 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get guest_secureStorageError => 'この端末でセッションを安全に保存できませんでした。再試行してください。';
+
+  @override
+  String get guest_storageLost =>
+      'このデバイスでは、アプリの保護されたデータを読み取れなくなりました。もう一度サインインしてください。';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'アカウントなしでサブスクリプションに登録していた場合は、「$restore」を選択してください。';
+  }
 
   @override
   String get guest_premiumRequired => 'VPNを有効にするには、サブスクリプションを選んでください。';
@@ -2348,7 +2407,8 @@ class AppLocalizationsJa extends AppLocalizations {
       '確定前にGoogle Playで日付、最終金額、適用される税金をご確認いただけます。';
 
   @override
-  String get billing_offerChanged => 'このオファーの条件が変更されました。プランを更新し、もう一度選択してください。';
+  String get billing_offerChanged =>
+      'このオファーの条件が変更されました。プランのリストを更新して、もう一度選択してください。';
 
   @override
   String get status_waitingNetwork => 'ネットワークを待機中';

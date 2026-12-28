@@ -213,7 +213,11 @@ void main() {
       h.api.onChooseSmartDnsNode = (String _, String _) async =>
           throw _refusal(429, 'rate_limited');
       await h.controller.chooseSmartDnsNode('philadelphia-01');
-      expect(_requests(h), <String>['GET', 'PUT philadelphia-01']);
+      // Refused each of the three times.
+      expect(_requests(h), <String>[
+        'GET',
+        ...List.filled(3, 'PUT philadelphia-01'),
+      ]);
       expect(h.controller.smartDnsChoice, SmartDnsStatus.defaultChoice);
       expect(h.controller.smartDnsFailure, SmartDnsFailure.rateLimited);
       expect(h.controller.smartDns?.available, isTrue);
@@ -268,7 +272,9 @@ void main() {
         })
         ..onSmartDns = ((String _) async => throw _lost);
       await h.controller.removeSmartDnsIp();
-      expect(_requests(h), <String>['GET', 'DELETE', 'GET']);
+      // The same change, asked again twice before the state is read.
+      final requests = <String>['GET', ...List.filled(3, 'DELETE'), 'GET'];
+      expect(_requests(h), requests);
       expect(h.controller.smartDns, isNull);
       expect(h.controller.smartDnsChoice, isNull);
       expect(h.controller.smartDnsLoadFailed, isTrue);
@@ -277,7 +283,7 @@ void main() {
 
       // Nothing changes on a state that is not known.
       await h.controller.chooseSmartDnsNode('philadelphia-01');
-      expect(_requests(h), <String>['GET', 'DELETE', 'GET']);
+      expect(_requests(h), requests);
 
       h.api.onSmartDns = null;
       await h.controller.loadSmartDns();
@@ -812,7 +818,9 @@ void main() {
         final int catalogue = h.api.locationCalls;
         h.api.onSmartDns = (String _) async => throw failure;
         await h.controller.loadSmartDns();
-        expect(_requests(h), <String>['GET']);
+        // A refusal of a moment is asked again twice first.
+        final asked = failure is ApiException ? 3 : 1;
+        expect(_requests(h), List.filled(asked, 'GET'));
         expect(h.api.locationCalls, catalogue);
         expect(h.controller.smartDnsLoadFailed, isTrue);
         expect(h.controller.smartDnsWithoutIpv4, isFalse);

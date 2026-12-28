@@ -24,7 +24,7 @@ class QuickTileActionTest {
         for (code in listOf(
             "system_vpn_resume_session_invalid", "system_vpn_resume_identity_changed",
             "quick_tile_profile_unavailable", "vpn_permission_required", "session_ending",
-            "secure_storage_corrupt", "secure_storage_read_failed",
+            "secure_storage_corrupt", "secure_storage_read_failed", "secure_storage_write_failed",
             "wireguard_identity_unavailable", "wireguard_identity_invalid", "wireguard_identity_store_failed",
             "openvpn_identity_unavailable", "openvpn_identity_store_failed", "openvpn_csr_required",
             "openvpn_profile_unavailable", "openvpn_identity_cleanup_pending", "openvpn_renewal_required",

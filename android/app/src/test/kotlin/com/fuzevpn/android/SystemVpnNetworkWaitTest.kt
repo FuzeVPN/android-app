@@ -131,6 +131,39 @@ class SystemVpnNetworkWaitTest {
         assertEquals(5_000L, currentTime)
     }
 
+    // A coroutine's clock stops while the phone sleeps: a wait for a deadline counted during that sleep ends
+    // with it, within ten seconds of its waking up, and still at a network change.
+    @Test fun aPauseEndsWithTheDeadlineItWaitsFor() = runTest {
+        var over = false
+        val asleep = launch { signal.pause(3_600_000L) { over } }
+        advanceTimeBy(1_000L)
+        assertTrue(asleep.isActive)
+        over = true // two hours of sleep: this clock has not moved
+        advanceUntilIdle()
+        assertTrue("still waiting after $currentTime ms", asleep.isCompleted && currentTime <= 10_000L)
+        val start = currentTime
+        signal.pause(25_000L) { false }
+        assertEquals("a deadline still ahead shortens nothing", 25_000L, currentTime - start)
+        val changed = launch { signal.pause(3_600_000L) { false } }
+        advanceTimeBy(12_000L)
+        signal.report("wifi", true)
+        runCurrent()
+        assertTrue(changed.isCompleted)
+    }
+
+    // The storage's own exceptions reach a recovery as they are, or as the cause of the step that failed.
+    @Test fun onlyAStorageFailureThatCanPassIsTransientWhateverCarriesIt() {
+        val busy = SecureStorageException("secure_storage_read_failed", IllegalStateException())
+        for (failure in listOf(busy, VpnNativeException("openvpn_identity_clear_failed", busy), IllegalStateException(busy))) {
+            assertEquals("secure_storage_read_failed", transientStartFailure(failure))
+        }
+        assertEquals("network_unavailable", transientStartFailure(VpnNativeException("network_unavailable")))
+        for (failure in listOf(SecureStorageException("secure_storage_corrupt"),
+            SecureStorageException("secure_storage_read_failed", keyMissing = true),
+            VpnNativeException("openvpn_identity_store_failed"), CancellationException("replaced"),
+            IllegalStateException("other"))) assertEquals("$failure", null, transientStartFailure(failure))
+    }
+
     // A report that lands between the check and the wait is not lost.
     @Test fun aReportDuringTheCheckIsNotLost() = runTest {
         var network = false
@@ -150,16 +183,25 @@ class SystemVpnNetworkWaitTest {
     @Test fun onlyAPathToTheServerInDoubtIsTransientAndTheBackoffIsBounded() {
         for (code in listOf("network_unavailable", "openvpn_connection_timeout", "openvpn_reconnect_required",
             "wireguard_handshake_timeout", "openvpn_renewal_rate_limited", "stealth_handshake_timeout",
+            "secure_storage_read_failed", "secure_storage_write_failed",
         )) assertTrue(code, startFailureIsTransient(code))
         for (code in listOf(null, "tls_certificate_revoked", "openvpn_auth_failed", "openvpn_profile_unavailable",
             "openvpn_renewal_required", "vpn_permission_required", "openvpn_stop_timeout",
             "wireguard_stop_timeout", "system_vpn_resume_identity_changed", "session_operation_cancelled",
             "tun_establish_failed", "connection_failed", "stealth_entries_unavailable", "stealth_engine_unavailable",
-            "cached_profile_unavailable")) assertFalse("$code", startFailureIsTransient(code))
+            "cached_profile_unavailable", "secure_storage_corrupt", "openvpn_identity_store_failed",
+        )) assertFalse("$code", startFailureIsTransient(code))
         assertEquals(listOf(5_000L, 10_000L, 20_000L, 40_000L, 60_000L, 60_000L),
             (0..5).map { reconnectBackoffMillis(it) })
         assertEquals(5_000L, reconnectBackoffMillis(-1))
         assertEquals(60_000L, reconnectBackoffMillis(Int.MAX_VALUE))
+    }
+
+    // Audit of 24/12/2026 (D113, D114): one access refused is tried again soon; a storage that refuses for more than
+    // two minutes ends the restore, which says so.
+    @Test fun aRefusedStorageAccessIsTriedAgainAFewTimesOnly() {
+        assertEquals(listOf(5_000L, 10_000L, 20_000L, 40_000L, 60_000L, null), (1..6).map { storageRefusalPauseMillis(it) })
+        assertEquals(null, storageRefusalPauseMillis(Int.MAX_VALUE))
     }
 
     // A wait says whether the network had to come back: a recovery or a restore then counts its
@@ -215,6 +257,56 @@ class SystemVpnNetworkWaitTest {
         assertEquals(20_000L, backoff.next(waited = false))
         signal.report("wifi", false)
         assertEquals(5_000L, backoff.next(waited = false))
+    }
+
+    // Android 16 VM, 27/12/2026: an app updated with its VPN on had no network left. Each try still raises a tunnel that
+    // nothing answers, which holds back every other app meanwhile: after four in vain, one every ten minutes.
+    @Test fun aNetworkAndroidKeepsFromTheAppIsTriedLessOften() {
+        var cut: String? = "wifi"
+        val backoff = ReconnectBackoff({ cut }) { signal.changeCount }
+        assertEquals(listOf(5_000L, 10_000L, 20_000L, 600_000L, 600_000L), List(5) { backoff.next(waited = false) })
+        // After an answer, the next pause is the usual one again; another network starts them all again.
+        cut = null
+        assertEquals(60_000L, backoff.next(waited = false))
+        cut = "wifi"
+        assertEquals(600_000L, backoff.next(waited = false))
+        signal.report("cellular", true)
+        cut = "cellular"
+        assertEquals(5_000L, backoff.next(waited = false))
+    }
+
+    // Android 15 VM, 27/12/2026: the search app asked for mobile data beside the Wi-Fi for 40 s, about every minute. Each
+    // time the usable networks changed, and the tries never grew rare.
+    @Test fun mobileDataBesideANetworkThatMayBeCutDoesNotBringTheTriesBack() {
+        var cut = "wifi"
+        val backoff = ReconnectBackoff({ cut }) { signal.changeCount }
+        val pauses = List(6) { signal.report("cellular", it % 2 == 0); backoff.next(waited = false) }
+        assertEquals(listOf(5_000L, 10_000L, 20_000L, 600_000L, 600_000L, 600_000L), pauses)
+        assertEquals("the wait for a network still starts them again", 5_000L, backoff.next(waited = true))
+        cut = "another wifi"
+        assertEquals(5_000L, backoff.next(waited = false))
+    }
+
+    // The Wi-Fi lost its Internet access, then found it again: the tries made meanwhile say nothing about a cut.
+    @Test fun aNetworkThatAndroidFindsGoodAgainStartsTheTriesAgain() {
+        var cut: String? = "wifi"
+        signal.report("wifi", true)
+        val backoff = ReconnectBackoff({ cut }) { signal.changeCount }
+        assertEquals(5_000L, backoff.next(waited = false))
+        cut = null
+        signal.report("wifi", false)
+        assertEquals(listOf(5_000L, 10_000L, 20_000L, 40_000L), List(4) { backoff.next(waited = false) })
+        cut = "wifi"
+        signal.report("wifi", true)
+        assertEquals(listOf(5_000L, 10_000L, 20_000L, 600_000L), List(4) { backoff.next(waited = false) })
+    }
+
+    // Three failures of the storage in a row are told, one between two others of the network is not.
+    @Test fun aStorageFailureIsToldOnceItLasts() {
+        val storage = LastingStorageFailure()
+        assertEquals(listOf(null, null, "secure_storage_read_failed", "secure_storage_write_failed", null, null, null, "secure_storage_read_failed"),
+            listOf("secure_storage_read_failed", "secure_storage_read_failed", "secure_storage_read_failed", "secure_storage_write_failed",
+                "network_unavailable", "secure_storage_read_failed", "secure_storage_write_failed", "secure_storage_read_failed").map(storage::after))
     }
 
     // Android 11 fallback of OpenVpnController.hasUsableNetwork: only the default network's info.

@@ -9,10 +9,95 @@ class BillingAccount {
     required this.accessToken,
     required this.scope,
     this.allowAutoRestore = true,
+    this.addressUnconfirmed = false,
   });
   final String userId, accessToken;
   final Object scope;
   final bool allowAutoRestore;
+
+  /// The profile says that the e-mail address still has to be confirmed: the
+  /// server sells nothing to such an account.
+  final bool addressUnconfirmed;
+}
+
+/// What settles a [PurchaseBlock]: the button a screen offers beside it.
+enum PurchaseRemedy {
+  /// Restoring the purchases, which every screen already offers.
+  restore,
+
+  /// The subscriptions of Google Play.
+  managePlay,
+
+  /// Confirming the e-mail address, then asking the server again.
+  confirmAddress,
+
+  /// Asking the server again.
+  retry,
+}
+
+/// Why an account without access is offered no purchase, with the message that
+/// says so and the button that helps. The only table from the answers of the
+/// server to what the screens show: they choose neither.
+class PurchaseBlock {
+  const PurchaseBlock(this.messageKey, this.remedy);
+
+  final String messageKey;
+  final PurchaseRemedy remedy;
+
+  /// The server could not be read, for now.
+  static const unread = PurchaseBlock(
+    'billing.readError',
+    PurchaseRemedy.retry,
+  );
+  static const sessionExpired = PurchaseBlock(
+    'notice.sessionExpired.message',
+    PurchaseRemedy.retry,
+  );
+
+  /// The server allows no purchase and does not say why: a payment or a refund
+  /// in progress, an incomplete profile, or sales that are closed.
+  static const refused = PurchaseBlock(
+    'billing.purchaseRefused',
+    PurchaseRemedy.retry,
+  );
+  static const addressUnconfirmed = PurchaseBlock(
+    'verification.message',
+    PurchaseRemedy.confirmAddress,
+  );
+  static const paymentIssue = PurchaseBlock(
+    'billing.playOnHold',
+    PurchaseRemedy.managePlay,
+  );
+  static const existingReceipt = PurchaseBlock(
+    'billing.playReceiptUnlinked',
+    PurchaseRemedy.managePlay,
+  );
+  static const paymentPending = PurchaseBlock(
+    'billing.pending',
+    PurchaseRemedy.restore,
+  );
+  static const unverified = PurchaseBlock(
+    'billing.verificationError',
+    PurchaseRemedy.restore,
+  );
+
+  /// The answers that name their reason, by code (docs/PLAY_BILLING.md). Any
+  /// other failure is a passing one. The Google Play codes are final for this
+  /// account as things stand.
+  static const Map<String, PurchaseBlock> _byCode = {
+    'unauthorized': sessionExpired,
+    'google_play_purchase_invalid': existingReceipt,
+    'google_play_purchase_unsupported': existingReceipt,
+    'google_play_account_mismatch': existingReceipt,
+    'google_play_test_purchase_not_allowed': existingReceipt,
+  };
+
+  /// Null for a passing failure: each request has its own words for it.
+  static PurchaseBlock? _named(Object? error) => switch (error) {
+    ApiFailure(statusCode: 401) => sessionExpired,
+    ApiFailure(:final code) => _byCode[code],
+    _ => null,
+  };
 }
 
 /// The verification in flight for one purchase token, shared by every caller
@@ -206,12 +291,12 @@ class BillingController extends ChangeNotifier {
   int _appliedContextReadRevision = 0;
   Future<Object?>? _newestContextRead;
   // Why the purchase context is missing, until a read succeeds.
-  String? _contextFailureKey;
+  PurchaseBlock? _contextFailure;
   bool catalogLoaded = false;
   _BillingOperation? _operation;
   bool _eventWorking = false;
-  // Each purchase that waits for its confirmation, with the message for it.
-  final Map<String, String> _unsettledTokens = {};
+  // Each purchase that waits for its confirmation, with what to say of it.
+  final Map<String, PurchaseBlock> _unsettledTokens = {};
   // Refused for good by the server; a restoration submits them again.
   final Set<String> _refusedTokens = {};
   final Map<String, _ProcessingPurchase> _processingPurchases = {};
@@ -220,6 +305,8 @@ class BillingController extends ChangeNotifier {
   Map<String, PlayPurchase>? _restoreUpdates;
   // Asked while another operation ran: started once the controller is free.
   _RestoreOrigin? _deferredRestore;
+  // The restoration that runs was asked for by the user.
+  bool _restoreRequested = false;
   Completer<void>? _deferredCatalog;
   Future<void> _catalogLoad = Future.value();
   Timer? _deferredWork;
@@ -241,20 +328,22 @@ class BillingController extends ChangeNotifier {
   bool purchaseActivated = false;
   String? _messageKey;
   int _messageRevision = 0;
+  int _foundRevision = -1;
   _PlayReceipts _playReceipts = const _UnknownReceipts();
   final Map<String, _BillingVerificationRequest> _verificationInFlight = {};
 
   static const playPaymentIssueMessageKey = 'billing.playOnHold';
   static const playExistingReceiptMessageKey = 'billing.playReceiptUnlinked';
 
-  /// The documented answers after which a purchase can never be confirmed for
-  /// this account as things stand (docs/PLAY_BILLING.md).
-  static const _definitiveRefusals = {
-    'google_play_purchase_invalid',
-    'google_play_purchase_unsupported',
-    'google_play_account_mismatch',
-    'google_play_test_purchase_not_allowed',
-  };
+  /// Where the subscription that gives the access is managed: in Google Play,
+  /// or on the website for every other payment, whatever its provider. An
+  /// access that was offered is managed nowhere.
+  static String managementMessageKey(BillingSubscription? subscription) =>
+      switch (subscription?.provider) {
+        'google_play' => 'billing.playManaged',
+        null || 'admin' => 'billing.active',
+        _ => 'billing.webManaged',
+      };
 
   /// Outcomes of the user's own action, which an automatic restoration leaves
   /// on screen. The other messages describe a state that it reads again.
@@ -266,6 +355,7 @@ class BillingController extends ChangeNotifier {
     'billing.restoreEmpty',
     'billing.unavailable',
     'billing.storeUnavailable',
+    'billing.catalogError',
   };
 
   /// Outcomes that also stay, as long as the account has access.
@@ -281,6 +371,16 @@ class BillingController extends ChangeNotifier {
     _messageKey = value;
     _messageRevision++;
   }
+
+  /// The part of [messageKey] that a reading nobody asked for has found: the
+  /// subscription card says it in its place.
+  String? get foundMessageKey =>
+      _foundRevision == _messageRevision ? _messageKey : null;
+
+  /// The part of [messageKey] that answers an action: for the page around the
+  /// card to tell, wherever it is scrolled.
+  String? get outcomeMessageKey =>
+      _foundRevision == _messageRevision ? null : _messageKey;
 
   /// Also true while a requested catalogue waits for another operation.
   bool get isLoadingCatalog =>
@@ -320,48 +420,62 @@ class BillingController extends ChangeNotifier {
 
   /// Why this account, without access, is offered no purchase; null when one
   /// is offered, or while the server's answer is being read again.
-  String? get purchaseBlockedMessageKey {
-    if (!supportsPlay ||
-        _account == null ||
-        subscription?.hasAccess == true ||
-        purchaseAllowed) {
-      return null;
-    }
-    if (_unsettledPurchase) {
-      return _unsettledTokens.containsValue('billing.pending')
-          ? 'billing.pending'
-          : _unsettledTokens.values.first;
-    }
-    return playCheckoutBlockedMessageKey ??
-        (isBusy
-            ? null
-            : _contextRead == null
-            ? _contextFailureKey
-            : 'billing.comingSoon');
-  }
+  PurchaseBlock? get purchaseBlock =>
+      !supportsPlay || _account == null || subscription?.hasAccess == true
+      ? null
+      : _receiptBlock ?? (isBusy ? null : _serverBlock);
+
+  String? get purchaseBlockedMessageKey => purchaseBlock?.messageKey;
+
+  /// The purchase that waits for its confirmation, or the receipt that blocks
+  /// a new checkout.
+  PurchaseBlock? get _receiptBlock => _unsettledPurchase
+      ? _unsettledTokens.containsValue(PurchaseBlock.paymentPending)
+            ? PurchaseBlock.paymentPending
+            : _unsettledTokens.values.first
+      : switch (playCheckoutBlock) {
+          PlayCheckoutBlock.none => null,
+          PlayCheckoutBlock.paymentIssue => PurchaseBlock.paymentIssue,
+          PlayCheckoutBlock.existingReceipt => PurchaseBlock.existingReceipt,
+        };
+
+  /// Why the last answer of the server allows no purchase. It only sends its
+  /// refusal: the profile tells the reason this account can settle by itself.
+  PurchaseBlock? get _serverBlock => switch (_context?.purchaseAllowed) {
+    null => _contextFailure,
+    true => null,
+    false =>
+      _account?.addressUnconfirmed == true
+          ? PurchaseBlock.addressUnconfirmed
+          : PurchaseBlock.refused,
+  };
 
   /// Play refuses a new checkout while any premium receipt exists on the
   /// device's Play account (`already_owned`), whatever its owner or
-  /// suspension. The latest receipt read of this scope decides; before any
-  /// read, a server-side Play hold is the only evidence.
+  /// suspension. The latest receipt read of this scope decides. The server
+  /// refuses one too while the account's subscription is on hold: its answer is
+  /// the only evidence before any read, and on a device whose Play account does
+  /// not hold that subscription.
   PlayCheckoutBlock get playCheckoutBlock {
     final current = subscription;
     final receipts = _playReceipts;
     if (!supportsPlay ||
         _account == null ||
         current?.hasAccess == true ||
-        _unsettledPurchase ||
-        receipts is _NoReceipts) {
+        _unsettledPurchase) {
       return PlayCheckoutBlock.none;
     }
     final serverHold =
-        current?.provider == 'google_play' && current?.status == 'past_due';
+        current?.heldInPlay == true &&
+        (receipts is! _NoReceipts || _context?.purchaseAllowed != true);
     if (serverHold || (receipts is _LinkedReceipt && receipts.suspended)) {
       return PlayCheckoutBlock.paymentIssue;
     }
-    return receipts is _UnknownReceipts
-        ? PlayCheckoutBlock.none
-        : PlayCheckoutBlock.existingReceipt;
+    return switch (receipts) {
+      _UnknownReceipts() || _NoReceipts() => PlayCheckoutBlock.none,
+      _UnlinkedReceipts() ||
+      _LinkedReceipt() => PlayCheckoutBlock.existingReceipt,
+    };
   }
 
   bool get playCheckoutBlocked => playCheckoutBlock != PlayCheckoutBlock.none;
@@ -391,9 +505,22 @@ class BillingController extends ChangeNotifier {
     final next = _currentAccount();
     if (next?.userId == _account?.userId &&
         identical(next?.scope, _account?.scope)) {
+      final renewed = next?.accessToken != _account?.accessToken;
       _account = next;
+      // Read with a guest token refused while the one that replaces it was
+      // being stored: nothing else would ask this scope again.
+      if (renewed && _activated && subscription == null) {
+        _scheduleRestore(_RestoreOrigin.automatic);
+      }
       return;
     }
+    // The same account under a renewed session: the restoration its user asked
+    // for goes on with it, and says what it finds.
+    final resumesRestore =
+        next != null &&
+        next.userId == _account?.userId &&
+        (_restoreRequested || _deferredRestore == _RestoreOrigin.requested);
+    _restoreRequested = false;
     _account = next;
     accountRevision++;
     // New-session events must not wait for an old session's network request.
@@ -407,7 +534,7 @@ class BillingController extends ChangeNotifier {
     _appliedSubscriptionReadRevision = 0;
     _appliedContextReadRevision = 0;
     _newestContextRead = null;
-    _contextFailureKey = null;
+    _contextFailure = null;
     _invalidateNativePreparation();
     _contextRead = null;
     subscription = null;
@@ -429,14 +556,21 @@ class BillingController extends ChangeNotifier {
     messageKey = null;
     _verificationInFlight.clear();
     _emit();
-    if (_autoRestore && next != null && next.allowAutoRestore) {
-      final revision = accountRevision;
-      scheduleMicrotask(() {
-        if (_current(revision)) {
-          unawaited(_restoreWhenFree(_RestoreOrigin.automatic));
-        }
-      });
+    _scheduleRestore(
+      resumesRestore ? _RestoreOrigin.requested : _RestoreOrigin.automatic,
+    );
+  }
+
+  void _scheduleRestore(_RestoreOrigin origin) {
+    if (!_autoRestore ||
+        (origin == _RestoreOrigin.automatic &&
+            _account?.allowAutoRestore != true)) {
+      return;
     }
+    final revision = accountRevision;
+    scheduleMicrotask(() {
+      if (_current(revision)) unawaited(_restoreWhenFree(origin));
+    });
   }
 
   /// Stops a checkout that Play's sheet does not show yet. An open sheet is
@@ -485,7 +619,7 @@ class BillingController extends ChangeNotifier {
     _rememberLinkedReceipt(suspended: purchase.suspended, foreign: false);
     _activated = true;
     if (purchaseStatus == 'pending') {
-      _unsettledTokens[purchase.purchaseToken] = 'billing.pending';
+      _unsettledTokens[purchase.purchaseToken] = PurchaseBlock.paymentPending;
       messageKey = 'billing.pending';
     } else {
       messageKey = recovered.hasAccess
@@ -602,9 +736,10 @@ class BillingController extends ChangeNotifier {
   /// H-R11-01-01: an operation's late outcome never replaces a message
   /// published after it started, such as a newer Play event verification.
   /// Returns the revision to compare for the same operation's next outcome.
-  int _publishOutcome(int since, String key) {
+  int _publishOutcome(int since, String key, {bool found = false}) {
     if (since != _messageRevision) return -1;
     messageKey = key;
+    if (found) _foundRevision = _messageRevision;
     return _messageRevision;
   }
 
@@ -695,14 +830,29 @@ class BillingController extends ChangeNotifier {
     bool automatic = false,
   }) async {
     final Future<String?>? network = _networkFailure(failure);
-    final String key =
-        (network == null ? null : await network) ?? 'billing.comingSoon';
+    final String? networkKey = network == null ? null : await network;
     if (!_current(revision)) return -1;
-    final previous = _contextFailureKey;
-    if (_contextRead == null) _contextFailureKey = key;
+    final block = networkKey == null
+        ? PurchaseBlock._named(failure) ?? PurchaseBlock.unread
+        : PurchaseBlock(networkKey, PurchaseRemedy.retry);
+    final previous = _contextFailure?.messageKey;
+    if (_contextRead == null) _contextFailure = block;
     if (automatic && messageKey != null && messageKey != previous) return since;
-    return _publishOutcome(since, key);
+    return _publishOutcome(since, block.messageKey, found: automatic);
   }
+
+  /// Whether [key], a message of this controller that another screen relays,
+  /// told of a failed reading that a later one has made good.
+  bool hasRecoveredFrom(String? key) => switch (key) {
+    'billing.readError' ||
+    'network.offline' ||
+    'network.captivePortal' ||
+    'network.unvalidated' ||
+    'network.apiUnreachable' ||
+    'network.cutByUpdate' => _contextRead != null,
+    'billing.catalogError' || 'billing.storeUnavailable' => plans.isNotEmpty,
+    _ => false,
+  };
 
   /// [onFailure] receives the error of a request that failed.
   ///
@@ -763,7 +913,7 @@ class BillingController extends ChangeNotifier {
       }
       if (readRevision > _appliedContextReadRevision) {
         _appliedContextReadRevision = readRevision;
-        _contextFailureKey = null;
+        _contextFailure = null;
         _contextRead = _PurchaseContextRead(
           contextResult,
           DateTime.now(),
@@ -834,13 +984,15 @@ class BillingController extends ChangeNotifier {
       if (_catalogCurrent(revision)) {
         plans = const [];
         catalogLoaded = true;
-        _publishOutcome(
-          messageRevision,
-          error is PlayBillingException &&
-                  error.code == UnavailablePlayBillingGateway.otherStoreCode
-              ? 'billing.otherStore'
-              : 'billing.storeUnavailable',
-        );
+        _publishOutcome(messageRevision, switch (error) {
+          PlayBillingException(
+            code: UnavailablePlayBillingGateway.otherStoreCode,
+          ) =>
+            'billing.otherStore',
+          PlayBillingException(code: 'unavailable') =>
+            'billing.storeUnavailable',
+          _ => 'billing.catalogError',
+        });
       }
     } finally {
       if (_catalogCurrent(revision)) {
@@ -869,10 +1021,10 @@ class BillingController extends ChangeNotifier {
       }
       return Future<void>.value();
     }
-    return refreshSubscription();
+    return refreshSubscription(automatic: true);
   }
 
-  Future<void> refreshSubscription() async {
+  Future<void> refreshSubscription({bool automatic = false}) async {
     syncAccount();
     if (isBusy || _account == null) return;
     _activated = true;
@@ -886,7 +1038,12 @@ class BillingController extends ChangeNotifier {
       revision,
       onFailure: (Object error) => failure = error,
     )) {
-      await _reportContextFailure(revision, messageRevision, failure);
+      await _reportContextFailure(
+        revision,
+        messageRevision,
+        failure,
+        automatic: automatic,
+      );
     }
     if (!_current(revision)) return;
     _endOperation(_BillingOperation.checkingAccess);
@@ -928,13 +1085,10 @@ class BillingController extends ChangeNotifier {
           _contextRead!.entitlementSequence != _appliedEntitlementSequence) {
         _publishOutcome(
           messageRevision,
-          _unsettledPurchase
-              ? 'billing.pending'
-              : subscription?.hasAccess == true
-              ? subscription?.provider == 'google_play'
-                    ? 'billing.playManaged'
-                    : 'billing.webManaged'
-              : 'billing.comingSoon',
+          subscription?.hasAccess == true && !_unsettledPurchase
+              ? managementMessageKey(subscription)
+              : (_receiptBlock ?? _serverBlock ?? PurchaseBlock.unread)
+                    .messageKey,
         );
         return;
       }
@@ -1197,7 +1351,8 @@ class BillingController extends ChangeNotifier {
             }
           }
         } else {
-          _unsettledTokens[purchase.purchaseToken] = 'billing.pending';
+          _unsettledTokens[purchase.purchaseToken] =
+              PurchaseBlock.paymentPending;
           if (result.purchaseStatus == 'processing') {
             final delay = result.retryAfter;
             final processing =
@@ -1226,26 +1381,28 @@ class BillingController extends ChangeNotifier {
       } catch (error) {
         if (_current(revision)) {
           _settleProcessing(purchase.purchaseToken);
+          final named = PurchaseBlock._named(error);
           // Play keeps this receipt and refuses a second purchase, but there
           // is no confirmation to wait for.
           final refused =
+              named == PurchaseBlock.existingReceipt &&
               error is ApiException &&
-              (error.statusCode == 400 || error.statusCode == 409) &&
-              _definitiveRefusals.contains(error.errorCode);
+              (error.statusCode == 400 || error.statusCode == 409);
           if (refused) {
             _unsettledTokens.remove(purchase.purchaseToken);
             _refusedTokens.add(purchase.purchaseToken);
           } else {
             _refusedTokens.remove(purchase.purchaseToken);
-            _unsettledTokens[purchase.purchaseToken] =
-                'billing.verificationError';
+            _unsettledTokens[purchase.purchaseToken] = PurchaseBlock.unverified;
           }
           final sequence = verification?.sequence;
           if (sequence == null || sequence >= _appliedEntitlementSequence) {
             if (sequence != null) {
               _appliedEntitlementSequence = sequence;
             }
-            final outcome = !refused
+            final outcome = named == PurchaseBlock.sessionExpired
+                ? PurchaseBlock.sessionExpired.messageKey
+                : !refused
                 ? 'billing.verificationError'
                 // As for the receipt of another owner: with an access of its
                 // own, this account has nothing to manage in Play.
@@ -1288,12 +1445,13 @@ class BillingController extends ChangeNotifier {
         _deferredRestore != _RestoreOrigin.requested;
     _deferredRestore = null;
     if (_account == null) return;
-    if (!supportsPlay) return refreshSubscription();
+    if (!supportsPlay) return refreshSubscription(automatic: automatic);
     _activated = true;
     final revision = accountRevision;
     final updates = <String, PlayPurchase>{};
     _restoreUpdates = updates;
     _operation = _BillingOperation.restoring;
+    _restoreRequested = !automatic;
     final before = subscription;
     if (!automatic) messageKey = null;
     final messageRevision = _messageRevision;
@@ -1384,6 +1542,7 @@ class BillingController extends ChangeNotifier {
     } finally {
       if (_current(revision)) {
         _restoreUpdates = null;
+        _restoreRequested = false;
         _endOperation(_BillingOperation.restoring);
         _emit();
       }
@@ -1399,7 +1558,10 @@ class BillingController extends ChangeNotifier {
         _actionOutcomes.contains(current) ||
         (subscription?.hasAccess == true && _accessOutcomes.contains(current));
     final next = playCheckoutBlockedMessageKey ?? (kept ? current : null);
-    if (since == _messageRevision && next != current) messageKey = next;
+    if (since == _messageRevision && next != current) {
+      messageKey = next;
+      _foundRevision = _messageRevision;
+    }
   }
 
   Future<void> openManagement() async {

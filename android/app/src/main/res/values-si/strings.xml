@@ -3,7 +3,7 @@
     <string name="vpn_notification_channel_description">FuzeVPN සම්බන්ධතාවක් සක්‍රිය වන විට පෙන්වයි.</string>
     <string name="vpn_notification_title">FuzeVPN</string>
     <string name="vpn_notification_connected">%1$s සම්බන්ධතාව සක්‍රියයි</string>
-    <string name="vpn_notification_connecting">%1$s සම්බන්ධතාව සිදු වෙමින් පවතී</string>
+    <string name="vpn_notification_connecting">%1$s සම්බන්ධ වෙමින්</string>
     <string name="vpn_notification_disconnecting">%1$s විසන්ධි වෙමින්</string>
     <string name="vpn_notification_interrupted">%1$s සම්බන්ධතාව බිඳ වැටුණි</string>
     <string name="vpn_tile_label">FuzeVPN</string>
@@ -21,4 +21,5 @@
     <string name="vpn_notification_waiting_network">ජාලය සඳහා බලා සිටිමින් · %1$s</string>
     <string name="vpn_tile_waiting_network">ජාලය සඳහා බලා සිටිමින් · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
+    <string name="vpn_network_cut_by_update">යාවත්කාලීන වූ පසු යෙදුමට කිසිදු සේවාදායකයකට සම්බන්ධ වීමට නොහැකි වී ඇත. Android ඇතැම් විට යෙදුමේ ජාලය අවහිර කරයි. උපාංගය යළි අරඹන්න.</string>
 </resources>

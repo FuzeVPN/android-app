@@ -93,7 +93,7 @@ void auditRegressionTests() {
         await controller.initialize();
         var writes = 0;
         store.beforeWrite = () async {
-          if (++writes == 2) {
+          if (++writes >= 2) {
             throw const NativeVpnException('secure_storage_write_failed');
           }
         };

@@ -40,6 +40,10 @@ class AppLocalizationsBn extends AppLocalizations {
       'আপনার সেশন সংরক্ষিত আছে। অ্যাকাউন্ট ফিরে পেতে আবার চেষ্টা করুন। এখানে আপনি এখনও VPN সংযোগ পরিচালনা করতে পারবেন।';
 
   @override
+  String get network_cutByUpdate =>
+      'আপডেটের পর থেকে অ্যাপটি কোনো সার্ভারে পৌঁছাতে পারেনি: Android কখনও কখনও অ্যাপটির নেটওয়ার্ক ব্লক করে। ডিভাইসটি রিস্টার্ট করুন।';
+
+  @override
   String get action_retry => 'আবার চেষ্টা করুন';
 
   @override
@@ -474,7 +478,7 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'অন্য একটি VPN সক্রিয় আছে। সেটি সর্বদা-চালু VPN হিসেবে সেট করা থাকলে Android-এর VPN সেটিংসে তা বন্ধ করুন।';
+      'অন্য একটি VPN সক্রিয় আছে বা “সর্বদা-চালু VPN” হিসেবে সেট করা আছে। সেভাবে সেট করা থাকলে Android-এর VPN সেটিংসে তা বন্ধ করুন।';
 
   @override
   String get status_unprotectedDetail =>
@@ -734,7 +738,7 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'আবার সংযোগ শুরু করুন এবং Android-এর অনুমতির অনুরোধটি গ্রহণ করুন।';
+      'Android-এর অনুরোধটি গ্রহণ করুন। সেটি দেখা না গেলে অন্য অ্যাপের “সর্বদা-চালু VPN” বন্ধ করুন।';
 
   @override
   String get notice_wireguardTimeout_title => 'সার্ভার সাড়া দিচ্ছে না';
@@ -1003,6 +1007,18 @@ class AppLocalizationsBn extends AppLocalizations {
   String get notice_retryLater => 'কিছুক্ষণ পরে আবার চেষ্টা করুন।';
 
   @override
+  String get notice_tooManyAttempts =>
+      'আপনি অনেকবার চেষ্টা করেছেন। আবার চেষ্টা করার আগে অপেক্ষা করুন, এতে এক ঘণ্টা পর্যন্ত সময় লাগতে পারে।';
+
+  @override
+  String get notice_claimPending =>
+      'এই ইমেল ঠিকানা দিয়ে ইতিমধ্যে একটি সাবস্ক্রিপশনের পেমেন্ট করা হয়েছে। অ্যাকাউন্ট তৈরি করতে, আমরা এইমাত্র আপনাকে যে ইমেলটি পাঠিয়েছি, সেটি খুলুন।';
+
+  @override
+  String get notice_checkoutPending =>
+      'এই ইমেল ঠিকানা দিয়ে ওয়েবসাইটে একটি কেনাকাটা শুরু হয়েছে। সেটি সম্পূর্ণ বা বাতিল করুন, অথবা অন্য ইমেল ঠিকানা ব্যবহার করুন।';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1154,7 +1170,7 @@ class AppLocalizationsBn extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth উপলভ্য নয়',
       'stealth_handshake_timeout': 'Stealth সাড়া দেয়নি',
       'cached_profile_unavailable': 'কোনো সংরক্ষিত সংযোগ নেই',
-      'other': 'শ্রেণিবদ্ধ নয় এমন নেটিভ VPN ত্রুটি',
+      'other': 'অজানা VPN ত্রুটি',
     });
     return '$_temp0';
   }
@@ -1365,13 +1381,13 @@ class AppLocalizationsBn extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth ব্যবহারের জন্য একটি সক্রিয় WireGuard প্রোফাইল প্রয়োজন। FuzeVPN-এর সঙ্গে যোগাযোগ করা গেলে আবার চেষ্টা করুন বা অন্য প্রোটোকল বেছে নিন।',
       'stealth_engine_unavailable':
-          'এই ডিভাইসে Stealth চালু হতে পারছে না। স্বয়ংক্রিয় বা WireGuard বেছে নিন।',
+          'এই ডিভাইসে Stealth চালু হতে পারছে না। অন্য প্রোটোকল বেছে নিন।',
       'stealth_handshake_timeout':
-          'টানেল Stealth-এর মাধ্যমে সাড়া দেয়নি। পরে আবার চেষ্টা করুন বা অন্য লোকেশন বেছে নিন।',
+          'সার্ভার Stealth-এর মাধ্যমে সাড়া দেয়নি। পরে আবার চেষ্টা করুন বা অন্য প্রোটোকল বেছে নিন।',
       'cached_profile_unavailable':
           'FuzeVPN-এ পৌঁছানো যাচ্ছে না এবং কোনো সংরক্ষিত সংযোগ এই লোকেশনের সঙ্গে মেলে না। পরে আবার চেষ্টা করুন।',
       'other':
-          'একটি অনথিভুক্ত নেটিভ শাখা ব্যর্থ হয়েছে। নিচে দেখানো ডায়াগনস্টিক কোডটি সহায়তা টিমকে পাঠান।',
+          'VPN-এ একটি অজানা ত্রুটি ঘটেছে। নিচে দেখানো কোডটি সহায়তা টিমকে পাঠান।',
     });
     return '$_temp0';
   }
@@ -1399,6 +1415,10 @@ class AppLocalizationsBn extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN সংযোগ নিশ্চিত করা যায়নি। নিরাপত্তার জন্য এটি বন্ধ করা হয়েছে। আবার চেষ্টা করুন।';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'অ্যাপটি তার সুরক্ষিত ডেটা সংরক্ষণ করতে পারেনি। ডিভাইসে জায়গা খালি করে আবার চেষ্টা করুন।';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN প্রোফাইল প্রত্যাহার করা হয়েছে';
@@ -1765,6 +1785,13 @@ class AppLocalizationsBn extends AppLocalizations {
       'আপাতত আপনার পছন্দ প্রয়োগ করা হয়েছে, তবে এটি সংরক্ষণ করা যায়নি। অ্যাপ বন্ধ করার পরও এটি রাখতে আবার চেষ্টা করুন।';
 
   @override
+  String get notice_choicesUnread_title => 'পছন্দগুলো পড়া যায়নি';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'অ্যাপটি আপনার বেছে নেওয়া প্রোটোকল বা অবস্থান পড়তে পারেনি। এখন যেগুলো দেখানো হচ্ছে, সেগুলো যাচাই করে নিন।';
+
+  @override
   String get connection_androidDisconnectHint =>
       'Android যদি VPN সক্রিয় রাখে, তাহলে যে সেটিংস খুলবে সেখানে সর্বদা-চালু VPN বন্ধ করুন।';
 
@@ -2108,7 +2135,8 @@ class AppLocalizationsBn extends AppLocalizations {
       'এখন কোনো প্ল্যান পাওয়া যাচ্ছে না। পরে আবার চেষ্টা করুন।';
 
   @override
-  String get billing_comingSoon => 'সাবস্ক্রিপশন শীঘ্রই আসছে।';
+  String get billing_purchaseRefused =>
+      'এই অ্যাকাউন্ট দিয়ে এখন সাবস্ক্রাইব করা যাচ্ছে না। হয়তো কোনো পেমেন্ট বা রিফান্ড এখনও সম্পন্ন হয়নি, অথবা আপনার প্রোফাইল অসম্পূর্ণ। FuzeVPN ওয়েবসাইটে আপনার প্রোফাইল দেখে নিন, অথবা পরে আবার চেষ্টা করুন।';
 
   @override
   String get billing_priceDisclosure =>
@@ -2257,6 +2285,26 @@ class AppLocalizationsBn extends AppLocalizations {
       'এই কেনাকাটা ইতিমধ্যে একটি FuzeVPN অ্যাকাউন্টের সঙ্গে যুক্ত। সাবস্ক্রিপশন ব্যবহার করতে সেই অ্যাকাউন্টে সাইন ইন করুন।';
 
   @override
+  String get guest_deviceBlocked =>
+      'অ্যাকাউন্ট ছাড়া এই ডিভাইসটি আবার নিবন্ধন করা যাবে না। এখানে আপনার সাবস্ক্রিপশন ব্যবহার করতে আপনার অ্যাকাউন্ট তৈরি করুন বা সাইন ইন করুন।';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'এই ডিভাইসটি আপনার অ্যাকাউন্ট থেকে সরানো হয়েছে, তাই এর VPN আর কাজ করতে পারবে না। VPN বন্ধ করুন, তারপর ডিভাইসটি পুনরায় নিবন্ধন করতে আপনার অ্যাকাউন্টে সাইন ইন করুন।';
+
+  @override
+  String get guest_deviceLimit =>
+      'অ্যাপের পুরোনো ইনস্টলেশনগুলো আপনার সাবস্ক্রিপশনে ডিভাইসের সব জায়গা দখল করে আছে। সেগুলো দেখতে এবং একটি সরাতে আপনার অ্যাকাউন্ট তৈরি করুন বা সাইন ইন করুন।';
+
+  @override
+  String get guest_deviceHeld =>
+      'এই ডিভাইসের বর্তমান সার্ভারটি পূর্ণ হয়ে গেছে বা উপলব্ধ নেই। পরে আবার চেষ্টা করুন। এখনই অবস্থান পরিবর্তন করতে আপনার অ্যাকাউন্ট তৈরি করুন বা সাইন ইন করুন।';
+
+  @override
+  String get guest_removeDevice =>
+      'আপনি কোনো অ্যাকাউন্টে সাইন ইন না করেই FuzeVPN ব্যবহার করছেন। সরানোর পর এই ডিভাইসে আপনার সাবস্ক্রিপশনের অ্যাক্সেস আর নাও থাকতে পারে। অ্যাক্সেস বজায় রাখতে আগে আপনার অ্যাকাউন্ট তৈরি করুন বা সাইন ইন করুন।';
+
+  @override
   String get guest_signOutWarning =>
       'একই Google Play অ্যাকাউন্ট দিয়ে কেনাকাটা পুনরুদ্ধার করে আপনি আপনার সাবস্ক্রিপশন ফিরে পেতে পারবেন।';
 
@@ -2303,6 +2351,15 @@ class AppLocalizationsBn extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'এই ডিভাইসে আপনার সেশন সুরক্ষিত করা যায়নি। আবার চেষ্টা করুন।';
+
+  @override
+  String get guest_storageLost =>
+      'এই ডিভাইসে অ্যাপের সুরক্ষিত ডেটা আর পড়া যাচ্ছে না। আবার সাইন ইন করুন।';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'অ্যাকাউন্ট ছাড়া সাবস্ক্রিপশন নিয়ে থাকলে “$restore” বেছে নিন।';
+  }
 
   @override
   String get guest_premiumRequired =>

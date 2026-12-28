@@ -40,6 +40,10 @@ class AppLocalizationsHy extends AppLocalizations {
       'Ձեր սեսիան պահպանվել է։ Նորից փորձեք՝ հաշիվը վերականգնելու համար։ Այստեղ դեռ կարող եք կառավարել VPN կապը։';
 
   @override
+  String get network_cutByUpdate =>
+      'Թարմացումից հետո հավելվածը ոչ մի սերվերի հետ կապ չի հաստատել։ Android-ը երբեմն արգելափակում է հավելվածի ցանցային կապը։ Վերագործարկեք սարքը։';
+
+  @override
   String get action_retry => 'Նորից փորձել';
 
   @override
@@ -298,7 +302,7 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Խորհուրդ է տրվում։ FuzeVPN-ն օգտագործում է ամենաարագ կապը և փոխում է արձանագրությունը միայն այն դեպքում, եթե Ձեր ցանցն այն արգելափակում է։ Դուք ոչինչ կարգավորելու կարիք չունեք։';
+      'Խորհուրդ է տրվում։ FuzeVPN-ն օգտագործում է ամենաարագ կապը և փոխում է պրոտոկոլը միայն այն դեպքում, եթե Ձեր ցանցն այն արգելափակում է։ Դուք ոչինչ կարգավորելու կարիք չունեք։';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -306,14 +310,14 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get connection_protocolOpenVpnHint =>
-      'Վստահելի ընտրություն։ Ավելի քան քսան տարի փորձված արձանագրություն, որը բազմիցս աուդիտի է ենթարկվել և հայտնի է իր հուսալիությամբ։';
+      'Վստահելի ընտրություն։ Ավելի քան քսան տարի փորձված պրոտոկոլ, որը բազմիցս աուդիտի է ենթարկվել և հայտնի է իր հուսալիությամբ։';
 
   @override
   String get connection_protocolStealth => 'Stealth';
 
   @override
   String get connection_protocolStealthHint =>
-      'Որպես վերջին միջոց՝ բոլոր VPN-ներն արգելափակող ցանցերի համար։ Ավելի դանդաղ է, քան մյուս արձանագրությունները։ Օգտագործեք այն միայն այն դեպքում, եթե մյուսներից ոչ մեկը չի միանում։';
+      'Որպես վերջին միջոց՝ բոլոր VPN-ներն արգելափակող ցանցերի համար։ Ավելի դանդաղ է, քան մյուս պրոտոկոլները։ Օգտագործեք այն միայն այն դեպքում, եթե մյուսներից ոչ մեկը չի միանում։';
 
   @override
   String get connection_protocolAmneziaWgHint =>
@@ -473,7 +477,7 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Մեկ այլ VPN ակտիվ է։ Եթե այն սահմանված է որպես «Միշտ ակտիվ VPN», անջատեք այդ կարգավորումը Android-ի VPN կարգավորումներում։';
+      'Մեկ այլ VPN ակտիվ է կամ սահմանված է որպես «Միշտ ակտիվ VPN»։ Երկրորդ դեպքում անջատեք այդ կարգավորումը Android-ի VPN կարգավորումներում։';
 
   @override
   String get status_unprotectedDetail =>
@@ -732,7 +736,7 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Նորից սկսեք միացումը և ընդունեք Android-ի թույլտվության հարցումը։';
+      'Ընդունեք Android-ի հարցումը։ Եթե այն չի երևում, անջատեք մեկ այլ հավելվածի «Միշտ ակտիվ VPN»-ը։';
 
   @override
   String get notice_wireguardTimeout_title => 'Սերվերը չի պատասխանում';
@@ -990,10 +994,22 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get notice_apiUnreachable_stealth =>
-      'FuzeVPN-ը չի պատասխանում այս ցանցից։ Ընտրեք Ավտոմատ կամ Stealth արձանագրությունը՝ այնուամենայնիվ միանալու համար։';
+      'FuzeVPN-ը չի պատասխանում այս ցանցից։ Ընտրեք Ավտոմատ կամ Stealth պրոտոկոլը՝ այնուամենայնիվ միանալու համար։';
 
   @override
   String get notice_retryLater => 'Նորից փորձեք մի փոքր անց։';
+
+  @override
+  String get notice_tooManyAttempts =>
+      'Դուք չափազանց շատ փորձեր եք արել։ Նորից փորձելուց առաջ սպասեք․ դա կարող է տևել մինչև մեկ ժամ։';
+
+  @override
+  String get notice_claimPending =>
+      'Այս էլփոստի հասցեով արդեն վճարվել է բաժանորդագրության համար։ Հաշիվը ստեղծելու համար բացեք նամակը, որը հենց նոր ուղարկեցինք ձեզ։';
+
+  @override
+  String get notice_checkoutPending =>
+      'Կայքում այս էլ․ հասցեով գնում է սկսվել։ Ավարտեք կամ չեղարկեք գնումը կամ օգտագործեք այլ էլ․ հասցե։';
 
   @override
   String notice_retryAfter(int seconds) {
@@ -1080,11 +1096,10 @@ class AppLocalizationsHy extends AppLocalizations {
       'openvpn_profile_rejected': 'OpenVPN-ի պրոֆիլը մերժվել է',
       'openvpn_identity_inconsistent': 'Անհամապատասխան OpenVPN ինքնություն',
       'tls_handshake_failed': 'OpenVPN-ի բանակցությունը մերժվել է',
-      'tls_alert_unknown_ca': 'OpenVPN-ի հաճախորդի վկայագիրը չի ճանաչվել',
-      'tls_alert_bad_certificate': 'OpenVPN-ի հաճախորդի վկայագիրը մերժվել է',
+      'tls_alert_unknown_ca': 'Սարքի OpenVPN վկայագիրը չի ճանաչվել',
+      'tls_alert_bad_certificate': 'Սարքի OpenVPN վկայագիրը մերժվել է',
       'tls_alert_unsupported_certificate': 'Չաջակցվող OpenVPN վկայագիր',
-      'tls_client_certificate_required':
-          'Պահանջվում է OpenVPN-ի հաճախորդի վկայագիր',
+      'tls_client_certificate_required': 'Պահանջվում է սարքի OpenVPN վկայագիր',
       'tls_alert_misc': 'OpenVPN-ի TLS ահազանգ',
       'tls_signature_algorithm_rejected': 'Չաջակցվող OpenVPN ստորագրություն',
       'tls_handshake_rejected': 'OpenVPN-ի TLS բանակցությունը մերժվել է',
@@ -1110,9 +1125,8 @@ class AppLocalizationsHy extends AppLocalizations {
       'openvpn_core_status_error': 'OpenVPN-ի միջուկն ավարտվեց սխալով',
       'openvpn_stopped_before_connected': 'OpenVPN-ը կանգ առավ միանալուց առաջ',
       'openvpn_auth_failed': 'OpenVPN-ի նույնականացումը մերժվել է',
-      'openvpn_client_setup_failed':
-          'OpenVPN-ի հաճախորդի կարգավորումը չհաջողվեց',
-      'openvpn_client_halted': 'OpenVPN-ի հաճախորդն ընդհատվել է',
+      'openvpn_client_setup_failed': 'OpenVPN ծրագրի կարգավորումը չհաջողվեց',
+      'openvpn_client_halted': 'OpenVPN ծրագրի աշխատանքն ընդհատվել է',
       'openvpn_client_restart': 'Պահանջվել է OpenVPN-ի վերամեկնարկ',
       'openvpn_inactive_timeout': 'OpenVPN-ը չափազանց երկար անգործուն է',
       'openvpn_session_expired': 'OpenVPN սեսիայի ժամկետն անցել է',
@@ -1149,7 +1163,7 @@ class AppLocalizationsHy extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth-ը հասանելի չէ',
       'stealth_handshake_timeout': 'Stealth-ը չպատասխանեց',
       'cached_profile_unavailable': 'Պահված կապ չկա',
-      'other': 'Չդասակարգված VPN սխալ',
+      'other': 'VPN-ի անհայտ սխալ',
     });
     return '$_temp0';
   }
@@ -1254,7 +1268,7 @@ class AppLocalizationsHy extends AppLocalizations {
       'tls_alert_unsupported_certificate':
           'Սերվերը չի աջակցում Android-ի օգտագործած անվտանգ վկայագրի տեսակը։',
       'tls_client_certificate_required':
-          'Սերվերը պահանջում է հաճախորդի վկայագիր, բայց OpenVPN-ի միջուկը չկարողացավ այն ներկայացնել։',
+          'Սերվերը պահանջում է սարքի վկայագիր, բայց OpenVPN-ի միջուկը չկարողացավ այն ներկայացնել։',
       'tls_alert_misc':
           'Սերվերը վերադարձրել է TLS ահազանգ, որը չի վերաբերում վկայագրի և տարբերակի կատեգորիաներին։',
       'tls_signature_algorithm_rejected':
@@ -1262,7 +1276,7 @@ class AppLocalizationsHy extends AppLocalizations {
       'tls_handshake_rejected':
           'Սերվերը միանալուց առաջ ընդհատեց TLS բանակցությունը։',
       'tls_version_rejected':
-          'Հաճախորդը և սերվերն ընդհանուր TLS տարբերակ չգտան։',
+          'Հավելվածը և սերվերն ընդհանուր TLS տարբերակ չգտան։',
       'tls_certificate_expired':
           'Միացման ընթացքում ներկայացված վկայագրի ժամկետն անցել է։',
       'tls_certificate_revoked':
@@ -1303,9 +1317,9 @@ class AppLocalizationsHy extends AppLocalizations {
           'OpenVPN-ի համակարգային ցիկլը կանգ առավ CONNECTED-ից առաջ՝ առանց միջուկի հստակ սխալի։',
       'openvpn_auth_failed': 'OpenVPN սերվերը մերժեց պրոֆիլի նույնականացումը։',
       'openvpn_client_setup_failed':
-          'OpenVPN-ի միջուկը չկարողացավ նախապատրաստել հաճախորդը ցանցային միացումից առաջ։',
+          'OpenVPN-ի միջուկը չկարողացավ նախապատրաստել ծրագիրը ցանցային միացումից առաջ։',
       'openvpn_client_halted':
-          'OpenVPN-ի միջուկը ստացավ հաճախորդի վերջնական դադարեցման հրաման։',
+          'OpenVPN-ի միջուկը ստացավ ծրագրի վերջնական դադարեցման հրաման։',
       'openvpn_client_restart':
           'OpenVPN-ի միջուկը պահանջեց իր փոխանցման սեսիայի վերամեկնարկը։',
       'openvpn_inactive_timeout':
@@ -1321,7 +1335,7 @@ class AppLocalizationsHy extends AppLocalizations {
       'openvpn_ntlm_crypto_unavailable':
           'Պրոֆիլը պահանջում է NTLM գաղտնագրում, որն այս տարբերակում հասանելի չէ։',
       'openvpn_feature_unsupported':
-          'Պրոֆիլը կամ սերվերը պահանջում է գործառույթ, որը բացակայում է այս Android հաճախորդից։',
+          'Պրոֆիլը կամ սերվերը պահանջում է գործառույթ, որը բացակայում է այս Android հավելվածում։',
       'network_unavailable': 'Օգտագործելի ֆիզիկական ցանց հասանելի չէ։',
       'network_lost': 'Թունելը դադարեցվեց ցանցի կապը կորցնելուց հետո։',
       'certificate_validation_failed':
@@ -1361,13 +1375,13 @@ class AppLocalizationsHy extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth-ի համար անհրաժեշտ է WireGuard-ի ակտիվ պրոֆիլ։ Նորից փորձեք, երբ FuzeVPN-ը հասանելի լինի, կամ ընտրեք այլ պրոտոկոլ։',
       'stealth_engine_unavailable':
-          'Stealth-ը չի կարող գործարկվել այս սարքում։ Ընտրեք Ավտոմատ կամ WireGuard։',
+          'Stealth-ը չի կարող գործարկվել այս սարքում։ Ընտրեք այլ պրոտոկոլ։',
       'stealth_handshake_timeout':
-          'Թունելը չպատասխանեց Stealth-ի միջոցով։ Փորձեք ավելի ուշ կամ ընտրեք այլ վայր։',
+          'Սերվերը չպատասխանեց Stealth-ի միջոցով։ Նորից փորձեք ավելի ուշ կամ ընտրեք այլ պրոտոկոլ։',
       'cached_profile_unavailable':
           'FuzeVPN-ը հասանելի չէ, և ոչ մի պահված կապ չի համապատասխանում այս վայրին։ Փորձեք ավելի ուշ։',
       'other':
-          'Չփաստաթղթավորված համակարգային ճյուղում սխալ է տեղի ունեցել։ Ստորև ցուցադրված ախտորոշման կոդն ուղարկեք աջակցության ծառայությանը։',
+          'VPN-ի աշխատանքում անհայտ սխալ է տեղի ունեցել։ Ստորև ցուցադրված կոդն ուղարկեք աջակցության ծառայությանը։',
     });
     return '$_temp0';
   }
@@ -1395,6 +1409,10 @@ class AppLocalizationsHy extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN-ի միացումը չհաջողվեց հաստատել։ Անվտանգության համար այն դադարեցվել է։ Նորից փորձեք։';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Հավելվածը չկարողացավ պահպանել իր պաշտպանված տվյալները։ Սարքում տեղ ազատեք, ապա նորից փորձեք։';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN պրոֆիլը չեղարկվել է';
@@ -1454,7 +1472,7 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'Միշտ միացված VPN-ն ակտիվ է։ Միացրեք VPN-ից դուրս արգելափակումը։';
+      '«Միշտ ակտիվ VPN»-ը միացված է։ Միացրեք VPN-ից դուրս արգելափակումը։';
 
   @override
   String get protection_inactive => 'Համակարգի պաշտպանությունն անջատված է';
@@ -1470,7 +1488,7 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android-ը կառավարում է միշտ միացված VPN-ը և VPN-ից դուրս կապերի արգելափակումը։ Ստուգեք, որ FuzeVPN-ն ընտրված է, և համակարգի կարգավորումներում միացրեք արգելափակումը։';
+      'Android-ը կառավարում է «Միշտ ակտիվ VPN»-ը և VPN-ից դուրս կապերի արգելափակումը։ Ստուգեք, որ FuzeVPN-ն ընտրված է, և համակարգի կարգավորումներում միացրեք արգելափակումը։';
 
   @override
   String get protection_dialogOpen => 'Բացել կարգավորումները';
@@ -1758,6 +1776,13 @@ class AppLocalizationsHy extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'Ձեր ընտրությունն առայժմ կիրառվում է, բայց չի պահպանվել։ Նորից փորձեք, որպեսզի այն պահպանվի նաև հավելվածը փակելուց հետո։';
+
+  @override
+  String get notice_choicesUnread_title => 'Ընտրությունները չեն կարդացվել';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Հավելվածը չկարողացավ կարդալ ձեր ընտրած պրոտոկոլը կամ վայրը։ Ստուգեք ցուցադրված ընտրությունները։';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2102,8 +2127,8 @@ class AppLocalizationsHy extends AppLocalizations {
       'Այս պահին սակագներ հասանելի չեն։ Նորից փորձեք ավելի ուշ։';
 
   @override
-  String get billing_comingSoon =>
-      'Բաժանորդագրությունները շուտով հասանելի կլինեն։';
+  String get billing_purchaseRefused =>
+      'Այս հաշվով այժմ հնարավոր չէ բաժանորդագրվել։ Հնարավոր է՝ վճարումը կամ գումարի վերադարձը դեռ ընթացքի մեջ է, կամ ձեր պրոֆիլն ամբողջությամբ լրացված չէ։ Ստուգեք ձեր պրոֆիլը FuzeVPN կայքում կամ նորից փորձեք ավելի ուշ։';
 
   @override
   String get billing_priceDisclosure =>
@@ -2251,6 +2276,26 @@ class AppLocalizationsHy extends AppLocalizations {
       'Այս գնումն արդեն կապված է FuzeVPN հաշվի հետ։ Մուտք գործեք այդ հաշիվ՝ ձեր բաժանորդագրությունն օգտագործելու համար։';
 
   @override
+  String get guest_deviceBlocked =>
+      'Առանց հաշվի այս սարքը հնարավոր չէ նորից գրանցել։ Ստեղծեք ձեր հաշիվը կամ մուտք գործեք՝ ձեր բաժանորդագրությունն այստեղ օգտագործելու համար։';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Այս սարքը հեռացվել է ձեր հաշվից, ուստի դրա VPN-ն այլևս չի կարող աշխատել։ Անջատեք VPN-ը, ապա մուտք գործեք ձեր հաշիվ՝ սարքը կրկին գրանցելու համար։';
+
+  @override
+  String get guest_deviceLimit =>
+      'Հավելվածի հին տեղադրումները զբաղեցնում են ձեր բաժանորդագրությամբ սարքերի համար նախատեսված բոլոր տեղերը։ Ստեղծեք ձեր հաշիվը կամ մուտք գործեք՝ դրանք տեսնելու և մեկը հեռացնելու համար։';
+
+  @override
+  String get guest_deviceHeld =>
+      'Այս սարքի ներկայիս սերվերը լցված է կամ հասանելի չէ։ Նորից փորձեք ավելի ուշ։ Վայրը հենց հիմա փոխելու համար ստեղծեք ձեր հաշիվը կամ մուտք գործեք։';
+
+  @override
+  String get guest_removeDevice =>
+      'Դուք օգտագործում եք FuzeVPN-ն առանց հաշիվ մուտք գործելու։ Հեռացնելուց հետո այս սարքում ձեր բաժանորդագրությունը կարող է այլևս հասանելի չլինել։ Հասանելիությունը պահպանելու համար նախ ստեղծեք ձեր հաշիվը կամ մուտք գործեք։';
+
+  @override
   String get guest_signOutWarning =>
       'Ձեր բաժանորդագրությունը կարող եք վերականգնել՝ նույն Google Play հաշվով գնումները վերականգնելով։';
 
@@ -2297,6 +2342,15 @@ class AppLocalizationsHy extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Ձեր սեսիան չհաջողվեց անվտանգ պահպանել այս սարքում։ Նորից փորձեք։';
+
+  @override
+  String get guest_storageLost =>
+      'Հավելվածի պաշտպանված տվյալներն այս սարքում այլևս հնարավոր չէ կարդալ։ Նորից մուտք գործեք։';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Եթե բաժանորդագրվել եք առանց հաշվի, ընտրեք «$restore»։';
+  }
 
   @override
   String get guest_premiumRequired =>

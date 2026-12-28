@@ -262,7 +262,12 @@ void main() {
         })
         ..onDnsFilter = ((String _) async => throw _lost);
       await h.controller.setAdBlocking(true);
-      expect(_requests(h), <String>['GET', 'PUT true', 'GET']);
+      // The same choice, asked again twice before the value is read.
+      expect(_requests(h), <String>[
+        'GET',
+        ...List.filled(3, 'PUT true'),
+        'GET',
+      ]);
       expect(h.controller.adBlocking, isNull);
       expect(h.controller.adBlockerLoadFailed, isTrue);
       expect(h.controller.adBlockerSaveFailed, isFalse);
@@ -281,7 +286,8 @@ void main() {
       h.api.onUpdateDnsFilter = (String _, bool _) async =>
           throw const ApiException(statusCode: 429, errorCode: 'rate_limited');
       await h.controller.setAdBlocking(true);
-      expect(_requests(h), <String>['GET', 'PUT true']);
+      // Refused each of the three times.
+      expect(_requests(h), <String>['GET', ...List.filled(3, 'PUT true')]);
       expect(h.controller.adBlocking, isFalse);
       expect(h.controller.adBlockerSaveFailed, isTrue);
       expect(h.controller.adBlockerLoadFailed, isFalse);

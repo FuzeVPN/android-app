@@ -31,6 +31,7 @@ void main() {
   _resumedTicketAnchorTests();
   _settledRotatedIntentTests();
   _phoneNetworkTests();
+  _serverRefusalTests();
   test(
     'constructing Google controller does not read accounts or create intent',
     () {
@@ -242,6 +243,40 @@ void main() {
       expect(h.api.cancelChallengeId, 'challenge-fixture');
     },
   );
+
+  test('Back ends the pause before a refused request is sent again', () async {
+    var pauses = 0;
+    Future<T> resend<T>(
+      Future<T> Function() send, {
+      required void Function() check,
+      required Future<void>? until,
+      required bool harmless,
+    }) async {
+      try {
+        return await send();
+      } on ApiException {
+        pauses++;
+        await until;
+        check();
+        return send();
+      }
+    }
+
+    final h = _Harness(resend: resend);
+    addTearDown(h.close);
+    h.api.challengeFailure = const ApiException(
+      statusCode: 429,
+      errorCode: 'rate_limited',
+      retryAfterSeconds: 5,
+    );
+    final begin = h.controller.begin(GoogleAuthPurpose.authenticate);
+    await _until(() => pauses == 1);
+    expect(await h.controller.cancel(), isTrue);
+    await begin;
+    expect(h.api.created, 1);
+    expect(h.gateway.selections, 0);
+    expect(h.controller.hasPendingIntent, isFalse);
+  });
 
   test(
     'Back during selection rejects late Google token before API exchange',
@@ -1097,6 +1132,7 @@ class _Harness {
     bool guest = false,
     DateTime Function()? now,
     GoogleNetworkMessage? networkMessage,
+    GoogleApiResend? resend,
   }) {
     final identity = GoogleIdentitySnapshot(
       userId: guest ? 'guest-fixture' : null,
@@ -1111,6 +1147,7 @@ class _Harness {
       challengeGateway: securityGateway,
       now: now,
       networkMessage: networkMessage,
+      resend: resend,
       identity: () => identity,
       identityMatches: (_) => identityCurrent,
       admitSession: (result, before, isCurrent) async {
@@ -1481,6 +1518,168 @@ void _phoneNetworkTests() {
     });
   });
 }
+
+/// A refusal is an answer: it says what to do, and only an attempt whose
+/// result is not known, or which can go on, is offered to be checked.
+void _serverRefusalTests() {
+  // Status, code, message, and what the attempt becomes.
+  const answers = <(int, String, String, GoogleAuthStep?, bool)>[
+    (409, 'guest_claim_pending', 'notice.claimPending', null, false),
+    (409, 'guest_checkout_pending', 'notice.checkoutPending', null, false),
+    (409, 'country_required', 'google.invalidRegistration', _form, true),
+    (400, 'invalid_registration', 'google.invalidRegistration', _form, true),
+    (409, 'google_identity_conflict', 'google.conflict', _form, true),
+    (409, 'account_context_changed', 'google.accountChanged', null, false),
+    (409, 'account_login_required', 'google.accountChanged', null, false),
+    (410, 'google_context_expired', 'google.expired', null, false),
+    (409, 'google_context_consumed', 'google.error', null, false),
+    (401, 'google_invalid_identity', 'google.error', null, false),
+    (400, 'api_error', 'google.error', null, false),
+    (409, 'api_error', 'google.error', null, false),
+    (429, 'rate_limited', 'notice.tooManyAttempts', _form, true),
+    (503, 'google_unavailable', 'google.unavailable', null, true),
+    // Nothing tells whether the account was created.
+    (408, 'api_error', 'google.uncertain', null, true),
+    (500, 'api_error', 'google.uncertain', null, true),
+    (504, 'api_error', 'google.uncertain', null, true),
+  ];
+  for (final purpose in [
+    GoogleAuthPurpose.authenticate,
+    GoogleAuthPurpose.claim,
+  ]) {
+    for (final (status, code, message, step, resumable) in answers) {
+      test('$status $code to a ${purpose.name} says "$message"', () async {
+        final claim = purpose == GoogleAuthPurpose.claim;
+        final h = _Harness(guest: claim);
+        addTearDown(h.close);
+        final failure = ApiException(statusCode: status, errorCode: code);
+        h.api
+          ..registrationFailure = failure
+          ..claimFailure = failure;
+        await h.controller.begin(purpose);
+        await h.controller.completeProfile(
+          countryCode: 'FR',
+          termsAccepted: true,
+          privacyAccepted: true,
+        );
+        expect(h.controller.state.messageKey, message);
+        expect(
+          h.controller.state.step,
+          step != _form
+              ? GoogleAuthStep.uncertain
+              : claim
+              ? GoogleAuthStep.guestClaimRequired
+              : GoogleAuthStep.registrationRequired,
+        );
+        expect(h.controller.canResume, resumable);
+
+        // Whatever it was, another attempt can start.
+        h.api
+          ..registrationFailure = null
+          ..claimFailure = null;
+        expect(await h.controller.cancel(), isTrue);
+        await h.controller.begin(purpose);
+        expect(h.controller.canResume, isTrue);
+        expect(h.controller.state.messageKey, isNull);
+      });
+    }
+  }
+
+  for (final (code, message, readFailure) in [
+    (
+      'guest_checkout_pending',
+      'notice.checkoutPending',
+      const ApiNetworkException(),
+    ),
+    (
+      'guest_claim_pending',
+      'notice.claimPending',
+      const ApiException(
+        statusCode: 503,
+        errorCode: 'server_error',
+        retryAfterSeconds: 30,
+      ),
+    ),
+  ]) {
+    test('$code survives an unavailable guest profile', () async {
+      final now = DateTime.utc(2026, 12, 28);
+      final h = _Harness(guest: true, now: () => now);
+      addTearDown(h.close);
+      await h.controller.begin(GoogleAuthPurpose.claim);
+      h.api.claimFailure = ApiException(statusCode: 409, errorCode: code);
+      h.claimReadFailure = readFailure;
+      await h.controller.completeProfile(
+        countryCode: 'FR',
+        termsAccepted: true,
+        privacyAccepted: true,
+      );
+      expect(h.controller.state.messageKey, message);
+      if (readFailure.retryAfterSeconds case final int seconds) {
+        expect(
+          h.controller.state.retryAfter,
+          now.add(Duration(seconds: seconds)),
+        );
+      }
+      expect(h.controller.canResume, isFalse);
+      expect(h.api.claims, 1);
+      expect(h.controller.hasPendingIntent, isTrue);
+    });
+  }
+
+  // Only a server which holds nothing any more has nothing to cancel.
+  for (final (status, code, _, _, _) in answers) {
+    final settled = const {
+      'google_context_expired',
+      'google_context_consumed',
+      'google_invalid_identity',
+    }.contains(code);
+    test('$status $code to a cancellation '
+        '${settled ? 'ends the attempt' : 'keeps the ticket'}', () async {
+      final h = _Harness();
+      addTearDown(h.close);
+      await h.controller.begin(GoogleAuthPurpose.authenticate);
+      h.api.cancelFailure = ApiException(statusCode: status, errorCode: code);
+      expect(await h.controller.cancel(), settled);
+      expect(h.controller.hasPendingIntent, !settled);
+      expect(h.store.payload, settled ? isNull : isNotNull);
+      h.api.cancelFailure = null;
+      expect(await h.controller.cancel(), isTrue);
+      expect(h.store.payload, isNull);
+    });
+  }
+
+  // The server forgets an attempt 24 h after its expiry: the app, closed in the
+  // middle of one and opened again days later, must not stay locked on it.
+  test('a ticket the server has forgotten does not lock Google', () async {
+    final h = _Harness(now: () => DateTime.utc(2026, 12, 26, 12));
+    addTearDown(h.close);
+    h.store.payload = jsonEncode(<String, Object?>{
+      'version': 1,
+      'request_id': 'req-forgotten',
+      'purpose': 'authenticate',
+      'stage': 'continuation',
+      'ticket': 'gct_forgotten',
+      'context': 'bct_forgotten',
+      'expires_at': '2026-12-24T12:00:00.000Z',
+      'generation': 1,
+      'challenge_id': 'challenge-forgotten',
+    });
+    h.api.cancelFailure = const ApiException(
+      statusCode: 401,
+      errorCode: 'google_invalid_identity',
+    );
+    await h.controller.begin(GoogleAuthPurpose.authenticate);
+    expect(h.controller.state.messageKey, 'google.expired');
+    expect(await h.controller.cancel(), isTrue);
+    expect(h.store.payload, isNull);
+    h.api.cancelFailure = null;
+    await h.controller.begin(GoogleAuthPurpose.authenticate);
+    expect(h.api.created, 1);
+    expect(h.controller.state.step, GoogleAuthStep.registrationRequired);
+  });
+}
+
+const _form = GoogleAuthStep.registrationRequired;
 
 void _claimRetryCorrectionTests() {
   group('claim retry correction 2026-10-28', () {

@@ -40,6 +40,10 @@ class AppLocalizationsTh extends AppLocalizations {
       'ระบบยังคงเซสชันของคุณไว้ ลองอีกครั้งเพื่อกู้คืนบัญชี และคุณยังจัดการการเชื่อมต่อ VPN ได้ที่นี่';
 
   @override
+  String get network_cutByUpdate =>
+      'แอปยังติดต่อเซิร์ฟเวอร์ใดไม่ได้เลยนับตั้งแต่อัปเดต บางครั้ง Android จะบล็อกเครือข่ายของแอป โปรดรีสตาร์ทอุปกรณ์';
+
+  @override
   String get action_retry => 'ลองอีกครั้ง';
 
   @override
@@ -316,7 +320,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get connection_renewAmneziaTitle =>
-      'ต่ออายุข้อมูลระบุตัวตน AmneziaWG ไหม';
+      'สร้างข้อมูลระบุตัวตน AmneziaWG ใหม่ไหม';
 
   @override
   String get connection_renewAmneziaBody =>
@@ -471,7 +475,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'มี VPN อื่นทำงานอยู่ หากตั้งค่าไว้เป็น “การเชื่อมต่อ VPN ตลอดเวลา” ให้ปิดการตั้งค่านั้นในการตั้งค่า VPN ของ Android';
+      'มี VPN อื่นทำงานอยู่ หรือถูกตั้งค่าเป็น “การเชื่อมต่อ VPN ตลอดเวลา” หากตั้งค่าไว้เช่นนั้น ให้ปิดการตั้งค่านี้ในการตั้งค่า VPN ของ Android';
 
   @override
   String get status_unprotectedDetail =>
@@ -688,11 +692,12 @@ class AppLocalizationsTh extends AppLocalizations {
       'นำอุปกรณ์ที่มีอยู่ออกก่อนเพิ่มอุปกรณ์เครื่องอื่น';
 
   @override
-  String get notice_identityRenewal_title => 'ต้องต่ออายุข้อมูลระบุตัวตน VPN';
+  String get notice_identityRenewal_title =>
+      'ต้องสร้างข้อมูลระบุตัวตน VPN ใหม่';
 
   @override
   String get notice_identityRenewal_message =>
-      'ข้อมูลระบุตัวตนนี้ถูกนำออกแล้ว สร้างข้อมูลระบุตัวตนภายในเครื่องใหม่';
+      'ข้อมูลระบุตัวตนนี้ถูกนำออกแล้ว สร้างข้อมูลระบุตัวตนใหม่บนอุปกรณ์นี้';
 
   @override
   String get notice_migrationPending_title => 'กำลังเปลี่ยนตำแหน่ง';
@@ -729,7 +734,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'เริ่มการเชื่อมต่ออีกครั้งและยอมรับคำขออนุญาตของ Android';
+      'ยอมรับคำขอของ Android หากคำขอไม่ปรากฏ ให้ปิด “การเชื่อมต่อ VPN ตลอดเวลา” ของแอปอื่น';
 
   @override
   String get notice_wireguardTimeout_title => 'เซิร์ฟเวอร์ไม่ตอบสนอง';
@@ -787,8 +792,8 @@ class AppLocalizationsTh extends AppLocalizations {
       'flutter_disconnect_unexpected': 'ไม่สามารถตัดการเชื่อมต่อได้',
       'device_revoked': 'นำอุปกรณ์ออกแล้ว',
       'revoke_unexpected': 'ไม่สามารถนำอุปกรณ์ออกได้',
-      'identity_renewal_unexpected': 'ไม่สามารถต่ออายุข้อมูลระบุตัวตนได้',
-      'openvpn_renewal_unexpected': 'ไม่สามารถต่ออายุ OpenVPN ได้',
+      'identity_renewal_unexpected': 'ไม่สามารถสร้างข้อมูลระบุตัวตนใหม่ได้',
+      'openvpn_renewal_unexpected': 'ไม่สามารถสร้างโปรไฟล์ OpenVPN ใหม่ได้',
       'location_migration_blocked': 'การเปลี่ยนตำแหน่งถูกบล็อก',
       'location_migration_slow': 'การเปลี่ยนตำแหน่งยังดำเนินการอยู่',
       'location_migration_conflict': 'ต้องรีเฟรชการเปลี่ยนตำแหน่ง',
@@ -836,7 +841,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'identity_renewal_unexpected':
           'สร้างข้อมูลระบุตัวตน VPN ใหม่ไม่ได้ รีเฟรชอุปกรณ์แล้วลองอีกครั้ง',
       'openvpn_renewal_unexpected':
-          'ต่ออายุโปรไฟล์ OpenVPN ไม่ได้ ลองอีกครั้งหรือตรวจสอบรหัสการวินิจฉัย',
+          'สร้างโปรไฟล์ OpenVPN ใหม่ไม่ได้ ลองอีกครั้งหรือตรวจสอบรหัสการวินิจฉัย',
       'location_migration_blocked':
           'เซิร์ฟเวอร์ไม่สามารถดำเนินการเปลี่ยนนี้ได้ในขณะนี้ ระบบยังคงอุปกรณ์และข้อมูลระบุตัวตนภายในเครื่องไว้',
       'location_migration_slow':
@@ -876,7 +881,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'invalid_location': 'ตำแหน่งไม่พร้อมใช้งาน',
       'device_limit': 'ถึงขีดจำกัดอุปกรณ์แล้ว',
       'device_exists': 'ข้อมูลระบุตัวตน VPN ถูกใช้งานอยู่แล้ว',
-      'device_identity_revoked': 'ต้องต่ออายุข้อมูลระบุตัวตน VPN',
+      'device_identity_revoked': 'ต้องสร้างข้อมูลระบุตัวตน VPN ใหม่',
       'device_location_locked': 'ต้องรีเฟรชการเปลี่ยนตำแหน่ง',
       'location_migration_pending': 'กำลังเปลี่ยนตำแหน่ง',
       'location_migration_blocked': 'การเปลี่ยนตำแหน่งถูกบล็อก',
@@ -926,7 +931,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'device_limit': 'นำอุปกรณ์ที่มีอยู่ออกก่อนเพิ่มอุปกรณ์เครื่องอื่น',
       'device_exists': 'ข้อมูลระบุตัวตน VPN นี้เชื่อมโยงกับบัญชีอื่นอยู่แล้ว',
       'device_identity_revoked':
-          'ข้อมูลระบุตัวตนนี้ถูกนำออกแล้ว ต้องสร้างข้อมูลระบุตัวตนภายในเครื่องใหม่',
+          'ข้อมูลระบุตัวตนนี้ถูกนำออกแล้ว ต้องสร้างข้อมูลระบุตัวตนใหม่บนอุปกรณ์นี้',
       'device_location_locked':
           'ตำแหน่งของอุปกรณ์นี้เพิ่งเปลี่ยน แอปจะดำเนินการเปลี่ยนที่ค้างอยู่ต่อ',
       'location_migration_pending': 'การเปลี่ยนตำแหน่งกำลังดำเนินการอยู่',
@@ -944,7 +949,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'not_found': 'รายการนี้ไม่มีอยู่ในบัญชีของคุณแล้ว',
       'invalid_openvpn_csr': 'สร้างข้อมูลระบุตัวตน OpenVPN ใหม่แล้วลองอีกครั้ง',
       'openvpn_profile_exists': 'มีโปรไฟล์ OpenVPN สำหรับอุปกรณ์นี้อยู่แล้ว',
-      'openvpn_profile_revoked': 'ต่ออายุโปรไฟล์ OpenVPN เพื่อดำเนินการต่อ',
+      'openvpn_profile_revoked': 'สร้างโปรไฟล์ OpenVPN ใหม่เพื่อดำเนินการต่อ',
       'openvpn_operation_pending':
           'การเปลี่ยนแปลงยังอยู่ระหว่างเผยแพร่ ลองใหม่ภายหลัง',
       'openvpn_operation_terminal':
@@ -984,6 +989,18 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get notice_retryLater => 'ลองอีกครั้งในอีกสักครู่';
+
+  @override
+  String get notice_tooManyAttempts =>
+      'พยายามมากเกินไป โปรดรอก่อนลองอีกครั้ง อาจต้องรอนานถึงหนึ่งชั่วโมง';
+
+  @override
+  String get notice_claimPending =>
+      'มีการชำระเงินสำหรับการสมัครใช้บริการด้วยที่อยู่อีเมลนี้ไปแล้ว หากต้องการสร้างบัญชี โปรดเปิดอีเมลที่เราเพิ่งส่งถึงคุณ';
+
+  @override
+  String get notice_checkoutPending =>
+      'มีรายการสั่งซื้อที่กำลังดำเนินการบนเว็บไซต์ด้วยอีเมลนี้ โปรดดำเนินการให้เสร็จสิ้น ยกเลิกรายการ หรือใช้อีเมลอื่น';
 
   @override
   String notice_retryAfter(int seconds) {
@@ -1137,7 +1154,7 @@ class AppLocalizationsTh extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth ไม่พร้อมใช้งาน',
       'stealth_handshake_timeout': 'Stealth ไม่ตอบสนอง',
       'cached_profile_unavailable': 'ไม่มีการเชื่อมต่อที่บันทึกไว้',
-      'other': 'ข้อผิดพลาด VPN ภายในเครื่องที่ไม่จัดประเภท',
+      'other': 'ข้อผิดพลาด VPN ที่ไม่รู้จัก',
     });
     return '$_temp0';
   }
@@ -1344,13 +1361,13 @@ class AppLocalizationsTh extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth ต้องใช้โปรไฟล์ WireGuard ที่เปิดใช้งานอยู่ ลองอีกครั้งเมื่อเชื่อมต่อกับ FuzeVPN ได้ หรือเลือกโปรโตคอลอื่น',
       'stealth_engine_unavailable':
-          'Stealth เริ่มทำงานบนอุปกรณ์นี้ไม่ได้ เลือกอัตโนมัติหรือ WireGuard',
+          'Stealth เริ่มทำงานบนอุปกรณ์นี้ไม่ได้ เลือกโปรโตคอลอื่น',
       'stealth_handshake_timeout':
-          'อุโมงค์ไม่ตอบสนองผ่าน Stealth ลองอีกครั้งภายหลังหรือเลือกตำแหน่งอื่น',
+          'เซิร์ฟเวอร์ไม่ตอบสนองผ่าน Stealth ลองอีกครั้งภายหลังหรือเลือกโปรโตคอลอื่น',
       'cached_profile_unavailable':
           'เข้าถึง FuzeVPN ไม่ได้และไม่มีการเชื่อมต่อที่บันทึกไว้ที่ตรงกับตำแหน่งนี้ ลองอีกครั้งภายหลัง',
       'other':
-          'สาขาภายในเครื่องที่ไม่มีเอกสารล้มเหลว ส่งรหัสการวินิจฉัยด้านล่างให้ฝ่ายสนับสนุน',
+          'VPN พบข้อผิดพลาดที่ไม่รู้จัก ส่งรหัสที่แสดงด้านล่างให้ฝ่ายสนับสนุน',
     });
     return '$_temp0';
   }
@@ -1378,6 +1395,10 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'ไม่สามารถยืนยันการเชื่อมต่อ OpenVPN ได้ ระบบหยุดการเชื่อมต่อเพื่อความปลอดภัย ลองอีกครั้ง';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'แอปบันทึกข้อมูลที่ได้รับการปกป้องไม่ได้ โปรดเพิ่มพื้นที่ว่างในอุปกรณ์ แล้วลองอีกครั้ง';
 
   @override
   String get openvpnCleanup_title => 'เพิกถอนโปรไฟล์ OpenVPN แล้ว';
@@ -1437,7 +1458,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'เปิดใช้ VPN แบบเปิดตลอดเวลาแล้ว เปิดการบล็อกภายนอก VPN';
+      'เปิด “การเชื่อมต่อ VPN ตลอดเวลา” แล้ว แต่ยังไม่ได้เปิด “บล็อกการเชื่อมต่อโดยไม่ใช้ VPN”';
 
   @override
   String get protection_inactive => 'การปกป้องของระบบไม่ทำงาน';
@@ -1453,7 +1474,7 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android จัดการ VPN แบบเปิดตลอดเวลาและการบล็อกการเชื่อมต่อนอก VPN ตรวจสอบว่าเลือก FuzeVPN แล้ว และเปิดการบล็อกในการตั้งค่าระบบ';
+      'Android จัดการ “การเชื่อมต่อ VPN ตลอดเวลา” และการบล็อกการเชื่อมต่อนอก VPN ตรวจสอบว่าเลือก FuzeVPN แล้ว และเปิดการบล็อกในการตั้งค่าระบบ';
 
   @override
   String get protection_dialogOpen => 'เปิดการตั้งค่า';
@@ -1738,6 +1759,13 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'ตัวเลือกของคุณมีผลในขณะนี้ แต่บันทึกไม่ได้ ลองอีกครั้งเพื่อให้ตัวเลือกยังคงอยู่หลังปิดแอป';
+
+  @override
+  String get notice_choicesUnread_title => 'อ่านตัวเลือกที่บันทึกไว้ไม่ได้';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'แอปอ่านโปรโตคอลหรือตำแหน่งที่คุณเลือกไว้ไม่ได้ โปรดตรวจสอบตัวเลือกที่แสดงอยู่';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2078,8 +2106,8 @@ class AppLocalizationsTh extends AppLocalizations {
       'ขณะนี้ไม่มีแพ็กเกจที่พร้อมใช้งาน โปรดลองใหม่ภายหลัง';
 
   @override
-  String get billing_comingSoon =>
-      'การสมัครใช้บริการจะพร้อมให้ใช้งานเร็ว ๆ นี้';
+  String get billing_purchaseRefused =>
+      'บัญชีนี้ยังสมัครใช้บริการไม่ได้ในขณะนี้ อาจมีการชำระเงินหรือการคืนเงินที่ยังดำเนินการอยู่ หรือโปรไฟล์ของคุณอาจยังไม่สมบูรณ์ โปรดตรวจสอบโปรไฟล์บนเว็บไซต์ FuzeVPN หรือลองใหม่ภายหลัง';
 
   @override
   String get billing_priceDisclosure =>
@@ -2225,6 +2253,26 @@ class AppLocalizationsTh extends AppLocalizations {
       'การซื้อนี้เชื่อมโยงกับบัญชี FuzeVPN แล้ว ลงชื่อเข้าใช้บัญชีนั้นเพื่อใช้การสมัครสมาชิก';
 
   @override
+  String get guest_deviceBlocked =>
+      'หากไม่มีบัญชี จะลงทะเบียนอุปกรณ์นี้อีกครั้งไม่ได้ สร้างบัญชีหรือเข้าสู่ระบบเพื่อใช้การสมัครสมาชิกของคุณที่นี่';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'อุปกรณ์นี้ถูกนำออกจากบัญชีของคุณแล้ว VPN บนอุปกรณ์จึงใช้งานไม่ได้อีกต่อไป ให้หยุด VPN แล้วเข้าสู่ระบบบัญชีของคุณเพื่อลงทะเบียนอุปกรณ์นี้อีกครั้ง';
+
+  @override
+  String get guest_deviceLimit =>
+      'การติดตั้งแอปครั้งก่อนๆ ใช้จำนวนอุปกรณ์ตามการสมัครสมาชิกของคุณครบแล้ว สร้างบัญชีหรือเข้าสู่ระบบเพื่อดูรายการและนำออกหนึ่งรายการ';
+
+  @override
+  String get guest_deviceHeld =>
+      'เซิร์ฟเวอร์ปัจจุบันของอุปกรณ์นี้เต็มหรือไม่พร้อมใช้งาน ลองใหม่ภายหลัง หากต้องการเปลี่ยนตำแหน่งตอนนี้ ให้สร้างบัญชีหรือเข้าสู่ระบบ';
+
+  @override
+  String get guest_removeDevice =>
+      'คุณกำลังใช้ FuzeVPN โดยไม่ได้เข้าสู่ระบบบัญชี เมื่อนำออกแล้ว อุปกรณ์นี้อาจใช้การสมัครสมาชิกของคุณไม่ได้อีก หากต้องการคงสิทธิ์นี้ไว้ ให้สร้างบัญชีหรือเข้าสู่ระบบก่อน';
+
+  @override
   String get guest_signOutWarning =>
       'คุณสามารถกู้คืนการสมัครสมาชิกได้โดยกู้คืนการซื้อด้วยบัญชี Google Play เดิม';
 
@@ -2271,6 +2319,15 @@ class AppLocalizationsTh extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'ไม่สามารถบันทึกเซสชันอย่างปลอดภัยบนอุปกรณ์นี้ได้ โปรดลองอีกครั้ง';
+
+  @override
+  String get guest_storageLost =>
+      'ไม่สามารถอ่านข้อมูลที่ได้รับการปกป้องของแอปบนอุปกรณ์นี้ได้อีกต่อไป โปรดเข้าสู่ระบบอีกครั้ง';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'หากคุณเคยสมัครสมาชิกโดยไม่มีบัญชี ให้เลือก “$restore”';
+  }
 
   @override
   String get guest_premiumRequired =>

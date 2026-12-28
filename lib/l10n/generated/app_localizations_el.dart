@@ -41,6 +41,10 @@ class AppLocalizationsEl extends AppLocalizations {
       'Η συνεδρία σας έχει διατηρηθεί. Δοκιμάστε ξανά για να επαναφέρετε τον λογαριασμό σας· μπορείτε ακόμη να διαχειριστείτε εδώ τη σύνδεση VPN.';
 
   @override
+  String get network_cutByUpdate =>
+      'Η εφαρμογή δεν έχει συνδεθεί με κανέναν διακομιστή μετά την ενημέρωσή της: το Android μπλοκάρει μερικές φορές το δίκτυό της. Επανεκκινήστε τη συσκευή.';
+
+  @override
   String get action_retry => 'Δοκιμή ξανά';
 
   @override
@@ -482,7 +486,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Ένα άλλο VPN είναι ενεργό. Αν έχει οριστεί ως «Πάντα ενεργοποιημένο VPN», απενεργοποιήστε το από τις ρυθμίσεις VPN του Android.';
+      'Ένα άλλο VPN είναι ενεργό ή έχει οριστεί ως «Πάντα ενεργοποιημένο VPN». Στη δεύτερη περίπτωση, απενεργοποιήστε αυτή την επιλογή στις ρυθμίσεις VPN του Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -585,7 +589,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get settings_account => 'Λογαριασμός';
 
   @override
-  String get settings_signOut => 'Αποσύνδεση';
+  String get settings_signOut => 'Αποσύνδεση λογαριασμού';
 
   @override
   String get settings_privacy => 'Πολιτική απορρήτου';
@@ -649,11 +653,11 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get dialog_signOut => 'Να γίνει αποσύνδεση;';
+  String get dialog_signOut => 'Να γίνει αποσύνδεση από τον λογαριασμό;';
 
   @override
   String get dialog_signOutMessage =>
-      'Το VPN θα σταματήσει και θα χρειαστεί να συνδεθείτε ξανά. Τα κρυπτογραφημένα κλειδιά VPN σας θα παραμείνουν σε αυτή τη συσκευή για την επόμενη σύνδεσή σας.';
+      'Το VPN θα σταματήσει και θα χρειαστεί να συνδεθείτε ξανά στον λογαριασμό σας. Τα κρυπτογραφημένα κλειδιά VPN σας θα παραμείνουν σε αυτή τη συσκευή για την επόμενη σύνδεσή σας.';
 
   @override
   String get action_cancel => 'Ακύρωση';
@@ -668,7 +672,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get action_update => 'Ενημέρωση';
 
   @override
-  String get action_signOut => 'Αποσύνδεση';
+  String get action_signOut => 'Αποσύνδεση λογαριασμού';
 
   @override
   String get notice_close => 'Απόρριψη μηνύματος';
@@ -750,7 +754,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Ξεκινήστε ξανά τη σύνδεση και αποδεχτείτε το αίτημα άδειας Android.';
+      'Αποδεχτείτε το αίτημα Android. Αν δεν εμφανιστεί, κλείστε το «Πάντα ενεργοποιημένο VPN» άλλης εφαρμογής.';
 
   @override
   String get notice_wireguardTimeout_title =>
@@ -1032,6 +1036,18 @@ class AppLocalizationsEl extends AppLocalizations {
   String get notice_retryLater => 'Δοκιμάστε ξανά σε λίγα λεπτά.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Κάνατε πάρα πολλές προσπάθειες. Περιμένετε πριν δοκιμάσετε ξανά· μπορεί να χρειαστεί έως και μία ώρα.';
+
+  @override
+  String get notice_claimPending =>
+      'Έχει ήδη πληρωθεί μια συνδρομή με αυτή τη διεύθυνση email. Για να δημιουργήσετε τον λογαριασμό, ανοίξτε το email που μόλις σας στείλαμε.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Στον ιστότοπο βρίσκεται σε εξέλιξη μια αγορά με αυτή τη διεύθυνση email. Ολοκληρώστε ή ακυρώστε την αγορά ή χρησιμοποιήστε άλλη διεύθυνση.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1083,9 +1099,8 @@ class AppLocalizationsEl extends AppLocalizations {
           'Η ταυτότητα WireGuard δεν αποθηκεύτηκε',
       'wireguard_identity_unavailable':
           'Η ταυτότητα WireGuard δεν είναι διαθέσιμη',
-      'vpn_host_destroyed': 'Ο κεντρικός υπολογιστής VPN του Android σταμάτησε',
-      'vpn_host_unavailable':
-          'Ο κεντρικός υπολογιστής VPN του Android δεν είναι διαθέσιμος',
+      'vpn_host_destroyed': 'Το στοιχείο VPN του Android σταμάτησε',
+      'vpn_host_unavailable': 'Το στοιχείο VPN του Android δεν είναι διαθέσιμο',
       'vpn_permission_required': 'Απαιτείται άδεια VPN',
       'vpn_permission_denied': 'Η άδεια VPN απορρίφθηκε',
       'vpn_permission_other_vpn': 'Ένα άλλο VPN είναι ενεργό',
@@ -1120,13 +1135,13 @@ class AppLocalizationsEl extends AppLocalizations {
       'openvpn_identity_inconsistent': 'Ασυνεπής ταυτότητα OpenVPN',
       'tls_handshake_failed': 'Η διαπραγμάτευση OpenVPN απορρίφθηκε',
       'tls_alert_unknown_ca':
-          'Το πιστοποιητικό πελάτη OpenVPN δεν αναγνωρίστηκε',
+          'Το πιστοποιητικό OpenVPN της συσκευής δεν αναγνωρίστηκε',
       'tls_alert_bad_certificate':
-          'Το πιστοποιητικό πελάτη OpenVPN απορρίφθηκε',
+          'Το πιστοποιητικό OpenVPN της συσκευής απορρίφθηκε',
       'tls_alert_unsupported_certificate':
           'Το πιστοποιητικό OpenVPN δεν υποστηρίζεται',
       'tls_client_certificate_required':
-          'Απαιτείται πιστοποιητικό πελάτη OpenVPN',
+          'Απαιτείται πιστοποιητικό OpenVPN της συσκευής',
       'tls_alert_misc': 'Ειδοποίηση TLS OpenVPN',
       'tls_signature_algorithm_rejected':
           'Η υπογραφή OpenVPN δεν υποστηρίζεται',
@@ -1155,8 +1170,9 @@ class AppLocalizationsEl extends AppLocalizations {
           'Η βασική λειτουργία OpenVPN τερματίστηκε με σφάλμα',
       'openvpn_stopped_before_connected': 'Το OpenVPN σταμάτησε πριν συνδεθεί',
       'openvpn_auth_failed': 'Η πιστοποίηση OpenVPN απορρίφθηκε',
-      'openvpn_client_setup_failed': 'Η ρύθμιση πελάτη OpenVPN απέτυχε',
-      'openvpn_client_halted': 'Ο πελάτης OpenVPN διακόπηκε',
+      'openvpn_client_setup_failed':
+          'Η ρύθμιση του προγράμματος-πελάτη OpenVPN απέτυχε',
+      'openvpn_client_halted': 'Το πρόγραμμα-πελάτης OpenVPN διακόπηκε',
       'openvpn_client_restart': 'Ζητήθηκε επανεκκίνηση του OpenVPN',
       'openvpn_inactive_timeout':
           'Το OpenVPN έμεινε ανενεργό για υπερβολικά μεγάλο διάστημα',
@@ -1198,7 +1214,7 @@ class AppLocalizationsEl extends AppLocalizations {
       'stealth_engine_unavailable': 'Το Stealth δεν είναι διαθέσιμο',
       'stealth_handshake_timeout': 'Το Stealth δεν απάντησε',
       'cached_profile_unavailable': 'Καμία αποθηκευμένη σύνδεση',
-      'other': 'Μη ταξινομημένο εγγενές σφάλμα VPN',
+      'other': 'Άγνωστο σφάλμα VPN',
     });
     return '$_temp0';
   }
@@ -1303,7 +1319,7 @@ class AppLocalizationsEl extends AppLocalizations {
       'tls_alert_unsupported_certificate':
           'Ο διακομιστής δεν υποστηρίζει τον ασφαλή τύπο πιστοποιητικού που χρησιμοποιεί το Android.',
       'tls_client_certificate_required':
-          'Ο διακομιστής απαιτεί πιστοποιητικό πελάτη, αλλά το OpenVPN Core δεν μπόρεσε να παρουσιάσει κάποιο.',
+          'Ο διακομιστής απαιτεί πιστοποιητικό συσκευής, αλλά το OpenVPN Core δεν μπόρεσε να παρουσιάσει κάποιο.',
       'tls_alert_misc':
           'Ο διακομιστής επέστρεψε ειδοποίηση TLS εκτός των κατηγοριών πιστοποιητικού και έκδοσης.',
       'tls_signature_algorithm_rejected':
@@ -1311,7 +1327,7 @@ class AppLocalizationsEl extends AppLocalizations {
       'tls_handshake_rejected':
           'Ο διακομιστής διέκοψε τη διαπραγμάτευση TLS πριν από τη σύνδεση.',
       'tls_version_rejected':
-          'Ο πελάτης και ο διακομιστής δεν βρήκαν κοινή έκδοση TLS.',
+          'Η εφαρμογή και ο διακομιστής δεν βρήκαν κοινή έκδοση TLS.',
       'tls_certificate_expired':
           'Το πιστοποιητικό που παρουσιάστηκε κατά τη σύνδεση έχει λήξει.',
       'tls_certificate_revoked':
@@ -1354,9 +1370,9 @@ class AppLocalizationsEl extends AppLocalizations {
       'openvpn_auth_failed':
           'Ο διακομιστής OpenVPN απέρριψε την πιστοποίηση του προφίλ.',
       'openvpn_client_setup_failed':
-          'Το OpenVPN Core δεν μπόρεσε να αρχικοποιήσει τον πελάτη πριν από τη σύνδεση δικτύου.',
+          'Το OpenVPN Core δεν μπόρεσε να αρχικοποιήσει το πρόγραμμα-πελάτη πριν από τη σύνδεση δικτύου.',
       'openvpn_client_halted':
-          'Το OpenVPN Core έλαβε εντολή οριστικής διακοπής του πελάτη.',
+          'Το OpenVPN Core έλαβε εντολή οριστικής διακοπής του προγράμματος-πελάτη.',
       'openvpn_client_restart':
           'Το OpenVPN Core ζήτησε επανεκκίνηση της συνεδρίας μεταφοράς.',
       'openvpn_inactive_timeout':
@@ -1372,7 +1388,7 @@ class AppLocalizationsEl extends AppLocalizations {
       'openvpn_ntlm_crypto_unavailable':
           'Το προφίλ ζητά κρυπτογράφηση NTLM, η οποία δεν είναι διαθέσιμη σε αυτή την έκδοση.',
       'openvpn_feature_unsupported':
-          'Το προφίλ ή ο διακομιστής απαιτεί λειτουργία που λείπει από αυτόν τον πελάτη Android.',
+          'Το προφίλ ή ο διακομιστής απαιτεί λειτουργία που λείπει από αυτή την εφαρμογή Android.',
       'network_unavailable':
           'Δεν υπάρχει διαθέσιμο αξιοποιήσιμο φυσικό δίκτυο.',
       'network_lost': 'Η σήραγγα διακόπηκε μετά την απώλεια του δικτύου.',
@@ -1412,13 +1428,13 @@ class AppLocalizationsEl extends AppLocalizations {
       'stealth_entries_unavailable':
           'Το Stealth απαιτεί ενεργό προφίλ WireGuard. Δοκιμάστε ξανά όταν είναι δυνατή η σύνδεση στο FuzeVPN ή επιλέξτε άλλο πρωτόκολλο.',
       'stealth_engine_unavailable':
-          'Το Stealth δεν μπορεί να ξεκινήσει σε αυτή τη συσκευή. Επιλέξτε Αυτόματο ή WireGuard.',
+          'Το Stealth δεν μπορεί να ξεκινήσει σε αυτή τη συσκευή. Επιλέξτε άλλο πρωτόκολλο.',
       'stealth_handshake_timeout':
-          'Η σήραγγα δεν απάντησε μέσω Stealth. Δοκιμάστε αργότερα ή επιλέξτε άλλη τοποθεσία.',
+          'Ο διακομιστής δεν απάντησε μέσω Stealth. Δοκιμάστε ξανά αργότερα ή επιλέξτε άλλο πρωτόκολλο.',
       'cached_profile_unavailable':
           'Το FuzeVPN δεν είναι προσβάσιμο και καμία αποθηκευμένη σύνδεση δεν ταιριάζει σε αυτή την τοποθεσία. Δοκιμάστε αργότερα.',
       'other':
-          'Απέτυχε ένας μη τεκμηριωμένος εγγενής κλάδος. Στείλτε στην υποστήριξη τον διαγνωστικό κωδικό που εμφανίζεται παρακάτω.',
+          'Παρουσιάστηκε άγνωστο σφάλμα στο VPN. Στείλτε στην υποστήριξη τον κωδικό που εμφανίζεται παρακάτω.',
     });
     return '$_temp0';
   }
@@ -1446,6 +1462,10 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Η σύνδεση OpenVPN δεν ήταν δυνατό να επιβεβαιωθεί. Σταμάτησε για λόγους ασφαλείας. Δοκιμάστε ξανά.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Η εφαρμογή δεν μπόρεσε να αποθηκεύσει τα προστατευμένα δεδομένα της. Ελευθερώστε χώρο στη συσκευή και δοκιμάστε ξανά.';
 
   @override
   String get openvpnCleanup_title => 'Το προφίλ OpenVPN ανακλήθηκε';
@@ -1506,7 +1526,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'Το VPN σε μόνιμη λειτουργία είναι ενεργοποιημένο· ενεργοποιήστε τον αποκλεισμό εκτός VPN';
+      'Το «Πάντα ενεργοποιημένο VPN» είναι ενεργό· ενεργοποιήστε τον αποκλεισμό εκτός VPN';
 
   @override
   String get protection_inactive => 'Η προστασία συστήματος είναι ανενεργή';
@@ -1522,7 +1542,7 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Το Android διαχειρίζεται το VPN σε μόνιμη λειτουργία και τον αποκλεισμό συνδέσεων εκτός VPN. Ελέγξτε ότι έχει επιλεγεί το FuzeVPN και ενεργοποιήστε τον αποκλεισμό στις ρυθμίσεις συστήματος.';
+      'Το Android διαχειρίζεται το «Πάντα ενεργοποιημένο VPN» και τον αποκλεισμό συνδέσεων εκτός VPN. Ελέγξτε ότι έχει επιλεγεί το FuzeVPN και ενεργοποιήστε τον αποκλεισμό στις ρυθμίσεις συστήματος.';
 
   @override
   String get protection_dialogOpen => 'Άνοιγμα ρυθμίσεων';
@@ -1812,6 +1832,13 @@ class AppLocalizationsEl extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'Η επιλογή σας εφαρμόστηκε προς το παρόν, αλλά δεν ήταν δυνατή η αποθήκευσή της. Δοκιμάστε ξανά για να διατηρηθεί μετά το κλείσιμο της εφαρμογής.';
+
+  @override
+  String get notice_choicesUnread_title => 'Οι επιλογές δεν διαβάστηκαν';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Η εφαρμογή δεν μπόρεσε να διαβάσει το πρωτόκολλο ή την τοποθεσία που είχατε επιλέξει. Ελέγξτε τις επιλογές που εμφανίζονται.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2119,7 +2146,7 @@ class AppLocalizationsEl extends AppLocalizations {
   String get billing_subtitle => 'Επιλέξτε τη συνδρομή VPN σας.';
 
   @override
-  String get billing_subscribe => 'Εγγραφή';
+  String get billing_subscribe => 'Αγορά συνδρομής';
 
   @override
   String get billing_choosePlan => 'Επιλέξτε ένα πρόγραμμα για να συνεχίσετε.';
@@ -2158,11 +2185,12 @@ class AppLocalizationsEl extends AppLocalizations {
       'Δεν υπάρχουν διαθέσιμα προγράμματα αυτήν τη στιγμή. Δοκιμάστε αργότερα.';
 
   @override
-  String get billing_comingSoon => 'Οι συνδρομές θα είναι σύντομα διαθέσιμες.';
+  String get billing_purchaseRefused =>
+      'Αυτή τη στιγμή δεν είναι δυνατή η αγορά συνδρομής με αυτόν τον λογαριασμό. Ίσως εκκρεμεί ακόμη κάποια πληρωμή ή επιστροφή χρημάτων ή το προφίλ σας είναι ελλιπές. Ελέγξτε το προφίλ σας στον ιστότοπο FuzeVPN ή δοκιμάστε ξανά αργότερα.';
 
   @override
   String get billing_priceDisclosure =>
-      'Τιμή από το Google Play. Το τελικό ποσό και οι ισχύοντες φόροι εμφανίζονται πριν από την επιβεβαίωσή σου.';
+      'Τιμή από το Google Play. Το τελικό ποσό και οι ισχύοντες φόροι εμφανίζονται πριν από την επιβεβαίωσή σας.';
 
   @override
   String get billing_renewalMonthly =>
@@ -2253,24 +2281,24 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get billing_otherStore =>
-      'Δεν είναι δυνατή η αγορά συνδρομής σε αυτήν τη συσκευή. Εγγραφείτε στην εφαρμογή FuzeVPN σε ένα τηλέφωνο Android και, στη συνέχεια, συνδεθείτε εδώ με τον ίδιο λογαριασμό.';
+      'Δεν είναι δυνατή η αγορά συνδρομής σε αυτήν τη συσκευή. Αγοράστε τη συνδρομή από την εφαρμογή FuzeVPN σε ένα τηλέφωνο Android και, στη συνέχεια, συνδεθείτε εδώ με τον ίδιο λογαριασμό.';
 
   @override
-  String get welcome_title => 'Το VPN σου, απλά.';
+  String get welcome_title => 'Το VPN σας, απλά.';
 
   @override
   String get welcome_description =>
-      'Προστάτεψε τη σύνδεσή σου. Κράτησε τον έλεγχο του απορρήτου σου.';
+      'Προστατέψτε τη σύνδεσή σας. Κρατήστε τον έλεγχο του απορρήτου σας.';
 
   @override
   String get welcome_start => 'Έναρξη';
 
   @override
-  String get welcome_alreadyPurchased => 'Έχεις ήδη αγοράσει;';
+  String get welcome_alreadyPurchased => 'Έχετε ήδη αγοράσει;';
 
   @override
   String get welcome_noAccountRequired =>
-      'Δεν χρειάζεται να δημιουργήσεις λογαριασμό για να ξεκινήσεις.';
+      'Δεν χρειάζεται να δημιουργήσετε λογαριασμό για να ξεκινήσετε.';
 
   @override
   String get guest_accountTitle => 'Ο λογαριασμός δεν έχει συνδεθεί';
@@ -2280,14 +2308,14 @@ class AppLocalizationsEl extends AppLocalizations {
       'Επαναφέρετε τις αγορές με τον ίδιο λογαριασμό Google Play για να χρησιμοποιήσετε τη συνδρομή σε άλλη συσκευή.';
 
   @override
-  String get guest_existingSubscriberSignIn => 'Έχεις ήδη συνδρομή; Σύνδεση';
+  String get guest_existingSubscriberSignIn => 'Έχετε ήδη συνδρομή; Σύνδεση';
 
   @override
-  String get guest_claimTitle => 'Πάρε το FuzeVPN μαζί σου';
+  String get guest_claimTitle => 'Πάρτε το FuzeVPN μαζί σας';
 
   @override
   String get guest_claimDescription =>
-      'Δημιούργησε λογαριασμό για πρόσβαση στη συνδρομή από τις άλλες συσκευές σου. Αυτό το βήμα είναι προαιρετικό.';
+      'Δημιουργήστε λογαριασμό για πρόσβαση στη συνδρομή από τις άλλες συσκευές σας. Αυτό το βήμα είναι προαιρετικό.';
 
   @override
   String get guest_skip => 'Αργότερα';
@@ -2297,34 +2325,54 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get guest_activationDescription =>
-      'Η συνδρομή σου είναι έτοιμη. Χρησιμοποίησε το VPN και δημιούργησε λογαριασμό όποτε θέλεις.';
+      'Η συνδρομή σας είναι έτοιμη. Χρησιμοποιήστε το VPN και δημιουργήστε λογαριασμό όποτε θέλετε.';
 
   @override
   String get guest_useVpn => 'Χρήση του VPN μου';
 
   @override
   String get guest_loginRequired =>
-      'Αυτή η αγορά είναι ήδη συνδεδεμένη με λογαριασμό FuzeVPN. Συνδέσου σε αυτόν για να αποκτήσεις πρόσβαση στη συνδρομή σου.';
+      'Αυτή η αγορά είναι ήδη συνδεδεμένη με λογαριασμό FuzeVPN. Συνδεθείτε σε αυτόν για να αποκτήσετε πρόσβαση στη συνδρομή σας.';
+
+  @override
+  String get guest_deviceBlocked =>
+      'Χωρίς λογαριασμό, αυτή η συσκευή δεν μπορεί να καταχωριστεί ξανά. Δημιουργήστε λογαριασμό ή συνδεθείτε στον δικό σας για να χρησιμοποιήσετε εδώ τη συνδρομή σας.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Αυτή η συσκευή αφαιρέθηκε από τον λογαριασμό σας, επομένως το VPN της δεν μπορεί πλέον να λειτουργήσει. Σταματήστε το και συνδεθείτε στον λογαριασμό σας για να καταχωρίσετε πάλι τη συσκευή.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Παλαιότερες εγκαταστάσεις της εφαρμογής καταλαμβάνουν όλες τις θέσεις συσκευών της συνδρομής σας. Δημιουργήστε λογαριασμό ή συνδεθείτε στον δικό σας για να τις δείτε και να αφαιρέσετε μία.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Ο τρέχων διακομιστής αυτής της συσκευής είναι πλήρης ή δεν είναι διαθέσιμος. Δοκιμάστε ξανά αργότερα. Για να αλλάξετε τοποθεσία τώρα, δημιουργήστε λογαριασμό ή συνδεθείτε στον δικό σας.';
+
+  @override
+  String get guest_removeDevice =>
+      'Χρησιμοποιείτε το FuzeVPN χωρίς να έχετε συνδεθεί σε λογαριασμό. Μετά την αφαίρεση, αυτή η συσκευή ίσως να μην έχει πλέον πρόσβαση στη συνδρομή σας. Για να διατηρήσετε την πρόσβαση, δημιουργήστε πρώτα λογαριασμό ή συνδεθείτε στον δικό σας.';
 
   @override
   String get guest_signOutWarning =>
-      'Μπορείς να ανακτήσεις τη συνδρομή επαναφέροντας τις αγορές με τον ίδιο λογαριασμό Google Play.';
+      'Μπορείτε να ανακτήσετε τη συνδρομή επαναφέροντας τις αγορές με τον ίδιο λογαριασμό Google Play.';
 
   @override
   String get guest_profileUnavailable =>
-      'Ο λογαριασμός σου είναι ήδη συνδεδεμένος. Συνδέσου για να δεις και να διαχειριστείς τα στοιχεία σου.';
+      'Έχετε ήδη λογαριασμό FuzeVPN. Συνδεθείτε σε αυτόν για να δείτε και να διαχειριστείτε τα στοιχεία σας.';
 
   @override
   String get billing_acceptance =>
-      'Συνεχίζοντας, αποδέχεσαι τους Όρους χρήσης και την Πολιτική απορρήτου.';
+      'Συνεχίζοντας, αποδέχεστε τους Όρους χρήσης και την Πολιτική απορρήτου.';
 
   @override
   String get guest_verifyEmailReminder =>
-      'Επιβεβαίωσε τη διεύθυνση email για να ασφαλίσεις τον λογαριασμό σου. Μπορείς να συνεχίσεις να χρησιμοποιείς το VPN.';
+      'Επιβεβαιώστε τη διεύθυνση email για να ασφαλίσετε τον λογαριασμό σας. Μπορείτε να συνεχίσετε να χρησιμοποιείτε το VPN.';
 
   @override
   String get guest_serviceUnavailable =>
-      'Η υπηρεσία δεν είναι διαθέσιμη προσωρινά. Δοκίμασε ξανά σε λίγο.';
+      'Η υπηρεσία δεν είναι διαθέσιμη προσωρινά. Δοκιμάστε ξανά σε λίγο.';
 
   @override
   String get guest_networkOffline =>
@@ -2336,30 +2384,39 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get guest_restoreError =>
-      'Δεν ήταν δυνατή η επαναφορά των αγορών σου. Δοκίμασε ξανά με τον λογαριασμό Google Play που χρησιμοποίησες για την αγορά.';
+      'Δεν ήταν δυνατή η επαναφορά των αγορών σας. Δοκιμάστε ξανά με τον λογαριασμό Google Play που χρησιμοποιήσατε για την αγορά.';
 
   @override
   String get guest_claimSuccess =>
-      'Ο λογαριασμός σου δημιουργήθηκε. Η συνδρομή και η πρόσβαση στο VPN διατηρούνται.';
+      'Ο λογαριασμός σας δημιουργήθηκε. Η συνδρομή και η πρόσβαση στο VPN διατηρούνται.';
 
   @override
   String get guest_emailExists =>
-      'Αυτή η διεύθυνση email χρησιμοποιείται ήδη. Επίλεξε άλλη διεύθυνση ή συνδέσου στον υπάρχοντα λογαριασμό σου. Η αγορά σου παραμένει διαθέσιμη μέσω του Google Play.';
+      'Αυτή η διεύθυνση email χρησιμοποιείται ήδη. Επιλέξτε άλλη διεύθυνση ή συνδεθείτε στον υπάρχοντα λογαριασμό σας. Η αγορά σας παραμένει διαθέσιμη μέσω του Google Play.';
 
   @override
   String get guest_claimError =>
-      'Δεν ήταν δυνατή η δημιουργία του λογαριασμού σου. Μπορείς να συνεχίσεις να χρησιμοποιείς το VPN και να δοκιμάσεις ξανά αργότερα.';
+      'Δεν ήταν δυνατή η δημιουργία του λογαριασμού σας. Μπορείτε να συνεχίσετε να χρησιμοποιείτε το VPN και να δοκιμάσετε ξανά αργότερα.';
 
   @override
   String get guest_secureStorageError =>
-      'Δεν ήταν δυνατή η ασφαλής αποθήκευση της συνεδρίας σου σε αυτή τη συσκευή. Δοκίμασε ξανά.';
+      'Δεν ήταν δυνατή η ασφαλής αποθήκευση της συνεδρίας σας σε αυτή τη συσκευή. Δοκιμάστε ξανά.';
+
+  @override
+  String get guest_storageLost =>
+      'Τα προστατευμένα δεδομένα της εφαρμογής δεν μπορούν πλέον να διαβαστούν σε αυτή τη συσκευή. Συνδεθείτε ξανά στον λογαριασμό σας.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Αν είχατε αγοράσει συνδρομή χωρίς λογαριασμό, επιλέξτε «$restore».';
+  }
 
   @override
   String get guest_premiumRequired =>
-      'Επίλεξε μια συνδρομή για να ενεργοποιήσεις το VPN σου.';
+      'Επιλέξτε μια συνδρομή για να ενεργοποιήσετε το VPN σας.';
 
   @override
-  String get welcome_viewPlans => 'Δες τα προγράμματα';
+  String get welcome_viewPlans => 'Δείτε τα προγράμματα';
 
   @override
   String get google_continue => 'Συνέχεια με Google';
@@ -2527,10 +2584,10 @@ class AppLocalizationsEl extends AppLocalizations {
       'Ο έλεγχος ασφαλείας απέτυχε. Δοκιμάστε ξανά.';
 
   @override
-  String get billing_trialTitle => 'Δοκίμασε το Fuze Premium δωρεάν';
+  String get billing_trialTitle => 'Δοκιμάστε το Fuze Premium δωρεάν';
 
   @override
-  String get billing_trialSubtitle => 'Προστάτευσε τη σύνδεσή σου από σήμερα.';
+  String get billing_trialSubtitle => 'Προστατεύστε τη σύνδεσή σας από σήμερα.';
 
   @override
   String get billing_trialWeeks => '2 εβδομάδες δωρεάν δοκιμής';
@@ -2545,12 +2602,12 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String billing_trialFirstCharge(String date) {
-    return 'Αν ξεκινήσεις σήμερα, η πρώτη χρέωση αναμένεται στις $date.';
+    return 'Αν ξεκινήσετε σήμερα, η πρώτη χρέωση αναμένεται στις $date.';
   }
 
   @override
   String get billing_trialTerms =>
-      'Αυτόματη ανανέωση στην αναγραφόμενη τιμή. Για να αποφύγεις χρέωση, ακύρωσε στο Google Play πριν λήξει η δοκιμή.';
+      'Αυτόματη ανανέωση στην αναγραφόμενη τιμή. Για να αποφύγετε χρέωση, ακυρώστε στο Google Play πριν λήξει η δοκιμή.';
 
   @override
   String billing_trialThenMonthly(String price) {
@@ -2563,11 +2620,11 @@ class AppLocalizationsEl extends AppLocalizations {
   }
 
   @override
-  String get billing_choosePeriod => 'Επίλεξε το πρόγραμμά σου';
+  String get billing_choosePeriod => 'Επιλέξτε το πρόγραμμά σας';
 
   @override
   String get billing_selectionHint =>
-      'Επίλεξε ένα πρόγραμμα για να συνεχίσεις.';
+      'Επιλέξτε ένα πρόγραμμα για να συνεχίσετε.';
 
   @override
   String get billing_benefitConnection => 'Κρυπτογραφημένη σύνδεση';
@@ -2582,11 +2639,11 @@ class AppLocalizationsEl extends AppLocalizations {
   String get billing_cancellation => 'Ακύρωση στο Google Play';
 
   @override
-  String get billing_premiumTitle => 'Η σύνδεσή σου, καλύτερα προστατευμένη.';
+  String get billing_premiumTitle => 'Η σύνδεσή σας, καλύτερα προστατευμένη.';
 
   @override
   String get billing_premiumSubtitle =>
-      'Προστάτευσε τη σύνδεσή σου με τον δικό σου ρυθμό.';
+      'Προστατεύστε τη σύνδεσή σας με τον δικό σας ρυθμό.';
 
   @override
   String get billing_priceMonthly => 'τον μήνα';
@@ -2595,15 +2652,15 @@ class AppLocalizationsEl extends AppLocalizations {
   String get billing_priceYearly => 'τον χρόνο';
 
   @override
-  String get billing_trialToday => 'Δεν πληρώνεις τίποτα σήμερα';
+  String get billing_trialToday => 'Δεν πληρώνετε τίποτα σήμερα';
 
   @override
   String get billing_trialConfirmation =>
-      'Το Google Play επιβεβαιώνει ημερομηνίες, τελικό ποσό και ισχύοντες φόρους πριν από την επιβεβαίωσή σου.';
+      'Το Google Play επιβεβαιώνει ημερομηνίες, τελικό ποσό και ισχύοντες φόρους πριν από την επιβεβαίωσή σας.';
 
   @override
   String get billing_offerChanged =>
-      'Οι όροι αυτής της προσφοράς άλλαξαν. Ανανέωσε τα προγράμματα και επίλεξε ξανά.';
+      'Οι όροι αυτής της προσφοράς άλλαξαν. Ανανεώστε τα προγράμματα και επιλέξτε ξανά.';
 
   @override
   String get status_waitingNetwork => 'Αναμονή δικτύου';

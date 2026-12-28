@@ -24,8 +24,14 @@ class QuickTileProfileStoreTest {
         TunnelNetworkSpec.from(mapOf("address" to address, "allowed_ips" to listOf("0.0.0.0/0")))
     private fun refusal(identity: String, profile: QuickTileProfile = paris): String =
         assertThrows(VpnNativeException::class.java) { tile.requireOpenVpnIdentity(profile, identity) }.code
-    private fun activated(location: String, identity: String, spec: TunnelNetworkSpec = network) =
-        tile.followOpenVpnIdentity("account-1", "device-1", location, spec, identity)
+    private fun following(location: String, identity: String, spec: TunnelNetworkSpec = network, of: Int = 1) =
+        tile.followingOpenVpnIdentity("account-$of", "device-$of", location, spec, identity)
+    /** As the activation's own commit (OpenVpnController.persistActivation). */
+    private fun activated(location: String, identity: String, spec: TunnelNetworkSpec = network, of: Int = 1) {
+        val related = following(location, identity, spec, of)
+        if (related.values.isNotEmpty() || related.deleted.isNotEmpty()) store.updateSlotsAtomically(related.values, related.deleted)
+        related.stored()
+    }
 
     @After fun close() = fixture.close()
 
@@ -52,12 +58,25 @@ class QuickTileProfileStoreTest {
         assertEquals("system_vpn_resume_identity_changed", refusal(first, tile.read()!!))
     }
 
+    // Asked before the storage accepts the activation: refused, nothing of the tile has changed.
+    @Test fun anActivationThatIsNeverStoredLeavesTheTileAsItIs() {
+        tile.write(paris, first)
+        val before = changes
+        following("paris", second, network("10.9.0.7/32"))
+        assertEquals(paris, tile.read())
+        tile.requireOpenVpnIdentity(paris, first)
+        store.write(slot.scope, slot.key, paris.encode())
+        following("lyon", second)
+        assertEquals("kept until the other place is stored", paris, tile.read())
+        assertEquals(before, changes)
+    }
+
     @Test fun aTileOfAnotherDeviceOrAccountIsLeftAsItIs() {
         val other = paris.copy(deviceId = "device-2")
         tile.write(other)
         val before = changes
         activated("lyon", second)
-        tile.followOpenVpnIdentity("account-2", "device-2", "lyon", network, second)
+        activated("lyon", second, of = 2)
         assertEquals(other, tile.read())
         assertEquals(before, changes)
     }
@@ -73,6 +92,56 @@ class QuickTileProfileStoreTest {
         activated("paris", second)
         tile.requireOpenVpnIdentity(paris, second)
         assertEquals("system_vpn_resume_identity_changed", refusal(first))
+    }
+
+    /** The tile on a disk that can be full: a commit is refused then, and this process keeps what it changed. */
+    private inner class OnDisk {
+        private val disk = WireGuardWorkerFixture.Preferences()
+        var now = 0L
+        val tile = QuickTileProfileStore(on(disk), { now })
+        /** As the next process reads it. */
+        val stored: QuickTileProfile? get() = QuickTileProfileStore(on(disk.reopen())).read()
+        private fun on(disk: WireGuardWorkerFixture.Preferences) =
+            SecureKeystoreStore(disk, WireGuardWorkerFixture.Preferences(), fixture.keys::get)
+        fun leave(location: String = "lyon") = tile.leavePlace("account-1", "device-1", location)
+        fun keep() = tile.keepPlace("account-1", "device-1")
+        fun refused(action: () -> Unit) {
+            disk.full = true
+            assertEquals("secure_storage_write_failed", assertThrows(SecureStorageException::class.java) { action() }.code)
+            disk.full = false
+        }
+    }
+
+    // The app asks again what the storage refused: it finds the place gone from this process already, or not yet back.
+    @Test fun aPlaceAFullDiskRefusedToEraseThenToStoreComesBackOnceAskedAgain() = OnDisk().run {
+        tile.write(paris, first)
+        refused { leave() }
+        assertNull("no longer offered here", tile.read())
+        assertEquals("the disk refused", paris, stored)
+        leave()
+        assertNull(stored)
+        refused { keep() }
+        keep()
+        assertEquals(paris, stored)
+        tile.requireOpenVpnIdentity(paris, first)
+    }
+
+    // The app asks again after a second at most. Later, the first request has left and its answer was lost: this other one
+    // is refused, but the device may have moved already.
+    @Test fun aRefusedWithdrawalIsTheSameRequestForAMomentOnly() {
+        for ((what, later, location, back) in listOf(
+            listOf("asked again", 4_999L, "lyon", paris),
+            listOf("another request", 5_000L, "lyon", null),
+            listOf("another place", 1L, "oslo", null),
+        )) OnDisk().run {
+            tile.write(paris, first)
+            now += 60_000L
+            refused { leave() }
+            now += later as Long
+            leave(location as String)
+            keep()
+            assertEquals("$what", back, tile.read())
+        }
     }
 
     // The identity stays beside the profile, which an earlier version still reads as its own.

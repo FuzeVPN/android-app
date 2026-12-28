@@ -40,6 +40,10 @@ class AppLocalizationsAz extends AppLocalizations {
       'Sessiyanız saxlanılıb. Hesabınızı bərpa etmək üçün yenidən cəhd edin. VPN bağlantısını buradan yenə də idarə edə bilərsiniz.';
 
   @override
+  String get network_cutByUpdate =>
+      'Tətbiq yeniləndikdən sonra heç bir serverə qoşula bilməyib: Android bəzən onun şəbəkəyə çıxışını bloklayır. Cihazı yenidən başladın.';
+
+  @override
   String get action_retry => 'Yenidən cəhd edin';
 
   @override
@@ -472,7 +476,7 @@ class AppLocalizationsAz extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Başqa VPN aktivdir. O, “VPN həmişə aktiv” kimi təyin edilibsə, Android VPN ayarlarında bunu söndürün.';
+      'Başqa VPN aktivdir və ya “VPN həmişə aktiv” kimi təyin edilib. İkinci halda bu seçimi Android VPN ayarlarında söndürün.';
 
   @override
   String get status_unprotectedDetail => 'VPN qoşulmayıb: trafikiniz qorunmur.';
@@ -729,7 +733,7 @@ class AppLocalizationsAz extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Qoşulmanı yenidən başladın və Android icazə sorğusunu qəbul edin.';
+      'Android sorğusunu qəbul edin. Sorğu görünmürsə, başqa tətbiqin “VPN həmişə aktiv” seçimini söndürün.';
 
   @override
   String get notice_wireguardTimeout_title => 'Server cavab vermir';
@@ -998,6 +1002,18 @@ class AppLocalizationsAz extends AppLocalizations {
   String get notice_retryLater => 'Bir az sonra yenidən cəhd edin.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Həddindən çox cəhd etdiniz. Yenidən cəhd etməzdən əvvəl gözləyin: bu, bir saata qədər çəkə bilər.';
+
+  @override
+  String get notice_claimPending =>
+      'Bu e-poçt ünvanı ilə abunəlik haqqı artıq ödənilib. Hesabı yaratmaq üçün sizə indicə göndərdiyimiz e-poçtu açın.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Saytda bu e-poçt ünvanı ilə alışa başlanıb. Alışı tamamlayın və ya ləğv edin, yaxud başqa e-poçt ünvanından istifadə edin.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1083,11 +1099,11 @@ class AppLocalizationsAz extends AppLocalizations {
       'openvpn_profile_rejected': 'OpenVPN profili rədd edildi',
       'openvpn_identity_inconsistent': 'Uyğunsuz OpenVPN kimliyi',
       'tls_handshake_failed': 'OpenVPN danışıqları rədd edildi',
-      'tls_alert_unknown_ca': 'OpenVPN müştəri sertifikatı tanınmır',
-      'tls_alert_bad_certificate': 'OpenVPN müştəri sertifikatı rədd edildi',
+      'tls_alert_unknown_ca': 'Cihazın OpenVPN sertifikatı tanınmır',
+      'tls_alert_bad_certificate': 'Cihazın OpenVPN sertifikatı rədd edildi',
       'tls_alert_unsupported_certificate': 'Dəstəklənməyən OpenVPN sertifikatı',
       'tls_client_certificate_required':
-          'OpenVPN müştəri sertifikatı tələb olunur',
+          'Cihazın OpenVPN sertifikatı tələb olunur',
       'tls_alert_misc': 'OpenVPN TLS xəbərdarlığı',
       'tls_signature_algorithm_rejected': 'Dəstəklənməyən OpenVPN imzası',
       'tls_handshake_rejected': 'OpenVPN TLS danışıqları rədd edildi',
@@ -1115,8 +1131,8 @@ class AppLocalizationsAz extends AppLocalizations {
       'openvpn_stopped_before_connected': 'OpenVPN qoşulmadan dayandırıldı',
       'openvpn_auth_failed': 'OpenVPN autentifikasiyası rədd edildi',
       'openvpn_client_setup_failed':
-          'OpenVPN müştərisinin hazırlanması uğursuz oldu',
-      'openvpn_client_halted': 'OpenVPN müştərisi kəsildi',
+          'OpenVPN proqramının hazırlanması uğursuz oldu',
+      'openvpn_client_halted': 'OpenVPN proqramının işi kəsildi',
       'openvpn_client_restart': 'OpenVPN-in yenidən başladılması tələb olunur',
       'openvpn_inactive_timeout': 'OpenVPN uzun müddət qeyri-aktiv qaldı',
       'openvpn_session_expired': 'OpenVPN sessiyasının müddəti bitib',
@@ -1155,7 +1171,7 @@ class AppLocalizationsAz extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth əlçatan deyil',
       'stealth_handshake_timeout': 'Stealth cavab vermədi',
       'cached_profile_unavailable': 'Saxlanmış bağlantı yoxdur',
-      'other': 'Təsnif edilməmiş daxili VPN xətası',
+      'other': 'Naməlum VPN xətası',
     });
     return '$_temp0';
   }
@@ -1260,7 +1276,7 @@ class AppLocalizationsAz extends AppLocalizations {
       'tls_alert_unsupported_certificate':
           'Server Android tərəfindən istifadə olunan təhlükəsiz sertifikat növünü dəstəkləmir.',
       'tls_client_certificate_required':
-          'Server müştəri sertifikatı tələb edir, lakin OpenVPN Core onu təqdim edə bilmədi.',
+          'Server cihaz sertifikatı tələb edir, lakin OpenVPN Core onu təqdim edə bilmədi.',
       'tls_alert_misc':
           'Server sertifikat və versiya kateqoriyalarından kənar TLS xəbərdarlığı qaytardı.',
       'tls_signature_algorithm_rejected':
@@ -1268,7 +1284,7 @@ class AppLocalizationsAz extends AppLocalizations {
       'tls_handshake_rejected':
           'Server qoşulmadan əvvəl TLS danışıqlarını yarımçıq kəsdi.',
       'tls_version_rejected':
-          'Müştəri və server ortaq TLS versiyası tapa bilmədi.',
+          'Tətbiq və server ortaq TLS versiyası tapa bilmədi.',
       'tls_certificate_expired':
           'Bağlantı zamanı təqdim edilən sertifikatın müddəti bitib.',
       'tls_certificate_revoked':
@@ -1312,9 +1328,9 @@ class AppLocalizationsAz extends AppLocalizations {
       'openvpn_auth_failed':
           'OpenVPN serveri profilin autentifikasiyasını rədd etdi.',
       'openvpn_client_setup_failed':
-          'OpenVPN Core şəbəkə bağlantısından əvvəl müştərini hazırlaya bilmədi.',
+          'OpenVPN Core şəbəkə bağlantısından əvvəl proqramı hazırlaya bilmədi.',
       'openvpn_client_halted':
-          'OpenVPN Core müştəridən son dayandırma sorğusu aldı.',
+          'OpenVPN Core proqramdan son dayandırma sorğusu aldı.',
       'openvpn_client_restart':
           'OpenVPN Core ötürmə sessiyasının yenidən başladılmasını tələb etdi.',
       'openvpn_inactive_timeout':
@@ -1330,7 +1346,7 @@ class AppLocalizationsAz extends AppLocalizations {
       'openvpn_ntlm_crypto_unavailable':
           'Profil bu versiyada mövcud olmayan NTLM şifrələməsi tələb edir.',
       'openvpn_feature_unsupported':
-          'Profil və ya server bu Android müştərisində olmayan funksiya tələb edir.',
+          'Profil və ya server bu Android tətbiqində olmayan funksiya tələb edir.',
       'network_unavailable': 'İstifadə oluna bilən fiziki şəbəkə yoxdur.',
       'network_lost': 'Şəbəkə itirildikdən sonra tunel dayandırıldı.',
       'certificate_validation_failed':
@@ -1370,13 +1386,13 @@ class AppLocalizationsAz extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth üçün aktiv WireGuard profili lazımdır. FuzeVPN əlçatan olduqda yenidən cəhd edin və ya başqa protokol seçin.',
       'stealth_engine_unavailable':
-          'Stealth bu cihazda işə düşə bilmir. Avtomatik və ya WireGuard seçin.',
+          'Stealth bu cihazda işə düşə bilmir. Başqa protokol seçin.',
       'stealth_handshake_timeout':
-          'Tunel Stealth vasitəsilə cavab vermədi. Sonra yenidən cəhd edin və ya başqa məkan seçin.',
+          'Server Stealth vasitəsilə cavab vermədi. Daha sonra yenidən cəhd edin və ya başqa protokol seçin.',
       'cached_profile_unavailable':
           'FuzeVPN əlçatan deyil və heç bir saxlanmış bağlantı bu məkana uyğun gəlmir. Sonra yenidən cəhd edin.',
       'other':
-          'Sənədləşdirilməmiş daxili kod bölməsi uğursuz oldu. Aşağıda göstərilən diaqnostika kodunu dəstək xidmətinə göndərin.',
+          'VPN-də naməlum xəta baş verdi. Aşağıda göstərilən kodu dəstək xidmətinə göndərin.',
     });
     return '$_temp0';
   }
@@ -1404,6 +1420,10 @@ class AppLocalizationsAz extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN bağlantısı təsdiqlənə bilmədi. Təhlükəsizlik üçün dayandırıldı. Yenidən cəhd edin.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Tətbiq qorunan məlumatlarını saxlaya bilmədi. Cihazda yer boşaldın, sonra yenidən cəhd edin.';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN profili ləğv edilib';
@@ -1463,7 +1483,7 @@ class AppLocalizationsAz extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'Həmişə aktiv VPN işə salınıb; VPN xaricindəki bağlantıların bloklanmasını aktivləşdirin';
+      '“VPN həmişə aktiv” işə salınıb; VPN xaricindəki bağlantıların bloklanmasını aktivləşdirin';
 
   @override
   String get protection_inactive => 'Sistem qorunması aktiv deyil';
@@ -1479,7 +1499,7 @@ class AppLocalizationsAz extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android həmişə aktiv VPN-i və VPN xaricindəki bağlantıların bloklanmasını idarə edir. FuzeVPN-in seçildiyini yoxlayın və sistem ayarlarında bloklamanı aktivləşdirin.';
+      'Android “VPN həmişə aktiv” seçimini və VPN xaricindəki bağlantıların bloklanmasını idarə edir. FuzeVPN-in seçildiyini yoxlayın və sistem ayarlarında bloklamanı aktivləşdirin.';
 
   @override
   String get protection_dialogOpen => 'Ayarları açın';
@@ -1768,6 +1788,13 @@ class AppLocalizationsAz extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'Seçiminiz hazırda tətbiq olunub, lakin saxlanıla bilməyib. Tətbiqi bağladıqdan sonra da saxlamaq üçün yenidən cəhd edin.';
+
+  @override
+  String get notice_choicesUnread_title => 'Seçimlər oxunmadı';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Tətbiq əvvəl seçdiyiniz protokolu və ya məkanı oxuya bilmədi. Göstərilən seçimləri yoxlayın.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2113,7 +2140,8 @@ class AppLocalizationsAz extends AppLocalizations {
       'Hazırda heç bir tarif mövcud deyil. Daha sonra yenidən cəhd edin.';
 
   @override
-  String get billing_comingSoon => 'Abunəliklər tezliklə əlçatan olacaq.';
+  String get billing_purchaseRefused =>
+      'Hazırda bu hesabla abunə olmaq mümkün deyil. Ola bilsin, ödəniş və ya pulun qaytarılması hələ tamamlanmayıb, yaxud profiliniz tam doldurulmayıb. Profilinizi FuzeVPN veb-saytında yoxlayın və ya daha sonra yenidən cəhd edin.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2262,6 +2290,26 @@ class AppLocalizationsAz extends AppLocalizations {
       'Bu alış artıq FuzeVPN hesabı ilə əlaqələndirilib. Abunəliyinizdən istifadə etmək üçün həmin hesaba daxil olun.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Hesab olmadan bu cihazı yenidən qeydiyyatdan keçirmək mümkün deyil. Abunəliyinizdən burada istifadə etmək üçün hesabınızı yaradın və ya daxil olun.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Bu cihaz hesabınızdan çıxarılıb, ona görə də onun VPN-i artıq işləyə bilməz. VPN-i dayandırın, sonra cihazı yenidən qeydiyyatdan keçirmək üçün hesabınıza daxil olun.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Tətbiqin köhnə quraşdırmaları abunəliyinizdəki bütün cihaz yerlərini tutub. Onları görmək və birini çıxarmaq üçün hesabınızı yaradın və ya daxil olun.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Bu cihazın hazırkı serveri doludur və ya əlçatan deyil. Daha sonra yenidən cəhd edin. Məkanı elə indi dəyişmək üçün hesabınızı yaradın və ya daxil olun.';
+
+  @override
+  String get guest_removeDevice =>
+      'FuzeVPN-dən hesaba daxil olmadan istifadə edirsiniz. Çıxarıldıqdan sonra bu cihazın abunəliyinizə girişi olmaya bilər. Girişi saxlamaq üçün əvvəlcə hesabınızı yaradın və ya daxil olun.';
+
+  @override
   String get guest_signOutWarning =>
       'Eyni Google Play hesabı ilə alışlarınızı bərpa edərək abunəliyinizi geri qaytara bilərsiniz.';
 
@@ -2308,6 +2356,15 @@ class AppLocalizationsAz extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Sessiyanızı bu cihazda qorumaq mümkün olmadı. Yenidən cəhd edin.';
+
+  @override
+  String get guest_storageLost =>
+      'Tətbiqin qorunan məlumatlarını bu cihazda artıq oxumaq mümkün deyil. Hesabınıza yenidən daxil olun.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Hesab olmadan abunə olmusunuzsa, “$restore” düyməsinə toxunun.';
+  }
 
   @override
   String get guest_premiumRequired =>

@@ -40,6 +40,10 @@ class AppLocalizationsMy extends AppLocalizations {
       'သင့်ဆက်ရှင်ကို ဆက်လက် ထိန်းသိမ်းထားပါသည်။ အကောင့်ကို ပြန်လည်ရယူရန် ထပ်ကြိုးစားပါ။ ဤနေရာတွင် VPN ချိတ်ဆက်မှုကို ဆက်လက် စီမံနိုင်ပါသည်။';
 
   @override
+  String get network_cutByUpdate =>
+      'အပ်ဒိတ်ပြီးကတည်းက အက်ပ်သည် မည်သည့်ဆာဗာနှင့်မျှ မချိတ်ဆက်ရသေးပါ။ Android က အက်ပ်၏ ကွန်ရက်ကို တစ်ခါတစ်ရံ ပိတ်ဆို့တတ်ပါသည်။ စက်ပစ္စည်းကို ပြန်စပါ။';
+
+  @override
   String get action_retry => 'ထပ်ကြိုးစားရန်';
 
   @override
@@ -477,7 +481,7 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'အခြား VPN တစ်ခု ဖွင့်ထားသည်။ ၎င်းကို “VPN အမြဲတမ်းဖွင့်ထားရန်” အဖြစ် သတ်မှတ်ထားပါက Android ၏ VPN ဆက်တင်များတွင် ပိတ်ပါ။';
+      'အခြား VPN တစ်ခု ဖွင့်ထားသည် သို့မဟုတ် “VPN အမြဲတမ်းဖွင့်ထားရန်” အဖြစ် သတ်မှတ်ထားသည်။ ထိုသို့ သတ်မှတ်ထားပါက Android ၏ VPN ဆက်တင်များတွင် ပိတ်ပါ။';
 
   @override
   String get status_unprotectedDetail =>
@@ -739,7 +743,7 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'ချိတ်ဆက်မှုကို ထပ်စတင်ပြီး Android ခွင့်ပြုချက် တောင်းဆိုမှုကို လက်ခံပါ။';
+      'Android တောင်းဆိုမှုကို လက်ခံပါ။ မပေါ်လာပါက အခြားအက်ပ်၏ “VPN အမြဲတမ်းဖွင့်ထားရန်” ကို ပိတ်ပါ။';
 
   @override
   String get notice_wireguardTimeout_title => 'ဆာဗာက တုံ့ပြန်မှု မရှိပါ';
@@ -801,7 +805,7 @@ class AppLocalizationsMy extends AppLocalizations {
       'device_revoked': 'စက်ပစ္စည်းကို ဖယ်ရှားလိုက်ပါပြီ',
       'revoke_unexpected': 'စက်ပစ္စည်းကို ဖယ်ရှား၍ မရပါ',
       'identity_renewal_unexpected': 'VPN အထောက်အထား အသစ် ပြုလုပ်၍ မရပါ',
-      'openvpn_renewal_unexpected': 'OpenVPN ကို သက်တမ်းတိုး၍ မရပါ',
+      'openvpn_renewal_unexpected': 'OpenVPN ပရိုဖိုင် အသစ် ပြုလုပ်၍ မရပါ',
       'location_migration_blocked': 'တည်နေရာ ပြောင်းခြင်း ပိတ်ဆို့ထားသည်',
       'location_migration_slow': 'တည်နေရာ ပြောင်းခြင်း ဆက်လက် လုပ်ဆောင်နေဆဲ',
       'location_migration_conflict':
@@ -851,7 +855,7 @@ class AppLocalizationsMy extends AppLocalizations {
       'identity_renewal_unexpected':
           'VPN အထောက်အထား အသစ် ဖန်တီး၍ မရခဲ့ပါ။ စက်ပစ္စည်းများကို ပြန်လည်ဆန်းသစ်ပြီး ထပ်ကြိုးစားပါ။',
       'openvpn_renewal_unexpected':
-          'OpenVPN ပရိုဖိုင်ကို သက်တမ်းတိုး၍ မရခဲ့ပါ။ ထပ်ကြိုးစားပါ သို့မဟုတ် ပြဿနာ ရှာဖွေမှု ကုဒ်ကို စစ်ဆေးပါ။',
+          'OpenVPN ပရိုဖိုင် အသစ် ဖန်တီး၍ မရခဲ့ပါ။ ထပ်ကြိုးစားပါ သို့မဟုတ် ပြဿနာ ရှာဖွေမှု ကုဒ်ကို စစ်ဆေးပါ။',
       'location_migration_blocked':
           'ဆာဗာသည် ယခုအချိန်တွင် ဤပြောင်းလဲမှုကို ပြီးမြောက်အောင် မလုပ်နိုင်ပါ။ စက်ပစ္စည်းနှင့် ၎င်း၏ စက်ပေါ်ရှိ အထောက်အထားကို ထိန်းသိမ်းထားပါသည်။',
       'location_migration_slow':
@@ -968,8 +972,7 @@ class AppLocalizationsMy extends AppLocalizations {
           'OpenVPN အထောက်အထား အသစ် ဖန်တီးပြီး ထပ်ကြိုးစားပါ။',
       'openvpn_profile_exists':
           'ဤစက်ပစ္စည်းအတွက် OpenVPN ပရိုဖိုင် ရှိပြီးဖြစ်သည်။',
-      'openvpn_profile_revoked':
-          'ဆက်လုပ်ရန် OpenVPN ပရိုဖိုင်ကို သက်တမ်းတိုးပါ။',
+      'openvpn_profile_revoked': 'ဆက်လုပ်ရန် OpenVPN ပရိုဖိုင် အသစ် ဖန်တီးပါ။',
       'openvpn_operation_pending':
           'ပြောင်းလဲမှု ဆာဗာများသို့ ရောက်ရှိနေဆဲ ဖြစ်သည်။ နောက်မှ ထပ်ကြိုးစားပါ။',
       'openvpn_operation_terminal':
@@ -1014,6 +1017,18 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get notice_retryLater => 'ခဏအကြာတွင် ထပ်ကြိုးစားပါ။';
+
+  @override
+  String get notice_tooManyAttempts =>
+      'ကြိုးစားမှု များလွန်းပါသည်။ ထပ်မကြိုးစားမီ စောင့်ပါ။ တစ်နာရီအထိ ကြာနိုင်ပါသည်။';
+
+  @override
+  String get notice_claimPending =>
+      'ဤအီးမေးလ်လိပ်စာဖြင့် စာရင်းသွင်းမှုတစ်ခုအတွက် ငွေပေးချေပြီး ဖြစ်ပါသည်။ အကောင့်ဖန်တီးရန် ကျွန်ုပ်တို့ ယခုလေးတင် ပို့လိုက်သော အီးမေးလ်ကို ဖွင့်ပါ။';
+
+  @override
+  String get notice_checkoutPending =>
+      'ဝက်ဘ်ဆိုက်တွင် ဤအီးမေးလ်လိပ်စာဖြင့် ဝယ်ယူမှုတစ်ခု လုပ်ဆောင်နေဆဲဖြစ်သည်။ ဝယ်ယူမှုကို အပြီးသတ်ပါ၊ ပယ်ဖျက်ပါ သို့မဟုတ် အခြားအီးမေးလ်လိပ်စာကို အသုံးပြုပါ။';
 
   @override
   String notice_retryAfter(int seconds) {
@@ -1166,7 +1181,7 @@ class AppLocalizationsMy extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth မရနိုင်ပါ',
       'stealth_handshake_timeout': 'Stealth တုံ့ပြန်မှု မရှိခဲ့ပါ',
       'cached_profile_unavailable': 'သိမ်းထားသော ချိတ်ဆက်မှု မရှိပါ',
-      'other': 'အမျိုးအစားခွဲခြားမထားသော အတွင်းပိုင်း VPN အမှား',
+      'other': 'အမည်မသိ VPN အမှား',
     });
     return '$_temp0';
   }
@@ -1379,13 +1394,13 @@ class AppLocalizationsMy extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth အတွက် ဖွင့်ထားသည့် WireGuard ပရိုဖိုင်တစ်ခု လိုအပ်သည်။ FuzeVPN သို့ ချိတ်ဆက်နိုင်သည့်အခါ ထပ်စမ်းကြည့်ပါ သို့မဟုတ် အခြားပရိုတိုကောတစ်ခုကို ရွေးပါ။',
       'stealth_engine_unavailable':
-          'ဤစက်ပေါ်တွင် Stealth စတင်၍ မရပါ။ အလိုအလျောက် သို့မဟုတ် WireGuard ကို ရွေးပါ။',
+          'ဤစက်ပစ္စည်းတွင် Stealth စတင်၍ မရပါ။ အခြားပရိုတိုကောတစ်ခုကို ရွေးပါ။',
       'stealth_handshake_timeout':
-          'Stealth မှတစ်ဆင့် ဥမင်လိုဏ်ခေါင်း တုံ့ပြန်မှု မရှိခဲ့ပါ။ နောက်မှ ထပ်ကြိုးစားပါ သို့မဟုတ် အခြားတည်နေရာကို ရွေးပါ။',
+          'Stealth မှတစ်ဆင့် ဆာဗာ တုံ့ပြန်မှု မရှိခဲ့ပါ။ နောက်မှ ထပ်ကြိုးစားပါ သို့မဟုတ် အခြားပရိုတိုကောတစ်ခုကို ရွေးပါ။',
       'cached_profile_unavailable':
           'FuzeVPN ကို ဆက်သွယ်၍ မရပါ၊ ဤတည်နေရာနှင့် ကိုက်ညီသော သိမ်းထားသည့် ချိတ်ဆက်မှုလည်း မရှိပါ။ နောက်မှ ထပ်ကြိုးစားပါ။',
       'other':
-          'မှတ်တမ်းမတင်ထားသော အတွင်းပိုင်း လုပ်ငန်းစဉ်လမ်းကြောင်း တစ်ခု မအောင်မြင်ပါ။ အောက်တွင် ပြထားသော ပြဿနာ ရှာဖွေမှု ကုဒ်ကို ပံ့ပိုးမှု အဖွဲ့သို့ ပို့ပါ။',
+          'VPN တွင် အမည်မသိ အမှားတစ်ခု ဖြစ်ပွားခဲ့ပါသည်။ အောက်တွင် ပြထားသော ကုဒ်ကို ပံ့ပိုးမှု အဖွဲ့သို့ ပို့ပါ။',
     });
     return '$_temp0';
   }
@@ -1413,6 +1428,10 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN ချိတ်ဆက်မှုကို အတည်ပြု၍ မရပါ။ လုံခြုံရေးအတွက် ရပ်ဆိုင်းထားလိုက်သည်။ ထပ်ကြိုးစားပါ။';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'အက်ပ်သည် ၎င်း၏ ကာကွယ်ထားသော ဒေတာကို သိမ်း၍ မရခဲ့ပါ။ စက်ပစ္စည်းတွင် သိုလှောင်မှု နေရာလွတ် ပြုလုပ်ပြီး ထပ်ကြိုးစားပါ။';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN ပရိုဖိုင် ရုပ်သိမ်းထားသည်';
@@ -1472,7 +1491,7 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'အမြဲဖွင့်ထားသော VPN ဖွင့်ထားသည်။ VPN အပြင်ဘက် ပိတ်ဆို့မှုကို ဖွင့်ပါ။';
+      '“VPN အမြဲတမ်းဖွင့်ထားရန်” ကို ဖွင့်ထားသည်။ VPN အပြင်ဘက် ပိတ်ဆို့ရန် ဆက်တင်ကို ဖွင့်ပါ။';
 
   @override
   String get protection_inactive => 'စနစ် အကာအကွယ် ပိတ်ထားသည်';
@@ -1488,7 +1507,7 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android က အမြဲဖွင့်ထားသော VPN နှင့် VPN အပြင်ဘက် ချိတ်ဆက်မှုများကို ပိတ်ဆို့ခြင်းကို စီမံသည်။ FuzeVPN ရွေးချယ်ထားကြောင်း စစ်ဆေးပြီး စနစ်ဆက်တင်များတွင် ပိတ်ဆို့ခြင်းကို ဖွင့်ပါ။';
+      'Android က “VPN အမြဲတမ်းဖွင့်ထားရန်” နှင့် VPN အပြင်ဘက် ချိတ်ဆက်မှုများကို ပိတ်ဆို့ခြင်းကို စီမံသည်။ FuzeVPN ရွေးချယ်ထားကြောင်း စစ်ဆေးပြီး စနစ်ဆက်တင်များတွင် ပိတ်ဆို့ရန် ဆက်တင်ကို ဖွင့်ပါ။';
 
   @override
   String get protection_dialogOpen => 'ဆက်တင်များ ဖွင့်ရန်';
@@ -1776,6 +1795,13 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'သင့်ရွေးချယ်မှုကို ယခုအတွက် အသုံးချထားသော်လည်း သိမ်း၍ မရပါ။ အက်ပ်ကို ပိတ်ပြီးနောက်ပါ ဆက်ထားရန် ထပ်ကြိုးစားပါ။';
+
+  @override
+  String get notice_choicesUnread_title => 'ရွေးချယ်မှုများကို ဖတ်၍ မရပါ';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'သင် ရွေးချယ်ထားခဲ့သော ပရိုတိုကော သို့မဟုတ် တည်နေရာကို အက်ပ်က ဖတ်၍ မရခဲ့ပါ။ ပြသထားသည်များကို စစ်ဆေးပါ။';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2117,7 +2143,8 @@ class AppLocalizationsMy extends AppLocalizations {
       'ယခုအချိန်တွင် အစီအစဉ် မရှိပါ။ နောက်မှ ထပ်ကြိုးစားပါ။';
 
   @override
-  String get billing_comingSoon => 'စာရင်းသွင်းမှုများ မကြာမီ ရရှိနိုင်ပါမည်။';
+  String get billing_purchaseRefused =>
+      'ဤအကောင့်ဖြင့် လောလောဆယ် စာရင်းသွင်း၍ မရပါ။ ငွေပေးချေမှု သို့မဟုတ် ငွေပြန်အမ်းမှုတစ်ခု ဆောင်ရွက်နေဆဲ ဖြစ်နိုင်ပါသည် သို့မဟုတ် သင့်ပရိုဖိုင် မပြည့်စုံသေးခြင်း ဖြစ်နိုင်ပါသည်။ ပရိုဖိုင်ကို FuzeVPN ဝက်ဘ်ဆိုဒ်တွင် စစ်ဆေးပါ သို့မဟုတ် နောက်မှ ထပ်ကြိုးစားပါ။';
 
   @override
   String get billing_priceDisclosure =>
@@ -2264,6 +2291,26 @@ class AppLocalizationsMy extends AppLocalizations {
       'ဤဝယ်ယူမှုကို FuzeVPN အကောင့်တစ်ခုနှင့် ချိတ်ဆက်ပြီးဖြစ်ပါသည်။ စာရင်းသွင်းမှုကို အသုံးပြုရန် ထိုအကောင့်ဖြင့် အကောင့်ဝင်ပါ။';
 
   @override
+  String get guest_deviceBlocked =>
+      'အကောင့်မရှိဘဲ ဤစက်ပစ္စည်းကို ပြန်လည်မှတ်ပုံတင်၍ မရပါ။ သင့်စာရင်းသွင်းမှုကို ဤနေရာတွင် အသုံးပြုရန် သင့်အကောင့်ကို ဖန်တီးပါ သို့မဟုတ် အကောင့်ဝင်ပါ။';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'ဤစက်ပစ္စည်းကို သင့်အကောင့်မှ ဖယ်ရှားလိုက်သဖြင့် ၎င်း၏ VPN အလုပ်မလုပ်နိုင်တော့ပါ။ VPN ကို ရပ်ပါ။ ထို့နောက် စက်ပစ္စည်းကို ပြန်လည်မှတ်ပုံတင်ရန် သင့်အကောင့်သို့ ဝင်ပါ။';
+
+  @override
+  String get guest_deviceLimit =>
+      'ဤအက်ပ်ကို ယခင် ထည့်သွင်းခဲ့မှုများကြောင့် သင့်စာရင်းသွင်းမှု၏ စက်ပစ္စည်း အကန့်အသတ် ပြည့်နေပါသည်။ ၎င်းတို့ကို ကြည့်ပြီး တစ်ခုကို ဖယ်ရှားရန် သင့်အကောင့်ကို ဖန်တီးပါ သို့မဟုတ် အကောင့်ဝင်ပါ။';
+
+  @override
+  String get guest_deviceHeld =>
+      'ဤစက်ပစ္စည်း၏ လက်ရှိ ဆာဗာသည် ပြည့်နေသည် သို့မဟုတ် မရရှိနိုင်ပါ။ နောက်မှ ထပ်ကြိုးစားပါ။ ယခုချက်ချင်း တည်နေရာ ပြောင်းရန် သင့်အကောင့်ကို ဖန်တီးပါ သို့မဟုတ် အကောင့်ဝင်ပါ။';
+
+  @override
+  String get guest_removeDevice =>
+      'သင်သည် အကောင့်မဝင်ဘဲ FuzeVPN ကို အသုံးပြုနေပါသည်။ ဖယ်ရှားပြီးပါက ဤစက်ပစ္စည်းတွင် သင့်စာရင်းသွင်းမှုကို ဆက်သုံး၍ မရတော့ခြင်း ဖြစ်နိုင်ပါသည်။ ဆက်လက် အသုံးပြုနိုင်ရန် သင့်အကောင့်ကို အရင် ဖန်တီးပါ သို့မဟုတ် အကောင့်ဝင်ပါ။';
+
+  @override
   String get guest_signOutWarning =>
       'တူညီသော Google Play အကောင့်ဖြင့် ဝယ်ယူမှုများကို ပြန်လည်ရယူခြင်းဖြင့် သင့်စာရင်းသွင်းမှုကို ပြန်ယူနိုင်ပါသည်။';
 
@@ -2310,6 +2357,15 @@ class AppLocalizationsMy extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'ဤစက်ပစ္စည်းတွင် သင့်ဆက်ရှင်ကို လုံခြုံစွာ သိမ်းဆည်း၍ မရပါ။ ထပ်ကြိုးစားပါ။';
+
+  @override
+  String get guest_storageLost =>
+      'အက်ပ်၏ ကာကွယ်ထားသော ဒေတာကို ဤစက်ပစ္စည်းတွင် ဖတ်၍ မရတော့ပါ။ ထပ်မံ အကောင့်ဝင်ပါ။';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'အကောင့်မရှိဘဲ စာရင်းသွင်းခဲ့ဖူးပါက “$restore” ကို ရွေးပါ။';
+  }
 
   @override
   String get guest_premiumRequired =>

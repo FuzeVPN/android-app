@@ -16,8 +16,20 @@ object Build {
 
 open class UserManager { @Volatile var unlocked = true; open val isUserUnlocked: Boolean get() = unlocked }
 
+/** The main thread is the one of Dispatchers.Main (KotlinxMain.kt). */
+class Looper private constructor() {
+    val thread: Thread? get() = Thread.currentThread().takeIf { kotlinx.coroutines.android.HarnessMain.isCurrent }
+    companion object {
+        private val main = Looper()
+        @JvmStatic fun getMainLooper(): Looper = main
+    }
+}
+
 /** This process started long after the device. */
-object Process { @JvmStatic fun getStartElapsedRealtime(): Long = 3_600_000L }
+object Process {
+    @JvmStatic fun getStartElapsedRealtime(): Long = 3_600_000L
+    @JvmStatic fun myUid(): Int = 10_190
+}
 
 object SystemClock {
     /** Time the device spent in deep sleep: elapsedRealtime counts it, System.nanoTime does not. */

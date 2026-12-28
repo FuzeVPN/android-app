@@ -40,6 +40,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'ክፍለ ጊዜዎ ተጠብቋል። መለያዎን ለመመለስ እንደገና ይሞክሩ፤ አሁንም የVPN ግንኙነቱን እዚህ ማስተዳደር ይችላሉ።';
 
   @override
+  String get network_cutByUpdate =>
+      'መተግበሪያው ከተዘመነ ወዲህ ከየትኛውም አገልጋይ ጋር አልተገናኘም፦ Android አንዳንድ ጊዜ የመተግበሪያውን የአውታረ መረብ ግንኙነት ያግዳል። መሣሪያውን ዳግም ያስነሱ።';
+
+  @override
   String get action_retry => 'እንደገና ይሞክሩ';
 
   @override
@@ -463,7 +467,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'ሌላ VPN ንቁ ነው። እንደ ሁልጊዜ የበራ VPN ከተቀናበረ፣ በAndroid የVPN ቅንብሮች ውስጥ ያጥፉት።';
+      'ሌላ VPN ንቁ ነው ወይም እንደ “ሁልጊዜ የበራ VPN” ተቀናብሯል። እንደዚያ ከተቀናበረ፣ ይህን ቅንብር በAndroid የVPN ቅንብሮች ውስጥ ያጥፉት።';
 
   @override
   String get status_unprotectedDetail => 'VPN አልተገናኘም፦ ትራፊክዎ አልተጠበቀም።';
@@ -630,13 +634,13 @@ class AppLocalizationsAm extends AppLocalizations {
   String get action_cancel => 'ይቅር';
 
   @override
-  String get action_close => 'ዝጋ';
+  String get action_close => 'ይዝጉ';
 
   @override
-  String get action_copy => 'ቅዳ';
+  String get action_copy => 'ይቅዱ';
 
   @override
-  String get action_update => 'አዘምን';
+  String get action_update => 'ያዘምኑ';
 
   @override
   String get action_signOut => 'ይውጡ';
@@ -711,7 +715,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'ግንኙነቱን እንደገና ይጀምሩ እና የAndroid ፈቃድ ጥያቄውን ይቀበሉ።';
+      'የAndroid ጥያቄውን ይቀበሉ። ካልታየ፣ የሌላ መተግበሪያ “ሁልጊዜ የበራ VPN”ን ያጥፉ።';
 
   @override
   String get notice_wireguardTimeout_title => 'አገልጋዩ ምላሽ እየሰጠ አይደለም';
@@ -953,6 +957,18 @@ class AppLocalizationsAm extends AppLocalizations {
   String get notice_retryLater => 'ከጥቂት ጊዜ በኋላ እንደገና ይሞክሩ።';
 
   @override
+  String get notice_tooManyAttempts =>
+      'ብዙ ጊዜ ሞክረዋል። እንደገና ከመሞከርዎ በፊት ይጠብቁ፤ ይህ እስከ አንድ ሰዓት ሊወስድ ይችላል።';
+
+  @override
+  String get notice_claimPending =>
+      'በዚህ የኢሜይል አድራሻ ለደንበኝነት ምዝገባ ቀድሞውኑ ተከፍሏል። መለያውን ለመፍጠር አሁን የላክንልዎትን ኢሜይል ይክፈቱ።';
+
+  @override
+  String get notice_checkoutPending =>
+      'በዚህ የኢሜይል አድራሻ በድረ ገጹ ላይ ግዢ ተጀምሯል። ግዢውን ያጠናቅቁ ወይም ይሰርዙ፣ ወይም ሌላ የኢሜይል አድራሻ ይጠቀሙ።';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1030,10 +1046,10 @@ class AppLocalizationsAm extends AppLocalizations {
       'openvpn_profile_rejected': 'የOpenVPN መገለጫ ውድቅ ተደርጓል',
       'openvpn_identity_inconsistent': 'የOpenVPN ማንነት አይጣጣምም',
       'tls_handshake_failed': 'የOpenVPN ድርድር ውድቅ ተደርጓል',
-      'tls_alert_unknown_ca': 'የOpenVPN የደንበኛ ሰርተፍኬት አልታወቀም',
-      'tls_alert_bad_certificate': 'የOpenVPN የደንበኛ ሰርተፍኬት ውድቅ ተደርጓል',
+      'tls_alert_unknown_ca': 'የዚህ መሣሪያ የOpenVPN ሰርተፍኬት አልታወቀም',
+      'tls_alert_bad_certificate': 'የዚህ መሣሪያ የOpenVPN ሰርተፍኬት ውድቅ ተደርጓል',
       'tls_alert_unsupported_certificate': 'የማይደገፍ የOpenVPN ሰርተፍኬት',
-      'tls_client_certificate_required': 'የOpenVPN የደንበኛ ሰርተፍኬት ያስፈልጋል',
+      'tls_client_certificate_required': 'የዚህ መሣሪያ የOpenVPN ሰርተፍኬት ያስፈልጋል',
       'tls_alert_misc': 'የOpenVPN TLS ማስጠንቀቂያ',
       'tls_signature_algorithm_rejected': 'የማይደገፍ የOpenVPN ፊርማ',
       'tls_handshake_rejected': 'የOpenVPN TLS ድርድር ውድቅ ተደርጓል',
@@ -1059,8 +1075,8 @@ class AppLocalizationsAm extends AppLocalizations {
       'openvpn_core_status_error': 'የOpenVPN ሞተር በስህተት ተጠናቅቋል',
       'openvpn_stopped_before_connected': 'OpenVPN ከመገናኘቱ በፊት ቆሟል',
       'openvpn_auth_failed': 'የOpenVPN ማረጋገጫ ውድቅ ተደርጓል',
-      'openvpn_client_setup_failed': 'የOpenVPN ደንበኛ ማዘጋጀት አልተሳካም',
-      'openvpn_client_halted': 'የOpenVPN ደንበኛ ተቋርጧል',
+      'openvpn_client_setup_failed': 'OpenVPNን ማዘጋጀት አልተሳካም',
+      'openvpn_client_halted': 'OpenVPN ተቋርጧል',
       'openvpn_client_restart': 'የOpenVPN ዳግም መጀመር ተጠይቋል',
       'openvpn_inactive_timeout': 'OpenVPN ለረጅም ጊዜ ስራ ፈት ነው',
       'openvpn_session_expired': 'የOpenVPN ክፍለ ጊዜ ጊዜው አልፎበታል',
@@ -1095,7 +1111,7 @@ class AppLocalizationsAm extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth አይገኝም',
       'stealth_handshake_timeout': 'Stealth ምላሽ አልሰጠም',
       'cached_profile_unavailable': 'የተቀመጠ ግንኙነት የለም',
-      'other': 'ያልተመደበ ቤተኛ የVPN ስህተት',
+      'other': 'ያልታወቀ የVPN ስህተት',
     });
     return '$_temp0';
   }
@@ -1194,12 +1210,12 @@ class AppLocalizationsAm extends AppLocalizations {
       'tls_alert_unsupported_certificate':
           'አገልጋዩ Android የሚጠቀምበትን ደህንነቱ የተጠበቀ የሰርተፍኬት ዓይነት አይደግፍም።',
       'tls_client_certificate_required':
-          'አገልጋዩ የደንበኛ ሰርተፍኬት ይፈልጋል፣ ነገር ግን የOpenVPN ሞተር ሊያቀርብ አልቻለም።',
+          'አገልጋዩ የዚህን መሣሪያ ሰርተፍኬት ይፈልጋል፣ ነገር ግን የOpenVPN ሞተር ሊያቀርበው አልቻለም።',
       'tls_alert_misc': 'አገልጋዩ ከሰርተፍኬት እና ከስሪት ምድቦች ውጭ የTLS ማስጠንቀቂያ መለሰ።',
       'tls_signature_algorithm_rejected':
           'አገልጋዩ የAndroid Keystore ቁልፍን የECDSA P-256 ስልተ ቀመር ውድቅ አድርጓል።',
       'tls_handshake_rejected': 'አገልጋዩ ከመገናኘቱ በፊት የTLS ድርድሩን አቋርጧል።',
-      'tls_version_rejected': 'ደንበኛው እና አገልጋዩ የጋራ የTLS ስሪት ማግኘት አልቻሉም።',
+      'tls_version_rejected': 'መተግበሪያው እና አገልጋዩ የጋራ የTLS ስሪት ማግኘት አልቻሉም።',
       'tls_certificate_expired': 'በግንኙነቱ ወቅት የቀረበው ሰርተፍኬት ጊዜው አልፎበታል።',
       'tls_certificate_revoked': 'በግንኙነቱ ወቅት የቀረበው ሰርተፍኬት ተሽሯል።',
       'transport_failed':
@@ -1235,8 +1251,8 @@ class AppLocalizationsAm extends AppLocalizations {
           'ቤተኛው የOpenVPN ዑደት ግልጽ የሞተር ስህተት ሳይኖር ከCONNECTED በፊት ቆሟል።',
       'openvpn_auth_failed': 'የOpenVPN አገልጋዩ የመገለጫውን ማረጋገጫ ውድቅ አድርጓል።',
       'openvpn_client_setup_failed':
-          'የOpenVPN ሞተር ከአውታረ መረብ ግንኙነቱ በፊት ደንበኛውን ማዘጋጀት አልቻለም።',
-      'openvpn_client_halted': 'የOpenVPN ሞተር የደንበኛው የመጨረሻ ማቆሚያ ትዕዛዝ ደርሶታል።',
+          'የOpenVPN ሞተር ከአውታረ መረብ ግንኙነቱ በፊት ዝግጅቱን ማጠናቀቅ አልቻለም።',
+      'openvpn_client_halted': 'የOpenVPN ሞተር ግንኙነቱን ሙሉ በሙሉ እንዲያቆም ትዕዛዝ ደርሶታል።',
       'openvpn_client_restart':
           'የOpenVPN ሞተር የማጓጓዣ ክፍለ ጊዜውን እንደገና እንዲጀመር ጠይቋል።',
       'openvpn_inactive_timeout':
@@ -1251,7 +1267,7 @@ class AppLocalizationsAm extends AppLocalizations {
       'openvpn_ntlm_crypto_unavailable':
           'መገለጫው በዚህ ስሪት ውስጥ የማይገኝ የNTLM ምስጠራ ይጠይቃል።',
       'openvpn_feature_unsupported':
-          'መገለጫው ወይም አገልጋዩ በዚህ የAndroid ደንበኛ ውስጥ የሌለ ባህሪ ይጠይቃል።',
+          'መገለጫው ወይም አገልጋዩ በዚህ የAndroid መተግበሪያ ውስጥ የሌለ ባህሪ ይጠይቃል።',
       'network_unavailable': 'ጥቅም ላይ የሚውል አካላዊ አውታረ መረብ አይገኝም።',
       'network_lost': 'አውታረ መረቡ ከጠፋ በኋላ ቱነሉ ቆሟል።',
       'certificate_validation_failed': 'የOpenVPN አገልጋዩ ማንነት ሊረጋገጥ አልቻለም።',
@@ -1285,12 +1301,12 @@ class AppLocalizationsAm extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth ንቁ የWireGuard መገለጫ ያስፈልገዋል። ከFuzeVPN ጋር መገናኘት ሲቻል እንደገና ይሞክሩ ወይም ሌላ ፕሮቶኮል ይምረጡ።',
       'stealth_engine_unavailable':
-          'Stealth በዚህ መሣሪያ ላይ መጀመር አይችልም። ራስ-ሰር ወይም WireGuardን ይምረጡ።',
+          'Stealth በዚህ መሣሪያ ላይ መጀመር አይችልም። ሌላ ፕሮቶኮል ይምረጡ።',
       'stealth_handshake_timeout':
-          'ዋሻው በStealth በኩል ምላሽ አልሰጠም። ቆይተው እንደገና ይሞክሩ ወይም ሌላ አካባቢ ይምረጡ።',
+          'አገልጋዩ በStealth በኩል ምላሽ አልሰጠም። ቆይተው እንደገና ይሞክሩ ወይም ሌላ ፕሮቶኮል ይምረጡ።',
       'cached_profile_unavailable':
           'FuzeVPN ሊደረስ አይችልም፣ ከዚህ አካባቢ ጋር የሚዛመድ የተቀመጠ ግንኙነትም የለም። ቆይተው እንደገና ይሞክሩ።',
-      'other': 'ያልተመዘገበ ቤተኛ ሂደት አልተሳካም። ከታች የሚታየውን የምርመራ ኮድ ለድጋፍ ቡድኑ ይላኩ።',
+      'other': 'VPN ያልታወቀ ስህተት አጋጥሞታል። ከታች የሚታየውን ኮድ ለድጋፍ ቡድኑ ይላኩ።',
     });
     return '$_temp0';
   }
@@ -1316,6 +1332,10 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'የOpenVPN ግንኙነቱ ሊረጋገጥ አልቻለም። ለደህንነት ሲባል ተቋርጧል። እንደገና ይሞክሩ።';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'መተግበሪያው የተጠበቀ ውሂቡን ማስቀመጥ አልቻለም። በመሣሪያው ላይ ቦታ ያስለቅቁ፣ ከዚያ እንደገና ይሞክሩ።';
 
   @override
   String get openvpnCleanup_title => 'የOpenVPN መገለጫ ተሰርዟል';
@@ -1670,8 +1690,15 @@ class AppLocalizationsAm extends AppLocalizations {
       'ምርጫዎ ለአሁኑ ተግባራዊ ሆኗል፤ ነገር ግን ሊቀመጥ አልቻለም። መተግበሪያውን ከዘጉ በኋላም እንዲቆይ እንደገና ይሞክሩ።';
 
   @override
+  String get notice_choicesUnread_title => 'ምርጫዎችዎን ማንበብ አልተቻለም';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'መተግበሪያው የመረጡትን ፕሮቶኮል ወይም አካባቢ ማንበብ አልቻለም። አሁን የሚታዩትን ፕሮቶኮል እና አካባቢ ያረጋግጡ።';
+
+  @override
   String get connection_androidDisconnectHint =>
-      'Android VPNን ንቁ አድርጎ ካቆየው፣ በሚከፈቱት ቅንብሮች ውስጥ ሁልጊዜ የበራ VPNን ያጥፉ።';
+      'Android VPNን ንቁ አድርጎ ካቆየው፣ በሚከፈቱት ቅንብሮች ውስጥ “ሁልጊዜ የበራ VPN”ን ያጥፉ።';
 
   @override
   String get protection_learnMore => 'ስለ Android ጥበቃ ይወቁ';
@@ -2002,7 +2029,8 @@ class AppLocalizationsAm extends AppLocalizations {
   String get billing_unavailable => 'በአሁኑ ጊዜ ምንም ዕቅድ የለም። ቆይተው እንደገና ይሞክሩ።';
 
   @override
-  String get billing_comingSoon => 'የደንበኝነት ምዝገባዎች በቅርቡ ይገኛሉ።';
+  String get billing_purchaseRefused =>
+      'በዚህ መለያ በአሁኑ ጊዜ በደንበኝነት መመዝገብ አይቻልም። ክፍያ ወይም ተመላሽ ገንዘብ ገና በሂደት ላይ ሊሆን ይችላል፣ ወይም መገለጫዎ ያልተሟላ ሊሆን ይችላል፦ በFuzeVPN ድረ-ገጽ ላይ ያረጋግጡት፣ ወይም ቆይተው እንደገና ይሞክሩ።';
 
   @override
   String get billing_priceDisclosure =>
@@ -2091,7 +2119,7 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get billing_otherStore =>
-      'በዚህ መሣሪያ ላይ የደንበኝነት ምዝገባ መግዛት አይቻልም። በAndroid ስልክ ላይ ባለው የFuzeVPN መተግበሪያ ይመዝገቡ፣ ከዚያ በተመሳሳዩ መለያ እዚህ ይግቡ።';
+      'በዚህ መሣሪያ ላይ የደንበኝነት ምዝገባ መግዛት አይቻልም። በAndroid ስልክ ላይ ባለው የFuzeVPN መተግበሪያ በደንበኝነት ይመዝገቡ፣ ከዚያ በተመሳሳዩ መለያ እዚህ ይግቡ።';
 
   @override
   String get welcome_title => 'የእርስዎ VPN፣ ቀላል ተደርጓል።';
@@ -2143,6 +2171,26 @@ class AppLocalizationsAm extends AppLocalizations {
       'ይህ ግዢ ቀድሞውኑ ከFuzeVPN መለያ ጋር ተያይዟል። የደንበኝነት ምዝገባዎን ለማግኘት ወደዚያ መለያ ይግቡ።';
 
   @override
+  String get guest_deviceBlocked =>
+      'ያለ መለያ ይህን መሣሪያ እንደገና መመዝገብ አይቻልም። የደንበኝነት ምዝገባዎን እዚህ ለመጠቀም መለያዎን ይፍጠሩ ወይም ይግቡ።';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'ይህ መሣሪያ ከመለያዎ ተወግዷል፣ ስለዚህ VPN በእሱ ላይ ከእንግዲህ ሊሠራ አይችልም። VPNን ያቁሙ፣ ከዚያ መሣሪያውን ዳግም ለመመዝገብ ወደ መለያዎ ይግቡ።';
+
+  @override
+  String get guest_deviceLimit =>
+      'ቀደም ሲል የተጫኑ የመተግበሪያው ቅጂዎች የደንበኝነት ምዝገባዎን የመሣሪያ ቦታዎች በሙሉ ይዘዋል። እነሱን ለማየት እና አንዱን ለማስወገድ መለያዎን ይፍጠሩ ወይም ይግቡ።';
+
+  @override
+  String get guest_deviceHeld =>
+      'ይህ መሣሪያ አሁን የሚጠቀመው አገልጋይ ሞልቷል ወይም አይገኝም። ቆይተው እንደገና ይሞክሩ። አካባቢ አሁኑኑ ለመቀየር መለያዎን ይፍጠሩ ወይም ይግቡ።';
+
+  @override
+  String get guest_removeDevice =>
+      'FuzeVPNን ወደ መለያ ሳይገቡ እየተጠቀሙ ነው። ይህ መሣሪያ ከተወገደ በኋላ የደንበኝነት ምዝገባዎ መዳረሻ ላይኖረው ይችላል። ይህን መዳረሻ ለማቆየት መጀመሪያ መለያዎን ይፍጠሩ ወይም ይግቡ።';
+
+  @override
   String get guest_signOutWarning =>
       'ግዢዎችን በተመሳሳዩ የGoogle Play መለያ ወደነበሩበት በመመለስ የደንበኝነት ምዝገባዎን ማግኘት ይችላሉ።';
 
@@ -2188,6 +2236,15 @@ class AppLocalizationsAm extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'ክፍለ ጊዜዎ በዚህ መሣሪያ ላይ ሊጠበቅ አልቻለም። እንደገና ይሞክሩ።';
+
+  @override
+  String get guest_storageLost =>
+      'የመተግበሪያው የተጠበቀ ውሂብ በዚህ መሣሪያ ላይ ከእንግዲህ ሊነበብ አይችልም። እንደገና ይግቡ።';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'ያለ መለያ በደንበኝነት ተመዝግበው ከነበረ፣ “$restore” የሚለውን ይምረጡ።';
+  }
 
   @override
   String get guest_premiumRequired => 'VPNዎን ለማንቃት የደንበኝነት ምዝገባ ይምረጡ።';

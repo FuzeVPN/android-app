@@ -69,13 +69,16 @@ internal data class SessionRenewalSlots(
     val pending: SecureStorageSlot,
 )
 
-/** A rotation for the owner to commit in one write, with the system-resume record that follows the access. */
+/**
+ * A rotation for the owner to commit in one write, with the system-resume record that follows the access.
+ * [refresh] is null for a guest, which holds no renewal grant.
+ */
 internal class SessionRotation(
     val accountId: String,
     val slots: SessionRenewalSlots,
     val previousAccess: String,
     val access: String,
-    val refresh: String,
+    val refresh: String?,
 )
 
 /** What one renewal call may do, provided by its caller. */
@@ -184,6 +187,9 @@ internal class RenewedPair(
     val refreshLifetime: Duration,
 )
 
+/** A guest's session opened again: the account it belongs to, and the lifetime the server stated. */
+internal class GuestGrant(val userId: String, val access: AccessGrant, val accessLifetime: Duration)
+
 /**
  * The session-renewal routes of the API (docs/session-renewal-api.md of the control plane).
  * Pure: it builds requests and reads answers; values are never logged.
@@ -191,6 +197,7 @@ internal class RenewedPair(
 internal object SessionRenewalContract {
     const val UPGRADE = "upgrade"
     const val REFRESH = "refresh"
+    const val GUEST = "guest"
     const val MAX_RESPONSE_BYTES = 16 * 1024
     /** Renew when the access expires within this margin. */
     val FRESHNESS_MARGIN: Duration = Duration.ofMinutes(5)
@@ -247,6 +254,23 @@ internal object SessionRenewalContract {
     )
 
     /**
+     * Opens the session of the guest [credential] belongs to. Without the consents, which were
+     * recorded with the guest: a credential the server does not know is refused, never a new guest.
+     */
+    fun guest(baseUrl: String, credential: String): Request = Request(
+        route = GUEST,
+        url = "${baseUrl}v1/auth/guest",
+        headers = mapOf(
+            "accept" to "application/json",
+            "cache-control" to "no-store",
+            "connection" to "close",
+            "content-type" to "application/json; charset=utf-8",
+        ),
+        body = dartJson("guest_credential" to credential).toByteArray(StandardCharsets.UTF_8),
+        timeoutMillis = ROTATION_TIMEOUT_MS,
+    )
+
+    /**
      * Without a body and without a browser-context header, as the contract asks. [token] is a
      * renewal grant of any generation, or an access (even expired): each ends the whole session.
      */
@@ -269,7 +293,7 @@ internal object SessionRenewalContract {
      */
     fun pair(response: Response, receivedAt: Instant): RenewedPair? = runCatching {
         require(response.status == 200)
-        require(response.cacheControl?.lowercase(Locale.ROOT)?.split(',')?.any { it.trim() == "no-store" } == true)
+        require(forbidsCaching(response))
         val json = JSONObject(utf8(response.body))
         val issuedAt = serverDate(response.date) ?: receivedAt
         val access = AccessGrant(json.issuedToken("access_token"), json.issuedInstant("expires_at"))
@@ -280,6 +304,20 @@ internal object SessionRenewalContract {
             dartTimestamp(it.refresh.expiresAt)
         }
     }.getOrNull()
+
+    /** The guest session of a 201 that forbids caching; null for anything else. Its lifetime is the server's, as [pair]'s. */
+    fun guestGrant(response: Response, receivedAt: Instant): GuestGrant? = runCatching {
+        require(response.status == 201)
+        require(forbidsCaching(response))
+        val json = JSONObject(utf8(response.body))
+        require(json.get("identity_kind") == "guest")
+        val access = AccessGrant(json.issuedToken("access_token"), json.issuedInstant("expires_at"))
+        dartTimestamp(access.expiresAt)
+        GuestGrant(json.get("user_id") as String, access, lifetime(serverDate(response.date) ?: receivedAt, access.expiresAt))
+    }.getOrNull()
+
+    private fun forbidsCaching(response: Response): Boolean =
+        response.cacheControl?.lowercase(Locale.ROOT)?.split(',')?.any { it.trim() == "no-store" } == true
 
     /** The API's error code ("error"), only when the contract names it. */
     fun errorCode(response: Response): String? = runCatching {
@@ -334,6 +372,10 @@ internal object SessionRenewalContract {
  * A logout is written to [logoutSlot] before Dart erases the session, then sent in [background]
  * until the server answers: again after a backoff while this process lives, and by the next
  * process ([resumeLogouts]). It takes neither R nor T.
+ *
+ * A guest holds no renewal grant: the credential its device keeps opens its session again
+ * ([guestAccessHoldingTunnel]). Flutter does it while it runs; only an API route called without it
+ * comes here. That exchange has no pending request: nothing is retired by it, and it may be repeated.
  *
  * Expiry decisions do not trust the device clock more than needed: after a rotation, this process
  * keeps the lifetimes the server stated and the monotonic instant they were received, and judges
@@ -477,6 +519,72 @@ internal class SessionRenewal(
         }
     }
 
+    /**
+     * Under the tunnel mutex ([host] runs its blocks in place): the access payload a guest presents
+     * to an API route without Flutter. Its [credential] opens the session again when the stored
+     * access expires within the margin, or when the API refused it ([refusedAccess], 401): once,
+     * and never when Flutter has replaced that access meanwhile. The previous access lives on until
+     * its own end, so one still valid is kept whatever the answer. Without one, throws UNAVAILABLE
+     * when a later try may succeed, UNAUTHORIZED when only the application can settle the refusal.
+     */
+    suspend fun guestAccessHoldingTunnel(accountId: String, credential: String, host: SessionRenewalHost,
+        refusedAccess: String? = null): String {
+        if (!mutex.tryLock()) {
+            log("Session renewal: busy elsewhere, guest access kept")
+            if (refusedAccess != null) throw SessionRenewalException(SessionRenewalException.UNAVAILABLE)
+            return storedAccessWhileValid(accountId)
+        }
+        try {
+            val stored = host.locked { host.checkCurrent(); read(slots(accountId).access) } ?: throw VpnNativeException(CANCELLED)
+            val access = AccessGrant.decode(stored) ?: throw SessionRenewalException(SessionRenewalException.INVALID)
+            if (if (refusedAccess != null) stored != refusedAccess
+                else !expiresWithin(accountId, access, SessionRenewalContract.FRESHNESS_MARGIN)) return stored
+            return try {
+                openGuestSession(accountId, credential, stored, host)
+            } catch (refused: SessionRenewalException) {
+                if (refusedAccess != null || expiresWithin(accountId, access, Duration.ZERO)) throw refused
+                stored
+            }
+        } finally {
+            mutex.unlock()
+        }
+    }
+
+    /** Under R and T: one request, and the new access stored with the resume record that names [previous]. */
+    private suspend fun openGuestSession(accountId: String, credential: String, previous: String, host: SessionRenewalHost): String {
+        blockedFor(accountId)?.let { throw SessionRenewalException(SessionRenewalException.UNAVAILABLE, it) }
+        val response = try {
+            transport.send(SessionRenewalContract.guest(baseUrl, credential), host.physical, host::isCurrent)
+        } catch (_: SessionTransportFailure) {
+            null
+        }
+        val receivedAt = monotonicNanos()
+        val granted = response?.let { SessionRenewalContract.guestGrant(it, now()) }
+        if (granted == null && response?.status in GUEST_REFUSALS || granted != null && granted.userId != accountId) {
+            // Revoked, or an account now; or a guest this session is not. None ends by itself.
+            log("Session renewal: guest refused, ${response?.status}")
+            gates.remove(accountId)
+            throw SessionRenewalException(SessionRenewalException.UNAUTHORIZED)
+        }
+        if (granted == null) {
+            log("Session renewal: guest ${response?.let { "answered ${it.status}" } ?: "not answered"}, tried again later")
+            if (response != null) backOff(accountId, SessionRenewalContract.retryAfterSeconds(response.retryAfter, now(), response.date))
+            throw SessionRenewalException(SessionRenewalException.UNAVAILABLE, blockedFor(accountId))
+        }
+        val access = granted.access.encode()
+        host.locked {
+            host.checkCurrent()
+            host.commit(SessionRotation(accountId, slots(accountId), previous, access, refresh = null))
+        }
+        gates.remove(accountId)
+        synchronized(clocks) {
+            val deadline = receivedAt + granted.accessLifetime.toNanos()
+            clocks[accountId] = RotationClock(granted.access.token, "", deadline, deadline)
+        }
+        log("Session renewal: guest renewed")
+        return access
+    }
+
     /** Under T: a request is pending for the credential the session of [accessRaw] still holds. */
     private fun pendingFor(slots: SessionRenewalSlots, accessRaw: String): Boolean {
         val pending = read(slots.pending)?.let(PendingRenewal::decode) ?: return false
@@ -488,14 +596,15 @@ internal class SessionRenewal(
      * Writes the logout of [accountId]'s session (null: no active account) before Dart erases it, then
      * starts sending it. It presents the stored renewal grant of a converted session, of whichever
      * generation is stored now; otherwise the access Dart holds ([accessToken]) and the stored one if
-     * it differs, plus the last grant this process received when a stored one cannot be read.
+     * it differs, plus the last grant this process received when a stored one cannot be read. A stored
+     * session that still waits for its admission is another one, which the same end erases: it leaves too.
      * Takes neither R nor T: a rotation or a connection in progress may hold them longer
      * than Dart waits before it erases the session, and the server revokes any generation.
      * True: written, and sent until the server answers, also by a later process. False: nothing
      * durable (no token, storage unavailable); the caller keeps its own access-token logout.
      */
     fun logout(accountId: String?, accessToken: String?): Boolean {
-        val entries = logoutEntries(accountId, accessToken)
+        val entries = logoutEntries(accountId, accessToken) + listOfNotNull(sessionAwaitingAdmission())
         if (entries.isEmpty()) return false
         val queued = queueLogouts(entries)
         startLogouts()
@@ -530,6 +639,11 @@ internal class SessionRenewal(
         return listOfNotNull(received?.let { PendingLogout(it, PendingLogout.REFRESH) }) +
             accesses.map { PendingLogout(it, PendingLogout.ACCESS) }
     }
+
+    /** Its payload names its admission too: no [AccessGrant]. */
+    private fun sessionAwaitingAdmission(): PendingLogout? = readForLogout(SecureStorageKeyPolicy.pendingSession())
+        ?.let { payload -> runCatching { JSONObject(payload).get("access_token") as String }.getOrNull() }
+        ?.takeIf(SessionRenewalContract::isStoredToken)?.let { PendingLogout(it, PendingLogout.ACCESS) }
 
     private fun readForLogout(slot: SecureStorageSlot): String? = try {
         read(slot)
@@ -929,6 +1043,8 @@ internal class SessionRenewal(
 
     private companion object {
         const val CANCELLED = "session_operation_cancelled"
+        /** The answers that settle a guest credential: malformed or unknown, revoked, an account now. */
+        val GUEST_REFUSALS = setOf(400, 401, 409)
         /** A channel call sends at most twice; a path holding the tunnel mutex once. */
         const val CHANNEL_ATTEMPTS = 2
         /** A channel call waits in place for at most this before its second attempt. */

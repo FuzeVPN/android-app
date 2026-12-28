@@ -40,6 +40,10 @@ class AppLocalizationsSi extends AppLocalizations {
       'ඔබේ සැසිය රඳවා ගෙන ඇත. ඔබේ ගිණුම ප්‍රතිසාධනය කිරීමට නැවත උත්සාහ කරන්න. ඔබට තවමත් මෙහි VPN සම්බන්ධතාව කළමනාකරණය කළ හැකිය.';
 
   @override
+  String get network_cutByUpdate =>
+      'යාවත්කාලීන වූ පසු යෙදුමට කිසිදු සේවාදායකයකට සම්බන්ධ වීමට නොහැකි වී ඇත. Android ඇතැම් විට යෙදුමේ ජාලය අවහිර කරයි. උපාංගය යළි අරඹන්න.';
+
+  @override
   String get action_retry => 'නැවත උත්සාහ කරන්න';
 
   @override
@@ -470,11 +474,11 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get status_vpnRevokedDetail =>
-      'වෙනත් VPN එකක් ස්ථානය ගෙන ඇත, නැතහොත් Android සැකසුම්වල VPN නවත්වා ඇත. දිගටම කරගෙන යාමට සම්බන්ධ වන්න තට්ටු කරන්න.';
+      'වෙනත් VPN එකක් ස්ථානය ගෙන ඇත, නැතහොත් Android සැකසුම්වල VPN නවත්වා ඇත. දිගටම කරගෙන යාමට “සම්බන්ධ වන්න” තට්ටු කරන්න.';
 
   @override
   String get status_otherVpnDetail =>
-      'වෙනත් VPN එකක් සක්‍රියයි. එය “සැමවිට-සක්‍රිය VPN” ලෙස සකසා ඇත්නම්, Android හි VPN සැකසුම්වල එය අක්‍රිය කරන්න.';
+      'වෙනත් VPN එකක් සක්‍රියයි, නැතහොත් “සැමවිට-සක්‍රිය VPN” ලෙස සකසා ඇත. එසේ සකසා ඇත්නම්, Android හි VPN සැකසුම්වල එය අක්‍රිය කරන්න.';
 
   @override
   String get status_unprotectedDetail =>
@@ -734,7 +738,7 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'සම්බන්ධතාව නැවත ආරම්භ කර Android අවසර ඉල්ලීම පිළිගන්න.';
+      'Android හි ඉල්ලීම පිළිගන්න. එය නොපෙනේ නම්, වෙනත් යෙදුමක “සැමවිට-සක්‍රිය VPN” අක්‍රිය කරන්න.';
 
   @override
   String get notice_wireguardTimeout_title => 'සේවාදායකය ප්‍රතිචාර නොදක්වයි';
@@ -1000,6 +1004,18 @@ class AppLocalizationsSi extends AppLocalizations {
   String get notice_retryLater => 'මොහොතකින් නැවත උත්සාහ කරන්න.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'ඔබ උත්සාහ කළ වාර ගණන වැඩියි. නැවත උත්සාහ කිරීමට පෙර රැඳී සිටින්න, මේ සඳහා පැයක් දක්වා ගත විය හැක.';
+
+  @override
+  String get notice_claimPending =>
+      'මෙම ඊමේල් ලිපිනයෙන් දායකත්වයක් සඳහා දැනටමත් ගෙවා ඇත. ගිණුම සෑදීමට, අප ඔබට මේ දැන් එවූ ඊමේල් පණිවිඩය විවෘත කරන්න.';
+
+  @override
+  String get notice_checkoutPending =>
+      'මෙම ඊමේල් ලිපිනයෙන් වෙබ් අඩවියේ මිලදී ගැනීමක් සිදුවෙමින් පවතී. එය සම්පූර්ණ කරන්න හෝ අවලංගු කරන්න, නැතිනම් වෙනත් ඊමේල් ලිපිනයක් භාවිත කරන්න.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1150,7 +1166,7 @@ class AppLocalizationsSi extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth ලබා ගත නොහැක',
       'stealth_handshake_timeout': 'Stealth ප්‍රතිචාර දැක්වූයේ නැත',
       'cached_profile_unavailable': 'සුරැකි සම්බන්ධතාවක් නැත',
-      'other': 'වර්ගීකරණය නොකළ නේටිව් VPN දෝෂය',
+      'other': 'නොදන්නා VPN දෝෂයක්',
     });
     return '$_temp0';
   }
@@ -1361,13 +1377,13 @@ class AppLocalizationsSi extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth සඳහා සක්‍රිය WireGuard පැතිකඩක් අවශ්‍යයි. FuzeVPN වෙත සම්බන්ධ විය හැකි විට නැවත උත්සාහ කරන්න හෝ වෙනත් ප්‍රොටෝකෝලයක් තෝරන්න.',
       'stealth_engine_unavailable':
-          'මෙම උපාංගයේ Stealth ආරම්භ කළ නොහැක. ස්වයංක්‍රීය හෝ WireGuard තෝරන්න.',
+          'මෙම උපාංගයේ Stealth ආරම්භ කළ නොහැක. වෙනත් ප්‍රොටොකෝලයක් තෝරන්න.',
       'stealth_handshake_timeout':
-          'Stealth හරහා උමග ප්‍රතිචාර දැක්වූයේ නැත. පසුව නැවත උත්සාහ කරන්න හෝ වෙනත් ස්ථානයක් තෝරන්න.',
+          'Stealth හරහා සේවාදායකය ප්‍රතිචාර දැක්වූයේ නැත. පසුව නැවත උත්සාහ කරන්න හෝ වෙනත් ප්‍රොටොකෝලයක් තෝරන්න.',
       'cached_profile_unavailable':
           'FuzeVPN වෙත ළඟා විය නොහැකි අතර කිසිදු සුරැකි සම්බන්ධතාවක් මෙම ස්ථානයට නොගැළපේ. පසුව නැවත උත්සාහ කරන්න.',
       'other':
-          'ලේඛනගත නොකළ නේටිව් ශාඛාවක් අසාර්ථක විය. පහත පෙන්වා ඇති රෝග විනිශ්චය කේතය සහාය අංශයට යවන්න.',
+          'VPN හි නොදන්නා දෝෂයක් ඇති විය. පහත පෙන්වා ඇති කේතය සහාය අංශයට යවන්න.',
     });
     return '$_temp0';
   }
@@ -1395,6 +1411,10 @@ class AppLocalizationsSi extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN සම්බන්ධතාව තහවුරු කළ නොහැකි විය. ආරක්ෂාව සඳහා එය නවතා ඇත. නැවත උත්සාහ කරන්න.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'යෙදුමට එහි ආරක්ෂිත දත්ත සුරැකීමට නොහැකි විය. උපාංගයේ ඉඩ නිදහස් කර නැවත උත්සාහ කරන්න.';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN පැතිකඩ අහෝසි කර ඇත';
@@ -1454,7 +1474,7 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'සැමවිටම ක්‍රියාකාරී VPN සක්‍රියයි, VPN නොමැතිව සම්බන්ධතා අවහිර කිරීම සක්‍රිය කරන්න';
+      '“සැමවිට-සක්‍රිය VPN” සක්‍රියයි, VPN නොමැතිව සම්බන්ධතා අවහිර කිරීම සක්‍රිය කරන්න';
 
   @override
   String get protection_inactive => 'පද්ධති ආරක්ෂණය අක්‍රියයි';
@@ -1470,7 +1490,7 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android මගින් සැමවිටම ක්‍රියාකාරී VPN සහ VPN නොමැතිව සම්බන්ධතා අවහිර කිරීම කළමනාකරණය කරයි. FuzeVPN තෝරාගෙන ඇත්දැයි පරීක්ෂා කර, පද්ධති සැකසුම්වල අවහිර කිරීම සක්‍රිය කරන්න.';
+      'Android මගින් “සැමවිට-සක්‍රිය VPN” සහ VPN නොමැතිව සම්බන්ධතා අවහිර කිරීම කළමනාකරණය කරයි. FuzeVPN තෝරාගෙන ඇත්දැයි පරීක්ෂා කර, පද්ධති සැකසුම්වල අවහිර කිරීම සක්‍රිය කරන්න.';
 
   @override
   String get protection_dialogOpen => 'සැකසුම් විවෘත කරන්න';
@@ -1757,6 +1777,13 @@ class AppLocalizationsSi extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'ඔබේ තේරීම දැනට යොදා ඇත, නමුත් එය සුරැකිය නොහැකි විය. යෙදුම වසා දැමූ පසුත් එය තබා ගැනීමට නැවත උත්සාහ කරන්න.';
+
+  @override
+  String get notice_choicesUnread_title => 'තේරීම් කියවිය නොහැකි විය';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'ඔබ තෝරා තිබූ ප්‍රොටොකෝලය හෝ ස්ථානය යෙදුමට කියවිය නොහැකි විය. දැන් පෙන්වන තේරීම් පරීක්ෂා කරන්න.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2101,7 +2128,8 @@ class AppLocalizationsSi extends AppLocalizations {
       'දැනට සැලසුම් ලබා ගත නොහැක. පසුව නැවත උත්සාහ කරන්න.';
 
   @override
-  String get billing_comingSoon => 'දායකත්වයන් ඉක්මනින් පැමිණේ.';
+  String get billing_purchaseRefused =>
+      'මෙම ගිණුමෙන් දැනට දායක විය නොහැක. ගෙවීමක් හෝ මුදල් ආපසු ගෙවීමක් තවමත් අවසන් වී නොතිබිය හැක, නැතහොත් ඔබේ පැතිකඩ අසම්පූර්ණ විය හැක. FuzeVPN වෙබ් අඩවියේ ඔබේ පැතිකඩ පරීක්ෂා කරන්න, නැතහොත් පසුව නැවත උත්සාහ කරන්න.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2250,6 +2278,26 @@ class AppLocalizationsSi extends AppLocalizations {
       'මෙම මිලදී ගැනීම දැනටමත් FuzeVPN ගිණුමකට සම්බන්ධ කර ඇත. ඔබේ දායකත්වය වෙත ප්‍රවේශ වීමට එම ගිණුමට පිවිසෙන්න.';
 
   @override
+  String get guest_deviceBlocked =>
+      'ගිණුමක් නොමැතිව මෙම උපාංගය නැවත ලියාපදිංචි කළ නොහැක. ඔබේ දායකත්වය මෙහි භාවිත කිරීමට ඔබේ ගිණුම සාදන්න හෝ ගිණුමට පිවිසෙන්න.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'මෙම උපාංගය ඔබේ ගිණුමෙන් ඉවත් කර ඇති බැවින් එහි VPN තවදුරටත් ක්‍රියා නොකරයි. VPN නවත්වා, උපාංගය නැවත ලියාපදිංචි කිරීමට ඔබේ ගිණුමට පිවිසෙන්න.';
+
+  @override
+  String get guest_deviceLimit =>
+      'යෙදුමේ පැරණි ස්ථාපන නිසා ඔබේ දායකත්වයේ උපාංග සඳහා ඇති ඉඩ සියල්ල පිරී ඇත. ඒවා බලා එකක් ඉවත් කිරීමට ඔබේ ගිණුම සාදන්න හෝ ගිණුමට පිවිසෙන්න.';
+
+  @override
+  String get guest_deviceHeld =>
+      'මෙම උපාංගයේ වත්මන් සේවාදායකය පිරී ඇත, නැතහොත් ලබා ගත නොහැක. පසුව නැවත උත්සාහ කරන්න. දැන්ම ස්ථානය වෙනස් කිරීමට ඔබේ ගිණුම සාදන්න හෝ ගිණුමට පිවිසෙන්න.';
+
+  @override
+  String get guest_removeDevice =>
+      'ඔබ FuzeVPN භාවිත කරන්නේ ගිණුමකට පිවිසීමෙන් තොරවයි. ඉවත් කළ පසු, මෙම උපාංගයට ඔබේ දායකත්වය වෙත ප්‍රවේශය අහිමි විය හැක. එම ප්‍රවේශය රැක ගැනීමට, පළමුව ඔබේ ගිණුම සාදන්න හෝ ගිණුමට පිවිසෙන්න.';
+
+  @override
   String get guest_signOutWarning =>
       'එකම Google Play ගිණුම සමඟ මිලදී ගැනීම් ප්‍රතිසාධනය කිරීමෙන් ඔබේ දායකත්වය යළි ලබා ගත හැක.';
 
@@ -2296,6 +2344,15 @@ class AppLocalizationsSi extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'මෙම උපාංගයේ ඔබේ සැසිය ආරක්ෂිත කළ නොහැකි විය. නැවත උත්සාහ කරන්න.';
+
+  @override
+  String get guest_storageLost =>
+      'යෙදුමේ ආරක්ෂිත දත්ත මෙම උපාංගයේ තවදුරටත් කියවිය නොහැක. නැවත ගිණුමට පිවිසෙන්න.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'ඔබ ගිණුමක් නොමැතිව දායක වී සිටියේ නම්, “$restore” තෝරන්න.';
+  }
 
   @override
   String get guest_premiumRequired =>

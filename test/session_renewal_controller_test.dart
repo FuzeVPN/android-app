@@ -1,7 +1,9 @@
 import 'dart:async';
 import 'dart:convert';
 
+import 'package:flutter/widgets.dart' show ValueKey;
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fuzevpn_android/app.dart';
 import 'package:fuzevpn_android/app_controller.dart';
 import 'package:fuzevpn_android/core/api_client.dart';
 import 'package:fuzevpn_android/core/diagnostics.dart';
@@ -147,22 +149,45 @@ void main() {
       },
     );
 
-    test('a failed native write keeps an expired session pending', () async {
-      final h = _Harness();
-      addTearDown(h.close);
-      h.native
-        ..renewable = true
-        ..stored = _session('access-old', const Duration(minutes: -10))
-        ..ensureFailure = const NativeVpnException(
-          'secure_storage_write_failed',
-        );
+    // The network answers: only the storage of this phone is named, also by
+    // the next attempt.
+    for (final (String code, String shown) in const [
+      ('secure_storage_write_failed', 'secure_storage_write_failed'),
+      ('secure_storage_read_failed', 'secure_storage_read_failed'),
+      ('secure_storage_corrupt', 'secure_storage_read_failed'),
+    ]) {
+      test('a renewal the storage refuses ($code) keeps an expired session '
+          'pending and names the storage', () async {
+        final tunnel = _ProbedTunnel();
+        final h = _Harness(tunnel: tunnel);
+        addTearDown(h.close);
+        h.native
+          ..renewable = true
+          ..stored = _session('access-old', const Duration(minutes: -10))
+          ..ensureFailure = NativeVpnException(code);
 
-      await h.controller.initialize();
+        await h.controller.initialize();
+        await pumpEventQueue();
 
-      expect(h.native.calls, isNot(contains('clear')));
-      expect(h.controller.hasPendingAccountRestoration, isTrue);
-      expect(h.controller.notice?.arguments['code'], 'network_unavailable');
-    });
+        void expectStorageNamed() {
+          expect(h.native.calls, isNot(contains('clear')));
+          expect(h.controller.hasPendingAccountRestoration, isTrue);
+          expect(h.controller.notice?.messageKey, 'notice.native.message');
+          expect(h.controller.notice?.arguments['code'], shown);
+          expect(tunnel.probes, 0);
+        }
+
+        expectStorageNamed();
+        await h.controller.retryAccountRestoration();
+        await pumpEventQueue();
+        expectStorageNamed();
+
+        h.native.ensureFailure = null;
+        await h.controller.retryAccountRestoration();
+        expect(h.controller.isSignedIn, isTrue);
+        expect(h.controller.notice, isNull);
+      });
+    }
 
     test('a bridge without renewal keeps the historical end of an expired '
         'session', () async {
@@ -543,13 +568,32 @@ void main() {
       expect(h.controller.isSignedIn, isFalse);
     });
 
-    for (final failure in <Object>[
-      const NativeVpnException('secure_storage_write_failed'),
-      const NativeVpnException('session_operation_cancelled'),
-      const NativeVpnException('native_operation_failed'),
-      const NativeVpnException('native_bridge_unavailable'),
-      const SessionRenewalFailure(SessionRenewalError.invalid),
-      StateError('unknown'),
+    for (final (Object failure, String shown) in <(Object, String)>[
+      (
+        const NativeVpnException('secure_storage_write_failed'),
+        'secure_storage_write_failed',
+      ),
+      (
+        const NativeVpnException('secure_storage_read_failed'),
+        'secure_storage_read_failed',
+      ),
+      (
+        const NativeVpnException('session_operation_cancelled'),
+        'network_unavailable',
+      ),
+      (
+        const NativeVpnException('native_operation_failed'),
+        'network_unavailable',
+      ),
+      (
+        const NativeVpnException('native_bridge_unavailable'),
+        'network_unavailable',
+      ),
+      (
+        const SessionRenewalFailure(SessionRenewalError.invalid),
+        'network_unavailable',
+      ),
+      (StateError('unknown'), 'network_unavailable'),
     ]) {
       test(
         'only a refusal ends a renewable session: $failure keeps it',
@@ -567,9 +611,76 @@ void main() {
           expect(h.native.calls, isNot(contains('clear')));
           expect(h.controller.isSignedIn, isTrue);
           expect(h.controller.token, 'access-r1');
-          expect(h.controller.notice?.arguments['code'], 'network_unavailable');
+          expect(h.controller.notice?.arguments['code'], shown);
         },
       );
+    }
+
+    // Every command whose request waits for that renewal.
+    final Map<String, Future<void> Function(_Harness)> commands = {
+      'reading the devices': (h) => h.controller.refreshDevices(),
+      'sending the confirmation again': (h) =>
+          h.controller.resendVerification(),
+      'removing a device': (h) => h.controller.revokeDevice(
+        const VpnDevice(
+          deviceId: 'device-2',
+          name: 'Tablet',
+          location: _location,
+          createdAt: null,
+        ),
+      ),
+      'connecting': (h) => h.controller.connect(),
+      'changing the location': (h) =>
+          h.controller.changeLocationAndConnect(_location),
+    };
+    for (final MapEntry(key: name, value: command) in commands.entries) {
+      test('$name names the storage that refused the renewal, not the '
+          'network', () async {
+        final tunnel = _ProbedTunnel();
+        final h = _Harness(tunnel: tunnel);
+        addTearDown(h.close);
+        await h.controller.initialize();
+        await h.signIn();
+        h.native.ensureFailure = const NativeVpnException(
+          'secure_storage_write_failed',
+        );
+        h.api.refused.add('access-r1');
+
+        await command(h);
+        await pumpEventQueue();
+
+        expect(h.native.calls, contains('force:user-1'));
+        expect(h.native.calls, isNot(contains('clear')));
+        expect(h.controller.isSignedIn, isTrue);
+        expect(h.controller.notice?.messageKey, 'notice.native.message');
+        expect(
+          h.controller.notice?.arguments['code'],
+          'secure_storage_write_failed',
+        );
+      });
+    }
+
+    for (final (code, told) in [
+      ('secure_storage_write_failed', 'guest.storageFull'),
+      ('secure_storage_read_failed', 'guest.secureStorageError'),
+    ]) {
+      test('the subscription names the storage that refused the renewal '
+          '($code)', () async {
+        final tunnel = _ProbedTunnel();
+        final h = _Harness(tunnel: tunnel);
+        addTearDown(h.close);
+        await h.controller.initialize();
+        await h.signIn();
+        h.native.ensureFailure = NativeVpnException(code);
+        h.billing.refused.add('access-r1');
+
+        await h.controller.billing.refreshSubscription();
+        await pumpEventQueue();
+
+        expect(h.native.calls, contains('force:user-1'));
+        expect(h.controller.billing.messageKey, told);
+        expect(tunnel.probes, 0);
+      });
     }
 
     test('a temporary renewal failure after a 401 keeps the session', () async {
@@ -799,6 +910,192 @@ void main() {
     );
   });
 
+  // The conversion of a session read back is what tells the app that native
+  // code renews it. While that answer is missing, a session already renewable
+  // must not be taken for a classic one.
+  group('a renewable session native code has not described yet', () {
+    /// A later launch of an account whose session was already converted: its
+    /// access is still valid, and the read behind the conversion fails.
+    Future<_Harness> relaunched({
+      Object failure = const NativeVpnException('secure_storage_read_failed'),
+      ApiHttpTransport? diagnosticsTransport,
+    }) async {
+      final h = _Harness(diagnosticsTransport: diagnosticsTransport);
+      h.native
+        ..renewable = true
+        ..stored = _AgingSession('access-old')
+        ..upgradeFailure = failure;
+      await h.controller.initialize();
+      await pumpEventQueue();
+      expect(h.native.calls, contains('upgrade:user-1'));
+      expect(h.controller.isSignedIn, isTrue);
+      expect(h.controller.token, 'access-old');
+      h.native
+        ..upgradeFailure = null
+        ..calls.clear();
+      h.api.calls.clear();
+      h.billing.tokens.clear();
+      return h;
+    }
+
+    for (final Object failure in const <Object>[
+      NativeVpnException('secure_storage_read_failed'),
+      NativeVpnException('native_operation_failed'),
+      SessionRenewalFailure(SessionRenewalError.unavailable),
+    ]) {
+      test('a 401 renews its access instead of ending it ($failure)', () async {
+        final h = await relaunched(failure: failure);
+        addTearDown(h.close);
+        h.api.refused.add('access-old');
+
+        await h.controller.refreshDevices();
+        await pumpEventQueue();
+
+        expect(h.native.calls, isNot(contains('clear')));
+        expect(h.controller.isSignedIn, isTrue);
+        expect(h.controller.token, 'access-r1');
+        expect(h.native.refusedTokens, ['access-old']);
+        expect(h.api.calls.where((call) => call.startsWith('devices')), [
+          'devices:access-old',
+          'devices:access-r1',
+        ]);
+        expect(h.controller.notice, isNull);
+      });
+    }
+
+    // The profile alone is asked with the access as it is: its 401 decides.
+    final Map<String, Future<void> Function(_Harness)> requests = {
+      'the devices': (h) => h.controller.refreshDevices(),
+      'the profile': (h) => h.controller.refreshGuestAccount(),
+      'the subscription': (h) => h.controller.billing.refreshSubscription(),
+      'a connection': (h) => h.controller.connect(),
+    };
+    for (final MapEntry(key: name, value: request) in requests.entries) {
+      test('a 401 to $name keeps the account', () async {
+        final h = await relaunched();
+        addTearDown(h.close);
+        h.api.refused.add('access-old');
+        h.billing.refused.add('access-old');
+
+        await request(h);
+        await pumpEventQueue();
+
+        expect(h.native.calls, isNot(contains('clear')));
+        expect(h.controller.isSignedIn, isTrue);
+        expect(h.controller.token, 'access-r1');
+        expect(
+          h.native.calls.where((call) => call.startsWith('force')),
+          hasLength(1),
+        );
+      });
+
+      if (name == 'the profile') continue;
+      test('an expired access is renewed before $name', () async {
+        final h = await relaunched();
+        addTearDown(h.close);
+        // More than an hour later, the app still on screen.
+        h.expireAccess();
+        h.api.refused.add('access-old');
+        h.billing.refused.add('access-old');
+
+        await request(h);
+        await pumpEventQueue();
+
+        expect(h.native.calls, contains('ensure:user-1'));
+        expect(h.native.calls, isNot(contains(startsWith('force'))));
+        expect(h.native.calls, isNot(contains('clear')));
+        expect(h.api.calls, isNot(contains(endsWith(':access-old'))));
+        expect(h.billing.tokens, isNot(contains('access-old')));
+        expect(h.controller.token, 'access-r1');
+      });
+    }
+
+    test('concurrent 401s share the conversion and the renewal', () async {
+      final h = await relaunched();
+      addTearDown(h.close);
+      h.api.refused.add('access-old');
+      final gate = Completer<void>();
+      h.native.ensureGate = gate;
+
+      final first = h.controller.refreshDevices();
+      final second = h.controller.refreshDevices();
+      await pumpEventQueue();
+      gate.complete();
+      await Future.wait([first, second]);
+      await pumpEventQueue();
+
+      expect(h.native.calls, ['upgrade:user-1', 'force:user-1']);
+      expect(h.controller.token, 'access-r1');
+      expect(h.controller.isSignedIn, isTrue);
+    });
+
+    test('a refusal of that renewal still ends the session', () async {
+      final h = await relaunched();
+      addTearDown(h.close);
+      h.api.refused.add('access-old');
+      h.native.ensureFailure = const SessionRenewalFailure(
+        SessionRenewalError.unauthorized,
+      );
+
+      await h.controller.refreshDevices();
+      await pumpEventQueue();
+
+      expect(h.native.calls, contains('clear'));
+      expect(h.controller.isSignedIn, isFalse);
+      expect(h.controller.notice?.arguments['code'], 'unauthorized');
+    });
+
+    test('the device clock ends neither the session nor a location '
+        'change', () async {
+      final h = await relaunched();
+      addTearDown(h.close);
+      h.expireAccess();
+
+      expect(h.controller.canChangeLocation, isTrue);
+      await h.controller.changeLocationAndConnect(_location);
+      await pumpEventQueue();
+
+      expect(h.native.calls, isNot(contains('clear')));
+      expect(h.controller.isSignedIn, isTrue);
+      expect(h.controller.token, 'access-r1');
+      expect(h.tunnel.connected, ['device-1']);
+    });
+
+    test('an automatic diagnostic is sent with a renewed access', () async {
+      final transport = _ReceiptTransport();
+      final h = await relaunched(diagnosticsTransport: transport);
+      addTearDown(h.close);
+      h.diagnostics
+        ..setMetadata({'app_version': '1.2.3'})
+        ..setAutomaticConsent(true);
+      h.expireAccess();
+
+      h.tunnel.events.add(
+        const VpnRuntimeState(
+          phase: VpnRuntimePhase.error,
+          protocol: VpnProtocol.openVpn,
+          messageCode: 'certificate_validation_failed',
+        ),
+      );
+      await pumpEventQueue();
+
+      expect(transport.authorizations, ['Bearer access-r1']);
+    });
+
+    test('a session native code calls classic is still dated by its '
+        'access', () async {
+      final h = await relaunched();
+      addTearDown(h.close);
+      h.native.renewable = false;
+      h.expireAccess();
+
+      await h.controller.refreshDevices();
+
+      expect(h.native.calls, contains('ensure:user-1'));
+      expect(h.controller.canChangeLocation, isFalse);
+    });
+  });
+
   group('interactive security flow', () {
     test('no rotation while a Google intent is pending and the access is '
         'still valid', () async {
@@ -1021,6 +1318,244 @@ void main() {
     });
   });
 
+  group('a session this app never read', () {
+    test('is logged out by native code before it is cleared', () async {
+      final h = _Harness();
+      addTearDown(h.close);
+      h.native
+        ..renewable = true
+        ..stored = _session('access-old', const Duration(days: 1))
+        ..readFailure = const NativeVpnException('secure_storage_read_failed');
+      await h.controller.initialize();
+      expect(h.controller.hasPendingAccountRestoration, isTrue);
+      h.native.readFailure = null;
+
+      await h.controller.signOut();
+      await pumpEventQueue();
+
+      // No account and no token: native code logs out the one it holds.
+      expect(h.native.calls, ['logout:null', 'clear']);
+      expect(h.native.logoutTokens, [null]);
+      expect(h.api.calls, isEmpty);
+      expect(h.controller.hasPendingAccountRestoration, isFalse);
+      expect(h.controller.sessionTermination, isNull);
+    });
+
+    for (final refusal in ['unsent', 'failed']) {
+      test(
+        'ends here even if native code cannot log it out ($refusal)',
+        () async {
+          final h = _Harness();
+          addTearDown(h.close);
+          h.native
+            ..stored = _session('access-old', const Duration(days: 1))
+            ..readFailure = const NativeVpnException(
+              'secure_storage_read_failed',
+            )
+            ..logoutQueued = false
+            ..logoutFailure = refusal == 'failed'
+                ? const NativeVpnException('secure_storage_read_failed')
+                : null;
+          await h.controller.initialize();
+
+          await h.controller.signOut();
+          await pumpEventQueue();
+
+          expect(h.native.calls, ['logout:null', 'clear']);
+          expect(h.api.calls, isEmpty);
+          expect(h.controller.sessionTermination, isNull);
+        },
+      );
+    }
+
+    for (final queued in [true, false]) {
+      test('keeps its access for the logout when only its binding is '
+          'unreadable (queued: $queued)', () async {
+        final h = _Harness(native: _BoundNative());
+        addTearDown(h.close);
+        h.native
+          ..stored = _session('access-old', const Duration(days: 1))
+          ..logoutQueued = queued;
+        await h.controller.initialize();
+        expect(h.controller.hasPendingAccountRestoration, isTrue);
+        expect(h.controller.token, isNull);
+
+        await h.controller.signOut();
+        await pumpEventQueue();
+
+        expect(h.native.calls, ['logout:null', 'clear']);
+        expect(h.native.logoutTokens, ['access-old']);
+        expect(h.api.calls, [if (!queued) 'logout:access-old']);
+      });
+    }
+
+    // « Réessayer » has read it, and native code may hold its renewal for 25 s:
+    // it belongs to the restoration until it is admitted.
+    for (final awaited in ['binding', 'renewal']) {
+      test('is logged out with its access while a retry waits for its '
+          '$awaited', () async {
+        final native = _BoundNative()..bindingFailure = null;
+        final h = _Harness(native: native);
+        addTearDown(h.close);
+        native
+          ..renewable = true
+          ..stored = _session('access-old', const Duration(minutes: -10))
+          ..readFailure = const NativeVpnException(
+            'secure_storage_read_failed',
+          );
+        await h.controller.initialize();
+        native.readFailure = null;
+        final gate = Completer<void>();
+        if (awaited == 'binding') {
+          native.bindingGate = gate;
+        } else {
+          native.ensureGate = gate;
+        }
+        final retry = h.controller.retryAccountRestoration();
+        await pumpEventQueue();
+        expect(h.controller.isRestoringAccount, isTrue);
+        expect(h.controller.hasPendingAccountRestoration, isTrue);
+        expect(native.calls, [if (awaited == 'renewal') 'ensure:null']);
+        native.calls.clear();
+
+        await h.controller.signOut();
+        gate.complete();
+        await retry;
+        await pumpEventQueue();
+
+        expect(native.calls, ['logout:null', 'clear']);
+        expect(native.logoutTokens, ['access-old']);
+        expect(native.stored, isNull);
+        expect(h.controller.hasPendingAccountRestoration, isFalse);
+        expect(h.controller.isSignedIn, isFalse);
+      });
+    }
+
+    // Storage answers before the next frame, or after it.
+    for (final reading in [Duration.zero, const Duration(milliseconds: 60)]) {
+      testWidgets('keeps its page and its sign-out while a retry renews it '
+          '(read in ${reading.inMilliseconds} ms)', (tester) async {
+        final h = _Harness();
+        addTearDown(h.close);
+        h.native
+          ..renewable = true
+          ..stored = _session('access-old', const Duration(minutes: -10))
+          ..readFailure = const NativeVpnException(
+            'secure_storage_read_failed',
+          );
+        await tester.pumpWidget(FuzeVpnApp(controller: h.controller));
+        for (var frame = 0; frame < 20; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+        }
+        final page = find.byKey(const ValueKey('account-restoration-page'));
+        expect(page, findsOneWidget);
+        h.native
+          ..readFailure = null
+          ..readDelay = reading
+          ..ensureGate = Completer<void>();
+
+        final retry = find.byKey(const ValueKey('retry-account-restoration'));
+        await tester.ensureVisible(retry);
+        await tester.tap(retry);
+        for (var frame = 0; frame < 20; frame++) {
+          await tester.pump(const Duration(milliseconds: 16));
+          expect(page, findsOneWidget, reason: 'frame $frame');
+        }
+        expect(h.native.calls, ['ensure:null']);
+
+        final leave = find.byKey(const ValueKey('restoration-sign-out'));
+        await tester.ensureVisible(leave);
+        await tester.tap(leave);
+        await tester.pump(const Duration(seconds: 1));
+        h.native.ensureGate!.complete();
+        await tester.pump(const Duration(seconds: 1));
+
+        expect(h.native.logoutTokens, ['access-old']);
+        expect(h.native.stored, isNull);
+        expect(page, findsNothing);
+      });
+    }
+  });
+
+  // The server opened it and nobody else holds its token.
+  group('a session received and never adopted', () {
+    Future<bool> open(_Harness h, String way) => way == 'registration'
+        ? h.controller.register(_registration)
+        : h.controller.signIn(email: 'a@example.test', password: 'x');
+
+    Future<_Harness> ready(String way) async {
+      final h = _Harness();
+      addTearDown(h.close);
+      if (way == 'sign-in over a guest') {
+        h.api.guest = true;
+        h.native.stored = _session('guest-token', const Duration(days: 1));
+      }
+      await h.controller.initialize();
+      await pumpEventQueue();
+      expect(h.controller.isSignedIn, way == 'sign-in over a guest');
+      h.api
+        ..guest = false
+        ..calls.clear();
+      return h;
+    }
+
+    for (final way in ['sign-in', 'registration', 'sign-in over a guest']) {
+      test('is logged out when it cannot be written ($way)', () async {
+        final h = await ready(way);
+        h.native.writeFailure = const NativeVpnException(
+          'secure_storage_write_failed',
+        );
+        expect(await open(h, way), isFalse);
+        await pumpEventQueue();
+        expect(h.native.stored, isNull);
+        expect(
+          h.api.calls.where((call) => call == 'logout:access-login'),
+          hasLength(1),
+        );
+        expect(
+          h.controller.notice?.arguments['code'],
+          'secure_storage_write_failed',
+        );
+      });
+
+      test('is logged out when the user left meanwhile ($way)', () async {
+        final h = await ready(way);
+        final gate = h.api.openGate = Completer<void>();
+        final opening = open(h, way);
+        await pumpEventQueue();
+        await h.controller.signOut();
+        gate.complete();
+        expect(await opening, isFalse);
+        await pumpEventQueue();
+        expect(h.controller.isSignedIn, isFalse);
+        expect(h.native.stored, isNull);
+        expect(
+          h.api.calls.where((call) => call == 'logout:access-login'),
+          hasLength(1),
+        );
+      });
+
+      test('is not logged out once adopted ($way)', () async {
+        final h = await ready(way);
+        expect(await open(h, way), isTrue);
+        await pumpEventQueue();
+        expect(h.controller.isSignedIn, isTrue);
+        expect(h.api.calls, isNot(contains('logout:access-login')));
+      });
+    }
+
+    test('is logged out when its account cannot be checked, and the guest '
+        'stays', () async {
+      final h = await ready('sign-in over a guest');
+      h.api.refused.add('access-login');
+      expect(await open(h, 'sign-in over a guest'), isFalse);
+      await pumpEventQueue();
+      expect(h.api.calls, ['me:access-login', 'logout:access-login']);
+      expect(h.controller.token, 'guest-token');
+      expect(h.controller.isSignedIn, isTrue);
+    });
+  });
+
   group('billing and diagnostics', () {
     test('billing renews an access that expired while the app stayed '
         'open', () async {
@@ -1137,14 +1672,33 @@ AuthSession _session(String token, Duration validFor) => AuthSession(
   expiresAt: DateTime.now().toUtc().add(validFor),
 );
 
+/// An access valid for most of an hour, until the test says it is over.
+class _AgingSession extends AuthSession {
+  _AgingSession(String token)
+    : super(
+        accessToken: token,
+        expiresAt: DateTime.now().toUtc().add(const Duration(minutes: 50)),
+      );
+
+  bool expired = false;
+
+  @override
+  DateTime get expiresAt => expired ? DateTime.now().toUtc() : super.expiresAt;
+}
+
 class _Harness {
-  _Harness({ApiHttpTransport? diagnosticsTransport})
-    : diagnostics = _Diagnostics(diagnosticsTransport) {
+  _Harness({
+    ApiHttpTransport? diagnosticsTransport,
+    _Tunnel? tunnel,
+    _Native? native,
+  }) : diagnostics = _Diagnostics(diagnosticsTransport),
+       native = native ?? _Native(),
+       tunnel = tunnel ?? _Tunnel() {
     controller = VpnAppController(
       api: api,
-      sessionStore: native,
+      sessionStore: this.native,
       preferences: _Preferences(),
-      tunnel: tunnel,
+      tunnel: this.tunnel,
       diagnostics: diagnostics,
       billingApi: billing,
       googleAuthOverride: google,
@@ -1160,8 +1714,8 @@ class _Harness {
   }
 
   final api = _Api();
-  final native = _Native();
-  final tunnel = _Tunnel();
+  final _Native native;
+  final _Tunnel tunnel;
   final _Diagnostics diagnostics;
   final billing = _BillingApi();
   final google = _Google();
@@ -1177,6 +1731,9 @@ class _Harness {
     );
     await pumpEventQueue();
   }
+
+  /// The access both sides hold reaches its end, while the app stays open.
+  void expireAccess() => (native.stored! as _AgingSession).expired = true;
 
   Future<void> close() async {
     controller.dispose();
@@ -1194,6 +1751,9 @@ class _Native extends Fake implements SecureSessionStore, SessionRenewalStore {
   Object? ensureFailure;
   Object? upgradeFailure;
   Object? logoutFailure;
+  Object? readFailure;
+  Duration readDelay = Duration.zero;
+  Object? writeFailure;
   // Native code wrote the logout durably (false: storage refused it).
   bool logoutQueued = true;
   // A forced renewal that answers with the stored access unchanged.
@@ -1211,11 +1771,16 @@ class _Native extends Fake implements SecureSessionStore, SessionRenewalStore {
       stored = _session('access-r${++_rotations}', accessLifetime);
 
   @override
-  Future<AuthSession?> readSession() async => stored;
+  Future<AuthSession?> readSession() async {
+    if (readDelay > Duration.zero) await Future<void>.delayed(readDelay);
+    if (readFailure != null) throw readFailure!;
+    return stored;
+  }
 
   @override
   Future<void> writeSession(AuthSession session, {String? userId}) async {
     calls.add('write:${session.accessToken}:$userId');
+    if (writeFailure != null) throw writeFailure!;
     stored = session;
   }
 
@@ -1291,12 +1856,30 @@ class _Native extends Fake implements SecureSessionStore, SessionRenewalStore {
   }
 }
 
+/// Whether its session is bound to an account cannot be read for now, or is
+/// answered late.
+class _BoundNative extends _Native implements PendingAdmissionStore {
+  Object? bindingFailure = const NativeVpnException(
+    'secure_storage_read_failed',
+  );
+  Completer<void>? bindingGate;
+
+  @override
+  Future<bool> readStoredSessionIsPendingAdmission() async {
+    await bindingGate?.future;
+    if (bindingFailure != null) throw bindingFailure!;
+    return false;
+  }
+}
+
 class _Api extends Fake implements VpnApiRepository {
   final List<String> calls = <String>[];
   final Set<String> refused = <String>{};
   bool guest = false;
   UserProfile? profileOverride;
   Completer<void>? devicesGate;
+  // Holds the answer of a sign-in or a registration.
+  Completer<void>? openGate;
 
   void _send(String name, String token) {
     calls.add('$name:$token');
@@ -1318,7 +1901,10 @@ class _Api extends Fake implements VpnApiRepository {
   Future<AuthSession> login({
     required String email,
     required String password,
-  }) async => _login();
+  }) async {
+    await openGate?.future;
+    return _login();
+  }
 
   /// What the server answers a registration instead of creating the account.
   Object? registerFailure;
@@ -1326,6 +1912,7 @@ class _Api extends Fake implements VpnApiRepository {
   @override
   Future<RegistrationResult> register(RegisterAccountRequest request) async {
     if (registerFailure != null) throw registerFailure!;
+    await openGate?.future;
     final session = _login();
     return RegistrationResult(
       accessToken: session.accessToken,
@@ -1372,6 +1959,15 @@ class _Api extends Fake implements VpnApiRepository {
       allowedIps: <String>['0.0.0.0/0'],
     );
   }
+
+  @override
+  Future<void> resendVerification(String token) async => _send('resend', token);
+
+  @override
+  Future<void> revokeDevice({
+    required String token,
+    required String deviceId,
+  }) async => _send('revoke', token);
 
   @override
   Future<void> logout(String token) async => calls.add('logout:$token');
@@ -1433,6 +2029,17 @@ class _Tunnel extends Fake implements VpnTunnelGateway {
     required String accountId,
     required String deviceId,
   }) async => null;
+}
+
+/// The phone has Internet: whatever fails, its network is not the cause.
+class _ProbedTunnel extends _Tunnel implements NetworkReachabilityProbe {
+  int probes = 0;
+
+  @override
+  Future<NetworkReachability> networkReachability() async {
+    probes++;
+    return NetworkReachability.online;
+  }
 }
 
 class _Diagnostics extends DiagnosticService {

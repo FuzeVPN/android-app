@@ -12,9 +12,17 @@ import java.time.OffsetDateTime
 /**
  * Why an automatic renewal did not produce a certificate. Only these fixed
  * reasons and an HTTP status ever reach a log: never a body, a URL, a token or
- * the transport's own message. [retryAfterSeconds] is the Retry-After of a 429.
+ * the transport's own message. [retryAfterSeconds] is the Retry-After of a 429 or of a renewal
+ * still pending.
  */
 internal class OpenVpnRenewalRefused(val reason: String, val retryAfterSeconds: Int? = null) : Exception(reason) {
+    /**
+     * The API could not answer, or not yet: nothing was refused, and the same request may be accepted
+     * later. A 429 is no part of it: it has a deadline of its own.
+     */
+    val isTransient: Boolean get() = reason in setOf(NETWORK, TRANSPORT, TIMEOUT, OPERATION_PENDING) ||
+        SERVER_ERROR.matches(reason)
+
     companion object {
         const val SESSION = "session"
         const val REQUEST = "request"
@@ -24,6 +32,9 @@ internal class OpenVpnRenewalRefused(val reason: String, val retryAfterSeconds: 
         const val RESPONSE = "response"
         /** 409 openvpn_renewal_expired: the certificate this CSR obtained has expired; only a new key renews. */
         const val RENEWAL_EXPIRED = "openvpn_renewal_expired"
+        /** 409 openvpn_operation_pending: the server has not applied it yet, and expects the same CSR again. */
+        const val OPERATION_PENDING = "openvpn_operation_pending"
+        private val SERVER_ERROR = Regex("http_5[0-9]{2}")
         fun status(code: Int, retryAfterSeconds: Int? = null) = OpenVpnRenewalRefused("http_$code", retryAfterSeconds)
     }
 }
@@ -137,8 +148,9 @@ internal object OpenVpnRenewalContract {
      * handed over as received: [OpenVpnController.connect] validates each one
      * and binds the certificate to the pending key. Families, addresses and
      * routes are sets in the API contract and are put in the order that
-     * validator expects. A 429 keeps its [retryAfter]; of a 409 body, only
-     * openvpn_renewal_expired is told apart, and no other code is kept.
+     * validator expects. A 429 and a pending renewal keep their [retryAfter]; of a 409
+     * body, only openvpn_renewal_expired and openvpn_operation_pending are told apart, and
+     * no other code is kept.
      */
     fun activation(
         status: Int,
@@ -148,8 +160,10 @@ internal object OpenVpnRenewalContract {
         retryAfter: String? = null,
     ): Map<String, Any?> {
         if (status == 429) throw OpenVpnRenewalRefused.status(status, retryAfterSeconds(retryAfter))
-        if (status == 409 && errorCode(body) == OpenVpnRenewalRefused.RENEWAL_EXPIRED) {
-            throw OpenVpnRenewalRefused(OpenVpnRenewalRefused.RENEWAL_EXPIRED)
+        if (status == 409) when (errorCode(body)) {
+            OpenVpnRenewalRefused.RENEWAL_EXPIRED -> throw OpenVpnRenewalRefused(OpenVpnRenewalRefused.RENEWAL_EXPIRED)
+            OpenVpnRenewalRefused.OPERATION_PENDING ->
+                throw OpenVpnRenewalRefused(OpenVpnRenewalRefused.OPERATION_PENDING, retryAfterSeconds(retryAfter))
         }
         if (status != 201) throw OpenVpnRenewalRefused.status(status)
         try {

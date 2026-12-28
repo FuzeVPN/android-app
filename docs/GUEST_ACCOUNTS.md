@@ -3,7 +3,7 @@
 Audit de qualification du 14 octobre 2026 : [Q020](VALIDATION.md#q020), [Q022](VALIDATION.md#q022), [Q024](VALIDATION.md#q024), [Q025](VALIDATION.md#q025), [Q029](VALIDATION.md#q029).
 
 
-Version source **1.4.2+80402**. Les contrats ci-dessous sont ceux attendus
+Version source **1.4.3+80403**. Les contrats ci-dessous sont ceux attendus
 par le client ; le backend et son état en production ne sont pas inclus ni
 vérifiés par cette publication.
 
@@ -65,7 +65,8 @@ conservées.
   serveur est conservée et resservira au prochain achat.
 - Une session invitée ouvre l’espace VPN après une activation confirmée par les
   droits serveur, ou si une activation antérieure a été conservée pour cette
-  identité. La session technique créée avant le paiement ne suffit pas : sans
+  identité. Si le téléphone ne peut pas la lire pour le moment, elle est relue au
+  retour dans l’app. La session technique créée avant le paiement ne suffit pas : sans
   activation, un paiement annulé suivi d’un retour revient à l’accueil initial.
   Le bouton **Démarrer** conserve son libellé après un retour depuis la connexion
   ou les formules. Dans Réglages, le profil invité
@@ -110,14 +111,32 @@ acceptation utilisateur.
 
 La session invitée a une durée de 30 jours. La credential permet de la renouveler
 tant que le compte invité demeure actif. Après inscription, cette credential
-ne permet plus de délivrer une nouvelle session invitée.
+ne permet plus de délivrer une nouvelle session invitée. Un renouvellement ne
+retire pas le jeton précédent, qui reste valable jusqu’à sa propre échéance.
+
+L’application n’attend pas cette échéance : au démarrage et au retour au
+premier plan, elle renouvelle en arrière-plan une session invitée qui finit
+dans moins de dix jours, une fois par jour au plus. Aucun bouton n’attend ce
+renouvellement et un échec ne montre ni ne change rien : la session en cours
+est gardée, et un retour suivant réessaie après dix minutes au moins, ou après
+le `Retry-After` du serveur.
+
+Sans l’application, le code natif s’appuie sur la même credential. Tant qu’elle
+est sur l’appareil et que la reprise automatique est autorisée, une session
+invitée échue reste utilisable localement : la tuile, le VPN permanent après un
+redémarrage, une relance du processus et un changement de réseau rétablissent
+le tunnel sans requête. Seul le renouvellement d’un certificat OpenVPN appelle
+l’API : la session est alors d’abord rouverte par `POST /v1/auth/guest`, sans
+les accords, pour qu’une credential inconnue du serveur ne crée jamais un autre
+invité. Le nouveau jeton et la reprise système qui le nomme sont écrits
+ensemble. Une panne ou un `Retry-After` garde le tunnel et sera réessayé ; un
+refus (`400`, `401`, `409`, autre compte) demande d’ouvrir l’application.
 
 Les sessions renouvelables (accès d’une heure, jeton de renouvellement gardé
 par le code natif) ne concernent pas l’invité : une session invitée, ou
-restreinte (`profile_redacted`), n’est jamais convertie ni renouvelée par le
-code natif. Elle garde ce parcours de reprise. Sa déconnexion, avec son jeton
-d’accès, est écrite puis envoyée par le code natif jusqu’à la réponse du
-serveur, comme celle d’une session personnelle. Un invité devenu compte
+restreinte (`profile_redacted`), n’est jamais convertie. Sa déconnexion, avec
+son jeton d’accès, est écrite puis envoyée par le code natif jusqu’à la réponse
+du serveur, comme celle d’une session personnelle. Un invité devenu compte
 inscrit (`claim`) a une session personnelle : elle est convertie au prochain
 retour au premier plan ou au prochain démarrage.
 
@@ -181,6 +200,45 @@ inscrit historique : gestion autorisée, claim absent et contrôle VPN final
 toujours assuré par l’API. Les noms absents ou vides sont acceptés pour permettre
 l’inscription par e-mail et mot de passe seulement.
 
+## Appareil d’une session sans compte
+
+Deux sessions n’ont pas de compte à gérer (`can_manage_account: false`) :
+celle d’un invité, et celle d’un téléphone dont l’invité a créé son compte
+ailleurs. Le serveur lie leur credential au premier appareil qu’elle inscrit,
+définitivement, et ne leur montre que cet appareil. Une fois celui-ci retiré,
+il refuse toute autre inscription : `404` sur `POST /v1/devices`, `409
+account_login_required` pour AmneziaWG.
+
+- **Avant de retirer l’appareil**, la confirmation prévient que l’accès à
+  l’abonnement pourrait être perdu ici et propose **Créer mon compte** ou
+  **Se connecter**. Le retrait reste possible.
+- **À la connexion suivante**, si le serveur refuse l’inscription, l’application
+  essaie une clé neuve, une fois. Refusée aussi, un invité est restauré avec
+  l’achat Google Play que détient ce téléphone et une credential neuve, encore
+  liée à aucun appareil : même `user_id`, même abonnement, aucun second invité.
+  La connexion demandée continue alors. La nouvelle credential est rangée avant
+  la session qu’elle a ouverte.
+- **Sans cet achat**, sans Google Play utilisable sur ce téléphone, ou si
+  l’invité est devenu un compte ailleurs, un message
+  dit que seul un compte peut inscrire l’appareil, avec le bouton **Créer mon
+  compte** ou **Se connecter**. La liste vide des appareils le dit aussi, au
+  lieu de promettre une inscription à la première connexion. Derrière un tunnel
+  qui ne sert plus, le message demande d’abord de l’arrêter.
+- **Places occupées** (`409 device_limit`) : la limite compte tous les
+  appareils du compte, que cette session ne voit pas. Le message le dit et
+  propose le même bouton. La carte des appareils n’affiche pas de décompte.
+- **Changement de lieu d’un appareil qui n’a qu’un profil AmneziaWG** : retirer
+  ce profil retirerait l’appareil avec lui. L’application rattache d’abord un
+  profil WireGuard, sur le serveur actuel de l’appareil. Si elle ne le peut pas,
+  rien n’est retiré, l’appareil reste où il est et le message demande un compte.
+  Un refus de ce serveur (`node_unavailable`, `capacity_unavailable`,
+  `server_full`) peut n’être que passager : le message propose aussi de
+  réessayer, et l’emplacement choisi, qui n’a rien refusé, reste dans la liste.
+
+Le service de diagnostic n’accepte que les rapports d’un compte. Sans compte,
+un rapport se prépare et s’exporte, mais rien n’est envoyé, ni à la demande ni
+automatiquement, et l’écran l’explique.
+
 ## Persistance et continuité
 
 La credential est générée avec un générateur cryptographique : **32 octets
@@ -205,7 +263,9 @@ autorise un essai avec une nouvelle credential en attente. Une erreur **503**
 ou **409 `account_login_required`** ne remplace aucune credential.
 
 - **Expiration du jeton** : garder la credential pour tenter le renouvellement
-  du même invité. Une indisponibilité réseau reste récupérable.
+  du même invité. Une indisponibilité réseau reste récupérable. Un refus du
+  serveur, ou l’absence de credential, est définitif : la session se termine
+  avec l’avis « session expirée », sans proposer de réessayer.
 - **Déconnexion volontaire** : désactiver la reprise automatique dans la même
   écriture native que l’effacement de la session, jamais avant. Ne pas
   reconnecter l’utilisateur silencieusement au lancement suivant. C’est la
@@ -225,6 +285,27 @@ ou **409 `account_login_required`** ne remplace aucune credential.
   ce qu’elle a pu écrire, sans révoquer la reprise ni effacer son message ou
   son délai `Retry-After`, et sans avis « session expirée ». Une session
   valide qui n’appartient pas à cette admission n’est jamais purgée.
+- **Une seule session par besoin** : chaque demande d’un compte invité ouvre une
+  session au serveur. Un renouvellement fait d’avance et une connexion qui a
+  besoin d’une session au même moment partagent donc la même demande et sa
+  réponse ; annuler la connexion laisse la session au renouvellement. Si cette
+  demande commune se perd ou n’est refusée que pour un moment (`429` ou `5xx`
+  sans délai, page d’un portail captif), la connexion fait la sienne 0,4 s plus
+  tard. Un refus définitif ou un délai donné par le serveur vaut aussi pour elle.
+  Un achat annoncé pendant que cette session s’enregistre est vérifié dès qu’elle
+  est adoptée.
+- **Session reçue et abandonnée** : une session que l’app a reçue mais n’a pas
+  adoptée (profil illisible, action annulée, déconnexion entre-temps, reçu refusé),
+  ou la session technique qu’elle quitte pour l’invité qui a payé, est fermée au
+  serveur par `POST /v1/auth/logout`, renvoyé deux fois au plus. Une exception : si son écriture a été soumise et que l’action est toujours en
+  cours, le pont peut encore s’en servir, et elle reste ouverte. Limite : quand la
+  réponse s’est perdue en route, personne ne connaît son jeton ; elle reste
+  ouverte jusqu’à sa propre fin.
+- **Refus d’un instant** : un `429` ou un `503` dont le `Retry-After` ne dépasse
+  pas cinq secondes, ou `409 account_changed_concurrently`, est renvoyé deux fois
+  au plus avant d’être dit. La lecture du compte (`GET /v1/me`) l’est aussi après
+  tout `429` ou `5xx` ([Architecture](ARCHITECTURE.md)). Un refus du stockage
+  chiffré est redemandé de même pendant une seconde et demie.
 - **Indisponibilité temporaire** (réseau, 429, 5xx, Keystore illisible,
   renouvellement refusé parce qu’une autre opération est en cours, délai
   `Retry-After` en cours) : conserver la session et le tunnel, avec l’avis
@@ -236,15 +317,22 @@ ou **409 `account_login_required`** ne remplace aucune credential.
   ou 511) compte comme une indisponibilité, jamais comme un refus. Une lecture
   transitoire de la liaison du slot ou du marqueur de reprise ne décide rien :
   ni « session non inscrite », ni fin expirée.
-- **Clé Keystore disparue** (`secure_storage_corrupt`) : une session illisible
-  est purgée comme une admission abandonnée ; une liaison illisible compte
-  comme une session inscrite ; un appareil courant illisible est oublié, la
-  session est gardée et l’app peut préparer un nouvel appareil si le quota
+- **Clé Keystore disparue ou reconnue abîmée** (`secure_storage_corrupt`) : une
+  session illisible
+  est purgée comme une admission abandonnée, et l’écran d’accueil dit que les
+  données de l’app ne sont plus lisibles et qu’il faut se connecter de nouveau.
+  Sauf sur Fire TV, il nomme aussi « Déjà acheté ? » pour un abonnement pris sans
+  compte. Ce message reste aux lancements suivants tant que la reprise invitée
+  échoue pour la même raison, et se ferme à la connexion ; une liaison
+  illisible compte comme une session inscrite ; un appareil courant illisible
+  est oublié, la session est gardée et l’app peut préparer un nouvel appareil si le quota
   et les droits de la session le permettent. Une credential invitée illisible,
   active ou en attente, est remplacée par une nouvelle lors d’un achat ou
   d’une restauration demandés par l’utilisateur : le serveur vérifie toujours
   le reçu. Une lecture qui échoue pour un temps (`secure_storage_read_failed`)
-  n’en remplace aucune, et la reprise automatique n’en crée jamais.
+  n’en remplace aucune, et la reprise automatique n’en crée jamais. Une
+  écriture refusée (`secure_storage_write_failed`, d’ordinaire un téléphone
+  plein) demande de libérer de l’espace avant de réessayer.
 - **Jeton renouvelé refusé à son tour** : pas de second renouvellement ; la
   session est gardée avec l’avis « service temporairement indisponible ».
 - **Report lié à l’identité** : une reprise différée ne vaut que pour la
@@ -319,22 +407,34 @@ ou **409 `account_login_required`** ne remplace aucune credential.
 - **Renouvellement de session** : remplacer le jeton dans le scope du même
   compte. La procédure native vérifie le tunnel, l’appareil et les empreintes
   avant de conserver une reprise système valide ; elle ne migre pas les clés.
+  Sans tunnel en cours (VPN permanent en train d’être rétabli, attente d’un
+  réseau, application rouverte après un arrêt du processus), la reprise qui nomme
+  l’accès remplacé suit simplement le nouveau : ouvrir l’application n’interrompt
+  pas ce rétablissement.
   Si l’horloge locale juge déjà échu le jeton invité que le serveur vient
-  de confirmer avec `/me`, le pont enregistre ce jeton et invalide la reprise
-  système dans la même écriture. Le tunnel en cours reste connecté. Une
-  relance autonome exige toujours un accès valable sur l’appareil.
+  de confirmer avec `/me`, le pont enregistre ce jeton. La reprise système reste
+  valide grâce à la credential de l’appareil ; sans elle, elle est invalidée dans
+  la même écriture. Le tunnel en cours reste connecté. Une relance autonome
+  exige toujours un accès valable sur l’appareil, ou de quoi le renouveler.
 
 Chaque adoption de session vérifie le `user_id` retourné avec le profil serveur
 avant de publier un compte utilisable. Les barrières d’opération de session
 empêchent une réponse ancienne ou un HTTP 401 tardif de modifier une autre
 autorisation. Les opérations de connexion, migration et révocation conservent
-leurs protections existantes. Quand un 401 renouvelle le jeton invité, une
+leurs protections existantes. Une commande donnée pendant un renouvellement
+causé par un 401 ou par l’échéance (connexion, changement de lieu, retrait ou
+remplacement de l’identité) s’affiche aussitôt comme en cours, attend sa fin,
+puis s’exécute. **Se déconnecter**
+n’attend jamais. Quand un 401 renouvelle le jeton invité, une
 connexion ou une révocation d’appareil est relancée une fois avec le nouveau
 jeton, et le suivi d’une migration repart du renouvellement, sauf si un tunnel
 tourne encore (lancé par la tuile, par exemple) : seule la reprise demandée
 l’arrête, et le suivi retenu part de lui-même, une fois, dès que ce tunnel
-ne tourne plus ; un second 401 garde la session avec l’avis « service
-temporairement indisponible ».
+ne tourne plus. Quand la connexion relancée suit elle-même cette migration, elle
+est seule à le faire ; un second 401 garde la session avec l’avis « service
+temporairement indisponible ». Un 401 reçu par une lecture d’abonnement, du
+contexte d’achat ou par une vérification le renouvelle aussi : voir
+[Google Play Billing](PLAY_BILLING.md#correction-des-sources-du-24-décembre-2026--une-raison-et-un-bouton-par-refus).
 Une restauration en attente apparue derrière une page poussée (connexion par
 email ouverte pendant une reprise invitée automatique, par exemple) ferme
 cette page pour montrer la restauration et son bouton « Réessayer ».

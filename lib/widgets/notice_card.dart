@@ -6,11 +6,28 @@ import '../app_theme.dart';
 import '../core/device_profile.dart';
 import '../l10n/app_copy.dart';
 
+/// The text of [notice], or null when its title says it all here: the update
+/// text explicitly directs the user to Google Play, which some devices lack.
+String? noticeMessage(BuildContext context, AppNotice notice) =>
+    notice.messageKey == 'notice.controller.message' &&
+        notice.arguments['code'] == 'stealth_update_required' &&
+        !DeviceProfile.of(context).updatesViaPlay
+    ? null
+    : context.copy(notice.messageKey, arguments: notice.arguments);
+
 class NoticeCard extends StatelessWidget {
-  const NoticeCard({super.key, required this.notice, required this.onDismiss});
+  const NoticeCard({
+    super.key,
+    required this.notice,
+    required this.onDismiss,
+    this.announced = true,
+  });
 
   final AppNotice? notice;
   final VoidCallback onDismiss;
+
+  /// False where another part of the page already says [notice] aloud.
+  final bool announced;
 
   @override
   Widget build(BuildContext context) {
@@ -60,30 +77,37 @@ class NoticeCard extends StatelessWidget {
         ),
       );
     }
-    // The localized update body explicitly directs the user to Google Play.
-    final bool hidePlayInstructions =
-        current.messageKey == 'notice.controller.message' &&
-        current.arguments['code'] == 'stealth_update_required' &&
-        !DeviceProfile.of(context).updatesViaPlay;
+    final String? body = noticeMessage(context, current);
     final message = Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: <Widget>[
-        Text(
-          context.copy(current.titleKey, arguments: current.arguments),
-          style: Theme.of(context).textTheme.titleSmall?.copyWith(
-            color: foreground,
-            fontWeight: FontWeight.w700,
+        // Android announces a live region when its own label changes: the flag
+        // goes with the texts, not with the card that holds the buttons too.
+        Semantics(
+          container: true,
+          liveRegion: announced,
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: <Widget>[
+              Text(
+                context.copy(current.titleKey, arguments: current.arguments),
+                style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                  color: foreground,
+                  fontWeight: FontWeight.w700,
+                ),
+              ),
+              if (body != null) ...<Widget>[
+                const SizedBox(height: 4),
+                Text(
+                  body,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: foreground),
+                ),
+              ],
+            ],
           ),
         ),
-        if (!hidePlayInstructions) ...<Widget>[
-          const SizedBox(height: 4),
-          Text(
-            context.copy(current.messageKey, arguments: current.arguments),
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: foreground),
-          ),
-        ],
         if (current.supportReference case final String reference) ...<Widget>[
           const SizedBox(height: 10),
           Container(
@@ -124,40 +148,37 @@ class NoticeCard extends StatelessWidget {
         icon: Icon(Icons.close, color: foreground, size: 20),
       ),
     );
-    return Semantics(
-      liveRegion: true,
-      child: Card(
-        color: background,
-        shape: RoundedRectangleBorder(
-          borderRadius: BorderRadius.circular(8),
-          side: BorderSide(color: foreground.withValues(alpha: 0.24)),
-        ),
-        child: Padding(
-          padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 8, 16),
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              if (constraints.maxWidth < 360 &&
-                  MediaQuery.textScalerOf(context).scale(1) > 1.4) {
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Row(children: [icon, const Spacer(), closeButton]),
-                    const SizedBox(height: 8),
-                    message,
-                  ],
-                );
-              }
-              return Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
+    return Card(
+      color: background,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(8),
+        side: BorderSide(color: foreground.withValues(alpha: 0.24)),
+      ),
+      child: Padding(
+        padding: const EdgeInsetsDirectional.fromSTEB(16, 16, 8, 16),
+        child: LayoutBuilder(
+          builder: (context, constraints) {
+            if (constraints.maxWidth < 360 &&
+                MediaQuery.textScalerOf(context).scale(1) > 1.4) {
+              return Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
-                  Padding(padding: const EdgeInsets.only(top: 2), child: icon),
-                  const SizedBox(width: 12),
-                  Expanded(child: message),
-                  closeButton,
+                  Row(children: [icon, const Spacer(), closeButton]),
+                  const SizedBox(height: 8),
+                  message,
                 ],
               );
-            },
-          ),
+            }
+            return Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Padding(padding: const EdgeInsets.only(top: 2), child: icon),
+                const SizedBox(width: 12),
+                Expanded(child: message),
+                closeButton,
+              ],
+            );
+          },
         ),
       ),
     );

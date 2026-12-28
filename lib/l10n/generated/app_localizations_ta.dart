@@ -40,6 +40,10 @@ class AppLocalizationsTa extends AppLocalizations {
       'உங்கள் அமர்வு தக்கவைக்கப்பட்டுள்ளது. உங்கள் கணக்கை மீட்டெடுக்க மீண்டும் முயற்சிக்கவும்; இங்கே VPN இணைப்பைத் தொடர்ந்து நிர்வகிக்கலாம்.';
 
   @override
+  String get network_cutByUpdate =>
+      'புதுப்பிக்கப்பட்டதிலிருந்து இந்தப் பயன்பாட்டால் எந்தச் சர்வரையும் அணுக முடியவில்லை. இதன் நெட்வொர்க்கை Android சில சமயங்களில் தடுக்கும். சாதனத்தை மறுதொடக்கம் செய்யவும்.';
+
+  @override
   String get action_retry => 'மீண்டும் முயற்சிக்கவும்';
 
   @override
@@ -478,7 +482,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'வேறொரு VPN செயலில் உள்ளது. அது “VPN எப்போதும் இயக்கத்தில்” ஆக அமைக்கப்பட்டிருந்தால், Android VPN அமைப்புகளில் அதை முடக்கவும்.';
+      'வேறொரு VPN செயலில் உள்ளது அல்லது “VPN எப்போதும் இயக்கத்தில்” ஆக அமைக்கப்பட்டுள்ளது. அப்படி அமைக்கப்பட்டிருந்தால், Android VPN அமைப்புகளில் அதை முடக்கவும்.';
 
   @override
   String get status_unprotectedDetail =>
@@ -657,10 +661,10 @@ class AppLocalizationsTa extends AppLocalizations {
   String get action_close => 'மூடுக';
 
   @override
-  String get action_copy => 'நகலெடு';
+  String get action_copy => 'நகலெடுக்கவும்';
 
   @override
-  String get action_update => 'புதுப்பி';
+  String get action_update => 'புதுப்பிக்கவும்';
 
   @override
   String get action_signOut => 'வெளியேறவும்';
@@ -742,7 +746,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'இணைப்பை மீண்டும் தொடங்கி, Android அனுமதிக் கோரிக்கையை ஏற்கவும்.';
+      'Android கோரிக்கையை ஏற்கவும். அது தோன்றாவிட்டால், வேறு ஆப்ஸின் “VPN எப்போதும் இயக்கத்தில்”-ஐ முடக்கவும்.';
 
   @override
   String get notice_wireguardTimeout_title => 'சர்வர் பதிலளிக்கவில்லை';
@@ -1014,6 +1018,18 @@ class AppLocalizationsTa extends AppLocalizations {
   String get notice_retryLater => 'சில கணங்களில் மீண்டும் முயற்சிக்கவும்.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'அளவுக்கு அதிகமான முயற்சிகள். மீண்டும் முயற்சிப்பதற்கு முன் காத்திருக்கவும்; இதற்கு ஒரு மணி நேரம் வரை ஆகலாம்.';
+
+  @override
+  String get notice_claimPending =>
+      'இந்த மின்னஞ்சல் முகவரியைப் பயன்படுத்தி ஏற்கனவே ஒரு சந்தாவுக்குப் பணம் செலுத்தப்பட்டுள்ளது. கணக்கை உருவாக்க, நாங்கள் உங்களுக்கு இப்போதுதான் அனுப்பிய மின்னஞ்சலைத் திறக்கவும்.';
+
+  @override
+  String get notice_checkoutPending =>
+      'இந்த மின்னஞ்சல் முகவரியைப் பயன்படுத்தி இணையதளத்தில் ஒரு கொள்முதல் நடைபெறுகிறது. அதை முடிக்கவும் அல்லது ரத்து செய்யவும். மாற்றாக, வேறு மின்னஞ்சல் முகவரியைப் பயன்படுத்தவும்.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1170,7 +1186,7 @@ class AppLocalizationsTa extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth கிடைக்கவில்லை',
       'stealth_handshake_timeout': 'Stealth பதிலளிக்கவில்லை',
       'cached_profile_unavailable': 'சேமித்த இணைப்பு இல்லை',
-      'other': 'வகைப்படுத்தப்படாத நேட்டிவ் VPN பிழை',
+      'other': 'அறியப்படாத VPN பிழை',
     });
     return '$_temp0';
   }
@@ -1386,13 +1402,13 @@ class AppLocalizationsTa extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth பயன்படுத்தச் செயலில் உள்ள WireGuard சுயவிவரம் தேவை. FuzeVPN ஐத் தொடர்புகொள்ள முடியும் போது மீண்டும் முயலவும் அல்லது வேறொரு நெறிமுறையைத் தேர்ந்தெடுக்கவும்.',
       'stealth_engine_unavailable':
-          'இந்தச் சாதனத்தில் Stealth தொடங்க முடியவில்லை. தானியங்கி அல்லது WireGuard-ஐத் தேர்ந்தெடுக்கவும்.',
+          'இந்தச் சாதனத்தில் Stealth-ஐத் தொடங்க முடியாது. வேறொரு நெறிமுறையைத் தேர்ந்தெடுக்கவும்.',
       'stealth_handshake_timeout':
-          'Stealth வழியாக டனல் பதிலளிக்கவில்லை. பிறகு மீண்டும் முயற்சிக்கவும் அல்லது வேறொரு இருப்பிடத்தைத் தேர்ந்தெடுக்கவும்.',
+          'Stealth வழியாகச் சர்வர் பதிலளிக்கவில்லை. பிறகு மீண்டும் முயற்சிக்கவும் அல்லது வேறொரு நெறிமுறையைத் தேர்ந்தெடுக்கவும்.',
       'cached_profile_unavailable':
-          'FuzeVPN-ஐ அணுக முடியவில்லை, மேலும் சேமித்த எந்த இணைப்பும் இந்த இருப்பிடத்துடன் பொருந்தவில்லை. பிறகு மீண்டும் முயற்சிக்கவும்.',
+          'FuzeVPN-ஐ அணுக முடியவில்லை, மேலும் சேமித்த எந்த இணைப்பும் இந்த இடத்துடன் பொருந்தவில்லை. பிறகு மீண்டும் முயற்சிக்கவும்.',
       'other':
-          'ஆவணப்படுத்தப்படாத நேட்டிவ் கிளை தோல்வியடைந்தது. கீழே காட்டப்பட்டுள்ள கண்டறிதல் குறியீட்டை ஆதரவுக் குழுவுக்கு அனுப்பவும்.',
+          'VPN-இல் அறியப்படாத பிழை ஏற்பட்டது. கீழே காட்டப்பட்டுள்ள குறியீட்டை ஆதரவுக் குழுவுக்கு அனுப்பவும்.',
     });
     return '$_temp0';
   }
@@ -1420,6 +1436,10 @@ class AppLocalizationsTa extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN இணைப்பை உறுதிப்படுத்த முடியவில்லை. பாதுகாப்புக்காக அது நிறுத்தப்பட்டது. மீண்டும் முயற்சிக்கவும்.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'பயன்பாட்டால் அதன் பாதுகாக்கப்பட்ட தரவைச் சேமிக்க முடியவில்லை. சாதனத்தில் சிறிது சேமிப்பிடத்தைக் காலியாக்கிவிட்டு, மீண்டும் முயற்சிக்கவும்.';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN சுயவிவரம் திரும்பப் பெறப்பட்டது';
@@ -1479,7 +1499,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'எப்போதும் இயக்கத்தில் உள்ள VPN இயக்கப்பட்டுள்ளது; VPN இல்லாத இணைப்புகளைத் தடுப்பதை இயக்கவும்';
+      '“VPN எப்போதும் இயக்கத்தில்” இயக்கப்பட்டுள்ளது; VPN இல்லாத இணைப்புகளைத் தடுப்பதை இயக்கவும்';
 
   @override
   String get protection_inactive => 'சிஸ்டம் பாதுகாப்பு செயலில் இல்லை';
@@ -1495,7 +1515,7 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'எப்போதும் இயக்கத்தில் உள்ள VPN மற்றும் VPN இல்லாமல் இணைப்புகளைத் தடுப்பதை Android நிர்வகிக்கிறது. FuzeVPN தேர்ந்தெடுக்கப்பட்டுள்ளதா எனச் சரிபார்த்து, சிஸ்டம் அமைப்புகளில் தடுப்பதை இயக்கவும்.';
+      '“VPN எப்போதும் இயக்கத்தில்” அமைப்பையும் VPN இல்லாமல் இணைப்புகளைத் தடுப்பதையும் Android நிர்வகிக்கிறது. FuzeVPN தேர்ந்தெடுக்கப்பட்டுள்ளதா எனச் சரிபார்த்து, சிஸ்டம் அமைப்புகளில் தடுப்பதை இயக்கவும்.';
 
   @override
   String get protection_dialogOpen => 'அமைப்புகளைத் திறக்கவும்';
@@ -1786,6 +1806,13 @@ class AppLocalizationsTa extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'உங்கள் தேர்வு இப்போதைக்குப் பயன்படுத்தப்பட்டுள்ளது, ஆனால் சேமிக்க முடியவில்லை. பயன்பாட்டை மூடிய பிறகும் அதை வைத்திருக்க மீண்டும் முயற்சிக்கவும்.';
+
+  @override
+  String get notice_choicesUnread_title => 'தேர்வுகளைப் படிக்க முடியவில்லை';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'நீங்கள் தேர்ந்தெடுத்திருந்த நெறிமுறையையோ இடத்தையோ பயன்பாட்டால் படிக்க முடியவில்லை. காட்டப்படுபவற்றைச் சரிபார்க்கவும்.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2131,7 +2158,8 @@ class AppLocalizationsTa extends AppLocalizations {
       'இப்போது திட்டங்கள் எதுவும் கிடைக்கவில்லை. பின்னர் மீண்டும் முயற்சிக்கவும்.';
 
   @override
-  String get billing_comingSoon => 'சந்தாக்கள் விரைவில் வரவுள்ளன.';
+  String get billing_purchaseRefused =>
+      'இந்தக் கணக்கில் இப்போது சந்தா செலுத்த முடியாது. பணம் செலுத்துதல் அல்லது பணத்தைத் திரும்பப்பெறுதல் இன்னும் நடைபெற்றுக்கொண்டிருக்கலாம், அல்லது உங்கள் சுயவிவரம் முழுமையடையாமல் இருக்கலாம்: அதை FuzeVPN இணையதளத்தில் சரிபார்க்கவும் அல்லது பின்னர் மீண்டும் முயற்சிக்கவும்.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2280,6 +2308,26 @@ class AppLocalizationsTa extends AppLocalizations {
       'இந்த வாங்குதல் ஏற்கனவே ஒரு FuzeVPN கணக்குடன் இணைக்கப்பட்டுள்ளது. உங்கள் சந்தாவைப் பெற, அந்தக் கணக்கில் உள்நுழையவும்.';
 
   @override
+  String get guest_deviceBlocked =>
+      'கணக்கு இல்லாமல் இந்தச் சாதனத்தை மீண்டும் பதிவு செய்ய முடியாது. உங்கள் சந்தாவை இங்கே பயன்படுத்த, உங்கள் கணக்கை உருவாக்கவும் அல்லது உள்நுழையவும்.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'இந்தச் சாதனம் உங்கள் கணக்கிலிருந்து அகற்றப்பட்டதால், இதன் VPN இனி வேலை செய்யாது. VPN-ஐ நிறுத்திவிட்டு, சாதனத்தை மறுபடியும் பதிவு செய்ய உங்கள் கணக்கில் உள்நுழையவும்.';
+
+  @override
+  String get guest_deviceLimit =>
+      'இந்தப் பயன்பாட்டின் பழைய நிறுவல்கள் உங்கள் சந்தாவின் சாதன வரம்பை நிரப்பிவிட்டன. அவற்றைப் பார்த்து ஒன்றை அகற்ற, உங்கள் கணக்கை உருவாக்கவும் அல்லது உள்நுழையவும்.';
+
+  @override
+  String get guest_deviceHeld =>
+      'இந்தச் சாதனத்தின் தற்போதைய சர்வர் நிரம்பியுள்ளது அல்லது கிடைக்கவில்லை. பின்னர் மீண்டும் முயற்சிக்கவும். இப்போதே இடத்தை மாற்ற, உங்கள் கணக்கை உருவாக்கவும் அல்லது உள்நுழையவும்.';
+
+  @override
+  String get guest_removeDevice =>
+      'நீங்கள் எந்தக் கணக்கிலும் உள்நுழையாமல் FuzeVPN-ஐப் பயன்படுத்துகிறீர்கள். இந்தச் சாதனத்தை அகற்றினால், இதில் உங்கள் சந்தாவை இனி அணுக முடியாமல் போகலாம். அந்த அணுகலைத் தக்கவைக்க, முதலில் உங்கள் கணக்கை உருவாக்கவும் அல்லது உள்நுழையவும்.';
+
+  @override
   String get guest_signOutWarning =>
       'அதே Google Play கணக்கைக் கொண்டு வாங்கியவற்றை மீட்டெடுப்பதன் மூலம் உங்கள் சந்தாவை மீண்டும் பெறலாம்.';
 
@@ -2326,6 +2374,15 @@ class AppLocalizationsTa extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'இந்தச் சாதனத்தில் உங்கள் அமர்வைப் பாதுகாக்க முடியவில்லை. மீண்டும் முயற்சிக்கவும்.';
+
+  @override
+  String get guest_storageLost =>
+      'பயன்பாட்டின் பாதுகாக்கப்பட்ட தரவை இந்தச் சாதனத்தில் இனி படிக்க முடியாது. மீண்டும் உள்நுழையவும்.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'கணக்கு இல்லாமல் சந்தா பெற்றிருந்தால், “$restore” என்பதைத் தேர்ந்தெடுக்கவும்.';
+  }
 
   @override
   String get guest_premiumRequired =>

@@ -468,14 +468,165 @@ void locationCapacityControllerTests() {
           h.controller.notice?.arguments['code'],
           'protocol_unavailable_at_location',
         );
-        // The choice is the row the catalogue now publishes: the next
-        // connection is refused at once, and the screen says why.
+        // The choice is the row the catalogue now publishes, and the screen
+        // says why. The next connection only reads that list again before
+        // the same refusal.
         expect(h.controller.selectedLocation?.id, _frankfurt02.id);
         expect(h.controller.selectedLocation?.supports(protocol), isFalse);
-        await h.controller.connect();
-        expect(h.api.catalogueCalls, 1);
+        final stops = h.tunnel.disconnectCalls;
+        for (final failure in [null, const ApiNetworkException()]) {
+          h.api
+            ..catalogueCalls = 0
+            ..locationsFailure = failure;
+          await h.controller.connect();
+          expect(h.api.catalogueCalls, 1);
+          expect(h.api.startMigrationCalls, isEmpty);
+          expect(h.api.registerDeviceCalls, isEmpty);
+          expect(h.tunnel.disconnectCalls, stops);
+          expect(h.controller.isConnecting, isFalse);
+          expect(h.controller.selectedLocation?.id, _frankfurt02.id);
+          expect(
+            h.controller.notice?.arguments['code'],
+            'protocol_unavailable_at_location',
+          );
+        }
+      });
+
+      for (final act in ['connection', 'change', 'return to the app']) {
+        test('a location that offers ${protocol.name} again is reached '
+            '($act)', () async {
+          final h = await _capacityHarness(existingDevice: true);
+          addTearDown(h.close);
+          await h.controller.selectProtocol(protocol);
+          await h.controller.selectLocation(_frankfurt02);
+          h.api.locationsResult = [_frankfurt, without(protocol)];
+          await h.controller.refreshLocations();
+          h.api.locationsResult = [_frankfurt, _frankfurt02];
+          h.api
+            ..migrationStartResult = _locationMigration(
+              status: LocationMigrationStatus.ready,
+            )
+            ..hooks['startLocationMigration'] = () async {
+              h.api.deviceListResult = _devices(
+                'device-current',
+                location: _frankfurt02,
+              );
+            };
+          if (act == 'return to the app') {
+            h.controller.onAppPaused();
+            await h.controller.onAppResumed();
+            await pumpEventQueue();
+            expect(h.controller.selectedLocation?.supports(protocol), isTrue);
+          }
+          if (act == 'change') {
+            await h.controller.changeLocationAndConnect(
+              h.controller.locations.last,
+            );
+          } else {
+            await h.controller.connect();
+          }
+          expect(
+            {
+              for (final call in h.api.startMigrationCalls) call.locationId,
+              for (final call in h.api.registerDeviceCalls) call.locationId,
+            },
+            {_frankfurt02.id},
+          );
+          expect(h.controller.notice, isNull);
+        });
+      }
+
+      test('cancelled while the list is read again, a ${protocol.name} '
+          'connection goes no further', () async {
+        final h = await _capacityHarness(existingDevice: true);
+        addTearDown(h.close);
+        await h.controller.selectProtocol(protocol);
+        await h.controller.selectLocation(_frankfurt02);
+        h.api.locationsResult = [_frankfurt, without(protocol)];
+        await h.controller.refreshLocations();
+        final reply = _CapacityCatalogueReply();
+        h.api.catalogueReplies.add(reply);
+        final connecting = h.controller.connect();
+        await reply.entered.future.timeout(const Duration(seconds: 2));
+        expect(h.controller.canCancelConnectionAttempt, isTrue);
+        await h.controller.cancelConnectionAttempt();
+        reply.result.complete([_frankfurt, _frankfurt02]);
+        await connecting;
+        expect(h.controller.isConnecting, isFalse);
+        expect(h.controller.notice, isNull);
+        expect(h.api.startMigrationCalls, isEmpty);
+        expect(h.api.registerDeviceCalls, isEmpty);
       });
     }
+
+    test('the return to the app keeps a choice the list no longer '
+        'holds', () async {
+      final h = await _capacityHarness(existingDevice: true);
+      addTearDown(h.close);
+      await h.controller.selectProtocol(VpnProtocol.openVpn);
+      await h.controller.selectLocation(_frankfurt02);
+      h.api.locationsResult = [_frankfurt, without(VpnProtocol.openVpn)];
+      await h.controller.refreshLocations();
+      h.api.locationsResult = [_frankfurt];
+      h.controller.onAppPaused();
+      await h.controller.onAppResumed();
+      await pumpEventQueue();
+      expect(h.controller.locations, [_frankfurt]);
+      expect(h.controller.selectedLocation?.id, _frankfurt02.id);
+    });
+
+    group('a chosen location the list omits for a moment', () {
+      Future<_CapacityHarness> chosen() async {
+        final h = await _capacityHarness(existingDevice: true);
+        addTearDown(h.close);
+        h.api.deviceListResult = _devices(
+          'device-current',
+          location: _frankfurt02,
+        );
+        await h.controller.refreshDevices();
+        await h.controller.selectLocation(_frankfurt02);
+        h.api.locationsResult = [_frankfurt];
+        await h.controller.refreshLocations();
+        // The first of the list stands in for it, as documented.
+        expect(h.controller.selectedLocation?.id, _frankfurt.id);
+        return h;
+      }
+
+      test('is the choice again once listed: the device stays there', () async {
+        final h = await chosen();
+        // Still missing: the location shown does not change again.
+        h.api.locationsResult = [_refreshLocation('other-01'), _frankfurt];
+        await h.controller.refreshLocations();
+        expect(h.controller.selectedLocation?.id, _frankfurt.id);
+        h.api.locationsResult = [_frankfurt, _frankfurt02];
+        await h.controller.refreshLocations();
+        expect(h.controller.selectedLocation?.id, _frankfurt02.id);
+        await h.controller.connect();
+        expect(h.api.registerDeviceCalls.single.locationId, _frankfurt02.id);
+        expect(h.api.startMigrationCalls, isEmpty);
+      });
+
+      test('never replaces a newer choice', () async {
+        final h = await chosen();
+        await h.controller.selectLocation(_frankfurt);
+        h.api.locationsResult = [_frankfurt, _frankfurt02];
+        await h.controller.refreshLocations();
+        expect(h.controller.selectedLocation?.id, _frankfurt.id);
+      });
+
+      test('does not come back under a tunnel started elsewhere', () async {
+        final h = await chosen();
+        h.controller.tunnelState = h.tunnel.state = VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+          locationId: _frankfurt.id,
+        );
+        h.api.locationsResult = [_frankfurt, _frankfurt02];
+        await h.controller.refreshLocations();
+        expect(h.controller.selectedLocation?.id, _frankfurt.id);
+        expect(h.controller.isConnected, isTrue);
+      });
+    });
 
     for (final silence in ['omitted', 'unavailable']) {
       test('a location the catalogue leaves $silence for a moment is still '

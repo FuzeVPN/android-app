@@ -49,27 +49,33 @@ void main() {
     _tallView(tester);
     final h = SessionHarness();
     await h.controller.initialize();
-    h.api.meScript['token-b'] = <Object>[const ApiNetworkException()];
     await tester.pumpWidget(
       FuzeVpnApp(controller: h.controller, autoInitialize: false),
     );
     await tester.pumpAndSettle();
-    await tester.tap(find.byKey(const ValueKey('welcome-sign-in')));
-    await tester.pumpAndSettle();
-    expect(find.byType(AuthenticationPage), findsOneWidget);
+    // And so does the next one, once signed out.
+    for (var login = 1; login <= 2; login++) {
+      h.api.meScript['token-b'] = <Object>[const ApiNetworkException()];
+      await tester.tap(find.byKey(const ValueKey('welcome-sign-in')));
+      await tester.pumpAndSettle();
+      expect(find.byType(AuthenticationPage), findsOneWidget);
 
-    await _enterLogin(tester);
-    await tester.tap(find.byKey(const ValueKey('auth-login-submit')));
-    await tester.pumpAndSettle();
-    expect(h.api.loginCalls, 1);
-    expect(h.controller.hasPendingAccountRestoration, isTrue);
-    expect(find.byType(AuthenticationPage), findsNothing);
-    final retry = find.byKey(const ValueKey('retry-account-restoration'));
-    expect(retry.hitTestable(), findsOneWidget);
+      await _enterLogin(tester);
+      await tester.tap(find.byKey(const ValueKey('auth-login-submit')));
+      await tester.pumpAndSettle();
+      expect(h.api.loginCalls, login);
+      expect(h.controller.hasPendingAccountRestoration, isTrue);
+      expect(find.byType(AuthenticationPage), findsNothing);
+      final retry = find.byKey(const ValueKey('retry-account-restoration'));
+      expect(retry.hitTestable(), findsOneWidget);
 
-    await tester.tap(retry);
-    await tester.pumpAndSettle();
-    expect(h.controller.profile?.userId, 'registered-b');
+      await tester.tap(retry);
+      await tester.pumpAndSettle();
+      expect(h.controller.profile?.userId, 'registered-b');
+      if (login == 2) break;
+      await h.controller.signOut();
+      await tester.pumpAndSettle();
+    }
 
     await tester.pumpWidget(const SizedBox());
     await h.close();

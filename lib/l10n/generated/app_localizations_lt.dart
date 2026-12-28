@@ -40,6 +40,10 @@ class AppLocalizationsLt extends AppLocalizations {
       'Jūsų sesija išsaugota. Bandykite dar kartą, kad atkurtumėte paskyrą; VPN ryšį čia vis tiek galite valdyti.';
 
   @override
+  String get network_cutByUpdate =>
+      'Nuo atnaujinimo programa nepasiekė nė vieno serverio: Android kartais blokuoja jos tinklą. Paleiskite įrenginį iš naujo.';
+
+  @override
   String get action_retry => 'Bandyti dar kartą';
 
   @override
@@ -474,7 +478,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Aktyvus kitas VPN. Jei jis nustatytas kaip „Visada įjungtas VPN“, išjunkite tai Android VPN nustatymuose.';
+      'Kitas VPN yra aktyvus arba nustatytas kaip „Visada įjungtas VPN“. Antruoju atveju išjunkite šią parinktį Android VPN nustatymuose.';
 
   @override
   String get status_unprotectedDetail =>
@@ -734,7 +738,7 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Pradėkite prisijungimą iš naujo ir patvirtinkite Android leidimo užklausą.';
+      'Patvirtinkite Android užklausą. Jei jos nematote, išjunkite kitos programos „Visada įjungtas VPN“.';
 
   @override
   String get notice_wireguardTimeout_title => 'Serveris neatsako';
@@ -1000,6 +1004,18 @@ class AppLocalizationsLt extends AppLocalizations {
   String get notice_retryLater => 'Bandykite dar kartą po kelių akimirkų.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Bandėte per daug kartų. Prieš bandydami dar kartą, palaukite: tai gali užtrukti iki valandos.';
+
+  @override
+  String get notice_claimPending =>
+      'Prenumerata su šiuo el. pašto adresu jau apmokėta. Norėdami sukurti paskyrą, atidarykite el. laišką, kurį ką tik jums išsiuntėme.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Svetainėje šiuo el. pašto adresu pradėtas pirkimas. Užbaikite arba atšaukite pirkimą arba naudokite kitą el. pašto adresą.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1145,7 +1161,7 @@ class AppLocalizationsLt extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth nepasiekiamas',
       'stealth_handshake_timeout': 'Stealth neatsakė',
       'cached_profile_unavailable': 'Nėra išsaugoto ryšio',
-      'other': 'Neklasifikuota vietinė VPN klaida',
+      'other': 'Nežinoma VPN klaida',
     });
     return '$_temp0';
   }
@@ -1354,13 +1370,13 @@ class AppLocalizationsLt extends AppLocalizations {
       'stealth_entries_unavailable':
           'Norint naudoti Stealth, reikia aktyvaus WireGuard profilio. Bandykite dar kartą, kai paslauga FuzeVPN bus pasiekiama, arba pasirinkite kitą protokolą.',
       'stealth_engine_unavailable':
-          'Stealth negali pasileisti šiame įrenginyje. Pasirinkite Automatinis arba WireGuard.',
+          'Stealth negali pasileisti šiame įrenginyje. Pasirinkite kitą protokolą.',
       'stealth_handshake_timeout':
-          'Tunelis neatsakė per Stealth. Bandykite vėliau arba pasirinkite kitą vietą.',
+          'Serveris neatsakė per Stealth. Bandykite vėliau arba pasirinkite kitą protokolą.',
       'cached_profile_unavailable':
           'FuzeVPN nepasiekiamas ir joks išsaugotas ryšys neatitinka šios vietos. Bandykite vėliau.',
       'other':
-          'Įvyko nedokumentuota vietinė klaida. Išsiųskite toliau rodomą diagnostikos kodą palaikymo tarnybai.',
+          'Įvyko nežinoma VPN klaida. Išsiųskite toliau rodomą kodą palaikymo tarnybai.',
     });
     return '$_temp0';
   }
@@ -1387,6 +1403,10 @@ class AppLocalizationsLt extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Nepavyko patvirtinti OpenVPN ryšio. Saugumo sumetimais jis sustabdytas. Bandykite dar kartą.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Programai nepavyko išsaugoti apsaugotų duomenų. Atlaisvinkite vietos įrenginyje ir bandykite dar kartą.';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN profilis panaikintas';
@@ -1755,6 +1775,13 @@ class AppLocalizationsLt extends AppLocalizations {
       'Jūsų pasirinkimas kol kas taikomas, bet nepavyko jo išsaugoti. Bandykite dar kartą, kad jis liktų uždarius programą.';
 
   @override
+  String get notice_choicesUnread_title => 'Pasirinkimų nuskaityti nepavyko';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Programai nepavyko nuskaityti jūsų pasirinkto protokolo arba vietos. Patikrinkite rodomus pasirinkimus.';
+
+  @override
   String get connection_androidDisconnectHint =>
       'Jei Android palieka VPN aktyvų, atsidariusiuose nustatymuose išjunkite „Visada įjungtas VPN“.';
 
@@ -2099,7 +2126,8 @@ class AppLocalizationsLt extends AppLocalizations {
       'Šiuo metu planai nepasiekiami. Bandykite vėliau.';
 
   @override
-  String get billing_comingSoon => 'Prenumeratos netrukus bus galimos.';
+  String get billing_purchaseRefused =>
+      'Šiuo metu su šia paskyra prenumeruoti negalima. Galbūt dar vykdomas mokėjimas ar pinigų grąžinimas arba jūsų profilis neužpildytas iki galo. Patikrinkite profilį FuzeVPN svetainėje arba bandykite vėliau.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2247,6 +2275,26 @@ class AppLocalizationsLt extends AppLocalizations {
       'Šis pirkinys jau susietas su FuzeVPN paskyra. Prisijunkite prie tos paskyros, kad pasiektumėte prenumeratą.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Be paskyros šio įrenginio vėl užregistruoti negalima. Sukurkite paskyrą arba prisijunkite prie esamos, kad galėtumėte čia naudotis prenumerata.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Šis įrenginys pašalintas iš jūsų paskyros, todėl jo VPN nebegali veikti. Sustabdykite VPN, tada prisijunkite prie paskyros, kad įrenginį vėl užregistruotumėte.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Anksčiau įdiegtos programos kopijos užima visas jūsų prenumeratos įrenginių vietas. Sukurkite paskyrą arba prisijunkite prie esamos, kad jas matytumėte ir vieną pašalintumėte.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Dabartinis šio įrenginio serveris pilnas arba nepasiekiamas. Bandykite vėliau. Jei vietą norite pakeisti dabar, sukurkite paskyrą arba prisijunkite prie esamos.';
+
+  @override
+  String get guest_removeDevice =>
+      'FuzeVPN naudojate neprisijungę prie paskyros. Pašalinus šį įrenginį, jame gali nebebūti prieigos prie jūsų prenumeratos. Kad prieigą išsaugotumėte, pirmiausia sukurkite paskyrą arba prisijunkite prie esamos.';
+
+  @override
   String get guest_signOutWarning =>
       'Prenumeratą galite atgauti atkurdami pirkinius su ta pačia Google Play paskyra.';
 
@@ -2293,6 +2341,15 @@ class AppLocalizationsLt extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Šiame įrenginyje nepavyko apsaugoti sesijos. Bandykite dar kartą.';
+
+  @override
+  String get guest_storageLost =>
+      'Apsaugotų programos duomenų šiame įrenginyje nebegalima nuskaityti. Prisijunkite prie paskyros dar kartą.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Jei prenumeratą įsigijote be paskyros, pasirinkite „$restore“.';
+  }
 
   @override
   String get guest_premiumRequired =>

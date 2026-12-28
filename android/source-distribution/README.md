@@ -119,7 +119,8 @@ lisait encore CLOCK_MONOTONIC, alors que les autres ABI Android le dérivent du
 `nanotime1` corrigé. Les substitutions sont celles de l’adaptation à Go 1.26.9 ;
 seuls `sys_linux_amd64.s` et `sys_linux_ppc64x.s` ont changé dans Go 1.27.4,
 hors des lignes substituées, d’où leurs nouvelles empreintes. Le script vérifie
-les neuf fichiers et les quatorze substitutions CLOCK_BOOTTIME à chaque invocation,
+les neuf fichiers et les quatorze substitutions CLOCK_BOOTTIME, ainsi que
+la détection des pages mémoire dans `os_linux.go`, à chaque invocation,
 y compris après préparation ; un marqueur existant ne dispense jamais de ces
 contrôles. Le Makefile Linux/macOS déclare la même adaptation et les archives
 officielles de Go 1.27.4 avec leurs SHA-256, mais refuse de compiler
@@ -177,7 +178,7 @@ sont publiés sous
 
 | Fichier et modification | SHA-256 dans l’archive du module | SHA-256 après correctif |
 |---|---|---|
-| `app/proxyman/inbound/worker.go`, file UDP de 16 Kio à 1 Mio et capacité du hub de 256 à 2048 | `670e88f15842e56b9b6cfd681618d2c737c34c4f9debf850935fb52fb6e196e6` | `111c19dfda5e299a091f0c66380a5d84a250c2cee1849a5636ae1795f016ca44` |
+| `app/proxyman/inbound/worker.go`, file UDP de 16 Kio à 1 Mio, capacité du hub de 256 à 2048 et fin d’une session qui ne retire que sa propre connexion | `670e88f15842e56b9b6cfd681618d2c737c34c4f9debf850935fb52fb6e196e6` | `0675857770b882ea636f3fb27b0217aa86f06d22e41fa37fb1bc598f2f1cf989` |
 | `transport/internet/splithttp/dialer.go`, cache XHTTP propre à chaque sortie | `ed4ec0d02b7f4bed517f1326c534186e7648af81fe0c974f601a1e933666d0cd` | `3a7e02b5664e8662b0996772d6021fb94a096bfad5e367e9645297fe56c838fc` |
 | `transport/internet/reality/reality.go`, fermeture de la connexion TCP dont la négociation REALITY échoue | `57f294441278261976787f05a03aa3864691c1a076326909beb6c396ea3ce700` | `f02b86bc379e427d95a6d46605d4efb83f39316ec6a5f5546e159a743a747955` |
 

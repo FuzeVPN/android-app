@@ -40,6 +40,10 @@ class AppLocalizationsSl extends AppLocalizations {
       'Vaša seja je ohranjena. Poskusite znova, da obnovite račun. Povezavo VPN lahko še vedno upravljate tukaj.';
 
   @override
+  String get network_cutByUpdate =>
+      'Aplikacija od posodobitve ni dosegla nobenega strežnika: Android včasih blokira njeno omrežje. Znova zaženite napravo.';
+
+  @override
   String get action_retry => 'Poskusi znova';
 
   @override
@@ -472,7 +476,7 @@ class AppLocalizationsSl extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Aktiven je drug VPN. Če je nastavljen kot „Stalno vklopljen VPN“, to izklopite v nastavitvah VPN v Androidu.';
+      'Drug VPN je aktiven ali nastavljen kot „Stalno vklopljen VPN“. Če je tako nastavljen, to izklopite v nastavitvah VPN v Androidu.';
 
   @override
   String get status_unprotectedDetail =>
@@ -731,7 +735,7 @@ class AppLocalizationsSl extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Znova vzpostavite povezavo in sprejmite zahtevo za dovoljenje sistema Android.';
+      'Sprejmite zahtevo Androida. Če se ne prikaže, izklopite „Stalno vklopljen VPN“ za drugo aplikacijo.';
 
   @override
   String get notice_wireguardTimeout_title => 'Strežnik se ne odziva';
@@ -997,6 +1001,18 @@ class AppLocalizationsSl extends AppLocalizations {
   String get notice_retryLater => 'Poskusite znova čez nekaj trenutkov.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Preveč poskusov. Počakajte, preden poskusite znova: to lahko traja do ene ure.';
+
+  @override
+  String get notice_claimPending =>
+      'Naročnina za ta e-poštni naslov je že plačana. Če želite ustvariti račun, odprite e-pošto, ki smo vam jo pravkar poslali.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Na spletnem mestu poteka nakup s tem e-poštnim naslovom. Dokončajte ali prekličite nakup oziroma uporabite drug naslov.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1159,7 +1175,7 @@ class AppLocalizationsSl extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth ni na voljo',
       'stealth_handshake_timeout': 'Stealth se ni odzval',
       'cached_profile_unavailable': 'Ni shranjene povezave',
-      'other': 'Neopredeljena nativna napaka VPN-ja',
+      'other': 'Neznana napaka VPN-ja',
     });
     return '$_temp0';
   }
@@ -1370,13 +1386,13 @@ class AppLocalizationsSl extends AppLocalizations {
       'stealth_entries_unavailable':
           'Za Stealth je potreben aktiven profil WireGuard. Poskusite znova, ko bo storitev FuzeVPN dosegljiva, ali izberite drug protokol.',
       'stealth_engine_unavailable':
-          'Stealtha ni mogoče zagnati v tej napravi. Izberite Samodejno ali WireGuard.',
+          'Stealtha ni mogoče zagnati v tej napravi. Izberite drug protokol.',
       'stealth_handshake_timeout':
-          'Tunel se prek Stealtha ni odzval. Poskusite pozneje ali izberite drugo lokacijo.',
+          'Strežnik se prek Stealtha ni odzval. Poskusite znova pozneje ali izberite drug protokol.',
       'cached_profile_unavailable':
           'FuzeVPN ni dosegljiv in nobena shranjena povezava ne ustreza tej lokaciji. Poskusite pozneje.',
       'other':
-          'Pri nativni operaciji je prišlo do nedokumentirane napake. Podpori pošljite diagnostično kodo, prikazano spodaj.',
+          'Prišlo je do neznane napake VPN-ja. Podpori pošljite kodo, prikazano spodaj.',
     });
     return '$_temp0';
   }
@@ -1403,6 +1419,10 @@ class AppLocalizationsSl extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Povezave OpenVPN ni bilo mogoče potrditi. Zaradi varnosti je bila ustavljena. Poskusite znova.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Aplikacija ni mogla shraniti svojih zaščitenih podatkov. Sprostite prostor v napravi in poskusite znova.';
 
   @override
   String get openvpnCleanup_title => 'Profil OpenVPN je preklican';
@@ -1462,7 +1482,7 @@ class AppLocalizationsSl extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'Vedno vklopljen VPN je omogočen; vklopite blokiranje zunaj VPN-ja';
+      'Stalno vklopljen VPN je omogočen; vklopite blokiranje zunaj VPN-ja';
 
   @override
   String get protection_inactive => 'Sistemska zaščita ni aktivna';
@@ -1478,7 +1498,7 @@ class AppLocalizationsSl extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android upravlja vedno vklopljen VPN in blokiranje povezav zunaj VPN-ja. Preverite, ali je izbran FuzeVPN, nato pa v sistemskih nastavitvah vklopite blokiranje.';
+      'Android upravlja stalno vklopljen VPN in blokiranje povezav zunaj VPN-ja. Preverite, ali je izbran FuzeVPN, nato pa v sistemskih nastavitvah vklopite blokiranje.';
 
   @override
   String get protection_dialogOpen => 'Odpri nastavitve';
@@ -1770,6 +1790,14 @@ class AppLocalizationsSl extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'Vaša izbira je za zdaj uporabljena, vendar je ni bilo mogoče shraniti. Poskusite znova, da jo boste obdržali tudi po zaprtju aplikacije.';
+
+  @override
+  String get notice_choicesUnread_title =>
+      'Vaših izbir ni bilo mogoče prebrati';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Aplikacija ni mogla prebrati protokola ali lokacije, ki ste ju izbrali. Preverite izbiri, ki sta zdaj prikazani.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2120,7 +2148,8 @@ class AppLocalizationsSl extends AppLocalizations {
       'Trenutno ni na voljo nobenega paketa. Poskusite znova pozneje.';
 
   @override
-  String get billing_comingSoon => 'Naročnine bodo kmalu na voljo.';
+  String get billing_purchaseRefused =>
+      'S tem računom se trenutno ni mogoče naročiti. Morda plačilo ali vračilo denarja še poteka ali pa vaš profil ni popoln: preverite ga na spletnem mestu FuzeVPN ali poskusite znova pozneje.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2268,6 +2297,26 @@ class AppLocalizationsSl extends AppLocalizations {
       'Ta nakup je že povezan z računom FuzeVPN. Prijavite se v ta račun za dostop do naročnine.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Brez računa te naprave ni mogoče znova registrirati. Ustvarite račun ali se prijavite, če želite naročnino uporabljati tukaj.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Ta naprava je bila odstranjena iz vašega računa, zato njen VPN ne more več delovati. Ustavite ga, nato se prijavite v svoj račun, da napravo ponovno registrirate.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Starejše namestitve aplikacije zasedajo vsa mesta za naprave v vaši naročnini. Ustvarite račun ali se prijavite, da si jih ogledate in eno odstranite.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Trenutni strežnik te naprave je poln ali ni na voljo. Poskusite znova pozneje. Če želite lokacijo spremeniti takoj, ustvarite račun ali se prijavite.';
+
+  @override
+  String get guest_removeDevice =>
+      'FuzeVPN uporabljate brez prijave v račun. Ko bo ta naprava odstranjena, morda ne bo več imela dostopa do vaše naročnine. Če želite ohraniti dostop, najprej ustvarite račun ali se prijavite.';
+
+  @override
   String get guest_signOutWarning =>
       'Naročnino lahko obnovite tako, da z istim računom Google Play obnovite nakupe.';
 
@@ -2314,6 +2363,15 @@ class AppLocalizationsSl extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Vaše seje na tej napravi ni bilo mogoče zaščititi. Poskusite znova.';
+
+  @override
+  String get guest_storageLost =>
+      'Zaščitenih podatkov aplikacije v tej napravi ni več mogoče prebrati. Znova se prijavite.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Če ste se naročili brez računa, izberite „$restore“.';
+  }
 
   @override
   String get guest_premiumRequired =>

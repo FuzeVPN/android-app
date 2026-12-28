@@ -65,13 +65,18 @@ internal class WireGuardController(
             }
             return AMNEZIA_PUBLIC_KEY
         }
-        return wireGuardPublicKeys.getOrPut(accountId) { publicKey(nextKey++) }
+        asked(write = false)
+        return wireGuardPublicKeys.getOrPut(accountId) { asked(write = true); publicKey(nextKey++) }
+    }
+    private fun asked(write: Boolean) = HarnessControl.patience.ask(if (write) StoragePatience.Access.WRITE else StoragePatience.Access.READ) {
+        HarnessControl.storageRefusal(null, write)?.let { throw SecureStorageException(it) } ?: Unit
     }
     private fun renderedByTile() = Thread.currentThread().stackTrace.any { it.methodName.startsWith("quickTileSnapshot") }
     fun existingIdentityFingerprint(accountId: String, amnezia: Boolean = false): String {
         // The gate holds a command. The tile's render makes the same check on its own thread: never held here.
         HarnessControl.identityGate?.takeUnless { renderedByTile() }?.let { gate -> HarnessControl.identityGate = null; gate.hold() }
         HarnessControl.identityFailure?.let { throw VpnNativeException(it) }
+        readIdentity()
         if (amnezia) {
             val slot = SecureStorageKeyPolicy.amneziaPrivateKey(accountId)
             if (secureStore.read(slot.scope, slot.key, removeCorrupt = false) == null) {
@@ -80,6 +85,9 @@ internal class WireGuardController(
         }
         return fingerprint(accountId, amnezia)
     }
+    /** The stored key, as the controller reads it: a refused read keeps its cause. */
+    private fun readIdentity() = try { asked(write = false) }
+        catch (error: SecureStorageException) { throw VpnNativeException("wireguard_identity_store_failed", error) }
     private fun fingerprint(accountId: String, amnezia: Boolean): String =
         if (amnezia) AMNEZIA_IDENTITY else wireGuardPublicKeys[accountId]?.let(::wireGuardIdentityFingerprint) ?: IDENTITY
     fun currentConnectionIdentityFingerprint(accountId: String, amnezia: Boolean = false): String =
@@ -104,6 +112,8 @@ internal class WireGuardController(
         val plan = stealth?.takeIf { request.transport != WireGuardTransport.DIRECT }
         if (request.transport == WireGuardTransport.STEALTH && plan == null) throw VpnNativeException("stealth_entries_unavailable")
         if (!isCurrent()) throw VpnNativeException("session_operation_cancelled")
+        // As the controller: only a start that needs the enrolled key names what refused it.
+        if (requireExistingIdentity) readIdentity() else if (request.amnezia == null) asked(write = false)
         HarnessControl.wireGuardExclusions += excludedApplications
         HarnessControl.wireGuardRequests += request
         HarnessControl.wireGuardStealthPlans += plan
@@ -177,7 +187,7 @@ internal class WireGuardController(
         if (!HarnessControl.wireGuardUp || amnezia || !listenPortFixed) return false
         if (stealthCandidate != null) return true
         if (!workerNow().isBefore(plan.entries.validUntil)) throw VpnNativeException("stealth_entries_unavailable")
-        HarnessControl.stealthMoveFailure?.let { throw VpnNativeException(it) }
+        HarnessControl.stealthMoveFailure?.let { HarnessControl.stealthMoveRefusals++; throw VpnNativeException(it) }
         HarnessControl.stealthMoves += endpoint
         outboundGeneration++
         stealthCandidates = plan.candidates

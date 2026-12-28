@@ -466,6 +466,122 @@ void diagnosticsControllerTests() {
       expect(h.transport.requests, isEmpty);
     });
 
+    // An OpenVPN recovery the encrypted storage keeps from ending: native code
+    // holds the interface, tries again and says why (recovery_issue). The same
+    // rules: told once per recovery, no error, gone with the recovery.
+    test('an OpenVPN recovery held by the storage says so once', () async {
+      final h = await _diagnosticHarness();
+      addTearDown(h.close);
+      await h.controller.setAutomaticDiagnostics(true);
+      Future<void> publish(String status, {String? code, String? issue}) async {
+        h.tunnel.emitState(
+          VpnRuntimeState.fromWire(<Object?, Object?>{
+            'status': status,
+            'protocol': 'openvpn',
+            'message_code': code,
+            'recovery_issue': issue,
+          }),
+        );
+        await pumpEventQueue();
+      }
+
+      Future<void> recovery([String? issue]) =>
+          publish('connecting', code: 'openvpn_reconnecting', issue: issue);
+
+      await publish('connected');
+      await recovery();
+      expect(h.controller.notice, isNull);
+      await recovery('secure_storage_read_failed');
+      expect(h.controller.tunnelState.isReconnecting, isTrue);
+      expect(h.controller.isTunnelActive, isTrue);
+      final AppNotice shown = h.controller.notice!;
+      expect(shown.titleKey, 'notice.native.title');
+      expect(shown.arguments['code'], 'secure_storage_read_failed');
+      // The same recovery goes on: kept, then dismissed for good.
+      await recovery();
+      expect(h.controller.notice, same(shown));
+      h.controller.clearNotice();
+      await recovery('secure_storage_read_failed');
+      expect(h.controller.notice, isNull);
+
+      // Another recovery tells it again; the tunnel back takes it away.
+      await publish('connected');
+      await recovery('secure_storage_write_failed');
+      expect(
+        h.controller.notice?.arguments['code'],
+        'secure_storage_write_failed',
+      );
+      await publish('connected');
+      expect(h.controller.notice, isNull);
+      // An error that ends the recovery takes its place.
+      await recovery('secure_storage_read_failed');
+      expect(h.transport.requests, isEmpty);
+      await publish('error', code: 'openvpn_connection_timeout');
+      expect(
+        h.controller.notice?.arguments['code'],
+        'openvpn_connection_timeout',
+      );
+    });
+
+    // The restore of the permanent VPN after a restart, held by the storage the
+    // same way: no tunnel, no error, and no other sign of it. Each of its tries
+    // publishes its own start, through which the notice stays.
+    test('a system restore held by the storage says so once', () async {
+      final h = await _diagnosticHarness();
+      addTearDown(h.close);
+      Future<void> publish(String status, {String? code, String? issue}) async {
+        h.tunnel.emitState(
+          VpnRuntimeState.fromWire(<Object?, Object?>{
+            'status': status,
+            'protocol': 'openvpn',
+            'message_code': code,
+            'recovery_issue': issue,
+          }),
+        );
+        await pumpEventQueue();
+      }
+
+      Future<void> restore([String? issue]) =>
+          publish('connecting', code: 'system_vpn_restoring', issue: issue);
+      Future<void> attempt() async {
+        await publish('preparing');
+        await publish('connecting');
+      }
+
+      await restore();
+      await attempt();
+      expect(h.controller.notice, isNull);
+      await restore('secure_storage_read_failed');
+      final AppNotice shown = h.controller.notice!;
+      expect(shown.arguments['code'], 'secure_storage_read_failed');
+      await attempt();
+      expect(h.controller.notice, same(shown));
+      await restore('secure_storage_read_failed');
+      expect(h.controller.notice, same(shown));
+      // Dismissed: the same restore does not bring it back.
+      h.controller.clearNotice();
+      await attempt();
+      await restore('secure_storage_read_failed');
+      expect(h.controller.notice, isNull);
+
+      // Another restore tells it again; the tunnel back takes it away.
+      await publish('connected');
+      await restore('secure_storage_read_failed');
+      expect(
+        h.controller.notice?.arguments['code'],
+        'secure_storage_read_failed',
+      );
+      await attempt();
+      await publish('connected');
+      expect(h.controller.notice, isNull);
+      // So does the stop that ends the restore.
+      await restore('secure_storage_read_failed');
+      expect(h.controller.notice, isNotNull);
+      await publish('idle');
+      expect(h.controller.notice, isNull);
+      expect(h.transport.requests, isEmpty);
+    });
+
     // The stalled recovery's notice never hides what follows it: an error
     // takes its place, and a stop by the user leaves nothing shown.
     test('the notice of a stalled stealth recovery gives way to the error '

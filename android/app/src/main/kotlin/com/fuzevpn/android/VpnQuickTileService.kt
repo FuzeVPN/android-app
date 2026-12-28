@@ -15,12 +15,14 @@ import android.util.Log
 import java.lang.ref.WeakReference
 import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicLong
+import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.cancel
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.launch
+import kotlinx.coroutines.withContext
 
 internal data class QuickTileSnapshot(
     val state: VpnState,
@@ -30,6 +32,8 @@ internal data class QuickTileSnapshot(
     val revision: Long = 0L,
     /** The app is carrying a connection request of its own (AndroidVpnBridge.appRequestPending). */
     val appRequest: Boolean = false,
+    /** Without a tunnel, the storage refused a read for a moment: [profile] and [canConnect] are not known. */
+    val unreadable: Boolean = false,
 ) {
     /**
      * No tunnel, and the app is on its way to one: the tile says an operation is under way and
@@ -95,7 +99,9 @@ class VpnQuickTileService : TileService() {
                 val requested = requestedRevision.get()
                 val runtime = AndroidVpnBridge.obtain(applicationContext)
                 val snapshot = try {
-                    runtime.quickTileSnapshot(deviceStopping)
+                    runtime.loadQuickTileSnapshot(deviceStopping) { withContext(Dispatchers.Main) { leaveTunnel(it) } }
+                } catch (cancelled: CancellationException) {
+                    throw cancelled // A later request reads again.
                 } catch (_: Exception) {
                     QuickTileSnapshot(if (deviceStopping) VpnState() else runtime.quickTileState(), null, false)
                 }
@@ -105,11 +111,29 @@ class VpnQuickTileService : TileService() {
         )
     }
 
+    // SystemUI keeps a click made on a lost binding and hands it over with the next one, just after its START. When
+    // this app's own request, made once the wait is over, brings that binding, the click was made on what the tile
+    // said long before: it decides nothing any more. A click of now binds the tile without any request.
+    private var expectsKeptClick = false
+    private var keptClickUntil = 0L
+
+    override fun onCreate() {
+        super.onCreate()
+        // Bound after an update: the request held back until then is made.
+        if (bindingLostUntil != 0L) {
+            expectsKeptClick = askedAt != 0L && SystemClock.uptimeMillis() - askedAt < BOUND_BY_REQUEST_MS
+            bindingLostUntil = 0L
+            SystemVpnResumeSentinel.tileBound(applicationContext)
+            requestListening(applicationContext)
+        }
+    }
+
     override fun onStartListening() {
         super.onStartListening()
         listeningInstance = WeakReference(this)
         tileDebug { "start listening" }
         snapshotLoader.startListening()
+        if (expectsKeptClick) { expectsKeptClick = false; keptClickUntil = SystemClock.uptimeMillis() + KEPT_CLICK_MS }
     }
 
     override fun onTileRemoved() {
@@ -118,6 +142,7 @@ class VpnQuickTileService : TileService() {
     }
 
     override fun onStopListening() {
+        keptClickUntil = 0L
         // It still draws until SystemUI lets it go: a read under way must reach the tile.
         if (!isStartingInstance(this)) snapshotLoader.stopListening()
         if (listeningInstance?.get() === this) listeningInstance = null
@@ -157,6 +182,11 @@ class VpnQuickTileService : TileService() {
 
     override fun onClick() {
         super.onClick()
+        if (SystemClock.uptimeMillis() < keptClickUntil) {
+            keptClickUntil = 0L
+            updateTile()
+            return
+        }
         onSystemUiInUse(applicationContext)
         // unlockAndRun goes through the tile this instance was first bound to: one left behind while the
         // device started answers nothing, and the click would be lost. Unlocked, nothing is to be asked.
@@ -255,6 +285,23 @@ class VpnQuickTileService : TileService() {
             answerDeviceStopping(snapshot.revision)
             return
         }
+        draw(tile, snapshot)
+        renderedRevision = snapshot.revision
+        answerDeviceStopping(snapshot.revision)
+        tileDebug { "render status=${snapshot.state.status} revision=${snapshot.revision}" }
+    }
+
+    /**
+     * The tunnel is over, but the storage does not say yet what the idle tile offers: an active tile would go on
+     * showing that tunnel meanwhile. An interruption is told at once; otherwise the tile is busy until the read ends.
+     * No revision is rendered: the STOP that follows this update asks for the read again.
+     */
+    private fun leaveTunnel(snapshot: QuickTileSnapshot) {
+        val tile = qsTile?.takeIf { it.state == Tile.STATE_ACTIVE } ?: return
+        draw(tile, snapshot.copy(appRequest = snapshot.appRequest || snapshot.state.status == VpnStatus.IDLE))
+    }
+
+    private fun draw(tile: Tile, snapshot: QuickTileSnapshot) {
         val state = snapshot.state
         val profile = snapshot.profile
         val localized = VpnForegroundService.localizedContext(this)
@@ -279,7 +326,7 @@ class VpnQuickTileService : TileService() {
                     protocolLabel,
                 )
             VpnStatus.DISCONNECTING -> localized.getString(R.string.vpn_tile_disconnecting)
-            VpnStatus.ERROR -> if (profile == null) {
+            VpnStatus.ERROR -> if (profile == null && !snapshot.unreadable) {
                 localized.getString(R.string.vpn_tile_setup_required)
             } else {
                 localized.getString(R.string.vpn_tile_interrupted, protocolLabel)
@@ -313,10 +360,7 @@ class VpnQuickTileService : TileService() {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) tile.subtitle = detail
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.R) tile.stateDescription = detail
         tile.updateTile()
-        renderedRevision = snapshot.revision
         tileDrawn = true
-        answerDeviceStopping(snapshot.revision)
-        tileDebug { "render status=${state.status} revision=${snapshot.revision}" }
     }
 
     @SuppressLint("StartActivityAndCollapseDeprecated")
@@ -391,6 +435,30 @@ class VpnQuickTileService : TileService() {
         private fun isStartingInstance(instance: VpnQuickTileService) =
             startingInstance?.get() === instance && SystemClock.elapsedRealtime() < settledAt + STARTING_INSTANCE_MS
 
+        // After an update, SystemUI may hold a binding that leads nowhere: no request until it has let it go
+        // (tileBindingLostMillis) or bound the tile again, even for a user who opens the app meanwhile. It counts
+        // the time awake (uptime) before it does, while its own start is told by the time since the device's.
+        @Volatile private var bindingLostUntil = 0L
+        // When the last request after that wait was made, 0 for none yet. SystemUI answers it at once, if at all: the first
+        // may have come too soon, and a later one then brings the binding, with the click kept all along.
+        @Volatile private var askedAt = 0L
+        private const val BOUND_BY_REQUEST_MS = 5_000L
+        // The kept click follows START at once; a click of now binds the tile at once, too, as it wakes this process.
+        internal const val KEPT_CLICK_MS = 1_000L
+        // The end of the wait comes this late, at least, in a process Android had frozen.
+        private const val THAWED_MS = 200L
+
+        /** What is left of the wait for a lost binding, 0 or less for none. */
+        internal fun bindingWaitMillis(): Long = bindingLostUntil - SystemClock.uptimeMillis()
+
+        /** The job of that wait woke this process: no click of now did, and the moment left to one is not needed. */
+        internal fun endBindingWait() {
+            if (bindingLostUntil != 0L) bindingLostUntil = SystemClock.uptimeMillis()
+        }
+
+        private fun quietMillis(): Long =
+            if (systemUiSettled) bindingWaitMillis() else maxOf(settledAt - SystemClock.elapsedRealtime(), bindingWaitMillis())
+
         private val afterDeviceStart = CoroutineScope(SupervisorJob() + Dispatchers.Main)
         private val waitingForSystemUi = AtomicBoolean()
         @Volatile private var systemUiSettled = false
@@ -442,19 +510,31 @@ class VpnQuickTileService : TileService() {
             (startingInstance ?: listeningInstance)?.get()?.refreshWhileListening()
         }
 
+        /** As the process starts, before any request: none for [millis] (0: no wait). */
+        internal fun holdRequests(millis: Long) {
+            if (millis <= 0) return
+            askedAt = 0L
+            bindingLostUntil = SystemClock.uptimeMillis() + millis
+        }
+
         private fun requestListening(context: Context) {
             if (!deviceStopping && startingInstance?.get()?.let(::isStartingInstance) == true) return
-            val wait = settledAt - SystemClock.elapsedRealtime()
-            if (wait > 0 && !systemUiSettled && !deviceStopping) {
+            val wait = quietMillis()
+            if (wait > 0 && !deviceStopping) {
                 // One later request stands for them all: the tile then reads the latest state.
                 if (waitingForSystemUi.compareAndSet(false, true)) afterDeviceStart.launch {
                     delay(wait)
+                    // Late: Android had frozen this process, and a click of now may be what woke it. It binds the tile first.
+                    if (bindingLostUntil != 0L && askedAt == 0L && bindingWaitMillis() < -THAWED_MS) {
+                        bindingLostUntil = SystemClock.uptimeMillis() + KEPT_CLICK_MS
+                    }
                     waitingForSystemUi.set(false)
                     requestListening(context)
                 }
                 // Read again: the user may have come meanwhile, before there was a wait to end.
-                if (!systemUiSettled) return
+                if (quietMillis() > 0) return
             }
+            askedAt = SystemClock.uptimeMillis()
             try {
                 requestListeningState(
                     context.applicationContext,

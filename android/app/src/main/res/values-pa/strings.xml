@@ -21,4 +21,5 @@
     <string name="vpn_notification_waiting_network">ਨੈੱਟਵਰਕ ਦੀ ਉਡੀਕ ਹੈ · %1$s</string>
     <string name="vpn_tile_waiting_network">ਨੈੱਟਵਰਕ ਦੀ ਉਡੀਕ ਹੈ · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
+    <string name="vpn_network_cut_by_update">ਅੱਪਡੇਟ ਤੋਂ ਬਾਅਦ ਐਪ ਕਿਸੇ ਵੀ ਸਰਵਰ ਨਾਲ ਕਨੈਕਟ ਨਹੀਂ ਹੋ ਸਕੀ। Android ਕਈ ਵਾਰ ਐਪ ਦਾ ਨੈੱਟਵਰਕ ਬਲਾਕ ਕਰ ਦਿੰਦਾ ਹੈ। ਡੀਵਾਈਸ ਮੁੜ ਚਾਲੂ ਕਰੋ।</string>
 </resources>

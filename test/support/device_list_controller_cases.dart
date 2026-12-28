@@ -185,6 +185,29 @@ class _DeviceServer extends _PreparedApi {
   }
 }
 
+/// The same for a guest, whose session is renewed once [renewal] completes.
+class _GuestDeviceServer extends _DeviceServer implements GuestApiRepository {
+  final renewing = Completer<void>(), renewal = Completer<void>();
+
+  @override
+  Future<GuestSessionResult> createGuestSession({
+    required String guestCredential,
+    bool termsAccepted = false,
+    bool privacyAccepted = false,
+  }) async {
+    // The renewal made ahead at the start may have asked before.
+    if (!renewing.isCompleted) renewing.complete();
+    await renewal.future;
+    return GuestSessionResult(
+      session: _session('session-renewed'),
+      userId: 'user-a',
+    );
+  }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 /// Only the node where the server has the device, with a profile still
 /// active, answers a handshake.
 class _NodeTunnel extends _PreparedTunnel implements QuickTilePlaceGateway {
@@ -291,10 +314,18 @@ Future<_DeviceHarness> _deviceHarness({
   Location? selected,
   bool stealth = false,
   bool registered = true,
+  Future<void> Function(Duration)? migrationDelay,
+  Duration Function()? storageClock,
+  _NodeTunnel? withTunnel,
+  _FakePreferences? preferences,
+  NativeVpnException? readFailure,
+  _DeviceServer? withServer,
+  _FakeSessionStore? withStore,
   void Function(_DeviceServer, _NodeTunnel)? prepare,
 }) async {
   const device = 'device-current';
-  final tunnel = _NodeTunnel()..keepEntries(device, locationId: at.id);
+  final tunnel = (withTunnel ?? _NodeTunnel())
+    ..keepEntries(device, locationId: at.id);
   final locations = [
     for (final location in [_frankfurt, _frankfurt02])
       Location.fromJson({
@@ -323,7 +354,7 @@ Future<_DeviceHarness> _deviceHarness({
         ? tunnel.amneziaKey
         : tunnel.wireGuardPublicKey;
   }
-  final server = _DeviceServer()
+  final server = (withServer ?? _DeviceServer())
     ..profilesByToken['session-a'] = _profile('user-a')
     ..locationsResult = locations
     ..at = locations.firstWhere((location) => location.id == at.id)
@@ -338,16 +369,19 @@ Future<_DeviceHarness> _deviceHarness({
     ..server = server
     ..tile = profiles.isEmpty ? null : at.id;
   prepare?.call(server, tunnel);
-  final store = _FakeSessionStore()..storedSession = _session('session-a');
+  final store = (withStore ?? _FakeSessionStore())
+    ..storedSession ??= _session('session-a')
+    ..readFailure = readFailure;
   if (registered) store.deviceIds['user-a'] = device;
   final controller = _controller(
     api: server,
     store: store,
-    preferences: _FakePreferences()
+    preferences: (preferences ?? _FakePreferences())
       ..selectedLocation = (selected ?? at).id
       ..selectedProtocol = preference.storageValue,
     tunnel: tunnel,
-    migrationDelay: (_) async {},
+    migrationDelay: migrationDelay ?? (_) async {},
+    storageClock: storageClock,
   );
   addTearDown(() async {
     controller.dispose();
@@ -423,8 +457,10 @@ void deviceListControllerTests() {
         expect(h.tunnel.cachedKeys, isEmpty);
         expect(h.server.registerDeviceCalls, isEmpty);
         expect(h.server.createdAmnezia, isEmpty);
-        // The cause replaces the advice to change protocol or network.
+        // The cause replaces the advice to change protocol or network, and
+        // the reason of that start in the status card with it.
         expect(h.controller.notice?.messageKey, 'devices.removed');
+        expect(h.controller.connectionFailure, same(h.controller.notice));
         h.tunnel.silence = null;
         await tap(h);
         expect(h.controller.isConnected, isTrue);
@@ -998,6 +1034,44 @@ void deviceListControllerTests() {
       expect(h.controller.notice, isNull);
     });
 
+    // A phone whose guest became an account on another one keeps a session
+    // that registers no device again.
+    const claimedElsewhere = UserProfile(
+      userId: 'user-a',
+      profileRedacted: true,
+      canManageAccount: false,
+    );
+
+    test('is sent to its account when only the account can register it', () async {
+      final h = await _deviceHarness(
+        profiles: {wg},
+        prepare: (server, tunnel) =>
+            server.profilesByToken['session-a'] = claimedElsewhere,
+      );
+      expect(h.controller.deviceNeedsAccount, isFalse);
+      h.server.removeDevice();
+      await h.controller.refreshDevices();
+      expect(h.controller.notice?.titleKey, 'notice.controller.title');
+      expect(h.controller.notice?.messageKey, 'guest.deviceBlocked');
+      expect(h.controller.noticeNeedsAccount, isTrue);
+      expect(h.controller.deviceNeedsAccount, isTrue);
+    });
+
+    test('is told first to stop a VPN that carries nothing any more', () async {
+      final h = await _deviceHarness(
+        profiles: {wg},
+        prepare: (server, tunnel) {
+          server.profilesByToken['session-a'] = claimedElsewhere;
+          tunnel.state = restoring;
+          server.removeDevice();
+        },
+      );
+      expect(h.controller.notice?.messageKey, 'guest.deviceRemovedVpnOn');
+      // Its sign-in would leave through that VPN.
+      expect(h.controller.noticeNeedsAccount, isFalse);
+      expect(h.tunnel.disconnectCalls + h.tunnel.disconnectByUserCalls, 0);
+    });
+
     test('a device still listed is told nothing', () async {
       final h = await opened(removed: false);
       expect(h.controller.tunnelState.isReconnecting, isTrue);
@@ -1032,6 +1106,8 @@ void deviceListControllerTests() {
       h.controller.clearNotice();
       await h.controller.refreshDevices();
       expect(h.controller.notice?.messageKey, 'devices.removed');
+      // No start failed: it is not the reason of one.
+      expect(h.controller.connectionFailure, isNull);
     });
 
     test(

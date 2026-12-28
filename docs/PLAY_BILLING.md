@@ -56,12 +56,13 @@ Play existant sans être actif pour ce compte, ou suspension signalée par le
 serveur). Avec un droit actif (web ou Google Play), ce reçu ne bloque aucun
 achat proposé : la restauration garde « Aucun achat à restaurer », sans raison
 Google Play ni action de gestion qu’un abonné web ne pourrait pas utiliser.
-Un reçu suspendu du compte, ou un droit serveur `past_due` fourni par
-`google_play` avant toute lecture, est présenté comme un abonnement suspendu à
-régulariser. Dans ces cas, sans droit actif et sans achat en attente, la carte,
-la page Premium et la sélection des offres ne proposent plus un paiement que
-Play refuserait : elles affichent « Gérer l’abonnement », qui ouvre les
-abonnements Google Play. Cette mémoire ne décide que de l’offre affichée :
+Un reçu suspendu du compte, ou un abonnement `google_play` que le serveur
+montre suspendu ou en pause (voir
+[les corrections du 24 décembre](#correction-des-sources-du-24-décembre-2026--une-raison-et-un-bouton-par-refus)),
+est présenté comme un abonnement suspendu à régulariser. Dans ces cas, sans
+droit actif et sans achat en attente, la carte, la page Premium et la sélection
+des offres ne proposent plus un paiement que Play refuserait : elles affichent
+« Gérer l’abonnement », qui ouvre les abonnements Google Play. Cette mémoire ne décide que de l’offre affichée :
 l’interface masque l’achat tant que la dernière lecture de la session montre
 un tel reçu, mais `purchase()` ne refuse jamais lui-même un lancement à partir
 d’elle, car le contrôle natif relit les reçus avant tout paiement.
@@ -73,7 +74,7 @@ observé avec la lecture (statut, accès, fournisseur ou échéance : expiration
 remboursement, fin de suspension). Ce reçu étant l’abonnement du compte lui-même,
 Play peut ne plus le détenir : l’achat redevient proposé, sauf si la même
 lecture montrait aussi un reçu d’un autre propriétaire ou si le serveur
-signale encore `past_due` pour `google_play`. Un reçu sans propriétaire ou
+montre encore cet abonnement suspendu ou en pause. Un reçu sans propriétaire ou
 d’un autre compte n’est pas lié au droit de ce compte et reste bloquant
 jusqu’à la lecture suivante. Un abonnement Play expiré, sans reçu détenu,
 reste réabonnable.
@@ -113,6 +114,50 @@ lettres, comme la date du premier débit de l’essai.
 
 Ces comportements sont couverts par des tests avec un faux Google Play ; aucun
 achat réel n’a été exécuté.
+
+### Correction des sources du 24 décembre 2026 : une raison et un bouton par refus
+
+Une seule table, `PurchaseBlock` dans `lib/billing_controller.dart`, donne pour
+chaque raison qui empêche un achat le message et le bouton utile. Les écrans ne
+choisissent ni l’un ni l’autre. « Abonnements bientôt disponibles » n’existe
+plus : ce texte servait de réponse à tout ce qui n’avait pas de message.
+
+| Raison | Message | Bouton |
+| --- | --- | --- |
+| Contexte d’achat illisible : `429`, `5xx`, réponse invalide | Service temporairement indisponible | « Réessayer » |
+| Même lecture, réseau du téléphone en cause | Celui de ce réseau (hors ligne, page d’accueil du Wi-Fi, API injoignable) | « Réessayer » |
+| Accès d’un compte inscrit refusé (`401`) même après son renouvellement | Session expirée | « Réessayer » |
+| `purchase_allowed: false`, adresse e-mail non confirmée d’après le profil | Confirmer l’adresse | « Renvoyer l’e-mail », puis « Réessayer », qui relit aussi le profil |
+| `purchase_allowed: false`, autre raison | Le compte ne peut pas s’abonner pour le moment : paiement ou remboursement en cours, ou profil incomplet | « Réessayer » |
+| Abonnement Google Play suspendu ou en pause | Abonnement suspendu | « Gérer l’abonnement » |
+| Reçu d’un autre compte, ou refusé pour de bon par le serveur | Abonnement Google Play qui n’est pas actif pour ce compte | « Gérer l’abonnement » |
+| Paiement en attente, ou achat à revérifier | Attente ou vérification à reprendre | « Restaurer les achats » |
+
+- **Suspension et pause.** Le serveur les décrit toutes deux par
+  `status: "canceled"`, `has_access: false` et `cancel_at_period_end: false`. Une
+  vraie résiliation porte `cancel_at_period_end: true`. L’application reconnaît
+  cette forme, et l’ancienne (`past_due`). Le refus du serveur la confirme même
+  quand le compte Google Play du téléphone ne détient aucun reçu.
+- **Accès d’un invité refusé.** Un `401` à une lecture d’abonnement, du contexte
+  d’achat ou à une vérification renouvelle une fois l’accès de l’invité, comme
+  toute autre requête. Une restauration demandée reprend d’elle-même dans la
+  session renouvelée et dit ce qu’elle a trouvé ; un achat est à demander de
+  nouveau. Un second `401` à la même demande garde la session et ne la
+  renouvelle plus. Il indique un service indisponible, comme un renouvellement
+  refusé par le serveur : le réseau du téléphone n’est mis en cause que si c’est
+  lui qui a empêché le renouvellement.
+- **Catalogue.** « Google Play n’est pas disponible sur cet appareil » est
+  réservé au code natif `unavailable`. Toute autre erreur invite à réessayer.
+- **Accès déjà ouvert.** Google Play gère les abonnements `google_play` ; le
+  site gère tous les autres paiements, quel que soit leur fournisseur
+  (`sumup`, `paypal`, `nowpayments` ou un futur). Un accès offert (`admin`) ne se
+  gère nulle part.
+- **Connexion à Google Play.** Le pont natif n’appelle le SDK qu’une fois la
+  connexion établie. Avec la reconnexion automatique, `BillingClient.isReady`
+  vaut vrai avant toute connexion : le premier appel de l’application recevait
+  alors `SERVICE_DISCONNECTED`, présenté comme un appareil sans Google Play, ou
+  bloquait l’écran. Une connexion perdue est rétablie avant l’appel suivant,
+  sans changer de client. L’attente reste bornée à **12 secondes**.
 
 ## Catalogue et prix
 
@@ -204,8 +249,13 @@ si la plus récente échoue. Une réponse antérieure à la dernière vérificat
 d’un achat n’autorise rien. Le contrôle natif interroge aussi les
 achats détenus : un achat `premium` déjà acheté, suspendu ou pending bloque une seconde
 charge. Les prix Play peuvent rester visibles lorsque le contexte API est
-indisponible, avec « Abonnements bientôt disponibles » et le bouton de paiement
-désactivé.
+indisponible : le bouton de paiement est alors désactivé, et l’écran dit que le
+service est temporairement indisponible et propose « Réessayer ».
+
+Le serveur n’envoie que `purchase_allowed: false`, sans la raison de son refus.
+L’application ne nomme donc que celles qu’elle connaît par ailleurs : reçu ou
+abonnement Google Play, adresse à confirmer. Pour les autres, elle cite les
+causes possibles.
 
 ## Vérification — contrat client
 
@@ -282,7 +332,10 @@ bloquer un droit durable à cause de ce champ facultatif.
 
 | HTTP | Code | Traitement attendu |
 | --- | --- | --- |
-| **503** | `google_play_unavailable` | Google est temporairement indisponible ou inaccessible. Aucun nouveau droit ; permettre une reprise explicite. |
+| **401** | `unauthorized` | Accès refusé. Le renouveler une fois, pour un compte comme pour un invité ; ensuite, message de session expirée ou de service indisponible, jamais un refus d’achat. |
+| **429**, **5xx** | tout code | Panne passagère : rien n’est refusé. Aucun nouveau droit ; dire que le service est indisponible, ou l’achat à revérifier, et permettre une reprise explicite. |
+| **503** | `google_play_unavailable` | Google est temporairement indisponible ou inaccessible. Même traitement. |
+| **409** | `google_play_purchase_conflict` | L’état de l’achat côté serveur demande une nouvelle vérification, à reprendre comme après une panne passagère. Ne pas proposer un second achat entre-temps. |
 | **400** | `google_play_purchase_invalid` | Achat ou jeton invalide. Aucun nouveau droit ; bloquer un second achat et proposer la gestion dans Google Play. |
 | **409** | `google_play_account_mismatch` | Le propriétaire ne correspond pas au compte FuzeVPN. Ne pas transférer l’achat ; même blocage. |
 | **409** | `google_play_purchase_unsupported` | Produit, plan ou type d’achat non pris en charge. Aucun nouveau droit ; même blocage. |

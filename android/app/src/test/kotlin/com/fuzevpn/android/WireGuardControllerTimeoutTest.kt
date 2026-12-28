@@ -269,8 +269,14 @@ internal class WireGuardWorkerFixture : AutoCloseable {
         override fun getApplicationContext(): Context = this
     }
 
-    class Preferences : SharedPreferences {
-        private val values = mutableMapOf<String, Any?>()
+    class Preferences(private val disk: MutableMap<String, Any?> = mutableMapOf()) : SharedPreferences {
+        private val values = disk.toMutableMap()
+
+        /** No room left on the disk: a commit is refused, what it changed in memory stays, as on Android. */
+        @Volatile var full = false
+
+        /** The file as the next process of the app reads it. */
+        fun reopen() = Preferences(disk)
 
         override fun getAll(): MutableMap<String, *> = synchronized(values) { values.toMutableMap() }
         override fun getString(key: String, defValue: String?): String? = synchronized(values) { values[key] as String? ?: defValue }
@@ -302,8 +308,9 @@ internal class WireGuardWorkerFixture : AutoCloseable {
             override fun commit(): Boolean {
                 synchronized(values) {
                     changes.forEach { (key, value) -> if (value == null) values.remove(key) else values[key] = value }
+                    if (!full) { disk.clear(); disk.putAll(values) }
                 }
-                return true
+                return !full
             }
             override fun apply() {
                 commit()

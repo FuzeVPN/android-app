@@ -41,6 +41,10 @@ class AppLocalizationsMg extends AppLocalizations {
       'Voatahiry ny fidirana. Andramo indray mba hamerina ny kaonty; mbola afaka mitantana ny fifandraisana VPN eto ianareo.';
 
   @override
+  String get network_cutByUpdate =>
+      'Mbola tsy nifandray tamin’ny mpizara na iray aza ny fampiharana taorian’ny fanavaozana azy. Indraindray, sakanan’ny Android ny tambajotrany. Vonoy ary alefaso indray ny fitaovana.';
+
+  @override
   String get action_retry => 'Andramo indray';
 
   @override
@@ -281,11 +285,11 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get splitTunnel_lockdownActive =>
-      'Mandeha ao amin’ny Android ny “Sakano ny fifandraisana tsy misy VPN”: tsy misy fidirana amin’ny Internet mihitsy ireo fampiharana misy marika.';
+      'Mandeha ao amin’ny Android ny “Sakano ny fifandraisana tsy misy VPN” (Bloquer les connexions sans VPN): tsy misy fidirana amin’ny Internet mihitsy ireo fampiharana misy marika.';
 
   @override
   String get splitTunnel_lockdownNote =>
-      'Raha mandeha ao amin’ny Android ny “Sakano ny fifandraisana tsy misy VPN”, tsy misy fidirana amin’ny Internet mihitsy ireo fampiharana misy marika.';
+      'Raha mandeha ao amin’ny Android ny “Sakano ny fifandraisana tsy misy VPN” (Bloquer les connexions sans VPN), tsy misy fidirana amin’ny Internet mihitsy ireo fampiharana misy marika.';
 
   @override
   String get connection_location => 'Toerana';
@@ -301,7 +305,7 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Atolotra. Ny fifandraisana haingana indrindra no ampiasain’ny FuzeVPN, ary tsy manova protocole izy raha tsy misakana izany ny tambajotranao. Tsy mila manamboatra na inona na inona ianao.';
+      'Atolotra. Ny fifandraisana haingana indrindra no ampiasain’ny FuzeVPN, ary tsy manova protocole izy raha tsy misakana izany ny tambajotranareo. Tsy mila manamboatra na inona na inona ianareo.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -328,7 +332,7 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get connection_renewAmneziaBody =>
-      'Nofoanana ny fahazoanao mampiasa AmneziaWG. Hamorona fanalahidy vaovao roa mifameno amin’ity fitaovana ity ny FuzeVPN mba hahafahanao mifandray indray.';
+      'Nofoanana ny fahazoanareo mampiasa AmneziaWG. Hamorona fanalahidy vaovao roa mifameno amin’ity fitaovana ity ny FuzeVPN mba hahafahanareo mifandray indray.';
 
   @override
   String get connection_amneziaActivating =>
@@ -353,7 +357,7 @@ class AppLocalizationsMg extends AppLocalizations {
   String get connection_connect => 'Hifandray';
 
   @override
-  String get connection_connecting => 'Mifandray…';
+  String get connection_connecting => 'Eo am-pifandraisana…';
 
   @override
   String get connection_disconnect => 'Hiala';
@@ -440,20 +444,21 @@ class AppLocalizationsMg extends AppLocalizations {
   String get status_preparingDetail => 'Manomana ny fifandraisana azo antoka.';
 
   @override
-  String get status_reconnecting => 'Mifandray indray…';
+  String get status_reconnecting => 'Eo am-pifandraisana indray…';
 
   @override
   String get status_reconnectingDetail =>
       'Voatapaka ny fifandraisana. Mijanona voasakana ny trafika mandra-pifandraisan’ny VPN indray.';
 
   @override
-  String get status_connecting => 'Mifandray';
+  String get status_connecting => 'Eo am-pifandraisana';
 
   @override
-  String get status_connectingDetail => 'Mifandray amin’ny mpizara VPN…';
+  String get status_connectingDetail =>
+      'Eo am-pifandraisana amin’ny mpizara VPN…';
 
   @override
-  String get status_connected => 'Nifandray';
+  String get status_connected => 'Efa mifandray';
 
   @override
   String get status_connectedDetail => 'Mavitrika ny fifandraisana VPN.';
@@ -477,7 +482,7 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Misy VPN hafa mavitrika. Raha napetraka ho “VPN mavitrika mandrakariva” izy, vonoy izany ao amin’ny fikirana VPN an’ny Android.';
+      'Misy VPN hafa mavitrika, na napetraka ho “VPN mavitrika mandrakariva” (VPN permanent). Raha izany no nametrahana azy, vonoy ao amin’ny fikirana VPN an’ny Android io safidy io.';
 
   @override
   String get status_unprotectedDetail =>
@@ -741,7 +746,7 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Atombohy indray ny fifandraisana ary ekeno ny fangatahana alalana Android.';
+      'Ekeno ny fangatahana Android. Raha tsy hita, vonoy ny “VPN mavitrika mandrakariva” an’ny fampiharana hafa.';
 
   @override
   String get notice_wireguardTimeout_title => 'Tsy mamaly ny mpizara';
@@ -835,7 +840,7 @@ class AppLocalizationsMg extends AppLocalizations {
       'vpn_permission_denied':
           'Nolavin’ny Android ny alalana VPN. Atombohy indray ny fifandraisana ary ekeno ny fangatahana avy amin’ny rafitra.',
       'vpn_permission_other_vpn':
-          'Tsy nanome alalana VPN ho an’ny FuzeVPN ny Android satria misy fampiharana VPN hafa mavitrika. Raha napetraka ho “VPN mavitrika mandrakariva” izy, vonoy izany ao amin’ny fikirana VPN an’ny Android, dia andramo indray.',
+          'Tsy nanome alalana VPN ho an’ny FuzeVPN ny Android satria misy fampiharana VPN hafa mavitrika. Raha napetraka ho “VPN mavitrika mandrakariva” (VPN permanent) izy, vonoy izany ao amin’ny fikirana VPN an’ny Android, dia andramo indray.',
       'revoked_identity_device_limit':
           'Nesorina ny fidirana VPN an’ity fitaovana ity ary efa feno ny isan’ny fitaovana. Esory fitaovana iray ao amin’ny Kaonty → Hitantana ny fitaovako.',
       'tunnel_start_unexpected':
@@ -869,7 +874,7 @@ class AppLocalizationsMg extends AppLocalizations {
       'stealth_preference_unavailable':
           'Tsy azo ampiasaina amin’izao ny Stealth. Andramo indray na misafidiana protokole hafa.',
       'stealth_update_required':
-          'Mila dikan-teny FuzeVPN vaovao kokoa ny Stealth. Havaozy avy amin’ny Google Play ny fampiharana.',
+          'Mila version FuzeVPN vaovao kokoa ny Stealth. Havaozy avy amin’ny Google Play ny fampiharana.',
       'other':
           'Tsy vita ny asa. Andramo indray na alefaso any amin’ny fanohanana ny kaody diagnostika.',
     });
@@ -995,7 +1000,7 @@ class AppLocalizationsMg extends AppLocalizations {
       'network_offline':
           'Jereo ny Wi-Fi na ny angona finday, avy eo andramo indray.',
       'network_captive_portal':
-          'Mangataka anao hiditra amin’ny pejy web-ny ity tambajotra ity. Midira, avy eo andramo indray.',
+          'Mangataka anareo hiditra amin’ny pejy web-ny ity tambajotra ity. Midira, avy eo andramo indray.',
       'network_unvalidated':
           'Toa tsy manome fidirana amin’ny Internet ity tambajotra ity. Andramo tambajotra hafa.',
       'api_unreachable':
@@ -1011,6 +1016,18 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get notice_retryLater => 'Andramo indray afaka fotoana fohy.';
+
+  @override
+  String get notice_tooManyAttempts =>
+      'Betsaka loatra ny fanandramana. Miandrasa alohan’ny hanandramana indray; mety haharitra hatramin’ny adiny iray izany.';
+
+  @override
+  String get notice_claimPending =>
+      'Efa nisy famandrihana voaloa tamin’ity adiresy e-mail ity. Mba hamoronana ny kaonty, sokafy ny e-mail vao nalefanay taminareo.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Misy fividianana mbola mandeha ao amin’ny tranonkala amin’ity adiresy mailaka ity. Fenoy na foano ilay fividianana, na ampiasao adiresy hafa.';
 
   @override
   String notice_retryAfter(int seconds) {
@@ -1105,11 +1122,13 @@ class AppLocalizationsMg extends AppLocalizations {
       'openvpn_identity_inconsistent':
           'Tsy mifanaraka ny fanamarinan-tena OpenVPN',
       'tls_handshake_failed': 'Nolavina ny fifampiraharahana OpenVPN',
-      'tls_alert_unknown_ca': 'Tsy fantatra ny sertifikan’ny mpanjifa OpenVPN',
-      'tls_alert_bad_certificate': 'Nolavina ny sertifikan’ny mpanjifa OpenVPN',
+      'tls_alert_unknown_ca':
+          'Tsy fantatra ny sertifika OpenVPN an’ity fitaovana ity',
+      'tls_alert_bad_certificate':
+          'Nolavina ny sertifika OpenVPN an’ity fitaovana ity',
       'tls_alert_unsupported_certificate': 'Tsy tohanana ny sertifika OpenVPN',
       'tls_client_certificate_required':
-          'Ilaina ny sertifikan’ny mpanjifa OpenVPN',
+          'Ilaina ny sertifika OpenVPN an’ity fitaovana ity',
       'tls_alert_misc': 'Fampitandremana TLS OpenVPN',
       'tls_signature_algorithm_rejected': 'Tsy tohanana ny sonia OpenVPN',
       'tls_handshake_rejected': 'Nolavina ny fifampiraharahana TLS OpenVPN',
@@ -1137,9 +1156,8 @@ class AppLocalizationsMg extends AppLocalizations {
       'openvpn_stopped_before_connected':
           'Niato talohan’ny fifandraisana ny OpenVPN',
       'openvpn_auth_failed': 'Nolavina ny fanamarinana OpenVPN',
-      'openvpn_client_setup_failed':
-          'Tsy nahomby ny fametrahana ny mpanjifa OpenVPN',
-      'openvpn_client_halted': 'Voatapaka ny mpanjifa OpenVPN',
+      'openvpn_client_setup_failed': 'Tsy nahomby ny fanomanana ny OpenVPN',
+      'openvpn_client_halted': 'Voatapaka ny OpenVPN',
       'openvpn_client_restart': 'Nangatahana ny fanombohana indray OpenVPN',
       'openvpn_inactive_timeout': 'Tsy nisy hetsika ela loatra ny OpenVPN',
       'openvpn_session_expired': 'Lany daty ny fidirana OpenVPN',
@@ -1176,7 +1194,7 @@ class AppLocalizationsMg extends AppLocalizations {
       'stealth_engine_unavailable': 'Tsy misy ny Stealth',
       'stealth_handshake_timeout': 'Tsy namaly ny Stealth',
       'cached_profile_unavailable': 'Tsy misy fifandraisana voatahiry',
-      'other': 'Hadisoana VPN anatiny tsy voasokajy',
+      'other': 'Hadisoana VPN tsy fantatra',
     });
     return '$_temp0';
   }
@@ -1223,7 +1241,7 @@ class AppLocalizationsMg extends AppLocalizations {
       'vpn_permission_denied':
           'Avelao ny FuzeVPN ao amin’ny fangatahana Android mba hanohizana.',
       'vpn_permission_other_vpn':
-          'Tsy nanome alalana VPN ho an’ny FuzeVPN ny Android satria misy fampiharana VPN hafa mavitrika. Raha napetraka ho “VPN mavitrika mandrakariva” izy, vonoy izany ao amin’ny fikirana VPN an’ny Android, dia andramo indray.',
+          'Tsy nanome alalana VPN ho an’ny FuzeVPN ny Android satria misy fampiharana VPN hafa mavitrika. Raha napetraka ho “VPN mavitrika mandrakariva” (VPN permanent) izy, vonoy izany ao amin’ny fikirana VPN an’ny Android, dia andramo indray.',
       'vpn_permission_request_failed':
           'Tsy afaka nanokatra ny efijery alalana VPN ny Android.',
       'wireguard_foreground_service_unavailable':
@@ -1281,7 +1299,7 @@ class AppLocalizationsMg extends AppLocalizations {
       'tls_alert_unsupported_certificate':
           'Tsy manohana ny karazana sertifika voaaro ampiasain’ny Android ny mpizara.',
       'tls_client_certificate_required':
-          'Mitaky sertifikan’ny mpanjifa ny mpizara, nefa tsy afaka nanolotra iray ny OpenVPN Core.',
+          'Mitaky ny sertifikan’ity fitaovana ity ny mpizara, nefa tsy afaka nanolotra azy ny OpenVPN Core.',
       'tls_alert_misc':
           'Nandefa fampitandremana TLS ivelan’ny sokajy sertifika sy version ny mpizara.',
       'tls_signature_algorithm_rejected':
@@ -1289,7 +1307,7 @@ class AppLocalizationsMg extends AppLocalizations {
       'tls_handshake_rejected':
           'Nampiato ny fifampiraharahana TLS talohan’ny fifandraisana ny mpizara.',
       'tls_version_rejected':
-          'Tsy nahita version TLS iraisana ny mpanjifa sy ny mpizara.',
+          'Tsy nahita version TLS iraisana ny fampiharana sy ny mpizara.',
       'tls_certificate_expired':
           'Efa lany daty ny sertifika nasehoina nandritra ny fifandraisana.',
       'tls_certificate_revoked':
@@ -1332,9 +1350,9 @@ class AppLocalizationsMg extends AppLocalizations {
       'openvpn_auth_failed':
           'Nolavin’ny mpizara OpenVPN ny fanamarinana ny profil.',
       'openvpn_client_setup_failed':
-          'Tsy afaka nanomboka ny mpanjifa ny OpenVPN Core talohan’ny fifandraisana tambajotra.',
+          'Tsy vitan’ny OpenVPN Core ny fanomanana talohan’ny fifandraisana tamin’ny tambajotra.',
       'openvpn_client_halted':
-          'Nahazo fampiatoana farany ny mpanjifa ny OpenVPN Core.',
+          'Nahazo baiko hampiato ny fifandraisana ny OpenVPN Core.',
       'openvpn_client_restart':
           'Nangataka fanombohana indray ny fidirana fitaterana ny OpenVPN Core.',
       'openvpn_inactive_timeout':
@@ -1350,8 +1368,9 @@ class AppLocalizationsMg extends AppLocalizations {
       'openvpn_ntlm_crypto_unavailable':
           'Mangataka fanafenana NTLM ny profil, izay tsy misy ao amin’ity version ity.',
       'openvpn_feature_unsupported':
-          'Mila endri-javatra tsy misy ao amin’ity mpanjifa Android ity ny profil na ny mpizara.',
-      'network_unavailable': 'Tsy misy tambajotra ara-batana azo ampiasaina.',
+          'Mila endri-javatra tsy misy ao amin’ity fampiharana Android ity ny profil na ny mpizara.',
+      'network_unavailable':
+          'Tsy misy tambajotra Wi-Fi na angona finday azo ampiasaina.',
       'network_lost':
           'Nampiatoina ny tunnel taorian’ny fahaverezan’ny tambajotra.',
       'certificate_validation_failed':
@@ -1391,13 +1410,13 @@ class AppLocalizationsMg extends AppLocalizations {
       'stealth_entries_unavailable':
           'Mila profil WireGuard miasa ny Stealth. Andramo indray rehefa azo tratrarina ny FuzeVPN na misafidiana protokole hafa.',
       'stealth_engine_unavailable':
-          'Tsy afaka manomboka amin’ity fitaovana ity ny Stealth. Safidio ny Ho azy na WireGuard.',
+          'Tsy afaka manomboka amin’ity fitaovana ity ny Stealth. Misafidiana protokole hafa.',
       'stealth_handshake_timeout':
-          'Tsy namaly tamin’ny alalan’ny Stealth ny tonelina. Andramo indray any aoriana na misafidiana toerana hafa.',
+          'Tsy namaly tamin’ny alalan’ny Stealth ny mpizara. Andramo indray any aoriana na misafidiana protokole hafa.',
       'cached_profile_unavailable':
           'Tsy azo tratrarina ny FuzeVPN ary tsy misy fifandraisana voatahiry mifanaraka amin’ity toerana ity. Andramo indray any aoriana.',
       'other':
-          'Tsy nahomby ny sampana anatiny tsy voarakitra. Alefaso any amin’ny fanohanana ny kaody diagnostika aseho eto ambany.',
+          'Nisedra hadisoana tsy fantatra ny VPN. Alefaso any amin’ny fanohanana ny kaody aseho eto ambany.',
     });
     return '$_temp0';
   }
@@ -1425,6 +1444,10 @@ class AppLocalizationsMg extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Tsy voamarina ny fifandraisana OpenVPN. Nampiatoina izy mba hiarovana. Andramo indray.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Tsy afaka nitahiry ny angon-drakitra voaaro ny fampiharana. Manafaha toerana fitehirizana ao amin’ny fitaovana, avy eo andramo indray.';
 
   @override
   String get openvpnCleanup_title => 'Nofoanana ny profil OpenVPN';
@@ -1485,7 +1508,7 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'Nampandehana ny VPN mavitrika mandrakariva; alefaso ny fanakanana ivelan’ny VPN';
+      'Mandeha ny “VPN mavitrika mandrakariva”; alefaso ny fanakanana ivelan’ny VPN';
 
   @override
   String get protection_inactive => 'Tsy mavitrika ny fiarovana ny rafitra';
@@ -1792,8 +1815,15 @@ class AppLocalizationsMg extends AppLocalizations {
       'Ampiharina amin’izao fotoana izao ny safidinareo, saingy tsy voatahiry. Andramo indray mba hitazonana azy aorian’ny fanakatonana ny fampiharana.';
 
   @override
+  String get notice_choicesUnread_title => 'Tsy voavaky ny safidinareo';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Tsy afaka namaky ny protokole na ny toerana nofidinareo ny fampiharana. Hamarino ny protokole sy ny toerana aseho.';
+
+  @override
   String get connection_androidDisconnectHint =>
-      'Raha mbola mitazona ny VPN mavitrika ny Android, vonoy ny “VPN mavitrika mandrakariva” ao amin’ny fikirana izay misokatra.';
+      'Raha mbola mitazona ny VPN mavitrika ny Android, vonoy ny “VPN mavitrika mandrakariva” (VPN permanent) ao amin’ny fikirana izay misokatra.';
 
   @override
   String get protection_learnMore => 'Fantaro ny momba ny fiarovana Android';
@@ -1834,7 +1864,7 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get protection_guideStep3 =>
-      'Alefaso ny “VPN mavitrika mandrakariva”, avy eo ny “Sakano ny fifandraisana tsy misy VPN”, raha misy ireo safidy ireo.';
+      'Alefaso ny “VPN mavitrika mandrakariva” (VPN permanent), avy eo ny “Sakano ny fifandraisana tsy misy VPN” (Bloquer les connexions sans VPN), raha misy ireo safidy ireo.';
 
   @override
   String get protection_guideManufacturers =>
@@ -1845,7 +1875,7 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get protection_guideDisable =>
-      'Ao amin’ireo fikirana ireo ihany, vonoy ny fanakanana ny fifandraisana tsy misy VPN mba hamela ny fidirana amin’ny Internet tsy misy VPN. Vonoy koa ny VPN mavitrika mandrakariva raha tsy irinareo intsony ny hanombohan’ny Android azy indray.';
+      'Ao amin’ireo fikirana ireo ihany, vonoy ny “Sakano ny fifandraisana tsy misy VPN” (Bloquer les connexions sans VPN) mba hamela ny fidirana amin’ny Internet tsy misy VPN. Vonoy koa ny “VPN mavitrika mandrakariva” (VPN permanent) raha tsy irinareo intsony ny hanombohan’ny Android azy indray.';
 
   @override
   String get protection_guideManual =>
@@ -2066,7 +2096,7 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get externalLink_elsewhere =>
-      'Sokafy aminʼny findainao na ordinateranao ity rohy ity.';
+      'Sokafy amin’ny findainareo na ordinateranareo ity rohy ity.';
 
   @override
   String get externalLink_copy => 'Kopio ny rohy';
@@ -2111,7 +2141,7 @@ class AppLocalizationsMg extends AppLocalizations {
   String get billing_continue => 'Hanohy amin’ny Google Play';
 
   @override
-  String get billing_restore => 'Hamerina ny fividianana';
+  String get billing_restore => 'Hamerina ny famandrihana efa novidina';
 
   @override
   String get billing_manage => 'Hitantana ny famandrihana';
@@ -2135,7 +2165,8 @@ class AppLocalizationsMg extends AppLocalizations {
       'Tsy misy drafitra azo ampiasaina amin’izao fotoana izao. Andramo indray any aoriana.';
 
   @override
-  String get billing_comingSoon => 'Ho avy tsy ho ela ny famandrihana.';
+  String get billing_purchaseRefused =>
+      'Tsy afaka mamandrika amin’izao fotoana izao ity kaonty ity. Mety mbola misy fandoavana na famerenam-bola tsy vita, na mety tsy feno ny mombamomba anareo: jereo ao amin’ny tranonkalan’ny FuzeVPN izany, na andramo indray any aoriana.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2180,7 +2211,7 @@ class AppLocalizationsMg extends AppLocalizations {
   String get billing_checkingAccess => 'Manamarina ny fidirana…';
 
   @override
-  String get billing_restoring => 'Mamerina ny fividianana…';
+  String get billing_restoring => 'Mamerina ny famandrihana efa novidina…';
 
   @override
   String get billing_pending =>
@@ -2198,11 +2229,11 @@ class AppLocalizationsMg extends AppLocalizations {
       'Mavitrika ny famandrihana. Vonona ny fidirana Premium.';
 
   @override
-  String get billing_restored => 'Voaverina ny fividianana.';
+  String get billing_restored => 'Tafaverina ny famandrihana efa novidinareo.';
 
   @override
   String get billing_restoreEmpty =>
-      'Tsy misy fividianana azo averina ho an’ity kaonty Google Play ity.';
+      'Tsy misy famandrihana efa novidina azo averina ho an’ity kaonty Google Play ity.';
 
   @override
   String get billing_catalogError =>
@@ -2214,11 +2245,11 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get billing_verificationError =>
-      'Tsy azo ampiasaina vonjimaika ny fanamarinana ny fividianana. Tsindrio ny “Hamerina ny fividianana” mba hanandrana indray.';
+      'Tsy azo ampiasaina vonjimaika ny fanamarinana ny fividianana. Tsindrio ny “Hamerina ny famandrihana efa novidina” mba hanandrana indray.';
 
   @override
   String get billing_restoreError =>
-      'Tsy afaka namerina ny fividianana. Andramo indray.';
+      'Tsy tafaverina ny famandrihana efa novidinareo. Andramo indray.';
 
   @override
   String get billing_managementError =>
@@ -2254,7 +2285,7 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get guest_accountDescription =>
-      'Avereno ny fividianana amin’ny kaonty Google Play mitovy mba hampiasana ny famandrihana amin’ny fitaovana hafa.';
+      'Azonareo averina amin’ny fitaovana hafa ny famandrihana efa novidinareo, raha mampiasa ilay kaonty Google Play ihany ianareo.';
 
   @override
   String get guest_existingSubscriberSignIn =>
@@ -2285,8 +2316,28 @@ class AppLocalizationsMg extends AppLocalizations {
       'Efa mifandray amin’ny kaonty FuzeVPN iray ity fividianana ity. Midira amin’io kaonty io mba hahazoana miditra amin’ny famandrihana.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Raha tsy misy kaonty, tsy azo soratana indray ity fitaovana ity. Mamorona ny kaontinareo na midira mba hampiasana eto ny famandrihanareo.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Nesorina tamin’ny kaontinareo ity fitaovana ity, ka tsy afaka mandeha intsony ny VPN ao aminy. Ajanony io VPN io, avy eo midira amin’ny kaontinareo mba hanoratana indray ilay fitaovana.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Efa nofenoin’ireo FuzeVPN napetraka taloha ny isan’ny fitaovana avelan’ny famandrihanareo. Mamorona ny kaontinareo na midira mba hijerena azy ireo sy hanesorana iray.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Feno na tsy azo ampiasaina ny mpizara ampiasain’ity fitaovana ity amin’izao. Andramo indray any aoriana. Raha te hiova toerana avy hatrany ianareo, mamorona ny kaontinareo na midira.';
+
+  @override
+  String get guest_removeDevice =>
+      'Mampiasa ny FuzeVPN ianareo nefa tsy tafiditra amin’ny kaonty. Rehefa voaesotra ity fitaovana ity, mety tsy hahazo mampiasa ny famandrihanareo intsony izy. Mba tsy ho very izany fidirana izany, mamorona aloha ny kaontinareo na midira.';
+
+  @override
   String get guest_signOutWarning =>
-      'Afaka mahazo indray ny famandrihana ianareo amin’ny alalan’ny famerenana ny fividianana amin’ny kaonty Google Play mitovy.';
+      'Mbola azonareo averina ny famandrihana efa novidinareo, raha mampiasa ilay kaonty Google Play ihany ianareo.';
 
   @override
   String get guest_profileUnavailable =>
@@ -2314,7 +2365,7 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get guest_restoreError =>
-      'Tsy voaverina ny fividianana. Andramo indray amin’ny kaonty Google Play nampiasaina tamin’ny fividianana.';
+      'Tsy tafaverina ny famandrihana efa novidinareo. Andramo indray amin’ny kaonty Google Play nampiasaina tamin’ny fividianana.';
 
   @override
   String get guest_claimSuccess =>
@@ -2331,6 +2382,15 @@ class AppLocalizationsMg extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Tsy azo arovana ny fidirana ao amin’ity fitaovana ity. Andramo indray.';
+
+  @override
+  String get guest_storageLost =>
+      'Tsy azo vakiana intsony amin’ity fitaovana ity ny angon-drakitra voaaro an’ny fampiharana. Midira indray.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Raha efa nanao famandrihana tsy nisy kaonty ianareo, safidio ny “$restore”.';
+  }
 
   @override
   String get guest_premiumRequired =>

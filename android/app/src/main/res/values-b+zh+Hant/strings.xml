@@ -21,4 +21,5 @@
     <string name="vpn_notification_waiting_network">等待網路 · %1$s</string>
     <string name="vpn_tile_waiting_network">等待網路 · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
+    <string name="vpn_network_cut_by_update">應用程式自更新以來，尚未連上任何伺服器：Android 有時會封鎖其網路。請重新啟動裝置。</string>
 </resources>

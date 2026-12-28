@@ -90,10 +90,12 @@ class ConnectivityBindRaceWiringTest {
         val failure = block(bridge, "private fun handleOpenVpnFailure(")
         assertFalse(failure, failure.contains(
             "if (reconnect && !physicalCallbackRegistered) recoveryPolicy.networkLost(generation)"))
-        // An interruption, or the expiry of a certificate that the same recovery renews.
+        // An interruption, a storage that could not answer Core for a moment, or the refusal of a certificate
+        // that is due or whose key is lost, which the same recovery renews.
         assertTrue(bridge, Regex("""fun recoverableOpenVpnFailure\(code: String\): Boolean =\s+""" +
-            """code == "openvpn_reconnect_required" \|\| """ +
-            """\(code == "tls_certificate_expired" && openVpn\.sessionCertificateDue\(\)\)\s""").containsMatchIn(bridge))
+            """code == "openvpn_reconnect_required" \|\| code == "secure_storage_read_failed" \|\|\s+""" +
+            """\(code == "openvpn_external_pki_failed" \|\| certificateRefusedByServer\(code\)\) && """ +
+            """openVpn\.sessionCertificateDue\(\)\s""").containsMatchIn(bridge))
         val reconnect = failure.indexOf("val reconnect = recoverableOpenVpnFailure(code)")
         val guard = block(failure, "if (reconnect && !physicalCallbackRegistered && physicalNetworkVanished()) {")
         val guardAt = failure.indexOf(guard)
@@ -290,14 +292,15 @@ class ConnectivityBindRaceWiringTest {
     // prepare() would revoke another app's VPN: only the refused capability read falls back to the
     // legacy type, any other failure still fails closed and skips the restart.
     @Test fun theForeignVpnCheckFallsBackAndStillFailsClosed() {
-        val check = block(bridge, "private fun foreignVpnPresent(): Boolean = try {")
+        assertTrue(bridge.contains("private fun foreignVpnPresent(): Boolean = activeVpn().let { it == ActiveVpn.FOREIGN || it == ActiveVpn.UNKNOWN }"))
+        val check = block(bridge, "private fun activeVpn(): ActiveVpn = try {")
         assertTrue(check, check.contains("val active = connectivity.activeNetwork"))
         val legacy = block(check, "catch (_: SecurityException) {")
         assertTrue(legacy, legacy.contains("connectivity.getNetworkInfo(active)?.type == ConnectivityManager.TYPE_VPN"))
         val rest = after(bridge, check)
         assertTrue(rest, rest.startsWith("catch (_: Exception) {"))
         val closed = block(rest, "catch (_: Exception) {")
-        assertEquals(closed, "true", closed.removePrefix("catch (_: Exception) {").removeSuffix("}").trim())
+        assertEquals(closed, "ActiveVpn.UNKNOWN", closed.removePrefix("catch (_: Exception) {").removeSuffix("}").trim())
     }
 
     private fun count(text: String, part: String) = text.split(part).size - 1

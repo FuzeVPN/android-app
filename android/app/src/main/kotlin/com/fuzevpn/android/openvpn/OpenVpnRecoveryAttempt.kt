@@ -2,7 +2,7 @@ package com.fuzevpn.android.openvpn
 
 import com.fuzevpn.android.ReconnectBackoff
 import com.fuzevpn.android.VpnNativeException
-import com.fuzevpn.android.startFailureIsTransient
+import com.fuzevpn.android.transientStartFailure
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.withContext
@@ -39,7 +39,7 @@ internal class OpenVpnRecoveryAttempt {
         if (!stopped) throw VpnNativeException("openvpn_stop_timeout")
         if (!retry) throw VpnNativeException(failure)
         if (firstPause == null) delay(SETTLE_MS) else pause(firstPause)
-        val backoff = ReconnectBackoff(networkChanges)
+        val backoff = ReconnectBackoff(changes = networkChanges)
         while (true) {
             if (!isCurrent()) return
             val waited = awaitNetwork()
@@ -47,10 +47,8 @@ internal class OpenVpnRecoveryAttempt {
             val code = try {
                 restartLocal()
                 return
-            } catch (error: VpnNativeException) {
-                if (!startFailureIsTransient(error.code)) throw error
-                onTransientFailure(error.code)
-                error.code
+            } catch (error: Exception) {
+                (transientStartFailure(error) ?: throw error).also(onTransientFailure)
             }
             pause(retryAfterMillis(code) ?: backoff.next(waited))
         }

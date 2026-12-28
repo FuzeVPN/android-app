@@ -1,8 +1,8 @@
 {
   "go_version": "1.27.4",
   "source_archive_sha256": "73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099",
-  "patch_sha256": "8da409e78eb0ba5fa6ea5584f0e7608ab68efcfff2829ea8646b77e44bf9fe54",
-  "reviewed_sites": 14,
+  "patch_sha256": "54f5641da83451033d23fbcb118aa19778991d8e42740eda088562e023442f1c",
+  "reviewed_sites": 15,
   "files": [
     {
       "path": "src/runtime/sys_linux_386.s",
@@ -56,6 +56,12 @@
       "path": "src/runtime/time_linux_amd64.s",
       "original_sha256": "328970a6fb6973b917bc914931bb32d001f698b6a399b4d8d5f7c1939051f612",
       "patched_sha256": "f524264d736d568d608ac44c641f15aae689c4a18d8c95f3512199422127efb0",
+      "matches_installed_runtime": true
+    },
+    {
+      "path": "src/runtime/os_linux.go",
+      "original_sha256": "f211c96802c315ffa23343fc3a672f38713418f46658681da1f4d8187d9462a1",
+      "patched_sha256": "af34a6a9325350a2162b7515c03e7e2fbe49bbaa00c46b2670e910742577a622",
       "matches_installed_runtime": true
     }
   ]

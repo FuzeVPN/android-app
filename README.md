@@ -11,11 +11,11 @@ This repository holds the app's source code and its reviewed native build
 inputs. The FuzeVPN backend and VPN infrastructure are separate services and
 are not included here.
 
-## Version 1.4.2 (build 80402)
+## Version 1.4.3 (build 80403)
 
-Version 1.4.2 fixes defects in tunnel stability, cancellation, changes of
-location, purchases and display; the [release notes](docs/RELEASE_NOTES.md) list
-them.
+Version 1.4.3 fixes defects in the return of the VPN, momentary failures, guest
+accounts, purchases, messages and translations; the
+[release notes](docs/RELEASE_NOTES.md) list them.
 
 Version 1.4.0 added **SmartDNS** under Account > Protection. Home devices
 that cannot run a VPN (TV, console, router) use the FuzeVPN DNS addresses
@@ -51,7 +51,7 @@ checks and pending tests on live nodes.
 
 ## Download
 
-Current version: **1.4.2** (build 80402). Find the signed APKs in the assets on
+Current version: **1.4.3** (build 80403). Find the signed APKs in the assets on
 [GitHub Releases](https://github.com/FuzeVPN/android-app/releases). The
 [APK guide](docs/APK.md) explains how to select and verify the right file.
 
@@ -117,7 +117,7 @@ Most detailed guides are maintained in French.
 | --- | --- |
 | [APK guide](docs/APK.md) | Which APK for which phone, installation, checks |
 | [Release notes](docs/RELEASE_NOTES.md) | Changes by version and validation limits |
-| [Latest release SPDX (1.4.2)](docs/SBOM.release.1.4.2.spdx.json) | Resolved dependencies, native engines and content of an unsigned App Bundle of 1.4.2 from its local build ([release SBOM guide](docs/SBOM.release.md)) |
+| [Latest release SPDX (1.4.3)](docs/SBOM.release.1.4.3.spdx.json) | Resolved dependencies, native engines and content of an unsigned App Bundle of 1.4.3 from its local build ([release SBOM guide](docs/SBOM.release.md)) |
 | [Earlier release SPDX (28/10)](docs/SBOM.release.corrections-20261028.spdx.json) | Version 0.2.10: dependency resolution and the exact unsigned worktree AAB, produced before native components were listed ([release SBOM guide](docs/SBOM.release.md)) |
 | [Development](docs/DEVELOPMENT.md) | Toolchain, build, tests and device qualification |
 | [Architecture](docs/ARCHITECTURE.md) | Client behavior, storage, VPN lifecycle and expected API |

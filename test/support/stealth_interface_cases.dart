@@ -536,7 +536,9 @@ void stealthInterfaceTests() {
       );
       addTearDown(() => tester.runAsync(h!.close));
       final controller = h!.controller;
-      h.api.entriesAnswers.add(answer);
+      // A 500 is asked again twice before it is told.
+      final told = answer.statusCode == 500 ? 3 : 1;
+      h.api.entriesAnswers.addAll(List.filled(told, answer));
       expect(
         controller.effectiveProtocolPreference,
         ProtocolPreference.stealth,
@@ -564,13 +566,14 @@ void stealthInterfaceTests() {
         ),
         findsOneWidget,
       );
-      expect(find.text('Furtif n’est pas prêt'), findsOneWidget);
+      // Said in the status card, beside the button, and in the notice below.
+      expect(find.text('Furtif n’est pas prêt'), findsNWidgets(2));
       expect(
         find.text(
           'Le mode Furtif nécessite un profil WireGuard actif. Réessayez '
           'quand FuzeVPN sera joignable ou choisissez un autre protocole.',
         ),
-        findsOneWidget,
+        findsNWidgets(2),
       );
       expect(find.text('Protocole · Furtif'), findsWidgets);
       expect(find.text('Protocole · Automatique'), findsNothing);
@@ -594,14 +597,15 @@ void stealthInterfaceTests() {
       final controller = h.controller;
       expect(controller.tunnelState.phase, VpnRuntimePhase.error);
       expect(find.text('Connexion indisponible'), findsOneWidget);
-      // The title of the notice, no longer the choice itself.
-      expect(find.text('Furtif indisponible'), findsOneWidget);
+      // The title of the notice, also in the status card, no longer the choice
+      // itself.
+      expect(find.text('Furtif indisponible'), findsNWidgets(2));
       expect(
         find.text(
           'Le mode Furtif est indisponible pour le moment. Réessayez ou '
           'choisissez un autre protocole.',
         ),
-        findsOneWidget,
+        findsNWidgets(2),
       );
       expect(find.text('Furtif n’est pas prêt'), findsNothing);
       expect(find.text('Protocole · Automatique'), findsNothing);

@@ -4,7 +4,7 @@
   "source_archive_sha256": "73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099",
   "upstream_patch": "goruntime-boottime-over-monotonic.diff",
   "upstream_patch_sha256": "ec9a55d3bca1ec38195469c5c863cf3323dff9eb6531383f12c36b9c75acb395",
-  "patch_sha256": "8da409e78eb0ba5fa6ea5584f0e7608ab68efcfff2829ea8646b77e44bf9fe54",
+  "patch_sha256": "54f5641da83451033d23fbcb118aa19778991d8e42740eda088562e023442f1c",
   "files": [
     {
       "path": "src/runtime/sys_linux_386.s",
@@ -126,6 +126,18 @@
           "before": "MOVL\t$1, DI // CLOCK_MONOTONIC",
           "after": "MOVL\t$7, DI // CLOCK_BOOTTIME",
           "count": 2
+        }
+      ]
+    },
+    {
+      "path": "src/runtime/os_linux.go",
+      "original_sha256": "f211c96802c315ffa23343fc3a672f38713418f46658681da1f4d8187d9462a1",
+      "patched_sha256": "af34a6a9325350a2162b7515c03e7e2fbe49bbaa00c46b2670e910742577a622",
+      "substitutions": [
+        {
+          "before": "\t\t\tif err == 0 {\n\t\t\t\tphysPageSize = n",
+          "after": "\t\t\tif err == 0 {\n\t\t\t\t// On Android x86-64 with 16 KiB page emulation, mincore may\n\t\t\t\t// accept 4 KiB offsets. Check only this fresh scratch mapping.\n\t\t\t\t// Keep mincore's answer if even the aligned probe is rejected.\n\t\t\t\tif GOOS == \"android\" && GOARCH == \"amd64\" && n < 16<<10 &&\n\t\t\t\t\tmadvise(add(p, n), 1, _MADV_DONTNEED) == -_EINVAL &&\n\t\t\t\t\tmadvise(p, 1, _MADV_DONTNEED) == 0 {\n\t\t\t\t\tcontinue\n\t\t\t\t}\n\t\t\t\tphysPageSize = n",
+          "count": 1
         }
       ]
     }

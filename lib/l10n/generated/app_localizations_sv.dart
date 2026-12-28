@@ -40,6 +40,10 @@ class AppLocalizationsSv extends AppLocalizations {
       'Din session har sparats. Försök igen för att återställa kontot; du kan fortfarande hantera VPN-anslutningen här.';
 
   @override
+  String get network_cutByUpdate =>
+      'Appen har inte nått någon server sedan den uppdaterades: Android blockerar ibland appens nätverk. Starta om enheten.';
+
+  @override
   String get action_retry => 'Försök igen';
 
   @override
@@ -473,7 +477,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Ett annat VPN är aktivt. Om det är inställt som ”Alltid på-VPN” stänger du av det i Androids VPN-inställningar.';
+      'Ett annat VPN är aktivt eller inställt som ”Alltid på-VPN”. I det senare fallet stänger du av inställningen i Androids VPN-inställningar.';
 
   @override
   String get status_unprotectedDetail =>
@@ -730,7 +734,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Starta anslutningen igen och godkänn Androids behörighetsbegäran.';
+      'Godkänn Android-begäran. Om den inte visas stänger du av ”Alltid på-VPN” för en annan app.';
 
   @override
   String get notice_wireguardTimeout_title => 'Servern svarar inte';
@@ -999,6 +1003,18 @@ class AppLocalizationsSv extends AppLocalizations {
   String get notice_retryLater => 'Försök igen om en liten stund.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Du har försökt för många gånger. Vänta innan du försöker igen; det kan ta upp till en timme.';
+
+  @override
+  String get notice_claimPending =>
+      'Ett abonnemang har redan betalats med den här e-postadressen. Öppna e-postmeddelandet som vi just har skickat till dig för att skapa kontot.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Ett köp pågår på webbplatsen med den här e-postadressen. Slutför eller avbryt köpet, eller använd en annan adress.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1155,7 +1171,7 @@ class AppLocalizationsSv extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth är inte tillgängligt',
       'stealth_handshake_timeout': 'Stealth svarade inte',
       'cached_profile_unavailable': 'Ingen sparad anslutning',
-      'other': 'Okategoriserat inbyggt VPN-fel',
+      'other': 'Okänt VPN-fel',
     });
     return '$_temp0';
   }
@@ -1368,13 +1384,13 @@ class AppLocalizationsSv extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth kräver en aktiv WireGuard-profil. Försök igen när det går att nå FuzeVPN eller välj ett annat protokoll.',
       'stealth_engine_unavailable':
-          'Stealth kan inte starta på den här enheten. Välj Automatiskt eller WireGuard.',
+          'Stealth kan inte starta på den här enheten. Välj ett annat protokoll.',
       'stealth_handshake_timeout':
-          'Tunneln svarade inte via Stealth. Försök igen senare eller välj en annan plats.',
+          'Servern svarade inte via Stealth. Försök igen senare eller välj ett annat protokoll.',
       'cached_profile_unavailable':
           'FuzeVPN går inte att nå och ingen sparad anslutning matchar den här platsen. Försök igen senare.',
       'other':
-          'En odokumenterad inbyggd gren misslyckades. Skicka diagnostikkoden som visas nedan till supporten.',
+          'Ett okänt fel uppstod i VPN. Skicka koden som visas nedan till supporten.',
     });
     return '$_temp0';
   }
@@ -1402,6 +1418,10 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN-anslutningen kunde inte bekräftas. Den stoppades av säkerhetsskäl. Försök igen.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Appen kunde inte spara sina skyddade data. Frigör utrymme på enheten och försök sedan igen.';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN-profilen har återkallats';
@@ -1462,7 +1482,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'VPN alltid på är aktiverat; slå på blockering utanför VPN';
+      'Alltid på-VPN är aktiverat; slå på blockering utanför VPN';
 
   @override
   String get protection_inactive => 'Systemskydd inaktivt';
@@ -1478,7 +1498,7 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android hanterar VPN alltid på och blockering av anslutningar utanför VPN. Kontrollera att FuzeVPN är valt och aktivera blockering i systeminställningarna.';
+      'Android hanterar ”Alltid på-VPN” och blockering av anslutningar utanför VPN. Kontrollera att FuzeVPN är valt och aktivera blockering i systeminställningarna.';
 
   @override
   String get protection_dialogOpen => 'Öppna inställningar';
@@ -1768,6 +1788,13 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'Ditt val används nu, men kunde inte sparas. Försök igen för att behålla det när appen stängs.';
+
+  @override
+  String get notice_choicesUnread_title => 'Dina val lästes inte in';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Appen kunde inte läsa in protokollet eller platsen som du hade valt. Kontrollera valen som visas.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2113,7 +2140,8 @@ class AppLocalizationsSv extends AppLocalizations {
       'Inga abonnemang är tillgängliga just nu. Försök igen senare.';
 
   @override
-  String get billing_comingSoon => 'Abonnemang kommer snart.';
+  String get billing_purchaseRefused =>
+      'Det går inte att prenumerera med det här kontot just nu. En betalning eller återbetalning behandlas kanske fortfarande, eller så är din profil ofullständig. Kontrollera din profil på FuzeVPN:s webbplats eller försök igen senare.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2262,6 +2290,26 @@ class AppLocalizationsSv extends AppLocalizations {
       'Det här köpet är redan kopplat till ett FuzeVPN-konto. Logga in på det kontot för att använda din prenumeration.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Utan ett konto kan den här enheten inte registreras igen. Skapa ditt konto eller logga in för att använda din prenumeration här.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Den här enheten har tagits bort från ditt konto, så dess VPN kan inte längre fungera. Stäng av det och logga sedan in på ditt konto för att registrera enheten på nytt.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Äldre installationer upptar alla enhetsplatser i din prenumeration. Skapa ditt konto eller logga in för att se dem och ta bort en av dem.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Den här enhetens nuvarande server är full eller otillgänglig. Försök igen senare. Skapa ditt konto eller logga in om du vill byta plats redan nu.';
+
+  @override
+  String get guest_removeDevice =>
+      'Du använder FuzeVPN utan att vara inloggad på ett konto. När enheten har tagits bort kanske den inte längre har åtkomst till din prenumeration. Skapa först ditt konto eller logga in om du vill behålla åtkomsten.';
+
+  @override
   String get guest_signOutWarning =>
       'Du kan återfå din prenumeration genom att återställa köp med samma Google Play-konto.';
 
@@ -2308,6 +2356,15 @@ class AppLocalizationsSv extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Din session kunde inte sparas säkert på den här enheten. Försök igen.';
+
+  @override
+  String get guest_storageLost =>
+      'Appens skyddade data kan inte längre läsas på den här enheten. Logga in igen.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Om du hade tecknat en prenumeration utan konto väljer du ”$restore”.';
+  }
 
   @override
   String get guest_premiumRequired =>

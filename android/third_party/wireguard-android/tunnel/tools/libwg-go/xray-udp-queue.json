@@ -1,17 +1,17 @@
 {
   "schema": 1,
-  "purpose": "Larger UDP queues for the local tunnel inbound (LAB 2026-12-02): pipe limit 16 KiB -> 1 MiB, UDP hub capacity 256 -> 2048. Scope the XHTTP client pool to the lifetime of its outbound. Close the TCP connection of a REALITY negotiation that fails.",
+  "purpose": "Larger UDP queues for the local tunnel inbound (LAB 2026-12-02): pipe limit 16 KiB -> 1 MiB, UDP hub capacity 256 -> 2048. The end of a UDP session removes only its own connection from the inbound. Scope the XHTTP client pool to the lifetime of its outbound. Close the TCP connection of a REALITY negotiation that fails.",
   "module": "github.com/xtls/xray-core",
   "version": "v1.260327.1-0.20261109052709-676eaf66f8f0",
   "commit": "676eaf66f8f05d4d558ee7a74b4736623d3feeb9",
   "license": "MPL-2.0",
   "patch": "xray-udp-queue.patch",
-  "patch_sha256": "b00c0aa2f4a3a328a6c7dea4e150791ccf00b9cfd010a997701c37c8d96ebabf",
+  "patch_sha256": "ba0ad20a5f15fe234af8796cc0654e9cc983bc566f2bba4e95c13e5c96d177f5",
   "files": [
     {
       "path": "app/proxyman/inbound/worker.go",
       "original_sha256": "670e88f15842e56b9b6cfd681618d2c737c34c4f9debf850935fb52fb6e196e6",
-      "patched_sha256": "111c19dfda5e299a091f0c66380a5d84a250c2cee1849a5636ae1795f016ca44",
+      "patched_sha256": "0675857770b882ea636f3fb27b0217aa86f06d22e41fa37fb1bc598f2f1cf989",
       "substitutions": [
         {
           "before": "pipe.New(pipe.DiscardOverflow(), pipe.WithSizeLimit(16*1024))",
@@ -21,6 +21,16 @@
         {
           "before": "udp.HubCapacity(256)",
           "after": "udp.HubCapacity(2048)",
+          "count": 1
+        },
+        {
+          "before": "w.removeConn(id)",
+          "after": "w.removeConn(id, conn)",
+          "count": 1
+        },
+        {
+          "before": "func (w *udpWorker) removeConn(id connID) {\n\tw.Lock()\n\tdelete(w.activeConn, id)\n\tw.Unlock()\n}",
+          "after": "// FuzeVPN: a newer connection of the same source may have taken its place already.\nfunc (w *udpWorker) removeConn(id connID, conn *udpConn) {\n\tw.Lock()\n\tif w.activeConn[id] == conn {\n\t\tdelete(w.activeConn, id)\n\t}\n\tw.Unlock()\n}",
           "count": 1
         }
       ]

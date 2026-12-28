@@ -183,11 +183,11 @@ internal class PlayBillingBridge private constructor(
 
     private fun queryProducts(operation: Operation, completion: (List<NativePlan>) -> Unit) {
         withClient(operation) { client ->
-            if (client.isFeatureSupported(BillingClient.FeatureType.SUBSCRIPTIONS).responseCode !=
-                BillingClient.BillingResponseCode.OK ||
-                client.isFeatureSupported(BillingClient.FeatureType.PRODUCT_DETAILS).responseCode !=
-                BillingClient.BillingResponseCode.OK
-            ) throw BillingException("unavailable")
+            for (feature in REQUIRED_FEATURES) {
+                val support = client.isFeatureSupported(feature).responseCode
+                // A lost connection is not a missing feature: safeCode tells them apart.
+                if (support != BillingClient.BillingResponseCode.OK) throw BillingException(safeCode(support))
+            }
             val query = QueryProductDetailsParams.newBuilder().setProductList(
                 listOf(QueryProductDetailsParams.Product.newBuilder()
                     .setProductId(PlayBillingPolicy.PRODUCT_ID)
@@ -282,8 +282,9 @@ internal class PlayBillingBridge private constructor(
         if (!operation.active) return
         val current = connection as? Connection.Open ?: createClient()
         val client = current.client
-        if (current is Connection.Ready || client.isReady) {
-            // Subsequent disconnections are handled by SDK automatic reconnection.
+        // Never the SDK's isReady: with automatic reconnection it is true before any connection,
+        // and the calls which then need one block the main thread or answer "disconnected".
+        if (current is Connection.Ready) {
             action(client)
             return
         }
@@ -301,6 +302,13 @@ internal class PlayBillingBridge private constructor(
             client.startConnection(object : BillingClientStateListener {
                 override fun onBillingSetupFinished(result: BillingResult) = onMain {
                     if (closed || !isConnecting(generation)) return@onMain
+                    if (current is Connection.Lost &&
+                        result.responseCode == BillingClient.BillingResponseCode.DEVELOPER_ERROR
+                    ) {
+                        // The SDK is already reconnecting: its outcome reaches the listener of the
+                        // first setup, and the setup timeout bounds the wait.
+                        return@onMain
+                    }
                     if (result.responseCode != BillingClient.BillingResponseCode.OK) {
                         failSetup(safeCode(result.responseCode))
                         return@onMain
@@ -314,8 +322,10 @@ internal class PlayBillingBridge private constructor(
                     }
                 }
 
-                override fun onBillingServiceDisconnected() {
-                    // enableAutoServiceReconnection handles the next request.
+                override fun onBillingServiceDisconnected() = onMain {
+                    val lost = connection as? Connection.Ready
+                    // The client stays: it still reports the purchases of an open payment sheet.
+                    if (lost?.generation == generation) connection = Connection.Lost(client, generation)
                 }
             })
         } catch (_: Exception) {
@@ -373,13 +383,15 @@ internal class PlayBillingBridge private constructor(
     private sealed interface Connection {
         data object NoClient : Connection
         sealed class Open(val client: PlayBillingClient, val generation: Int) : Connection
-        /** Built, no setup attempted yet: [withClient] starts one unless the SDK already reports ready. */
+        /** Built, no setup attempted yet: [withClient] starts one. */
         class Created(client: PlayBillingClient, generation: Int) : Open(client, generation)
         /** Setup is pending; only this state has a setup timeout. */
         class Connecting(client: PlayBillingClient, generation: Int, val timeout: Runnable) :
             Open(client, generation)
-        /** Setup succeeded once; later disconnections belong to the SDK's automatic reconnection. */
+        /** Setup succeeded, and no disconnection was reported since: calls go straight to the client. */
         class Ready(client: PlayBillingClient, generation: Int) : Open(client, generation)
+        /** Play's service went away: [withClient] connects again, without blocking the main thread. */
+        class Lost(client: PlayBillingClient, generation: Int) : Open(client, generation)
     }
 
     private fun operation(success: (Any?) -> Unit, failure: (String) -> Unit): Operation =
@@ -436,6 +448,9 @@ internal class PlayBillingBridge private constructor(
         private const val OPERATION_TIMEOUT_MS = 20_000L
         private const val RECOVERY_DELAY_MS = 500L
         private const val MAX_OPERATIONS = 16
+        private val REQUIRED_FEATURES = listOf(
+            BillingClient.FeatureType.SUBSCRIPTIONS, BillingClient.FeatureType.PRODUCT_DETAILS,
+        )
         private const val MANAGEMENT_URL =
             "https://play.google.com/store/account/subscriptions?sku=premium&package=com.fuzevpn"
         private val METHOD_NAMES = setOf(
@@ -484,7 +499,6 @@ internal interface PlayBillingHost {
 
 /** Play Billing calls of [PlayBillingBridge]; SDK products and the Activity stay in the host. */
 internal interface PlayBillingClient {
-    val isReady: Boolean
     fun startConnection(listener: BillingClientStateListener)
     fun isFeatureSupported(feature: String): BillingResult
     /** The listener receives the normalisation to run itself, on the main thread. */
@@ -518,7 +532,6 @@ private class ActivityBillingHost(private val activity: Activity) : PlayBillingH
             .enableAutoServiceReconnection()
             .build()
         return object : PlayBillingClient {
-            override val isReady: Boolean get() = client.isReady
             override fun startConnection(listener: BillingClientStateListener) =
                 client.startConnection(listener)
             override fun isFeatureSupported(feature: String): BillingResult =

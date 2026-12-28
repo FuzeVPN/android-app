@@ -175,7 +175,14 @@ extension VpnSplitTunnel on VpnAppController {
     notifyListeners();
     final Future<void> write = _excludedAppWrites.then((_) async {
       try {
-        await gateway.writeExcludedApps(next);
+        await _stored(
+          () => gateway.writeExcludedApps(next),
+          check: () {
+            if (epoch != _excludedAppsEpoch) {
+              throw const SessionOperationCancelled();
+            }
+          },
+        );
         _savedExcludedApps = next;
         if (!_disposed && epoch == _excludedAppsEpoch) {
           excludedAppsSaveFailed = false;

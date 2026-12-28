@@ -35,7 +35,7 @@ $provenanceRoot = Join-Path $androidRoot 'native-provenance'
 $trustedManifest = Join-Path $provenanceRoot 'bundle.sha256'
 $importMetadataTemplate = Join-Path $provenanceRoot 'import-metadata.json'
 $coreSeriesDirectory = Join-Path (Split-Path -Parent $androidRoot) 'patches/openvpn3'
-if (-not $JavaHome) { $JavaHome = Join-Path $env:USERPROFILE '.codex/toolchains/temurin-17' }
+if (-not $JavaHome) { throw 'Set JAVA_HOME to JDK 17 or pass -JavaHome.' }
 $java = Join-Path $JavaHome 'bin/java.exe'
 if (-not (Test-Path -LiteralPath $java)) { $java = Join-Path $JavaHome 'bin/java' }
 if (-not $DestinationRoot) { $DestinationRoot = Resolve-NativeBundleDestination $PSScriptRoot }

@@ -60,6 +60,13 @@ StealthEntries _stealthEntriesFor(
   );
 }
 
+/// A 500 that lasts: asked again twice before it is told.
+const List<ApiException> _lastingRefusal = <ApiException>[
+  ApiException(statusCode: 500, errorCode: 'server_error'),
+  ApiException(statusCode: 500, errorCode: 'server_error'),
+  ApiException(statusCode: 500, errorCode: 'server_error'),
+];
+
 class _StealthApi extends _FakeApi implements StealthApiRepository {
   /// A [StealthAvailability] or the [ApiFailure] GET answers.
   Object availabilityAnswer = _stealthOffered();
@@ -91,8 +98,9 @@ class _StealthApi extends _FakeApi implements StealthApiRepository {
     required StealthEngineVersion engineVersion,
   }) async {
     entriesRequests.add(deviceId);
-    expect(transports, stealthKnownTransports);
-    expect(engineVersion.toString(), '26.11.9');
+    // Also called while a widget test pumps, where expect() is refused.
+    expectSync(transports, stealthKnownTransports);
+    expectSync(engineVersion.toString(), '26.11.9');
     final Object queued = entriesAnswers.isEmpty
         ? _stealthEntriesFor(deviceId)
         : entriesAnswers.removeAt(0);
@@ -290,6 +298,7 @@ Future<_StealthHarness> _stealthHarness({
   String? preference,
   void Function(_StealthApi, _StealthTunnel)? prepare,
   _StealthClock? clock,
+  _FakePreferences? withPreferences,
 }) async {
   final _StealthApi api = _StealthApi()
     ..profilesByToken['session-a'] = _profile('user-a')
@@ -299,8 +308,8 @@ Future<_StealthHarness> _stealthHarness({
     ..storedSession = _session('session-a')
     ..deviceIds['user-a'] = 'device-current';
   final _StealthTunnel tunnel = _StealthTunnel();
-  final _FakePreferences preferences = _FakePreferences()
-    ..selectedProtocol = preference;
+  final _FakePreferences preferences =
+      (withPreferences ?? _FakePreferences())..selectedProtocol = preference;
   prepare?.call(api, tunnel);
   final VpnAppController controller = _controller(
     api: api,
@@ -412,10 +421,8 @@ void stealthControllerTests() {
       final _StealthClock clock = _StealthClock();
       final h = await _stealthHarness(
         clock: clock,
-        prepare: (api, tunnel) => api.availabilityAnswer = const ApiException(
-          statusCode: 500,
-          errorCode: 'server_error',
-        ),
+        prepare: (api, tunnel) =>
+            api.availabilityAnswer = const ApiNetworkException(),
       );
       addTearDown(h.close);
       expect(h.api.availabilityCalls, 1);
@@ -689,10 +696,8 @@ void stealthControllerTests() {
       final h = await _stealthHarness(
         preference: 'stealth',
         clock: clock,
-        prepare: (api, tunnel) => api.availabilityAnswer = const ApiException(
-          statusCode: 500,
-          errorCode: 'server_error',
-        ),
+        prepare: (api, tunnel) =>
+            api.availabilityAnswer = const ApiNetworkException(),
       );
       addTearDown(h.close);
       expect(h.api.availabilityCalls, 1);
@@ -783,11 +788,12 @@ void stealthControllerTests() {
 
     test('any POST failure with valid entries connects with the cache',
         () async {
-      for (final failure in const <ApiFailure>[
-        ApiException(statusCode: 500, errorCode: 'server_error'),
-        ApiNetworkException(stage: 'connect'),
-        ApiException(statusCode: 409, errorCode: 'stealth_unavailable'),
+      for (final failures in const <List<ApiFailure>>[
+        _lastingRefusal,
+        [ApiNetworkException(stage: 'connect')],
+        [ApiException(statusCode: 409, errorCode: 'stealth_unavailable')],
       ]) {
+        final failure = failures.first;
         final h = await _stealthHarness(
           preference: 'stealth',
           prepare: (api, tunnel) => tunnel.keepEntries(
@@ -797,9 +803,13 @@ void stealthControllerTests() {
             ),
           ),
         );
-        h.api.entriesAnswers.add(failure);
+        h.api.entriesAnswers.addAll(failures);
         await h.controller.connect();
-        expect(h.api.entriesRequests, hasLength(1), reason: '$failure');
+        expect(
+          h.api.entriesRequests,
+          hasLength(failures.length),
+          reason: '$failure',
+        );
         expect(h.tunnel.transportConnections, <WireGuardTransport>[
           WireGuardTransport.stealth,
         ], reason: '$failure');
@@ -843,11 +853,8 @@ void stealthControllerTests() {
           in const <(List<ApiFailure>, int)>[
             // A later occasion asks again: both attempts are refused.
             (
-              <ApiFailure>[
-                ApiException(statusCode: 500, errorCode: 'server_error'),
-                ApiException(statusCode: 500, errorCode: 'server_error'),
-              ],
-              2,
+              <ApiFailure>[..._lastingRefusal, ..._lastingRefusal],
+              6,
             ),
             (
               <ApiFailure>[
@@ -912,7 +919,8 @@ void stealthControllerTests() {
       final h = await _stealthHarness(preference: 'stealth');
       addTearDown(h.close);
       h.api.entriesAnswers.addAll(const <ApiFailure>[
-        ApiException(statusCode: 500, errorCode: 'server_error'),
+        ..._lastingRefusal,
+        // Automatic goes on without asking again.
         ApiException(statusCode: 500, errorCode: 'server_error'),
       ]);
       await h.controller.connect();
@@ -954,13 +962,11 @@ void stealthControllerTests() {
             }
           },
         );
-        h.api.entriesAnswers.add(
-          const ApiException(statusCode: 500, errorCode: 'server_error'),
-        );
+        h.api.entriesAnswers.addAll(_lastingRefusal);
         expect(h.controller.effectiveProtocolPreference,
             ProtocolPreference.stealth, reason: reason);
         await h.controller.connect();
-        expect(h.api.entriesRequests, hasLength(offered ? 1 : 0),
+        expect(h.api.entriesRequests, hasLength(offered ? 3 : 0),
             reason: reason);
         expect(h.tunnel.wireGuardConnections, isEmpty, reason: reason);
         expect(h.tunnel.transportConnections, isEmpty, reason: reason);
@@ -1023,10 +1029,8 @@ void stealthControllerTests() {
         'without entries the attempt fails', () async {
       final h = await _stealthHarness(
         preference: 'stealth',
-        prepare: (api, tunnel) => api.availabilityAnswer = const ApiException(
-          statusCode: 500,
-          errorCode: 'server_error',
-        ),
+        prepare: (api, tunnel) =>
+            api.availabilityAnswer = const ApiNetworkException(),
       );
       addTearDown(h.close);
       expect(h.controller.effectiveProtocolPreference,
@@ -1039,9 +1043,7 @@ void stealthControllerTests() {
       h.api
         ..availabilityAnswer = _stealthOffered()
         ..availabilityGate = gate
-        ..entriesAnswers.add(
-          const ApiException(statusCode: 500, errorCode: 'server_error'),
-        );
+        ..entriesAnswers.addAll(_lastingRefusal);
       final Future<void> connecting = h.controller.connect();
       await pumpEventQueue();
       expect(h.api.availabilityCalls, 2);
@@ -1050,7 +1052,7 @@ void stealthControllerTests() {
       await connecting;
       expect(h.controller.effectiveProtocolPreference,
           ProtocolPreference.stealth);
-      expect(h.api.entriesRequests, <String>['device-current']);
+      expect(h.api.entriesRequests, List.filled(3, 'device-current'));
       expect(h.tunnel.wireGuardConnections, isEmpty);
       expect(h.tunnel.transportConnections, isEmpty);
       expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
@@ -1404,9 +1406,7 @@ void stealthControllerTests() {
       () async {
         final h = await _twoStealthLocations();
         addTearDown(h.close);
-        h.api.entriesAnswers.add(
-          const ApiException(statusCode: 500, errorCode: 'server_error'),
-        );
+        h.api.entriesAnswers.addAll(_lastingRefusal);
         await h.controller.connect();
         expect(
           h.controller.tunnelState.messageCode,
@@ -1436,7 +1436,7 @@ void stealthControllerTests() {
         h.controller.onAppPaused();
         await h.controller.onAppResumed();
         await pumpEventQueue();
-        expect(h.api.entriesRequests, hasLength(1));
+        expect(h.api.entriesRequests, hasLength(3));
         expect(h.tunnel.imports, isEmpty);
 
         // When entries are wanted again, only the new destination is eligible.

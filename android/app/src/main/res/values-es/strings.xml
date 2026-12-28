@@ -21,4 +21,5 @@
     <string name="vpn_notification_waiting_network">Esperando la red · %1$s</string>
     <string name="vpn_tile_waiting_network">Esperando la red · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
+    <string name="vpn_network_cut_by_update">La app no ha contactado con ningún servidor desde su actualización: a veces, Android le bloquea la red. Reinicia el dispositivo.</string>
 </resources>

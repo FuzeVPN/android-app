@@ -57,6 +57,8 @@ class _PreparedTunnel extends _StealthTunnel
     required Location location,
     required String publicKey,
   }) async {
+    final Future<void> Function()? hook = hooks['cacheWireGuardProfile'];
+    if (hook != null) await hook();
     cachedKeys[(
           accountId,
           configuration.deviceId,
@@ -124,7 +126,11 @@ class _PreparedTunnel extends _StealthTunnel
         (cacheDevice != deviceId || cache?.locationId != locationId)) {
       throw const NativeVpnException('stealth_entries_unavailable');
     }
-    await _answerStart(cachedFailure);
+    await _answerStart(
+      cachedFailuresOnce.isEmpty
+          ? cachedFailure
+          : cachedFailuresOnce.removeAt(0),
+    );
   }
 }
 
@@ -140,6 +146,9 @@ Future<_PreparedHarness> _preparedHarness({
   ProtocolPreference? preference,
   UserProfile? profile,
   bool signIn = false,
+  _FakeSessionStore? withStore,
+  bool closed = true,
+  NativeVpnException? readFailure,
   void Function(_PreparedApi, _PreparedTunnel)? prepare,
 }) async {
   final api = _PreparedApi()
@@ -148,8 +157,9 @@ Future<_PreparedHarness> _preparedHarness({
     ..deviceConfiguration = _wireGuardConfigurationFor('device-current')
     ..profiles.addAll(profiles)
     ..updateDevices();
-  final store = _FakeSessionStore();
-  if (!signIn) store.storedSession = _session('session-a');
+  final store = withStore ?? _FakeSessionStore();
+  if (readFailure != null) store.readFailure = readFailure;
+  if (!signIn) store.storedSession ??= _session('session-a');
   if (profiles.isNotEmpty) store.deviceIds['user-a'] = 'device-current';
   final tunnel = _PreparedTunnel();
   prepare?.call(api, tunnel);
@@ -162,10 +172,12 @@ Future<_PreparedHarness> _preparedHarness({
     tunnel: tunnel,
     migrationDelay: (_) async {},
   );
-  addTearDown(() async {
-    controller.dispose();
-    await tunnel.close();
-  });
+  if (closed) {
+    addTearDown(() async {
+      controller.dispose();
+      await tunnel.close();
+    });
+  }
   await controller.initialize();
   if (signIn) {
     expect(
@@ -215,6 +227,26 @@ void preparedProfilesControllerTests() {
     expect(h.tunnel.openVpnConnections, isEmpty);
   }
 
+  Future<int> secondsBefore(
+    WidgetTester tester,
+    bool Function() reached,
+  ) async {
+    var seconds = 0;
+    await tester.pump();
+    while (!reached() && seconds < 120) {
+      await tester.pump(const Duration(seconds: 1));
+      seconds++;
+    }
+    return seconds;
+  }
+
+  /// Within the test: no timer may outlive it.
+  Future<void> close(WidgetTester tester, _PreparedHarness h) async {
+    h.controller.dispose();
+    unawaited(h.tunnel.close());
+    await tester.pump(const Duration(seconds: 60));
+  }
+
   group('Prepared profiles', () {
     for (final signIn in [false, true]) {
       test(
@@ -250,6 +282,220 @@ void preparedProfilesControllerTests() {
         ]);
         expectProvisioned(h);
         expectNoTunnel(h);
+      });
+    }
+
+    test('a session read only at the retry is prepared all the same', () async {
+      final h = await _preparedHarness(
+        profiles: {wg},
+        readFailure: const NativeVpnException('secure_storage_read_failed'),
+      );
+      expect(h.controller.hasPendingAccountRestoration, isTrue);
+      expect(h.tunnel.cachedKeys, isEmpty);
+      expect(h.api.availabilityCalls, 0);
+
+      h.store.readFailure = null;
+      await h.controller.retryAccountRestoration();
+      expect(h.controller.isSignedIn, isTrue);
+      await pumpEventQueue();
+      expectProvisioned(h);
+      expect(h.api.availabilityCalls, 1);
+      expectNoTunnel(h);
+    });
+
+    for (final silent in ['stored session', 'account']) {
+      test('leaving a retry whose $silent stays silent frees the next '
+          'account', () async {
+        final h = await _preparedHarness(
+          profiles: {wg},
+          readFailure: const NativeVpnException('secure_storage_read_failed'),
+        );
+        h.store.readFailure = null;
+        final pending = Completer<void>();
+        final Map<String, Future<void> Function()> hooks;
+        final String request;
+        if (silent == 'account') {
+          (hooks, request) = (h.api.hooks, 'me');
+        } else {
+          (hooks, request) = (h.store.hooks, 'readSession');
+        }
+        hooks[request] = () => pending.future;
+        final retry = h.controller.retryAccountRestoration();
+        await pumpEventQueue();
+        expect(h.controller.isRestoringAccount, isTrue);
+
+        await h.controller.signOut();
+        expect(h.controller.isRestoringAccount, isFalse);
+        hooks.remove(request);
+        h.api
+          ..loginResult = _session('session-b')
+          ..profilesByToken['session-b'] = _profile('user-b');
+        expect(
+          await h.controller.signIn(
+            email: 'client@example.test',
+            password: 'secret',
+          ),
+          isTrue,
+        );
+        expect(h.controller.isSignedIn, isTrue);
+
+        // Its late answer neither ends nor replaces that account.
+        pending.complete();
+        await retry;
+        await pumpEventQueue();
+        expect(h.controller.isSignedIn, isTrue);
+        expect(h.controller.profile?.userId, 'user-b');
+        expect(h.controller.token, 'session-b');
+      });
+    }
+
+    // The API answers the first registration, then a write that follows it is
+    // refused: the tap waiting for that device goes on with it.
+    for (final write in ['writeCurrentDeviceId', 'cacheWireGuardProfile']) {
+      for (final preference in ProtocolPreference.values) {
+        for (final lasting in [false, true]) {
+          test('a tap waiting for the first device is never lost when $write '
+              'fails (${preference.name}, lasting: $lasting)', () async {
+            final entered = Completer<void>(), answer = Completer<void>();
+            final h = await _deviceHarness(
+              profiles: {},
+              registered: false,
+              preference: preference,
+              prepare: (server, _) =>
+                  server.hooks['registerDevice'] = () async {
+                    if (!entered.isCompleted) entered.complete();
+                    await answer.future;
+                  },
+            );
+            await entered.future;
+            final hooks = write == 'writeCurrentDeviceId'
+                ? h.store.hooks
+                : h.tunnel.hooks;
+            var failures = 0;
+            hooks[write] = () async {
+              failures++;
+              if (!lasting) hooks.remove(write);
+              throw const NativeVpnException('secure_storage_write_failed');
+            };
+            final tap = h.controller.connect();
+            await pumpEventQueue();
+            expect(h.controller.isConnecting, isTrue);
+            answer.complete();
+            await tap;
+            await pumpEventQueue();
+
+            // An AmneziaWG connection needs no WireGuard cache.
+            final needed =
+                write == 'writeCurrentDeviceId' ||
+                preference != ProtocolPreference.amneziaWg;
+            // Refused, the write itself is asked again.
+            expect(failures, lasting ? greaterThan(1) : 1);
+            expect(h.controller.currentDeviceId, device);
+            expect(h.server.deviceListResult.devices, hasLength(1));
+            expect(h.controller.isConnecting, isFalse);
+            if (lasting && needed) {
+              expect(
+                h.controller.notice?.arguments['code'],
+                'secure_storage_write_failed',
+              );
+            } else {
+              expect(h.controller.notice, isNull);
+              expect(
+                h.tunnel.starts.length +
+                    h.tunnel.wireGuardConnections.length +
+                    h.tunnel.amneziaConnections.length +
+                    h.tunnel.openVpnConnections.length,
+                greaterThan(0),
+              );
+              expect(h.store.deviceIds[account], device);
+            }
+          });
+        }
+      }
+    }
+
+    test('a tap waiting for an AmneziaWG key the API refuses says why it '
+        'ends', () async {
+      final entered = Completer<void>(), answer = Completer<void>();
+      final h = await _deviceHarness(
+        profiles: {VpnProtocol.wireGuard},
+        preference: ProtocolPreference.amneziaWg,
+        prepare: (server, _) => server
+          ..enrolmentFailure = const ApiException(
+            statusCode: 409,
+            errorCode: 'device_identity_revoked',
+          )
+          ..hooks['attachAmneziaProfile'] = () async {
+            if (!entered.isCompleted) entered.complete();
+            await answer.future;
+          },
+      );
+      await entered.future;
+      final tap = h.controller.connect();
+      await pumpEventQueue();
+      expect(h.controller.isConnecting, isTrue);
+      answer.complete();
+      await tap;
+      await pumpEventQueue();
+      expect(h.controller.isConnecting, isFalse);
+      expect(h.controller.isConnected, isFalse);
+      expect(h.controller.amneziaRenewalRequired, isTrue);
+      expect(h.controller.notice?.messageKey, 'connection.renewAmneziaBody');
+      // The refused key is neither sent again nor replaced.
+      expect(h.server.attachedAmnezia, hasLength(1));
+      expect(h.tunnel.clearedAmnezia, isEmpty);
+    });
+
+    // The key is refused while the session is renewed for the gesture.
+    for (final change in [false, true]) {
+      test('a guest renewed for a connection learns that the AmneziaWG key it '
+          'needs is revoked (location change: $change)', () async {
+        const guest = UserProfile(userId: account, identityKind: 'guest');
+        final entered = Completer<void>(), answer = Completer<void>();
+        final server = _GuestDeviceServer();
+        final h = await _deviceHarness(
+          profiles: {VpnProtocol.wireGuard},
+          preference: ProtocolPreference.amneziaWg,
+          withServer: server,
+          withStore: _RenewableGoogleStore()
+            ..storedSession = AuthSession(
+              accessToken: 'session-a',
+              expiresAt: DateTime.now().add(const Duration(minutes: 1)),
+            ),
+          prepare: (server, _) => server
+            ..profilesByToken['session-a'] = guest
+            ..profilesByToken['session-renewed'] = guest
+            ..enrolmentFailure = const ApiException(
+              statusCode: 409,
+              errorCode: 'device_identity_revoked',
+            )
+            ..hooks['attachAmneziaProfile'] = () async {
+              if (!entered.isCompleted) entered.complete();
+              await answer.future;
+            },
+        );
+        await entered.future;
+        expect(h.controller.canChangeLocation, isTrue);
+        final gesture = change
+            ? h.controller.changeLocationAndConnect(
+                h.controller.locations.firstWhere(
+                  (item) => item.id == _frankfurt02.id,
+                ),
+              )
+            : h.controller.connect();
+        await server.renewing.future;
+        answer.complete();
+        await pumpEventQueue();
+        expect(h.controller.amneziaRenewalRequired, isTrue);
+        server.renewal.complete();
+        await gesture;
+        await pumpEventQueue();
+        expect(h.controller.token, 'session-renewed');
+        expect(h.controller.isConnected, isFalse);
+        expect(h.controller.isConnecting, isFalse);
+        expect(h.controller.notice?.messageKey, 'connection.renewAmneziaBody');
+        expect(h.server.at.id, _frankfurt.id);
+        expect(h.tunnel.clearedAmnezia, isEmpty);
       });
     }
 
@@ -600,6 +846,32 @@ void preparedProfilesControllerTests() {
       );
     }
 
+    test('what is told about Stealth while the VPN starts is not why a '
+        'connection failed', () async {
+      final h = await _preparedHarness(
+        profiles: {wg, awg},
+        prepare: (_, tunnel) => tunnel.stateDuringStart = const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: wg,
+          locationId: target,
+        ),
+      );
+      h.tunnel.keepEntries(
+        device,
+        validUntil: DateTime.now().toUtc().subtract(const Duration(hours: 1)),
+      );
+      h.api.entriesAnswers.add(
+        const ApiException(
+          statusCode: 409,
+          errorCode: 'stealth_engine_outdated',
+        ),
+      );
+      await h.controller.connect();
+      expect(h.controller.isConnected, isTrue);
+      expect(h.controller.notice?.arguments['code'], 'stealth_update_required');
+      expect(h.controller.connectionFailure, isNull);
+    });
+
     for (final preference in ProtocolPreference.values) {
       test('API unreachable after preparation with $preference', () async {
         final h = await _preparedHarness(preference: preference);
@@ -706,6 +978,497 @@ void preparedProfilesControllerTests() {
           },
         );
       }
+    }
+
+    // A renewable session whose access is about to expire, as after an hour
+    // away from the app. Native code starts a prepared profile without it.
+    group('with an access to renew', () {
+      Future<_PreparedHarness> opened(
+        WidgetTester tester,
+        _RenewableOfflineStore store, {
+        ProtocolPreference preference = ProtocolPreference.wireGuard,
+      }) async {
+        store
+          ..storedSession = AuthSession(
+            accessToken: 'session-a',
+            expiresAt: DateTime.now().toUtc().add(const Duration(minutes: 2)),
+          )
+          ..outcome = (stored) async =>
+              SessionRenewal(renewable: true, session: stored);
+        // Born in simulated time, as every wait of the controller.
+        _PreparedHarness? harness;
+        unawaited(
+          _preparedHarness(
+            profiles: {wg, awg},
+            preference: preference,
+            withStore: store,
+            closed: false,
+            prepare: (_, tunnel) =>
+                tunnel.stateDuringStart = const VpnRuntimeState(
+                  phase: VpnRuntimePhase.connected,
+                  protocol: wg,
+                  locationId: target,
+                ),
+          ).then((value) => harness = value),
+        );
+        for (var i = 0; i < 100; i++) {
+          await tester.pump(const Duration(milliseconds: 1));
+        }
+        final h = harness!;
+        expect(h.controller.isSignedIn, isTrue);
+        expect(h.tunnel.cachedKeys, hasLength(2));
+        expect(h.tunnel.imports, hasLength(1));
+        return h;
+      }
+
+      /// Nothing answers from now on: a request ends with the delay of the API
+      /// client, a renewal only with the controller's own.
+      Completer<SessionRenewal> silence(
+        _PreparedHarness h,
+        _RenewableOfflineStore store,
+      ) {
+        final answer = Completer<SessionRenewal>();
+        store.outcome = (_) => answer.future;
+        for (final request in [
+          'me',
+          'locations',
+          'listDevices',
+          'registerDevice',
+          'startLocationMigration',
+          'attachWireGuardProfile',
+          'attachAmneziaProfile',
+          'getAmneziaProfile',
+        ]) {
+          h.api.hooks[request] = () => Future.delayed(
+            const Duration(seconds: 20),
+            () => throw const ApiNetworkException(code: 'network_timeout'),
+          );
+        }
+        return answer;
+      }
+
+      for (final preference in [
+        ProtocolPreference.automatic,
+        ProtocolPreference.wireGuard,
+        ProtocolPreference.amneziaWg,
+        ProtocolPreference.stealth,
+      ]) {
+        for (final (what, silent, resumed) in [
+          ('an API that answers', false, false),
+          ('a silent API', true, false),
+          ('a silent API, on return to the app', true, true),
+        ]) {
+          testWidgets('${preference.name}: $what holds a prepared start '
+              '${silent ? '5 s at most' : 'no longer than its answer'}', (
+            tester,
+          ) async {
+            final store = _RenewableOfflineStore();
+            final h = await opened(tester, store, preference: preference);
+            final asked = store.asked;
+            if (silent) silence(h, store);
+            if (resumed) {
+              unawaited(h.controller.onAppResumed());
+              await tester.pump();
+            }
+            unawaited(h.controller.connect());
+            final waited = await secondsBefore(
+              tester,
+              () => h.tunnel.starts.isNotEmpty,
+            );
+            await tester.pump();
+            expect(waited, silent ? lessThanOrEqualTo(5) : 0);
+            expect(h.tunnel.starts, [(account, device, target, preference)]);
+            expect(h.controller.isConnected, isTrue);
+            // A tap joins the renewal the return to the app asked for.
+            if (resumed) expect(store.asked, asked + 1);
+            await close(tester, h);
+          });
+        }
+      }
+
+      testWidgets('a list in doubt adds nothing to that wait', (tester) async {
+        final store = _RenewableOfflineStore();
+        final h = await opened(tester, store);
+        // The API stops answering at a move, whose outcome only a new list
+        // would tell.
+        for (final move in ['registerDevice', 'startLocationMigration']) {
+          h.api.hooks[move] = () async {
+            silence(h, store);
+            throw const ApiNetworkException(code: 'network_timeout');
+          };
+        }
+        unawaited(h.controller.changeLocationAndConnect(_frankfurt02));
+        await tester.pump(const Duration(seconds: 1));
+        expect(h.controller.isChangingLocation, isFalse);
+        expect(h.tunnel.starts, isEmpty);
+        unawaited(
+          h.controller.changeLocationAndConnect(h.controller.locations.first),
+        );
+        expect(
+          await secondsBefore(tester, () => h.tunnel.starts.isNotEmpty),
+          lessThanOrEqualTo(5),
+        );
+        await tester.pump();
+        expect(h.controller.isConnected, isTrue);
+        await close(tester, h);
+      });
+
+      // A wait of the API can also end without an answer, before its own limit:
+      // the phone's network gives up. It is then the last one all the same.
+      const givesUp = Duration(seconds: 4);
+      Future<void> noAnswer() => Future.delayed(
+        givesUp,
+        () => throw const ApiNetworkException(code: 'network_timeout'),
+      );
+
+      /// The API stops answering at a move: only a new list would tell where
+      /// the device is.
+      Future<void> loseMove(
+        WidgetTester tester,
+        _PreparedHarness h,
+        void Function() then,
+      ) async {
+        for (final move in ['registerDevice', 'startLocationMigration']) {
+          h.api.hooks[move] = () async {
+            then();
+            throw const ApiNetworkException(code: 'network_timeout');
+          };
+        }
+        unawaited(h.controller.changeLocationAndConnect(_frankfurt02));
+        await tester.pump(const Duration(seconds: 1));
+        expect(h.controller.isChangingLocation, isFalse);
+        expect(h.tunnel.starts, isEmpty);
+      }
+
+      testWidgets('a renewal that gives up leaves nothing more to wait for', (
+        tester,
+      ) async {
+        final store = _RenewableOfflineStore();
+        final h = await opened(tester, store);
+        await loseMove(tester, h, () {
+          silence(h, store);
+          store.outcome = (_) => Future.delayed(
+            givesUp,
+            () => throw const SessionRenewalFailure(
+              SessionRenewalError.unavailable,
+            ),
+          );
+        });
+        // The renewal of that move ends too.
+        await tester.pump(const Duration(seconds: 5));
+        unawaited(
+          h.controller.changeLocationAndConnect(h.controller.locations.first),
+        );
+        expect(
+          await secondsBefore(tester, () => h.tunnel.starts.isNotEmpty),
+          givesUp.inSeconds,
+        );
+        await tester.pump();
+        expect(h.controller.isConnected, isTrue);
+        await close(tester, h);
+      });
+
+      testWidgets('a list that gives up leaves nothing more to wait for', (
+        tester,
+      ) async {
+        final store = _RenewableOfflineStore();
+        final h = await opened(
+          tester,
+          store,
+          preference: ProtocolPreference.automatic,
+        );
+        await loseMove(tester, h, () {
+          // The access is renewed at once, unlike everything after it.
+          h.api.hooks['listDevices'] = noAnswer;
+          h.api.entriesAnswers.add(Completer<Object>().future);
+        });
+        h.tunnel.keepEntries(
+          device,
+          validUntil: DateTime.now().toUtc().subtract(const Duration(hours: 1)),
+        );
+        unawaited(
+          h.controller.changeLocationAndConnect(h.controller.locations.first),
+        );
+        expect(
+          await secondsBefore(tester, () => h.tunnel.starts.isNotEmpty),
+          givesUp.inSeconds,
+        );
+        await tester.pump();
+        expect(h.controller.isConnected, isTrue);
+        await close(tester, h);
+      });
+
+      testWidgets('configurations that give up leave nothing more to wait for', (
+        tester,
+      ) async {
+        final store = _RenewableOfflineStore();
+        final h = await opened(tester, store);
+        h.tunnel
+          ..publishRefusals = true
+          ..cachedFailuresOnce.addAll([
+            const NativeVpnException('wireguard_handshake_timeout'),
+            const NativeVpnException('wireguard_handshake_timeout'),
+          ]);
+        h.api.attachedWireGuard.clear();
+        unawaited(h.controller.connect());
+        await tester.pump(const Duration(seconds: 1));
+        h.api.hooks['attachWireGuardProfile'] = noAnswer;
+        unawaited(h.controller.connect());
+        await tester.pump(const Duration(milliseconds: 100));
+        await tester.pump(const Duration(milliseconds: 100));
+        expect(h.controller.isConnecting, isFalse);
+        expect(h.tunnel.starts, hasLength(2));
+        store.outcome = (_) => Completer<SessionRenewal>().future;
+        unawaited(h.controller.connect());
+        expect(
+          await secondsBefore(tester, () => h.tunnel.starts.length == 3),
+          givesUp.inSeconds,
+        );
+        await tester.pump();
+        expect(h.controller.isConnected, isTrue);
+        await close(tester, h);
+      });
+
+      testWidgets('stealth entries to renew add nothing to it', (tester) async {
+        final store = _RenewableOfflineStore();
+        final h = await opened(
+          tester,
+          store,
+          preference: ProtocolPreference.automatic,
+        );
+        silence(h, store);
+        h.api.entriesAnswers.add(Completer<Object>().future);
+        h.tunnel.keepEntries(
+          device,
+          validUntil: DateTime.now().toUtc().subtract(const Duration(hours: 1)),
+        );
+        unawaited(h.controller.connect());
+        expect(
+          await secondsBefore(tester, () => h.tunnel.starts.isNotEmpty),
+          5,
+        );
+        await close(tester, h);
+      });
+
+      testWidgets('configurations asked for again add nothing to it', (
+        tester,
+      ) async {
+        final store = _RenewableOfflineStore();
+        final h = await opened(tester, store);
+        // A second start in a row that no node answers asks for them, and the
+        // API stops answering there.
+        h.tunnel
+          ..publishRefusals = true
+          ..cachedFailuresOnce.addAll([
+            const NativeVpnException('wireguard_handshake_timeout'),
+            const NativeVpnException('wireguard_handshake_timeout'),
+          ]);
+        h.api.attachedWireGuard.clear();
+        unawaited(h.controller.connect());
+        await tester.pump(const Duration(seconds: 1));
+        expect(h.controller.isConnecting, isFalse);
+        expect(h.api.attachedWireGuard, isEmpty);
+        h.api.hooks['attachWireGuardProfile'] = () => Completer<void>().future;
+        unawaited(h.controller.connect());
+        await tester.pump(const Duration(seconds: 1));
+        expect(h.controller.isConnecting, isFalse);
+        expect(h.tunnel.starts, hasLength(2));
+        silence(h, store);
+        unawaited(h.controller.connect());
+        expect(
+          await secondsBefore(tester, () => h.tunnel.starts.length == 3),
+          5,
+        );
+        await tester.pump();
+        expect(h.controller.isConnected, isTrue);
+        await close(tester, h);
+      });
+
+      testWidgets('a renewal already silent for long holds nothing more', (
+        tester,
+      ) async {
+        final store = _RenewableOfflineStore();
+        final h = await opened(tester, store);
+        silence(h, store);
+        unawaited(h.controller.onAppResumed());
+        await tester.pump(const Duration(seconds: 10));
+        unawaited(h.controller.connect());
+        expect(
+          await secondsBefore(tester, () => h.tunnel.starts.isNotEmpty),
+          0,
+        );
+        await close(tester, h);
+      });
+
+      testWidgets('its late answer is adopted under the tunnel', (
+        tester,
+      ) async {
+        final store = _RenewableOfflineStore();
+        final h = await opened(tester, store);
+        final answer = silence(h, store);
+        unawaited(h.controller.connect());
+        await tester.pump(const Duration(seconds: 6));
+        expect(h.controller.isConnected, isTrue);
+        expect(h.controller.token, 'session-a');
+        answer.complete(
+          SessionRenewal(
+            renewable: true,
+            session: AuthSession(
+              accessToken: 'session-renewed',
+              expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
+            ),
+          ),
+        );
+        await tester.pump();
+        expect(h.controller.token, 'session-renewed');
+        expect(h.controller.isConnected, isTrue);
+        expect(h.tunnel.starts, hasLength(1));
+        expect(h.tunnel.disconnectCalls, 0);
+        await close(tester, h);
+      });
+
+      testWidgets('its late refusal still ends the session', (tester) async {
+        final store = _RenewableOfflineStore();
+        final h = await opened(tester, store);
+        final answer = silence(h, store);
+        unawaited(h.controller.connect());
+        await tester.pump(const Duration(seconds: 6));
+        expect(h.controller.isConnected, isTrue);
+        answer.completeError(
+          const SessionRenewalFailure(SessionRenewalError.refreshExpired),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        expect(h.controller.isSignedIn, isFalse);
+        expect(h.controller.isConnected, isFalse);
+        expect(h.tunnel.disconnectCalls, 1);
+        expect(h.controller.notice?.arguments['code'], 'unauthorized');
+        await close(tester, h);
+      });
+
+      testWidgets('Cancel during that wait starts nothing', (tester) async {
+        final store = _RenewableOfflineStore();
+        final h = await opened(tester, store);
+        final answer = silence(h, store);
+        unawaited(h.controller.connect());
+        await tester.pump(const Duration(seconds: 2));
+        expect(h.controller.canCancelConnectionAttempt, isTrue);
+        await h.controller.cancelConnectionAttempt();
+        expect(h.controller.isConnecting, isFalse);
+        await tester.pump(const Duration(seconds: 10));
+        answer.complete(
+          SessionRenewal(renewable: true, session: store.storedSession!),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        expect(h.tunnel.starts, isEmpty);
+        expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+        await close(tester, h);
+      });
+
+      // Without a profile native code can start, the API is needed: its
+      // access is awaited, once, before anything is asked of it.
+      for (final (what, prepare) in [
+        (
+          'no prepared profile',
+          (_PreparedHarness h) => h.tunnel.cachedKeys.clear(),
+        ),
+        (
+          'one native code refuses',
+          (_PreparedHarness h) => h.tunnel.cachedFailuresOnce.add(
+            const NativeVpnException('cached_profile_unavailable'),
+          ),
+        ),
+      ]) {
+        testWidgets('$what: the renewal is awaited before the API', (
+          tester,
+        ) async {
+          final store = _RenewableOfflineStore();
+          final h = await opened(tester, store);
+          prepare(h);
+          final asked = store.asked;
+          final answer = silence(h, store);
+          h.api.hooks.clear();
+          h.api.attachedWireGuard.clear();
+          unawaited(h.controller.onAppResumed());
+          await tester.pump();
+          unawaited(h.controller.connect());
+          await tester.pump(const Duration(seconds: 20));
+          expect(h.api.attachedWireGuard, isEmpty);
+          expect(h.controller.canCancelConnectionAttempt, isTrue);
+          answer.complete(
+            SessionRenewal(
+              renewable: true,
+              session: AuthSession(
+                accessToken: 'session-renewed',
+                expiresAt: DateTime.now().toUtc().add(const Duration(hours: 1)),
+              ),
+            ),
+          );
+          await tester.pump(const Duration(seconds: 1));
+          expect(store.asked, asked + 1);
+          expect(h.api.attachedWireGuard, [
+            ('session-renewed', device, h.tunnel.wireGuardPublicKey, true),
+          ]);
+          expect(h.controller.isConnected, isTrue);
+          await close(tester, h);
+        });
+      }
+    });
+
+    // The first profiles of a device: Automatic has WireGuard already, and the
+    // others are still asked for.
+    for (final (what, request, limit) in [
+      ('an API that answers', null, 0),
+      ('a silent API', 'attachAmneziaProfile', 5),
+      // It answered: the node takes its time, and is worth a longer wait.
+      ('a node slow to activate AmneziaWG', 'getAmneziaProfile', 10),
+    ]) {
+      testWidgets('$what holds a first start $limit s', (tester) async {
+        _PreparedHarness? harness;
+        final node = Completer<void>();
+        unawaited(
+          _preparedHarness(
+            profiles: {wg},
+            preference: ProtocolPreference.automatic,
+            closed: false,
+            prepare: (api, tunnel) {
+              if (request != null) {
+                api
+                  ..enrolmentResult = _amneziaProfile(activating: true)
+                  ..hooks[request] = () => node.future;
+              }
+              tunnel.stateDuringStart = const VpnRuntimeState(
+                phase: VpnRuntimePhase.connected,
+                protocol: wg,
+                locationId: target,
+              );
+            },
+          ).then((value) => harness = value),
+        );
+        for (var i = 0; i < 100; i++) {
+          await tester.pump(const Duration(milliseconds: 1));
+        }
+        final h = harness!;
+        expect(
+          h.tunnel.cachedKeys,
+          contains((account, device, target, wg)),
+        );
+        unawaited(h.controller.connect());
+        expect(
+          await secondsBefore(tester, () => h.tunnel.starts.isNotEmpty),
+          limit,
+        );
+        await tester.pump();
+        expect(h.controller.isConnected, isTrue);
+        // What was still asked for is kept for the next start.
+        if (request != null) {
+          expect(h.tunnel.cachedKeys, hasLength(1));
+          node.complete();
+          await tester.pump(const Duration(seconds: 3));
+        }
+        expect(h.tunnel.cachedKeys, hasLength(2));
+        expect(h.tunnel.starts, hasLength(1));
+        await close(tester, h);
+      });
     }
 
     test('unavailable Stealth never becomes a prepared direct start', () async {

@@ -1,11 +1,11 @@
 package com.fuzevpn.android.openvpn
 
-import android.util.Base64
 import java.io.ByteArrayOutputStream
 import java.nio.charset.StandardCharsets
 import java.security.PrivateKey
 import java.security.PublicKey
 import java.security.Signature
+import java.util.Base64
 
 /** Minimal PKCS#10 DER writer: P-256 / SHA-256, CN only, and never a SAN. */
 internal object Pkcs10Csr {
@@ -28,7 +28,7 @@ internal object Pkcs10Csr {
             sequence(objectIdentifier("1.2.840.10045.4.3.2")),
             bitString(signature),
         )
-        val base64 = Base64.encodeToString(certificationRequest, Base64.NO_WRAP)
+        val base64 = Base64.getEncoder().encodeToString(certificationRequest)
         return buildString(base64.length + 96) {
             append("-----BEGIN CERTIFICATE REQUEST-----\n")
             base64.chunked(64).forEach { append(it).append('\n') }

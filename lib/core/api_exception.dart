@@ -163,6 +163,14 @@ abstract final class ApiErrorMessages {
   static const Set<String> _retryCodes = <String>{
     'verification_email_cooldown',
     'rate_limited',
+    'account_changed_concurrently',
+  };
+
+  /// An unfinished checkout has no confirmed payment or account link yet.
+  /// Only a purchase awaiting a claim sends the customer to their e-mail.
+  static const webPurchaseNotices = <String, String>{
+    'guest_claim_pending': 'notice.claimPending',
+    'guest_checkout_pending': 'notice.checkoutPending',
   };
 
   /// [reachability] is what native code saw of the physical networks after
@@ -170,11 +178,15 @@ abstract final class ApiErrorMessages {
   /// Internet, or a network on which the API does not answer. It only
   /// changes the localized text and suffixes the diagnostic reference; the
   /// machine code stays the failure's. [suggestStealth] adds the advice to
-  /// choose Automatic or Stealth to an unreachable API.
+  /// choose Automatic or Stealth to an unreachable API. [longLimit]: the
+  /// server limits this request for 15 minutes to an hour (sign-in, sign-up,
+  /// password reset, e-mail to confirm), and not for a minute as it does for
+  /// devices and servers. It gives no delay with either.
   static ApiErrorMessage fromFailure(
     ApiFailure failure, {
     NetworkReachability? reachability,
     bool suggestStealth = false,
+    bool longLimit = false,
   }) {
     final int? retryAfter = failure.retryAfterSeconds;
     final bool retryMessage = _retryCodes.contains(failure.code);
@@ -200,11 +212,13 @@ abstract final class ApiErrorMessages {
           'openvpn_state_signer_unavailable' ||
           'openvpn_signer_invalid_response' => 'openvpn_signer_unavailable',
           'invalid_or_expired_token' || 'invalid_reset' => 'invalid_token',
+          'country_required' => 'invalid_registration',
           'network_timeout' => 'network_unavailable',
           // No text blames the network: "Service unavailable".
           _ when clientDefect => 'client',
           _ => failure.code,
         };
+    final String? webPurchase = webPurchaseNotices[failure.code];
     final String origin = failure.statusCode == null
         ? 'NETWORK'
         : 'HTTP-${failure.statusCode}';
@@ -219,16 +233,19 @@ abstract final class ApiErrorMessages {
         ? ''
         : '/${reachability!.wireValue}';
     return ApiErrorMessage(
-      titleKey: 'notice.api.title',
+      titleKey: webPurchase != null ? 'billing.title' : 'notice.api.title',
       messageKey: clientDefect
           ? 'notice.generic.message'
-          : networkCode == null && retryMessage
-          ? retryAfter == null
-                ? 'notice.retryLater'
-                : 'notice.retryAfter'
-          : networkCode == 'api_unreachable' && suggestStealth
-          ? 'notice.apiUnreachable.stealth'
-          : 'notice.api.message',
+          : webPurchase ??
+                (networkCode == null && retryMessage
+                    ? retryAfter != null
+                          ? 'notice.retryAfter'
+                          : longLimit && failure.code == 'rate_limited'
+                          ? 'notice.tooManyAttempts'
+                          : 'notice.retryLater'
+                    : networkCode == 'api_unreachable' && suggestStealth
+                    ? 'notice.apiUnreachable.stealth'
+                    : 'notice.api.message'),
       arguments: <String, Object?>{
         'code': localizationCode,
         if (retryAfter != null) 'seconds': retryAfter,

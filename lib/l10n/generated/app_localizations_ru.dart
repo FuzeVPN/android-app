@@ -40,6 +40,10 @@ class AppLocalizationsRu extends AppLocalizations {
       'Ваша сессия сохранена. Повторите попытку, чтобы восстановить учётную запись; здесь вы по-прежнему можете управлять VPN-подключением.';
 
   @override
+  String get network_cutByUpdate =>
+      'С момента обновления приложение не связалось ни с одним сервером: иногда Android блокирует ему доступ к сети. Перезагрузите устройство.';
+
+  @override
   String get action_retry => 'Повторить';
 
   @override
@@ -475,7 +479,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Активен другой VPN. Если он настроен как «Постоянная VPN», отключите этот параметр в настройках VPN Android.';
+      'Другой VPN активен или настроен как «Постоянная VPN». Во втором случае отключите этот параметр в настройках VPN Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -737,7 +741,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Запустите подключение снова и примите запрос разрешения Android.';
+      'Примите запрос Android. Если он не появляется, отключите «Постоянная VPN» для другого приложения.';
 
   @override
   String get notice_wireguardTimeout_title => 'Сервер не отвечает';
@@ -1009,6 +1013,18 @@ class AppLocalizationsRu extends AppLocalizations {
   String get notice_retryLater => 'Повторите попытку через несколько минут.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Слишком много попыток. Подождите, прежде чем пробовать снова: это может занять до часа.';
+
+  @override
+  String get notice_claimPending =>
+      'Подписка для этого адреса электронной почты уже оплачена. Чтобы создать учётную запись, откройте письмо, которое мы вам только что отправили.';
+
+  @override
+  String get notice_checkoutPending =>
+      'На сайте оформляется покупка с этим адресом электронной почты. Завершите или отмените покупку либо укажите другой адрес.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1166,7 +1182,7 @@ class AppLocalizationsRu extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth недоступен',
       'stealth_handshake_timeout': 'Stealth не ответил',
       'cached_profile_unavailable': 'Нет сохранённого подключения',
-      'other': 'Не классифицированная нативная ошибка VPN',
+      'other': 'Неизвестная ошибка VPN',
     });
     return '$_temp0';
   }
@@ -1374,13 +1390,13 @@ class AppLocalizationsRu extends AppLocalizations {
       'stealth_entries_unavailable':
           'Для Stealth нужен активный профиль WireGuard. Повторите попытку, когда FuzeVPN будет доступен, или выберите другой протокол.',
       'stealth_engine_unavailable':
-          'Stealth не может запуститься на этом устройстве. Выберите «Автоматически» или WireGuard.',
+          'Stealth не может запуститься на этом устройстве. Выберите другой протокол.',
       'stealth_handshake_timeout':
-          'Туннель не ответил через Stealth. Повторите попытку позже или выберите другое расположение.',
+          'Сервер не ответил через Stealth. Повторите попытку позже или выберите другой протокол.',
       'cached_profile_unavailable':
-          'FuzeVPN недоступен, и ни одно сохранённое подключение не подходит для этого расположения. Повторите попытку позже.',
+          'FuzeVPN недоступен, и ни одно сохранённое подключение не подходит для этой локации. Повторите попытку позже.',
       'other':
-          'Не задокументированная нативная ветвь завершилась с ошибкой. Отправьте показанный ниже диагностический код в службу поддержки.',
+          'Произошла неизвестная ошибка VPN. Отправьте показанный ниже код в службу поддержки.',
     });
     return '$_temp0';
   }
@@ -1408,6 +1424,10 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Не удалось подтвердить подключение OpenVPN. В целях безопасности оно остановлено. Повторите попытку.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Приложению не удалось сохранить защищённые данные. Освободите место на устройстве и повторите попытку.';
 
   @override
   String get openvpnCleanup_title => 'Профиль OpenVPN отозван';
@@ -1467,7 +1487,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'VPN всегда включён; включите блокировку вне VPN';
+      'Постоянная VPN включена; включите блокировку вне VPN';
 
   @override
   String get protection_inactive => 'Системная защита отключена';
@@ -1483,7 +1503,7 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android управляет постоянно включённым VPN и блокировкой подключений вне VPN. Убедитесь, что выбран FuzeVPN, и включите блокировку в системных настройках.';
+      'Android управляет функцией «Постоянная VPN» и блокировкой подключений вне VPN. Убедитесь, что выбран FuzeVPN, и включите блокировку в системных настройках.';
 
   @override
   String get protection_dialogOpen => 'Открыть настройки';
@@ -1774,6 +1794,13 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'Ваш выбор пока применён, но сохранить его не удалось. Повторите попытку, чтобы он сохранился после закрытия приложения.';
+
+  @override
+  String get notice_choicesUnread_title => 'Не удалось прочитать ваш выбор';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Приложению не удалось прочитать выбранный ранее протокол или локацию. Проверьте те, что показаны сейчас.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2124,7 +2151,8 @@ class AppLocalizationsRu extends AppLocalizations {
       'Сейчас нет доступных планов. Попробуйте позже.';
 
   @override
-  String get billing_comingSoon => 'Подписки скоро появятся.';
+  String get billing_purchaseRefused =>
+      'Сейчас с этой учётной записью нельзя оформить подписку. Возможно, ещё обрабатывается платёж или возврат средств либо ваш профиль заполнен не полностью: проверьте его на сайте FuzeVPN или повторите попытку позже.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2273,6 +2301,26 @@ class AppLocalizationsRu extends AppLocalizations {
       'Эта покупка уже привязана к аккаунту FuzeVPN. Войдите в него, чтобы получить доступ к подписке.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Без учётной записи это устройство нельзя зарегистрировать снова. Создайте учётную запись или войдите, чтобы пользоваться подпиской здесь.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Это устройство удалено из вашей учётной записи, поэтому его VPN больше не может работать. Остановите VPN, затем войдите в свою учётную запись, чтобы заново зарегистрировать устройство.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Прежние установки приложения занимают все места для устройств в вашей подписке. Создайте учётную запись или войдите, чтобы увидеть их и удалить одну из них.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Текущий сервер этого устройства заполнен или недоступен. Повторите попытку позже. Чтобы изменить локацию прямо сейчас, создайте учётную запись или войдите.';
+
+  @override
+  String get guest_removeDevice =>
+      'Вы пользуетесь FuzeVPN без входа в учётную запись. После удаления это устройство может потерять доступ к вашей подписке. Чтобы сохранить доступ, сначала создайте учётную запись или войдите.';
+
+  @override
   String get guest_signOutWarning =>
       'Вы можете восстановить подписку, восстановив покупки через тот же аккаунт Google Play.';
 
@@ -2319,6 +2367,15 @@ class AppLocalizationsRu extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Не удалось безопасно сохранить сеанс на этом устройстве. Повторите попытку.';
+
+  @override
+  String get guest_storageLost =>
+      'Защищённые данные приложения больше нельзя прочитать на этом устройстве. Войдите снова.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Если вы оформили подписку без аккаунта, выберите «$restore».';
+  }
 
   @override
   String get guest_premiumRequired =>

@@ -3,7 +3,7 @@
 Audit de qualification du 14 octobre 2026 : [Q008](VALIDATION.md#q008), [Q009](VALIDATION.md#q009), [Q010](VALIDATION.md#q010), [Q011](VALIDATION.md#q011), [Q014](VALIDATION.md#q014), [Q017](VALIDATION.md#q017), [Q018](VALIDATION.md#q018), [Q025](VALIDATION.md#q025), [Q026](VALIDATION.md#q026), [Q027](VALIDATION.md#q027), [Q028](VALIDATION.md#q028), [Q029](VALIDATION.md#q029), [Q032](VALIDATION.md#q032).
 
 
-Version source **1.4.2+80402**. Ce guide décrit le comportement implémenté
+Version source **1.4.3+80403**. Ce guide décrit le comportement implémenté
 dans ce client. Les réponses API
 attendues ci-dessous sont les contraintes du client ; ce document ne remplace
 pas le contrat serveur et ne constate pas l'état de la production. Les
@@ -85,6 +85,10 @@ sorti de l'écran perd le focus, donc OK ne peut plus l'actionner
 (`lib/widgets/remote_reading.dart`). Un bouton grisé garde le focus et peut le
 prendre (`lib/widgets/television_remote.dart`) : sinon il reviendrait au bouton
 choisi avant lui, et un second OK sur « Réessayer » pourrait couper le VPN.
+Fermer le clavier (`closeKeyboard`) ne retire le focus qu'à un champ : le bouton
+« Se connecter » le garde après un refus, sinon il passerait aux contrôles de la
+page cachée derrière. Un message placé au-dessus d'un champ est lu jusqu'au bout
+avant que le focus n'aille au champ.
 L'action principale d'une page prend le
 focus à son ouverture et quand elle change, seulement si aucun autre contrôle
 ne l'a, si elle est à l'écran et si aucune autre page ne la recouvre
@@ -96,7 +100,10 @@ La page de démarrage affiche le thème et la langue enregistrés dès qu'ils so
 lus, sans attendre l'API. Si un VPN tourne déjà, elle montre son état et permet
 de le couper pendant cette attente, comme la page de restauration du compte. Ce
 bouton ne prend jamais le focus de lui-même : un appui sur OK pendant
-l'ouverture ne coupe pas le VPN.
+l'ouverture ne coupe pas le VPN. Quand l'API ne dit rien et qu'un tunnel préparé
+peut partir sans elle, la page de restauration la remplace au bout de 5 s
+(`isStartupHeld`) : voir
+[Mode furtif et protocole Automatique](#mode-furtif-et-protocole-automatique).
 
 Sur un téléviseur, les licences des composants s'ouvrent sur leur propre page
 (`_showLicenses`) : à cette largeur, la page de Flutter les afficherait à côté de
@@ -108,6 +115,65 @@ d'après son texte. Une lecture réussie du catalogue ou de la liste des apparei
 retire l'avis d'échec de la lecture précédente de la même liste, jamais un
 autre. Quand la dernière lecture des appareils a échoué, la carte « Gérer mes
 appareils » garde la liste connue et dit qu'elle n'est peut-être pas à jour.
+
+Quand une connexion est refusée ou échoue, la carte d'état de l'écran de
+connexion en dit la raison (`connectionFailure`), à la place du conseil « Connectez
+le VPN… » ou à côté de ce qu'une erreur ou un tunnel en place laisse protégé,
+même pendant une reconnexion.
+L'avis complet, avec sa référence et ses boutons, reste sous la carte, souvent
+sous le bord de l'écran. Seul l'avis né d'une connexion, d'un arrêt ou d'une
+erreur du tunnel est une raison : ni celui du catalogue, ni ce qui est dit
+pendant un démarrage qui réussit ou un arrêt, ni ce qui arrive une fois la
+demande abandonnée (« Annuler », « Se déconnecter », « Pas maintenant », autre
+emplacement, fin de session) même si elle finit plus tard, ni celui d'un
+appareil, sauf quand il explique l'échec qu'il remplace (téléphone retiré du
+compte ailleurs). Un refus plus récent prend aussi la place de la cause que la
+carte donne pour une erreur (« Un autre VPN a pris la place… »). Un démarrage
+lancé ensuite par la tuile ou par Android retire la raison et son avis, qui
+cacheraient pourquoi ce démarrage échoue à son tour. Le même refus, redemandé,
+est un nouvel avis : la carte le dit de nouveau. Quand la connexion a été refusée
+faute d'abonnement ou d'adresse confirmée, ou parce que le profil attendu n'est
+pas arrivé, la raison et son avis partent dès qu'un profil relu permet le VPN
+(`profile`), et dès l'achat pour l'abonnement, même si ce profil tarde. Choisir un
+autre protocole retire de même celle qui le demandait. L'avis « Heure de
+l'appareil en avance » n'est jamais une raison : il parle de la session et reste
+sous la carte d'un essai à l'autre.
+L'emblème, décoratif, cède sa place pour que la raison et le bouton restent
+visibles ensemble sans défiler, aux tailles courantes de téléphone et sur un
+téléviseur. Avec un texte agrandi ou un écran trop court, la page se place
+d'elle-même sur la raison, avec le bouton quand les deux tiennent ; elle ne
+ramène pas quelqu'un parti lire plus bas. Le lecteur d'écran annonce l'état et la
+raison d'un seul tenant ; l'avis sous la carte ne les répète pas.
+
+Les autres pages gardent ce qu'elles ont à dire au-dessus de leur partie qui
+défile (`PageMessages`, `lib/widgets/page_messages.dart`) : page de bienvenue,
+restauration du compte, « Mon compte », emplacements, tunnel fractionné,
+SmartDNS, diagnostics, connexion et création d'un compte, connexion avec Google,
+mot de passe oublié, FuzeVPN Premium. Ce qu'une action a donné se lit ainsi là
+où l'on vient d'appuyer, même tout en bas de la page. Rien n'est recouvert : la
+page cède la hauteur qu'il faut, la moitié au plus, et un message plus long
+défile dans sa zone. Un message qui arrive sous un plus ancien y est amené en
+vue. Ce que la page montre ne bouge pas à l'écran : le contrôle
+touché ou choisi, et ceux qui le suivent, restent à leur place, sauf s'il faut
+descendre pour garder ce contrôle visible. Un début de page qui change en même
+temps que le message, comme l'introduction du tunnel fractionné, est compensé
+aussi (`PageHeader`). Tant que rien n'est touché, c'est
+l'action principale de la page (`PageMainAction`) qui reste en vue : « Se
+connecter » ou « Se déconnecter » sur la restauration du compte, dès
+l'ouverture. Le clavier ouvert, le champ que l'on remplit garde sa ligne
+entière : le message cède la place et revient à sa fermeture. Ce qui attend un
+geste, comme la reconnexion demandée par le tunnel fractionné, suit l'avis dans
+la même zone (`reminders`). Son bouton (`action`) reste visible sous les
+messages, même longs : la zone prend alors les trois cinquièmes de la page au
+plus. Il vient à la fin des messages sur une page trop basse et sur un
+téléviseur, où la télécommande lit avant d'agir. Une page nouvelle qui défile et
+peut annoncer un résultat passe par ce composant, sans copie (`_PageBody` pour
+celles de l'accueil, avec `_PageError`). Le résultat d'une action de la carte d'abonnement
+(`BillingController.outcomeMessageKey`) est ainsi dit par « Mon compte », pas par
+la carte. Ce que l'app a trouvé sans qu'on le demande, à l'ouverture de l'onglet
+par exemple (`foundMessageKey`), reste dans la carte, sous ses boutons : la page
+n'y perd pas de place. La raison durable qui empêche un achat s'y trouve aussi,
+et s'efface tant que la page la dit.
 
 Les trois onglets présentent la connexion, les emplacements et le compte.
 L'écran de connexion affiche l'état natif, l'emplacement actif, la durée et
@@ -181,7 +247,28 @@ leur dernier état sauvegardé, aussi dans la mémoire du stockage chiffré : un
 écriture suivante (le thème, par exemple) ne fait pas revenir la liste refusée.
 Les autres préférences d'interface prennent effet dans la session même si leur
 enregistrement échoue, avec un message explicite ; toucher de nouveau le même
-protocole l'enregistre alors.
+protocole ou le même emplacement l'enregistre alors, sans rien connecter. Ce
+message, qui vient après les nouveaux essais du stockage, ne remplace pas la raison
+d'une connexion demandée depuis ce choix et qui a échoué.
+
+Au démarrage, un thème, une langue, un protocole ou un emplacement que le
+stockage ne rend pas pour le moment (`secure_storage_read_failed`) n'est pas pris
+pour un choix jamais fait. L'app le relit à la fin de ce démarrage, à
+« Réessayer », au retour au premier plan ; avant une connexion ou un changement
+d'emplacement aussi, pour le protocole et l'emplacement. Cette relecture dure 5 s
+au plus et s'annule avec la connexion ; elle ne change jamais une connexion en
+cours ni un choix fait entre-temps. Tant qu'elle échoue, l'app utilise les choix
+affichés (Automatique, premier emplacement) sans bloquer la connexion, et un avis
+demande de les vérifier. Toucher le protocole ou l'emplacement affiché suffit à
+le choisir. Cet avis laisse sa place à la cause d'un arrêt du VPN, à un appareil
+retiré du compte, à une mise à jour exigée par le mode furtif et à un choix dont
+l'enregistrement vient d'échouer. Un choix perdu pour de bon compte comme jamais
+fait.
+
+L'emplacement relu garde deux règles du catalogue : celui d'un profil AmneziaWG de
+cet appareil est repris même si le catalogue ne le propose plus, et la destination
+d'un déplacement en cours reste sélectionnée jusqu'à sa fin, ou le devient si c'est
+elle que l'on vient de relire.
 
 Le catalogue utilise `GET /v1/locations`, sans requête de disponibilité par
 serveur. Un refus `409 server_full` ou `503 capacity_unavailable` retire
@@ -194,7 +281,20 @@ Si l'emplacement choisi n'est plus dans le catalogue, le premier de la liste est
 sélectionné. Exception : l'emplacement auquel un profil AmneziaWG lie l'appareil
 reste sélectionné, avec la mention « Emplacement indisponible » sur Connexion,
 jusqu'au choix d'un autre emplacement ou au retrait du profil. En sélectionner
-un autre d'office déplacerait l'appareil et libérerait ce profil.
+un autre d'office déplacerait l'appareil et libérerait ce profil. Quand le catalogue
+est arrivé avant le compte ou la liste des appareils, cet emplacement reprend sa
+place dès que la liste est lue. Si c'est la connexion qui la lit, elle s'arrête avec
+« Protocole indisponible » avant de libérer le profil, et l'appui suivant vise cet
+emplacement.
+Dans les autres cas, ce remplacement n'est pas un choix non plus : l'emplacement
+choisi est resélectionné dès que le catalogue le redonne, sauf sous un tunnel ou
+pendant une connexion.
+
+Une connexion refusée parce que l'emplacement n'offre plus le protocole se juge
+sur la ligne gardée. À l'appui suivant, le client relit une fois le catalogue
+avant de refuser de nouveau ; cette lecture s'annule comme une connexion et
+n'arrête ni ne déplace rien. Au retour dans l'app, il le relit en arrière-plan
+dans ce même cas, sans changer l'emplacement choisi, même s'il n'y est plus.
 
 Les drapeaux, polices et noms de pays sont embarqués. Un pays inconnu utilise un
 globe ; son libellé reste accessible. Le compte donne accès aux appareils, à
@@ -447,14 +547,23 @@ propose aucun retrait manuel.
 
 Le client mémorise l’identifiant dès l’acceptation, y compris sur `202`.
 Pendant `activating`, il relit le profil avec une attente bornée et annulable
-(`Retry-After`, deux secondes par défaut). Sur `amneziawg_ipv6_profile_locked`,
+(`Retry-After`, deux secondes par défaut). Un refus avec délai n’est pas
+redemandé avant sa fin : le délai d’un `429` vaut pour tout le compte, celui
+d’un `503` seulement pour l’emplacement qui l’a donné, et un autre reste
+donc ouvert. Sur `amneziawg_ipv6_profile_locked`,
 il relit le profil existant et exige la double pile. Les erreurs temporaires
 conservent l’identité. Le remplacement de la clé AmneziaWG révoquée exige
-confirmation. Si l’API refuse la clé WireGuard avec
+confirmation. Quand la révocation n’était pas affichée au moment du geste (choix
+relu, ou clé refusée pendant une attente), la connexion s’arrête avec un avis qui
+la nomme ; « Se connecter » ouvre ensuite cette confirmation.
+
+Si l’API refuse la clé WireGuard avec
 `409 device_identity_revoked` lors du rattachement, ou lors d’une connexion
 WireGuard alors que la clé AmneziaWG a déjà été refusée, le pont contrôle le
 compte, l’appareil et la clé refusée. Il renouvelle uniquement la clé
 WireGuard et le client réessaie une fois. La clé AmneziaWG n’est pas touchée.
+Quand le stockage refuse la nouvelle clé, l’ancienne est déjà effacée : la même
+demande, refaite, crée la nouvelle.
 
 Quand l’identifiant enregistré change, le pont efface la clé AmneziaWG, les
 profils préparés et la tuile de l’appareil précédent. Il garde la clé dans un
@@ -487,7 +596,11 @@ AmneziaWG locale effacée. Les autres profils sont préservés, et la
 préparation qui suit rattache un profil AmneziaWG au nouveau nœud. Si ce
 profil était le seul de l’appareil, l’API retire l’appareil avec lui : le
 client remplace alors son identité locale et la connexion enregistre de
-nouveau l’appareil à la destination. Si l’API refuse le retrait, rien n’est
+nouveau l’appareil à la destination. Une session sans compte ne pourrait plus
+l’enregistrer (voir
+[Appareil d’une session sans compte](GUEST_ACCOUNTS.md#appareil-dune-session-sans-compte)) :
+le client y rattache d’abord un profil WireGuard, et ne retire rien s’il ne le
+peut pas. Si l’API refuse le retrait, rien n’est
 déplacé et le profil reste en place. Un rattachement concurrent peut encore
 faire échouer un déplacement par `device_location_locked` : le client ne
 retire alors rien, et l’essai suivant libère le profil.
@@ -497,8 +610,12 @@ avant la réponse. Dès que l’API accepte le retrait, la clé locale est effac
 et le profil quitte la liste. Un tunnel ou une connexion plus récents ne sont
 jamais arrêtés pour cela : la clé est alors effacée avant son prochain usage.
 Il en va de même quand la réponse s’est perdue et que la liste relue ne montre
-plus le profil. Ce rappel (`_amneziaRevocation`) ne vit qu’en mémoire : si le
-processus meurt entre l’envoi et l’effacement, la clé reste rangée et c’est le
+plus le profil : la préparation en arrière-plan ne le recrée pas à cet
+emplacement, même après un passage par un autre, où elle en prépare un comme
+d’habitude. Seul l’utilisateur l’y redemande. Un retrait qui n’a pas eu lieu (demande jamais partie,
+refus, ou liste relue qui montre encore le profil) ne change rien : ce profil
+reste préparé. Ce rappel (`_amneziaRevocation`) ne vit qu’en
+mémoire : si le processus meurt entre l’envoi et l’effacement, la clé reste rangée et c’est le
 refus de l’API (`409 device_identity_revoked`) qui la fait remplacer, après
 confirmation.
 
@@ -509,10 +626,14 @@ sur un échec de transport (hors délai dépassé), le client le renvoie après
 0,4 s puis 1,2 s. Un `404` à un renvoi signifie que le premier envoi avait
 abouti et que sa réponse s’est perdue ; le déplacement continue. La lecture
 du catalogue qui ouvre toute connexion est renvoyée de la même façon dans
-les cinq secondes qui suivent un arrêt de tunnel demandé par l’application :
-c’est la première requête d’un changement d’emplacement. La demande de
-certificat OpenVPN l’est aussi, avec la même CSR, qui obtient le même
-certificat : pour « Reconnecter », c’est elle qui suit l’arrêt.
+les cinq secondes qui suivent la fin d’un tunnel, arrêté par l’application,
+par la tuile ou par Android : c’est la première requête d’un changement
+d’emplacement. La demande de certificat OpenVPN l’est aussi, avec la même
+CSR, qui obtient le même certificat : pour « Reconnecter », c’est elle qui
+suit l’arrêt. Le sont encore la liste des appareils d’une connexion, la
+révocation du profil OpenVPN, la demande de migration et la lecture de son
+état, et le retrait d’un appareil : comme pour AmneziaWG, un `404` à un
+renvoi de ce retrait vaut réussite.
 
 L’enregistrement de l’appareil l’est encore, car il suit l’arrêt quand
 l’appareil a été retiré du compte ou que sa clé vient d’être remplacée.
@@ -520,8 +641,68 @@ l’appareil a été retiré du compte ou que sa clé vient d’être remplacée
 connexion, et l’API rend l’appareil qui la porte ; un rattachement nomme
 l’appareil. Aucun des deux ne crée donc un second appareil. La création par
 AmneziaWG n’est renvoyée que si la requête n’est jamais partie (DNS,
-connexion ou TLS) : rien n’établit que l’API rend l’appareil d’une clé
-AmneziaWG déjà connue.
+connexion ou TLS), ou si l’API l’a refusée pour un moment : rien n’établit
+que l’API rend l’appareil d’une clé AmneziaWG déjà connue.
+
+Lors d’un changement d’emplacement en OpenVPN, l’app peut perdre la réponse
+HTTP d’une lecture du catalogue, des appareils ou de l’état de la migration
+après les cinq secondes (`network_unavailable`, étape `http`). Elle refait
+alors cette lecture une fois si elle l’avait lancée dans les cinq secondes
+suivant l’arrêt du tunnel et si l’opération et son accès sont inchangés.
+Un envoi différé par le serveur est daté à nouveau. Une lecture réémise
+après un renouvellement sur `401` et les écritures, y compris le démarrage
+de la migration, ne bénéficient pas de cette reprise tardive. La limite
+reste de deux renvois sur échec de transport. Un délai dépassé ou une
+annulation arrête la tentative.
+
+L’API refuse certaines requêtes pour un moment seulement, celles-ci comme celles
+des comptes, des achats, des réglages et de Google. Le client renvoie alors la
+même, deux fois au plus, tant que l’action n’est pas annulée ni la session
+terminée (`_resendPassingRefusal`) :
+
+- `409 account_changed_concurrently`, une autre demande du même compte tient
+  ses appareils : après 0,4 s puis 1,2 s ;
+- `409 openvpn_operation_pending`, le nœud n’a pas encore confirmé le profil,
+  que la même CSR obtient ensuite, et `503 target_unavailable`, l’un des deux
+  nœuds d’une migration n’a pas encore confirmé sa liste : après deux
+  secondes ;
+- tout `429` ou `503` qui donne un `Retry-After` ;
+- tout `429` ou `5xx` sans délai, mais seulement pour une demande qui donne deux
+  fois le même résultat et ne compte dans aucune limite horaire : une lecture
+  (compte, catalogue, appareils, état d’une migration, profil AmneziaWG,
+  abonnement, contexte d’achat, contexte Google), un réglage (blocage des
+  publicités, SmartDNS), la vérification d’un reçu, la demande d’entrées
+  furtives, l’abandon d’une tentative Google et la fin au serveur d’une session
+  que l’app n’a pas gardée : après 0,4 s puis 1,2 s. Venu plus de cinq secondes
+  après la demande, un tel refus n’est pas redemandé : un relais met une quinzaine
+  de secondes à dire que le serveur derrière lui est éteint, et l’ouverture de
+  l’app attendrait trois fois ce temps avant de proposer « Réessayer ».
+  `503 capacity_unavailable` reste un refus : le client relit alors le
+  catalogue.
+
+Le catalogue suit cette règle partout où il est lu : au démarrage, à la demande
+de l’utilisateur, après un refus de place et pour savoir si l’API répond en IPv6.
+
+`Retry-After` prime sur ces pauses. Au-delà de cinq secondes, le client
+n’attend pas : il affiche le refus. Une connexion Automatique n’attend pas non
+plus des entrées furtives refusées : elle continue sans elles, et la préparation
+suivante les redemande. Seule exception, `409 account_changed_concurrently`, que
+le serveur accepte aussitôt après : elle renvoie la demande une fois, car sur
+certains réseaux seul le Furtif passe. Tout autre refus revient aussitôt. C’est le
+cas d’un changement des appareils qui reçoit un `5xx` sans délai : le serveur y
+nomme le plus souvent une décision (nœud, IPv6 ou signataire indisponible) qui a
+déjà sa suite, et chaque création de certificat compte dans la limite horaire,
+même refusée. C’est aussi le cas d’une connexion, d’une inscription, d’un compte
+invité ou d’un e-mail, que le serveur limite de 15 minutes à une heure. Pour
+`openvpn_operation_pending`, le serveur garde lui-même chaque demande jusqu’à
+8 s avant de répondre : les trois envois et leurs pauses peuvent durer 28 s, et
+32 s après une migration refusée. « Annuler » reste possible tout du long.
+
+Une demande perdue par le réseau n’est pas renvoyée ainsi : l’app le dit, et un
+nouvel essai ou un retour dans l’app aboutit. Deux demandes le sont pourtant,
+après les mêmes pauses, parce que personne ne les referait : la lecture du compte
+qui suit un achat vérifié, et la fin au serveur d’une session que l’app n’a pas
+gardée.
 
 À la montée d’un VPN, Android ferme les connexions des autres applications,
 mais pas celles de FuzeVPN : une connexion à l’API gardée ouverte depuis
@@ -561,7 +742,11 @@ rien : ni tunnel, ni clés, ni état de reprise. Si ces clés étaient bien cell
 que le serveur a révoquées, la requête suivante reçoit
 `409 openvpn_profile_revoked`, qui les nettoie. Le nettoyage n'arrête jamais un
 tunnel WireGuard, n'annule aucune connexion en cours et ne retire qu'un état de
-reprise OpenVPN du même appareil.
+reprise OpenVPN du même appareil. Un nettoyage qu'un échec du stockage interrompt
+garde la marque de l'identité révoquée, qui bloque toute connexion avec elle,
+mais n'est plus annoncé « en cours » : l'état passe en erreur
+(`openvpn_identity_cleanup_pending`) au lieu de rester sur une déconnexion, et
+le nettoyage suivant le termine.
 
 OpenVPN utilise les états `draining`, `activating`, `ready` et `blocked` de la
 migration asynchrone. L'identifiant opaque, l'appareil, la destination et l'état
@@ -587,6 +772,14 @@ retiré ailleurs, il n'y a plus rien à déplacer et l'API bloque une migration
 inachevée : elle est effacée à la fin de son suivi ou par la connexion
 suivante, qui inscrit l'appareil de nouveau.
 
+Si l'API ne connaît plus une migration mémorisée (`404`), la redemander ne
+donnerait jamais autre chose : le client relit la liste des appareils. Elle
+montre l'appareil à la destination : la migration est finie. Ailleurs, ou
+absent : la migration est effacée et l'écran dit que le changement n'est pas
+confirmé. Si la liste ne peut pas être lue, l'enregistrement reste, à
+reprendre. Sans ce `404`, la liste seule ne termine jamais une migration en
+attente. Le serveur actuel ne supprime une migration qu'avec le compte.
+
 Une migration mémorisée encore en attente n'est suivie d'elle-même, à la
 restauration du compte ou au renouvellement du jeton invité, que sans tunnel
 à couper : tunnel au repos, ou erreur publiée une fois le tunnel libéré (l'arrêt
@@ -605,7 +798,10 @@ de l'app, jugés comme ci-dessus), le suivi retenu part de lui-même, une
 fois, sans rien connecter. Une connexion, un changement d'emplacement ou
 d'identité, ou un arrêt en cours le diffère jusqu'à l'état suivant du
 tunnel ou la fin de l'arrêt. Il tombe si le compte, l'appareil, la session
-ou la migration change ; « Reprendre le changement » le remplace.
+ou la migration change ; « Reprendre le changement » le remplace. Un suivi que
+le réseau a interrompu, y compris celui d'une connexion qui attend la fin de sa
+migration, est retenu de même : il repart au plus tard au retour dans l'app.
+Après un refus de l'API qui dure, seule la reprise demandée le relance.
 
 Limite, inchangée depuis la 1.1.0 : l'arrêt préalable d'une erreur OpenVPN
 laisse actif le service VPN de l'app resté sans tunnel et publie le repos, qui
@@ -614,10 +810,62 @@ le VPN permanent, qui garde ce service, le suivi remplace donc l'erreur de la
 reprise par « Déconnecté » et met fin à son enregistrement de reprise, déjà
 bloqué. « Reprendre le changement » fait de même.
 
+**Départ sans migration.** L'API n'accepte une migration que si le nœud quitté
+est prêt lui aussi, et l'état `draining` attend ensuite ce nœud sans limite de
+temps, en refusant tout autre changement. Un nœud en panne ou en maintenance
+retenait donc ses appareils OpenVPN et AmneziaWG. Le client déplace alors
+l'appareil sans migration (`_reregisterDeviceAt`) : tunnel arrêté, profil
+OpenVPN révoqué puis identité OpenVPN locale effacée, et même clé WireGuard
+inscrite à la destination, ce qui rend le même `device_id`. La connexion crée
+ensuite un nouveau profil OpenVPN, ou rattache AmneziaWG, à la destination. Ce
+départ est choisi :
+
+- avant toute migration, si le catalogue ne donne plus l'emplacement quitté, ou
+  le donne sans OpenVPN. Un nœud en panne ou en maintenance en sort en quelques
+  secondes. Un nœud complet en sort aussi : le départ coûte alors un nouveau
+  certificat, sans autre effet ;
+- après un `503 target_unavailable` qui dure malgré les deux renvois ;
+- après un `409 target_ca_mismatch` ;
+- après un `409 location_migration_blocked`, si le certificat local manque,
+  est expiré ou expire dans l'heure : l'API refuse la migration d'un certificat
+  qui a moins de cinq minutes à vivre. Avec un certificat encore valable, c'est
+  le serveur qui a bloqué la migration, et le message le dit.
+
+Il exige que la destination figure au catalogue et que la liste des appareils
+montre un profil WireGuard actif, sans lequel l'API créerait un second appareil.
+Sinon le refus est affiché et rien n'est révoqué. Une étape qui échoue ou
+« Annuler » laissent le même appareil, sans profil OpenVPN au plus : la
+connexion suivante reprend le départ, ou recrée le profil là où est l'appareil.
+Chaque départ compte une création dans la limite horaire de l'API.
+
+Limite : une migration acceptée attend encore, sans limite de temps, que le nœud
+quitté confirme sa liste (`draining`), puis que le nœud visé confirme la sienne
+(`activating`). Si l'un des deux tombe à ce moment, l'appareil attend son retour.
+L'API refuse alors toute autre migration, retour compris, le retrait du profil
+OpenVPN ou de l'appareil, l'inscription avec la même clé WireGuard même sur
+place, un rattachement AmneziaWG et tout certificat OpenVPN. Le client n'a donc
+pas d'issue qui garde l'appareil. Une nouvelle clé en ferait un second, qui
+prend une place alors que le premier ne peut pas être retiré ; un invité n'y a
+pas droit. Le client ne le fait pas de lui-même : seule une échéance côté
+serveur donnerait une sortie propre.
+
 La migration normale conserve l'identité OpenVPN. Après une révocation ciblée,
 la prochaine création OpenVPN produit une nouvelle clé P-256 et un nouveau CSR.
 Une révocation distante échouée ne vaut pas autorisation d'effacer les secrets
-locaux nécessaires à sa reprise.
+locaux nécessaires à sa reprise. Confirmée, elle les efface même après
+« Annuler ».
+
+Ces secrets peuvent pourtant survivre à leur profil : réponse de la révocation
+perdue, app tuée avant l'effacement, ou révocation refusée par
+`openvpn_signer_unavailable`, que l'API a déjà mise en file et termine seule. Le
+signataire rend alors, pour la même CSR, le certificat révoqué, que l'API refuse
+(`503 openvpn_signer_invalid_response`) ; un renouvellement ne trouve plus de
+profil (`404`). Si la liste des appareils, lue juste avant cette demande, ne
+montre plus de profil OpenVPN, le client efface l'identité locale et crée une
+fois un profil avec une clé neuve, dans la même connexion. Si la liste montre
+encore le profil, rien n'est effacé et le refus est affiché. De même, le
+certificat n'est gardé après une migration que si l'appareil avait encore un
+profil OpenVPN.
 
 ### Profil et renouvellement OpenVPN
 
@@ -666,9 +914,18 @@ marque pour la preuve suivante. Une divergence entre `not_after` API et le
 certificat produit `openvpn_certificate_expiry_mismatch`.
 Un certificat encore valide dont Android a perdu la clé est tenu pour à
 échéance (`expiring`) : la connexion, la tuile et les reprises le renouvellent
-avec la clé de l'autre génération, sans rien demander. Seule l'absence de la clé
-le prouve ; un Keystore qui échoue ne remplace rien. Une clé perdue avant son
+avec la clé de l'autre génération, sans rien demander. Seule le prouve l'absence
+de la clé, ou une clé toujours là mais jugée abîmée comme celle du stockage
+([Stockage et confidentialité](#stockage-et-confidentialité)) ; un Keystore qui
+échoue ne remplace rien. Une clé perdue avant son
 premier certificat est refaite à la création du profil.
+La clé et le CSR en attente d'un renouvellement ne sont pas remplacés non plus
+quand le stockage ou le Keystore échoue un instant : le serveur a pu déjà
+émettre leur certificat, et répond de nouveau au même CSR. L'étape échoue alors
+avec le code du stockage (`secure_storage_read_failed` ou
+`secure_storage_write_failed`), que les reprises réessaient ; les codes
+`openvpn_identity_*` et `openvpn_profile_unavailable` restent ceux d'une
+identité ou d'un profil vraiment perdus.
 Avant de persister le certificat ou de démarrer Core, le natif vérifie qu'il
 porte la clé de l'appareil et n'a pas expiré ; il ne juge pas son `NotBefore`,
 que le serveur vérifie avec sa propre horloge (audit du 9/12/2026, B7). Un
@@ -688,24 +945,46 @@ n'envoie pas `ip_families` : le serveur garde les familles de l'appareil. Elle
 part sur un réseau physique validé (`Network.openConnection`), parce que le TUN
 retenu pendant une reprise rejette tout paquet routé par le VPN ; Android le
 permet à l'application propriétaire du VPN, y compris avec « Bloquer les
-connexions sans VPN ». Elle n'est jamais répétée : après une réponse perdue, la
-tentative suivante présente le même CSR, auquel le serveur répond par le
-certificat déjà émis. Si ce certificat a expiré depuis, le serveur ne retrouve
+connexions sans VPN ». Après une réponse perdue, elle n'est pas répétée
+aussitôt : la tentative suivante présente le même CSR, auquel le serveur répond
+par le certificat déjà émis. Un `409 openvpn_operation_pending` qui annonce un
+`Retry-After` (2 s : le nœud n'a pas encore appliqué le renouvellement) la répète
+au plus deux fois après ce délai, avec le même CSR ; un délai de plus de 5 s se
+garde comme celui d'un `429`. Sans `Retry-After`, une autre opération de
+l'appareil est en cours et l'API a compté la demande dans sa limite horaire :
+seule la tentative suivante la refait. Si le certificat déjà émis a expiré
+depuis, le serveur ne retrouve
 plus le profil et répond `409 openvpn_renewal_expired` (avant, `503` à chaque
 fois) : le pont jette la clé en attente, en crée une nouvelle et renouvelle
 aussitôt avec son CSR, une seule fois. Une commande reçue entre-temps
 l'abandonne aussitôt.
 
-Tout refus (session, abonnement, profil révoqué, serveur ou réseau
-injoignable, réponse invalide, second `openvpn_renewal_expired`) termine comme
-avant ce renouvellement : arrêt avec `openvpn_renewal_required`, notification,
-reprise bloquée. Sans réseau physique pour la requête (`network_unavailable`),
-ou avec une API injoignable (transport, délai dépassé, passerelle qui répond
-`502`, `503` ou `504`), une reprise après interruption ou une reprise système
-réessaie plus tard (voir « Tunnels et protection Android ») ; la tuile s'arrête
-sur ce code. Un `429` finit en `openvpn_renewal_rate_limited` (voir
-ci-dessous). Un `401` qu'une rotation de la session explique (voir « Sessions
-renouvelables ») est renvoyé une fois, avec l'accès qu'elle laisse. L'identité
+Un refus (session, abonnement, profil révoqué, réponse invalide, second
+`openvpn_renewal_expired`) termine comme avant ce renouvellement : arrêt avec
+`openvpn_renewal_required`, notification, reprise bloquée. Le certificat à
+remplacer ne sert jamais à contourner ce refus.
+
+Quand le renouvellement est seulement impossible pour le moment (pas de réseau
+physique pour la requête, API injoignable, délai dépassé, réponse `5xx`,
+renouvellement encore en attente, `429`, stockage qui échoue un instant), un
+certificat à échéance mais encore utilisable démarre quand même Core ; le
+renouvellement reste en attente et la reconnexion suivante le redemande avec le
+même CSR. Utilisable veut dire : pas expiré, sa clé présente dans le Keystore,
+et pas refusé la dernière fois que ce processus l'a présenté au serveur. Un
+renouvellement dont la réponse s'est perdue a pu révoquer ce certificat : le
+serveur le refuse alors une fois, il n'est plus présenté, et seul le
+renouvellement reste. Il en va de même quand Core ne démarre pas avec ce
+certificat pour une autre raison (configuration refusée, clé que Core ne peut pas
+utiliser), même s'il ne la donne que pendant son arrêt : le démarrage finit comme
+son renouvellement a échoué, et la reprise continue, l'interface TUN gardée. Une
+reprise après interruption ou une reprise système y revient aussi quand le
+serveur refuse ce certificat entre la connexion et sa preuve. Seul ce qu'aucun
+renouvellement ne répare y met fin : un moteur dont l'arrêt n'est pas prouvé, ou
+l'autorisation VPN d'Android retirée. Sans certificat utilisable, une reprise
+après interruption ou une reprise système réessaie plus tard (voir « Tunnels et
+protection Android ») ; la tuile s'arrête sur le code de l'échec. Un `429` finit en
+`openvpn_renewal_rate_limited` (voir ci-dessous). Un `401` qu'une rotation de la
+session explique (voir « Sessions renouvelables ») est renvoyé une fois, avec l'accès qu'elle laisse. L'identité
 active et le CSR en attente sont
 conservés ; une connexion lancée dans l'application renouvelle alors avec le
 traitement d'erreurs du compte. Seuls un motif fixe ou le statut HTTP sont
@@ -713,7 +992,9 @@ journalisés, jamais le corps, l'URL ni le jeton. Après un renouvellement
 réussi, l'état de reprise et le profil de la tuile sont réécrits pour la
 nouvelle identité et le réseau de l'activation, sans rendre la reprise sur
 échec déjà consommée. L'identité renouvelée est active avant le démarrage de
-Core : si ce démarrage reste sans réponse, la tentative suivante de la même
+Core, enregistrée dans la même écriture que ce que devient la tuile : si le
+stockage la refuse, l'ancienne identité et la tuile restent telles quelles. Si
+ce démarrage reste sans réponse, la tentative suivante de la même
 reprise, locale, prouve cette identité et réécrit l'état et la tuile pour elle.
 Il en va de même si la session renouvelée se perd avant que sa preuve soit
 écrite, et si une connexion refusée fait repartir la reprise entre-temps.
@@ -745,8 +1026,14 @@ révoque l'ancien certificat à chaque renouvellement. Il l'est à sa prochaine
 reconnexion. S'il reste connecté jusqu'à l'échéance, le serveur refuse le
 certificat à la renégociation TLS suivante (`tls_certificate_expired`) : le
 certificat étant alors à échéance ici, ce refus vaut une interruption, que la
-reprise répare en renouvelant, TUN gardé. Le même refus d'un certificat que
-l'appareil tient pour valide reste définitif. Les options de connexion n'affichent ni l'échéance du certificat
+reprise répare en renouvelant, TUN gardé. Il en va de même pour tout refus du
+certificat ou de l'authentification par le serveur quand le certificat est à
+échéance, et quand Android a perdu la clé sous le tunnel. Le même refus d'un
+certificat que l'appareil tient pour valide reste définitif. Une signature ou une lecture du
+certificat que le Keystore refuse un instant à la renégociation TLS est
+redemandée deux fois en 250 ms ; s'il échoue encore, la session se termine par
+une interruption (`secure_storage_read_failed`), que la reprise répare. Les
+options de connexion n'affichent ni l'échéance du certificat
 ni action de renouvellement : rien n'est demandé à l'utilisateur. Le
 contrôleur garde un renouvellement explicite (`renewOpenVpnProfile`), qu'aucun
 écran n'appelle : avant d'arrêter le tunnel, il relit la liste des appareils
@@ -764,13 +1051,18 @@ lieu confirmé, même si la préférence mémorisée désigne un autre lieu.
 | `401 unauthorized` sur le contrôle du compte | Session renouvelable : un seul renouvellement forcé puis une seule reprise de l'appel ; un refus du renouvellement termine la session. Session classique ou refus : termine la session et le tunnel concerné, puis demande une reconnexion. |
 | `403 email_verification_required` | Affiche l'encadré « Confirmez votre adresse e-mail » et son bouton de renvoi, avec le délai de renvoi applicable. Après une connexion par e-mail, cet encadré s'affiche déjà quand le profil (`GET /v1/me`) porte `email_verified: false` pour un compte inscrit. Il reste affiché tant que le profil le dit, même si le VPN est permis (invité devenu compte personnel). Tant qu'il l'est, le profil est relu au retour dans l'app, et avant une connexion que ce profil refuserait ; si cette lecture échoue, l'app montre cette erreur. Un rappel qui ne peut pas être enregistré n'empêche ni l'ouverture ou la restauration du compte, ni une connexion VPN. |
 | `device_identity_revoked`, `openvpn_profile_revoked` | Invalide l'identité concernée et exige une action explicite. |
+| `device_limit`, `account_login_required`, ou `404` à l'inscription, pour une session sans compte | Voir [Appareil d’une session sans compte](GUEST_ACCOUNTS.md#appareil-dune-session-sans-compte). |
 | `openvpn_profile_exists` | Réutilise l'état local idempotent ; ne régénère pas une clé par défaut. |
 | `409 openvpn_renewal_expired` | Le certificat obtenu par ce CSR a expiré : nouvelle clé et nouveau CSR, puis un seul renouvellement aussitôt, y compris après une création. |
+| `503 openvpn_signer_invalid_response`, ou `404` à un renouvellement OpenVPN | Si la liste des appareils ne montre plus de profil OpenVPN, les clés locales sont celles d'un profil révoqué : elles sont effacées et un profil est créé une fois avec des clés neuves. Sinon, affiche le refus. |
 | `429 rate_limited` sur une création ou un renouvellement OpenVPN | Affiche le délai de `Retry-After` (« Réessayez dans X minutes ») ; le pont garde l'échéance de l'appareil et rien n'est envoyé avant, par l'app ou sans elle. |
-| `openvpn_operation_pending`, `location_migration_pending` | Garde une attente contrôlée et l'opération en cours, sans multiplier les activations. |
-| `location_migration_blocked`, `target_ca_mismatch` | Conserve l'état et indique l'intervention nécessaire. |
+| `429 rate_limited` sans `Retry-After` | Le serveur limite un appareil ou un changement de serveur pour une minute : « Réessayez dans quelques instants ». Il limite aussi pour une minute la vérification d'un reçu Google Play sans compte, par une restauration ou au début d'un achat : l'app dit le service temporairement indisponible. Il limite la connexion à un compte, l'inscription, la réinitialisation, l'e-mail à confirmer et la création d'un invité ou de son compte de 15 minutes à une heure : l'app annonce alors une attente qui peut durer une heure. |
+| `openvpn_operation_pending` | Renvoie la même demande, deux fois au plus, après le délai donné ou deux secondes, puis l'affiche. Un renouvellement fait par le pont garde aussi le même CSR et redemande deux fois au plus, si l'API donne un `Retry-After`. |
+| `account_changed_concurrently` | Renvoie la même demande, deux fois au plus, puis invite à réessayer. La préparation en arrière-plan est replanifiée. |
+| `location_migration_pending` | Garde une attente contrôlée et l'opération en cours, sans multiplier les activations. Pour un renouvellement fait par le pont, c'est un refus définitif (`openvpn_renewal_required`). |
+| `location_migration_blocked`, `target_ca_mismatch` | Départ sans migration si le certificat local est inutilisable ou si l'autorité diffère ; sinon conserve l'état et indique l'intervention nécessaire. |
 | `location_migration_conflict` | Actualise les appareils avant un nouvel essai contrôlé. |
-| `target_unavailable`, `node_unavailable`, `openvpn_signer_unavailable` | Affiche l'indisponibilité et respecte les délais applicables sans recréer l'appareil. |
+| `target_unavailable`, `node_unavailable`, `openvpn_signer_unavailable` | Affiche l'indisponibilité et respecte les délais applicables sans recréer l'appareil. `target_unavailable` sur une migration est d'abord renvoyé, puis mène au départ sans migration. |
 | `stealth_entries_unavailable` | Furtif exige des accès valables pour le profil WireGuard actif du nœud sélectionné. S’ils manquent, la tentative échoue, y compris sans API. Le choix reste Furtif. Automatique peut essayer ses étapes directes sans ces accès. |
 
 Le `Retry-After` d'une erreur accepte des secondes ou une HTTP-date (mesurée
@@ -913,14 +1205,21 @@ exemple) ne trouve aucun état prêt : il finit en erreur, service gardé, avec
 d'Android, le trafic reste bloqué sans tunnel jusqu'à une nouvelle connexion.
 
 L'arrêt demandé par l'utilisateur (dans l'app, par la tuile ou dans les réglages
-VPN d'Android) ne dépend pas du stockage. Si l'état de reprise ne peut pas être marqué inutilisable (Keystore en
-échec, téléphone plein), le pont le supprime ; s'il ne le peut pas non plus, il
-arrête quand même le tunnel, puis affiche l'erreur (`secure_storage_write_failed`)
-sans tunnel. L'état reste alors sur le disque : il n'arme aucune reprise dans ce
+VPN d'Android) ne dépend pas du stockage, et ne l'attend pas : l'état de reprise est
+marqué inutilisable avant l'arrêt, en un seul essai. S'il est refusé (Keystore en
+échec, téléphone plein), le tunnel s'arrête d'abord ; le pont redemande ensuite, avec
+la patience de tout accès au stockage, puis supprime cet état s'il ne peut toujours
+pas l'écrire. S'il ne peut faire ni l'un ni l'autre, il affiche l'erreur
+(`secure_storage_write_failed`) sans tunnel. L'état reste alors sur le disque : il n'arme aucune reprise dans ce
 processus, mais un démarrage ultérieur par Android peut le reprendre. L'arrêt qui
 précède un changement de tunnel garde l'ordre inverse : refusé par le stockage, il
 laisse un tunnel connecté en place, protection comprise ; un tunnel OpenVPN en
 reprise se termine, faute de reprise pour le rétablir.
+
+L'app relit l'état une fois l'arrêt confirmé. Si cette seule relecture échoue ou se
+tait, elle garde le dernier état publié par le pont, sans avis. Si le pont n'a rien
+publié depuis la demande (il a ouvert les réglages d'Android), l'état d'avant reste
+affiché, jamais « Déconnecté ».
 
 Pendant son démarrage, SystemUI peut créer plusieurs fois la même tuile et laisser
 les premières derrière elle. Il lie lui-même la première, et le service de la tuile
@@ -949,6 +1248,57 @@ pendant ce court moment. La notification, elle, est toujours à
 jour. Ce délai est du temps d'éveil : si l'appareil dort entre-temps, la tuile se
 met à jour plus tard.
 
+Jusqu'à Android 14, une mise à jour de l'app peut aussi faire perdre la tuile. Si elle a
+servi dans les 30 secondes d'avant, SystemUI la lie de nouveau une seconde après l'arrêt
+de l'ancienne version. Cette tentative échoue si l'app est encore gelée par la mise à
+jour, ou reste sans réponse si la fin de la mise à jour arrête le processus qu'elle a
+lancé. SystemUI n'essaie plus : la tuile ne change plus et ses appuis n'arrivent pas,
+tant qu'il n'a pas libéré cette liaison, 30 secondes après son dernier usage. Une
+demande de l'app faite avant la retenait : la tuile disait « Connecté » sans VPN, sans
+fin (VM Android 14 des 25 et 26/12/2026). Sur Android 10 à 14, un processus lancé dans
+la minute qui suit une mise à jour ne demande donc rien pendant 35 secondes après
+l'arrêt du précédent, ou pendant 5 secondes si cet arrêt date de moins d'une seconde,
+SystemUI n'ayant alors encore rien tenté. Android 10 ne dit pas quand ce précédent s'est
+arrêté : l'attente y finit au plus tard 41 secondes après la mise à jour. Dès que
+SystemUI lie la tuile, la demande part. SystemUI compte ses 30 secondes en temps
+d'éveil, et l'attente aussi. Une tâche réveille le processus à la fin de l'attente, car
+Android gèle vite une app sans tunnel ; s'il reste plus d'une seconde, l'appareil ayant
+dormi, une autre la suit, une minute plus tard au moins. Un processus lancé avant la fin
+reprend ce qui restait au précédent.
+
+Un appui fait sur une liaison perdue n'est pas oublié : SystemUI le garde et le remet
+avec la liaison suivante, celle que l'app demande à la fin de l'attente. Il reconnectait
+donc le VPN jusqu'à 35 secondes plus tard, même après « Se déconnecter », et bien plus
+tard si cette demande arrivait trop tôt : SystemUI ne l'oublie jamais. Quand une demande
+de l'app faite après une attente, la première ou une autre, ramène la tuile, un appui
+remis dans la seconde qui suit le début de son écoute est donc ignoré, et la tuile se
+redessine. Un appui de l'instant, lui, lie la tuile sans aucune demande, et compte :
+pendant l'attente comme après. L'app lui laisse le temps d'arriver le premier : réveillée
+en retard d'un gel par Android, elle attend encore une seconde avant sa demande, et un
+processus lancé alors que le précédent attendait aussi ; la tâche, elle, demande aussitôt.
+Deux limites, rares : un appui de l'instant fait dans la seconde même de cette demande est
+ignoré, et il faut toucher de nouveau ; si l'app a été arrêtée après une demande faite
+trop tôt, la suivante ne sait plus qu'un ancien appui peut revenir.
+
+Depuis Android 15, SystemUI lie de nouveau la tuile seul. Limites : l'app ne sait pas si
+SystemUI tenait la tuile, et attend donc même quand il ne la tenait pas ; pendant
+l'attente, la tuile garde son ancien état ; un appui sur une liaison perdue peut la
+prolonger, si le volet est encore ouvert quand SystemUI l'aurait libérée : la demande
+arrive alors trop tôt. Une demande de l'app, ou un appui, encore sans réponse quand la
+mise à jour arrête l'app retient aussi cette liaison (provoqué sur VM Android 14 le
+26/12/2026). Ouvrir puis fermer le volet libère alors la liaison : la tuile est juste au
+premier changement d'état ou au premier appui fait au moins 30 secondes après. Mais la
+demande de l'app retient la liaison perdue si elle arrive dans ces 30 secondes, et il faut
+refermer le volet une fois de plus. C'est fréquent : Android gèle l'app avant la fin de
+l'attente, et la tâche qui la réveille n'a pas d'heure limite. Mesuré sur VM Android 14 du
+26 au 28/12/2026, volet ouvert juste avant la mise à jour : 9 appuis perdus sur 41 mises à
+jour ; une fermeture a suffi 5 fois sur 9, et une seconde les 2 fois où elle a été
+essayée, l'app s'étant réveillée environ 20 secondes après la première. Il en va de même
+d'une tuile déjà figée avant la mise à jour, par une version plus ancienne (VM Android 11
+du 26/12/2026).
+Android 8 et 9, où une mise à jour laisse le VPN coupé, n'ont pas cette attente, qui y
+montrerait « Connecté » tout du long : la tuile peut y rester figée.
+
 SystemUI enregistre l'état d'une tuile active et le montre au démarrage suivant,
 avant tout processus de l'app. Un appareil éteint pendant une connexion affichait
 donc « Connecté » sans aucun VPN (VM Android 15 du 23/12/2026 ; le code de la 1.4.0
@@ -966,6 +1316,18 @@ démarrage de ce processus sur une VM lente, puis « Prêt » sans ouvrir l'app)
 gèle ce processus entre-temps, elle garde son ancien état jusqu'à la prochaine ouverture
 de l'app. Android refuse les demandes d'un utilisateur qui n'est pas
 à l'écran : sa tuile garde elle aussi l'ancien état.
+
+Sans tunnel, la tuile n'affiche « Prêt » qu'après avoir lu dans le stockage
+chiffré ce que son appui y lirait. Une lecture refusée un instant par Android
+Keystore ne dit rien du profil : la tuile garde ce qu'elle montre, et le pont
+relit après 150 ms, 350 ms puis 1 s (une seule fois quand l'appareil s'éteint). Un
+tunnel terminé ne reste pourtant pas affiché pendant ces pauses : une tuile encore
+active dit aussitôt le VPN interrompu, ou « Opération VPN en cours… » après un arrêt.
+Si la panne dure, la tuile invite à ouvrir l'application, ou dit le VPN interrompu
+après une erreur du tunnel. Rien d'autre ne la redessinerait : une nouvelle lecture
+est donc demandée 5 secondes plus tard, puis de moins en moins souvent, jusqu'à une
+fois toutes les vingt minutes environ. L'appui, lui, lit et écrit avec la patience de
+tout accès au stockage ([Stockage et confidentialité](#stockage-et-confidentialité)).
 
 La tuile reste cliquable (active) pendant une reprise de tunnel, WireGuard
 comme OpenVPN (« Reconnexion… »), et pendant ce qu'une reprise système affiche
@@ -1001,7 +1363,13 @@ celui qu'a démarré le moteur d'une connexion explicite. L'app n'offrait que
 ce service (campagne VM du 28/11/2026, E2). Elle offre aussi « Se déconnecter »
 (accueil ; page de démarrage ; page de restauration du compte, qui est aussi
 l'écran d'un démarrage hors ligne ; page d'accueil sans compte, après une
-déconnexion du compte puis un redémarrage), que le pont décide comme tout arrêt
+déconnexion du compte puis un redémarrage). Ce bouton s'ajoute à
+« Se connecter » et ne le remplace jamais : après un échec, la page de
+restauration propose toujours le profil préparé, seul moyen de se connecter
+quand l'API est injoignable. Tant que le VPN d'un démarrage demandé là n'est pas
+établi, il l'annule dans l'app, comme « Annuler » sur la carte de connexion :
+Android ne dit encore rien du VPN permanent, et ses réglages n'ont rien à
+arrêter. Le pont décide cet arrêt comme tout arrêt
 d'une erreur : dans l'app sur Android 10 et plus, dans les réglages VPN d'Android sur 8 et 9. Sur Android 10
 et plus, c'est aussi le cas de l'erreur ordinaire d'une connexion explicite
 après le démarrage de son moteur (poignée de main WireGuard absente, OpenVPN
@@ -1187,13 +1555,21 @@ réception de cette connexion garde, lui, sa reprise : elle repart après le
 refus, TUN gardé.
 
 Si une autre app est le VPN permanent, Android refuse l'autorisation à FuzeVPN
-sans rien demander. Après un refus, Flutter demande au pont si le VPN d'une
-autre app couvre l'app (`anotherVpnActive`, réseau par défaut en
-`TRANSPORT_VPN`, jamais pendant un tunnel de l'app). Si c'est le cas, le refus
-devient `vpn_permission_other_vpn`, dans l'état publié par le pont comme dans
-le contrôleur : le message explique la cause et propose
-d'ouvrir les réglages VPN d'Android. Ce code, comme un refus de l'utilisateur,
-n'est jamais envoyé en rapport automatique.
+sans rien demander, que cette app soit connectée ou non. Le pont, qui reçoit le
+refus, en cherche la cause (`refusedForAnotherVpn`) : le VPN d'une autre app
+couvre l'app (réseau par défaut en `TRANSPORT_VPN`, jamais pendant un tunnel de
+l'app), ou le VPN permanent d'Android est une autre app, ce qu'Android 8 à 11
+laissent lire. Il publie alors `vpn_permission_other_vpn` avant de répondre ;
+le contrôleur lit cet état et reprend ce code, sans poser sa propre question
+(`anotherVpnActive` ne regarde que le réseau, et ne sert plus qu'à SmartDNS).
+Android 12 et plus ne disent pas quelle app est le VPN permanent : le refus y
+reste `vpn_permission_denied` quand l'autre app n'est pas connectée, et son
+texte dit quoi vérifier si aucune demande ne s'est affichée. Un refus revenu
+très vite n'y prouve rien : l'utilisateur peut refuser aussi vite, et un
+appareil lent tarder à fermer une demande qu'il n'affiche pas. L'app n'accuse
+donc pas une autre app d'après ce délai. Les deux messages proposent d'ouvrir
+les réglages VPN d'Android, sauf sur un téléviseur, qui n'en a pas. Ces deux
+codes ne sont jamais envoyés en rapport automatique.
 
 ### Remplacement d'une interface VPN
 
@@ -1271,6 +1647,17 @@ chaque nouveau tunnel, qu'il vienne de l'app, de la tuile ou du VPN permanent,
 et n'y exclut pas les apps désinstallées depuis : Android refuse d'établir un
 VPN qui exclut un paquet inconnu.
 
+Une lecture refusée un instant par Android Keystore est refaite après 150 ms,
+350 ms puis 1 s. Cette première lecture précède l'arrêt du tunnel en place et la demande faite
+à Android, qui coupe le VPN d'une autre app : ces pauses n'allongent jamais le temps
+sans tunnel. La liste est ensuite relue une fois, sans pause, juste avant la création
+de l'interface, pour prendre un choix fait entre-temps. Si cette relecture-là est
+refusée, la première liste sert au tunnel, sans jamais être réenregistrée. Une liste
+qui reste illisible n'empêche jamais une connexion : le tunnel démarre sans exclusion,
+donc tout passe par le VPN, et la liste enregistrée n'est pas modifiée. L'état publie
+alors une liste vide : l'écran montre l'écart avec la liste enregistrée et propose de
+se reconnecter. Une liste dont le contenu est abîmé pour de bon n'exclut rien non plus.
+
 Une app installée de nouveau sous le même nom ne doit pas hériter de
 l'exclusion. Deux moments retirent donc une app de la liste enregistrée :
 - le démarrage d'un tunnel demandé depuis l'app ou la tuile, si Android répond
@@ -1318,7 +1705,10 @@ couvre ce protocole : la reconnexion peut alors passer de WireGuard à AmneziaWG
 ou l'inverse. Hors Automatique, un tunnel Furtif repart en Furtif, jamais en
 direct, et le choix Furtif s'applique même à un tunnel direct. Une clé AmneziaWG
 refusée par l'API ne peut rien démarrer : le choix enregistré s'applique alors.
-Si le catalogue ne propose plus ce protocole à cet emplacement,
+Un choix que le stockage n'a pas rendu est d'abord relu, comme avant une
+connexion ; s'il reste illisible, le protocole du tunnel en cours est repris tel
+quel, Furtif compris, et un tunnel arrêté pendant cette lecture n'est pas
+relancé. Si le catalogue ne propose plus ce protocole à cet emplacement,
 l'écran permet de l'actualiser et le tunnel reste en place. La progression,
 l'état final du VPN et l'éventuel message d'erreur s'affichent sur l'écran des
 exclusions.
@@ -1351,7 +1741,7 @@ reprise système attend un réseau physique validé aussi longtemps qu'il le
 faut, et ne réserve l'état qu'avec un réseau : le démarrage du VPN permanent
 par Android comme la relance après la mort du processus attendent ce réseau
 avant de rien réserver, l'état restant prêt (voir plus bas). Sans réseau, un
-état absent, bloqué ou déjà réservé, une session ou une identité illisible et
+état absent, bloqué ou déjà réservé, une session ou une identité perdue et
 un consentement retiré échouent aussitôt, sans attente affichée ; l'empreinte
 de la session et celle de l'identité ne sont comparées qu'à la réservation :
 un état qui ne leur correspond plus affiche l'attente, puis est refusé au
@@ -1360,11 +1750,62 @@ tunnel : un démarrage resté sans réponse (réseau perdu après la réservatio
 pas de réponse du serveur, transport perdu pendant la négociation) est relancé
 après un changement de réseau ou une pause bornée (5 s, doublée jusqu'à une
 minute, qui repart de 5 s quand le réseau revient ou change), sans publier
-d'erreur pour cette tentative. Un renouvellement OpenVPN que l'API
-retient (`429`) attend de même son `Retry-After`. Limite : une extinction ou
+d'erreur pour cette tentative. Un stockage chiffré ou un Keystore qui échoue un
+instant est réessayé de même ; à partir de trois échecs de suite, avant comme après
+la réservation, l'état « Reconnexion… » porte `recovery_issue`, comme celui d'une
+reprise (ci-dessous).
+Un renouvellement OpenVPN que l'API
+retient (`429`) attend de même son `Retry-After`, compté aussi pendant la
+veille du téléphone. Limite : une extinction ou
 une mort du processus pendant ces essais laisse l'état réservé, qui n'est
-jamais repris (garde contre une boucle de plantages) ; seule l'attente d'avant
-la réservation y échappe. Un autre
+jamais repris (garde contre une boucle de plantages) ; y échappent l'attente d'avant
+la réservation et, pour une app qu'une mise à jour a pu priver de réseau (`UpdateNotes`,
+plus bas), ce qui sépare deux essais et l'extinction de l'appareil pendant l'un d'eux.
+
+Un accès refusé par le stockage chiffré (Keystore ou disque, sans donnée perdue)
+ne termine pas une reprise et ne bloque pas son état, qu'il s'agisse de l'état,
+de la session, de l'identité, de la réservation ou d'une relecture d'un essai,
+pour le démarrage par Android comme pour la relance. Une seule lecture refusée
+bloquait l'état pour tous les démarrages suivants, ou laissait la relance
+abandonner sans un mot (audit du 24/12/2026). La même étape reprend, avec tous
+ses contrôles, après une pause de 5, 10, 20, 40 puis 60 s, qu'un changement de
+réseau abrège : « Reconnexion… » est affiché, le service au premier plan, et une
+commande explicite y met fin aussitôt. Avant la réservation, l'état reste prêt et
+la relance armée pendant ces pauses ; après, l'état reste réservé. Si le stockage
+refuse encore au sixième essai de suite, la reprise finit en erreur avec sa cause
+(`secure_storage_read_failed` ou `secure_storage_write_failed`) et une
+notification qui dit si le trafic n'est plus protégé. L'état est alors rendu prêt,
+et le démarrage suivant le reprend. Cette écriture est tentée deux fois, et compte
+seulement si le disque l'accepte : ce que le disque refuse reste lu par ce seul
+processus. Refusée encore, la même erreur s'affiche, mais les essais continuent
+derrière elle toutes les 60 s : l'état laissé réservé ne serait plus jamais repris.
+La reprise aboutit alors seule dès que le stockage répond.
+
+Une relance qui a réservé, puis à qui Android refuse son service, finit aussitôt,
+sans rien afficher, comme toute relance sans service, et rend l'état prêt. Si le
+stockage refuse aussi cette écriture, elle est tentée de nouveau après les mêmes
+pauses, puis toutes les 60 s, tant que le processus vit, jusqu'à ce que le disque
+l'accepte ou qu'une commande termine cet état. Un démarrage par Android survenu
+entre-temps, qui a un service, commence par rendre cet état : ses essais et son
+erreur s'affichent comme pour tout accès refusé. La même règle vaut pour une
+réservation que le disque a refusée et que ce processus relit pourtant. Limite :
+sans service, Android peut geler ou arrêter le processus avant que l'état soit
+rendu. Il reste alors réservé, sans message, et le VPN permanent ne reprend plus
+qu'après une nouvelle connexion.
+
+Après la réservation, chaque nouvel essai réécrit d'abord l'état réservé : tant que
+le disque le refuse (téléphone plein), aucun tunnel n'est monté pour être coupé
+faute de pouvoir écrire sa preuve. L'identité OpenVPN qu'une reprise a renouvelée
+est retenue telle que l'activation la donne, sans relecture : ses essais suivants
+la reconnaissent, quoi que le stockage refuse ensuite. Si la même reprise renouvelle
+deux fois et que le stockage refuse la seconde activation, la première identité
+reste en place et la reprise la reconnaît encore. L'état rendu prêt nomme
+l'identité en place, la nouvelle ou l'ancienne si le stockage a refusé cette
+activation ; tant que rien ne dit laquelle, les essais continuent. Un moteur dont
+l'arrêt n'est pas confirmé, une valeur abîmée ou une clé perdue ne sont jamais pris
+pour un refus passager.
+
+Tout autre
 échec de reprise reste bloqué jusqu'à une nouvelle connexion explicite. Une
 commande explicite admise (une connexion, un ancien clic de tuile que cet
 échec laisse passer) met fin aussitôt à la reprise en attente, réservée ou
@@ -1380,9 +1821,23 @@ validé sans délai limite, réveillée par le rappel réseau d'Android, sans
 interrogation périodique, puis redémarre le moteur. Un redémarrage resté sans
 réponse est relancé après la même pause bornée, qu'un changement de réseau
 abrège et fait repartir de 5 s ; un renouvellement que l'API retient (`429`)
-attend son `Retry-After`, TUN gardé. Un changement de réseau, et la première
-autre interruption, redémarrent après 2 s ; cette reprise sur échec est unique
-par connexion explicite et conservée avec l'état de reprise. Une interruption
+sans certificat encore utilisable attend son `Retry-After`, TUN gardé, compté
+aussi pendant la veille du téléphone. Un stockage chiffré ou un Keystore qui
+échoue un instant, à n'importe quelle étape, est réessayé de même et ne bloque
+pas l'état de reprise : l'état, la session et l'identité sont revérifiés avant
+que quoi que ce soit redémarre. À partir de trois échecs de suite du stockage,
+l'état publié porte `recovery_issue` (le code du stockage) et l'app l'affiche
+une fois par reprise ou par relance ; elle continue. Une clé du stockage perdue ou une
+valeur corrompue reste un échec définitif. La perte du réseau dont se sert le
+moteur, et la première autre interruption, redémarrent après 2 s ; cette reprise sur
+échec est unique par connexion explicite et conservée avec l'état de reprise. Ce réseau
+est le réseau physique par défaut au moment où Core ouvre sa socket (`openVpnCarrier`) ;
+s'il ne l'est plus à la preuve, toute perte suivante compte, et s'il ne peut pas être lu,
+toute perte compte. Si Android donne à l'app seule un autre réseau par défaut que celui du
+système (réglage de certains fabricants), la perte du bon réseau n'est vue qu'au délai de
+Core, 40 s. La perte d'un autre n'interrompt rien : l'app coupait et refaisait la connexion
+chaque fois qu'une autre app allumait puis rendait les données mobiles à côté du Wi-Fi
+(VM Android 15 du 27/12/2026). Une interruption
 suivante d'une session prouvée depuis moins de cinq minutes attend 30 s, ou un
 changement de réseau,
 avant son redémarrage ; après une session plus longue, 2 s. Un redémarrage que
@@ -1457,8 +1912,8 @@ délié. Un service sans liaison ni premier plan, `SystemVpnResumeSentinel`
 (START_STICKY), est donc démarré tant qu'une mort serait suivie d'une reprise :
 Android 10 ou plus, état de reprise prêt, aucune commande d'arrêt ni perte du
 service en cours, et soit un tunnel établi par ce processus, avec ou sans VPN
-permanent et toujours en place, soit une reprise qui attend le réseau avant de rien réserver (relance
-ou démarrage par Android, voir plus bas). Un état prêt seul n'arme rien : après
+permanent et toujours en place, soit une reprise qui attend le réseau ou le stockage chiffré avant de
+rien réserver (relance ou démarrage par Android, voir plus bas). Un état prêt seul n'arme rien : après
 un démarrage de l'appareil, personne n'a demandé de tunnel à ce processus. La
 relance était réservée au VPN permanent. Sans lui, une mort du processus laissait
 la notification et la tuile sur « Connecté » pendant que le trafic sortait hors
@@ -1592,13 +2047,26 @@ Le réseau revenu, le pont revérifie sous le verrou du tunnel l'état, la sessi
 l'identité, le consentement et le réseau. Avant chaque préparation, y compris
 la première après déverrouillage, il abandonne si un autre VPN transporte
 désormais le trafic de l'app ou si le réglage lisible ne désigne plus FuzeVPN.
+Le tunnel du processus mort n'est pas un autre VPN : un appareil occupé le liste
+encore quelques secondes après la fin de ce processus (VM Android 14 du
+26/12/2026, 3,6 s), et la reprise renonçait alors pour de bon, sans rien dire.
+Chaque reprise attend donc d'abord, 10 secondes au plus, qu'il disparaisse. S'il
+reste, elle le remplace là où Android dit à l'app que ce VPN est le sien (Android
+11 et plus) ; Android 10 ne le dit pas, et elle abandonne. Là où Android le dit,
+le VPN d'une autre app n'est jamais attendu.
+Tant que cet ancien tunnel existe, Android peut aussi relancer pour lui un
+service dans le nouveau processus, puis le détruire avec lui. Une relance après
+un arrêt attend donc également la fin de ce service, dans le même délai, avant de
+démarrer le sien. Cette fin n'est pas la perte de son propre service, qui, elle,
+bloque l'état de reprise ; une révocation y met toujours fin.
 Le service d'attente peut survivre à ce changement. L'état reste alors prêt.
 Sinon, le pont réserve l'état, ce qui désarme la relance jusqu'à la preuve du
 tunnel. Chaque tentative après réservation revérifie aussi le choix du VPN.
 Si ce choix a changé, la reprise interrompue garde sa réservation et demande
 une nouvelle connexion explicite.
 Un réseau disparu entre le réveil de l'attente et ce regard ramène à
-l'attente, sans rien réserver ni afficher de nouveau. Une commande explicite,
+l'attente, sans rien réserver ni afficher de nouveau. Une relance dont le service
+attend déjà, pour un réseau ou pour le stockage, suit la même règle. Une commande explicite,
 la fin de session ou la perte du service terminent cette attente comme toute
 reprise ; quand la commande laisse l'état de reprise en place, le
 « Déconnecté » qui la termine relit cet état (prêt), au lieu de garder
@@ -1684,13 +2152,106 @@ périmée reste jusque-là.
 Android 10 à 13 abandonnent parfois ce redémarrage quand un autre composant (la
 tuile, une tâche d'une bibliothèque) relance d'abord le processus (observé sur
 Android 11 à 13). Tant que la sentinelle est armée, une tâche JobScheduler en
-attente (`SystemVpnRestartMark`, jamais exécutée avant 30 jours) la marque.
+attente (`SystemVpnRestartMark`, prévue dans 30 jours) la marque.
 Chaque démarrage du processus consomme cette marque et lance la même reprise,
 sur Android 11 ou plus, si le processus principal vient de mourir (2 min au
 plus) d'une mort qu'Android fait suivre d'un redémarrage : plantage, signal,
 mémoire, ANR, ressources, permission retirée ou fournisseur mort. Un arrêt forcé
 annule la marque, même processus déjà mort ; un démarrage d'appareil l'efface.
 Android 10 n'enregistre pas la raison d'une mort : seule la sentinelle y reprend.
+
+Une mise à jour de l'app arrête aussi le processus, son tunnel et la sentinelle,
+et Android ne relance rien d'autre que son VPN permanent : sans lui, le trafic
+sortait hors du VPN jusqu'à l'ouverture de l'app (audit du 24/12/2026). Android
+l'annonce à la nouvelle version (`ACTION_MY_PACKAGE_REPLACED`), reçue par
+`SystemVpnUpdateReceiver`, non exporté : seul le système l'atteint, et Android 12
+et plus laissent démarrer un service au premier plan depuis ce signal. Le
+démarrage du processus passe avant lui et consomme la marque ; il retient qu'elle
+était posée. Mais en se terminant, avant de s'annoncer, la mise à jour arrête encore
+ce que la tuile ou une tâche a relancé entre-temps (VM Android 14 du 25/12/2026 : le
+VPN ne revenait pas). Un démarrage qui trouve la marque dans la minute qui suit une
+mise à jour (dix à partir d'Android 16, qui la date, compile l'app, puis seulement
+l'arrête), quand celle-ci a terminé le processus précédent, laisse donc à l'annonce,
+qui seule la lit, une seconde marque du même genre, valable pour cette mise à jour
+seulement. L'annonce la consomme ; une connexion, « Se déconnecter », un arrêt forcé
+ou un démarrage de l'appareil l'annule, et elle expire d'elle-même après une minute.
+Le récepteur lance alors la reprise de la relance, avec tous ses contrôles, au plus
+une fois par processus, si la mise à jour a terminé le processus armé, ou s'il venait
+de mourir (1 min au plus) d'une mort qu'Android fait suivre d'un redémarrage.
+Tant qu'une reprise attend son hôte, celle-ci ou celle du démarrage du processus, le
+récepteur ne répond pas à Android, 8 secondes au plus, appareil éveillé : une app que
+rien d'autre ne retient est la première qu'Android tue quand la mémoire manque, et le
+VPN ne revenait alors pas (VM Android 15 en pages de 16 Kio du 26/12/2026, 88 ms après
+une réponse immédiate).
+Android 14 et plus nomment cette fin, et un arrêt « demandé par l'utilisateur »
+d'après la mise à jour ne la cache pas : c'est elle qui le fait en se terminant.
+Android 11 à 13 la classent avec les arrêts demandés par l'utilisateur, et seule
+son heure, à une minute au plus de celle de la mise à jour, l'en distingue.
+Android 10 n'a que la marque. Un démarrage encore en cours quand la mise à jour
+gèle l'app ou se termine (une ouverture depuis l'icône, la tuile) est abandonné, et
+Android réécrit alors la fin la plus récente, quelle qu'elle soit, en arrêt du
+système (« INVALID START », VM Android 14 du 26/12/2026) : à une minute au plus de
+la mise à jour, ou dans les dix qui la suivent à partir d'Android 16, cette fin compte
+comme la sienne. Rien n'est repris après
+« Se déconnecter » ou un arrêt forcé, ni après un arrêt depuis le gestionnaire de
+tâches d'Android 13 et plus, sauf dans deux cas rares : sur Android 13, si la mise à
+jour le suit de moins d'une minute ou arrête, avant qu'il ait lu la marque, un
+processus relancé depuis ; et, sur toutes ces versions, si l'app, jamais relancée
+depuis cet arrêt, est ouverte à l'instant même où la mise à jour la gèle ou se
+termine, la fin réécrite ne disant plus qui l'avait arrêtée. Avec le VPN
+permanent, le démarrage par Android remplace cette relance, comme toute autre.
+La tuile est redessinée au démarrage du processus, restauration ou non (sur
+Android 10 à 14, après l'attente et avec les limites dites plus haut). Limite :
+sur Android 8 et 9, où la marque n'est jamais posée, une mise à jour coupe le VPN
+et seul le VPN permanent d'Android le rétablit ; la tuile cesse le plus souvent de
+dire « Connecté », mais peut rester figée, et aucune notification n'annonce la coupure.
+Avant la 1.4.2, l'app ne posait cette marque qu'avec le VPN permanent, mais elle
+écrivait déjà la fiche de reprise à chaque connexion prouvée. Sans marque, l'annonce
+lance donc la même reprise quand Android 11 ou plus dit que la mise à jour a terminé
+le processus pendant que son service au premier plan tournait en arrière-plan
+(`updateEndedForegroundService`). Android 14 et plus nomment cette fin, dans la minute
+qui précède la mise à jour ou les dix qui suivent : Android 16 la date, compile l'app,
+puis seulement l'arrête. Android 11 à 13 la classent avec les arrêts demandés : il y
+faut aussi les mots de l'installateur, à une minute au plus. Ce service au premier plan
+ne prouve pas un tunnel, car il reste aussi avec une erreur ou en attendant un réseau.
+C'est la fiche qui tranche : la reprise la lit d'abord et ne fait rien, sans rien
+montrer, si elle n'est pas `READY` ; « Se déconnecter » l'efface. Une commande reçue
+avant l'annonce l'annule aussi. Dès que la 1.4.3 ou une version suivante pose une
+marque, l'app le note (`UpdateNotes`), et l'absence de marque veut de nouveau dire qu'il
+n'y a rien à rétablir. Restent coupés, sans VPN permanent, sans retour ni notification, après
+une mise à jour depuis une version d'avant la 1.4.2 : Android 10 et avant, qui ne disent
+rien de cette fin ; une app affichée à l'écran quand la mise à jour l'arrête ; une app
+ouverte ou une tuile touchée à l'instant où la mise à jour la gèle (« INVALID START »).
+À l'inverse, à la première mise à jour vers la 1.4.3 ou une suivante, même depuis la
+1.4.2 qui posait déjà la marque sans le noter, le VPN peut revenir dans deux cas rares :
+si elle arrête l'app pendant un arrêt demandé depuis la tuile, avant que la fiche soit
+effacée ; et après un échec affiché que le stockage avait refusé d'écrire sur la fiche.
+
+Android 10 à 16 ont un défaut que l'app ne peut ni voir ni réparer : si le système
+apprend la mise à jour d'une app VPN avant d'avoir fermé son tunnel, il lui applique la
+règle prévue pour les autres apps, « rien n'entre que par ce tunnel », et ne la retire
+plus. L'app n'a alors aucun réseau, ni pour l'API ni pour un tunnel, jusqu'au
+redémarrage de l'appareil ; les autres apps vont bien (`PermissionMonitor` d'Android ;
+VM Android 16 du 26/12/2026). La correction de Google est dans Android 17. L'app retient
+donc après quelle mise à jour le réseau lui est resté : un serveur lui a répondu, même
+mal, par l'API ou par un tunnel, ou la mise à jour n'a trouvé aucun tunnel ouvert, et
+aucune autre avant elle, depuis le démarrage de l'appareil, n'en avait coupé un sans que
+rien ne réponde ensuite (Android 10 ne dit ni l'un ni l'autre : le doute y dure jusqu'à
+une réponse). Sans cela, quand l'appareil n'a pas redémarré depuis et qu'Android juge le réseau bon
+(`UpdateNotes.networkMaybeCut`), un échec resté sans réponse conseille de redémarrer
+l'appareil, à la place de son message habituel : `VpnAppController._adviseRestart` pour
+l'app, et une ligne de plus dans la notification dès qu'un essai de tunnel a échoué.
+La première réponse, de l'API ou d'un tunnel, retire ce conseil.
+Chaque essai de WireGuard monte alors un tunnel auquel rien ne répond, et qui retient
+toutes les autres apps : dès le quatrième échec de suite, sa reprise n'essaie plus que
+toutes les dix minutes (`ReconnectBackoff`). Une réponse, ou un autre réseau par défaut,
+met fin à cette attente ; des données mobiles qu'une autre app allume à côté du Wi-Fi, non.
+Après chaque essai resté ainsi sans réponse, OpenVPN compris, la fiche
+redevient `READY` jusqu'à l'essai suivant, même si le réseau part entre-temps : le
+redémarrage conseillé doit laisser le VPN permanent la reprendre. De même quand Android
+annonce que l'appareil s'arrête (`ACTION_SHUTDOWN`) pendant un essai, et aucun autre ne
+commence alors dans la minute. Exclure
+l'app de son propre tunnel éviterait ce défaut, mais la preuve de connexion passe par lui.
 
 La tuile Réglages rapides reconnecte ce dernier profil validé sans nouvelle
 préparation par l’API, sauf renouvellement d’un certificat OpenVPN à échéance.
@@ -1736,7 +2297,12 @@ prépare les profils en arrière-plan, quel que soit le mode choisi. L’app
 réévalue les besoins au retour au premier plan et à l’actualisation des
 données du compte. Si l’utilisateur se connecte pendant l’inscription du
 premier appareil, la connexion attend le rattachement en cours pour éviter
-deux inscriptions. La préparation ne démarre aucun tunnel.
+deux inscriptions. Si l’API l’a inscrit et qu’une écriture locale échoue ensuite,
+elle continue avec cet appareil, l’écrit de nouveau et affiche l’erreur de
+stockage si elle dure. Une fois WireGuard prêt, Automatique attend les autres
+profils 5 s, ou 10 s quand l’API a déjà accepté AmneziaWG et que son nœud
+l’active encore ; la préparation continue, et ce qu’elle obtient sert à la
+connexion suivante. La préparation ne démarre aucun tunnel.
 
 **Liste des appareils en doute.** Un profil préparé n’est réutilisé que si la
 liste des appareils en mémoire le confirme. Cette liste est mise en doute
@@ -1753,7 +2319,28 @@ liste des appareils en mémoire le confirme. Cette liste est mise en doute
 Seule une lecture demandée après ce moment lève le doute. L’app la fait en
 arrière-plan, au plus une fois toutes les 30 s et jamais avant le délai imposé
 par l’API ; entre-temps, elle ne prépare rien. Une connexion la fait elle-même avant de partir d’un profil préparé, et
-l’attend 5 s au plus : une API injoignable ne l’empêche pas de partir. Après
+l’attend 5 s au plus : une API injoignable ne l’empêche pas de partir. Cette
+limite vaut pour tout ce qu’une connexion attend de l’API avant un profil
+préparé : l’accès à renouveler (compté depuis l’envoi de la demande, même par
+une autre action), la liste, les configurations redemandées et les accès
+furtifs échus. Dès qu’une de ces attentes reste ou finit sans réponse (délai
+passé, réseau qui abandonne), la connexion n’attend plus rien de l’API
+(`IpActivationAttempt.apiSilent`) : seules des réponses reçues, même lentes, se
+suivent. La demande continue : un accès reçu ensuite est adopté, un refus
+termine la session. Sans profil préparé utilisable, la connexion attend l’accès
+(25 s au plus) avant d’interroger l’API. Un invité à moins de deux
+minutes de la fin de sa session suit la même règle : son renouvellement resté
+5 s sans réponse n’arrête plus un profil préparé, si le téléphone voit un
+réseau. La nouvelle session, qui retirerait la connexion en cours, attend que
+celle-ci se termine (`_GuestRenewal.overtakenBy`), ou la rejoint si elle doit
+elle-même enregistrer l’appareil de nouveau. Reçue pendant que la connexion relit
+encore les choix ou la liste des emplacements, elle attend de même la fin de cette
+relecture, puis elle est enregistrée et la connexion continue avec elle ;
+« Annuler » reste possible jusqu’au bout. Un refus tardif termine la session
+et le démarrage en cours. Sans démarrage en cours (après « Annuler » ou un
+départ qui a échoué), ou une fois le tunnel établi, il est seulement annoncé :
+la prochaine connexion redemande l’accès et termine la session s’il est encore
+refusé. Après
 deux démarrages de suite sans réponse, les configurations WireGuard et
 AmneziaWG sont aussi redemandées, car le serveur a pu changer de clé ou
 d’adresse.
@@ -1833,9 +2420,10 @@ mêmes identifiants reviennent, elle attend `refresh_after`.
 | `409 stealth_engine_outdated` | Inviter à mettre à jour l’app et suspendre les demandes avec ce moteur. |
 | `409 account_login_required` | Appliquer la même règle que pour l’offre. |
 | `invalid_json` ou `invalid_stealth_request` | Bloquer la répétition de la demande invalide. |
-| `409 account_changed_concurrently` | Réessayer immédiatement une fois. |
-| `429` | Respecter `Retry-After` ou attendre 60 s s’il manque. |
-| Erreur temporaire du serveur ou du réseau | Garder les accès valables pour une tentative ultérieure. |
+| `409 account_changed_concurrently` | Renvoyer la même demande, deux fois au plus, une seule pendant une connexion Automatique. |
+| `429` | Respecter `Retry-After`, attendu sur place jusqu’à cinq secondes. S’il manque, renvoyer deux fois au plus, puis attendre 60 s. |
+| Erreur temporaire du serveur | Renvoyer deux fois au plus, puis garder les accès valables pour une tentative ultérieure. |
+| Erreur du réseau | Garder les accès valables pour une tentative ultérieure. |
 
 **Cache chiffré.** Les configurations WireGuard et AmneziaWG sont stockées
 séparément dans la portée du compte. Pour réutiliser un profil préparé,
@@ -1916,7 +2504,9 @@ essayé et pourrait geler à son tour. Un changement de réseau physique Android
 (`INTERNET` et `NOT_VPN`), la perte puis le retour du réseau ou 24 h
 écoulées depuis le premier blocage rétablissent l’ordre initial. Un
 redémarrage du processus efface aussi cette mémoire. Les échecs hors
-réseau ou pendant un changement de réseau ne marquent aucune étape. Une sélection manuelle ignore ces blocages.
+réseau ou pendant un changement de réseau ne marquent aucune étape. Un essai pendant lequel le
+réseau par défaut a changé est refait une fois depuis la première étape ; des données mobiles
+venues ou parties à côté du même Wi-Fi ne font rien refaire. Une sélection manuelle ignore ces blocages.
 Le pont ne conserve aucun
 SSID ni aucun rang de relais pour les prochains essais.
 
@@ -1978,7 +2568,11 @@ l’ancien (`leaveQuickTilePlace`). Une annulation, une réponse perdue, un dél
 dépassé ou la mort du processus la laissent ainsi inviter à ouvrir l’app.
 Seule la preuve que rien n’a bougé (refus de l’API, manque de capacité, ou
 requête jamais partie) rend ce profil à la tuile (`keepQuickTilePlace`), sauf
-si elle a changé entre-temps. Le pont ne le garde qu’en mémoire.
+si elle a changé entre-temps, même pendant l’attente du stockage. Le pont ne le
+garde qu’en mémoire, et ne l’oublie qu’une fois rendu : un retrait ou un retour
+que le stockage refuse peut être redemandé. Le même retrait redemandé plus de
+cinq secondes après son refus est tenu pour une autre demande : la première a pu
+partir depuis et déplacer l’appareil, et rien n’est rendu.
 Sans tunnel, la tuile nomme le mode que son profil demande : « Prêt ·
 Furtif · … » pour un profil Furtif, comme ce que lance son clic ;
 « WireGuard » pour un profil Automatique, dont l’issue n’est connue
@@ -2004,7 +2598,19 @@ garde la session, ne dit rien du réseau et affiche « Service indisponible ».
 Au démarrage à froid, si une erreur réseau empêche la lecture de
 `GET /v1/me`, ou le renouvellement d’un accès expiré qui la précède,
 l’écran de restauration peut proposer de se connecter à l’emplacement
-enregistré. La session locale doit être encore utilisable, liée au compte de
+enregistré. Un service qui ne dit rien ne le retient pas plus de 5 s, au
+démarrage comme après « Réessayer » : la proposition apparaît, et la demande
+continue jusqu’à son propre délai. Sa réponse, même tardive, garde tous ses
+effets : le compte accepté s’ouvre, après la fin d’un démarrage déjà demandé,
+ou redemandé après « Annuler » ; un refus retire la proposition, et rien ne
+démarre après lui. Un démarrage qui relit d’abord les choix que le stockage avait
+refusés compte dès l’appui sur « Se connecter » : ni le compte accepté ni un
+service occupé pendant cette relecture ne l’annulent. Si les choix relus n’ont pas
+de profil préparé, la page le dit, sauf si le service a accepté ou refusé le compte
+entre-temps. Un service occupé pendant un démarrage, puis muet, ne laisse pas la
+page sans bouton si ce démarrage échoue : les 5 s comptent aussi pendant lui, et la
+proposition revient dès sa fin. Si le tunnel est monté avant que cette première demande n’abandonne, `/me` est relu à travers
+lui dès qu’elle a fini. La session locale doit être encore utilisable, liée au compte de
 l’appareil, sans migration en attente. Une session renouvelable le reste après
 l’expiration de son accès d’une heure (voir
 [Sessions renouvelables](#sessions-renouvelables)) ; tant qu’aucun
@@ -2016,7 +2622,10 @@ son absence signifie que la dernière requête est restée sans réponse. `readP
 renvoie uniquement les identifiants de compte, d’appareil et d’emplacement
 et le nom de l’emplacement. Le pont vérifie de nouveau la cible au démarrage
 du tunnel. L’app relance la lecture de `/me` après la poignée de main.
-Un refus explicite du service exclut ce parcours.
+Un refus explicite du service exclut ce parcours : celui du compte (`4xx`,
+hors `429`) jusqu’à la prochaine ouverture de l’app, et celui d’un service
+occupé ou en panne (`429`, `5xx`) pour cette lecture seulement. Une panne du
+réseau à l’essai suivant propose donc la connexion.
 
 ## Sessions renouvelables
 
@@ -2034,7 +2643,9 @@ Dart ne voit jamais le jeton de renouvellement.
   que la purge de fin de session ne touche pas.
 - **Rotation (`SessionRenewal`).** La demande est enregistrée avant l'envoi et
   renvoyée à l'identique après un délai dépassé, une réponse perdue ou un
-  redémarrage. Le nouveau couple, la suppression de la demande et le
+  redémarrage. Tant que le disque la refuse, rien ne part, à aucun essai. Un
+  couple reçu que le disque refuse sert quand même, car l'ancien ne vaut plus rien
+  pour le serveur ; après un redémarrage, la demande enregistrée le redonne. Le nouveau couple, la suppression de la demande et le
   déplacement de la reprise système vers le nouvel accès forment une seule
   écriture atomique. Un seul `SessionRenewal` par processus (celui du pont,
   unique) et son verrou de renouvellement sérialisent conversion et
@@ -2057,26 +2668,44 @@ Dart ne voit jamais le jeton de renouvellement.
   ce renouvellement forcé nomme l'accès refusé (`refused_access_token`), le
   natif n'en fait aucun si la session en tient déjà un autre et renvoie
   celui-ci, et Dart partage un seul renouvellement entre les `401` reçus pour un
-  même accès. Un échec transitoire garde la session locale ; seuls un refus
+  même accès. Une demande ordinaire rejoint de même celle déjà en cours pour la
+  session, au lieu d'attendre derrière elle. Un échec transitoire garde la session locale ; seuls un refus
   (`session_unauthorized`) ou un droit expiré (`session_refresh_expired`) la
-  terminent.
+  terminent. Une session personnelle que le natif n'a pas encore décrite
+  (conversion en échec passager au démarrage) n'est pas jugée sur la date ni sur
+  un `401` de son seul accès : Dart demande d'abord au natif si elle se
+  renouvelle. Si le stockage du téléphone refuse la lecture ou l'écriture d'un
+  renouvellement, l'avis nomme le stockage, pas le réseau, sur la page de
+  l'abonnement aussi.
 - **Déconnexion.** Avant l'effacement d'une session (invitée ou restreinte
   comprise), Dart appelle `sessionLogout` avec l'accès qu'il tient. Sans
   attendre le verrou du tunnel ni celui de renouvellement, le natif écrit la
   déconnexion à présenter : le jeton de renouvellement stocké (toute génération
   suffit), sinon cet accès et l'accès stocké s'il diffère, avec le dernier
   jeton de renouvellement reçu par le processus quand celui stocké est
-  illisible. Il répond `queued` une fois l'écriture faite,
+  illisible. Une session encore en attente de son admission est présentée de même.
+  Il répond `queued` une fois l'écriture faite,
   puis l'envoie sur un réseau physique si un tunnel de l'app existe (il
   s'arrête dessous), sinon par la route par défaut. Tout `2xx` la termine, un
   `401` (en-tête absent, défaut du client) l'abandonne ; toute autre issue la
   garde, renvoyée après 5, 10, 20… 300 s tant que le processus vit, puis au
   démarrage suivant. S'il n'a rien pu écrire, le natif répond `unsent` et Dart
   envoie lui-même la déconnexion avec son accès. Rien n'est affiché :
-  l'effacement local ne dépend pas du serveur.
+  l'effacement local ne dépend pas du serveur. Quand la session n'a pas pu être
+  relue au démarrage, Dart demande la même chose sans compte ni accès : le natif
+  prend le compte actif. « Réessayer » la relit, puis peut attendre son
+  renouvellement ou son remplacement : la page de restauration et « Se
+  déconnecter » restent là jusqu'à son admission, la déconnexion porte alors
+  l'accès lu, et un retour dans l'app n'ouvre aucune autre session. Une session
+  que le serveur vient d'ouvrir et que l'app n'adopte pas (écriture refusée,
+  utilisateur parti entre-temps, compte non admis) est déconnectée avec l'accès
+  reçu ; pour Google, l'annulation de l'intention le fait déjà.
 - **Natif seul.** Une session est utilisable localement si son accès est
   valable ou si son droit de renouvellement l'est : la tuile, la reprise
-  système et la reprise OpenVPN fonctionnent après une heure sans l'app.
+  système et la reprise OpenVPN fonctionnent après une heure sans l'app. Pour
+  un invité, sa credential tient lieu de ce droit : elle rouvre sa session
+  avant le renouvellement d'un certificat OpenVPN, ou une fois après un `401`
+  à celui-ci (voir [Contrat HTTP](GUEST_ACCOUNTS.md#contrat-http)).
 - **Côté Dart.** L'identité d'une session survit à la rotation de son accès ;
   une nouvelle session reste reconnue comme différente. La facturation et le
   diagnostic obtiennent un accès frais avant leurs envois.
@@ -2096,6 +2725,67 @@ qu'une version précédente rangeait sous une clé globale nommée par le compte
 est déplacée à sa première lecture, tant que la session admet des écritures,
 et cette lecture efface aussi ces anciennes clés pour tous les comptes. Une fin
 de session les efface également, tout comme un démarrage sans compte connecté.
+
+Android garde en mémoire une écriture que le disque a refusée. Pour ce qui ne sert
+qu'une fois enregistré, le stockage revient donc à la dernière valeur enregistrée :
+clés privées WireGuard et AmneziaWG, demande de signature OpenVPN, demande de
+renouvellement de session, identifiant secret d'un invité, apps exclues et favoris.
+Sans cela, l'essai suivant enverrait au serveur une valeur que le téléphone perdrait
+avec le processus : un appareil fantôme, ou une session fermée. Une réponse déjà reçue
+du serveur et un choix d'interface restent au contraire appliqués, et une écriture
+suivante les enregistre (`SecureStorageKeyPolicy.isConfirmedRecord`).
+
+Le stockage chiffré refuse parfois un accès un instant, sans rien perdre : Keystore
+occupé, écriture que le disque ne prend pas. Chaque lecture et chaque écriture que
+Flutter demande est alors refaite après 150 ms, 350 ms puis 1 s
+(`lib/core/storage_retry.dart`), tant que la session, l'appareil ou le choix qu'elle
+sert est toujours là : ce qui a été annulé ou changé pendant une pause n'est jamais
+écrit ensuite. Une action et la réponse du serveur qu'elle garde ne sont donc pas
+perdues pour un seul refus. Un refus plus long est dit, comme décrit dans chaque
+section, et les accès suivants ne sont plus attendus : cela cesse dès que le stockage
+répond, ou dix secondes après son dernier refus, car rien ne lui a peut-être été
+demandé depuis. La demande faite à Android avant un tunnel est refaite aussi, sans
+montrer deux fois l'information sur le VPN ; « Se déconnecter » y met fin.
+Les commandes du tunnel n'en font pas partie : le pont redemande alors lui-même au
+stockage. Une valeur perdue pour de bon (`secure_storage_corrupt`) n'est jamais
+redemandée.
+
+Une clé Android Keystore peut être toujours là, mais abîmée : chaque lecture et
+chaque écriture échoue, avec l'erreur que rend aussi un Keystore occupé
+(`StorageKey`). Elle n'est tenue pour perdue que si elle échoue encore avant et après
+l'essai d'une clé neuve, créée puis effacée aussitôt, qui fonctionne, et si Android
+la déclare abîmée (Android 13 et suivants) ou si un processus précédent avait déjà
+fait ce constat, sans aucune réussite depuis. Une réussite que le disque refuse de
+noter compte aussi : la suivante l'enregistre. Une fois la perte prouvée, les lectures
+disent la clé disparue : la session est à rouvrir et la mention VPN à accepter de
+nouveau. L'écriture suivante crée une clé neuve. Dans le doute, la panne reste
+passagère et rien n'est effacé. La clé P-256 d'une identité OpenVPN est jugée de la
+même façon, avec une clé d'essai du même genre : perdue, elle est renouvelée avec son
+certificat.
+
+Un Keystore ou un disque occupé refuse un accès, puis sert le suivant. Chaque accès au
+stockage chiffré, comme chaque demande faite au Keystore pour une clé OpenVPN, est donc
+refait après 150 ms, 350 ms puis 1 s avant que son refus soit dit (`StoragePatience`).
+Un seul refus ne termine ainsi ni une connexion, ni un tunnel qui marche, ni un clic sur
+la tuile, ni une préparation, ni une déconnexion, et n'y change rien. Une valeur abîmée,
+une clé disparue et toute autre erreur passent aussitôt. Le fil principal n'attend jamais,
+et aucun verrou qu'il prend n'est tenu pendant ces attentes. Le rendu de la tuile et la
+relecture des apps exclues entre deux tunnels n'attendent pas non plus ici, et
+l'enregistrement de cette liste attend sans retenir un changement de tunnel.
+Un refus qui dure davantage est dit avec le code du stockage
+(`secure_storage_read_failed` ou `secure_storage_write_failed`). Les accès suivants du
+même genre (lecture, écriture, effacement) ne sont alors tentés qu'une fois : les attentes
+d'une opération qui en fait plusieurs ne s'additionnent pas. Cela cesse dès que l'un d'eux
+réussit, ou dix secondes après le dernier refus, car rien ne lui a peut-être été demandé
+depuis. Une clé OpenVPN peut être abîmée seule : ses refus ne disent rien du stockage, ni
+ceux du stockage rien d'elle. Une reprise OpenVPN et une restauration ont leurs propres
+pauses : leur essai qui suit un refus du stockage n'attend rien de plus tant que celui-ci
+ne répond pas, et ne retient pas un arrêt demandé entre-temps. Un tunnel qui se termine, arrêté ou perdu, n'est jamais
+montré connecté pendant ces attentes. « Se déconnecter » n'attend rien non plus tant que son
+tunnel est en place : l'app lit juste avant la protection d'Android, et l'état de reprise n'y est
+alors lu qu'une fois ; un refus passager y laisse ce qui était affiché. Une connexion demandée par l'utilisateur dont la preuve ne peut
+toujours pas être enregistrée finit avec ce code. L'état lu sans tunnel est rendu quand
+même : seul le suivi d'une révocation OpenVPN y garde sa dernière valeur connue.
 
 Pour chaque compte, Android génère et chiffre localement deux clés privées
 X25519 distinctes, une pour WireGuard et une pour AmneziaWG, lors de la
@@ -2165,6 +2855,10 @@ redémarrage. Un autre compte ne peut pas utiliser cet accord.
 
 Le diagnostic manuel et sa case d'envoi sont indépendants. Un utilisateur
 déconnecté peut préparer et exporter un rapport, mais ne peut pas l'envoyer.
+Une session sans compte (invité, ou téléphone dont l'invité a créé son compte
+ailleurs) non plus : l'API répond `409 account_login_required`. L'app ne lui
+envoie donc rien, ni à la demande ni automatiquement, l'explique sur les deux
+écrans, et un accord donné auparavant ne peut qu'y être retiré.
 L'export utilise le sélecteur de fichiers Android et un JSON lisible.
 
 Le rapport contient des champs et codes autorisés, des observations et des

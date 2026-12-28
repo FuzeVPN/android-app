@@ -40,6 +40,10 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre session est conservée. Réessayez pour retrouver votre compte ; vous pouvez toujours gérer la connexion VPN ici.';
 
   @override
+  String get network_cutByUpdate =>
+      'L’app n’a joint aucun serveur depuis sa mise à jour : Android bloque parfois son réseau. Redémarrez l’appareil.';
+
+  @override
   String get action_retry => 'Réessayer';
 
   @override
@@ -475,7 +479,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Un autre VPN est actif. S’il est réglé comme « VPN permanent », désactivez ce réglage dans les réglages VPN d’Android.';
+      'Un autre VPN est actif ou réglé comme « VPN permanent ». Dans ce dernier cas, désactivez ce réglage dans les réglages VPN d’Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -737,7 +741,7 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Relancez la connexion et acceptez la demande d’autorisation Android.';
+      'Acceptez la demande d’Android. Si elle ne s’affiche pas, désactivez le « VPN permanent » d’une autre app.';
 
   @override
   String get notice_wireguardTimeout_title => 'Le serveur ne répond pas';
@@ -1010,6 +1014,18 @@ class AppLocalizationsFr extends AppLocalizations {
   String get notice_retryLater => 'Réessayez dans quelques instants.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Trop d’essais. Patientez avant de recommencer, cela peut prendre jusqu’à une heure.';
+
+  @override
+  String get notice_claimPending =>
+      'Un abonnement a déjà été payé avec cette adresse. Pour créer le compte, ouvrez l’e-mail que nous venons de vous envoyer.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Un achat est en cours sur le site avec cette adresse. Terminez-le ou annulez-le, ou utilisez une autre adresse.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1157,7 +1173,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'stealth_engine_unavailable': 'Furtif indisponible',
       'stealth_handshake_timeout': 'Furtif n’a pas répondu',
       'cached_profile_unavailable': 'Aucune connexion enregistrée',
-      'other': 'Erreur VPN native non classée',
+      'other': 'Erreur VPN inconnue',
     });
     return '$_temp0';
   }
@@ -1377,7 +1393,7 @@ class AppLocalizationsFr extends AppLocalizations {
       'cached_profile_unavailable':
           'FuzeVPN est injoignable et aucune connexion enregistrée ne correspond à cet emplacement. Réessayez plus tard.',
       'other':
-          'Une branche native non documentée a échoué. Transmettez le code diagnostic affiché ci-dessous.',
+          'Le VPN a rencontré une erreur inconnue. Transmettez au support le code affiché ci-dessous.',
     });
     return '$_temp0';
   }
@@ -1405,6 +1421,10 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'La connexion OpenVPN n’a pas pu être confirmée. Elle a été arrêtée par sécurité. Réessayez.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'L’app n’a pas pu enregistrer ses données protégées. Libérez de l’espace sur l’appareil, puis réessayez.';
 
   @override
   String get openvpnCleanup_title => 'Profil OpenVPN révoqué';
@@ -1770,6 +1790,13 @@ class AppLocalizationsFr extends AppLocalizations {
       'Votre choix est appliqué pour le moment, mais n’a pas pu être enregistré. Réessayez pour le conserver après la fermeture de l’application.';
 
   @override
+  String get notice_choicesUnread_title => 'Choix non relus';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'L’app n’a pas pu relire le protocole ou l’emplacement que vous aviez choisis. Vérifiez ceux qui sont affichés.';
+
+  @override
   String get connection_androidDisconnectHint =>
       'Si Android maintient le VPN actif, désactivez « VPN permanent » dans les réglages qui s’ouvrent.';
 
@@ -2115,7 +2142,8 @@ class AppLocalizationsFr extends AppLocalizations {
       'Aucune offre disponible actuellement. Réessayez plus tard.';
 
   @override
-  String get billing_comingSoon => 'Abonnements bientôt disponibles.';
+  String get billing_purchaseRefused =>
+      'Ce compte ne peut pas s’abonner pour le moment. Un paiement ou un remboursement est peut-être encore en cours, ou votre profil est incomplet : vérifiez-le sur le site FuzeVPN, ou réessayez plus tard.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2264,6 +2292,26 @@ class AppLocalizationsFr extends AppLocalizations {
       'Cet achat est déjà rattaché à un compte FuzeVPN. Connectez-vous à ce compte pour retrouver votre abonnement.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Sans compte, cet appareil ne peut pas être inscrit à nouveau. Créez votre compte ou connectez-vous pour utiliser votre abonnement ici.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Cet appareil a été retiré de votre compte : son VPN ne peut plus fonctionner. Arrêtez-le, puis connectez-vous à votre compte pour inscrire l’appareil à nouveau.';
+
+  @override
+  String get guest_deviceLimit =>
+      'D’anciennes installations occupent toutes les places de votre abonnement. Créez votre compte ou connectez-vous pour les voir et en retirer une.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Le serveur actuel de cet appareil est complet ou indisponible. Réessayez plus tard. Pour changer d’emplacement dès maintenant, créez votre compte ou connectez-vous.';
+
+  @override
+  String get guest_removeDevice =>
+      'Vous utilisez FuzeVPN sans être connecté à un compte. Une fois retiré, cet appareil pourrait ne plus avoir accès à votre abonnement. Pour garder cet accès, créez d’abord votre compte ou connectez-vous.';
+
+  @override
   String get guest_signOutWarning =>
       'Vous pourrez retrouver votre abonnement en restaurant vos achats avec le même compte Google Play.';
 
@@ -2310,6 +2358,15 @@ class AppLocalizationsFr extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Impossible de sécuriser votre session sur cet appareil. Réessayez.';
+
+  @override
+  String get guest_storageLost =>
+      'Les données protégées de l’app ne sont plus lisibles sur cet appareil. Connectez-vous de nouveau.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Si vous aviez pris un abonnement sans compte, choisissez « $restore ».';
+  }
 
   @override
   String get guest_premiumRequired =>

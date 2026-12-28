@@ -40,6 +40,10 @@ class AppLocalizationsKm extends AppLocalizations {
       'វគ្គរបស់អ្នកត្រូវបានរក្សាទុក។ សូមព្យាយាមម្តងទៀត ដើម្បីស្តារគណនីរបស់អ្នក ហើយអ្នកនៅតែអាចគ្រប់គ្រងការតភ្ជាប់ VPN នៅទីនេះបាន។';
 
   @override
+  String get network_cutByUpdate =>
+      'ចាប់តាំងពីពេលអាប់ដេតមក កម្មវិធីមិនទាន់បានតភ្ជាប់ទៅម៉ាស៊ីនមេណាមួយទេ។ ជួនកាល Android ទប់ស្កាត់បណ្តាញរបស់កម្មវិធី។ សូមចាប់ផ្តើមឧបករណ៍ឡើងវិញ។';
+
+  @override
   String get action_retry => 'ព្យាយាមម្តងទៀត';
 
   @override
@@ -471,7 +475,7 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'VPN ផ្សេងទៀតកំពុងដំណើរការ។ ប្រសិនបើវាត្រូវបានកំណត់ជា “បើក VPN ជា​និច្ច” សូមបិទការកំណត់នោះនៅក្នុងការកំណត់ VPN របស់ Android។';
+      'VPN ផ្សេងទៀតកំពុងដំណើរការ ឬត្រូវបានកំណត់ជា “បើក VPN ជា​និច្ច”។ ប្រសិនបើវាត្រូវបានកំណត់ដូច្នេះ សូមបិទការកំណត់នោះនៅក្នុងការកំណត់ VPN របស់ Android។';
 
   @override
   String get status_unprotectedDetail =>
@@ -730,7 +734,7 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'សូមចាប់ផ្តើមការតភ្ជាប់ឡើងវិញ ហើយទទួលយកសំណើអនុញ្ញាត Android។';
+      'សូមទទួលយកសំណើរបស់ Android។ ប្រសិនបើវាមិនបង្ហាញ សូមបិទ “បើក VPN ជា​និច្ច” របស់កម្មវិធីផ្សេង។';
 
   @override
   String get notice_wireguardTimeout_title => 'ម៉ាស៊ីនមេមិនឆ្លើយតប';
@@ -929,7 +933,7 @@ class AppLocalizationsKm extends AppLocalizations {
       'device_limit': 'សូមដកឧបករណ៍ដែលមានស្រាប់ចេញ មុនពេលបន្ថែមឧបករណ៍មួយទៀត។',
       'device_exists': 'អត្តសញ្ញាណ VPN នេះត្រូវបានភ្ជាប់ទៅគណនីផ្សេងរួចហើយ។',
       'device_identity_revoked':
-          'អត្តសញ្ញាណនេះត្រូវបានដកចេញ។ ត្រូវបង្កើតអត្តសញ្ញាណក្នុងឧបករណ៍ថ្មី។',
+          'អត្តសញ្ញាណនេះត្រូវបានដកចេញ។ ត្រូវបង្កើតអត្តសញ្ញាណថ្មីនៅលើឧបករណ៍នេះ។',
       'device_location_locked':
           'ទីតាំងរបស់ឧបករណ៍នេះទើបតែបានផ្លាស់ប្តូរ។ កម្មវិធីនឹងបន្តការប្តូរដែលកំពុងដំណើរការ។',
       'location_migration_pending': 'ការប្តូរទីតាំងកំពុងដំណើរការរួចហើយ។',
@@ -993,6 +997,18 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get notice_retryLater => 'សូមព្យាយាមម្តងទៀតក្នុងពេលបន្តិចទៀត។';
+
+  @override
+  String get notice_tooManyAttempts =>
+      'អ្នកបានព្យាយាមច្រើនដងពេក។ សូមរង់ចាំមុនពេលព្យាយាមម្តងទៀត។ ការរង់ចាំអាចមានរយៈពេលរហូតដល់មួយម៉ោង។';
+
+  @override
+  String get notice_claimPending =>
+      'ការជាវមួយត្រូវបានបង់ប្រាក់រួចហើយដោយប្រើអាសយដ្ឋានអ៊ីមែលនេះ។ ដើម្បីបង្កើតគណនី សូមបើកអ៊ីមែលដែលយើងទើបតែបានផ្ញើទៅអ្នក។';
+
+  @override
+  String get notice_checkoutPending =>
+      'មានការទិញកំពុងដំណើរការនៅលើគេហទំព័រដោយប្រើអាសយដ្ឋានអ៊ីមែលនេះ។ សូមបញ្ចប់ ឬបោះបង់ការទិញនេះ ឬប្រើអាសយដ្ឋានអ៊ីមែលផ្សេង។';
 
   @override
   String notice_retryAfter(int seconds) {
@@ -1073,12 +1089,13 @@ class AppLocalizationsKm extends AppLocalizations {
       'openvpn_identity_inconsistent': 'អត្តសញ្ញាណ OpenVPN មិនស៊ីគ្នា',
       'tls_handshake_failed': 'ការចរចា OpenVPN ត្រូវបានបដិសេធ',
       'tls_alert_unknown_ca':
-          'វិញ្ញាបនបត្រអតិថិជន OpenVPN មិនត្រូវបានទទួលស្គាល់',
-      'tls_alert_bad_certificate': 'វិញ្ញាបនបត្រអតិថិជន OpenVPN ត្រូវបានបដិសេធ',
+          'វិញ្ញាបនបត្រ OpenVPN របស់ឧបករណ៍មិនត្រូវបានទទួលស្គាល់',
+      'tls_alert_bad_certificate':
+          'វិញ្ញាបនបត្រ OpenVPN របស់ឧបករណ៍ត្រូវបានបដិសេធ',
       'tls_alert_unsupported_certificate':
           'វិញ្ញាបនបត្រ OpenVPN មិនត្រូវបានគាំទ្រ',
       'tls_client_certificate_required':
-          'តម្រូវឱ្យមានវិញ្ញាបនបត្រអតិថិជន OpenVPN',
+          'តម្រូវឱ្យមានវិញ្ញាបនបត្រ OpenVPN របស់ឧបករណ៍',
       'tls_alert_misc': 'ការជូនដំណឹង TLS របស់ OpenVPN',
       'tls_signature_algorithm_rejected': 'ហត្ថលេខា OpenVPN មិនត្រូវបានគាំទ្រ',
       'tls_handshake_rejected': 'ការចរចា TLS របស់ OpenVPN ត្រូវបានបដិសេធ',
@@ -1104,8 +1121,8 @@ class AppLocalizationsKm extends AppLocalizations {
       'openvpn_core_status_error': 'ស្នូល OpenVPN បានបញ្ចប់ដោយកំហុស',
       'openvpn_stopped_before_connected': 'OpenVPN បានឈប់មុនពេលភ្ជាប់',
       'openvpn_auth_failed': 'ការផ្ទៀងផ្ទាត់ OpenVPN ត្រូវបានបដិសេធ',
-      'openvpn_client_setup_failed': 'ការរៀបចំអតិថិជន OpenVPN បានបរាជ័យ',
-      'openvpn_client_halted': 'អតិថិជន OpenVPN ត្រូវបានរំខាន',
+      'openvpn_client_setup_failed': 'ការរៀបចំ OpenVPN នៅលើឧបករណ៍បានបរាជ័យ',
+      'openvpn_client_halted': 'OpenVPN នៅលើឧបករណ៍ត្រូវបានរំខាន',
       'openvpn_client_restart': 'បានស្នើសុំចាប់ផ្តើម OpenVPN ឡើងវិញ',
       'openvpn_inactive_timeout': 'OpenVPN អសកម្មយូរពេក',
       'openvpn_session_expired': 'វគ្គ OpenVPN បានផុតកំណត់',
@@ -1142,7 +1159,7 @@ class AppLocalizationsKm extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth មិនអាចប្រើបាន',
       'stealth_handshake_timeout': 'Stealth មិនបានឆ្លើយតប',
       'cached_profile_unavailable': 'គ្មានការតភ្ជាប់ដែលបានរក្សាទុក',
-      'other': 'កំហុស VPN ដើមដែលមិនបានចាត់ថ្នាក់',
+      'other': 'កំហុស VPN ដែលមិនស្គាល់',
     });
     return '$_temp0';
   }
@@ -1247,14 +1264,14 @@ class AppLocalizationsKm extends AppLocalizations {
       'tls_alert_unsupported_certificate':
           'ម៉ាស៊ីនមេមិនគាំទ្រប្រភេទវិញ្ញាបនបត្រសុវត្ថិភាពដែល Android ប្រើទេ។',
       'tls_client_certificate_required':
-          'ម៉ាស៊ីនមេតម្រូវឱ្យមានវិញ្ញាបនបត្រអតិថិជន ប៉ុន្តែ ស្នូល OpenVPN មិនអាចផ្តល់វាបានទេ។',
+          'ម៉ាស៊ីនមេតម្រូវឱ្យមានវិញ្ញាបនបត្ររបស់ឧបករណ៍ ប៉ុន្តែ ស្នូល OpenVPN មិនអាចផ្តល់វាបានទេ។',
       'tls_alert_misc':
           'ម៉ាស៊ីនមេបានផ្ញើការជូនដំណឹង TLS ដែលមិនស្ថិតក្នុងប្រភេទវិញ្ញាបនបត្រ ឬកំណែ។',
       'tls_signature_algorithm_rejected':
           'ម៉ាស៊ីនមេបានបដិសេធក្បួនដោះស្រាយហត្ថលេខា ECDSA P-256 របស់កូនសោ Android Keystore។',
       'tls_handshake_rejected': 'ម៉ាស៊ីនមេបានរំខានការចរចា TLS មុនពេលភ្ជាប់។',
       'tls_version_rejected':
-          'អតិថិជន និងម៉ាស៊ីនមេមិនបានរកឃើញកំណែ TLS ដូចគ្នាទេ។',
+          'ឧបករណ៍ និងម៉ាស៊ីនមេមិនបានរកឃើញកំណែ TLS ដូចគ្នាទេ។',
       'tls_certificate_expired':
           'វិញ្ញាបនបត្រដែលបានបង្ហាញក្នុងអំឡុងពេលភ្ជាប់បានផុតកំណត់។',
       'tls_certificate_revoked':
@@ -1296,8 +1313,9 @@ class AppLocalizationsKm extends AppLocalizations {
       'openvpn_auth_failed':
           'ម៉ាស៊ីនមេ OpenVPN បានបដិសេធការផ្ទៀងផ្ទាត់ប្រវត្តិរូប។',
       'openvpn_client_setup_failed':
-          'ស្នូល OpenVPN មិនអាចចាប់ផ្តើមអតិថិជនមុនពេលតភ្ជាប់បណ្តាញបានទេ។',
-      'openvpn_client_halted': 'ស្នូល OpenVPN បានទទួលការបញ្ឈប់អតិថិជនចុងក្រោយ។',
+          'មុនពេលតភ្ជាប់បណ្តាញ ស្នូល OpenVPN មិនអាចរៀបចំ OpenVPN នៅលើឧបករណ៍បានទេ។',
+      'openvpn_client_halted':
+          'ស្នូល OpenVPN បានទទួលបញ្ជាឱ្យបញ្ឈប់ OpenVPN ទាំងស្រុងនៅលើឧបករណ៍។',
       'openvpn_client_restart':
           'ស្នូល OpenVPN បានស្នើសុំចាប់ផ្តើមវគ្គបញ្ជូនរបស់វាឡើងវិញ។',
       'openvpn_inactive_timeout':
@@ -1352,13 +1370,13 @@ class AppLocalizationsKm extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth ត្រូវការប្រូហ្វាល់ WireGuard ដែលកំពុងដំណើរការ។ សូមព្យាយាមម្តងទៀតនៅពេលអាចភ្ជាប់ទៅ FuzeVPN បាន ឬជ្រើសរើសប្រូតូកូលផ្សេង។',
       'stealth_engine_unavailable':
-          'Stealth មិនអាចចាប់ផ្ដើមនៅលើឧបករណ៍នេះបានទេ។ សូមជ្រើសរើសស្វ័យប្រវត្តិ ឬ WireGuard។',
+          'Stealth មិនអាចចាប់ផ្ដើមនៅលើឧបករណ៍នេះបានទេ។ សូមជ្រើសរើសប្រូតូកូលផ្សេង។',
       'stealth_handshake_timeout':
-          'ផ្លូវរូងមិនបានឆ្លើយតបតាមរយៈ Stealth ទេ។ សូមព្យាយាមម្តងទៀតពេលក្រោយ ឬជ្រើសរើសទីតាំងផ្សេង។',
+          'ម៉ាស៊ីនមេមិនបានឆ្លើយតបតាមរយៈ Stealth ទេ។ សូមព្យាយាមម្តងទៀតពេលក្រោយ ឬជ្រើសរើសប្រូតូកូលផ្សេង។',
       'cached_profile_unavailable':
           'មិនអាចចូលដល់ FuzeVPN ហើយគ្មានការតភ្ជាប់ដែលបានរក្សាទុកណាមួយត្រូវនឹងទីតាំងនេះទេ។ សូមព្យាយាមម្តងទៀតពេលក្រោយ។',
       'other':
-          'ផ្នែកដើមមួយដែលមិនមានឯកសារបានបរាជ័យ។ សូមផ្ញើលេខកូដរោគវិនិច្ឆ័យដែលបង្ហាញខាងក្រោម ទៅផ្នែកជំនួយ។',
+          'VPN បានជួបកំហុសដែលមិនស្គាល់។ សូមផ្ញើលេខកូដដែលបង្ហាញខាងក្រោមទៅផ្នែកជំនួយ។',
     });
     return '$_temp0';
   }
@@ -1386,6 +1404,10 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'មិនអាចបញ្ជាក់ការតភ្ជាប់ OpenVPN បានទេ។ ការតភ្ជាប់ត្រូវបានបញ្ឈប់ដើម្បីសុវត្ថិភាព។ សូមព្យាយាមម្តងទៀត។';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'កម្មវិធីមិនអាចរក្សាទុកទិន្នន័យដែលបានការពាររបស់វាបានទេ។ សូមបង្កើនទំហំផ្ទុកទំនេរនៅលើឧបករណ៍ រួចព្យាយាមម្តងទៀត។';
 
   @override
   String get openvpnCleanup_title => 'ប្រវត្តិរូប OpenVPN ត្រូវបានលុបចោល';
@@ -1445,7 +1467,7 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'បានបើក VPN បើកជានិច្ចហើយ សូមបើកការទប់ស្កាត់នៅក្រៅ VPN';
+      'បានបើក “បើក VPN ជា​និច្ច” ហើយ សូមបើកការទប់ស្កាត់នៅក្រៅ VPN';
 
   @override
   String get protection_inactive => 'ការការពារប្រព័ន្ធមិនដំណើរការ';
@@ -1461,7 +1483,7 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android គ្រប់គ្រង VPN បើកជានិច្ច និងការទប់ស្កាត់ការតភ្ជាប់នៅក្រៅ VPN។ សូមពិនិត្យមើលថា FuzeVPN ត្រូវបានជ្រើសរើស ហើយបើកការទប់ស្កាត់ក្នុងការកំណត់ប្រព័ន្ធ។';
+      'Android គ្រប់គ្រង “បើក VPN ជា​និច្ច” និងការទប់ស្កាត់ការតភ្ជាប់នៅក្រៅ VPN។ សូមពិនិត្យមើលថា FuzeVPN ត្រូវបានជ្រើសរើស ហើយបើកការទប់ស្កាត់ក្នុងការកំណត់ប្រព័ន្ធ។';
 
   @override
   String get protection_dialogOpen => 'បើកការកំណត់';
@@ -1748,6 +1770,13 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'ជម្រើសរបស់អ្នកត្រូវបានអនុវត្តសម្រាប់ពេលនេះ ប៉ុន្តែមិនអាចរក្សាទុកបានទេ។ សូមព្យាយាមម្តងទៀត ដើម្បីរក្សាវាទុកបន្ទាប់ពីបិទកម្មវិធី។';
+
+  @override
+  String get notice_choicesUnread_title => 'មិនអាចអានជម្រើសបានទេ';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'កម្មវិធីមិនអាចអានប្រូតូកូល ឬទីតាំងដែលអ្នកបានជ្រើសរើសពីមុនបានទេ។ សូមពិនិត្យជម្រើសដែលកំពុងបង្ហាញ។';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2088,7 +2117,8 @@ class AppLocalizationsKm extends AppLocalizations {
       'បច្ចុប្បន្នមិនមានគម្រោងទេ។ សូមព្យាយាមម្តងទៀតនៅពេលក្រោយ។';
 
   @override
-  String get billing_comingSoon => 'ការជាវនឹងមានឆាប់ៗ។';
+  String get billing_purchaseRefused =>
+      'គណនីនេះមិនអាចជាវបានទេនៅពេលនេះ។ ការទូទាត់ ឬការសងប្រាក់វិញប្រហែលជានៅតែកំពុងដំណើរការ ឬប្រវត្តិរូបរបស់អ្នកប្រហែលជាមិនទាន់ពេញលេញ៖ សូមពិនិត្យវានៅលើគេហទំព័រ FuzeVPN ឬព្យាយាមម្តងទៀតនៅពេលក្រោយ។';
 
   @override
   String get billing_priceDisclosure =>
@@ -2236,6 +2266,26 @@ class AppLocalizationsKm extends AppLocalizations {
       'ការទិញនេះត្រូវបានភ្ជាប់ទៅគណនី FuzeVPN រួចហើយ។ សូមចូលគណនីនោះ ដើម្បីចូលប្រើការជាវរបស់អ្នក។';
 
   @override
+  String get guest_deviceBlocked =>
+      'បើគ្មានគណនី ឧបករណ៍នេះមិនអាចចុះឈ្មោះម្តងទៀតបានទេ។ សូមបង្កើតគណនីរបស់អ្នក ឬចូលគណនី ដើម្បីប្រើការជាវរបស់អ្នកនៅទីនេះ។';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'ឧបករណ៍នេះត្រូវបានដកចេញពីគណនីរបស់អ្នក ដូច្នេះ VPN របស់វាលែងអាចដំណើរការទៀតហើយ។ សូមបញ្ឈប់ VPN រួចចូលគណនីរបស់អ្នក ដើម្បីចុះឈ្មោះឧបករណ៍នេះឡើងវិញ។';
+
+  @override
+  String get guest_deviceLimit =>
+      'ការដំឡើងកម្មវិធីពីមុនៗបានប្រើអស់ចំនួនឧបករណ៍ដែលការជាវរបស់អ្នកអនុញ្ញាត។ សូមបង្កើតគណនីរបស់អ្នក ឬចូលគណនី ដើម្បីមើលការដំឡើងទាំងនោះ និងដកមួយចេញ។';
+
+  @override
+  String get guest_deviceHeld =>
+      'ម៉ាស៊ីនមេបច្ចុប្បន្នរបស់ឧបករណ៍នេះពេញ ឬមិនអាចប្រើបាន។ សូមព្យាយាមម្តងទៀតនៅពេលក្រោយ។ ដើម្បីប្តូរទីតាំងឥឡូវនេះ សូមបង្កើតគណនីរបស់អ្នក ឬចូលគណនី។';
+
+  @override
+  String get guest_removeDevice =>
+      'អ្នកកំពុងប្រើ FuzeVPN ដោយមិនបានចូលគណនីណាមួយទេ។ បន្ទាប់ពីដកចេញ ឧបករណ៍នេះអាចនឹងលែងចូលប្រើការជាវរបស់អ្នកបាន។ ដើម្បីរក្សាសិទ្ធិចូលប្រើនេះ សូមបង្កើតគណនីរបស់អ្នក ឬចូលគណនីជាមុនសិន។';
+
+  @override
   String get guest_signOutWarning =>
       'អ្នកអាចទទួលបានការជាវរបស់អ្នកមកវិញ ដោយស្តារការទិញជាមួយគណនី Google Play ដូចគ្នា។';
 
@@ -2282,6 +2332,15 @@ class AppLocalizationsKm extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'មិនអាចការពារវគ្គរបស់អ្នកនៅលើឧបករណ៍នេះបានទេ។ សូមព្យាយាមម្តងទៀត។';
+
+  @override
+  String get guest_storageLost =>
+      'ទិន្នន័យដែលបានការពាររបស់កម្មវិធីលែងអាចអានបាននៅលើឧបករណ៍នេះទៀតហើយ។ សូមចូលគណនីម្តងទៀត។';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'ប្រសិនបើអ្នកធ្លាប់ជាវដោយគ្មានគណនី សូមជ្រើសរើស “$restore”។';
+  }
 
   @override
   String get guest_premiumRequired =>

@@ -26,6 +26,7 @@ internal fun quickTileFailureOpensApplication(code: String?): Boolean = code in 
     "session_ending",
     "secure_storage_corrupt",
     "secure_storage_read_failed",
+    "secure_storage_write_failed",
     "wireguard_identity_unavailable",
     "wireguard_identity_invalid",
     "wireguard_identity_store_failed",

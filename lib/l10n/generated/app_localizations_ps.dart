@@ -40,6 +40,10 @@ class AppLocalizationsPs extends AppLocalizations {
       'ستاسو ناسته ساتل شوې ده. د خپل حساب د بېرته رغولو لپاره بیا هڅه وکړئ؛ تاسو لا هم کولای شئ دلته د VPN اتصال اداره کړئ.';
 
   @override
+  String get network_cutByUpdate =>
+      'اپلیکیشن له تازه کېدو راهیسې له هېڅ سرور سره نه دی وصل شوی: Android کله ناکله د اپلیکیشن شبکه بندوي. وسیله بیا پیل کړئ.';
+
+  @override
   String get action_retry => 'بیا هڅه وکړئ';
 
   @override
@@ -179,16 +183,16 @@ class AppLocalizationsPs extends AppLocalizations {
   String get auth_requiredInformation => 'خپل حساب په درېو ګامونو کې جوړ کړئ.';
 
   @override
-  String get auth_termsPrefix => 'زه ';
+  String get auth_termsPrefix => 'زه دا منم: ';
 
   @override
-  String get auth_termsLink => 'د کارونې شرایط منم';
+  String get auth_termsLink => 'د کارونې شرایط';
 
   @override
-  String get auth_privacyPrefix => 'زه ';
+  String get auth_privacyPrefix => 'زه دا منم: ';
 
   @override
-  String get auth_privacyLink => 'د محرمیت پالیسي منم';
+  String get auth_privacyLink => 'د محرمیت پالیسي';
 
   @override
   String get auth_consentRequired =>
@@ -276,11 +280,11 @@ class AppLocalizationsPs extends AppLocalizations {
 
   @override
   String get splitTunnel_lockdownActive =>
-      '«له VPN پرته اتصالات مسدود کړئ» په Android کې فعال دی: نښه شوي اپلیکیشنونه انټرنېټ ته هېڅ لاسرسی نه لري.';
+      '«له VPN پرته اتصالات مسدود کړئ» (Block connections without VPN) په Android کې فعال دی: نښه شوي اپلیکیشنونه انټرنېټ ته هېڅ لاسرسی نه لري.';
 
   @override
   String get splitTunnel_lockdownNote =>
-      'که «له VPN پرته اتصالات مسدود کړئ» په Android کې فعال وي، نښه شوي اپلیکیشنونه انټرنېټ ته هېڅ لاسرسی نه لري.';
+      'که «له VPN پرته اتصالات مسدود کړئ» (Block connections without VPN) په Android کې فعال وي، نښه شوي اپلیکیشنونه انټرنېټ ته هېڅ لاسرسی نه لري.';
 
   @override
   String get connection_location => 'ځای';
@@ -470,7 +474,7 @@ class AppLocalizationsPs extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'بل VPN فعال دی. که دا د همېشه فعال VPN په توګه ټاکل شوی وي، دا تنظیم د Android د VPN په تنظیماتو کې غیرفعال کړئ.';
+      'بل VPN فعال دی یا د «همېشه فعال VPN»‏ (Always-on VPN) په توګه ټاکل شوی دی. که داسې ټاکل شوی وي، دا تنظیم د Android د VPN په تنظیماتو کې غیرفعال کړئ.';
 
   @override
   String get status_unprotectedDetail =>
@@ -726,7 +730,7 @@ class AppLocalizationsPs extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'اتصال بیا پیل کړئ او د Android اجازې غوښتنه ومنئ.';
+      'د Android غوښتنه ومنئ. که ښکاره نه شي، د بل اپلیکیشن «همېشه فعال VPN»‏ (Always-on VPN) غیرفعال کړئ.';
 
   @override
   String get notice_wireguardTimeout_title => 'سرور ځواب نه ورکوي';
@@ -817,7 +821,7 @@ class AppLocalizationsPs extends AppLocalizations {
       'vpn_permission_denied':
           'Android د VPN اجازه رد کړه. اتصال بیا پیل کړئ او د سیسټم غوښتنه ومنئ.',
       'vpn_permission_other_vpn':
-          'Android FuzeVPN ته د VPN اجازه ورنه کړه، ځکه چې بل VPN اپ فعال دی. که دا د همېشه فعال VPN په توګه ټاکل شوی وي، دا تنظیم د Android د VPN په تنظیماتو کې غیرفعال کړئ، بیا بیا هڅه وکړئ.',
+          'Android FuzeVPN ته د VPN اجازه ورنه کړه، ځکه چې بل VPN اپ فعال دی. که دا د «همېشه فعال VPN»‏ (Always-on VPN) په توګه ټاکل شوی وي، دا تنظیم د Android د VPN په تنظیماتو کې غیرفعال کړئ، او بیا هڅه وکړئ.',
       'revoked_identity_device_limit':
           'د دې وسیلې د VPN لاسرسی لرې شو او د وسیلو حد پوره شوی دی. په حساب ← «خپلې وسیلې اداره کړئ» کې یوه وسیله لرې کړئ.',
       'tunnel_start_unexpected':
@@ -980,6 +984,18 @@ class AppLocalizationsPs extends AppLocalizations {
   String get notice_retryLater => 'څو شېبې وروسته بیا هڅه وکړئ.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'تاسو ډېرې هڅې کړې دي. له بیا هڅې مخکې انتظار وکړئ؛ دا تر یوه ساعته پورې وخت نیولی شي.';
+
+  @override
+  String get notice_claimPending =>
+      'په دې برېښنالیک پته لا دمخه د یوه ګډون پیسې ورکړل شوې دي. د حساب د جوړولو لپاره هغه برېښنالیک خلاص کړئ چې موږ همدا اوس درلېږلی دی.';
+
+  @override
+  String get notice_checkoutPending =>
+      'په وېب‌پاڼه کې د دې برېښنالیک په کارولو سره پېرود روان دی. پېرود بشپړ یا لغوه کړئ، یا بل برېښنالیک وکاروئ.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1121,8 +1137,8 @@ class AppLocalizationsPs extends AppLocalizations {
       'stealth_entries_unavailable': 'Stealth چمتو نه دی',
       'stealth_engine_unavailable': 'Stealth شتون نلري',
       'stealth_handshake_timeout': 'Stealth ځواب ورنکړ',
-      'cached_profile_unavailable': 'خوندي شوی اتصال نشته',
-      'other': 'نامعلومه بومي VPN تېروتنه',
+      'cached_profile_unavailable': 'ساتل شوی اتصال نشته',
+      'other': 'د VPN نامعلومه تېروتنه',
     });
     return '$_temp0';
   }
@@ -1169,7 +1185,7 @@ class AppLocalizationsPs extends AppLocalizations {
       'vpn_permission_denied':
           'د دوام لپاره د Android په غوښتنه کې FuzeVPN ته اجازه ورکړئ.',
       'vpn_permission_other_vpn':
-          'Android FuzeVPN ته د VPN اجازه ورنه کړه، ځکه چې بل VPN اپ فعال دی. که دا د همېشه فعال VPN په توګه ټاکل شوی وي، دا تنظیم د Android د VPN په تنظیماتو کې غیرفعال کړئ، بیا بیا هڅه وکړئ.',
+          'Android FuzeVPN ته د VPN اجازه ورنه کړه، ځکه چې بل VPN اپ فعال دی. که دا د «همېشه فعال VPN»‏ (Always-on VPN) په توګه ټاکل شوی وي، دا تنظیم د Android د VPN په تنظیماتو کې غیرفعال کړئ، او بیا هڅه وکړئ.',
       'vpn_permission_request_failed':
           'Android ونه توانېد چې د VPN د اجازې سکرین خلاص کړي.',
       'wireguard_foreground_service_unavailable':
@@ -1325,13 +1341,13 @@ class AppLocalizationsPs extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth د WireGuard فعال پروفایل ته اړتیا لري. کله چې له FuzeVPN سره اړیکه ممکنه شي، بیا هڅه وکړئ یا بل پروتوکول وټاکئ.',
       'stealth_engine_unavailable':
-          'Stealth په دې وسیله کې نشي پیل کېدای. اتوماتیک یا WireGuard وټاکئ.',
+          'Stealth په دې وسیله کې نشي پیل کېدای. بل پروتوکول وټاکئ.',
       'stealth_handshake_timeout':
-          'تونل د Stealth له لارې ځواب ورنکړ. وروسته بیا هڅه وکړئ یا بل ځای وټاکئ.',
+          'سرور د Stealth له لارې ځواب ورنکړ. وروسته بیا هڅه وکړئ یا بل پروتوکول وټاکئ.',
       'cached_profile_unavailable':
-          'FuzeVPN ته لاسرسی نشته او هېڅ خوندي شوی اتصال له دې ځای سره سمون نه خوري. وروسته بیا هڅه وکړئ.',
+          'FuzeVPN ته لاسرسی نشته او هېڅ ساتل شوی اتصال له دې ځای سره سمون نه خوري. وروسته بیا هڅه وکړئ.',
       'other':
-          'یوه نامستند بومي برخه ناکامه شوه. لاندې ښودل شوی د تشخیص کوډ ملاتړ ته ولېږئ.',
+          'VPN له یوې نامعلومې تېروتنې سره مخ شو. لاندې ښودل شوی کوډ ملاتړ ته ولېږئ.',
     });
     return '$_temp0';
   }
@@ -1358,6 +1374,10 @@ class AppLocalizationsPs extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'د OpenVPN اتصال تایید نشو. د خوندیتوب لپاره ودرول شو. بیا هڅه وکړئ.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'اپلیکیشن ونه توانېد چې خپل خوندي شوي معلومات وساتي. په وسیله کې یو څه ځای خالي کړئ، بیا هڅه وکړئ.';
 
   @override
   String get openvpnCleanup_title => 'د OpenVPN پروفایل لغوه شو';
@@ -1417,7 +1437,7 @@ class AppLocalizationsPs extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'همېشه فعال VPN فعال دی؛ له VPN بهر د اتصالاتو مسدودول فعال کړئ';
+      '«همېشه فعال VPN» فعال دی؛ له VPN بهر د اتصالاتو مسدودول فعال کړئ';
 
   @override
   String get protection_inactive => 'د سیسټم ساتنه غیرفعاله ده';
@@ -1433,7 +1453,7 @@ class AppLocalizationsPs extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android د همېشه فعال VPN او له VPN بهر د اتصالاتو د مسدودولو اداره کوي. وګورئ چې FuzeVPN ټاکل شوی وي او د سیسټم په تنظیماتو کې مسدودول فعال کړئ.';
+      'Android د «همېشه فعال VPN»‏ (Always-on VPN) او له VPN بهر د اتصالاتو د مسدودولو اداره کوي. وګورئ چې FuzeVPN ټاکل شوی وي او د سیسټم په تنظیماتو کې مسدودول فعال کړئ.';
 
   @override
   String get protection_dialogOpen => 'تنظیمات خلاص کړئ';
@@ -1721,8 +1741,15 @@ class AppLocalizationsPs extends AppLocalizations {
       'ستاسو ټاکنه اوس پلی شوې ده، خو ونه ساتل شوه. د اپلیکیشن له تړلو وروسته د ساتلو لپاره بیا هڅه وکړئ.';
 
   @override
+  String get notice_choicesUnread_title => 'ستاسو ټاکنې ونه لوستل شوې';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'اپلیکیشن ونه توانېد هغه پروتوکول یا ځای ولولي چې تاسو ټاکلی و. ښودل شوی پروتوکول او ځای وګورئ.';
+
+  @override
   String get connection_androidDisconnectHint =>
-      'که Android VPN فعال وساتي، په هغو تنظیماتو کې چې خلاصېږي، همېشه فعال VPN غیرفعال کړئ.';
+      'که Android VPN فعال وساتي، په هغو تنظیماتو کې چې خلاصېږي، «همېشه فعال VPN»‏ (Always-on VPN) غیرفعال کړئ.';
 
   @override
   String get protection_learnMore => 'د Android د ساتنې په اړه زده کړئ';
@@ -1762,7 +1789,7 @@ class AppLocalizationsPs extends AppLocalizations {
 
   @override
   String get protection_guideStep3 =>
-      'که دا اختیارونه شتون ولري، «همېشه فعال VPN» او بیا «له VPN پرته اتصالات مسدود کړئ» فعال کړئ.';
+      'که دا اختیارونه شتون ولري، «همېشه فعال VPN»‏ (Always-on VPN) او بیا «له VPN پرته اتصالات مسدود کړئ» (Block connections without VPN) فعال کړئ.';
 
   @override
   String get protection_guideManufacturers =>
@@ -1773,7 +1800,7 @@ class AppLocalizationsPs extends AppLocalizations {
 
   @override
   String get protection_guideDisable =>
-      'په همدې تنظیماتو کې، که غواړئ له VPN پرته انټرنېټ وکاروئ، له VPN پرته د اتصالاتو مسدودول غیرفعال کړئ. که نور نه غواړئ چې Android یې بیا پیل کړي، همېشه فعال VPN هم غیرفعال کړئ.';
+      'په همدې تنظیماتو کې، که غواړئ له VPN پرته انټرنېټ وکاروئ، «له VPN پرته اتصالات مسدود کړئ» (Block connections without VPN) غیرفعال کړئ. که نور نه غواړئ چې Android یې بیا پیل کړي، «همېشه فعال VPN»‏ (Always-on VPN) هم غیرفعال کړئ.';
 
   @override
   String get protection_guideManual =>
@@ -2060,7 +2087,8 @@ class AppLocalizationsPs extends AppLocalizations {
       'اوس مهال هېڅ پلان شتون نلري. وروسته بیا هڅه وکړئ.';
 
   @override
-  String get billing_comingSoon => 'ګډونونه ډېر ژر راتلونکي دي.';
+  String get billing_purchaseRefused =>
+      'اوس مهال په دې حساب ګډون نه شي اخیستل کېدای. ښايي کومه تادیه یا د پیسو بېرته ورکړه لا روانه وي، یا ستاسو پروفایل بشپړ نه وي: د FuzeVPN په وېب پاڼه کې یې وګورئ، یا وروسته بیا هڅه وکړئ.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2201,6 +2229,26 @@ class AppLocalizationsPs extends AppLocalizations {
       'دا پیرود لا دمخه د FuzeVPN له یو حساب سره تړل شوی دی. خپل ګډون ته د لاسرسي لپاره همدې حساب ته ننوځئ.';
 
   @override
+  String get guest_deviceBlocked =>
+      'له حساب پرته دا وسیله بیا نه شي ثبتېدای. دلته د خپل ګډون د کارولو لپاره خپل حساب جوړ کړئ یا ننوځئ.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'دا وسیله ستاسو له حساب څخه لرې شوې ده، نو VPN یې نور کار نه شي کولای. VPN بند کړئ، بیا خپل حساب ته ننوځئ، ترڅو وسیله له سره ثبت شي.';
+
+  @override
+  String get guest_deviceLimit =>
+      'د اپلیکیشن پخوانیو نصبونو ستاسو د ګډون د وسیلو حد پوره کړی دی. د هغوی د کتلو او د یوه د لرې کولو لپاره خپل حساب جوړ کړئ یا ننوځئ.';
+
+  @override
+  String get guest_deviceHeld =>
+      'د دې وسیلې اوسنی سرور ډک دی یا شتون نلري. وروسته بیا هڅه وکړئ. همدا اوس د ځای بدلولو لپاره، خپل حساب جوړ کړئ یا ننوځئ.';
+
+  @override
+  String get guest_removeDevice =>
+      'تاسو حساب ته له ننوتلو پرته FuzeVPN کاروئ. له لرې کېدو وروسته، ښايي دا وسیله نور ستاسو ګډون ته لاسرسی ونه لري. د دې لاسرسي د ساتلو لپاره، لومړی خپل حساب جوړ کړئ یا ننوځئ.';
+
+  @override
   String get guest_signOutWarning =>
       'تاسو کولای شئ له همدې Google Play حساب سره د پیرودنو په بېرته راوړلو سره خپل ګډون بېرته ترلاسه کړئ.';
 
@@ -2247,6 +2295,15 @@ class AppLocalizationsPs extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'ستاسو ناسته په دې وسیله کې خوندي نشوه. بیا هڅه وکړئ.';
+
+  @override
+  String get guest_storageLost =>
+      'د اپلیکیشن خوندي شوي معلومات نور په دې وسیله کې نه شي لوستل کېدای. بیا ننوځئ.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'که مو له حساب پرته ګډون اخیستی و، «$restore» وټاکئ.';
+  }
 
   @override
   String get guest_premiumRequired =>

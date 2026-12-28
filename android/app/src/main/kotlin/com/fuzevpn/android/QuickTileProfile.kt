@@ -1,5 +1,6 @@
 package com.fuzevpn.android
 
+import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONObject
 
@@ -183,6 +184,7 @@ internal data class QuickTileProfile(
 
 internal class QuickTileProfileStore(
     private val secureStore: SecureKeystoreStore,
+    private val clock: () -> Long = SystemClock::elapsedRealtime,
     // An active tile is refreshed only on request (A09-services-01).
     private val onChanged: () -> Unit = {},
 ) {
@@ -190,6 +192,9 @@ internal class QuickTileProfileStore(
 
     /** What [leavePlace] withdrew, until [keepPlace] or any later change of the tile. Never stored. */
     @Volatile private var left: SavedQuickTile? = null
+
+    /** The last [leavePlace], and when, if the storage refused its erasure. Its callers hold one lock. */
+    private var refusedLeave: Pair<List<String>, Long>? = null
 
     fun read(): QuickTileProfile? = readSaved()?.profile
 
@@ -212,7 +217,7 @@ internal class QuickTileProfileStore(
      * A device has one stored OpenVPN profile, that of its last activation, whatever the place it was for.
      * [profile], read from here, may only start it while [currentIdentity] is the one it was proven with.
      * Stored by 1.4.0 or earlier, it names none: it is good until an activation replaces the identity
-     * ([followOpenVpnIdentity]).
+     * ([followingOpenVpnIdentity]).
      */
     fun requireOpenVpnIdentity(profile: QuickTileProfile, currentIdentity: String) {
         val saved = readSaved()
@@ -224,26 +229,31 @@ internal class QuickTileProfileStore(
 
     /**
      * An activation for [locationId] is about to make [identity] the stored OpenVPN identity of this device,
-     * before its tunnel is proven. The profile of that place follows it: it would start that same place. The one
-     * of another place keeps the identity it names, no longer the stored one; without any, it is removed. So is
-     * a WireGuard one of another place ([slotOfAnotherPlace]).
+     * before its tunnel is proven: what the tile becomes, for the commit that stores that identity. Written
+     * apart, it would name an identity the storage then refused, or the former one. The profile of that place
+     * follows it: it would start that same place. The one of another place keeps the identity it names, no
+     * longer the stored one; without any, it is removed. So is a WireGuard one of another place
+     * ([slotOfAnotherPlace]).
      */
-    fun followOpenVpnIdentity(accountId: String, deviceId: String, locationId: String,
-        network: TunnelNetworkSpec, identity: String) {
+    fun followingOpenVpnIdentity(accountId: String, deviceId: String, locationId: String,
+        network: TunnelNetworkSpec, identity: String): RelatedRecords {
+        val unchanged = RelatedRecords()
         val saved = try {
             readSaved()
         } catch (error: SecureStorageException) {
             // Removed by that read, or replaced by the next proven tunnel: nothing a click could start.
-            if (error.code == "secure_storage_corrupt") return
+            if (error.code == "secure_storage_corrupt") return unchanged
             throw error
-        } ?: return
+        } ?: return unchanged
+        val stored = { left = null; onChanged() }
         val profile = saved.profile
-        if (profile.accountId != accountId || profile.deviceId != deviceId) return
-        if (profile.locationId != locationId) {
-            if (saved.openVpnIdentity == null) clear()
-        } else if (profile.protocol != VpnProtocol.OPENVPN) return
-        else if (saved.openVpnIdentity != identity || profile.openVpnNetwork != network) {
-            write(profile.copy(openVpnNetwork = network), identity)
+        return when {
+            profile.accountId != accountId || profile.deviceId != deviceId -> unchanged
+            profile.locationId != locationId ->
+                if (saved.openVpnIdentity == null) RelatedRecords(deleted = setOf(slot), stored = stored) else unchanged
+            profile.protocol != VpnProtocol.OPENVPN -> unchanged
+            saved.openVpnIdentity == identity && profile.openVpnNetwork == network -> unchanged
+            else -> RelatedRecords(mapOf(slot to SavedQuickTile(profile.copy(openVpnNetwork = network), identity).encode()), stored = stored)
         }
     }
 
@@ -261,27 +271,52 @@ internal class QuickTileProfileStore(
     /**
      * A request about to leave may move this device to [locationId]. Its profile of another place is no longer
      * offered from now on, whatever becomes of the answer, of the request or of this process.
+     *
+     * Refused by the disk alone, the erasure already holds in this process: asked again, the same request finds an
+     * empty slot, and [left] still says what it withdrew. Later, it is another request: the first may have left since
+     * and moved the device.
      */
     fun leavePlace(accountId: String, deviceId: String, locationId: String) {
-        left = null
-        slotOfAnotherPlace(accountId, deviceId, locationId) ?: return
-        val saved = readSaved()
-        clear()
-        left = saved
+        val request = listOf(accountId, deviceId, locationId)
+        val again = refusedLeave?.let { (refused, at) -> refused == request && clock() - at < ASKED_AGAIN_MS } == true
+        refusedLeave = null
+        if (!again || left == null) {
+            left = null
+            slotOfAnotherPlace(accountId, deviceId, locationId) ?: return
+            left = readSaved()
+        }
+        try {
+            erase()
+        } catch (error: Exception) {
+            refusedLeave = request to clock()
+            throw error
+        }
     }
 
     /**
      * The request [leavePlace] was called for moved nothing. Its profile comes back, unless the tile or this
-     * device's identity changed since: a late refusal says nothing of what came after its request.
+     * device's identity changed since: a late refusal says nothing of what came after its request. That includes
+     * what changed while the storage was waited for. Forgotten only once stored: refused, it can be asked again.
      */
     fun keepPlace(accountId: String, deviceId: String) {
-        val saved = left?.takeIf { it.profile.accountId == accountId && it.profile.deviceId == deviceId } ?: return
-        write(saved.profile, saved.openVpnIdentity)
+        secureStore.patiently(StoragePatience.Access.WRITE) {
+            left?.takeIf { it.profile.accountId == accountId && it.profile.deviceId == deviceId }?.let { saved ->
+                secureStore.write(slot.scope, slot.key, saved.encode())
+                left = null
+                onChanged()
+            }
+        }
     }
 
     fun clear() {
         left = null
+        erase()
+    }
+
+    /** Shown even if refused: when the disk alone refuses, this process no longer reads the profile. */
+    private fun erase() = try {
         secureStore.delete(slot.scope, slot.key)
+    } finally {
         onChanged()
     }
 
@@ -298,5 +333,10 @@ internal class QuickTileProfileStore(
             (protocol == null || profile.protocol == protocol) &&
             (amnezia == null || profile.amnezia == amnezia)
         ) clear()
+    }
+
+    private companion object {
+        /** The app asks again after a second at most (lib/core/storage_retry.dart), and another command can hold it back. */
+        const val ASKED_AGAIN_MS = 5_000L
     }
 }

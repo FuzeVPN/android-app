@@ -30,7 +30,7 @@ $goVersion = '1.27.4'
 $goArchive = "go${goVersion}.windows-amd64.zip"
 $goArchiveSha256 = '178ab98950ac69ab25069307dc6ade79f3816e414cce95b4da166a115cde1e7e'
 $goSourceArchiveSha256 = '73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099'
-$runtimePatchManifestSha256 = 'd91f7f4fe3410eff447e4845a8af2431db8114eae13a0c90cd36e062cdadfc54'
+$runtimePatchManifestSha256 = '1757e73050f5859d27db11351ece0b028a75cd1cf8dd4895d0ccae77d4969675'
 $goDownload = "https://dl.google.com/go/$goArchive"
 $ndkVersion = '28.2.13676358'
 $apiLevel = 21
@@ -49,7 +49,7 @@ $xrayModule = 'github.com/xtls/xray-core'
 $xrayVersion = 'v1.260327.1-0.20261109052709-676eaf66f8f0'
 $xrayCommit = '676eaf66f8f05d4d558ee7a74b4736623d3feeb9'
 $xrayEngineVersion = '26.11.9'
-$xrayPatchManifestSha256 = '08d43e5302bce1ae7326df82df18b0951a7378da43a76719f403f23de0d5798a'
+$xrayPatchManifestSha256 = '6a9b865a2803e4e98adbb954612adba7152b9395edd825243741d0b2fec744a8'
 
 $root = Split-Path -Parent $PSScriptRoot
 $source = Join-Path $root 'android\third_party\wireguard-android\tunnel\tools\libwg-go'
@@ -200,14 +200,15 @@ function Apply-RuntimePatch {
     $patchHash = (Get-FileHash -LiteralPath $patch -Algorithm SHA256).Hash.ToLowerInvariant()
     if ($review.schema -ne 1 -or $review.go_version -ne $goVersion -or
         $review.source_archive_sha256 -ne $goSourceArchiveSha256 -or
-        $review.patch_sha256 -ne $patchHash -or @($review.files).Count -ne 9) {
+        $review.patch_sha256 -ne $patchHash -or @($review.files).Count -ne 10) {
         throw 'The Go runtime adaptation does not match the pinned release and patch.'
     }
     $updates = [Collections.Generic.List[object]]::new()
     foreach ($file in $review.files) {
         # linux/amd64 implements time.now in time_linux_amd64.s; the other
         # Android ABIs derive its monotonic part from the patched nanotime1.
-        if ($file.path -notmatch '^src/runtime/(sys_linux_(386|amd64|arm|arm64|mips64x|mipsx|ppc64x|s390x)|time_linux_amd64)\.s$') {
+        if ($file.path -cne 'src/runtime/os_linux.go' -and
+            $file.path -notmatch '^src/runtime/(sys_linux_(386|amd64|arm|arm64|mips64x|mipsx|ppc64x|s390x)|time_linux_amd64)\.s$') {
             throw 'Unexpected runtime patch target.'
         }
         $target = Assert-ChildPath (Join-Path $GoToolchain $file.path) $GoToolchain 'Go runtime patch target'

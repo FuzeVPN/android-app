@@ -108,7 +108,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
     if (_reconnecting || !widget.controller.canReconnectToApplyExcludedApps) {
       return;
     }
-    FocusScope.of(context).unfocus();
+    closeKeyboard();
     if (_scroll.hasClients) _scroll.jumpTo(0);
     setState(() {
       _requestedReconnect = true;
@@ -210,14 +210,6 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
         if (_reconnecting) const LinearProgressIndicator(),
         const SizedBox(height: 12),
       ],
-      if (controller.notice != null) ...[
-        NoticeCard(
-          key: const ValueKey('split-tunnel-notice'),
-          notice: controller.notice,
-          onDismiss: controller.clearNotice,
-        ),
-        const SizedBox(height: 12),
-      ],
       if (matches && !controller.excludedAppsBlockedByLockdown) ...[
         Text(
           context.copy('splitTunnel.intro'),
@@ -263,43 +255,6 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
         )
       else if (matches)
         _SplitTunnelNote(text: context.copy('splitTunnel.lockdownNote')),
-      if (pending && !_reconnecting) ...<Widget>[
-        const SizedBox(height: 12),
-        _SplitTunnelBanner(
-          key: const ValueKey('split-tunnel-pending'),
-          icon: Icons.sync_rounded,
-          message: context.copy('splitTunnel.reconnectMessage'),
-          // No VPN interface exists between the two tunnels, for the checked
-          // apps or any other: only Android's lockdown blocks that traffic.
-          warning: controller.systemProtection.lockdown == true
-              ? null
-              : context.copy('splitTunnel.reconnectExposure'),
-          action: FilledButton.tonal(
-            key: const ValueKey('split-tunnel-reconnect'),
-            onPressed: controller.canReconnectToApplyExcludedApps
-                ? _reconnect
-                : null,
-            child: Text(context.copy('splitTunnel.reconnect')),
-          ),
-        ),
-        if (controller.excludedAppsTargetUnavailable) ...[
-          const SizedBox(height: 12),
-          _SplitTunnelError(
-            key: const ValueKey('split-tunnel-target-unavailable'),
-            text: context.copy(
-              'notice.api.message',
-              arguments: const {'code': 'invalid_location'},
-            ),
-            onRetry: controller.isLoadingLocations
-                ? null
-                : controller.refreshLocations,
-          ),
-        ],
-      ],
-      if (controller.excludedAppsSaveFailed) ...<Widget>[
-        const SizedBox(height: 12),
-        _SplitTunnelError(text: context.copy('splitTunnel.saveFailed')),
-      ],
       const SizedBox(height: 16),
       if (!matches && controller.excludedAppsLoaded)
         Text(
@@ -310,7 +265,7 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
         controller: _search,
         onChanged: (_) => setState(() {}),
         textInputAction: TextInputAction.search,
-        onSubmitted: (_) => FocusScope.of(context).unfocus(),
+        onSubmitted: (_) => closeKeyboard(),
         decoration: InputDecoration(
           labelText: context.copy('splitTunnel.search'),
           prefixIcon: const Icon(Icons.search_rounded, size: 22),
@@ -329,6 +284,34 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
         ),
       ),
       const SizedBox(height: 8),
+    ];
+    // Shown while boxes are ticked, all along the list.
+    final List<Widget> reconnection = <Widget>[
+      if (pending && !_reconnecting) ...<Widget>[
+        // First: why the button below cannot be pressed.
+        if (controller.excludedAppsTargetUnavailable)
+          _SplitTunnelError(
+            key: const ValueKey('split-tunnel-target-unavailable'),
+            text: context.copy(
+              'notice.api.message',
+              arguments: const {'code': 'invalid_location'},
+            ),
+            onRetry: controller.isLoadingLocations
+                ? null
+                : controller.refreshLocations,
+          ),
+        _SplitTunnelBanner(
+          key: const ValueKey('split-tunnel-pending'),
+          icon: Icons.sync_rounded,
+          message: context.copy('splitTunnel.reconnectMessage'),
+          // No VPN interface exists between the two tunnels, for the checked
+          // apps or any other: only Android's lockdown blocks that traffic.
+          warning: controller.systemProtection.lockdown == true
+              ? null
+              : context.copy('splitTunnel.reconnectExposure'),
+          announced: true,
+        ),
+      ],
     ];
     final bool failed =
         snapshot.hasError ||
@@ -367,7 +350,9 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
     final int iconPx = (_iconSize * MediaQuery.devicePixelRatioOf(context))
         .round()
         .clamp(16, 256);
-    final int rows = header.length + (status == null ? apps.length : 1);
+    // One item: what comes and goes there does not move the apps, which the
+    // list knows by their rank, nor the focus of a remote.
+    final int rows = 1 + (status == null ? apps.length : 1);
     return LayoutBuilder(
       builder: (BuildContext context, BoxConstraints constraints) {
         final double horizontal = constraints.maxWidth > 768
@@ -375,16 +360,23 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
             : constraints.maxWidth < 360
             ? 16
             : 24;
-        return ListView.builder(
+        final Widget page = ListView.builder(
           key: const ValueKey('split-tunnel-list'),
           controller: _scroll,
           keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
           padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 32),
           itemCount: rows,
           itemBuilder: (BuildContext context, int index) {
-            if (index < header.length) return header[index];
+            if (index == 0) {
+              return PageHeader(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: header,
+                ),
+              );
+            }
             if (status != null) return status;
-            final InstalledApp app = apps[index - header.length];
+            final InstalledApp app = apps[index - 1];
             return CheckboxListTile(
               key: ValueKey('split-tunnel-app-${app.packageName}'),
               contentPadding: EdgeInsets.zero,
@@ -401,7 +393,9 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
                 style: theme.textTheme.bodySmall,
               ),
               value: controller.excludedApps.contains(app.packageName),
-              onChanged: controller.excludedAppsLoaded
+              // The list moves up under the finger that reconnects: a second
+              // press must not choose an app for the tunnel about to start.
+              onChanged: controller.excludedAppsLoaded && !_reconnecting
                   ? (bool? excluded) => controller.setAppExcluded(
                       app.packageName,
                       excluded ?? false,
@@ -409,6 +403,26 @@ class _SplitTunnelPageState extends State<SplitTunnelPage> {
                   : null,
             );
           },
+        );
+        return PageMessages(
+          margin: horizontal,
+          notice: controller.notice,
+          onNoticeDismissed: controller.clearNotice,
+          others: <Widget>[
+            if (controller.excludedAppsSaveFailed)
+              _SplitTunnelError(text: context.copy('splitTunnel.saveFailed')),
+          ],
+          reminders: reconnection,
+          action: reconnection.isEmpty
+              ? null
+              : FilledButton.tonal(
+                  key: const ValueKey('split-tunnel-reconnect'),
+                  onPressed: controller.canReconnectToApplyExcludedApps
+                      ? _reconnect
+                      : null,
+                  child: Text(context.copy('splitTunnel.reconnect')),
+                ),
+          child: page,
         );
       },
     );
@@ -456,6 +470,7 @@ class _SplitTunnelBanner extends StatelessWidget {
     this.warning,
     this.action,
     this.error = false,
+    this.announced = false,
   });
 
   final IconData icon;
@@ -463,6 +478,9 @@ class _SplitTunnelBanner extends StatelessWidget {
   final String? warning;
   final Widget? action;
   final bool error;
+
+  /// It answers what the user just did: a screen reader says it at once.
+  final bool announced;
 
   @override
   Widget build(BuildContext context) {
@@ -477,7 +495,7 @@ class _SplitTunnelBanner extends StatelessWidget {
       margin: EdgeInsets.zero,
       color: error ? scheme.errorContainer : scheme.secondaryContainer,
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(16, 14, 16, 8),
+        padding: EdgeInsets.fromLTRB(16, 14, 16, action == null ? 14 : 8),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: <Widget>[
@@ -487,18 +505,22 @@ class _SplitTunnelBanner extends StatelessWidget {
                 Icon(icon, size: 20, color: foreground),
                 const SizedBox(width: 12),
                 Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: <Widget>[
-                      Text(message, style: style),
-                      if (warning case final String warning) ...<Widget>[
-                        const SizedBox(height: 8),
-                        Text(
-                          warning,
-                          style: style?.copyWith(fontWeight: FontWeight.w600),
-                        ),
+                  child: Semantics(
+                    container: announced,
+                    liveRegion: announced,
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: <Widget>[
+                        Text(message, style: style),
+                        if (warning case final String warning) ...<Widget>[
+                          const SizedBox(height: 8),
+                          Text(
+                            warning,
+                            style: style?.copyWith(fontWeight: FontWeight.w600),
+                          ),
+                        ],
                       ],
-                    ],
+                    ),
                   ),
                 ),
               ],

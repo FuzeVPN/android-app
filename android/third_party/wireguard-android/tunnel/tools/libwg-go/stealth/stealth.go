@@ -15,8 +15,13 @@
  *   again after Close.
  * - Every connection the dialer opens is tracked: stopping or switching
  *   closes those of the previous candidate, including the ones a transport
- *   keeps in a pool beyond its sessions (XHTTP's HTTP/2 connections). One whose
- *   REALITY negotiation fails is closed at once (xray-udp-queue.patch).
+ *   keeps in a pool beyond its sessions (XHTTP's HTTP/2 connections), and
+ *   interrupts its pending dials. One whose REALITY negotiation fails is closed
+ *   at once (xray-udp-queue.patch).
+ * - A cancelled session gives its place back at once, whatever its transport
+ *   still waits for: the next datagram of WireGuard is the next candidate's.
+ *   Its end then frees its own place only (xray-udp-queue.patch): each datagram
+ *   would otherwise open a session that ends the previous one.
  * - The datagrams handed to the WireGuard source are counted from the last
  *   Start or Switch (DownlinkPackets), each before it is written: a handshake
  *   WireGuard sees while the count is 0 did not come through the current
@@ -186,7 +191,7 @@ func registerController() error {
 		// Registered after the controller: Xray accepts a controller only while
 		// its default dialer is in place, and the tracking dialer still dials
 		// through it, controllers included.
-		internet.UseAlternativeSystemDialer(&trackingDialer{})
+		internet.UseAlternativeSystemDialer(&trackingDialer{&internet.DefaultSystemDialer{}})
 	})
 	return controllerErr
 }
@@ -194,36 +199,35 @@ func registerController() error {
 // connections are the sockets the dialer opened for the current candidate.
 // Sessions are cancelled by their context, but a transport may keep a
 // connection beyond them: XHTTP pools its HTTP/2 connections across sessions,
-// idle for up to 300 s with keepalive pings. Each change of
-// candidate (switch, stop) starts a new generation and closes the connections
-// of the previous one.
-var connections struct {
+// idle for up to 300 s with keepalive pings, and dials them with a context that
+// no session cancels. Each change of candidate (switch, stop) starts a new
+// generation and ends the previous one: its pending dials and its connections.
+var connections = struct {
 	lock       sync.Mutex
-	generation uint64
+	generation context.Context // done once the generation ended
+	end        context.CancelFunc
 	open       map[net.Conn]struct{}
-}
+}{generation: context.Background(), end: func() {}}
 
-// newConnectionGeneration starts a new generation and returns the connections
-// of the previous one, for the caller to close once their sessions are
-// cancelled (a session whose connection breaks first may dial again). A
-// connection still being dialled for the previous generation is closed when its
-// dial returns.
-func newConnectionGeneration() map[net.Conn]struct{} {
+// newConnectionGeneration starts a new generation and returns what ends the
+// previous one, for the caller to call once their sessions are cancelled (a
+// session whose dial or connection breaks first may dial again). A dial of the
+// previous generation that succeeds all the same is closed when it returns.
+func newConnectionGeneration() (endPrevious func()) {
 	connections.lock.Lock()
 	defer connections.lock.Unlock()
-	connections.generation++
-	previous := connections.open
+	end, open := connections.end, connections.open
+	connections.generation, connections.end = context.WithCancel(context.Background())
 	connections.open = nil
-	return previous
-}
-
-func closeAll(previous map[net.Conn]struct{}) {
-	for conn := range previous {
-		conn.Close()
+	return func() {
+		end()
+		for conn := range open {
+			conn.Close()
+		}
 	}
 }
 
-func connectionGeneration() uint64 {
+func connectionGeneration() context.Context {
 	connections.lock.Lock()
 	defer connections.lock.Unlock()
 	return connections.generation
@@ -251,7 +255,7 @@ func forgetClosed() {
 
 // track keeps conn until the next change of candidate, or closes it if that
 // change already happened while it was being dialled.
-func track(generation uint64, conn net.Conn) bool {
+func track(generation context.Context, conn net.Conn) bool {
 	connections.lock.Lock()
 	defer connections.lock.Unlock()
 	if generation != connections.generation {
@@ -266,16 +270,20 @@ func track(generation uint64, conn net.Conn) bool {
 	return true
 }
 
-// trackingDialer is Xray's default system dialer whose connections are
-// tracked. They are returned unwrapped: transports type-assert them.
+// trackingDialer is Xray's default system dialer (replaced by tests) whose
+// connections are tracked. They are returned unwrapped: transports type-assert
+// them.
 type trackingDialer struct {
-	internet.DefaultSystemDialer
+	internet.SystemDialer
 }
 
 func (d *trackingDialer) Dial(ctx context.Context, source xnet.Address, destination xnet.Destination,
 	options *internet.SocketConfig) (net.Conn, error) {
 	generation := connectionGeneration()
-	conn, err := d.DefaultSystemDialer.Dial(ctx, source, destination, options)
+	ctx, cancel := context.WithCancel(ctx)
+	defer cancel() // no effect on a connection already established
+	defer context.AfterFunc(generation, cancel)()
+	conn, err := d.SystemDialer.Dial(ctx, source, destination, options)
 	if err != nil {
 		return nil, err
 	}
@@ -369,15 +377,27 @@ func (g *guard) Dispatch(ctx context.Context, link *transport.Link) {
 			g.cancel = nil
 		}
 		g.lock.Unlock()
+	}()
+	finished := make(chan struct{})
+	go func() {
+		defer close(finished)
+		// All sessions of this candidate share its XHTTP pool and limits. A new
+		// guard never inherits the previous candidate's settings or clients.
+		g.Handler.Dispatch(g.dialers.WithContext(ctx), &transport.Link{Reader: link.Reader, Writer: &downlinkWriter{Writer: link.Writer, packets: &g.downlink}})
 		// The session's own connections are closed by now; XHTTP's pooled ones
 		// stay open for the next session.
 		connections.lock.Lock()
 		forgetClosed()
 		connections.lock.Unlock()
 	}()
-	// All sessions of this candidate share its XHTTP pool and limits. A new
-	// guard never inherits the previous candidate's settings or clients.
-	g.Handler.Dispatch(g.dialers.WithContext(ctx), &transport.Link{Reader: link.Reader, Writer: &downlinkWriter{Writer: link.Writer, packets: &g.downlink}})
+	// Until this returns, the inbound gives this session every datagram of
+	// WireGuard. The outbound may outlive its cancellation (VLESS sleeps between
+	// its dials, XHTTP waits for its connection): it then ends on its own.
+	select {
+	case <-finished:
+	case <-ctx.Done():
+		drop(link)
+	}
 }
 
 func (g *guard) retire() {
@@ -467,7 +487,7 @@ func Start(data []byte) int32 {
 	}
 	target := config.Server.AddrPort()
 	allowed.Store(&target)
-	closeAll(newConnectionGeneration())
+	newConnectionGeneration()()
 	for attempt := 0; attempt < portAttempts; attempt++ {
 		port, err := pickPort()
 		// WireGuard binds its ListenPort after this entry: the kernel may have
@@ -540,17 +560,17 @@ func Switch(handle int32, data []byte) int32 {
 	replacement := newGuard(handler, current.wireGuardPort)
 	previous := current.guard
 	target := server.AddrPort()
-	// From here on, the previous candidate cannot be dialled again, and its
-	// connections, pooled ones included, are closed once its sessions are.
+	// From here on, the previous candidate cannot be dialled again. Its pending
+	// dials and its connections, pooled ones included, end once its sessions do.
 	allowed.Store(&target)
-	previousConnections := newConnectionGeneration()
+	endPrevious := newConnectionGeneration()
 	ctx := context.Background()
 	current.outbounds.RemoveHandler(ctx, outboundTag)
 	err = current.outbounds.AddHandler(ctx, replacement)
 	if previous != nil {
 		previous.Close()
 	}
-	closeAll(previousConnections)
+	endPrevious()
 	if err != nil {
 		allowed.Store(nil)
 		replacement.Close()
@@ -583,9 +603,9 @@ func stopCurrent() {
 	stopping := current
 	current = nil
 	allowed.Store(nil)
-	previousConnections := newConnectionGeneration()
-	stopping.cancel() // sessions first, then their connections
-	closeAll(previousConnections)
+	endPrevious := newConnectionGeneration()
+	stopping.cancel() // sessions first, then their dials and connections
+	endPrevious()
 	stopping.shutdown()
 }
 

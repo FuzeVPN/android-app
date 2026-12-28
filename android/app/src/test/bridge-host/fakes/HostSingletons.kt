@@ -2,6 +2,7 @@ package com.fuzevpn.android
 
 import android.content.Context
 import android.content.Intent
+import com.fuzevpn.android.openvpn.physicalApiNetwork
 
 /**
  * Notification and VPN host singletons: they record what the bridge asks. The notifier also keeps what
@@ -123,6 +124,17 @@ internal object SharedVpnHost {
     }
 }
 
+/** What the app keeps about its updates: here, whether its network may be cut since the last one. */
+object UpdateNotes {
+    @Volatile var triedInVain = false
+    fun unanswered(context: Context) { if (networkMaybeCut(context)) triedInVain = true }
+    fun networkMaybeCut(context: Context): Boolean = cutNetwork(context) != null
+    fun cutNetwork(context: Context): android.net.Network? = if (!unansweredSinceUpdate(context)) null
+        else context.getSystemService(android.net.ConnectivityManager::class.java)?.physicalApiNetwork()
+    fun unansweredSinceUpdate(context: Context): Boolean = HarnessControl.networkMaybeCut
+    fun networkKept(context: Context) { HarnessControl.networkMaybeCut = false }
+}
+
 /** The restart anchor: records every arming decision (true = armed). */
 class SystemVpnResumeSentinel {
     companion object {
@@ -137,6 +149,10 @@ class SystemVpnResumeSentinel {
             }
             HarnessControl.sentinel += armed
         }
+        /** Only the announcement of an update, which this suite does not play, reads what this forgets. */
+        fun forgetUpdate(context: Context) = Unit
+        /** The end of the wait for the tile, before its job. */
+        fun tileBound(context: Context) { HarnessControl.tileBound++ }
     }
 }
 

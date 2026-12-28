@@ -48,7 +48,9 @@ class SharedVpnHostStopWiringTest {
         // GoBackend notifies onHostDestroyed at the end of onDestroy(), after the readiness reset;
         // the stopper resumes only after this host's loss is captured (review).
         val destroyed = block("                \"onHostDestroyed\" -> {")
-        assertTrue(destroyed, destroyed.indexOf("stopping?.countDown()") > destroyed.indexOf("runtime.captureHostLoss()") &&
+        // A revocation ends every restore, whose host it is or not.
+        assertTrue(block("                \"onHostRevoked\" -> {").contains("runtime.captureHostLoss(revoked = true)"))
+        assertTrue(destroyed, destroyed.indexOf("stopping?.countDown()") > destroyed.indexOf("runtime.captureHostLoss(revoked = false)") &&
             destroyed.indexOf("stopping?.countDown()") > destroyed.indexOf("callbackHandler.post {"))
     }
 

@@ -40,6 +40,10 @@ class AppLocalizationsHu extends AppLocalizations {
       'A munkamenete megmaradt. Próbálja újra a fiók visszaállítását; a VPN-kapcsolatot továbbra is itt kezelheti.';
 
   @override
+  String get network_cutByUpdate =>
+      'Az alkalmazás a frissítése óta egyetlen szervert sem ért el: az Android néha blokkolja az alkalmazás hálózatát. Indítsa újra az eszközt.';
+
+  @override
   String get action_retry => 'Újrapróbálkozás';
 
   @override
@@ -323,7 +327,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get connection_renewAmneziaTitle =>
-      'Megújítod az AmneziaWG-azonosítót?';
+      'Megújítja az AmneziaWG-azonosítót?';
 
   @override
   String get connection_renewAmneziaBody =>
@@ -331,7 +335,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get connection_amneziaActivating =>
-      'Az AmneziaWG-profil aktiválása folyamatban van. Próbáld újra néhány pillanat múlva.';
+      'Az AmneziaWG-profil aktiválása folyamatban van. Próbálja újra néhány pillanat múlva.';
 
   @override
   String get connection_amneziaConflict =>
@@ -339,7 +343,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get connection_amneziaTimeout =>
-      'Az AmneziaWG nem tudott csatlakozni. Próbálj másik protokollt vagy hálózatot.';
+      'Az AmneziaWG nem tudott csatlakozni. Próbáljon másik protokollt vagy hálózatot.';
 
   @override
   String get connection_amneziaNoAnswer => 'Az AmneziaWG nem válaszol';
@@ -477,7 +481,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Egy másik VPN aktív. Ha „Mindig bekapcsolt VPN”-ként van beállítva, kapcsolja ki ezt az Android VPN-beállításaiban.';
+      'Egy másik VPN aktív, vagy „Mindig bekapcsolt VPN”-ként van beállítva. Utóbbi esetben kapcsolja ki ezt a beállítást az Android VPN-beállításaiban.';
 
   @override
   String get status_unprotectedDetail =>
@@ -738,7 +742,7 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Indítsa újra a csatlakozást, és fogadja el az Android-engedélykérést.';
+      'Fogadja el az Android-kérést. Ha nem látja, kapcsolja ki a „Mindig bekapcsolt VPN”-t más alkalmazásnál.';
 
   @override
   String get notice_wireguardTimeout_title => 'A szerver nem válaszol';
@@ -1008,6 +1012,18 @@ class AppLocalizationsHu extends AppLocalizations {
   String get notice_retryLater => 'Próbálja újra néhány pillanat múlva.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Túl sokszor próbálkozott. Várjon, mielőtt újra megpróbálná; ez akár egy óráig is eltarthat.';
+
+  @override
+  String get notice_claimPending =>
+      'Ezzel az e-mail-címmel már kifizettek egy előfizetést. A fiók létrehozásához nyissa meg az e-mailt, amelyet az imént küldtünk Önnek.';
+
+  @override
+  String get notice_checkoutPending =>
+      'A webhelyen ezzel az e-mail-címmel vásárlás van folyamatban. Fejezze be vagy szakítsa meg a vásárlást, vagy használjon másik címet.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1092,11 +1108,11 @@ class AppLocalizationsHu extends AppLocalizations {
       'openvpn_profile_rejected': 'Az OpenVPN-profilt elutasították',
       'openvpn_identity_inconsistent': 'Nem egyező OpenVPN-identitás',
       'tls_handshake_failed': 'Az OpenVPN-egyeztetést elutasították',
-      'tls_alert_unknown_ca': 'Az OpenVPN-ügyféltanúsítványt nem ismerték fel',
+      'tls_alert_unknown_ca': 'Az OpenVPN-klienstanúsítványt nem ismerték fel',
       'tls_alert_bad_certificate':
-          'Az OpenVPN-ügyféltanúsítványt elutasították',
+          'Az OpenVPN-klienstanúsítványt elutasították',
       'tls_alert_unsupported_certificate': 'Nem támogatott OpenVPN-tanúsítvány',
-      'tls_client_certificate_required': 'OpenVPN-ügyféltanúsítvány szükséges',
+      'tls_client_certificate_required': 'OpenVPN-klienstanúsítvány szükséges',
       'tls_alert_misc': 'OpenVPN TLS-riasztás',
       'tls_signature_algorithm_rejected': 'Nem támogatott OpenVPN-aláírás',
       'tls_handshake_rejected': 'Az OpenVPN TLS-egyeztetést elutasították',
@@ -1163,7 +1179,7 @@ class AppLocalizationsHu extends AppLocalizations {
       'stealth_engine_unavailable': 'A Stealth nem érhető el',
       'stealth_handshake_timeout': 'A Stealth nem válaszolt',
       'cached_profile_unavailable': 'Nincs mentett kapcsolat',
-      'other': 'Besorolatlan natív VPN-hiba',
+      'other': 'Ismeretlen VPN-hiba',
     });
     return '$_temp0';
   }
@@ -1268,7 +1284,7 @@ class AppLocalizationsHu extends AppLocalizations {
       'tls_alert_unsupported_certificate':
           'A szerver nem támogatja az Android által használt biztonságos tanúsítványtípust.',
       'tls_client_certificate_required':
-          'A szerver ügyféltanúsítványt igényel, de az OpenVPN Core nem tudott ilyet bemutatni.',
+          'A szerver klienstanúsítványt igényel, de az OpenVPN Core nem tudott ilyet bemutatni.',
       'tls_alert_misc':
           'A szerver a tanúsítvány- és verziókategórián kívül eső TLS-riasztást küldött.',
       'tls_signature_algorithm_rejected':
@@ -1377,13 +1393,13 @@ class AppLocalizationsHu extends AppLocalizations {
       'stealth_entries_unavailable':
           'A Stealth használatához aktív WireGuard-profil szükséges. Próbálja újra, amikor a FuzeVPN elérhető, vagy válasszon másik protokollt.',
       'stealth_engine_unavailable':
-          'A Stealth nem indítható el ezen az eszközön. Válassza az Automatikus vagy a WireGuard lehetőséget.',
+          'A Stealth nem indítható el ezen az eszközön. Válasszon másik protokollt.',
       'stealth_handshake_timeout':
-          'Az alagút nem válaszolt a Stealthen keresztül. Próbálja újra később, vagy válasszon másik helyszínt.',
+          'A szerver nem válaszolt a Stealthen keresztül. Próbálja újra később, vagy válasszon másik protokollt.',
       'cached_profile_unavailable':
-          'A FuzeVPN nem érhető el, és egyik mentett kapcsolat sem felel meg ennek a helyszínnek. Próbálja újra később.',
+          'A FuzeVPN nem érhető el, és egyik mentett kapcsolat sem felel meg ennek a helynek. Próbálja újra később.',
       'other':
-          'Egy dokumentálatlan natív ágban hiba történt. Küldje el az alábbi diagnosztikai kódot az ügyfélszolgálatnak.',
+          'Ismeretlen hiba történt a VPN-ben. Küldje el az alább látható kódot az ügyfélszolgálatnak.',
     });
     return '$_temp0';
   }
@@ -1411,6 +1427,10 @@ class AppLocalizationsHu extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Az OpenVPN-kapcsolatot nem sikerült megerősíteni. Biztonsági okokból leállítottuk. Próbálja újra.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Az alkalmazás nem tudta menteni a védett adatait. Szabadítson fel tárhelyet az eszközön, majd próbálja újra.';
 
   @override
   String get openvpnCleanup_title => 'Az OpenVPN-profil visszavonva';
@@ -1775,6 +1795,13 @@ class AppLocalizationsHu extends AppLocalizations {
       'A választása egyelőre érvényben van, de nem sikerült elmenteni. Próbálja újra, hogy az alkalmazás bezárása után is megmaradjon.';
 
   @override
+  String get notice_choicesUnread_title => 'A választásai nem töltődtek be';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Az alkalmazás nem tudta betölteni a korábban kiválasztott protokollt vagy helyet. Ellenőrizze a megjelenített beállításokat.';
+
+  @override
   String get connection_androidDisconnectHint =>
       'Ha az Android továbbra is aktívan tartja a VPN-t, kapcsolja ki a megnyíló beállításokban a „Mindig bekapcsolt VPN” lehetőséget.';
 
@@ -2117,7 +2144,8 @@ class AppLocalizationsHu extends AppLocalizations {
       'Jelenleg nincs elérhető csomag. Próbálja újra később.';
 
   @override
-  String get billing_comingSoon => 'Az előfizetések hamarosan érkeznek.';
+  String get billing_purchaseRefused =>
+      'Ezzel a fiókkal jelenleg nem lehet előfizetni. Lehet, hogy egy fizetés vagy visszatérítés még folyamatban van, vagy hiányos a profilja. Ellenőrizze a profilját a FuzeVPN weboldalán, vagy próbálja újra később.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2265,6 +2293,26 @@ class AppLocalizationsHu extends AppLocalizations {
       'Ez a vásárlás már egy FuzeVPN-fiókhoz tartozik. Az előfizetés eléréséhez jelentkezzen be abba a fiókba.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Fiók nélkül ez az eszköz nem regisztrálható újra. Hozza létre a fiókját, vagy jelentkezzen be, hogy itt használhassa az előfizetését.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Ezt az eszközt eltávolították a fiókjából, ezért a VPN-je már nem tud működni. Állítsa le a VPN-t, majd jelentkezzen be a fiókjába az eszköz ismételt regisztrálásához.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Korábbi telepítések foglalják el az előfizetéséhez tartozó összes eszközhelyet. Hozza létre a fiókját, vagy jelentkezzen be, hogy megtekinthesse őket, és eltávolíthasson egyet.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Ennek az eszköznek a jelenlegi szervere megtelt vagy nem érhető el. Próbálja újra később. Ha most azonnal helyet szeretne váltani, hozza létre a fiókját, vagy jelentkezzen be.';
+
+  @override
+  String get guest_removeDevice =>
+      'Ön fiókba való bejelentkezés nélkül használja a FuzeVPN-t. Az eltávolítás után előfordulhat, hogy ez az eszköz már nem fér hozzá az előfizetéséhez. A hozzáférés megtartásához először hozza létre a fiókját, vagy jelentkezzen be.';
+
+  @override
   String get guest_signOutWarning =>
       'Visszanyerheti előfizetését, ha ugyanazzal a Google Play-fiókkal visszaállítja a vásárlásait.';
 
@@ -2311,6 +2359,15 @@ class AppLocalizationsHu extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'A munkamenetet nem sikerült biztonságosan tárolni ezen az eszközön. Próbálja újra.';
+
+  @override
+  String get guest_storageLost =>
+      'Az alkalmazás védett adatai már nem olvashatók ezen az eszközön. Jelentkezzen be újra.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Ha korábban fiók nélkül fizetett elő, válassza a „$restore” lehetőséget.';
+  }
 
   @override
   String get guest_premiumRequired =>

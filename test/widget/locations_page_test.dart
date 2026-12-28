@@ -1057,10 +1057,12 @@ void main() {
       await _tap(tester, 'select-location-sao-paulo-01');
       await tester.pumpAndSettle();
       await _tap(tester, 'location-change-confirm');
+      // Asked again after each pause of a refusal that lasts.
+      await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull);
       expect(h.controller.selectedLocation, same(_saoPaulo));
-      expect(h.preferences.selectedWrites, ['sao-paulo-01']);
+      expect(h.preferences.selectedWrites, List.filled(4, 'sao-paulo-01'));
       expect(h.selectedCalls, 1);
       expect(h.controller.notice?.messageKey, 'notice.preferenceSave.message');
       expect(
@@ -1289,6 +1291,66 @@ void main() {
       expect(h.selectedCalls, 0);
     },
   );
+
+  // The location shown is not the one saved: storage could not read that one,
+  // or could not write this one. Choosing it keeps it, and moves nothing.
+  for (final unsaved in ['unread', 'not written', 'saved']) {
+    for (final row in ['location-paris-01', 'country-FR']) {
+      _locationsTest(
+        'touching the location shown keeps it ($unsaved, $row)',
+        (tester, h) async {
+          if (unsaved == 'not written') {
+            h.preferences.failSelectedWrite = true;
+            final choosing = h.controller.selectLocation(_paris);
+            await tester.pump(const Duration(seconds: 2));
+            await choosing;
+            h.preferences.failSelectedWrite = false;
+          }
+          expect(
+            h.controller.notice?.messageKey,
+            switch (unsaved) {
+              'unread' => 'notice.choicesUnread.message',
+              'not written' => 'notice.preferenceSave.message',
+              _ => null,
+            },
+          );
+          h.preferences
+            ..selectedReadFailure = null
+            ..selectedWrites.clear();
+          await h.mount(tester, searchAll: row.startsWith('location'));
+          final select = find.byKey(ValueKey('select-$row'));
+          await _ensureVisible(tester, select);
+          expect(
+            tester.widget<InkWell>(select).onTap,
+            unsaved == 'saved' ? isNull : isNotNull,
+          );
+          await tester.tap(select);
+          await tester.pumpAndSettle();
+
+          expect(
+            find.byKey(const ValueKey('location-change-dialog')),
+            findsNothing,
+          );
+          expect(h.preferences.selectedWrites, [
+            if (unsaved != 'saved') _paris.id,
+          ]);
+          expect(h.selectedCalls, unsaved == 'saved' ? 0 : 1);
+          expect(h.controller.selectedLocation?.id, _paris.id);
+          expect(h.controller.notice, isNull);
+          expect(h.tunnel.actions, isEmpty);
+          // Known now: the same row has nothing left to keep.
+          expect(tester.widget<InkWell>(select).onTap, isNull);
+        },
+        setup: (h) {
+          if (unsaved == 'unread') {
+            h.preferences.selectedReadFailure = const NativeVpnException(
+              'secure_storage_read_failed',
+            );
+          }
+        },
+      );
+    }
+  }
 
   _locationsTest('double row and confirm callbacks start only one change', (
     tester,
@@ -1760,6 +1822,8 @@ void main() {
       );
       h.preferences.failWrite = true;
       gate.complete();
+      // Asked again after each pause of a refusal that lasts.
+      await tester.pump(const Duration(seconds: 2));
       await tester.pumpAndSettle();
       expect(h.controller.isFavoriteLocation('sao-paulo-01'), isFalse);
       expect(
@@ -2327,6 +2391,7 @@ class _LocationsPreferences
   bool failWrite = false;
   bool failRead = false;
   bool failSelectedWrite = false;
+  NativeVpnException? selectedReadFailure;
   @override
   Future<Set<String>> readFavoriteLocations() async {
     if (failRead) throw const NativeVpnException('fixture_read_failed');
@@ -2347,7 +2412,8 @@ class _LocationsPreferences
   @override
   Future<String?> readSelectedProtocol() async => null;
   @override
-  Future<String?> readSelectedLocation() async => null;
+  Future<String?> readSelectedLocation() async =>
+      selectedReadFailure == null ? null : throw selectedReadFailure!;
   @override
   Future<bool?> readVerificationNeeded({required String userId}) async => false;
   @override

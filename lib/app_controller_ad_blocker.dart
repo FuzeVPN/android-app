@@ -199,7 +199,12 @@ extension VpnAdBlocker on VpnAppController {
         return const _AccountSettingAnswer.failed(null);
       }
       operation.check();
-      final T value = await _authorized(request, check: operation.check);
+      // Saved again, a choice is the same choice.
+      final T value = await _resendPassingRefusal(
+        () => _authorized(request, check: operation.check),
+        check: operation.check,
+        harmless: true,
+      );
       // A guest token renewed meanwhile keeps the account: the answer holds.
       if (_settingRenewal(operation) == null) operation.check();
       return _AccountSettingAnswer.value(value);

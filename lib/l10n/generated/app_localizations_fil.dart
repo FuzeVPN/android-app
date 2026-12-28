@@ -41,6 +41,10 @@ class AppLocalizationsFil extends AppLocalizations {
       'Napanatili ang iyong session. Subukang muli upang maibalik ang iyong account; maaari mo pa ring pamahalaan dito ang koneksyon ng VPN.';
 
   @override
+  String get network_cutByUpdate =>
+      'Wala pang naaabot na server ang app mula nang ma-update ito. Minsan, bina-block ng Android ang network ng app. I-restart ang device.';
+
+  @override
   String get action_retry => 'Subukang muli';
 
   @override
@@ -479,7 +483,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'May ibang VPN na aktibo. Kung naka-set ito bilang Always-on VPN, i-off iyon sa mga setting ng VPN ng Android.';
+      'May ibang VPN na aktibo o naka-set bilang Always-on VPN. Kung naka-set ito bilang Always-on VPN, i-off iyon sa mga setting ng VPN ng Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -745,7 +749,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Simulan muli ang koneksyon at tanggapin ang kahilingan sa pahintulot ng Android.';
+      'Tanggapin ang kahilingan ng Android. Kung hindi ito lumabas, i-off ang Always-on VPN ng ibang app.';
 
   @override
   String get notice_wireguardTimeout_title => 'Hindi tumutugon ang server';
@@ -1025,6 +1029,18 @@ class AppLocalizationsFil extends AppLocalizations {
   String get notice_retryLater => 'Subukan muli pagkalipas ng ilang sandali.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Masyadong maraming beses ka nang sumubok. Maghintay bago subukang muli; maaari itong umabot nang isang oras.';
+
+  @override
+  String get notice_claimPending =>
+      'May nabayaran nang subscription gamit ang email address na ito. Para gumawa ng account, buksan ang email na kapapadala lang namin sa iyo.';
+
+  @override
+  String get notice_checkoutPending =>
+      'May kasalukuyang pagbili sa website gamit ang email address na ito. Kumpletuhin o kanselahin ito, o gumamit ng ibang email address.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1119,13 +1135,13 @@ class AppLocalizationsFil extends AppLocalizations {
           'Hindi magkakatugma ang pagkakakilanlan ng OpenVPN',
       'tls_handshake_failed': 'Tinanggihan ang negosasyon ng OpenVPN',
       'tls_alert_unknown_ca':
-          'Hindi nakilala ang certificate ng kliyente ng OpenVPN',
+          'Hindi nakilala ang client certificate ng OpenVPN',
       'tls_alert_bad_certificate':
-          'Tinanggihan ang certificate ng kliyente ng OpenVPN',
+          'Tinanggihan ang client certificate ng OpenVPN',
       'tls_alert_unsupported_certificate':
           'Hindi suportadong certificate ng OpenVPN',
       'tls_client_certificate_required':
-          'Kailangan ng certificate ng kliyente ng OpenVPN',
+          'Kailangan ng client certificate ng OpenVPN',
       'tls_alert_misc': 'TLS alert ng OpenVPN',
       'tls_signature_algorithm_rejected':
           'Hindi suportadong signature ng OpenVPN',
@@ -1154,9 +1170,8 @@ class AppLocalizationsFil extends AppLocalizations {
       'openvpn_core_status_error': 'Nagtapos ang OpenVPN Core na may error',
       'openvpn_stopped_before_connected': 'Nahinto ang OpenVPN bago kumonekta',
       'openvpn_auth_failed': 'Tinanggihan ang authentication ng OpenVPN',
-      'openvpn_client_setup_failed':
-          'Nabigo ang pag-set up ng kliyente ng OpenVPN',
-      'openvpn_client_halted': 'Naantala ang kliyente ng OpenVPN',
+      'openvpn_client_setup_failed': 'Nabigo ang pag-set up ng OpenVPN client',
+      'openvpn_client_halted': 'Naantala ang OpenVPN client',
       'openvpn_client_restart': 'Hiniling ang pag-restart ng OpenVPN',
       'openvpn_inactive_timeout':
           'Masyadong matagal na hindi aktibo ang OpenVPN',
@@ -1196,7 +1211,7 @@ class AppLocalizationsFil extends AppLocalizations {
       'stealth_engine_unavailable': 'Hindi available ang Stealth',
       'stealth_handshake_timeout': 'Hindi tumugon ang Stealth',
       'cached_profile_unavailable': 'Walang naka-save na koneksyon',
-      'other': 'Hindi nauri na native VPN error',
+      'other': 'Hindi kilalang VPN error',
     });
     return '$_temp0';
   }
@@ -1301,7 +1316,7 @@ class AppLocalizationsFil extends AppLocalizations {
       'tls_alert_unsupported_certificate':
           'Hindi sinusuportahan ng server ang secure certificate type na ginagamit ng Android.',
       'tls_client_certificate_required':
-          'Kailangan ng server ng certificate ng kliyente, ngunit hindi makapagbigay nito ang OpenVPN Core.',
+          'Kailangan ng server ng client certificate, ngunit hindi makapagbigay nito ang OpenVPN Core.',
       'tls_alert_misc':
           'Nagbalik ang server ng TLS alert na wala sa mga kategorya ng certificate at bersyon.',
       'tls_signature_algorithm_rejected':
@@ -1309,7 +1324,7 @@ class AppLocalizationsFil extends AppLocalizations {
       'tls_handshake_rejected':
           'Naantala ng server ang TLS negotiation bago ang koneksyon.',
       'tls_version_rejected':
-          'Walang nakitang magkaparehong bersyon ng TLS ang kliyente at server.',
+          'Walang nakitang magkaparehong bersyon ng TLS ang client at server.',
       'tls_certificate_expired':
           'Nag-expire ang certificate na ipinakita habang kumokonekta.',
       'tls_certificate_revoked':
@@ -1353,9 +1368,9 @@ class AppLocalizationsFil extends AppLocalizations {
       'openvpn_auth_failed':
           'Tinanggihan ng OpenVPN server ang authentication ng profile.',
       'openvpn_client_setup_failed':
-          'Hindi ma-initialize ng OpenVPN Core ang kliyente bago ang koneksyon sa network.',
+          'Hindi ma-initialize ng OpenVPN Core ang client bago ang koneksyon sa network.',
       'openvpn_client_halted':
-          'Nakatanggap ang OpenVPN Core ng terminal stop para sa kliyente.',
+          'Nakatanggap ang OpenVPN Core ng terminal stop para sa client.',
       'openvpn_client_restart':
           'Humiling ang OpenVPN Core ng pag-restart ng transport session nito.',
       'openvpn_inactive_timeout':
@@ -1410,13 +1425,13 @@ class AppLocalizationsFil extends AppLocalizations {
       'stealth_entries_unavailable':
           'Kailangan ng Stealth ng aktibong WireGuard profile. Subukan ulit kapag makakonekta na sa FuzeVPN o pumili ng ibang protocol.',
       'stealth_engine_unavailable':
-          'Hindi makapagsimula ang Stealth sa device na ito. Piliin ang Awtomatiko o WireGuard.',
+          'Hindi makapagsimula ang Stealth sa device na ito. Pumili ng ibang protocol.',
       'stealth_handshake_timeout':
-          'Hindi tumugon ang tunnel sa pamamagitan ng Stealth. Subukan muli mamaya o pumili ng ibang lokasyon.',
+          'Hindi tumugon ang server sa pamamagitan ng Stealth. Subukan muli mamaya o pumili ng ibang protocol.',
       'cached_profile_unavailable':
           'Hindi maabot ang FuzeVPN at walang naka-save na koneksyon na tugma sa lokasyong ito. Subukan muli mamaya.',
       'other':
-          'Nabigo ang isang hindi dokumentadong native branch. Ipadala sa suporta ang diagnostic code na ipinapakita sa ibaba.',
+          'Nagkaroon ng hindi kilalang error ang VPN. Ipadala sa suporta ang code na ipinapakita sa ibaba.',
     });
     return '$_temp0';
   }
@@ -1444,6 +1459,10 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Hindi makumpirma ang koneksyon ng OpenVPN. Ihihinto ito para sa kaligtasan. Subukan muli.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Hindi na-save ng app ang protektadong data nito. Magbakante ng espasyo sa device, pagkatapos ay subukan muli.';
 
   @override
   String get openvpnCleanup_title => 'Binawi ang profile ng OpenVPN';
@@ -1505,7 +1524,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'Naka-enable ang always-on VPN; i-on ang pag-block sa labas ng VPN';
+      'Naka-enable ang Always-on VPN; i-on ang pag-block sa labas ng VPN';
 
   @override
   String get protection_inactive => 'Hindi aktibo ang proteksyon ng system';
@@ -1521,7 +1540,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Pinamamahalaan ng Android ang always-on VPN at pag-block ng mga koneksyon sa labas ng VPN. Tiyaking napili ang FuzeVPN at i-enable ang pag-block sa mga setting ng system.';
+      'Pinamamahalaan ng Android ang Always-on VPN at pag-block ng mga koneksyon sa labas ng VPN. Tiyaking napili ang FuzeVPN at i-enable ang pag-block sa mga setting ng system.';
 
   @override
   String get protection_dialogOpen => 'Buksan ang mga setting';
@@ -1811,6 +1830,13 @@ class AppLocalizationsFil extends AppLocalizations {
       'Ginagamit muna ang iyong pinili, ngunit hindi ito na-save. Subukan muli upang manatili ito pagkatapos isara ang app.';
 
   @override
+  String get notice_choicesUnread_title => 'Hindi nabasa ang mga pinili mo';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Hindi nabasa ng app ang protocol o lokasyong pinili mo. Suriin ang mga ipinapakita ngayon.';
+
+  @override
   String get connection_androidDisconnectHint =>
       'Kung pinananatiling aktibo ng Android ang VPN, i-off ang Always-on VPN sa mga setting na bubukas.';
 
@@ -1839,7 +1865,7 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get protection_guideWarning =>
-      'Kapag naka-enable ang pag-block na ito, mananatiling naka-off ang access sa internet hanggang nakakonekta ang VPN.';
+      'Kapag naka-enable ang pag-block na ito, mananatiling naka-off ang access sa internet hangga’t hindi nakakonekta ang VPN.';
 
   @override
   String get protection_guideStepsTitle => 'I-on ang proteksyon';
@@ -2156,8 +2182,8 @@ class AppLocalizationsFil extends AppLocalizations {
       'Walang available na plan ngayon. Subukan ulit mamaya.';
 
   @override
-  String get billing_comingSoon =>
-      'Malapit nang maging available ang mga subscription.';
+  String get billing_purchaseRefused =>
+      'Hindi makakapag-subscribe ang account na ito sa ngayon. Maaaring may bayad o refund na pinoproseso pa, o hindi kumpleto ang iyong profile. Suriin ang iyong profile sa website ng FuzeVPN, o subukan muli mamaya.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2307,6 +2333,26 @@ class AppLocalizationsFil extends AppLocalizations {
       'Naka-link na ang pagbiling ito sa isang FuzeVPN account. Mag-sign in sa account na iyon para ma-access ang iyong subscription.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Kung walang account, hindi na mairerehistro muli ang device na ito. Gumawa ng account o mag-sign in para magamit dito ang iyong subscription.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Inalis sa iyong account ang device na ito kaya hindi na gagana ang VPN nito. Ihinto ang VPN, pagkatapos ay mag-sign in sa iyong account upang irehistro ulit ang device.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Nagamit na ng mga lumang pag-install ang lahat ng slot para sa device sa iyong subscription. Gumawa ng account o mag-sign in para makita ang mga ito at mag-alis ng isa.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Puno o hindi magagamit ang kasalukuyang server ng device na ito. Subukan muli mamaya. Para baguhin ang lokasyon ngayon din, gumawa ng account o mag-sign in.';
+
+  @override
+  String get guest_removeDevice =>
+      'Ginagamit mo ang FuzeVPN nang hindi naka-sign in sa isang account. Kapag inalis ang device na ito, maaaring mawalan na ito ng access sa iyong subscription. Para mapanatili ang access, gumawa muna ng account o mag-sign in.';
+
+  @override
   String get guest_signOutWarning =>
       'Maaari mong maibalik ang subscription sa pamamagitan ng pag-restore ng mga pagbili gamit ang parehong Google Play account.';
 
@@ -2353,6 +2399,15 @@ class AppLocalizationsFil extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Hindi na-save nang ligtas ang iyong session sa device na ito. Subukan muli.';
+
+  @override
+  String get guest_storageLost =>
+      'Hindi na mabasa ang protektadong data ng app sa device na ito. Mag-sign in muli.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Kung nag-subscribe ka dati nang walang account, piliin ang “$restore”.';
+  }
 
   @override
   String get guest_premiumRequired =>

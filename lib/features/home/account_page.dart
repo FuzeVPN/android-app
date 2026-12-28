@@ -6,15 +6,34 @@ class AccountPage extends StatelessWidget {
   final VpnAppController controller;
 
   @override
-  Widget build(BuildContext context) => _PageBody(
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: controller.billing,
+    builder: (BuildContext context, _) => _page(context),
+  );
+
+  Widget _page(BuildContext context) => _PageBody(
     onRefresh: controller.refreshDevices,
+    noticesOf: controller,
+    errors: <Widget>[
+      if (controller.billing.outcomeMessageKey case final String key)
+        BillingMessage(messageKey: key),
+      if (controller.supportsAdBlocker && controller.adBlockerSaveFailed)
+        _PageError(
+          key: const ValueKey('ad-blocker-save-failed'),
+          of: context.copy('adBlocker.title'),
+          text: context.copy('adBlocker.saveFailed'),
+        ),
+      if (controller.diagnosticsPreferenceFailed)
+        _PageError(
+          of: context.copy('diagnostics.automaticTitle'),
+          text: context.copy('diagnostics.preferenceFailed'),
+        ),
+    ],
     children: <Widget>[
       FuzePageHeader(
         title: context.copy('settings.title'),
         description: context.copy('settings.subtitle'),
       ),
-      NoticeCard(notice: controller.notice, onDismiss: controller.clearNotice),
-      if (controller.notice != null) const SizedBox(height: 12),
       _AccountProfileCard(controller: controller),
       const SizedBox(height: 20),
       SubscriptionCard(
@@ -36,15 +55,19 @@ class AccountPage extends StatelessWidget {
               ? null
               : const _AccountIcon(icon: Icons.devices_outlined),
           title: Text(context.copy('devices.manage')),
-          subtitle: Text(
-            context.copy(
-              'devices.used',
-              arguments: <String, Object?>{
-                'count': controller.deviceList.devices.length,
-                'limit': controller.deviceList.limit,
-              },
-            ),
-          ),
+          // A limited session is only shown its own device: that is no count
+          // of the places taken.
+          subtitle: _limitedSession(controller)
+              ? null
+              : Text(
+                  context.copy(
+                    'devices.used',
+                    arguments: <String, Object?>{
+                      'count': controller.deviceList.devices.length,
+                      'limit': controller.deviceList.limit,
+                    },
+                  ),
+                ),
           childrenPadding: const EdgeInsets.fromLTRB(8, 0, 8, 8),
           children: <Widget>[
             Align(
@@ -84,7 +107,7 @@ class AccountPage extends StatelessWidget {
                 child: Center(child: CircularProgressIndicator()),
               )
             else if (controller.deviceList.devices.isEmpty)
-              const EmptyDevicesCard()
+              EmptyDevicesCard(needsAccount: controller.deviceNeedsAccount)
             else
               ...controller.deviceList.devices.map(
                 (VpnDevice device) => Padding(
@@ -274,12 +297,7 @@ class _AccountProfileCard extends StatelessWidget {
                     key: const ValueKey('guest-create-account'),
                     onPressed: controller.isGuestActionBusy
                         ? null
-                        : () => Navigator.of(context).push<void>(
-                            MaterialPageRoute<void>(
-                              builder: (_) =>
-                                  GuestClaimPage(controller: controller),
-                            ),
-                          ),
+                        : () => _openGuestClaim(context, controller),
                     child: Text(
                       context.copy('action.createMyAccount'),
                       textAlign: TextAlign.center,
@@ -296,12 +314,7 @@ class _AccountProfileCard extends StatelessWidget {
                           controller.isIdentityBusy ||
                           controller.isConnecting
                       ? null
-                      : () => showDialog<void>(
-                          context: context,
-                          barrierDismissible: false,
-                          builder: (_) =>
-                              AuthenticationDialog(controller: controller),
-                        ),
+                      : () => _openGuestSignIn(context, controller),
                   child: Text(
                     context.copy('guest.existingSubscriberSignIn'),
                     textAlign: TextAlign.center,
@@ -319,14 +332,7 @@ class _AccountProfileCard extends StatelessWidget {
                           controller.isIdentityBusy ||
                           controller.isConnecting
                       ? null
-                      : () => Navigator.of(context).push<void>(
-                          MaterialPageRoute<void>(
-                            builder: (_) => AuthenticationPage(
-                              controller: controller,
-                              loginOnly: true,
-                            ),
-                          ),
-                        ),
+                      : () => _openRedactedSignIn(context, controller),
                   child: Text(
                     context.copy('action.login'),
                     textAlign: TextAlign.center,
@@ -364,8 +370,57 @@ class _AccountProfileCard extends StatelessWidget {
   }
 }
 
+/// The server shows this session one device at most and registers it once: a
+/// guest, or a phone whose guest became an account elsewhere.
+bool _limitedSession(VpnAppController controller) =>
+    controller.profile?.canManageAccount == false;
+
+void _openGuestClaim(BuildContext context, VpnAppController controller) =>
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) => GuestClaimPage(controller: controller),
+      ),
+    );
+
+void _openGuestSignIn(BuildContext context, VpnAppController controller) =>
+    showDialog<void>(
+      context: context,
+      barrierDismissible: false,
+      builder: (_) => AuthenticationDialog(controller: controller),
+    );
+
+void _openRedactedSignIn(BuildContext context, VpnAppController controller) =>
+    Navigator.of(context).push<void>(
+      MaterialPageRoute<void>(
+        builder: (_) =>
+            AuthenticationPage(controller: controller, loginOnly: true),
+      ),
+    );
+
+/// What gives a limited session its account: created for a guest who may,
+/// opened otherwise.
+({String label, void Function(BuildContext) open}) _accountAccess(
+  VpnAppController controller,
+) => switch (controller.profile) {
+  UserProfile(canClaimAccount: true) => (
+    label: 'action.createMyAccount',
+    open: (context) => _openGuestClaim(context, controller),
+  ),
+  UserProfile(isGuest: true) => (
+    label: 'action.login',
+    open: (context) => _openGuestSignIn(context, controller),
+  ),
+  _ => (
+    label: 'action.login',
+    open: (context) => _openRedactedSignIn(context, controller),
+  ),
+};
+
 class EmptyDevicesCard extends StatelessWidget {
-  const EmptyDevicesCard({super.key});
+  const EmptyDevicesCard({super.key, this.needsAccount = false});
+
+  /// Connecting would not register this device: only an account can.
+  final bool needsAccount;
 
   @override
   Widget build(BuildContext context) => Container(
@@ -386,7 +441,9 @@ class EmptyDevicesCard extends StatelessWidget {
           ),
           const SizedBox(height: 6),
           Text(
-            context.copy('devices.firstConnection'),
+            context.copy(
+              needsAccount ? 'guest.deviceBlocked' : 'devices.firstConnection',
+            ),
             textAlign: TextAlign.center,
             style: Theme.of(context).textTheme.bodySmall?.copyWith(
               color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -498,9 +555,9 @@ class DeviceRow extends StatelessWidget {
                       vertical: 12,
                     ),
                   ),
-                  onPressed: controller.isRevoking
-                      ? null
-                      : () => _confirmRevocation(context, controller, device),
+                  onPressed: controller.canRevokeDevice
+                      ? () => _confirmRevocation(context, controller, device)
+                      : null,
                   icon: largeText ? null : const Icon(Icons.delete_outline),
                   label: Text(
                     context.copy('action.remove'),
@@ -664,12 +721,6 @@ class _AdBlockerCard extends StatelessWidget {
     }
     final ThemeData theme = Theme.of(context);
     final bool? enabled = controller.adBlocking;
-    final String? failure = controller.adBlockerLoadFailed
-        ? 'adBlocker.loadFailed'
-        : controller.adBlockerSaveFailed
-        ? 'adBlocker.saveFailed'
-        : null;
-    // A choice that was not saved does not hide that the service is off.
     final bool unavailable =
         !controller.adBlockerLoadFailed && !controller.adBlockerAvailable;
     return Card(
@@ -692,11 +743,11 @@ class _AdBlockerCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: <Widget>[
                 Text(context.copy('adBlocker.description')),
-                if (failure != null)
+                if (controller.adBlockerLoadFailed)
                   Padding(
                     padding: const EdgeInsets.only(top: 6),
                     child: Text(
-                      context.copy(failure),
+                      context.copy('adBlocker.loadFailed'),
                       key: const ValueKey('ad-blocker-status'),
                       style: TextStyle(color: theme.colorScheme.error),
                     ),

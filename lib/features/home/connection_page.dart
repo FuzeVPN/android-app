@@ -32,6 +32,8 @@ class ConnectionPage extends StatelessWidget {
           key: const ValueKey('connection-error-notice'),
           notice: controller.notice,
           onDismiss: controller.clearNotice,
+          // The status card above says it.
+          announced: controller.connectionFailure == null,
         ),
         if (controller.notice?.titleKey == 'notice.api.title' &&
             const {
@@ -64,11 +66,31 @@ class ConnectionPage extends StatelessWidget {
             ],
           ),
         ],
-        // Another app's VPN kept Android from granting the permission: its
-        // permanent VPN setting is in Android's VPN settings.
-        if (controller.notice?.titleKey == 'notice.controller.title' &&
-            controller.notice?.arguments['code'] ==
-                'vpn_permission_other_vpn' &&
+        // Only an account registers this device again, or frees a place.
+        if (controller.noticeNeedsAccount) ...<Widget>[
+          const SizedBox(height: 8),
+          Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: FilledButton(
+              key: const ValueKey('connection-error-account'),
+              onPressed:
+                  controller.isGuestActionBusy ||
+                      controller.isAuthenticating ||
+                      controller.isIdentityBusy ||
+                      controller.isConnecting
+                  ? null
+                  : () => _accountAccess(controller).open(context),
+              child: Text(context.copy(_accountAccess(controller).label)),
+            ),
+          ),
+        ],
+        // Another app set as the permanent VPN keeps Android from granting the
+        // permission, and Android does not always tell it: that setting is in
+        // Android's VPN settings.
+        if (const {
+              'vpn_permission_other_vpn',
+              'vpn_permission_denied',
+            }.contains(controller.notice?.arguments['code']) &&
             controller.supportsSystemProtectionSettings &&
             !DeviceProfile.of(context).television) ...<Widget>[
           const SizedBox(height: 8),

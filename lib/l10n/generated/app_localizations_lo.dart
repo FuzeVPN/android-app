@@ -40,6 +40,10 @@ class AppLocalizationsLo extends AppLocalizations {
       'ເຊດຊັນຂອງທ່ານຖືກເກັບໄວ້ແລ້ວ. ລອງໃໝ່ເພື່ອກູ້ຄືນບັນຊີຂອງທ່ານ. ທ່ານຍັງສາມາດຈັດການການເຊື່ອມຕໍ່ VPN ທີ່ນີ້ໄດ້.';
 
   @override
+  String get network_cutByUpdate =>
+      'ແອັບຍັງບໍ່ສາມາດເຊື່ອມຕໍ່ກັບເຊີບເວີໃດໄດ້ ນັບຕັ້ງແຕ່ອັບເດດ. ບາງຄັ້ງ Android ຈະບລັອກເຄືອຂ່າຍຂອງແອັບ. ກະລຸນາຣີສະຕາດອຸປະກອນ.';
+
+  @override
   String get action_retry => 'ລອງໃໝ່';
 
   @override
@@ -317,7 +321,7 @@ class AppLocalizationsLo extends AppLocalizations {
       'ສຳລັບເຄືອຂ່າຍທີ່ປິດກັ້ນ WireGuard. ເລືອກໃຊ້ສະເພາະເມື່ອບໍ່ສາມາດເຊື່ອມຕໍ່ດ້ວຍວິທີອື່ນໄດ້ເທົ່ານັ້ນ.';
 
   @override
-  String get connection_renewAmneziaTitle => 'ຕໍ່ອາຍຸຕົວຕົນ AmneziaWG ບໍ?';
+  String get connection_renewAmneziaTitle => 'ສ້າງຕົວຕົນ AmneziaWG ໃໝ່ບໍ?';
 
   @override
   String get connection_renewAmneziaBody =>
@@ -471,7 +475,7 @@ class AppLocalizationsLo extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'ມີ VPN ອື່ນກຳລັງເຮັດວຽກຢູ່. ຖ້າມັນຖືກຕັ້ງເປັນ “VPN ແບບເປີດຕະຫຼອດເວລາ”, ກະລຸນາປິດການຕັ້ງຄ່ານັ້ນໃນການຕັ້ງຄ່າ VPN ຂອງ Android.';
+      'ມີ VPN ອື່ນກຳລັງເຮັດວຽກຢູ່ ຫຼື ຖືກຕັ້ງເປັນ “VPN ແບບເປີດຕະຫຼອດເວລາ”. ຖ້າມັນຖືກຕັ້ງແບບນັ້ນ, ກະລຸນາປິດການຕັ້ງຄ່ານີ້ໃນການຕັ້ງຄ່າ VPN ຂອງ Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -691,11 +695,11 @@ class AppLocalizationsLo extends AppLocalizations {
       'ກະລຸນາລຶບອຸປະກອນທີ່ມີຢູ່ອອກກ່ອນເພີ່ມອຸປະກອນອື່ນ.';
 
   @override
-  String get notice_identityRenewal_title => 'ຕ້ອງຕໍ່ອາຍຸຕົວຕົນ VPN';
+  String get notice_identityRenewal_title => 'ຕ້ອງສ້າງຕົວຕົນ VPN ໃໝ່';
 
   @override
   String get notice_identityRenewal_message =>
-      'ຕົວຕົນນີ້ຖືກລຶບອອກແລ້ວ. ກະລຸນາສ້າງຕົວຕົນໃນເຄື່ອງໃໝ່.';
+      'ຕົວຕົນນີ້ຖືກລຶບອອກແລ້ວ. ກະລຸນາສ້າງຕົວຕົນໃໝ່ໃນອຸປະກອນນີ້.';
 
   @override
   String get notice_migrationPending_title => 'ກຳລັງປ່ຽນສະຖານທີ່';
@@ -730,7 +734,7 @@ class AppLocalizationsLo extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'ກະລຸນາເລີ່ມການເຊື່ອມຕໍ່ໃໝ່ ແລະ ຍອມຮັບຄຳຂໍອະນຸຍາດຂອງ Android.';
+      'ກະລຸນາຍອມຮັບຄຳຂໍຂອງ Android. ຖ້າຄຳຂໍບໍ່ສະແດງ, ໃຫ້ປິດ “VPN ແບບເປີດຕະຫຼອດເວລາ” ຂອງແອັບອື່ນ.';
 
   @override
   String get notice_wireguardTimeout_title => 'ເຊີບເວີບໍ່ຕອບສະໜອງ';
@@ -788,8 +792,8 @@ class AppLocalizationsLo extends AppLocalizations {
       'flutter_disconnect_unexpected': 'ບໍ່ສາມາດຕັດການເຊື່ອມຕໍ່ໄດ້',
       'device_revoked': 'ລຶບອຸປະກອນແລ້ວ',
       'revoke_unexpected': 'ບໍ່ສາມາດລຶບອຸປະກອນໄດ້',
-      'identity_renewal_unexpected': 'ບໍ່ສາມາດຕໍ່ອາຍຸຕົວຕົນໄດ້',
-      'openvpn_renewal_unexpected': 'ບໍ່ສາມາດຕໍ່ອາຍຸ OpenVPN ໄດ້',
+      'identity_renewal_unexpected': 'ບໍ່ສາມາດສ້າງຕົວຕົນໃໝ່ໄດ້',
+      'openvpn_renewal_unexpected': 'ບໍ່ສາມາດສ້າງໂປຣໄຟລ໌ OpenVPN ໃໝ່ໄດ້',
       'location_migration_blocked': 'ການປ່ຽນສະຖານທີ່ຖືກບລັອກ',
       'location_migration_slow': 'ການປ່ຽນສະຖານທີ່ຍັງດຳເນີນຢູ່',
       'location_migration_conflict': 'ການປ່ຽນສະຖານທີ່ຕ້ອງໂຫຼດໃໝ່',
@@ -838,7 +842,7 @@ class AppLocalizationsLo extends AppLocalizations {
       'identity_renewal_unexpected':
           'ບໍ່ສາມາດສ້າງຕົວຕົນ VPN ໃໝ່ໄດ້. ກະລຸນາໂຫຼດອຸປະກອນໃໝ່ ແລ້ວລອງອີກຄັ້ງ.',
       'openvpn_renewal_unexpected':
-          'ບໍ່ສາມາດຕໍ່ອາຍຸໂປຣໄຟລ໌ OpenVPN ໄດ້. ກະລຸນາລອງອີກຄັ້ງ ຫຼື ກວດລະຫັດວິນິດໄສ.',
+          'ບໍ່ສາມາດສ້າງໂປຣໄຟລ໌ OpenVPN ໃໝ່ໄດ້. ກະລຸນາລອງອີກຄັ້ງ ຫຼື ກວດລະຫັດວິນິດໄສ.',
       'location_migration_blocked':
           'ເຊີບເວີບໍ່ສາມາດສຳເລັດການປ່ຽນແປງນີ້ໄດ້ໃນຕອນນີ້. ອຸປະກອນ ແລະ ຕົວຕົນໃນເຄື່ອງຍັງຖືກເກັບໄວ້.',
       'location_migration_slow':
@@ -877,7 +881,7 @@ class AppLocalizationsLo extends AppLocalizations {
       'invalid_location': 'ສະຖານທີ່ບໍ່ພ້ອມໃຊ້ງານ',
       'device_limit': 'ຮອດຂີດຈຳກັດອຸປະກອນແລ້ວ',
       'device_exists': 'ຕົວຕົນ VPN ຖືກໃຊ້ແລ້ວ',
-      'device_identity_revoked': 'ຕ້ອງຕໍ່ອາຍຸຕົວຕົນ VPN',
+      'device_identity_revoked': 'ຕ້ອງສ້າງຕົວຕົນ VPN ໃໝ່',
       'device_location_locked': 'ການປ່ຽນສະຖານທີ່ຕ້ອງໂຫຼດໃໝ່',
       'location_migration_pending': 'ກຳລັງປ່ຽນສະຖານທີ່',
       'location_migration_blocked': 'ການປ່ຽນສະຖານທີ່ຖືກບລັອກ',
@@ -927,7 +931,7 @@ class AppLocalizationsLo extends AppLocalizations {
       'device_limit': 'ກະລຸນາລຶບອຸປະກອນທີ່ມີຢູ່ອອກກ່ອນເພີ່ມອຸປະກອນອື່ນ.',
       'device_exists': 'ຕົວຕົນ VPN ນີ້ຖືກເຊື່ອມໂຍງກັບບັນຊີອື່ນແລ້ວ.',
       'device_identity_revoked':
-          'ຕົວຕົນນີ້ຖືກລຶບອອກແລ້ວ. ຕ້ອງສ້າງຕົວຕົນໃນເຄື່ອງໃໝ່.',
+          'ຕົວຕົນນີ້ຖືກລຶບອອກແລ້ວ. ຕ້ອງສ້າງຕົວຕົນໃໝ່ໃນອຸປະກອນນີ້.',
       'device_location_locked':
           'ສະຖານທີ່ຂອງອຸປະກອນນີ້ຫາກໍປ່ຽນແປງ. ແອັບຈະສືບຕໍ່ການປ່ຽນສະຖານທີ່ທີ່ກຳລັງດຳເນີນຢູ່.',
       'location_migration_pending': 'ມີການປ່ຽນສະຖານທີ່ກຳລັງດຳເນີນຢູ່ແລ້ວ.',
@@ -945,7 +949,7 @@ class AppLocalizationsLo extends AppLocalizations {
       'not_found': 'ລາຍການນີ້ບໍ່ສາມາດໃຊ້ໄດ້ໃນບັນຊີຂອງທ່ານອີກຕໍ່ໄປ.',
       'invalid_openvpn_csr': 'ກະລຸນາສ້າງຕົວຕົນ OpenVPN ໃໝ່ ແລ້ວລອງອີກຄັ້ງ.',
       'openvpn_profile_exists': 'ມີໂປຣໄຟລ໌ OpenVPN ສຳລັບອຸປະກອນນີ້ແລ້ວ.',
-      'openvpn_profile_revoked': 'ກະລຸນາຕໍ່ອາຍຸໂປຣໄຟລ໌ OpenVPN ເພື່ອສືບຕໍ່.',
+      'openvpn_profile_revoked': 'ກະລຸນາສ້າງໂປຣໄຟລ໌ OpenVPN ໃໝ່ເພື່ອສືບຕໍ່.',
       'openvpn_operation_pending':
           'ການປ່ຽນແປງຍັງກຳລັງອັບເດດ. ກະລຸນາລອງໃໝ່ໃນພາຍຫຼັງ.',
       'openvpn_operation_terminal':
@@ -986,6 +990,18 @@ class AppLocalizationsLo extends AppLocalizations {
 
   @override
   String get notice_retryLater => 'ກະລຸນາລອງໃໝ່ໃນອີກບໍ່ດົນ.';
+
+  @override
+  String get notice_tooManyAttempts =>
+      'ພະຍາຍາມຫຼາຍເກີນໄປ. ກະລຸນາລໍຖ້າກ່ອນລອງໃໝ່, ອາດຕ້ອງລໍຖ້າເຖິງໜຶ່ງຊົ່ວໂມງ.';
+
+  @override
+  String get notice_claimPending =>
+      'ມີການຊຳລະເງິນສຳລັບການສະໝັກໃຊ້ງານດ້ວຍທີ່ຢູ່ອີເມວນີ້ໄປແລ້ວ. ເພື່ອສ້າງບັນຊີ, ກະລຸນາເປີດອີເມວທີ່ພວກເຮົາຫາກໍສົ່ງໃຫ້ທ່ານ.';
+
+  @override
+  String get notice_checkoutPending =>
+      'ກຳລັງມີການສັ່ງຊື້ໃນເວັບໄຊໂດຍໃຊ້ທີ່ຢູ່ອີເມວນີ້. ກະລຸນາເຮັດການສັ່ງຊື້ໃຫ້ສຳເລັດ, ຍົກເລີກການສັ່ງຊື້ ຫຼື ໃຊ້ທີ່ຢູ່ອີເມວອື່ນ.';
 
   @override
   String notice_retryAfter(int seconds) {
@@ -1130,7 +1146,7 @@ class AppLocalizationsLo extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth ບໍ່ພ້ອມໃຊ້ງານ',
       'stealth_handshake_timeout': 'Stealth ບໍ່ຕອບສະໜອງ',
       'cached_profile_unavailable': 'ບໍ່ມີການເຊື່ອມຕໍ່ທີ່ບັນທຶກໄວ້',
-      'other': 'ຂໍ້ຜິດພາດ VPN ເນທີຟທີ່ບໍ່ໄດ້ຈັດປະເພດ',
+      'other': 'ຂໍ້ຜິດພາດ VPN ທີ່ບໍ່ຮູ້ຈັກ',
     });
     return '$_temp0';
   }
@@ -1336,13 +1352,13 @@ class AppLocalizationsLo extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth ຕ້ອງໃຊ້ໂປຣໄຟລ໌ WireGuard ທີ່ເປີດໃຊ້ງານຢູ່. ລອງໃໝ່ເມື່ອເຊື່ອມຕໍ່ກັບ FuzeVPN ໄດ້ ຫຼື ເລືອກໂປຣໂຕຄໍອື່ນ.',
       'stealth_engine_unavailable':
-          'Stealth ບໍ່ສາມາດເລີ່ມໃນອຸປະກອນນີ້ໄດ້. ເລືອກອັດຕະໂນມັດ ຫຼື WireGuard.',
+          'Stealth ບໍ່ສາມາດເລີ່ມໃນອຸປະກອນນີ້ໄດ້. ເລືອກໂປຣໂຕຄໍອື່ນ.',
       'stealth_handshake_timeout':
-          'ອຸໂມງບໍ່ຕອບສະໜອງຜ່ານ Stealth. ລອງໃໝ່ພາຍຫຼັງ ຫຼື ເລືອກສະຖານທີ່ອື່ນ.',
+          'ເຊີບເວີບໍ່ຕອບສະໜອງຜ່ານ Stealth. ລອງໃໝ່ພາຍຫຼັງ ຫຼື ເລືອກໂປຣໂຕຄໍອື່ນ.',
       'cached_profile_unavailable':
           'ເຂົ້າເຖິງ FuzeVPN ບໍ່ໄດ້ ແລະ ບໍ່ມີການເຊື່ອມຕໍ່ທີ່ບັນທຶກໄວ້ທີ່ກົງກັບສະຖານທີ່ນີ້. ລອງໃໝ່ພາຍຫຼັງ.',
       'other':
-          'ເສັ້ນທາງໂຄດເນທີຟທີ່ບໍ່ມີໃນເອກະສານລົ້ມເຫຼວ. ກະລຸນາສົ່ງລະຫັດວິນິດໄສທີ່ສະແດງດ້ານລຸ່ມໃຫ້ຝ່າຍສະໜັບສະໜູນ.',
+          'VPN ພົບຂໍ້ຜິດພາດທີ່ບໍ່ຮູ້ຈັກ. ກະລຸນາສົ່ງລະຫັດທີ່ສະແດງດ້ານລຸ່ມໃຫ້ຝ່າຍສະໜັບສະໜູນ.',
     });
     return '$_temp0';
   }
@@ -1370,6 +1386,10 @@ class AppLocalizationsLo extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'ບໍ່ສາມາດຢືນຢັນການເຊື່ອມຕໍ່ OpenVPN ໄດ້. ໄດ້ຢຸດການເຊື່ອມຕໍ່ເພື່ອຄວາມປອດໄພ. ກະລຸນາລອງໃໝ່.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'ແອັບບໍ່ສາມາດບັນທຶກຂໍ້ມູນທີ່ຖືກປົກປ້ອງໄດ້. ກະລຸນາເພີ່ມພື້ນທີ່ຫວ່າງໃນອຸປະກອນ ແລ້ວລອງໃໝ່.';
 
   @override
   String get openvpnCleanup_title => 'ໂປຣໄຟລ໌ OpenVPN ຖືກເພີກຖອນແລ້ວ';
@@ -1429,7 +1449,7 @@ class AppLocalizationsLo extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'ເປີດໃຊ້ VPN ເປີດຕະຫຼອດເວລາແລ້ວ. ກະລຸນາເປີດການບລັອກນອກ VPN';
+      'ເປີດໃຊ້ “VPN ແບບເປີດຕະຫຼອດເວລາ” ແລ້ວ. ກະລຸນາເປີດການບລັອກນອກ VPN';
 
   @override
   String get protection_inactive => 'ການປົກປ້ອງລະບົບບໍ່ໄດ້ເປີດໃຊ້ງານ';
@@ -1445,7 +1465,7 @@ class AppLocalizationsLo extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android ຈັດການ VPN ເປີດຕະຫຼອດເວລາ ແລະ ການບລັອກການເຊື່ອມຕໍ່ນອກ VPN. ກະລຸນາກວດສອບວ່າ FuzeVPN ຖືກເລືອກຢູ່ ແລະ ເປີດການບລັອກໃນການຕັ້ງຄ່າລະບົບ.';
+      'Android ຈັດການ “VPN ແບບເປີດຕະຫຼອດເວລາ” ແລະ ການບລັອກການເຊື່ອມຕໍ່ນອກ VPN. ກະລຸນາກວດສອບວ່າ FuzeVPN ຖືກເລືອກຢູ່ ແລະ ເປີດການບລັອກໃນການຕັ້ງຄ່າລະບົບ.';
 
   @override
   String get protection_dialogOpen => 'ເປີດການຕັ້ງຄ່າ';
@@ -1730,6 +1750,13 @@ class AppLocalizationsLo extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'ການເລືອກຂອງທ່ານຖືກນຳໃຊ້ຊົ່ວຄາວແລ້ວ, ແຕ່ບໍ່ສາມາດບັນທຶກໄດ້. ກະລຸນາລອງອີກຄັ້ງເພື່ອເກັບໄວ້ຫຼັງຈາກປິດແອັບ.';
+
+  @override
+  String get notice_choicesUnread_title => 'ອ່ານຕົວເລືອກທີ່ບັນທຶກໄວ້ບໍ່ໄດ້';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'ແອັບບໍ່ສາມາດອ່ານໂປຣໂຕຄໍ ຫຼື ສະຖານທີ່ທີ່ທ່ານເລືອກໄວ້ໄດ້. ກະລຸນາກວດສອບຕົວເລືອກທີ່ສະແດງຢູ່.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2069,7 +2096,8 @@ class AppLocalizationsLo extends AppLocalizations {
       'ຕອນນີ້ບໍ່ມີແຜນໃຫ້ໃຊ້ງານ. ກະລຸນາລອງໃໝ່ໃນພາຍຫຼັງ.';
 
   @override
-  String get billing_comingSoon => 'ການສະໝັກໃຊ້ງານຈະມາໃນໄວໆນີ້.';
+  String get billing_purchaseRefused =>
+      'ບັນຊີນີ້ບໍ່ສາມາດສະໝັກໃຊ້ງານໄດ້ໃນຕອນນີ້. ອາດມີການຊຳລະເງິນ ຫຼື ການຄືນເງິນທີ່ຍັງດຳເນີນຢູ່, ຫຼື ໂປຣໄຟລ໌ຂອງທ່ານອາດຍັງບໍ່ຄົບຖ້ວນ: ກະລຸນາກວດສອບໂປຣໄຟລ໌ຢູ່ເວັບໄຊ FuzeVPN ຫຼື ລອງໃໝ່ໃນພາຍຫຼັງ.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2215,6 +2243,26 @@ class AppLocalizationsLo extends AppLocalizations {
       'ການຊື້ນີ້ເຊື່ອມໂຍງກັບບັນຊີ FuzeVPN ແລ້ວ. ກະລຸນາເຂົ້າສູ່ລະບົບບັນຊີນັ້ນເພື່ອເຂົ້າເຖິງການສະໝັກໃຊ້ງານຂອງທ່ານ.';
 
   @override
+  String get guest_deviceBlocked =>
+      'ຖ້າບໍ່ມີບັນຊີ, ຈະບໍ່ສາມາດລົງທະບຽນອຸປະກອນນີ້ອີກຄັ້ງໄດ້. ກະລຸນາສ້າງບັນຊີຂອງທ່ານ ຫຼື ເຂົ້າສູ່ລະບົບ ເພື່ອໃຊ້ການສະໝັກໃຊ້ງານຂອງທ່ານຢູ່ນີ້.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'ອຸປະກອນນີ້ຖືກລຶບອອກຈາກບັນຊີຂອງທ່ານແລ້ວ, VPN ຂອງມັນຈຶ່ງໃຊ້ງານບໍ່ໄດ້ອີກ. ກະລຸນາຢຸດ VPN ແລ້ວເຂົ້າສູ່ລະບົບບັນຊີຂອງທ່ານ ເພື່ອລົງທະບຽນອຸປະກອນນີ້ອີກຄັ້ງ.';
+
+  @override
+  String get guest_deviceLimit =>
+      'ການຕິດຕັ້ງແອັບຄັ້ງກ່ອນໆ ໄດ້ໃຊ້ຈຳນວນອຸປະກອນຕາມການສະໝັກໃຊ້ງານຂອງທ່ານຄົບແລ້ວ. ກະລຸນາສ້າງບັນຊີຂອງທ່ານ ຫຼື ເຂົ້າສູ່ລະບົບ ເພື່ອເບິ່ງລາຍການ ແລະ ລຶບອອກໜຶ່ງລາຍການ.';
+
+  @override
+  String get guest_deviceHeld =>
+      'ເຊີບເວີປັດຈຸບັນຂອງອຸປະກອນນີ້ເຕັມ ຫຼື ບໍ່ພ້ອມໃຊ້ງານ. ກະລຸນາລອງໃໝ່ໃນພາຍຫຼັງ. ເພື່ອປ່ຽນສະຖານທີ່ໃນຕອນນີ້, ກະລຸນາສ້າງບັນຊີຂອງທ່ານ ຫຼື ເຂົ້າສູ່ລະບົບ.';
+
+  @override
+  String get guest_removeDevice =>
+      'ທ່ານກຳລັງໃຊ້ FuzeVPN ໂດຍບໍ່ໄດ້ເຂົ້າສູ່ລະບົບບັນຊີ. ເມື່ອລຶບອອກແລ້ວ, ອຸປະກອນນີ້ອາດເຂົ້າເຖິງການສະໝັກໃຊ້ງານຂອງທ່ານບໍ່ໄດ້ອີກ. ເພື່ອຮັກສາການເຂົ້າເຖິງນີ້ໄວ້, ກະລຸນາສ້າງບັນຊີຂອງທ່ານ ຫຼື ເຂົ້າສູ່ລະບົບກ່ອນ.';
+
+  @override
   String get guest_signOutWarning =>
       'ທ່ານສາມາດກູ້ຄືນການສະໝັກໃຊ້ງານໄດ້ໂດຍກູ້ຄືນການຊື້ດ້ວຍບັນຊີ Google Play ດຽວກັນ.';
 
@@ -2261,6 +2309,15 @@ class AppLocalizationsLo extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'ບໍ່ສາມາດຮັກສາຄວາມປອດໄພເຊດຊັນຂອງທ່ານໃນອຸປະກອນນີ້ໄດ້. ກະລຸນາລອງໃໝ່.';
+
+  @override
+  String get guest_storageLost =>
+      'ບໍ່ສາມາດອ່ານຂໍ້ມູນທີ່ຖືກປົກປ້ອງຂອງແອັບໃນອຸປະກອນນີ້ໄດ້ອີກ. ກະລຸນາເຂົ້າສູ່ລະບົບອີກຄັ້ງ.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'ຖ້າທ່ານເຄີຍສະໝັກໃຊ້ງານໂດຍບໍ່ມີບັນຊີ, ໃຫ້ເລືອກ “$restore”.';
+  }
 
   @override
   String get guest_premiumRequired =>

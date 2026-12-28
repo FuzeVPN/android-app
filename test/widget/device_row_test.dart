@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fuzevpn_android/app.dart';
 import 'package:fuzevpn_android/app_controller.dart';
 import 'package:fuzevpn_android/app_theme.dart';
 import 'package:fuzevpn_android/core/models.dart';
@@ -10,6 +13,8 @@ import 'package:fuzevpn_android/l10n/app_localization_delegates.dart';
 import 'package:fuzevpn_android/l10n/generated/app_localizations.dart';
 import 'package:fuzevpn_android/native_vpn_bridge.dart';
 import 'package:intl/intl.dart';
+
+import '../session/support/session_harness.dart';
 
 const Location _deviceLocation = Location(
   id: 'frankfurt-01',
@@ -310,6 +315,145 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('a device is not offered for removal during a connection', (
+    tester,
+  ) async {
+    final (h, remove) = await _otherDevice(tester);
+    expect(tester.widget<TextButton>(remove).onPressed, isNotNull);
+    final registered = await _startConnecting(tester, h);
+    expect(tester.widget<TextButton>(remove).onPressed, isNull);
+
+    unawaited(h.controller.disconnect());
+    registered.complete(deviceConfiguration);
+    await tester.pumpAndSettle();
+    expect(h.controller.isConnecting, isFalse);
+    expect(tester.widget<TextButton>(remove).onPressed, isNotNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await h.close();
+  });
+
+  testWidgets('nor while the tunnel stops for another location', (
+    tester,
+  ) async {
+    final tunnel = _SlowTunnel();
+    final (h, remove) = await _otherDevice(tester, tunnel: tunnel);
+    tunnel.emit(
+      VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: VpnProtocol.wireGuard,
+        locationId: frankfurt.id,
+      ),
+    );
+    await tester.pump();
+    expect(tester.widget<TextButton>(remove).onPressed, isNotNull);
+    unawaited(h.controller.changeLocationAndConnect(paris));
+    for (var turn = 0; turn < 10; turn++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(h.controller.isConnecting, isFalse);
+    expect(tester.widget<TextButton>(remove).onPressed, isNull);
+
+    tunnel.stopped.complete();
+    await tester.pumpAndSettle();
+    expect(tester.widget<TextButton>(remove).onPressed, isNotNull);
+    await tester.pumpWidget(const SizedBox.shrink());
+    await h.close();
+  });
+
+  testWidgets('a removal confirmed once a connection began says it is not '
+      'made', (tester) async {
+    final (h, remove) = await _otherDevice(tester);
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    final registered = await _startConnecting(tester, h);
+    await tester.tap(find.widgetWithText(FilledButton, 'Retirer'));
+    for (var turn = 0; turn < 10; turn++) {
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+    expect(h.api.revokedDevices, isEmpty);
+    expect(find.text('Suppression impossible').hitTestable(), findsOneWidget);
+    expect(
+      find.text('Réessayez dans quelques instants.').hitTestable(),
+      findsOneWidget,
+    );
+
+    unawaited(h.controller.disconnect());
+    registered.complete(deviceConfiguration);
+    await tester.pumpAndSettle();
+    await tester.pumpWidget(const SizedBox.shrink());
+    await h.close();
+  });
+}
+
+/// The account screen of a signed-in account with another device, down to the
+/// button that removes it. The first start has yet to register this one.
+Future<(SessionHarness, Finder)> _otherDevice(
+  WidgetTester tester, {
+  SessionTunnel? tunnel,
+}) async {
+  tester.platformDispatcher.localesTestValue = const [Locale('fr')];
+  addTearDown(tester.platformDispatcher.clearLocalesTestValue);
+  final h = SessionHarness(gateway: tunnel);
+  h.store.activeUser = 'registered-b';
+  h.store.accountSessions['registered-b'] = session('token-b');
+  h.api.onDevices = (_) async =>
+      DeviceList(limit: 5, devices: [_device('device-b', 'Tablette')]);
+  await h.controller.initialize();
+  await tester.pumpWidget(
+    FuzeVpnApp(controller: h.controller, autoInitialize: false),
+  );
+  await tester.pumpAndSettle();
+  await tester.tap(find.byIcon(Icons.person_outline));
+  await tester.pumpAndSettle();
+  final Finder list = find.text('Gérer mes appareils');
+  await tester.scrollUntilVisible(
+    list,
+    200,
+    scrollable: find
+        .descendant(
+          of: find.byType(AccountPage),
+          matching: find.byType(Scrollable),
+        )
+        .first,
+  );
+  await tester.ensureVisible(list);
+  await tester.pumpAndSettle();
+  await tester.tap(list);
+  await tester.pumpAndSettle();
+  final Finder remove = find.descendant(
+    of: find.widgetWithText(DeviceRow, 'Tablette'),
+    matching: find.bySubtype<TextButton>(),
+  );
+  await Scrollable.ensureVisible(tester.element(remove), alignment: .5);
+  await tester.pumpAndSettle();
+  return (h, remove);
+}
+
+/// A tunnel that takes its time to stop.
+class _SlowTunnel extends SessionTunnel {
+  final stopped = Completer<void>();
+
+  @override
+  Future<void> disconnect() async {
+    await stopped.future;
+    await super.disconnect();
+  }
+}
+
+/// A start that waits for the server to register this device.
+Future<Completer<DeviceConfiguration>> _startConnecting(
+  WidgetTester tester,
+  SessionHarness h,
+) async {
+  final answer = Completer<DeviceConfiguration>();
+  h.api.onRegister = (_, _) => answer.future;
+  unawaited(h.controller.connect());
+  for (var turn = 0; turn < 10; turn++) {
+    await tester.pump(const Duration(milliseconds: 50));
+  }
+  expect(h.controller.isConnecting, isTrue);
+  return answer;
 }
 
 Widget _deviceApp(VpnAppController controller, VpnDevice device) => MaterialApp(
@@ -332,10 +476,13 @@ String _goldenPath(String file) =>
 
 class _DeviceController extends ChangeNotifier implements VpnAppController {
   @override
+  UserProfile? profile;
+
+  @override
   String? currentDeviceId;
 
   @override
-  bool isRevoking = false;
+  bool canRevokeDevice = true;
 
   final List<VpnDevice> revocationRequests = <VpnDevice>[];
 

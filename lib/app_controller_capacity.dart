@@ -47,7 +47,7 @@ extension _LocationCapacityRecovery on VpnAppController {
         operation.isCurrent &&
         generation == _locationsRefreshGeneration;
     try {
-      final received = await _api.locations();
+      final received = await _readLocations(check: check);
       check();
       if (ownsPublication()) {
         _setCatalogue(
@@ -63,7 +63,7 @@ extension _LocationCapacityRecovery on VpnAppController {
     } catch (_) {
       check();
       // Keep both the original capacity notice and the local exclusion when
-      // this one recovery request fails. No connection or request is retried.
+      // this recovery fails. No connection is retried.
     } finally {
       if (ownsPublication()) {
         isLoadingLocations = false;

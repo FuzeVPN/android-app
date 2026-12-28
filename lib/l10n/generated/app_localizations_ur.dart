@@ -40,6 +40,10 @@ class AppLocalizationsUr extends AppLocalizations {
       'آپ کا سیشن محفوظ رکھا گیا ہے۔ اپنا اکاؤنٹ بحال کرنے کے لیے دوبارہ کوشش کریں؛ آپ یہاں VPN کنکشن کا انتظام اب بھی کر سکتے ہیں۔';
 
   @override
+  String get network_cutByUpdate =>
+      'اپ ڈیٹ کے بعد سے ایپ کسی بھی سرور سے رابطہ نہیں کر سکی۔ Android کبھی کبھی ایپ کا نیٹ ورک بلاک کر دیتا ہے۔ ڈیوائس ری سٹارٹ کریں۔';
+
+  @override
   String get action_retry => 'دوبارہ کوشش کریں';
 
   @override
@@ -178,16 +182,16 @@ class AppLocalizationsUr extends AppLocalizations {
   String get auth_requiredInformation => 'تین مرحلوں میں اپنا اکاؤنٹ بنائیں۔';
 
   @override
-  String get auth_termsPrefix => 'میں استعمال کی ';
+  String get auth_termsPrefix => 'مجھے قبول ہیں: ';
 
   @override
-  String get auth_termsLink => 'شرائط قبول کرتا ہوں';
+  String get auth_termsLink => 'استعمال کی شرائط';
 
   @override
-  String get auth_privacyPrefix => 'میں رازداری کی ';
+  String get auth_privacyPrefix => 'مجھے قبول ہے: ';
 
   @override
-  String get auth_privacyLink => 'پالیسی قبول کرتا ہوں';
+  String get auth_privacyLink => 'رازداری کی پالیسی';
 
   @override
   String get auth_consentRequired =>
@@ -473,7 +477,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'کوئی دوسرا VPN فعال ہے۔ اگر یہ “‏ہمیشہ آن VPN” کے طور پر سیٹ ہے، تو Android کی VPN ترتیبات میں اسے بند کریں۔';
+      'کوئی دوسرا VPN فعال ہے یا “ہمیشہ آن VPN” کے طور پر سیٹ ہے۔ اگر یہ اس طرح سیٹ ہے تو Android کی VPN ترتیبات میں اسے بند کریں۔';
 
   @override
   String get status_unprotectedDetail =>
@@ -732,7 +736,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'کنکشن دوبارہ شروع کریں اور Android کی اجازت کی درخواست قبول کریں۔';
+      'Android کی درخواست قبول کریں۔ اگر وہ ظاہر نہ ہو تو دوسری ایپ کا “ہمیشہ آن VPN” بند کریں۔';
 
   @override
   String get notice_wireguardTimeout_title => 'سرور جواب نہیں دے رہا';
@@ -1000,6 +1004,18 @@ class AppLocalizationsUr extends AppLocalizations {
   String get notice_retryLater => 'چند لمحوں بعد دوبارہ کوشش کریں۔';
 
   @override
+  String get notice_tooManyAttempts =>
+      'بہت زیادہ کوششیں ہو چکی ہیں۔ دوبارہ کوشش کرنے سے پہلے انتظار کریں، اس میں ایک گھنٹے تک کا وقت لگ سکتا ہے۔';
+
+  @override
+  String get notice_claimPending =>
+      'اس ای میل پتے سے ایک رکنیت کی ادائیگی پہلے ہی ہو چکی ہے۔ اکاؤنٹ بنانے کے لیے وہ ای میل کھولیں جو ہم نے ابھی آپ کو بھیجی ہے۔';
+
+  @override
+  String get notice_checkoutPending =>
+      'ویب سائٹ پر اس ای میل پتے سے خریداری جاری ہے۔ خریداری مکمل یا منسوخ کریں، یا کوئی دوسرا ای میل پتہ استعمال کریں۔';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1140,8 +1156,8 @@ class AppLocalizationsUr extends AppLocalizations {
       'invalid_account_id': 'VPN اکاؤنٹ درست نہیں ہے',
       'invalid_device_id': 'ڈیوائس شناخت کنندہ درست نہیں ہے',
       'storage_key_not_allowed': 'ذخیرے کی کلید مسترد کر دی گئی',
-      'secure_storage_read_failed': 'محفوظ پڑھائی ناکام ہو گئی',
-      'secure_storage_write_failed': 'محفوظ تحریر ناکام ہو گئی',
+      'secure_storage_read_failed': 'محفوظ ذخیرے سے ڈیٹا پڑھا نہیں جا سکا',
+      'secure_storage_write_failed': 'محفوظ ذخیرے میں ڈیٹا لکھا نہیں جا سکا',
       'key_generation_failed': 'WireGuard کلید نہیں بنائی جا سکی',
       'csr_generation_failed': 'OpenVPN CSR نہیں بنایا جا سکا',
       'openvpn_recovery_exhausted': 'OpenVPN بحالی پہلے ہی استعمال ہو چکی ہے',
@@ -1151,8 +1167,8 @@ class AppLocalizationsUr extends AppLocalizations {
       'stealth_entries_unavailable': 'Stealth تیار نہیں',
       'stealth_engine_unavailable': 'Stealth دستیاب نہیں',
       'stealth_handshake_timeout': 'Stealth نے جواب نہیں دیا',
-      'cached_profile_unavailable': 'کوئی محفوظ کنکشن نہیں',
-      'other': 'غیر درجہ بند مقامی VPN خرابی',
+      'cached_profile_unavailable': 'کوئی محفوظ شدہ کنکشن نہیں',
+      'other': 'نامعلوم VPN خرابی',
     });
     return '$_temp0';
   }
@@ -1163,9 +1179,9 @@ class AppLocalizationsUr extends AppLocalizations {
       'system_vpn_resume_unavailable':
           'Android کو دوبارہ شروع کیے جانے کے قابل VPN سیشن نہیں مل سکا۔ ایپ میں نیا کنکشن شروع کریں۔',
       'system_vpn_resume_corrupt':
-          'محفوظ VPN دوبارہ شروع کرنے کا ڈیٹا غلط ہے اور استعمال نہیں ہوگا۔ نیا کنکشن شروع کریں۔',
+          'VPN دوبارہ شروع کرنے کا محفوظ شدہ ڈیٹا غلط ہے اور استعمال نہیں ہوگا۔ نیا کنکشن شروع کریں۔',
       'system_vpn_resume_session_invalid':
-          'محفوظ سیشن اب VPN دوبارہ شروع نہیں کر سکتا۔ ایپ میں دوبارہ سائن اِن کریں۔',
+          'محفوظ شدہ سیشن اب VPN دوبارہ شروع نہیں کر سکتا۔ ایپ میں دوبارہ سائن اِن کریں۔',
       'system_vpn_resume_identity_changed':
           'مقامی VPN شناخت بدل گئی ہے۔ دوبارہ شروع کرنا روک دیا گیا؛ نیا کنکشن شروع کریں۔',
       'system_vpn_resume_identity_invalid':
@@ -1211,11 +1227,11 @@ class AppLocalizationsUr extends AppLocalizations {
       'wireguard_configuration_invalid':
           'موصول شدہ WireGuard پتہ، DNS، سرور کلید یا راستے غلط ہیں۔',
       'wireguard_operation_pending':
-          'پچھلی WireGuard کارروائی نے ابھی مقامی سروس جاری نہیں کی۔',
+          'پچھلی WireGuard کارروائی نے ابھی تک اپنی سروس نہیں چھوڑی۔',
       'wireguard_start_failed':
           'WireGuard انجن نے ترتیب فعال کرنا مسترد کر دیا۔',
       'wireguard_stop_timeout':
-          'WireGuard سروس نے مقررہ وقت میں VPN انٹرفیس جاری کرنے کی تصدیق نہیں کی۔',
+          'WireGuard سروس نے مقررہ وقت میں VPN انٹرفیس چھوڑنے کی تصدیق نہیں کی۔',
       'wireguard_handshake_timeout':
           'ٹَنل نے وقت پر سرور کے ساتھ مصافحے کی تصدیق نہیں کی۔',
       'openvpn_connection_timeout':
@@ -1332,7 +1348,7 @@ class AppLocalizationsUr extends AppLocalizations {
       'tunnel_already_active':
           'Android کے مطابق پچھلا VPN سیشن اب بھی انٹرفیس استعمال کر رہا ہے۔',
       'tunnel_stop_timeout':
-          '$protocol انجن نے مقررہ وقت میں VPN انٹرفیس جاری کرنے کی تصدیق نہیں کی۔',
+          '$protocol انجن نے مقررہ وقت میں VPN انٹرفیس چھوڑنے کی تصدیق نہیں کی۔',
       'tunnel_disconnected':
           'مقامی انجن نے بتایا کہ شروع ہونے کے بعد ٹَنل غیر متوقع طور پر ختم ہو گیا۔',
       'native_bridge_unavailable':
@@ -1359,13 +1375,13 @@ class AppLocalizationsUr extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth کے لیے ایک فعال WireGuard پروفائل درکار ہے۔ جب FuzeVPN سے رابطہ ممکن ہو تو دوبارہ کوشش کریں یا کوئی دوسرا پروٹوکول منتخب کریں۔',
       'stealth_engine_unavailable':
-          'Stealth اس ڈیوائس پر شروع نہیں ہو سکتا۔ خودکار یا WireGuard منتخب کریں۔',
+          'Stealth اس ڈیوائس پر شروع نہیں ہو سکتا۔ کوئی دوسرا پروٹوکول منتخب کریں۔',
       'stealth_handshake_timeout':
-          'ٹنل نے Stealth کے ذریعے جواب نہیں دیا۔ بعد میں دوبارہ کوشش کریں یا کوئی اور مقام منتخب کریں۔',
+          'سرور نے Stealth کے ذریعے جواب نہیں دیا۔ بعد میں دوبارہ کوشش کریں یا کوئی دوسرا پروٹوکول منتخب کریں۔',
       'cached_profile_unavailable':
-          'FuzeVPN تک رسائی نہیں ہو رہی اور کوئی محفوظ کنکشن اس مقام سے میل نہیں کھاتا۔ بعد میں دوبارہ کوشش کریں۔',
+          'FuzeVPN تک رسائی نہیں ہو رہی اور کوئی محفوظ شدہ کنکشن اس مقام سے میل نہیں کھاتا۔ بعد میں دوبارہ کوشش کریں۔',
       'other':
-          'ایک غیر دستاویزی مقامی شاخ ناکام ہو گئی۔ نیچے دکھایا گیا تشخیصی کوڈ معاونت کو بھیجیں۔',
+          'VPN میں ایک نامعلوم خرابی پیش آ گئی۔ نیچے دکھایا گیا کوڈ معاونت کو بھیجیں۔',
     });
     return '$_temp0';
   }
@@ -1393,6 +1409,10 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN کنکشن کی تصدیق نہیں ہو سکی۔ حفاظت کے لیے اسے روک دیا گیا ہے۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'ایپ اپنا محفوظ ڈیٹا ذخیرہ نہیں کر سکی۔ ڈیوائس پر جگہ خالی کریں، پھر دوبارہ کوشش کریں۔';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN پروفائل منسوخ کر دیا گیا';
@@ -1452,7 +1472,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'ہمیشہ فعال VPN جاری ہے؛ VPN سے باہر بلاکنگ آن کریں';
+      '“ہمیشہ آن VPN” فعال ہے؛ VPN سے باہر بلاکنگ آن کریں';
 
   @override
   String get protection_inactive => 'سسٹم کا تحفظ غیر فعال ہے';
@@ -1468,7 +1488,7 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android ہمیشہ فعال VPN اور VPN سے باہر کنکشنز کی بلاکنگ کا انتظام کرتا ہے۔ چیک کریں کہ FuzeVPN منتخب ہے اور سسٹم کی ترتیبات میں بلاکنگ فعال کریں۔';
+      'Android “ہمیشہ آن VPN” اور VPN سے باہر کنکشنز کی بلاکنگ کا انتظام کرتا ہے۔ چیک کریں کہ FuzeVPN منتخب ہے اور سسٹم کی ترتیبات میں بلاکنگ فعال کریں۔';
 
   @override
   String get protection_dialogOpen => 'ترتیبات کھولیں';
@@ -1755,6 +1775,13 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'آپ کی پسند فی الحال لاگو ہے، لیکن محفوظ نہیں کی جا سکی۔ ایپ بند کرنے کے بعد بھی اسے رکھنے کے لیے دوبارہ کوشش کریں۔';
+
+  @override
+  String get notice_choicesUnread_title => 'آپ کے انتخاب پڑھے نہیں جا سکے';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'ایپ وہ پروٹوکول یا مقام نہیں پڑھ سکی جو آپ نے منتخب کیا تھا۔ دکھائے گئے پروٹوکول اور مقام کو چیک کریں۔';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2099,7 +2126,8 @@ class AppLocalizationsUr extends AppLocalizations {
       'فی الحال کوئی پلان دستیاب نہیں۔ بعد میں دوبارہ کوشش کریں۔';
 
   @override
-  String get billing_comingSoon => 'رکنیتیں جلد دستیاب ہوں گی۔';
+  String get billing_purchaseRefused =>
+      'اس اکاؤنٹ سے فی الحال رکنیت نہیں لی جا سکتی۔ ہو سکتا ہے کہ کوئی ادائیگی یا رقم کی واپسی ابھی جاری ہو، یا آپ کا پروفائل نامکمل ہو: اسے FuzeVPN ویب سائٹ پر چیک کریں، یا بعد میں دوبارہ کوشش کریں۔';
 
   @override
   String get billing_priceDisclosure =>
@@ -2247,6 +2275,26 @@ class AppLocalizationsUr extends AppLocalizations {
       'یہ خریداری پہلے ہی ایک FuzeVPN اکاؤنٹ سے منسلک ہے۔ اپنی رکنیت تک رسائی کے لیے اسی اکاؤنٹ میں سائن ان کریں۔';
 
   @override
+  String get guest_deviceBlocked =>
+      'اکاؤنٹ کے بغیر یہ ڈیوائس دوبارہ رجسٹر نہیں ہو سکتی۔ یہاں اپنی رکنیت استعمال کرنے کے لیے اپنا اکاؤنٹ بنائیں یا سائن اِن کریں۔';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'یہ ڈیوائس آپ کے اکاؤنٹ سے ہٹا دی گئی ہے، اس لیے اس کا VPN اب کام نہیں کر سکتا۔ VPN روکیں، پھر ڈیوائس کو دوبارہ رجسٹر کرنے کے لیے اپنے اکاؤنٹ میں سائن اِن کریں۔';
+
+  @override
+  String get guest_deviceLimit =>
+      'ایپ کی پرانی انسٹالیشنز نے آپ کی رکنیت میں ڈیوائسز کی حد پوری کر دی ہے۔ انہیں دیکھنے اور ان میں سے ایک کو ہٹانے کے لیے اپنا اکاؤنٹ بنائیں یا سائن اِن کریں۔';
+
+  @override
+  String get guest_deviceHeld =>
+      'اس ڈیوائس کا موجودہ سرور بھر چکا ہے یا دستیاب نہیں ہے۔ بعد میں دوبارہ کوشش کریں۔ ابھی مقام تبدیل کرنے کے لیے اپنا اکاؤنٹ بنائیں یا سائن اِن کریں۔';
+
+  @override
+  String get guest_removeDevice =>
+      'آپ کسی اکاؤنٹ میں سائن اِن کیے بغیر FuzeVPN استعمال کر رہے ہیں۔ ہٹائے جانے کے بعد ہو سکتا ہے کہ اس ڈیوائس کو آپ کی رکنیت تک رسائی نہ رہے۔ یہ رسائی برقرار رکھنے کے لیے پہلے اپنا اکاؤنٹ بنائیں یا سائن اِن کریں۔';
+
+  @override
   String get guest_signOutWarning =>
       'آپ اسی Google Play اکاؤنٹ سے خریداری بحال کرکے اپنی رکنیت واپس حاصل کر سکتے ہیں۔';
 
@@ -2293,6 +2341,15 @@ class AppLocalizationsUr extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'اس آلے پر آپ کا سیشن محفوظ نہیں کیا جا سکا۔ دوبارہ کوشش کریں۔';
+
+  @override
+  String get guest_storageLost =>
+      'ایپ کا محفوظ ڈیٹا اب اس ڈیوائس پر پڑھا نہیں جا سکتا۔ دوبارہ سائن اِن کریں۔';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'اگر آپ نے اکاؤنٹ کے بغیر رکنیت لی تھی تو “$restore” منتخب کریں۔';
+  }
 
   @override
   String get guest_premiumRequired =>

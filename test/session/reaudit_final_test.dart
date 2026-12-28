@@ -53,15 +53,10 @@ SessionHarness _orphanAtStartup() {
   return h;
 }
 
-/// The first end request fails once; later ones succeed.
-void _failFirstClear(SessionHarness h) {
-  var first = true;
-  h.store.onClear = () async {
-    if (!first) return;
-    first = false;
+/// The storage refuses to erase, each time the app asks again, until the test
+/// ends this refusal.
+void _failClears(SessionHarness h) => h.store.onClear = () async =>
     throw const NativeVpnException('secure_storage_write_failed');
-  };
-}
 
 /// What the native end publishes for an end whose erase failed, before it
 /// answers the storageClearSession request.
@@ -193,6 +188,27 @@ void main() {
   group('B8 B36 C4-04 a session delivered under a clock ahead', () {
     test('keeps its account and token for diagnostics', () async {
       final diagnostics = _RecordingDiagnostics();
+      final h = SessionHarness(diagnostics: diagnostics);
+      addTearDown(h.close);
+      h.tunnel.state = _idle;
+      h.api.loginExpiry = _clockAhead();
+      await h.controller.initialize();
+      await h.controller.signIn(
+        email: 'b@example.test',
+        password: 'fixture-password',
+      );
+      await h.controller.onAppResumed();
+      await pumpEventQueue();
+      final (account, token, expiresAt) = diagnostics.sessions.last;
+      expect(account, 'registered-b', reason: observe(h));
+      expect(token, 'token-b');
+      // The device clock cannot judge that session: no expiry is handed over.
+      expect(expiresAt, isNull);
+    });
+
+    test('keeps its account for the diagnostics of a guest, who sends '
+        'none', () async {
+      final diagnostics = _RecordingDiagnostics();
       final h = SessionHarness.guest(
         session('token-a0', pastExpiry),
         tunnel: _idle,
@@ -207,24 +223,23 @@ void main() {
       await pumpEventQueue();
       final (account, token, expiresAt) = diagnostics.sessions.last;
       expect(account, 'guest-a');
-      expect(token, 'token-a1');
-      // The device clock cannot judge that session: no expiry is handed over.
+      expect(token, isNull);
       expect(expiresAt, isNull);
     });
 
     test('control: a session valid on the device clock keeps its expiry', () async {
       final diagnostics = _RecordingDiagnostics();
-      final h = SessionHarness.guest(
-        session('guest-token'),
-        tunnel: _idle,
-        diagnostics: diagnostics,
-      );
+      final h = SessionHarness(diagnostics: diagnostics);
       addTearDown(h.close);
-      h.store.deviceIds['guest-a'] = 'device-a';
+      h.tunnel.state = _idle;
       await h.controller.initialize();
+      await h.controller.signIn(
+        email: 'b@example.test',
+        password: 'fixture-password',
+      );
       final (account, token, expiresAt) = diagnostics.sessions.last;
-      expect(account, 'guest-a');
-      expect(token, 'guest-token');
+      expect(account, 'registered-b', reason: observe(h));
+      expect(token, 'token-b');
       expect(expiresAt, farExpiry);
     });
 
@@ -239,6 +254,28 @@ void main() {
       await pumpEventQueue();
       expect(h.tunnel.connections, [frankfurt.id], reason: observe(h));
       expect(h.controller.notice?.arguments['code'], 'device_clock_ahead');
+    });
+
+    test('the clock notice is never why a connection stopped', () async {
+      final h = SessionHarness.guest(
+        session('token-a0', DateTime.now().add(const Duration(minutes: 1))),
+        tunnel: _idle,
+      );
+      addTearDown(h.close);
+      h.store.deviceIds['guest-a'] = 'device-a';
+      await h.controller.initialize();
+      // The session is renewed first, under that clock, then the VPN starts.
+      h.api.createExpiry = _clockAhead();
+      final reasons = <Object?>{};
+      h.controller.addListener(
+        () => reasons.add(h.controller.connectionFailure?.arguments['code']),
+      );
+      await h.controller.changeLocationAndConnect(paris);
+      await pumpEventQueue();
+      expect(h.tunnel.connections, [paris.id], reason: observe(h));
+      expect(h.controller.isConnected, isTrue);
+      expect(h.controller.notice?.arguments['code'], 'device_clock_ahead');
+      expect(reasons, {null});
     });
   });
 
@@ -279,17 +316,23 @@ void main() {
     test('a retry after a failed expiry keeps the expiry', () async {
       final h = _refusedGuest();
       addTearDown(h.close);
-      _failFirstClear(h);
+      _failClears(h);
       await h.controller.initialize();
       await pumpEventQueue();
-      expect(h.store.causes, [SessionEndCause.expired], reason: observe(h));
+      expect(
+        h.store.causes,
+        List.filled(4, SessionEndCause.expired),
+        reason: observe(h),
+      );
       expect(h.controller.sessionTermination?.inProgress, isFalse);
+      h.store.onClear = null;
       await h.controller.retrySessionTermination();
       await pumpEventQueue();
-      expect(h.store.causes, [
-        SessionEndCause.expired,
-        SessionEndCause.expired,
-      ], reason: observe(h));
+      expect(
+        h.store.causes,
+        List.filled(5, SessionEndCause.expired),
+        reason: observe(h),
+      );
       expect(h.store.autoResume, isTrue);
       expect(h.controller.sessionTermination, isNull);
       expect(h.controller.notice?.arguments['code'], 'unauthorized');
@@ -298,17 +341,23 @@ void main() {
     test('a retry after a failed abandoned end stays abandoned', () async {
       final h = _orphanAtStartup();
       addTearDown(h.close);
-      _failFirstClear(h);
+      _failClears(h);
       await h.controller.initialize();
       await pumpEventQueue();
-      expect(h.store.causes, [SessionEndCause.abandoned], reason: observe(h));
+      expect(
+        h.store.causes,
+        List.filled(4, SessionEndCause.abandoned),
+        reason: observe(h),
+      );
       expect(h.controller.sessionTermination?.inProgress, isFalse);
+      h.store.onClear = null;
       await h.controller.retrySessionTermination();
       await pumpEventQueue();
-      expect(h.store.causes, [
-        SessionEndCause.abandoned,
-        SessionEndCause.abandoned,
-      ], reason: observe(h));
+      expect(
+        h.store.causes,
+        List.filled(5, SessionEndCause.abandoned),
+        reason: observe(h),
+      );
       expect(h.store.autoResume, isTrue);
       expect(h.controller.sessionTermination, isNull);
       expect(h.controller.notice, isNull);

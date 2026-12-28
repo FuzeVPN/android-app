@@ -48,7 +48,8 @@ void main() {
       h.store.autoResumeWriteFailure = _writeFailure;
       await h.controller.initialize();
       expect(h.api.createdCredentials, isEmpty, reason: observe(h));
-      expect(h.store.autoResumeWrites, [false]);
+      // Asked again after each pause of a refusal that lasts.
+      expect(h.store.autoResumeWrites, List.filled(4, false));
       expect(h.store.clears, isEmpty);
       expect(h.store.stored?.accessToken, 'token-b');
       expect(h.controller.notice?.arguments['code'], _writeFailure.code);

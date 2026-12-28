@@ -21,7 +21,8 @@ import kotlin.concurrent.thread
  * without VPN". Any other request follows the app's default route, as the Dart client's.
  */
 internal class SessionRenewalApi(context: Context) : SessionRenewalTransport {
-    private val connectivity = context.applicationContext.getSystemService(ConnectivityManager::class.java)
+    private val appContext = context.applicationContext
+    private val connectivity = appContext.getSystemService(ConnectivityManager::class.java)
 
     override suspend fun send(
         request: SessionRenewalContract.Request,
@@ -81,6 +82,7 @@ internal class SessionRenewalApi(context: Context) : SessionRenewalTransport {
                 connection.outputStream.use { it.write(request.body) }
             }
             val status = connection.responseCode
+            UpdateNotes.networkKept(appContext)
             val body = (if (status in 200..299) connection.inputStream else connection.errorStream)
                 ?.use(::readBounded) ?: ByteArray(0)
             return SessionRenewalContract.Response(status, connection.getHeaderField("Cache-Control"),

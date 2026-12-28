@@ -40,6 +40,10 @@ class AppLocalizationsKk extends AppLocalizations {
       'Сеансыңыз сақталды. Аккаунтыңызды қалпына келтіру үшін қайталап көріңіз; VPN қосылымын осы жерде әлі де басқаруға болады.';
 
   @override
+  String get network_cutByUpdate =>
+      'Қолданба жаңартылғаннан бері бірде-бір серверге қосыла алмады: Android кейде қолданбаның желісін бұғаттайды. Құрылғыны өшіріп қосыңыз.';
+
+  @override
   String get action_retry => 'Қайталау';
 
   @override
@@ -473,7 +477,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Басқа VPN белсенді. Ол «Әрқашан қосулы VPN» ретінде орнатылса, бұл параметрді Android-тің VPN параметрлерінде өшіріңіз.';
+      'Басқа VPN белсенді немесе «Әрқашан қосулы VPN» ретінде орнатылған. Екінші жағдайда бұл параметрді Android-тің VPN параметрлерінде өшіріңіз.';
 
   @override
   String get status_unprotectedDetail =>
@@ -731,7 +735,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Қосылымды қайтадан бастап, Android рұқсат сұрауын қабылдаңыз.';
+      'Android сұрауын қабылдаңыз. Ол көрінбесе, басқа қолданбаның «Әрқашан қосулы VPN» опциясын өшіріңіз.';
 
   @override
   String get notice_wireguardTimeout_title => 'Сервер жауап бермейді';
@@ -855,7 +859,7 @@ class AppLocalizationsKk extends AppLocalizations {
       'device_clock_ahead':
           'Бұл құрылғының уақыты алға кеткен сияқты. Аккаунттан шығып қалмау үшін күн мен уақытты автоматты түрде орнатуды қосыңыз.',
       'stealth_preference_unavailable':
-          'Stealth қазір қолжетімсіз. Қайталап көріңіз немесе басқа хаттаманы таңдаңыз.',
+          'Stealth қазір қолжетімсіз. Қайталап көріңіз немесе басқа протоколды таңдаңыз.',
       'stealth_update_required':
           'Stealth үшін FuzeVPN-нің жаңарақ нұсқасы керек. Қолданбаны Google Play арқылы жаңартыңыз.',
       'other':
@@ -999,6 +1003,18 @@ class AppLocalizationsKk extends AppLocalizations {
   String get notice_retryLater => 'Бірнеше сәттен кейін қайталап көріңіз.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Тым көп әрекет жасадыңыз. Қайталамас бұрын күтіңіз: бұл бір сағатқа дейін созылуы мүмкін.';
+
+  @override
+  String get notice_claimPending =>
+      'Осы электрондық пошта мекенжайымен жазылым ақысы төленіп қойған. Аккаунт жасау үшін сізге жаңа ғана жіберген хатымызды ашыңыз.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Сайтта осы электрондық пошта мекенжайымен сатып алу жүріп жатыр. Сатып алуды аяқтаңыз, одан бас тартыңыз немесе басқа мекенжайды пайдаланыңыз.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1109,7 +1125,7 @@ class AppLocalizationsKk extends AppLocalizations {
       'openvpn_operation_timeout': 'OpenVPN шақыруының күту уақыты аяқталды',
       'openvpn_start_failed': 'OpenVPN іске қосу қабылданбады',
       'openvpn_connection_failed': 'OpenVPN қосылымы үзілді',
-      'openvpn_core_status_error': 'OpenVPN қозғалтқышықатемен аяқталды',
+      'openvpn_core_status_error': 'OpenVPN қозғалтқышы қатемен аяқталды',
       'openvpn_stopped_before_connected': 'OpenVPN қосылмай тұрып тоқтады',
       'openvpn_auth_failed': 'OpenVPN аутентификациясы қабылданбады',
       'openvpn_client_setup_failed': 'OpenVPN клиентін орнату сәтсіз аяқталды',
@@ -1151,7 +1167,7 @@ class AppLocalizationsKk extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth қолжетімсіз',
       'stealth_handshake_timeout': 'Stealth жауап бермеді',
       'cached_profile_unavailable': 'Сақталған қосылым жоқ',
-      'other': 'Жіктелмеген VPN қатесі',
+      'other': 'Белгісіз VPN қатесі',
     });
     return '$_temp0';
   }
@@ -1223,7 +1239,7 @@ class AppLocalizationsKk extends AppLocalizations {
       'openvpn_operation_pending':
           'Жергілікті қозғалтқыш әлі алдыңғы OpenVPN сеансын ұстап тұр және екінші сеансты жасаудан бас тартады.',
       'openvpn_stop_timeout':
-          'OpenVPN қозғалтқышыбелгіленген уақыт ішінде өзінің жергілікті сеансы тоқтатылып, жойылғанын растаған жоқ.',
+          'OpenVPN қозғалтқышы белгіленген уақыт ішінде өзінің жергілікті сеансы тоқтатылып, жойылғанын растаған жоқ.',
       'openvpn_profile_unavailable':
           'Бұл қосылым үшін расталған OpenVPN профилін оқу мүмкін емес.',
       'openvpn_native_failed':
@@ -1255,7 +1271,7 @@ class AppLocalizationsKk extends AppLocalizations {
       'tls_alert_unsupported_certificate':
           'Сервер Android пайдаланатын қауіпсіз сертификат түрін қолдамайды.',
       'tls_client_certificate_required':
-          'Сервер клиент сертификатын талап етеді, бірақ OpenVPN қозғалтқышыоны көрсете алмады.',
+          'Сервер клиент сертификатын талап етеді, бірақ OpenVPN қозғалтқышы оны көрсете алмады.',
       'tls_alert_misc':
           'Сервер сертификат пен нұсқа санаттарынан тыс TLS ескертуін қайтарды.',
       'tls_signature_algorithm_rejected':
@@ -1271,13 +1287,13 @@ class AppLocalizationsKk extends AppLocalizations {
       'tun_configuration_rejected':
           'Android OpenVPN сұраған желі конфигурациясын қабылдамады.',
       'tun_setup_failed':
-          'OpenVPN қозғалтқышыAndroid интерфейсін жасамас бұрын желі жоспарын қабылдамады.',
+          'OpenVPN қозғалтқышы Android интерфейсін жасамас бұрын желі жоспарын қабылдамады.',
       'tun_interface_create_failed':
-          'OpenVPN қозғалтқышыAndroid VpnService-тен TUN интерфейсін ала алмады.',
+          'OpenVPN қозғалтқышы Android VpnService-тен TUN интерфейсін ала алмады.',
       'tun_interface_disabled':
-          'Қосылу кезінде Android немесе OpenVPN қозғалтқышыTUN интерфейсін өшірді.',
+          'Қосылу кезінде Android немесе OpenVPN қозғалтқышы TUN интерфейсін өшірді.',
       'tun_halted':
-          'OpenVPN қозғалтқышыTUN интерфейсін тоқтату туралы сұрау алды.',
+          'OpenVPN қозғалтқышы TUN интерфейсін тоқтату туралы сұрау алды.',
       'tun_already_established':
           'OpenVPN бір қосылымда екінші интерфейсті сұрады. Қауіпсіздік үшін туннель тоқтатылды.',
       'tun_addresses_missing':
@@ -1294,9 +1310,9 @@ class AppLocalizationsKk extends AppLocalizations {
       'openvpn_operation_timeout':
           'OpenVPN қозғалтқышына жасалған JNI шақыруы рұқсат етілген ең ұзақ уақыттан асып кетті.',
       'openvpn_start_failed':
-          'Android қызметі дайын, бірақ OpenVPN қозғалтқышыпрофильді іске қосуды қабылдамады.',
+          'Android қызметі дайын, бірақ OpenVPN қозғалтқышы профильді іске қосуды қабылдамады.',
       'openvpn_connection_failed':
-          'OpenVPN қозғалтқышыCONNECTED оқиғасын шығармай тұрып тоқтады.',
+          'OpenVPN қозғалтқышы CONNECTED оқиғасын шығармай тұрып тоқтады.',
       'openvpn_core_status_error':
           'Жергілікті OpenVPN циклі қатемен аяқталды, нақтырақ соңғы оқиға жоқ.',
       'openvpn_stopped_before_connected':
@@ -1304,21 +1320,21 @@ class AppLocalizationsKk extends AppLocalizations {
       'openvpn_auth_failed':
           'OpenVPN сервері профильдің аутентификациясын қабылдамады.',
       'openvpn_client_setup_failed':
-          'OpenVPN қозғалтқышыжелі қосылымына дейін клиентті іске қоса алмады.',
+          'OpenVPN қозғалтқышы желі қосылымына дейін клиентті іске қоса алмады.',
       'openvpn_client_halted':
-          'OpenVPN қозғалтқышыклиентті толық тоқтату туралы сұрау алды.',
+          'OpenVPN қозғалтқышы клиентті толық тоқтату туралы сұрау алды.',
       'openvpn_client_restart':
-          'OpenVPN қозғалтқышыөзінің тасымалдау сеансын қайта бастауды сұрады.',
+          'OpenVPN қозғалтқышы өзінің тасымалдау сеансын қайта бастауды сұрады.',
       'openvpn_inactive_timeout':
-          'OpenVPN қозғалтқышыбелсенді емес уақыт өткеннен кейін сеансты жапты.',
+          'OpenVPN қозғалтқышы белсенді емес уақыт өткеннен кейін сеансты жапты.',
       'openvpn_session_expired':
           'Сервер OpenVPN сеансының мерзімі аяқталғанын хабарлады.',
       'openvpn_credentials_required':
           'Сервер немесе прокси осы сертификат профиліне кірмейтін интерактивті кіру деректерін сұрайды.',
       'openvpn_proxy_failed':
-          'OpenVPN қозғалтқышыбаптанған прокси немесе аралық сервердің қатесін хабарлады.',
+          'OpenVPN қозғалтқышы баптанған прокси немесе аралық сервердің қатесін хабарлады.',
       'openvpn_compression_failed':
-          'OpenVPN қозғалтқышыпрофиль немесе сервер хабарлаған сығымдау режимін қабылдамады.',
+          'OpenVPN қозғалтқышы профиль немесе сервер хабарлаған сығымдау режимін қабылдамады.',
       'openvpn_ntlm_crypto_unavailable':
           'Профиль осы нұсқада қолжетімсіз NTLM шифрлауын сұрайды.',
       'openvpn_feature_unsupported':
@@ -1359,15 +1375,15 @@ class AppLocalizationsKk extends AppLocalizations {
           'Android Keystore OpenVPN P-256 CSR жасай немесе қол қоя алмады.',
       'openvpn_renewal_rate_limited': 'Қайтадан әрекет жасамас бұрын күтіңіз.',
       'stealth_entries_unavailable':
-          'Stealth үшін белсенді WireGuard профилі қажет. FuzeVPN қолжетімді болғанда қайталап көріңіз немесе басқа хаттаманы таңдаңыз.',
+          'Stealth үшін белсенді WireGuard профилі қажет. FuzeVPN қолжетімді болғанда қайталап көріңіз немесе басқа протоколды таңдаңыз.',
       'stealth_engine_unavailable':
-          'Stealth бұл құрылғыда іске қосыла алмайды. «Автоматты» немесе WireGuard таңдаңыз.',
+          'Stealth бұл құрылғыда іске қосыла алмайды. Басқа протоколды таңдаңыз.',
       'stealth_handshake_timeout':
-          'Туннель Stealth арқылы жауап бермеді. Кейінірек қайталаңыз немесе басқа орынды таңдаңыз.',
+          'Сервер Stealth арқылы жауап бермеді. Кейінірек қайталап көріңіз немесе басқа протоколды таңдаңыз.',
       'cached_profile_unavailable':
           'FuzeVPN қолжетімсіз және ешбір сақталған қосылым бұл орынға сәйкес келмейді. Кейінірек қайталаңыз.',
       'other':
-          'Құжатталмаған жергілікті бөлім сәтсіз аяқталды. Төменде көрсетілген диагностика кодын қолдау қызметіне жіберіңіз.',
+          'VPN жұмысында белгісіз қате орын алды. Төменде көрсетілген кодты қолдау қызметіне жіберіңіз.',
     });
     return '$_temp0';
   }
@@ -1394,6 +1410,10 @@ class AppLocalizationsKk extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN қосылымын растау мүмкін болмады. Қауіпсіздік үшін ол тоқтатылды. Қайталап көріңіз.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Қолданба қорғалған деректерін сақтай алмады. Құрылғыда орын босатып, қайталап көріңіз.';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN профилінің күші жойылды';
@@ -1453,7 +1473,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'Үнемі қосулы VPN белсенді; VPN-сіз қосылымдарды бұғаттауды қосыңыз';
+      '«Әрқашан қосулы VPN» белсенді; VPN-сіз қосылымдарды бұғаттауды қосыңыз';
 
   @override
   String get protection_inactive => 'Жүйелік қорғау белсенді емес';
@@ -1469,7 +1489,7 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android үнемі қосулы VPN-ді және VPN-сіз қосылымдарды бұғаттауды басқарады. FuzeVPN таңдалғанын тексеріп, жүйелік параметрлерде бұғаттауды қосыңыз.';
+      'Android «Әрқашан қосулы VPN» опциясын және VPN-сіз қосылымдарды бұғаттауды басқарады. FuzeVPN таңдалғанын тексеріп, жүйелік параметрлерде бұғаттауды қосыңыз.';
 
   @override
   String get protection_dialogOpen => 'Параметрлерді ашу';
@@ -1754,6 +1774,13 @@ class AppLocalizationsKk extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'Таңдауыңыз қазір қолданылып тұр, бірақ сақталмады. Қолданбаны жапқаннан кейін де сақтау үшін қайталап көріңіз.';
+
+  @override
+  String get notice_choicesUnread_title => 'Таңдаулар оқылмады';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Қолданба сіз таңдаған протоколды немесе орынды оқи алмады. Көрсетілген таңдауларды тексеріңіз.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2097,7 +2124,8 @@ class AppLocalizationsKk extends AppLocalizations {
       'Қазір тарифтер қолжетімсіз. Кейінірек қайталап көріңіз.';
 
   @override
-  String get billing_comingSoon => 'Жазылымдар жақында қолжетімді болады.';
+  String get billing_purchaseRefused =>
+      'Қазір бұл аккаунтпен жазылу мүмкін емес. Төлем немесе ақшаны қайтару әлі аяқталмаған не профиліңіз толық толтырылмаған болуы мүмкін. Профиліңізді FuzeVPN веб-сайтында тексеріңіз немесе кейінірек қайталап көріңіз.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2245,6 +2273,26 @@ class AppLocalizationsKk extends AppLocalizations {
       'Бұл сатып алу бұрыннан FuzeVPN аккаунтына байланыстырылған. Жазылымыңызға қол жеткізу үшін сол аккаунтқа кіріңіз.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Аккаунтсыз бұл құрылғыны қайта тіркеу мүмкін емес. Жазылымыңызды осы жерде пайдалану үшін аккаунт жасаңыз немесе аккаунтыңызға кіріңіз.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Бұл құрылғы аккаунтыңыздан алып тасталды, сондықтан оның VPN-і енді жұмыс істей алмайды. VPN-ді тоқтатыңыз, содан кейін құрылғыны қайта тіркеу үшін аккаунтыңызға кіріңіз.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Қолданбаның бұрын орнатылған көшірмелері жазылымыңыздағы барлық құрылғы орнын алып тұр. Оларды көру және біреуін алып тастау үшін аккаунт жасаңыз немесе аккаунтыңызға кіріңіз.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Бұл құрылғының қазіргі сервері толы немесе қолжетімсіз. Кейінірек қайталап көріңіз. Орынды дәл қазір өзгерту үшін аккаунт жасаңыз немесе аккаунтыңызға кіріңіз.';
+
+  @override
+  String get guest_removeDevice =>
+      'Сіз FuzeVPN-ді аккаунтқа кірмей пайдаланып отырсыз. Алып тасталғаннан кейін бұл құрылғы жазылымыңызға қол жеткізе алмауы мүмкін. Қолжетімділікті сақтау үшін алдымен аккаунт жасаңыз немесе аккаунтыңызға кіріңіз.';
+
+  @override
   String get guest_signOutWarning =>
       'Сол Google Play аккаунтымен сатып алуларыңызды қалпына келтіру арқылы жазылымыңызды қайта алуға болады.';
 
@@ -2291,6 +2339,15 @@ class AppLocalizationsKk extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Бұл құрылғыда сеансыңызды қорғау мүмкін болмады. Қайталап көріңіз.';
+
+  @override
+  String get guest_storageLost =>
+      'Қолданбаның қорғалған деректерін бұл құрылғыда енді оқу мүмкін емес. Аккаунтыңызға қайта кіріңіз.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Аккаунтсыз жазылған болсаңыз, «$restore» түймесін түртіңіз.';
+  }
 
   @override
   String get guest_premiumRequired =>

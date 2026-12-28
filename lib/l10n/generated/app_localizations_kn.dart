@@ -40,6 +40,10 @@ class AppLocalizationsKn extends AppLocalizations {
       'ನಿಮ್ಮ ಸೆಷನ್ ಉಳಿಸಲಾಗಿದೆ. ಖಾತೆಯನ್ನು ಮರುಸ್ಥಾಪಿಸಲು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ; ನೀವು ಇಲ್ಲಿಯೇ VPN ಸಂಪರ್ಕವನ್ನು ಇನ್ನೂ ನಿರ್ವಹಿಸಬಹುದು.';
 
   @override
+  String get network_cutByUpdate =>
+      'ಅಪ್‌ಡೇಟ್ ಆದ ನಂತರ ಆ್ಯಪ್‌ಗೆ ಯಾವುದೇ ಸರ್ವರ್ ಅನ್ನು ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾಗಿಲ್ಲ: Android ಕೆಲವೊಮ್ಮೆ ಆ್ಯಪ್‌ನ ನೆಟ್‌ವರ್ಕ್ ಅನ್ನು ನಿರ್ಬಂಧಿಸುತ್ತದೆ. ಸಾಧನವನ್ನು ಮರುಪ್ರಾರಂಭಿಸಿ.';
+
+  @override
   String get action_retry => 'ಮರುಪ್ರಯತ್ನಿಸಿ';
 
   @override
@@ -475,7 +479,7 @@ class AppLocalizationsKn extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'ಬೇರೊಂದು VPN ಸಕ್ರಿಯವಾಗಿದೆ. ಅದನ್ನು ‘VPN ಆನ್‌ ಆಗಿರಿಸಿ’ ಆಗಿ ಹೊಂದಿಸಿದ್ದರೆ, Android ನ VPN ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಅದನ್ನು ಆಫ್ ಮಾಡಿ.';
+      'ಬೇರೊಂದು VPN ಸಕ್ರಿಯವಾಗಿದೆ ಅಥವಾ ಅದನ್ನು “VPN ಆನ್‌ ಆಗಿರಿಸಿ” ಆಗಿ ಹೊಂದಿಸಲಾಗಿದೆ. ಹಾಗೆ ಹೊಂದಿಸಿದ್ದರೆ, Android ನ VPN ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ಅದನ್ನು ಆಫ್ ಮಾಡಿ.';
 
   @override
   String get status_unprotectedDetail =>
@@ -733,7 +737,7 @@ class AppLocalizationsKn extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'ಸಂಪರ್ಕವನ್ನು ಮತ್ತೆ ಪ್ರಾರಂಭಿಸಿ ಮತ್ತು Android ಅನುಮತಿ ವಿನಂತಿಯನ್ನು ಒಪ್ಪಿಕೊಳ್ಳಿ.';
+      'Android ವಿನಂತಿಯನ್ನು ಒಪ್ಪಿಕೊಳ್ಳಿ. ಅದು ಕಾಣಿಸದಿದ್ದರೆ, ಬೇರೊಂದು ಆ್ಯಪ್‌ನ “VPN ಆನ್‌ ಆಗಿರಿಸಿ” ಅನ್ನು ಆಫ್ ಮಾಡಿ.';
 
   @override
   String get notice_wireguardTimeout_title => 'ಸರ್ವರ್ ಪ್ರತಿಕ್ರಿಯಿಸುತ್ತಿಲ್ಲ';
@@ -996,6 +1000,18 @@ class AppLocalizationsKn extends AppLocalizations {
   String get notice_retryLater => 'ಕೆಲವು ಕ್ಷಣಗಳ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'ಹಲವು ಬಾರಿ ಪ್ರಯತ್ನಿಸಲಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸುವ ಮೊದಲು ಕಾಯಿರಿ, ಇದಕ್ಕೆ ಒಂದು ಗಂಟೆಯವರೆಗೆ ಬೇಕಾಗಬಹುದು.';
+
+  @override
+  String get notice_claimPending =>
+      'ಈ ಇಮೇಲ್ ವಿಳಾಸ ಬಳಸಿ ಈಗಾಗಲೇ ಒಂದು ಚಂದಾದಾರಿಕೆಗೆ ಪಾವತಿ ಮಾಡಲಾಗಿದೆ. ಖಾತೆ ರಚಿಸಲು, ನಾವು ಈಗಷ್ಟೇ ನಿಮಗೆ ಕಳುಹಿಸಿದ ಇಮೇಲ್ ತೆರೆಯಿರಿ.';
+
+  @override
+  String get notice_checkoutPending =>
+      'ವೆಬ್‌ಸೈಟ್‌ನಲ್ಲಿ ಈ ಇಮೇಲ್ ವಿಳಾಸ ಬಳಸಿ ಖರೀದಿ ಪ್ರಕ್ರಿಯೆ ನಡೆಯುತ್ತಿದೆ. ದಯವಿಟ್ಟು ಖರೀದಿಯನ್ನು ಪೂರ್ಣಗೊಳಿಸಿ ಅಥವಾ ರದ್ದುಗೊಳಿಸಿ, ಇಲ್ಲವೇ ಬೇರೆ ಇಮೇಲ್ ವಿಳಾಸ ಬಳಸಿ.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1140,7 +1156,7 @@ class AppLocalizationsKn extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth ಲಭ್ಯವಿಲ್ಲ',
       'stealth_handshake_timeout': 'Stealth ಪ್ರತಿಕ್ರಿಯಿಸಲಿಲ್ಲ',
       'cached_profile_unavailable': 'ಉಳಿಸಿದ ಸಂಪರ್ಕವಿಲ್ಲ',
-      'other': 'ವರ್ಗೀಕರಿಸದ ನೇಟಿವ್ VPN ದೋಷ',
+      'other': 'ಅಪರಿಚಿತ VPN ದೋಷ',
     });
     return '$_temp0';
   }
@@ -1351,13 +1367,13 @@ class AppLocalizationsKn extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth ಬಳಸಲು ಸಕ್ರಿಯ WireGuard ಪ್ರೊಫೈಲ್ ಅಗತ್ಯವಿದೆ. FuzeVPN ಅನ್ನು ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾದಾಗ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಬೇರೆ ಪ್ರೋಟೋಕಾಲ್ ಆಯ್ಕೆಮಾಡಿ.',
       'stealth_engine_unavailable':
-          'ಈ ಸಾಧನದಲ್ಲಿ Stealth ಪ್ರಾರಂಭವಾಗುವುದಿಲ್ಲ. ಸ್ವಯಂಚಾಲಿತ ಅಥವಾ WireGuard ಆಯ್ಕೆಮಾಡಿ.',
+          'ಈ ಸಾಧನದಲ್ಲಿ Stealth ಪ್ರಾರಂಭವಾಗುವುದಿಲ್ಲ. ಬೇರೆ ಪ್ರೋಟೋಕಾಲ್ ಆಯ್ಕೆಮಾಡಿ.',
       'stealth_handshake_timeout':
-          'ಟನಲ್ Stealth ಮೂಲಕ ಪ್ರತಿಕ್ರಿಯಿಸಲಿಲ್ಲ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಬೇರೆ ಸ್ಥಳ ಆಯ್ಕೆಮಾಡಿ.',
+          'Stealth ಮೂಲಕ ಸರ್ವರ್ ಪ್ರತಿಕ್ರಿಯಿಸಲಿಲ್ಲ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ ಅಥವಾ ಬೇರೆ ಪ್ರೋಟೋಕಾಲ್ ಆಯ್ಕೆಮಾಡಿ.',
       'cached_profile_unavailable':
           'FuzeVPN ತಲುಪಲಾಗುತ್ತಿಲ್ಲ ಮತ್ತು ಯಾವುದೇ ಉಳಿಸಿದ ಸಂಪರ್ಕ ಈ ಸ್ಥಳಕ್ಕೆ ಹೊಂದುತ್ತಿಲ್ಲ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.',
       'other':
-          'ದಾಖಲಿಸದ ನೇಟಿವ್ ಶಾಖೆ ವಿಫಲವಾಗಿದೆ. ಕೆಳಗೆ ತೋರಿಸಿರುವ ಡಯಾಗ್ನೋಸ್ಟಿಕ್ ಕೋಡ್ ಅನ್ನು ಬೆಂಬಲ ತಂಡಕ್ಕೆ ಕಳುಹಿಸಿ.',
+          'VPN ನಲ್ಲಿ ಅಪರಿಚಿತ ದೋಷ ಸಂಭವಿಸಿದೆ. ಕೆಳಗೆ ತೋರಿಸಿರುವ ಕೋಡ್ ಅನ್ನು ಬೆಂಬಲ ತಂಡಕ್ಕೆ ಕಳುಹಿಸಿ.',
     });
     return '$_temp0';
   }
@@ -1385,6 +1401,10 @@ class AppLocalizationsKn extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN ಸಂಪರ್ಕವನ್ನು ದೃಢೀಕರಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಭದ್ರತೆಗಾಗಿ ಅದನ್ನು ನಿಲ್ಲಿಸಲಾಗಿದೆ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'ಆ್ಯಪ್‌ಗೆ ತನ್ನ ರಕ್ಷಿತ ಡೇಟಾವನ್ನು ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಸಾಧನದಲ್ಲಿ ಸ್ವಲ್ಪ ಸಂಗ್ರಹಣಾ ಸ್ಥಳವನ್ನು ಖಾಲಿ ಮಾಡಿ, ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN ಪ್ರೊಫೈಲ್ ರದ್ದುಗೊಳಿಸಲಾಗಿದೆ';
@@ -1444,7 +1464,7 @@ class AppLocalizationsKn extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'ಯಾವಾಗಲೂ ಆನ್ ಇರುವ VPN ಸಕ್ರಿಯವಾಗಿದೆ; VPN ಇಲ್ಲದೆ ಸಂಪರ್ಕಗಳನ್ನು ನಿರ್ಬಂಧಿಸುವುದನ್ನು ಆನ್ ಮಾಡಿ';
+      '“VPN ಆನ್‌ ಆಗಿರಿಸಿ” ಸಕ್ರಿಯವಾಗಿದೆ; VPN ಇಲ್ಲದೆ ಸಂಪರ್ಕಗಳನ್ನು ನಿರ್ಬಂಧಿಸುವುದನ್ನು ಆನ್ ಮಾಡಿ';
 
   @override
   String get protection_inactive => 'ಸಿಸ್ಟಮ್ ರಕ್ಷಣೆ ನಿಷ್ಕ್ರಿಯವಾಗಿದೆ';
@@ -1460,7 +1480,7 @@ class AppLocalizationsKn extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'ಯಾವಾಗಲೂ ಆನ್ ಇರುವ VPN ಮತ್ತು VPN ಇಲ್ಲದೆ ಸಂಪರ್ಕಗಳನ್ನು ನಿರ್ಬಂಧಿಸುವುದನ್ನು Android ನಿರ್ವಹಿಸುತ್ತದೆ. FuzeVPN ಆಯ್ಕೆಯಾಗಿದೆಯೇ ಎಂದು ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಸಿಸ್ಟಮ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ನಿರ್ಬಂಧವನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಿ.';
+      '“VPN ಆನ್‌ ಆಗಿರಿಸಿ” ಸೆಟ್ಟಿಂಗ್ ಅನ್ನು ಮತ್ತು VPN ಇಲ್ಲದೆ ಸಂಪರ್ಕಗಳನ್ನು ನಿರ್ಬಂಧಿಸುವುದನ್ನು Android ನಿರ್ವಹಿಸುತ್ತದೆ. FuzeVPN ಆಯ್ಕೆಯಾಗಿದೆಯೇ ಎಂದು ಪರಿಶೀಲಿಸಿ ಮತ್ತು ಸಿಸ್ಟಮ್ ಸೆಟ್ಟಿಂಗ್‌ಗಳಲ್ಲಿ ನಿರ್ಬಂಧವನ್ನು ಸಕ್ರಿಯಗೊಳಿಸಿ.';
 
   @override
   String get protection_dialogOpen => 'ಸೆಟ್ಟಿಂಗ್‌ಗಳನ್ನು ತೆರೆಯಿರಿ';
@@ -1750,6 +1770,13 @@ class AppLocalizationsKn extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'ನಿಮ್ಮ ಆಯ್ಕೆ ಈಗಲೇ ಅನ್ವಯವಾಗಿದೆ, ಆದರೆ ಉಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಆ್ಯಪ್ ಮುಚ್ಚಿದ ನಂತರವೂ ಇದನ್ನು ಉಳಿಸಿಡಲು ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
+
+  @override
+  String get notice_choicesUnread_title => 'ಆಯ್ಕೆಗಳನ್ನು ಓದಲಾಗಲಿಲ್ಲ';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'ನೀವು ಆಯ್ಕೆಮಾಡಿದ್ದ ಪ್ರೋಟೋಕಾಲ್ ಅಥವಾ ಸ್ಥಳವನ್ನು ಓದಲು ಆ್ಯಪ್‌ಗೆ ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಈಗ ತೋರಿಸಿರುವವುಗಳನ್ನು ಪರಿಶೀಲಿಸಿ.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2096,7 +2123,8 @@ class AppLocalizationsKn extends AppLocalizations {
       'ಸದ್ಯಕ್ಕೆ ಯಾವುದೇ ಯೋಜನೆಗಳು ಲಭ್ಯವಿಲ್ಲ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
 
   @override
-  String get billing_comingSoon => 'ಚಂದಾದಾರಿಕೆಗಳು ಶೀಘ್ರದಲ್ಲೇ ಲಭ್ಯವಾಗಲಿವೆ.';
+  String get billing_purchaseRefused =>
+      'ಈ ಖಾತೆಯಿಂದ ಸದ್ಯಕ್ಕೆ ಚಂದಾದಾರರಾಗಲು ಸಾಧ್ಯವಿಲ್ಲ. ಪಾವತಿ ಅಥವಾ ಮರುಪಾವತಿ ಇನ್ನೂ ಪ್ರಗತಿಯಲ್ಲಿರಬಹುದು, ಅಥವಾ ನಿಮ್ಮ ಪ್ರೊಫೈಲ್ ಅಪೂರ್ಣವಾಗಿರಬಹುದು: ಅದನ್ನು FuzeVPN ವೆಬ್‌ಸೈಟ್‌ನಲ್ಲಿ ಪರಿಶೀಲಿಸಿ, ಅಥವಾ ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2244,6 +2272,26 @@ class AppLocalizationsKn extends AppLocalizations {
       'ಈ ಖರೀದಿ ಈಗಾಗಲೇ ಒಂದು FuzeVPN ಖಾತೆಗೆ ಲಿಂಕ್ ಆಗಿದೆ. ನಿಮ್ಮ ಚಂದಾದಾರಿಕೆಯನ್ನು ಪ್ರವೇಶಿಸಲು ಆ ಖಾತೆಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.';
 
   @override
+  String get guest_deviceBlocked =>
+      'ಖಾತೆ ಇಲ್ಲದೆ ಈ ಸಾಧನವನ್ನು ಮತ್ತೆ ನೋಂದಾಯಿಸಲು ಸಾಧ್ಯವಿಲ್ಲ. ನಿಮ್ಮ ಚಂದಾದಾರಿಕೆಯನ್ನು ಇಲ್ಲಿ ಬಳಸಲು ನಿಮ್ಮ ಖಾತೆ ರಚಿಸಿ ಅಥವಾ ಸೈನ್ ಇನ್ ಮಾಡಿ.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'ಈ ಸಾಧನವನ್ನು ನಿಮ್ಮ ಖಾತೆಯಿಂದ ತೆಗೆದುಹಾಕಲಾಗಿದೆ, ಆದ್ದರಿಂದ ಅದರ VPN ಇನ್ನು ಮುಂದೆ ಕೆಲಸ ಮಾಡುವುದಿಲ್ಲ. VPN ನಿಲ್ಲಿಸಿ, ನಂತರ ಸಾಧನವನ್ನು ಪುನಃ ನೋಂದಾಯಿಸಲು ನಿಮ್ಮ ಖಾತೆಗೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.';
+
+  @override
+  String get guest_deviceLimit =>
+      'ಈ ಆ್ಯಪ್‌ನ ಹಳೆಯ ಇನ್‌ಸ್ಟಾಲೇಶನ್‌ಗಳು ನಿಮ್ಮ ಚಂದಾದಾರಿಕೆಯ ಸಾಧನ ಮಿತಿಯನ್ನು ಪೂರ್ತಿಯಾಗಿ ಬಳಸಿಕೊಂಡಿವೆ. ಅವುಗಳನ್ನು ನೋಡಿ ಒಂದನ್ನು ತೆಗೆದುಹಾಕಲು ನಿಮ್ಮ ಖಾತೆ ರಚಿಸಿ ಅಥವಾ ಸೈನ್ ಇನ್ ಮಾಡಿ.';
+
+  @override
+  String get guest_deviceHeld =>
+      'ಈ ಸಾಧನದ ಪ್ರಸ್ತುತ ಸರ್ವರ್ ಭರ್ತಿಯಾಗಿದೆ ಅಥವಾ ಲಭ್ಯವಿಲ್ಲ. ನಂತರ ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ. ಈಗಲೇ ಸ್ಥಳ ಬದಲಿಸಲು, ನಿಮ್ಮ ಖಾತೆ ರಚಿಸಿ ಅಥವಾ ಸೈನ್ ಇನ್ ಮಾಡಿ.';
+
+  @override
+  String get guest_removeDevice =>
+      'ನೀವು ಯಾವುದೇ ಖಾತೆಗೆ ಸೈನ್ ಇನ್ ಮಾಡದೆ FuzeVPN ಬಳಸುತ್ತಿದ್ದೀರಿ. ತೆಗೆದುಹಾಕಿದ ನಂತರ, ಈ ಸಾಧನದಲ್ಲಿ ನಿಮ್ಮ ಚಂದಾದಾರಿಕೆಯ ಪ್ರವೇಶ ಇಲ್ಲದಂತಾಗಬಹುದು. ಆ ಪ್ರವೇಶವನ್ನು ಉಳಿಸಿಕೊಳ್ಳಲು, ಮೊದಲು ನಿಮ್ಮ ಖಾತೆ ರಚಿಸಿ ಅಥವಾ ಸೈನ್ ಇನ್ ಮಾಡಿ.';
+
+  @override
   String get guest_signOutWarning =>
       'ಅದೇ Google Play ಖಾತೆಯಿಂದ ಖರೀದಿಗಳನ್ನು ಮರುಸ್ಥಾಪಿಸುವ ಮೂಲಕ ನೀವು ನಿಮ್ಮ ಚಂದಾದಾರಿಕೆಯನ್ನು ಮರಳಿ ಪಡೆಯಬಹುದು.';
 
@@ -2290,6 +2338,15 @@ class AppLocalizationsKn extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'ಈ ಸಾಧನದಲ್ಲಿ ನಿಮ್ಮ ಸೆಷನ್ ಸುರಕ್ಷಿತಗೊಳಿಸಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.';
+
+  @override
+  String get guest_storageLost =>
+      'ಆ್ಯಪ್‌ನ ರಕ್ಷಿತ ಡೇಟಾವನ್ನು ಈ ಸಾಧನದಲ್ಲಿ ಇನ್ನು ಮುಂದೆ ಓದಲು ಸಾಧ್ಯವಿಲ್ಲ. ಮತ್ತೆ ಸೈನ್ ಇನ್ ಮಾಡಿ.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'ನೀವು ಖಾತೆ ಇಲ್ಲದೆ ಚಂದಾದಾರರಾಗಿದ್ದರೆ, “$restore” ಆಯ್ಕೆಮಾಡಿ.';
+  }
 
   @override
   String get guest_premiumRequired =>

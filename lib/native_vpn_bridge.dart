@@ -11,11 +11,25 @@ import 'core/guest_accounts.dart';
 import 'core/models.dart';
 import 'core/repositories.dart';
 import 'core/stealth.dart';
+import 'core/storage_retry.dart';
+import 'core/update_network.dart';
 
 class NativeVpnException implements Exception {
   const NativeVpnException(this.code);
 
   final String code;
+
+  /// The storage or its Keystore refused one access, for a moment: nothing is
+  /// lost, and the same one can succeed after a pause ([StorageRetry]).
+  bool get isStorageRefusal => const <String>{
+    'secure_storage_read_failed',
+    'secure_storage_write_failed',
+    'openvpn_identity_store_failed',
+    'openvpn_identity_clear_failed',
+    'openvpn_key_generation_failed',
+    'openvpn_csr_generation_failed',
+    'wireguard_identity_store_failed',
+  }.contains(code);
 
   @override
   String toString() => 'NativeVpnException($code)';
@@ -35,6 +49,7 @@ abstract interface class NativeStorageGateway {
     required String accountId,
     required String payload,
   });
+
   /// [cause] is sent as "reason"; the expired flag stays for older bridges.
   Future<SessionTerminationResult> clearStoredSession({
     bool expired = false,
@@ -160,11 +175,11 @@ abstract interface class InAppReviewGateway {
   Future<bool> requestInAppReview();
 }
 
-/// Whether another app's VPN carries this app. After a refused VPN permission,
-/// it tells the permanent VPN of another app (Android then refuses without
-/// asking anything) from the user's refusal; for SmartDNS, that the address
-/// the service sees may be the one of that VPN. Optional: without it, a
-/// refusal is the user's own and no other VPN is mentioned.
+/// Whether another app's VPN carries this app now: for SmartDNS, the address
+/// the service sees may then be the one of that VPN. A refused VPN permission
+/// has its cause in the state native code publishes, which also knows a
+/// permanent VPN that is not connected. Optional: without it, no other VPN is
+/// mentioned.
 abstract interface class ForeignVpnProbe {
   Future<bool> anotherVpnActive();
 }
@@ -182,6 +197,13 @@ abstract interface class PrivateDnsProbe {
 /// keeps its current message.
 abstract interface class NetworkReachabilityProbe {
   Future<NetworkReachability> networkReachability();
+}
+
+/// Whether Android may have kept its network from the app since its update,
+/// until the device restarts ([UpdateNetwork]). Optional: without it, a
+/// failure of the network keeps its own advice.
+abstract interface class UpdateNetworkProbe {
+  Future<bool> networkCutByUpdate();
 }
 
 /// Independent account key and direct tunnel. Only the public key comes back
@@ -375,6 +397,7 @@ class NativeVpnBridge
         InAppReviewGateway,
         ForeignVpnProbe,
         PrivateDnsProbe,
+        UpdateNetworkProbe,
         SplitTunnelGateway,
         AmneziaNativeGateway,
         PreparedVpnGateway,
@@ -384,14 +407,17 @@ class NativeVpnBridge
     MethodChannel? channel,
     EventChannel? events,
     this.confirmVpnUse,
+    Future<void> Function(Duration)? storageDelay,
+    Duration Function()? storageClock,
   }) : _channel = channel ?? const MethodChannel(_channelName),
-       _events = events ?? const EventChannel(_eventsName);
+       _events = events ?? const EventChannel(_eventsName),
+       _reads = StorageRetry(delay: storageDelay, clock: storageClock);
 
   static const String _channelName = 'com.fuzevpn/android_vpn';
 
   @override
   Future<Set<String>> readFavoriteLocations() async {
-    final value = await _invoke<Object?>('storageReadFavoriteLocations');
+    final value = await _read<Object?>('storageReadFavoriteLocations');
     if (value == null) return const <String>{};
     try {
       return FavoriteLocations.checked(value);
@@ -410,7 +436,12 @@ class NativeVpnBridge
   final MethodChannel _channel;
   final EventChannel _events;
   final Future<bool> Function()? confirmVpnUse;
+  final StorageRetry _reads;
   Future<bool>? _permissionRequest;
+
+  /// Ends the request for Android's permission under way: a stop, or the end
+  /// of the session, withdraws it.
+  Completer<bool>? _permissionWithdrawal;
 
   late final Stream<VpnRuntimeState> _states = _events
       .receiveBroadcastStream()
@@ -440,7 +471,7 @@ class NativeVpnBridge
 
   @override
   Future<VpnRuntimeState> getState() async {
-    final Object? value = await _invoke<Object?>('getState');
+    final Object? value = await _read<Object?>('getState');
     final Map<Object?, Object?> map = value is Map
         ? value.cast<Object?, Object?>()
         : const <Object?, Object?>{};
@@ -449,7 +480,7 @@ class NativeVpnBridge
 
   @override
   Future<SystemVpnProtection> getSystemVpnProtection() async {
-    final Object? value = await _invoke<Object?>('getSystemVpnProtection');
+    final Object? value = await _read<Object?>('getSystemVpnProtection');
     final Map<Object?, Object?> map = value is Map
         ? value.cast<Object?, Object?>()
         : const <Object?, Object?>{};
@@ -491,7 +522,7 @@ class NativeVpnBridge
 
   @override
   Future<bool> readAutomaticDiagnostics({required String userId}) async {
-    final value = await _invoke<Object?>('storageReadAutomaticDiagnostics', {
+    final value = await _read<Object?>('storageReadAutomaticDiagnostics', {
       'account_id': userId,
     });
     // Only an explicit native Boolean true is consent.
@@ -510,7 +541,10 @@ class NativeVpnBridge
       });
 
   @override
-  Future<void> disconnectByUser() => _invoke<void>('disconnectByUser');
+  Future<void> disconnectByUser() {
+    _withdrawPermission();
+    return _invoke<void>('disconnectByUser');
+  }
 
   @override
   Future<void> prepareTunnelRequest({required String accountId}) =>
@@ -547,7 +581,7 @@ class NativeVpnBridge
       });
 
   Future<bool> _requestDisclosedVpnPermission() async {
-    final status = await _invoke<Object?>('getVpnDisclosureStatus');
+    final status = await _read<Object?>('getVpnDisclosureStatus');
     if (status is! Map ||
         status['accepted'] is! bool ||
         status['android_permission'] is! bool) {
@@ -563,18 +597,42 @@ class NativeVpnBridge
     }
     // Android persists the current disclosure only after permission is granted.
     // It rechecks the session and both permissions before starting any engine.
-    return await _invoke<bool>(
+    // Refused by the storage for a moment, only this is asked again: the user
+    // has already answered.
+    final withdrawal = _permissionWithdrawal = Completer<bool>();
+    try {
+      return await Future.any([
+        withdrawal.future,
+        _read<bool>(
           'requestVpnPermission',
           needsDisclosure ? const {'disclosure_accepted': true} : null,
-        ) ??
-        false;
+          () {
+            if (withdrawal.isCompleted) throw _permissionWithdrawn;
+          },
+        ).then((granted) => granted ?? false),
+      ]);
+    } finally {
+      if (identical(_permissionWithdrawal, withdrawal)) {
+        _permissionWithdrawal = null;
+      }
+    }
+  }
+
+  static const _permissionWithdrawn = NativeVpnException(
+    'session_operation_cancelled',
+  );
+
+  void _withdrawPermission() {
+    final Completer<bool>? request = _permissionWithdrawal;
+    _permissionWithdrawal = null;
+    request?.completeError(_permissionWithdrawn);
   }
 
   @override
   Future<String> getOrCreateWireGuardPublicKey({
     required String accountId,
   }) async {
-    final value = await _invoke<String>('getOrCreateWireGuardPublicKey', {
+    final value = await _read<String>('getOrCreateWireGuardPublicKey', {
       'account_id': accountId,
     });
     if (value == null || value.isEmpty) {
@@ -618,7 +676,7 @@ class NativeVpnBridge
   Future<String> getOrCreateAmneziaPublicKey({
     required String accountId,
   }) async {
-    final value = await _invoke<Object?>('getOrCreateAmneziaPublicKey', {
+    final value = await _read<Object?>('getOrCreateAmneziaPublicKey', {
       'account_id': accountId,
     });
     if (value is! String || !AmneziaProfile.validKey(value)) {
@@ -629,7 +687,7 @@ class NativeVpnBridge
 
   @override
   Future<bool> hasAmneziaIdentity({required String accountId}) async {
-    final value = await _invoke<Object?>('hasAmneziaIdentity', {
+    final value = await _read<Object?>('hasAmneziaIdentity', {
       'account_id': accountId,
     });
     if (value is! bool) {
@@ -683,12 +741,17 @@ class NativeVpnBridge
     bool renewal = false,
     bool replacePending = false,
   }) async {
-    final value = await _invoke<String>('getOrCreateOpenVpnCsr', {
-      'account_id': accountId,
-      'device_id': deviceId,
-      'renewal': renewal,
-      if (replacePending) 'replace_pending': true,
-    });
+    // Asked again, the same request comes back, unless it is to be replaced:
+    // like a write, only the caller knows whether that is still wanted.
+    final value = await (replacePending ? _invoke<String> : _read<String>)(
+      'getOrCreateOpenVpnCsr',
+      {
+        'account_id': accountId,
+        'device_id': deviceId,
+        'renewal': renewal,
+        if (replacePending) 'replace_pending': true,
+      },
+    );
     if (value == null || value.isEmpty) {
       throw const NativeVpnException('csr_generation_failed');
     }
@@ -700,10 +763,10 @@ class NativeVpnBridge
     required String accountId,
     required String deviceId,
   }) async {
-    final Object? value = await _invoke<Object?>(
-      'getOpenVpnCertificateStatus',
-      {'account_id': accountId, 'device_id': deviceId},
-    );
+    final Object? value = await _read<Object?>('getOpenVpnCertificateStatus', {
+      'account_id': accountId,
+      'device_id': deviceId,
+    });
     final Map<Object?, Object?> map = value is Map
         ? value.cast<Object?, Object?>()
         : const <Object?, Object?>{};
@@ -823,7 +886,7 @@ class NativeVpnBridge
     if (locationId != null && !isVpnIdentifier(locationId)) {
       throw const NativeVpnException('invalid_arguments');
     }
-    final value = await _invoke<Object?>('readPreparedTarget', <String, Object>{
+    final value = await _read<Object?>('readPreparedTarget', <String, Object>{
       'preference': preference.storageValue,
       if (locationId != null) 'location_id': locationId,
     });
@@ -873,7 +936,7 @@ class NativeVpnBridge
     required String locationId,
     required bool amnezia,
   }) async {
-    final value = await _invoke<Object?>(
+    final value = await _read<Object?>(
       'hasCachedProfile',
       _preparedProfileArguments(accountId, deviceId, locationId, amnezia),
     );
@@ -963,7 +1026,7 @@ class NativeVpnBridge
     required String accountId,
     required String deviceId,
   }) async {
-    final Object? value = await _invoke<Object?>(
+    final Object? value = await _read<Object?>(
       'stealthStatus',
       <String, Object>{'account_id': accountId, 'device_id': deviceId},
     );
@@ -980,6 +1043,9 @@ class NativeVpnBridge
       _invoke<void>('storageClearStealthEntries', <String, Object>{
         'account_id': accountId,
       });
+
+  @override
+  Future<bool> networkCutByUpdate() => UpdateNetwork.maybeCut();
 
   @override
   Future<NetworkReachability> networkReachability() async =>
@@ -1015,7 +1081,10 @@ class NativeVpnBridge
   });
 
   @override
-  Future<void> disconnect() => _invoke<void>('disconnect');
+  Future<void> disconnect() {
+    _withdrawPermission();
+    return _invoke<void>('disconnect');
+  }
 
   @override
   Future<int> getOpenVpnIdentityUse() async {
@@ -1042,7 +1111,7 @@ class NativeVpnBridge
     required String accountId,
     required String deviceId,
   }) async {
-    final value = await _invoke<Object?>('getOpenVpnRevocation', {
+    final value = await _read<Object?>('getOpenVpnRevocation', {
       'account_id': accountId,
       'device_id': deviceId,
     });
@@ -1080,11 +1149,11 @@ class NativeVpnBridge
 
   @override
   Future<String?> readStoredSessionPayload() =>
-      _invoke<String>('storageReadSession');
+      _read<String>('storageReadSession');
 
   @override
   Future<String?> readStoredSessionBinding() =>
-      _invoke<String>('storageReadSessionBinding');
+      _read<String>('storageReadSessionBinding');
 
   @override
   Future<void> writePendingSessionPayload(String payload) => _invoke<void>(
@@ -1130,12 +1199,14 @@ class NativeVpnBridge
         },
       );
 
+  /// Asked twice, native code resumes the request it wrote down, and renews an
+  /// access the server refused only once.
   Future<Object?> _invokeSession(
     String method,
     String? accountId, {
     bool force = false,
     Map<String, Object> extra = const <String, Object>{},
-  }) => _invoke<Object?>(method, <String, Object>{
+  }) => _read<Object?>(method, <String, Object>{
     if (accountId != null) 'account_id': accountId,
     if (force) 'force': true,
     ...extra,
@@ -1188,7 +1259,7 @@ class NativeVpnBridge
       _writeGuestCredential('storageWritePendingGuestCredential', credential);
 
   Future<String?> _readGuestCredential(String method) async {
-    final value = await _invokeGuest<Object?>(method);
+    final value = await _readGuest<Object?>(method);
     if (value == null) return null;
     if (value is! String || !_validGuestCredential(value)) {
       throw const NativeVpnException('secure_storage_corrupt');
@@ -1211,7 +1282,7 @@ class NativeVpnBridge
 
   @override
   Future<bool> readStoredGuestAutoResume() async {
-    final value = await _invokeGuest<Object?>('storageReadGuestAutoResume');
+    final value = await _readGuest<Object?>('storageReadGuestAutoResume');
     if (value == null) return false;
     if (value is! bool) {
       throw const NativeVpnException('secure_storage_corrupt');
@@ -1228,7 +1299,7 @@ class NativeVpnBridge
   @override
   Future<bool> readGuestOnboardingCompleted({required String userId}) async {
     _checkGuestOnboardingUserId(userId);
-    final value = await _invokeGuest<Object?>(
+    final value = await _readGuest<Object?>(
       'storageReadGuestOnboardingCompleted',
       <String, Object>{'account_id': userId},
     );
@@ -1261,16 +1332,19 @@ class NativeVpnBridge
   Future<SessionTerminationResult> clearStoredSession({
     bool expired = false,
     SessionEndCause? cause,
-  }) async => SessionTerminationResult.fromWire(
-    await _invoke<Object?>('storageClearSession', <String, Object>{
-      'session_expired': expired,
-      if (cause != null) 'reason': cause.name,
-    }),
-  );
+  }) async {
+    _withdrawPermission();
+    return SessionTerminationResult.fromWire(
+      await _invoke<Object?>('storageClearSession', <String, Object>{
+        'session_expired': expired,
+        if (cause != null) 'reason': cause.name,
+      }),
+    );
+  }
 
   @override
   Future<String?> readStoredCurrentDeviceId({required String accountId}) =>
-      _invoke<String>('storageReadCurrentDevice', <String, Object>{
+      _read<String>('storageReadCurrentDevice', <String, Object>{
         'account_id': accountId,
       });
 
@@ -1295,7 +1369,7 @@ class NativeVpnBridge
   Future<String?> readStoredLocationMigration({
     required String accountId,
     required String deviceId,
-  }) => _invoke<String>('storageReadLocationMigration', <String, Object>{
+  }) => _read<String>('storageReadLocationMigration', <String, Object>{
     'account_id': accountId,
     'device_id': deviceId,
   });
@@ -1322,7 +1396,7 @@ class NativeVpnBridge
 
   @override
   Future<String?> readStoredThemeMode() =>
-      _invoke<String>('storageReadThemeMode');
+      _read<String>('storageReadThemeMode');
 
   @override
   Future<void> writeStoredThemeMode(String value) =>
@@ -1330,7 +1404,7 @@ class NativeVpnBridge
 
   @override
   Future<String?> readReviewPromptState() =>
-      _invoke<String>('storageReadReviewPrompt');
+      _read<String>('storageReadReviewPrompt');
 
   @override
   Future<void> writeReviewPromptState(String value) => _invoke<void>(
@@ -1352,7 +1426,7 @@ class NativeVpnBridge
 
   @override
   Future<Set<String>> readExcludedApps() async {
-    final Object? value = await _invoke<Object?>('storageReadExcludedApps');
+    final Object? value = await _read<Object?>('storageReadExcludedApps');
     if (value == null) return const <String>{};
     try {
       if (value is! List) throw const FormatException('excluded_apps');
@@ -1389,7 +1463,7 @@ class NativeVpnBridge
   }
 
   @override
-  Future<String?> readStoredLocale() => _invoke<String>('storageReadLocale');
+  Future<String?> readStoredLocale() => _read<String>('storageReadLocale');
 
   @override
   Future<void> writeStoredLocale(String? value) => _invoke<void>(
@@ -1400,16 +1474,14 @@ class NativeVpnBridge
   );
 
   @override
-  Future<String?> readStoredProtocol() =>
-      _invoke<String>('storageReadProtocol');
+  Future<String?> readStoredProtocol() => _read<String>('storageReadProtocol');
 
   @override
   Future<void> writeStoredProtocol(String value) =>
       _invoke<void>('storageWriteProtocol', <String, Object>{'value': value});
 
   @override
-  Future<String?> readStoredLocation() =>
-      _invoke<String>('storageReadLocation');
+  Future<String?> readStoredLocation() => _read<String>('storageReadLocation');
 
   @override
   Future<void> writeStoredLocation(String value) =>
@@ -1417,7 +1489,7 @@ class NativeVpnBridge
 
   @override
   Future<bool?> readStoredVerificationNeeded({required String accountId}) =>
-      _invoke<bool>('storageReadVerificationNeeded', <String, Object>{
+      _read<bool>('storageReadVerificationNeeded', <String, Object>{
         'account_id': accountId,
       });
 
@@ -1450,9 +1522,29 @@ class NativeVpnBridge
         }
       });
 
-  Future<T?> _invokeGuest<T>(String method, [Object? arguments]) async {
+  /// [_invoke] for what only reads the storage, or gives again what it gave:
+  /// refused for a moment, it is asked again before anyone is told. A write is
+  /// not: whoever asked for it checks first that it is still wanted.
+  Future<T?> _read<T>(
+    String method, [
+    Object? arguments,
+    void Function()? check,
+  ]) => _reads.run(
+    () => _invoke<T>(method, arguments),
+    refused: (Object error) =>
+        error is NativeVpnException && error.isStorageRefusal,
+    check: check,
+  );
+
+  Future<T?> _invokeGuest<T>(String method, [Object? arguments]) =>
+      _checkedGuest(() => _invoke<T>(method, arguments));
+
+  Future<T?> _readGuest<T>(String method, [Object? arguments]) =>
+      _checkedGuest(() => _read<T>(method, arguments));
+
+  Future<T?> _checkedGuest<T>(Future<T?> Function() request) async {
     try {
-      return await _invoke<T>(method, arguments);
+      return await request();
     } on NativeVpnException catch (error) {
       // Even a syntactically valid, lowercase Base64URL credential must never
       // become a displayed platform error code if a plugin response is faulty.

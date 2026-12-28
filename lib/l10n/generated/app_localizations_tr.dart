@@ -40,6 +40,10 @@ class AppLocalizationsTr extends AppLocalizations {
       'Oturumunuz korundu. Hesabınızı geri yüklemek için yeniden deneyin; VPN bağlantısını burada hâlâ yönetebilirsiniz.';
 
   @override
+  String get network_cutByUpdate =>
+      'Uygulama, güncellendiğinden beri hiçbir sunucuya ulaşamadı: Android bazen uygulamanın ağ erişimini engeller. Cihazı yeniden başlatın.';
+
+  @override
   String get action_retry => 'Yeniden dene';
 
   @override
@@ -472,7 +476,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Başka bir VPN etkin. Her zaman açık VPN olarak ayarlıysa bu ayarı Android VPN ayarlarından kapatın.';
+      'Başka bir VPN etkin veya “Her zaman açık VPN” olarak ayarlı. İkinci durumda bu ayarı Android VPN ayarlarından kapatın.';
 
   @override
   String get status_unprotectedDetail =>
@@ -731,7 +735,7 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Bağlantıyı yeniden başlatın ve Android izin isteğini kabul edin.';
+      'Android isteğini kabul edin. Görünmüyorsa başka bir uygulamanın “Her zaman açık VPN” ayarını kapatın.';
 
   @override
   String get notice_wireguardTimeout_title => 'Sunucu yanıt vermiyor';
@@ -1002,6 +1006,18 @@ class AppLocalizationsTr extends AppLocalizations {
   String get notice_retryLater => 'Birkaç dakika sonra tekrar deneyin.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Çok fazla deneme yaptınız. Tekrar denemeden önce bekleyin; bu bir saate kadar sürebilir.';
+
+  @override
+  String get notice_claimPending =>
+      'Bu e-posta adresiyle bir aboneliğin ödemesi zaten yapıldı. Hesabı oluşturmak için size az önce gönderdiğimiz e-postayı açın.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Web sitesinde bu e-posta adresiyle devam eden bir satın alma işlemi var. İşlemi tamamlayın, iptal edin veya başka bir e-posta adresi kullanın.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1050,8 +1066,8 @@ class AppLocalizationsTr extends AppLocalizations {
       'system_vpn_resume_error_invalid': 'Geçersiz VPN sürdürme hatası',
       'wireguard_identity_store_failed': 'WireGuard kimliği kaydedilemedi',
       'wireguard_identity_unavailable': 'WireGuard kimliği kullanılamıyor',
-      'vpn_host_destroyed': 'Android VPN ana bilgisayarı durdu',
-      'vpn_host_unavailable': 'Android VPN ana bilgisayarı kullanılamıyor',
+      'vpn_host_destroyed': 'Android VPN bileşeni durduruldu',
+      'vpn_host_unavailable': 'Android VPN bileşeni kullanılamıyor',
       'vpn_permission_required': 'VPN izni gerekiyor',
       'vpn_permission_denied': 'VPN izni reddedildi',
       'vpn_permission_other_vpn': 'Başka bir VPN etkin',
@@ -1130,7 +1146,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'tunnel_active_for_another_account':
           'Başka bir hesabın tüneli hâlâ etkin',
       'tunnel_already_active': 'Yerel tünel zaten etkin',
-      'tunnel_stop_timeout': '$protocol durdurulamadı',
+      'tunnel_stop_timeout': '$protocol bağlantısının durduğu doğrulanamadı',
       'tunnel_disconnected': '$protocol kesintiye uğradı',
       'native_bridge_unavailable': 'Android köprüsü kullanılamıyor',
       'native_operation_failed': 'Android işlemi kesintiye uğradı',
@@ -1151,7 +1167,7 @@ class AppLocalizationsTr extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth kullanılamıyor',
       'stealth_handshake_timeout': 'Stealth yanıt vermedi',
       'cached_profile_unavailable': 'Kayıtlı bağlantı yok',
-      'other': 'Sınıflandırılmamış yerel VPN hatası',
+      'other': 'Bilinmeyen VPN hatası',
     });
     return '$_temp0';
   }
@@ -1361,13 +1377,13 @@ class AppLocalizationsTr extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth için etkin bir WireGuard profili gerekir. FuzeVPN’e erişilebildiğinde tekrar deneyin veya başka bir protokol seçin.',
       'stealth_engine_unavailable':
-          'Stealth bu cihazda başlatılamıyor. Otomatik veya WireGuard seçeneğini seçin.',
+          'Stealth bu cihazda başlatılamıyor. Başka bir protokol seçin.',
       'stealth_handshake_timeout':
-          'Tünel Stealth üzerinden yanıt vermedi. Daha sonra tekrar deneyin veya başka bir konum seçin.',
+          'Sunucu Stealth üzerinden yanıt vermedi. Daha sonra tekrar deneyin veya başka bir protokol seçin.',
       'cached_profile_unavailable':
           'FuzeVPN’e ulaşılamıyor ve bu konuma uyan kayıtlı bağlantı yok. Daha sonra tekrar deneyin.',
       'other':
-          'Belgelenmemiş bir yerel dal başarısız oldu. Aşağıda gösterilen tanılama kodunu desteğe gönderin.',
+          'VPN’de bilinmeyen bir hata oluştu. Aşağıda gösterilen kodu desteğe gönderin.',
     });
     return '$_temp0';
   }
@@ -1395,6 +1411,10 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN bağlantısı doğrulanamadı. Güvenlik amacıyla durduruldu. Tekrar deneyin.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Uygulama, korunan verilerini kaydedemedi. Cihazda yer açın, ardından tekrar deneyin.';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN profili iptal edildi';
@@ -1759,6 +1779,13 @@ class AppLocalizationsTr extends AppLocalizations {
       'Seçiminiz şimdilik uygulandı ancak kaydedilemedi. Uygulamayı kapattıktan sonra da korunması için tekrar deneyin.';
 
   @override
+  String get notice_choicesUnread_title => 'Seçimler okunamadı';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Uygulama, daha önce seçtiğiniz protokolü veya konumu okuyamadı. Gösterilen seçimleri kontrol edin.';
+
+  @override
   String get connection_androidDisconnectHint =>
       'Android VPN’i etkin tutmaya devam ederse açılan ayarlardan Her zaman açık VPN’i kapatın.';
 
@@ -2099,7 +2126,8 @@ class AppLocalizationsTr extends AppLocalizations {
       'Şu anda kullanılabilir plan yok. Daha sonra tekrar deneyin.';
 
   @override
-  String get billing_comingSoon => 'Abonelikler yakında kullanıma sunulacak.';
+  String get billing_purchaseRefused =>
+      'Bu hesapla şu anda abone olunamıyor. Bir ödeme veya iade hâlâ işleniyor olabilir ya da profiliniz eksik olabilir. Profilinizi FuzeVPN web sitesinde kontrol edin veya daha sonra tekrar deneyin.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2248,6 +2276,26 @@ class AppLocalizationsTr extends AppLocalizations {
       'Bu satın alım zaten bir FuzeVPN hesabına bağlı. Aboneliğinize erişmek için o hesapta oturum açın.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Hesap olmadan bu cihaz yeniden kaydedilemez. Aboneliğinizi burada kullanmak için hesabınızı oluşturun veya oturum açın.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Bu cihaz hesabınızdan kaldırıldı, bu yüzden VPN’i artık çalışamaz. VPN’i durdurun, ardından cihazı yeniden kaydetmek için hesabınızda oturum açın.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Uygulamanın eski kurulumları, aboneliğinizin tüm cihaz haklarını kullanıyor. Bunları görmek ve birini kaldırmak için hesabınızı oluşturun veya oturum açın.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Bu cihazın mevcut sunucusu dolu veya kullanılamıyor. Daha sonra tekrar deneyin. Konumu hemen değiştirmek için hesabınızı oluşturun veya oturum açın.';
+
+  @override
+  String get guest_removeDevice =>
+      'FuzeVPN’i bir hesapta oturum açmadan kullanıyorsunuz. Bu cihaz, kaldırıldıktan sonra aboneliğinize erişemeyebilir. Erişimi korumak için önce hesabınızı oluşturun veya oturum açın.';
+
+  @override
   String get guest_signOutWarning =>
       'Aynı Google Play hesabıyla satın alımları geri yükleyerek aboneliğinizi kurtarabilirsiniz.';
 
@@ -2294,6 +2342,15 @@ class AppLocalizationsTr extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Oturumunuz bu cihazda güvene alınamadı. Tekrar deneyin.';
+
+  @override
+  String get guest_storageLost =>
+      'Uygulamanın korunan verileri bu cihazda artık okunamıyor. Yeniden oturum açın.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Hesap olmadan abone olduysanız “$restore” seçeneğine dokunun.';
+  }
 
   @override
   String get guest_premiumRequired =>

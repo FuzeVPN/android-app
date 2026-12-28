@@ -603,7 +603,7 @@
       "official_sha256": "73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099",
       "license": "BSD-3-Clause",
       "runtime_patch": "android/third_party/wireguard-android/tunnel/tools/libwg-go/goruntime-go1.27.4-boottime.diff",
-      "runtime_patch_sha256": "8da409e78eb0ba5fa6ea5584f0e7608ab68efcfff2829ea8646b77e44bf9fe54",
+      "runtime_patch_sha256": "54f5641da83451033d23fbcb118aa19778991d8e42740eda088562e023442f1c",
       "runtime_patch_application": "tools/build_wireguard_native.ps1",
       "sha256": "73cfb8571aec0c01177687db87163d46aa20e9779672772891aa17654d9a6099",
       "file_count": 15638,
@@ -1267,11 +1267,11 @@
       "path": "android/source-distribution/modified/github.com/xtls/xray-core@v1.260327.1-0.20261109052709-676eaf66f8f0/app/proxyman/inbound/worker.go",
       "license": "MPL-2.0",
       "original_sha256": "670e88f15842e56b9b6cfd681618d2c737c34c4f9debf850935fb52fb6e196e6",
-      "sha256": "111c19dfda5e299a091f0c66380a5d84a250c2cee1849a5636ae1795f016ca44",
+      "sha256": "0675857770b882ea636f3fb27b0217aa86f06d22e41fa37fb1bc598f2f1cf989",
       "patch": "android/third_party/wireguard-android/tunnel/tools/libwg-go/xray-udp-queue.patch",
-      "patch_sha256": "b00c0aa2f4a3a328a6c7dea4e150791ccf00b9cfd010a997701c37c8d96ebabf",
+      "patch_sha256": "ba0ad20a5f15fe234af8796cc0654e9cc983bc566f2bba4e95c13e5c96d177f5",
       "patch_manifest": "android/third_party/wireguard-android/tunnel/tools/libwg-go/xray-udp-queue.json",
-      "patch_manifest_sha256": "08d43e5302bce1ae7326df82df18b0951a7378da43a76719f403f23de0d5798a"
+      "patch_manifest_sha256": "6a9b865a2803e4e98adbb954612adba7152b9395edd825243741d0b2fec744a8"
     },
     {
       "module": "github.com/xtls/xray-core",
@@ -1282,9 +1282,9 @@
       "original_sha256": "ed4ec0d02b7f4bed517f1326c534186e7648af81fe0c974f601a1e933666d0cd",
       "sha256": "3a7e02b5664e8662b0996772d6021fb94a096bfad5e367e9645297fe56c838fc",
       "patch": "android/third_party/wireguard-android/tunnel/tools/libwg-go/xray-udp-queue.patch",
-      "patch_sha256": "b00c0aa2f4a3a328a6c7dea4e150791ccf00b9cfd010a997701c37c8d96ebabf",
+      "patch_sha256": "ba0ad20a5f15fe234af8796cc0654e9cc983bc566f2bba4e95c13e5c96d177f5",
       "patch_manifest": "android/third_party/wireguard-android/tunnel/tools/libwg-go/xray-udp-queue.json",
-      "patch_manifest_sha256": "08d43e5302bce1ae7326df82df18b0951a7378da43a76719f403f23de0d5798a"
+      "patch_manifest_sha256": "6a9b865a2803e4e98adbb954612adba7152b9395edd825243741d0b2fec744a8"
     },
     {
       "module": "github.com/xtls/xray-core",
@@ -1295,9 +1295,9 @@
       "original_sha256": "57f294441278261976787f05a03aa3864691c1a076326909beb6c396ea3ce700",
       "sha256": "f02b86bc379e427d95a6d46605d4efb83f39316ec6a5f5546e159a743a747955",
       "patch": "android/third_party/wireguard-android/tunnel/tools/libwg-go/xray-udp-queue.patch",
-      "patch_sha256": "b00c0aa2f4a3a328a6c7dea4e150791ccf00b9cfd010a997701c37c8d96ebabf",
+      "patch_sha256": "ba0ad20a5f15fe234af8796cc0654e9cc983bc566f2bba4e95c13e5c96d177f5",
       "patch_manifest": "android/third_party/wireguard-android/tunnel/tools/libwg-go/xray-udp-queue.json",
-      "patch_manifest_sha256": "08d43e5302bce1ae7326df82df18b0951a7378da43a76719f403f23de0d5798a"
+      "patch_manifest_sha256": "6a9b865a2803e4e98adbb954612adba7152b9395edd825243741d0b2fec744a8"
     }
   ],
   "missing_sources": [],

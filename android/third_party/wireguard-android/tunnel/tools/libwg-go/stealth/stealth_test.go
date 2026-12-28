@@ -20,6 +20,7 @@ import (
 	"net"
 	"net/http"
 	"net/http/httptest"
+	"reflect"
 	"strings"
 	"sync"
 	"sync/atomic"
@@ -33,6 +34,7 @@ import (
 	xlog "github.com/xtls/xray-core/common/log"
 	xnet "github.com/xtls/xray-core/common/net"
 	"github.com/xtls/xray-core/common/session"
+	"github.com/xtls/xray-core/features/inbound"
 	"github.com/xtls/xray-core/features/outbound"
 	"github.com/xtls/xray-core/transport"
 	"github.com/xtls/xray-core/transport/internet"
@@ -412,6 +414,147 @@ func TestStopCancelsPendingDials(t *testing.T) {
 	}
 }
 
+// silentAddress (RFC 5737) stands for an entry whose network drops every packet.
+const silentAddress = "192.0.2.1"
+
+func silentServer(transport string) string {
+	extra := ""
+	if transport == TransportXHTTP {
+		extra = `,"path":"/p"`
+	}
+	return serverJSONText(silentAddress, 443, transport, "0123", extra)
+}
+
+// silentDialer leaves the dials of silentAddress unanswered, as net.Dialer does without any reply:
+// each lasts until its context ends, or Xray's 16 seconds. The others go through Xray's dialer.
+type silentDialer struct {
+	internet.DefaultSystemDialer
+	opened, pending atomic.Int32
+}
+
+func (d *silentDialer) Dial(ctx context.Context, source xnet.Address, destination xnet.Destination,
+	options *internet.SocketConfig) (net.Conn, error) {
+	if destination.Address.String() != silentAddress {
+		return d.DefaultSystemDialer.Dial(ctx, source, destination, options)
+	}
+	if ctx.Err() != nil {
+		return nil, ctx.Err()
+	}
+	d.opened.Add(1)
+	d.pending.Add(1)
+	defer d.pending.Add(-1)
+	ctx, cancel := context.WithTimeout(ctx, 16*time.Second)
+	defer cancel()
+	<-ctx.Done()
+	return nil, ctx.Err()
+}
+
+// silence puts a silentDialer behind the engine's dialer until the test ends.
+func silence(t *testing.T) *silentDialer {
+	t.Helper()
+	if err := registerController(); err != nil {
+		t.Fatal(err)
+	}
+	d := new(silentDialer)
+	internet.UseAlternativeSystemDialer(&trackingDialer{d})
+	t.Cleanup(func() { internet.UseAlternativeSystemDialer(&trackingDialer{&internet.DefaultSystemDialer{}}) })
+	return d
+}
+
+// The application gives each candidate about eight seconds and WireGuard sends an initiation every
+// five: a silent entry must hold neither the next candidate's initiation nor a socket.
+func TestSilentEntryIsLeftAtOnce(t *testing.T) {
+	for _, transport := range []string{TransportRaw, TransportXHTTP} {
+		t.Run(transport, func(t *testing.T) {
+			silent := silence(t)
+			install(t)
+			next := newEntry(t)
+			wg := wireGuard(t)
+			handle, local := start(t, wg, silentServer(transport))
+			dialling := func(opened int32) {
+				t.Helper()
+				send(t, wg, local)
+				if !eventually(5*time.Second, func() bool { return silent.pending.Load() == 1 }) || silent.opened.Load() != opened {
+					t.Fatalf("%d dials pending, %d opened", silent.pending.Load(), silent.opened.Load())
+				}
+			}
+			dialling(1)
+			if code := Switch(handle, []byte(next.server())); code != 0 {
+				t.Fatalf("switch: %d", code)
+			}
+			abandoned := eventually(time.Second, func() bool { return silent.pending.Load() == 0 })
+			// A single initiation, half a second after the switch: WireGuard's next one is five seconds away.
+			time.Sleep(500 * time.Millisecond)
+			send(t, wg, local)
+			next.await(t, 3*time.Second)
+			if !abandoned || silent.opened.Load() != 1 {
+				t.Fatalf("after the switch: dial abandoned %v, %d opened", abandoned, silent.opened.Load())
+			}
+			if code := Switch(handle, []byte(silentServer(transport))); code != 0 {
+				t.Fatalf("switch back: %d", code)
+			}
+			time.Sleep(500 * time.Millisecond)
+			dialling(2)
+			Stop(handle)
+			if !eventually(time.Second, func() bool { return silent.pending.Load() == 0 }) || silent.opened.Load() != 2 {
+				t.Fatalf("after stop: %d dials pending, %d opened", silent.pending.Load(), silent.opened.Load())
+			}
+		})
+	}
+}
+
+// forgetSession takes the running session out of the local entry's table (worker.go), once. The end
+// of a session did that to its successor when a datagram opened it between the close of the previous
+// connection and its removal: an instant too short to be hit from here.
+func forgetSession(t *testing.T) {
+	t.Helper()
+	handler, err := current.xray.GetFeature(inbound.ManagerType()).(inbound.Manager).GetHandler(context.Background(), inboundTag)
+	if err != nil {
+		t.Fatal(err)
+	}
+	worker := reflect.ValueOf(handler).Elem().FieldByName("workers").Index(0).Elem().Elem()
+	access := (*sync.RWMutex)(unsafe.Pointer(worker.FieldByName("RWMutex").UnsafeAddr()))
+	field := worker.FieldByName("activeConn")
+	table := reflect.NewAt(field.Type(), unsafe.Pointer(field.UnsafeAddr())).Elem()
+	access.Lock()
+	defer access.Unlock()
+	if table.Len() != 1 {
+		t.Fatalf("%d sessions in the local entry", table.Len())
+	}
+	table.Clear()
+}
+
+// The end of a session must leave the place of the next one alone. Otherwise each datagram of
+// WireGuard opens a session that replaces the previous one before it is negotiated, whose end frees
+// the new place in turn: the tunnel carries nothing any more.
+func TestEndOfASessionLeavesTheNextOneAlone(t *testing.T) {
+	for _, transport := range []string{TransportRaw, TransportXHTTP} {
+		t.Run(transport, func(t *testing.T) {
+			install(t)
+			e := newEntry(t)
+			wg := wireGuard(t)
+			extra := ""
+			if transport == TransportXHTTP {
+				extra = `,"path":"/p"`
+			}
+			_, local := start(t, wg, serverJSONText("127.0.0.1", e.port(), transport, "0123", extra))
+			send(t, wg, local)
+			e.await(t, 5*time.Second)
+			forgetSession(t)
+			for i := 0; i < 100; i++ {
+				send(t, wg, local)
+				time.Sleep(5 * time.Millisecond)
+			}
+			current.guard.lock.Lock()
+			sessions := current.guard.session
+			current.guard.lock.Unlock()
+			if sessions != 2 { // the first one and the one that replaced it
+				t.Fatalf("%d sessions for 100 datagrams", sessions)
+			}
+		})
+	}
+}
+
 func TestPortInUse(t *testing.T) {
 	install(t)
 	busy, err := net.ListenUDP("udp4", &net.UDPAddr{IP: net.IPv4(127, 0, 0, 1)})
@@ -551,6 +694,7 @@ func TestStopAndSwitchCloseXHTTPConnections(t *testing.T) {
 	if goneTracked || !keptTracked {
 		t.Fatalf("tracked: closed connection %v, open connection %v", goneTracked, keptTracked)
 	}
+	stale := connectionGeneration()
 	if code := Switch(handle, []byte(xhttp(second))); code != 0 {
 		t.Fatalf("switch: %d", code)
 	}
@@ -573,7 +717,6 @@ func TestStopAndSwitchCloseXHTTPConnections(t *testing.T) {
 	connections.lock.Lock()
 	delete(connections.open, late)
 	connections.lock.Unlock()
-	stale := connectionGeneration() - 1
 	if track(stale, late) {
 		t.Fatal("a connection of the previous candidate was tracked")
 	}

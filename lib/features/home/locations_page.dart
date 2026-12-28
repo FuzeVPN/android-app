@@ -215,10 +215,14 @@ class _LocationsPageState extends State<LocationsPage> {
 
   Future<void> _confirmLocationChange(Location location) async {
     final controller = widget.controller;
-    if (_confirmingChange ||
-        _askingChange ||
-        !controller.canChangeLocation ||
-        _currentLocationId(controller) == location.id) {
+    if (_confirmingChange || _askingChange || !controller.canChangeLocation) {
+      return;
+    }
+    if (_currentLocationId(controller) == location.id) {
+      if (controller.isLocationPreferenceUnsaved) {
+        widget.onLocationSelected();
+        await controller.selectLocation(location);
+      }
       return;
     }
     final account = controller.profile?.userId;
@@ -329,6 +333,15 @@ class _LocationsPageState extends State<LocationsPage> {
         child: _PageBody(
           controller: _scroll,
           onRefresh: controller.refreshLocations,
+          noticesOf: controller,
+          errors: <Widget>[
+            // The stars are all along the list.
+            if (controller.favoritesSaveFailed)
+              _PageError(
+                key: const ValueKey('locations-favorite-error'),
+                text: context.copy('locations.favoriteSaveFailed'),
+              ),
+          ],
           children: [
             FuzePageHeader(
               title: context.copy('nav.locations'),
@@ -486,13 +499,6 @@ class _LocationsPageState extends State<LocationsPage> {
               ),
             ),
             const SizedBox(height: 18),
-            if (controller.notice != null) ...[
-              NoticeCard(
-                notice: controller.notice,
-                onDismiss: controller.clearNotice,
-              ),
-              const SizedBox(height: 12),
-            ],
             if (controller.favoritesLoadFailed) ...[
               Semantics(
                 liveRegion: true,
@@ -516,17 +522,6 @@ class _LocationsPageState extends State<LocationsPage> {
               Text(
                 context.copy('locations.favoritesLoading'),
                 key: const ValueKey('locations-favorites-loading'),
-              ),
-              const SizedBox(height: 12),
-            ],
-            if (controller.favoritesSaveFailed) ...[
-              Semantics(
-                liveRegion: true,
-                child: Text(
-                  context.copy('locations.favoriteSaveFailed'),
-                  key: const ValueKey('locations-favorite-error'),
-                  style: TextStyle(color: scheme.error),
-                ),
               ),
               const SizedBox(height: 12),
             ],
@@ -636,7 +631,7 @@ class _LocationsPageState extends State<LocationsPage> {
           target == null ||
               _confirmingChange ||
               !widget.controller.canChangeLocation ||
-              target.id == _currentLocationId(widget.controller)
+              _nothingToChoose(widget.controller, target)
           ? null
           : () => _confirmLocationChange(target),
       onBrowse: onBrowse,
@@ -1070,6 +1065,7 @@ class LocationRow extends StatelessWidget {
         (selected && controller.isTunnelActive);
     final locked =
         !selectionEnabled || !controller.canChangeLocation || !compatible;
+    final choosable = !locked && !_nothingToChoose(controller, location);
     final favorite = controller.isFavoriteLocation(location.id);
     final country = locationCountryName(
       location,
@@ -1133,11 +1129,11 @@ class LocationRow extends StatelessWidget {
           Expanded(
             child: Semantics(
               button: true,
-              enabled: !locked && !selected,
+              enabled: choosable,
               selected: selected,
               child: InkWell(
                 key: ValueKey('select-location-${location.id}'),
-                onTap: locked || selected ? null : onSelected,
+                onTap: choosable ? onSelected : null,
                 child: Padding(
                   padding: const EdgeInsetsDirectional.fromSTEB(16, 20, 4, 20),
                   child: LayoutBuilder(
@@ -1245,6 +1241,11 @@ String _locationLockMessage(
       ? 'connection.renewAmneziaBody'
       : 'locations.changeBusy',
 );
+
+/// Already in use, and saved: one that is not saved can be chosen again.
+bool _nothingToChoose(VpnAppController controller, Location location) =>
+    _currentLocationId(controller) == location.id &&
+    !controller.isLocationPreferenceUnsaved;
 
 String? _currentLocationId(VpnAppController controller) =>
     controller.isTunnelActive

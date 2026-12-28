@@ -120,8 +120,18 @@
             android:exported="false"
             android:stopWithTask="false" />
 
-        <!-- Its pending job marks the sentinel as armed; a force stop cancels it. Never runs
-             before 30 days. -->
+        <!-- Android ends the app to update it, and restarts neither its tunnel nor the sentinel:
+             the new version restores the tunnel an armed sentinel stood for. -->
+        <receiver
+            android:name="com.fuzevpn.android.SystemVpnUpdateReceiver"
+            android:exported="false">
+            <intent-filter>
+                <action android:name="android.intent.action.MY_PACKAGE_REPLACED" />
+            </intent-filter>
+        </receiver>
+
+        <!-- Its pending job, due in 30 days, marks the sentinel as armed; a force stop cancels
+             it. Two short jobs of its own follow an update of the app. -->
         <service
             android:name="com.fuzevpn.android.SystemVpnRestartMark"
             android:exported="false"

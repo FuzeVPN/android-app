@@ -54,6 +54,20 @@ class VpnStateTest {
         assertEquals(VpnProtocol.WIREGUARD, VpnProtocol.fromWireValue("wireguard"))
     }
 
+    // Why an OpenVPN recovery or a system start does not end is told while it goes on, and leaves with it.
+    @Test fun aRecoveryIssueIsSentOnlyWhileARecoveryOrARestoreGoesOn() {
+        fun issue(status: VpnStatus, protocol: VpnProtocol, code: String?) = VpnState(status = status, protocol = protocol,
+            messageCode = code, recoveryIssue = "secure_storage_read_failed").toChannelMap()["recovery_issue"]
+        assertEquals("secure_storage_read_failed", issue(VpnStatus.CONNECTING, VpnProtocol.OPENVPN, "openvpn_reconnecting"))
+        for (protocol in VpnProtocol.entries) {
+            assertEquals("secure_storage_read_failed", issue(VpnStatus.CONNECTING, protocol, "system_vpn_restoring"))
+        }
+        assertNull(issue(VpnStatus.CONNECTING, VpnProtocol.OPENVPN, null))
+        assertNull(issue(VpnStatus.CONNECTING, VpnProtocol.WIREGUARD, "wireguard_recovering"))
+        assertNull(issue(VpnStatus.ERROR, VpnProtocol.OPENVPN, "openvpn_recovery_exhausted"))
+        assertNull(issue(VpnStatus.CONNECTED, VpnProtocol.OPENVPN, null))
+    }
+
     // Split tunneling: the list saved when the tunnel started, named only while it is connected.
     @Test fun excludedAppsAreNamedOnlyWhileConnected() {
         val apps = listOf("com.example.game", "org.example.bank")

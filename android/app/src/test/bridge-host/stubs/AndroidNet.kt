@@ -21,6 +21,9 @@ class CellularNetwork(val apn: String = "internet") : Network()
 open class NetworkCapabilities {
     open fun hasCapability(capability: Int): Boolean = true
     open fun hasTransport(transport: Int): Boolean = false
+    /** From Android 11: the app of a VPN, told to that app only; -1 (INVALID_UID) to any other. */
+    open val ownerUid: Int get() =
+        if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.R) throw NoSuchMethodError("getOwnerUid") else -1
     companion object {
         const val TRANSPORT_VPN = 4
         const val NET_CAPABILITY_INTERNET = 12
@@ -29,6 +32,7 @@ open class NetworkCapabilities {
         const val NET_CAPABILITY_NOT_VPN = 15
         const val NET_CAPABILITY_VALIDATED = 16
         const val NET_CAPABILITY_CAPTIVE_PORTAL = 17
+        const val NET_CAPABILITY_FOREGROUND = 19
         /** A physical network whose validation failed or was lost (no Internet), without a portal to sign in to. */
         val unvalidated = object : NetworkCapabilities() {
             override fun hasCapability(capability: Int) =
@@ -126,8 +130,9 @@ open class ConnectivityManager {
          * test waits for one more to know that a look completed.
          */
         val defaultReads = AtomicInteger()
-        /** Another app's VPN network, listed while set. */
+        /** Another app's VPN network, listed while set, or this app's own once its process died ([vpnIsOurs]). */
         @Volatile var vpn: Network? = null
+        @Volatile var vpnIsOurs = false
         /** False: that VPN belongs to another profile or user and does not carry this app. */
         @Volatile var vpnCoversApp = true
         private val lock = Any()
@@ -142,6 +147,7 @@ open class ConnectivityManager {
             linkProperties.clear()
             defaultReads.set(0)
             vpn = null
+            vpnIsOurs = false
             vpnCoversApp = true
         }
         private fun listedDefault() = defaultNetwork?.takeIf { it in physicalNetworks }
@@ -161,6 +167,7 @@ open class ConnectivityManager {
         private val vpnCapabilities = object : NetworkCapabilities() {
             override fun hasCapability(capability: Int) = capability != NET_CAPABILITY_NOT_VPN
             override fun hasTransport(transport: Int) = transport == TRANSPORT_VPN
+            override val ownerUid: Int get() = super.ownerUid.let { if (vpnIsOurs) android.os.Process.myUid() else it }
         }
     }
 }

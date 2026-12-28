@@ -127,6 +127,12 @@ class _TelevisionRemoteState extends State<TelevisionRemote> {
   }
 }
 
+/// Closes the keyboard. A button keeps the focus, for a remote to go on from
+/// there: `FocusScope.unfocus` hands it to the page behind this one.
+void closeKeyboard() {
+  if (_focusedField() != null) FocusManager.instance.primaryFocus!.unfocus();
+}
+
 /// The text field that holds the focus, if any.
 EditableTextState? _focusedField([BuildContext? context]) {
   final BuildContext? focused =

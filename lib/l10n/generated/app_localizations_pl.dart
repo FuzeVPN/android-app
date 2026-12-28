@@ -40,6 +40,10 @@ class AppLocalizationsPl extends AppLocalizations {
       'Twoja sesja została zachowana. Spróbuj ponownie, aby przywrócić konto; nadal możesz tutaj zarządzać połączeniem VPN.';
 
   @override
+  String get network_cutByUpdate =>
+      'Od czasu aktualizacji aplikacja nie połączyła się z żadnym serwerem: Android czasami blokuje jej sieć. Uruchom ponownie urządzenie.';
+
+  @override
   String get action_retry => 'Spróbuj ponownie';
 
   @override
@@ -477,7 +481,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Aktywny jest inny VPN. Jeśli jest ustawiony jako „Stały VPN”, wyłącz to w ustawieniach VPN Androida.';
+      'Inny VPN jest aktywny lub ustawiony jako „Stały VPN”. W tym drugim przypadku wyłącz tę opcję w ustawieniach VPN Androida.';
 
   @override
   String get status_unprotectedDetail =>
@@ -735,7 +739,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Uruchom połączenie ponownie i zaakceptuj żądanie uprawnienia Androida.';
+      'Zaakceptuj żądanie Androida. Jeśli się nie pojawia, wyłącz „Stały VPN” dla innej aplikacji.';
 
   @override
   String get notice_wireguardTimeout_title => 'Serwer nie odpowiada';
@@ -896,7 +900,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'not_found': 'Nie znaleziono elementu',
       'invalid_openvpn_csr': 'Nieprawidłowa tożsamość OpenVPN',
       'openvpn_profile_exists': 'Profil OpenVPN już istnieje',
-      'openvpn_profile_revoked': 'Profil OpenVPN odebrany',
+      'openvpn_profile_revoked': 'Profil OpenVPN unieważniony',
       'openvpn_operation_pending': 'Trwa operacja OpenVPN',
       'openvpn_operation_terminal': 'Operacja OpenVPN przerwana',
       'openvpn_address_unavailable': 'Adres OpenVPN niedostępny',
@@ -1000,6 +1004,18 @@ class AppLocalizationsPl extends AppLocalizations {
   String get notice_retryLater => 'Spróbuj ponownie za chwilę.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Zbyt wiele prób. Zaczekaj przed ponowną próbą: może to potrwać do godziny.';
+
+  @override
+  String get notice_claimPending =>
+      'Subskrypcja dla tego adresu e-mail została już opłacona. Aby utworzyć konto, otwórz e-mail, który właśnie do Ciebie wysłaliśmy.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Na stronie trwa zakup z użyciem tego adresu e-mail. Dokończ lub anuluj zakup albo użyj innego adresu.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1097,7 +1113,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'tls_handshake_rejected': 'Odrzucono negocjację TLS OpenVPN',
       'tls_version_rejected': 'Niekompatybilna wersja TLS OpenVPN',
       'tls_certificate_expired': 'Certyfikat TLS wygasł',
-      'tls_certificate_revoked': 'Certyfikat TLS został odebrany',
+      'tls_certificate_revoked': 'Certyfikat TLS został unieważniony',
       'transport_failed': 'Serwer OpenVPN nieosiągalny',
       'tun_configuration_rejected':
           'Nie można było utworzyć interfejsu OpenVPN',
@@ -1160,7 +1176,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth niedostępny',
       'stealth_handshake_timeout': 'Stealth nie odpowiedział',
       'cached_profile_unavailable': 'Brak zapisanego połączenia',
-      'other': 'Niesklasyfikowany natywny błąd VPN',
+      'other': 'Nieznany błąd VPN',
     });
     return '$_temp0';
   }
@@ -1277,7 +1293,7 @@ class AppLocalizationsPl extends AppLocalizations {
       'tls_certificate_expired':
           'Certyfikat przedstawiony podczas połączenia wygasł.',
       'tls_certificate_revoked':
-          'Certyfikat przedstawiony podczas połączenia został odebrany.',
+          'Certyfikat przedstawiony podczas połączenia został unieważniony.',
       'transport_failed':
           'Serwer OpenVPN nie odpowiada w bieżącej sieci. Spróbuj ponownie za chwilę.',
       'tun_configuration_rejected':
@@ -1369,13 +1385,13 @@ class AppLocalizationsPl extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth wymaga aktywnego profilu WireGuard. Spróbuj ponownie, gdy połączenie z FuzeVPN będzie możliwe, lub wybierz inny protokół.',
       'stealth_engine_unavailable':
-          'Stealth nie może się uruchomić na tym urządzeniu. Wybierz Automatyczny lub WireGuard.',
+          'Stealth nie może się uruchomić na tym urządzeniu. Wybierz inny protokół.',
       'stealth_handshake_timeout':
-          'Tunel nie odpowiedział przez Stealth. Spróbuj później lub wybierz inną lokalizację.',
+          'Serwer nie odpowiedział przez Stealth. Spróbuj później lub wybierz inny protokół.',
       'cached_profile_unavailable':
           'FuzeVPN jest nieosiągalny i żadne zapisane połączenie nie pasuje do tej lokalizacji. Spróbuj później.',
       'other':
-          'Nieudokumentowana natywna gałąź zakończyła się błędem. Wyślij pokazany poniżej kod diagnostyczny do pomocy technicznej.',
+          'Wystąpił nieznany błąd VPN. Wyślij pokazany poniżej kod do pomocy technicznej.',
     });
     return '$_temp0';
   }
@@ -1405,11 +1421,15 @@ class AppLocalizationsPl extends AppLocalizations {
       'Nie można było potwierdzić połączenia OpenVPN. Zostało ono zatrzymane dla bezpieczeństwa. Spróbuj ponownie.';
 
   @override
-  String get openvpnCleanup_title => 'Profil OpenVPN odebrany';
+  String get notice_secureWriteFailed_message =>
+      'Aplikacja nie mogła zapisać swoich chronionych danych. Zwolnij miejsce na urządzeniu i spróbuj ponownie.';
+
+  @override
+  String get openvpnCleanup_title => 'Profil OpenVPN unieważniony';
 
   @override
   String get openvpnCleanup_working =>
-      'Zatrzymywanie i usuwanie odebranego profilu OpenVPN…';
+      'Zatrzymywanie i usuwanie unieważnionego profilu OpenVPN…';
 
   @override
   String get openvpnCleanup_stopFailed =>
@@ -1417,11 +1437,11 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get openvpnCleanup_cleanupFailed =>
-      'Nie można było całkowicie usunąć odebranego profilu OpenVPN. Spróbuj ponownie wyczyścić profil.';
+      'Nie można było całkowicie usunąć unieważnionego profilu OpenVPN. Spróbuj ponownie wyczyścić profil.';
 
   @override
   String get openvpnCleanup_complete =>
-      'Odebrany profil OpenVPN został usunięty. Dotknij opcji Połącz, aby utworzyć nowy profil.';
+      'Unieważniony profil OpenVPN został usunięty. Dotknij opcji Połącz, aby utworzyć nowy profil.';
 
   @override
   String get network_title => 'Konfiguracja sieci';
@@ -1463,7 +1483,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'VPN zawsze włączony; włącz blokowanie połączeń poza VPN';
+      'Stały VPN jest włączony; włącz blokowanie połączeń poza VPN';
 
   @override
   String get protection_inactive => 'Ochrona systemu nieaktywna';
@@ -1479,7 +1499,7 @@ class AppLocalizationsPl extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android zarządza funkcją VPN zawsze włączony oraz blokowaniem połączeń poza VPN. Sprawdź, czy wybrano FuzeVPN, i włącz blokowanie w ustawieniach systemu.';
+      'Android zarządza funkcją „Stały VPN” oraz blokowaniem połączeń poza VPN. Sprawdź, czy wybrano FuzeVPN, i włącz blokowanie w ustawieniach systemu.';
 
   @override
   String get protection_dialogOpen => 'Otwórz ustawienia';
@@ -1772,6 +1792,13 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'Twój wybór jest teraz zastosowany, ale nie można go było zapisać. Spróbuj ponownie, aby zachować go po zamknięciu aplikacji.';
+
+  @override
+  String get notice_choicesUnread_title => 'Nie odczytano Twoich wyborów';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Aplikacja nie mogła odczytać wybranego wcześniej protokołu lub lokalizacji. Sprawdź te, które są teraz wyświetlane.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2123,7 +2150,8 @@ class AppLocalizationsPl extends AppLocalizations {
       'Obecnie nie ma dostępnych planów. Spróbuj później.';
 
   @override
-  String get billing_comingSoon => 'Subskrypcje będą dostępne wkrótce.';
+  String get billing_purchaseRefused =>
+      'Na tym koncie nie można teraz wykupić subskrypcji. Być może trwa jeszcze płatność lub zwrot środków albo Twój profil jest niekompletny: sprawdź go na stronie FuzeVPN lub spróbuj później.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2273,6 +2301,26 @@ class AppLocalizationsPl extends AppLocalizations {
       'Ten zakup jest już powiązany z kontem FuzeVPN. Zaloguj się na to konto, aby korzystać z subskrypcji.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Bez konta nie można ponownie zarejestrować tego urządzenia. Utwórz konto lub zaloguj się, aby korzystać tutaj ze swojej subskrypcji.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'To urządzenie zostało usunięte z Twojego konta, więc jego VPN nie może już działać. Zatrzymaj go, a potem zaloguj się na swoje konto, aby znów zarejestrować urządzenie.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Starsze instalacje aplikacji zajmują wszystkie miejsca na urządzenia w Twojej subskrypcji. Utwórz konto lub zaloguj się, aby je zobaczyć i usunąć jedną z nich.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Obecny serwer tego urządzenia jest pełny lub niedostępny. Spróbuj później. Aby zmienić lokalizację już teraz, utwórz konto lub zaloguj się.';
+
+  @override
+  String get guest_removeDevice =>
+      'Korzystasz z FuzeVPN bez zalogowania się na konto. Po usunięciu to urządzenie może stracić dostęp do Twojej subskrypcji. Aby zachować ten dostęp, najpierw utwórz konto lub zaloguj się.';
+
+  @override
   String get guest_signOutWarning =>
       'Możesz odzyskać subskrypcję, przywracając zakupy na tym samym koncie Google Play.';
 
@@ -2319,6 +2367,15 @@ class AppLocalizationsPl extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Nie udało się zabezpieczyć sesji na tym urządzeniu. Spróbuj ponownie.';
+
+  @override
+  String get guest_storageLost =>
+      'Chronionych danych aplikacji nie można już odczytać na tym urządzeniu. Zaloguj się ponownie.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Jeśli masz subskrypcję wykupioną bez konta, wybierz „$restore”.';
+  }
 
   @override
   String get guest_premiumRequired => 'Wybierz subskrypcję, aby aktywować VPN.';

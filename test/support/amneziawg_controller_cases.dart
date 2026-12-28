@@ -137,6 +137,7 @@ mixin _AmneziaApiSupport on _FakeApi implements AmneziaApiRepository {
     required String deviceId,
   }) async {
     revokedAmnezia.add((token, deviceId));
+    await pause('revokeAmneziaProfile');
     if (revokeNetworkFailures.isNotEmpty) {
       throw revokeNetworkFailures.removeAt(0);
     }
@@ -774,6 +775,53 @@ void amneziaControllerTests() {
       },
     );
 
+    // « Se connecter » asks for this renewal: its failure is the reason the
+    // status card gives, whatever step it comes from.
+    for (final (what, code, prepare)
+        in <(String, String, void Function(_AmneziaHarness))>[
+          (
+            'the list cannot be read',
+            'target_unavailable',
+            (h) => h.api.hooks['listDevices'] = () async =>
+                throw const ApiException(
+                  statusCode: 503,
+                  errorCode: 'node_unavailable',
+                ),
+          ),
+          (
+            'the key cannot be erased',
+            'identity_renewal_unexpected',
+            (h) => h.tunnel.hooks['clearAmneziaIdentity'] = () async =>
+                throw const NativeVpnException('secure_storage_read_failed'),
+          ),
+          (
+            'the new key is refused',
+            'server_full',
+            (h) => h.api.enrolmentFailure = const ApiException(
+              statusCode: 409,
+              errorCode: 'server_full',
+            ),
+          ),
+        ]) {
+      test('a confirmed renewal says why it did not connect: $what', () async {
+        final h = await _amneziaHarness(profiles: {awg});
+        h.api.profiles.clear();
+        h.api.updateDevices();
+        h.api.enrolmentFailure = const ApiException(
+          statusCode: 409,
+          errorCode: 'device_identity_revoked',
+        );
+        await h.controller.connect();
+        expect(h.controller.amneziaRenewalRequired, isTrue);
+        h.api.enrolmentFailure = null;
+        prepare(h);
+        await h.controller.confirmAmneziaRenewal();
+        expect(h.tunnel.amneziaConnections, isEmpty);
+        expect(h.controller.notice?.arguments['code'], code);
+        expect(h.controller.connectionFailure, same(h.controller.notice));
+      });
+    }
+
     test('a failed device listing can never trigger a replacement', () async {
       final h = await _amneziaHarness(profiles: {awg});
       h.api.hooks['listDevices'] = () async {
@@ -1066,6 +1114,69 @@ void amneziaControllerTests() {
           expect(h.store.deviceIds['user-a'], 'device-current');
         },
       );
+    }
+
+    // The delay of a 429 holds the account: every location waits for it. That
+    // of a 503 only says that one server is unavailable.
+    for (final (status, code, asked) in [
+      (429, 'rate_limited', false),
+      (503, 'node_unavailable', true),
+      (503, 'capacity_unavailable', true),
+    ]) {
+      for (final running in [false, true]) {
+        test('$status $code with a delay at one location '
+            '${asked ? 'leaves another one free' : 'holds the others'} '
+            '(tunnel running: $running)', () async {
+          final h = await _deviceHarness(
+            preference: ProtocolPreference.amneziaWg,
+            profiles: const {wg},
+            prepare: (server, _) => server.enrolmentFailure = ApiException(
+              statusCode: status,
+              errorCode: code,
+              retryAfterSeconds: 600,
+            ),
+          );
+          await h.controller.connect();
+          await pumpEventQueue();
+          expect(h.controller.isConnected, isFalse);
+          expect(h.controller.notice?.arguments['seconds'], greaterThan(590));
+          final attached = h.server.attachedAmnezia.length;
+          h.server.enrolmentFailure = null;
+          if (running) {
+            h.controller.tunnelState = h.tunnel.state = const VpnRuntimeState(
+              phase: VpnRuntimePhase.connected,
+              protocol: wg,
+              locationId: 'frankfurt-01',
+            );
+          }
+          final other = h.server.locationsResult.last;
+          await h.controller.changeLocationAndConnect(other);
+          await pumpEventQueue();
+          expect(
+            h.controller.locations.map((item) => item.id),
+            contains(other.id),
+          );
+          if (!asked) {
+            expect(h.server.attachedAmnezia, hasLength(attached));
+            expect(h.server.startMigrationCalls, isEmpty);
+            expect(h.controller.isConnected, running);
+            expect(h.controller.notice?.messageKey, 'notice.retryAfter');
+            return;
+          }
+          expect(h.server.at.id, other.id);
+          expect(h.controller.isConnected, isTrue);
+          expect(h.controller.tunnelState.protocol, awg);
+          expect(h.controller.tunnelState.locationId, other.id);
+          // The first one still waits, and is not asked meanwhile.
+          await h.controller.disconnect();
+          await h.controller.changeLocationAndConnect(
+            h.server.locationsResult.first,
+          );
+          await pumpEventQueue();
+          expect(h.server.at.id, other.id);
+          expect(h.controller.notice?.messageKey, 'notice.retryAfter');
+        });
+      }
     }
 
     test(
@@ -1522,6 +1633,166 @@ void amneziaControllerTests() {
       expect(h.api.registerDeviceCalls, hasLength(1));
       expect(h.tunnel.wireGuardConnections, hasLength(1));
       expect(h.controller.selectedLocation?.id, _frankfurt02.id);
+    });
+
+    // The API lets such a session register one device, once: removed with its
+    // last profile, that device would be lost to it.
+    group('a session limited to a device whose only profile is AmneziaWG', () {
+      const claimedElsewhere = UserProfile(
+        userId: 'user-a',
+        profileRedacted: true,
+        canManageAccount: false,
+      );
+      Future<_AmneziaHarness> opened({required bool guest}) async {
+        final h = await _amneziaHarness(
+          profiles: {awg},
+          guest: true,
+          preference: ProtocolPreference.wireGuard,
+        );
+        if (!guest) {
+          h.api.profilesByToken['session-a'] = claimedElsewhere;
+          await h.controller.refreshGuestAccount();
+        }
+        expect(h.controller.profile?.isGuest, guest);
+        expect(h.controller.profile?.canManageAccount, isFalse);
+        return h;
+      }
+
+      for (final guest in [true, false]) {
+        test('keeps it through a change of location (guest: $guest)', () async {
+          final h = await opened(guest: guest);
+          h.api.hooks['attachWireGuardProfile'] = () async =>
+              expect(h.api.revokedAmnezia, isEmpty);
+          // The API moves the device of the key it already knows.
+          h.api.deviceConfiguration = _wireGuardConfigurationFor(
+            'device-current',
+          );
+          await h.controller.changeLocationAndConnect(_frankfurt02);
+          expect(h.api.attachedWireGuard, hasLength(1));
+          expect(h.api.attachedWireGuard.single.$2, 'device-current');
+          expect(
+            h.api.registerDeviceCalls.single.publicKey,
+            h.api.attachedWireGuard.single.$3,
+          );
+          expect(h.api.revokedAmnezia, [binding]);
+          expect(h.api.profiles, {wg});
+          expect(h.api.revokeDeviceIds, isEmpty);
+          expect(h.tunnel.clearedAccountIds, isEmpty);
+          expect(h.controller.currentDeviceId, 'device-current');
+          expect(h.tunnel.wireGuardConnections, hasLength(1));
+          expect(h.controller.selectedLocation?.id, _frankfurt02.id);
+          expect(h.controller.notice, isNull);
+        });
+
+        test('stays where it is without another profile (guest: $guest)', () async {
+          final h = await opened(guest: guest);
+          h.api.attachWireGuardFailures.add(
+            const ApiException(
+              statusCode: 409,
+              errorCode: 'wireguard_profile_exists',
+            ),
+          );
+          await h.controller.changeLocationAndConnect(_frankfurt02);
+          expect(h.api.revokedAmnezia, isEmpty);
+          expect(h.tunnel.clearedAccountIds, isEmpty);
+          expect(h.controller.hasAmneziaProfile, isTrue);
+          expect(h.controller.currentDeviceId, 'device-current');
+          expect(h.controller.notice?.titleKey, 'devices.title');
+          expect(h.controller.notice?.messageKey, 'guest.deviceBlocked');
+          expect(h.controller.noticeNeedsAccount, isTrue);
+          // Its device is still there.
+          expect(h.controller.deviceNeedsAccount, isFalse);
+        });
+      }
+
+      // The API attaches that profile where the device still is: what it
+      // refuses there says nothing of the location chosen.
+      for (final (guest, status, code) in [
+        (true, 503, 'capacity_unavailable'),
+        (false, 503, 'capacity_unavailable'),
+        (true, 409, 'server_full'),
+        (true, 503, 'node_unavailable'),
+      ]) {
+        test('blames the server it cannot leave, not the one chosen '
+            '($code, guest: $guest)', () async {
+          final h = await opened(guest: guest);
+          final offered = [for (final item in h.controller.locations) item.id];
+          expect(offered, contains(_frankfurt02.id));
+          for (var tries = 0; tries < 2; tries++) {
+            h.api.attachWireGuardFailures.add(
+              ApiException(statusCode: status, errorCode: code),
+            );
+            await h.controller.changeLocationAndConnect(_frankfurt02);
+            await pumpEventQueue();
+          }
+          expect([for (final item in h.controller.locations) item.id], offered);
+          expect(h.controller.isConnecting, isFalse);
+          expect(h.api.registerDeviceCalls, isEmpty);
+          expect(h.api.revokedAmnezia, isEmpty);
+          expect(h.controller.hasAmneziaProfile, isTrue);
+          final notice = h.controller.notice!;
+          expect(notice.titleKey, 'notice.controller.title');
+          expect(notice.arguments['code'], 'location_migration_blocked');
+          expect(notice.messageKey, 'guest.deviceHeld');
+          expect(notice.diagnosticCode, contains(code));
+          expect(h.controller.noticeNeedsAccount, isTrue);
+          expect(h.controller.deviceNeedsAccount, isFalse);
+          // That server answers again: the move goes through.
+          h.api.deviceConfiguration = _wireGuardConfigurationFor(
+            'device-current',
+          );
+          await h.controller.changeLocationAndConnect(_frankfurt02);
+          expect(h.tunnel.wireGuardConnections, hasLength(1));
+          expect(h.controller.notice, isNull);
+        });
+      }
+
+      test('stays where it is when the service fails', () async {
+        final h = await opened(guest: true);
+        h.api.attachWireGuardFailures.add(
+          const ApiException(statusCode: 500, errorCode: 'server_error'),
+        );
+        await h.controller.changeLocationAndConnect(_frankfurt02);
+        expect(h.api.revokedAmnezia, isEmpty);
+        expect(h.controller.hasAmneziaProfile, isTrue);
+        expect(h.controller.notice?.titleKey, 'notice.api.title');
+        expect(h.controller.noticeNeedsAccount, isFalse);
+      });
+
+      test('its own refusal still withdraws the location chosen', () async {
+        final h = await opened(guest: true);
+        h.api.registerDeviceFailures.add(
+          const ApiException(statusCode: 409, errorCode: 'server_full'),
+        );
+        await h.controller.changeLocationAndConnect(_frankfurt02);
+        await pumpEventQueue();
+        expect(h.api.registerDeviceCalls, hasLength(1));
+        expect([
+          for (final item in h.controller.locations) item.id,
+        ], isNot(contains(_frankfurt02.id)));
+        expect(h.controller.notice?.arguments['code'], 'server_full');
+        expect(h.controller.currentDeviceId, 'device-current');
+      });
+
+      test('is told to use an account once the API refuses another key', () async {
+        final h = await _amneziaHarness(profiles: {awg}, guest: true);
+        h.api.profilesByToken['session-a'] = claimedElsewhere;
+        await h.controller.refreshGuestAccount();
+        h.api.profiles.clear();
+        h.api.updateDevices();
+        h.api.enrolmentFailure = const ApiException(
+          statusCode: 409,
+          errorCode: 'account_login_required',
+        );
+        await h.controller.connect();
+        // Its former key, then a fresh one.
+        expect(h.api.createdAmnezia, hasLength(2));
+        expect(h.tunnel.clearedAccountIds, ['user-a']);
+        expect(h.tunnel.amneziaConnections, isEmpty);
+        expect(h.controller.notice?.titleKey, 'notice.controller.title');
+        expect(h.controller.notice?.messageKey, 'guest.deviceBlocked');
+        expect(h.controller.deviceNeedsAccount, isTrue);
+      });
     });
 
     test(

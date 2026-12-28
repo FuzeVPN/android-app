@@ -53,9 +53,13 @@ class _SplitTunnelTunnel extends _FakeTunnel implements SplitTunnelGateway {
 
 Future<(_SignedInHarness, _SplitTunnelTunnel)> _splitTunnelHarness({
   Set<String> saved = const <String>{},
+  Future<void> Function(Duration)? delay,
 }) async {
   final _SplitTunnelTunnel tunnel = _SplitTunnelTunnel()..saved = saved;
-  final _SignedInHarness h = await _signedInHarness(withTunnel: tunnel);
+  final _SignedInHarness h = await _signedInHarness(
+    delay: delay,
+    withTunnel: tunnel,
+  );
   h.api.locationsResult = const [_frankfurt, _frankfurt02];
   await h.controller.refreshLocations();
   return (h, tunnel);
@@ -336,7 +340,10 @@ void splitTunnelControllerTests() {
     test('an uninstalled app in the tunnel\'s list awaits no reconnection, '
         'saved or forgotten', () async {
       const String gone = 'org.example.gone';
-      final (h, tunnel) = await _splitTunnelHarness(saved: {_bank, gone});
+      final (h, tunnel) = await _splitTunnelHarness(
+        saved: {_bank, gone},
+        delay: (_) async {},
+      );
       addTearDown(h.close);
       _connectedWith(h, const <String>[_bank], skipped: const [gone]);
       expect(h.controller.excludedAppsAwaitReconnect, isFalse);

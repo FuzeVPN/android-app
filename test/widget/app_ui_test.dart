@@ -134,22 +134,29 @@ void main() {
           findsOneWidget,
         );
         // Only the stalled recovery says why the tunnel does not come back,
-        // in the notice under the connection card.
+        // in the connection card and in the notice under it.
         if (code == 'stealth_recovery_stalled') {
           expect(
             h.controller.notice?.arguments['code'],
             'stealth_entries_unavailable',
           );
-          final Finder reason = find.text('Furtif n’est pas prêt');
-          await _scrollTo(tester, reason);
-          expect(reason, findsOneWidget);
-          expect(
-            find.text(
-              'Le mode Furtif nécessite un profil WireGuard actif. Réessayez '
-              'quand FuzeVPN sera joignable ou choisissez un autre protocole.',
-            ),
-            findsOneWidget,
+          final Finder message = find.text(
+            'Le mode Furtif nécessite un profil WireGuard actif. Réessayez '
+            'quand FuzeVPN sera joignable ou choisissez un autre protocole.',
           );
+          for (final Type place in const <Type>[TunnelHero, NoticeCard]) {
+            final Finder card = find.byType(place);
+            final Finder reason = find.descendant(
+              of: card,
+              matching: find.text('Furtif n’est pas prêt'),
+            );
+            await _scrollTo(tester, reason);
+            expect(reason, findsOneWidget);
+            expect(
+              find.descendant(of: card, matching: message),
+              findsOneWidget,
+            );
+          }
           expect(find.text('Connexion indisponible'), findsNothing);
           await tester.drag(
             find.byType(Scrollable).first,
@@ -1078,6 +1085,48 @@ void main() {
     },
   );
 
+  // The sheet takes the notice of the controller as soon as the request ends:
+  // what native code answers a moment later came too late.
+  testWidgets(
+    'password reset advises a restart after an update that cut the network',
+    (WidgetTester tester) async {
+      final _UiHarness h = _UiHarness(withTunnel: _UiCutTunnel());
+      addTearDown(h.close);
+      await h.controller.initialize();
+      await h.controller.setLocale(const Locale('fr'));
+      await tester.pumpWidget(
+        FuzeVpnApp(controller: h.controller, autoInitialize: false),
+      );
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, find.byKey(const ValueKey('welcome-sign-in')));
+      await tester.tap(find.byKey(const ValueKey('welcome-sign-in')));
+      await tester.pumpAndSettle();
+      await _reviewScrollTo(tester, find.text('Mot de passe oublié ?'));
+      await tester.tap(find.text('Mot de passe oublié ?'));
+      await tester.pumpAndSettle();
+      h.api.passwordResetFailure = const ApiNetworkException();
+      await tester.enterText(
+        find.descendant(
+          of: find.byType(BottomSheet),
+          matching: find.byType(TextFormField),
+        ),
+        'client@example.test',
+      );
+      await tester.tap(find.text('Envoyer le lien'));
+      await tester.pumpAndSettle();
+      final Finder shown = find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.byType(NoticeCard),
+      );
+      expect(
+        tester.widget<NoticeCard>(shown).notice?.messageKey,
+        'network.cutByUpdate',
+      );
+      expect(h.controller.notice, isNull);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets(
     'dismissed reset form safely returns a delayed failure to login',
     (WidgetTester tester) async {
@@ -1283,7 +1332,7 @@ void main() {
       'Perfil OpenVPN revocado',
       'Reintentar detención',
       'Reintentar limpieza',
-      'Se ha eliminado el perfil OpenVPN revocado. Pulse Conectar para crear uno nuevo.',
+      'Se ha eliminado el perfil OpenVPN revocado. Pulsa Conectar para crear uno nuevo.',
     ],
     'de': [
       'OpenVPN-Profil widerrufen',
@@ -1487,7 +1536,8 @@ void main() {
           await tester.tap(retry);
           await tester.pumpAndSettle();
           expect(find.byType(WelcomePage), findsOneWidget);
-          expect(h.store.clearCalls, 2);
+          // A storage that refuses is asked again after each pause.
+          expect(h.store.clearCalls, stopped ? 5 : 2);
         },
       );
     }
@@ -1895,8 +1945,8 @@ void main() {
       messageCode: 'vpn_permission_other_vpn',
     );
     h.controller.notice = const AppNotice(
-      titleKey: 'notice.controller.title',
-      messageKey: 'notice.controller.message',
+      titleKey: 'notice.permissionDenied.title',
+      messageKey: 'status.otherVpnDetail',
       arguments: {'code': 'vpn_permission_other_vpn'},
       diagnosticCode: 'APP-LOGIC · vpn_permission_other_vpn',
     );
@@ -1905,42 +1955,67 @@ void main() {
     );
     await tester.pumpAndSettle();
     final l = lookupAppLocalizations(const Locale('fr'));
-    expect(find.text(l.status_otherVpnDetail), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(TunnelHero),
+        matching: find.text(l.status_otherVpnDetail),
+      ),
+      findsOneWidget,
+    );
     final open = find.byKey(
       const ValueKey('connection-error-open-vpn-settings'),
     );
     await _scrollTo(tester, open);
-    expect(
-      find.text(l.notice_controller_title('vpn_permission_other_vpn')),
-      findsOneWidget,
-    );
+    expect(find.text(l.notice_permissionDenied_title), findsOneWidget);
     await tester.tap(open);
     await tester.pumpAndSettle();
     expect(tunnel.openVpnSettingsCalls, 1);
   });
 
-  testWidgets('a refusal by the user offers no Android VPN settings', (
-    tester,
-  ) async {
-    final h = _UiHarness(withTunnel: _UiProtectedTunnel());
-    addTearDown(h.close);
-    h.store.session = _session;
-    await h.controller.initialize();
-    h.controller.notice = const AppNotice(
-      titleKey: 'notice.controller.title',
-      messageKey: 'notice.controller.message',
-      arguments: {'code': 'vpn_permission_denied'},
-      diagnosticCode: 'APP-LOGIC · vpn_permission_denied',
-    );
-    await tester.pumpWidget(
-      FuzeVpnApp(controller: h.controller, autoInitialize: false),
-    );
-    await tester.pumpAndSettle();
-    expect(
-      find.byKey(const ValueKey('connection-error-open-vpn-settings')),
-      findsNothing,
-    );
-  });
+  // Android 12+ do not tell that the permanent VPN is another app's: such a
+  // refusal looks like the user's, who saw no request. Its text says what to
+  // check, and the settings are offered with it.
+  for (final bool television in <bool>[false, true]) {
+    testWidgets('a refusal Android does not explain offers its VPN settings, '
+        'which a TV does not have (television: $television)', (tester) async {
+      final tunnel = _UiProtectedTunnel()..permission = false;
+      final h = _UiHarness(withTunnel: tunnel);
+      addTearDown(h.close);
+      h.store.session = _session;
+      await h.controller.initialize();
+      await h.controller.setLocale(const Locale('fr'));
+      await tester.pumpWidget(
+        FuzeVpnApp(
+          controller: h.controller,
+          autoInitialize: false,
+          device: DeviceProfile(television: television),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await h.controller.connect();
+      await tester.pumpAndSettle();
+      expect(h.controller.tunnelState.messageCode, 'vpn_permission_denied');
+      final l = lookupAppLocalizations(const Locale('fr'));
+      expect(
+        find.descendant(
+          of: find.byType(TunnelHero),
+          matching: find.text(l.notice_permissionDenied_message),
+        ),
+        findsOneWidget,
+      );
+      final open = find.byKey(
+        const ValueKey('connection-error-open-vpn-settings'),
+      );
+      await _scrollTo(tester, television ? find.byType(TunnelTrustNote) : open);
+      if (television) {
+        expect(open, findsNothing);
+        return;
+      }
+      await tester.tap(open);
+      await tester.pumpAndSettle();
+      expect(tunnel.openVpnSettingsCalls, 1);
+    });
+  }
 
   // Seventh review of D1 and D2 (27/11): two taps on « Se déconnecter » with
   // no frame between them. The second one reaches the button of the frame
@@ -2201,7 +2276,10 @@ void main() {
           find.byKey(const ValueKey('split-tunnel-lockdown')),
           lockdown ? findsOneWidget : findsNothing,
         );
+        // The app just unticked stays in place: that summary is further up.
         final applied = find.byKey(const ValueKey('split-tunnel-applied'));
+        await tester.ensureVisible(applied);
+        await tester.pumpAndSettle();
         await tester.tap(applied);
         await tester.pumpAndSettle();
         expect(
@@ -3179,7 +3257,7 @@ void main() {
         await h.controller.initialize();
         await h.controller.setLocale(const Locale('fr'));
         await h.controller.billing.refreshSubscription();
-        expect(h.controller.billing.messageKey, 'billing.comingSoon');
+        expect(h.controller.billing.messageKey, 'billing.readError');
         expect(h.controller.billing.subscription, isNull);
         if (hasPlaySubscription) {
           h.controller.billing.subscription = const BillingSubscription(
@@ -3228,7 +3306,7 @@ void main() {
         expect(opened, [playUrl, deletionUrl]);
         expect(warning, findsNothing);
         expect(h.controller.billing.subscription, same(subscription));
-        expect(h.controller.billing.messageKey, 'billing.comingSoon');
+        expect(h.controller.billing.messageKey, 'billing.readError');
         expect(h.controller.isSignedIn, isTrue);
         expect(h.store.session, same(_session));
         expect(h.tunnel.lifecycle, tunnelLifecycle);
@@ -5867,6 +5945,12 @@ class _MemoryPreferences implements AppPreferenceStore {
 }
 
 /// A protected tunnel that also keeps apps out of the VPN, as on Android.
+class _UiCutTunnel extends _UiTunnel implements UpdateNetworkProbe {
+  @override
+  Future<bool> networkCutByUpdate() =>
+      Future<bool>.delayed(const Duration(milliseconds: 5), () => true);
+}
+
 class _UiSplitTunnel extends _UiProtectedTunnel implements SplitTunnelGateway {
   Set<String> saved = <String>{};
   final List<Set<String>> writes = <Set<String>>[];
@@ -5925,6 +6009,10 @@ class _UiProtectedTunnel extends _UiTunnel
 
   /// Android's preparation of a connection fails with it.
   NativeVpnException? prepareFailure;
+  bool permission = true;
+
+  @override
+  Future<bool> requestVpnPermission() async => permission;
 
   @override
   Future<SystemVpnProtection> getSystemVpnProtection() async =>

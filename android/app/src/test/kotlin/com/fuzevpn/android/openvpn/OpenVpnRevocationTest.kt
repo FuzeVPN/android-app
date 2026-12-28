@@ -151,6 +151,29 @@ class OpenVpnRevocationTest {
         assertFalse(f.registry.pending("account-a", "device-a")!!.inProgress)
     }
 
+    // Its checks read the storage at each step, and one that fails ends the cleanup there. The fence stays,
+    // but a cleanup nothing runs any more is never read as in progress.
+    @Test fun aCleanupItsChecksInterruptIsNoLongerInProgress() = runBlocking {
+        var steps = 0
+        while (true) {
+            val f = Fixture()
+            var checks = 0
+            val failed = steps + 1
+            val result = runCatching {
+                f.registry.clean(f.target, checkCurrent = { if (++checks == failed) throw VpnNativeException("secure_storage_read_failed") },
+                    matchesCsr = { true }, admitted = {}, stop = { true }, clearIdentity = {}, clearTile = {})
+            }
+            if (checks < failed) { assertTrue(result.getOrThrow().complete); break }
+            steps++
+            val left = f.registry.peek("account-a", "device-a")
+            assertFalse("check $failed: $left", left?.inProgress == true)
+            assertFalse("check $failed: fenced with nothing left to clean", left?.complete == true)
+            // Any later cleanup of the same identity completes it.
+            assertTrue("check $failed", result.getOrNull()?.complete == true || f.clean().complete)
+        }
+        assertTrue("only $steps checks", steps >= 10)
+    }
+
     // Read without the identity mutex (startup, behind a connection awaiting its handshake): the
     // stored marker as it stands, a cleanup in progress shown as such, and nothing recorded.
     @Test fun aPeekReadsTheRevocationAsItStandsAndRecordsNothing() = runBlocking<Unit> {

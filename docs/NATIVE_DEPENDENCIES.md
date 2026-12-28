@@ -3,7 +3,7 @@
 Audit de qualification du 14 octobre 2026 : [Q001](VALIDATION.md#q001), [Q004](VALIDATION.md#q004), [Q005](VALIDATION.md#q005), [Q006](VALIDATION.md#q006), [Q007](VALIDATION.md#q007), [Q010](VALIDATION.md#q010), [Q011](VALIDATION.md#q011), [Q012](VALIDATION.md#q012), [Q013](VALIDATION.md#q013), [Q014](VALIDATION.md#q014), [Q015](VALIDATION.md#q015), [Q016](VALIDATION.md#q016), [Q031](VALIDATION.md#q031).
 
 
-Version source **1.4.2+80402**. Les commandes partent de la racine du dépôt. Les prérequis généraux
+Version source **1.4.3+80403**. Les commandes partent de la racine du dépôt. Les prérequis généraux
 et les commandes de l’application sont dans [DEVELOPMENT.md](DEVELOPMENT.md).
 Les versions épinglées actuelles sont dans
 [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md) et dans le SBOM release
@@ -153,7 +153,15 @@ emballe en VLESS + REALITY (TCP brut ou XHTTP) jusqu’à l’endpoint réel du 
   jamais égal à `wireguard_port`, que WireGuard ne lie qu’après le démarrage
   d’Xray ; trois essais si le port est pris, sinon `-2`) reste ouverte pendant toute la
   vie du tunnel. Changer de candidat remplace la seule sortie
-  (`RemoveHandler`/`AddHandler`) et coupe ses sessions. Seuls les datagrammes
+  (`RemoveHandler`/`AddHandler`) et coupe ses sessions. Une session coupée rend
+  sa place aussitôt, même si Xray attend encore (pauses de VLESS entre deux
+  essais, ouverture d’une connexion XHTTP). L’entrée locale lui remettrait sinon
+  la poignée de main destinée au candidat suivant, et WireGuard n’en renvoie une
+  que 5 s plus tard. En finissant, une session ne retire qu’elle-même de l’entrée
+  locale (`worker.go` corrigé, voir plus bas). Dans le code amont, elle retirerait
+  aussi la suivante, ouverte par un datagramme arrivé au même instant : chaque
+  datagramme ouvrirait alors une session qui coupe la précédente avant la fin de
+  sa négociation, et le tunnel ne transporterait plus rien. Seuls les datagrammes
   de `127.0.0.1:<wireguard_port>` sont transportés, par une seule session
   sortante. `wireguard_port` est le `ListenPort` de WireGuard, que l’app tire
   dans la plage dynamique (49152-65535, seize tirages au plus) dès qu’un essai
@@ -167,13 +175,15 @@ emballe en VLESS + REALITY (TCP brut ou XHTTP) jusqu’à l’endpoint réel du 
 - Chaque connexion ouverte par le numéroteur système d’Xray est suivie (le
   numéroteur par défaut, enveloppé par `UseAlternativeSystemDialer` après
   l’enregistrement du contrôleur). Un changement de candidat ou l’arrêt ouvre
-  une nouvelle génération et ferme, une fois les sessions annulées, toutes les
-  connexions de la précédente ; une connexion encore en cours de numérotation
-  pour l’ancienne génération est fermée à son retour. Cela couvre aussi les
-  connexions HTTP/2 persistantes. Chaque sortie fournit son propre cache XHTTP
-  par le contexte de numérotation. `xraySwitch` et `xrayStop` libèrent les
-  références à ses clients et à sa configuration. Une numérotation tardive ne
-  peut ni remplir le cache fermé ni basculer vers la table globale d’Xray.
+  une nouvelle génération. Une fois les sessions annulées, il interrompt les
+  numérotations en cours de la précédente et ferme toutes ses connexions, HTTP/2
+  persistantes comprises. Sans cela, XHTTP attendrait jusqu’à 16 s une adresse
+  muette, car il numérote dans un contexte qu’aucune session n’annule. Une
+  connexion qui aboutit au même instant est fermée à son retour. Chaque sortie
+  fournit son propre cache XHTTP par le contexte de numérotation. `xraySwitch` et
+  `xrayStop` libèrent les références à ses clients et à sa configuration. Une
+  numérotation tardive ne peut ni remplir le cache fermé ni basculer vers la
+  table globale d’Xray.
 - Une connexion TCP dont la négociation REALITY échoue est fermée aussitôt, par
   `reality.go` corrigé (voir plus bas) : Xray rend alors une erreur sans la
   connexion, que personne d’autre ne pourrait fermer avant l’arrêt. La table des
@@ -197,9 +207,10 @@ emballe en VLESS + REALITY (TCP brut ou XHTTP) jusqu’à l’endpoint réel du 
   l’horloge monotone : un changement de l’heure du téléphone n’y change rien.
 
 Le correctif `xray-udp-queue.patch` est décrit par `xray-udp-queue.json`.
-Dans `app/proxyman/inbound/worker.go`, deux substitutions portent la file du
-pipe UDP de 16 Kio à 1 Mio et la capacité du hub de 256 à 2048
-(`670e88f1…` → `111c19df…`). Dans `transport/internet/splithttp/dialer.go`,
+Dans `app/proxyman/inbound/worker.go`, quatre substitutions portent la file du
+pipe UDP de 16 Kio à 1 Mio et la capacité du hub de 256 à 2048, et limitent le
+retrait d’une session UDP qui finit à sa propre connexion
+(`670e88f1…` → `06758577…`). Dans `transport/internet/splithttp/dialer.go`,
 trois substitutions limitent la durée de vie du cache XHTTP à celle de la
 sortie (`ed4ec0d0…` → `3a7e02b5…`). Dans `transport/internet/reality/reality.go`,
 deux substitutions ferment la connexion TCP quand `UClient` échoue avant la fin
@@ -233,9 +244,11 @@ v0.58.0, v0.62.0 et v0.49.0 ; le module `golang.zx2c4.com/wireguard` reste
 
 Les tests de la glue s’exécutent sur l’hôte. Ils vérifient le décodage strict,
 le refus de la deuxième instance, le filtre de source, le contrôle des
-connexions, le changement de sortie, l’absence de socket ou de connexion en
-cours après arrêt, les ports distincts du tunnel et de WireGuard, la fermeture
-des connexions XHTTP et la libération de leur cache. Ils vérifient aussi, en TCP
+connexions, le changement de sortie, y compris depuis une entrée qui ne répond
+pas du tout (en TCP brut et en XHTTP, avec une seule poignée de main envoyée
+ensuite), la fin d’une session, qui ne retire pas la suivante, l’absence de
+socket ou de connexion en cours après arrêt, les ports distincts du tunnel et de
+WireGuard, la fermeture des connexions XHTTP et la libération de leur cache. Ils vérifient aussi, en TCP
 brut et en XHTTP, que cinq négociations refusées ne laissent aucune connexion
 avant tout arrêt, qu’une session XHTTP reprend la connexion de la précédente (avec
 le serveur XHTTP et REALITY d’Xray sur la boucle locale), que la visite d’un vrai
@@ -328,6 +341,14 @@ CLOCK_MONOTONIC, alors que les autres ABI le dérivent du `nanotime1` corrigé
 (neuf fichiers, quatorze substitutions). L’adaptation à Go 1.27.4 reprend
 exactement les substitutions de celle à Go 1.26.9 : seuls `sys_linux_amd64.s`
 et `sys_linux_ppc64x.s` changent entre ces versions, hors des lignes substituées.
+Sur Android x86_64, si le chargeur ne fournit pas la taille des pages et
+que `/proc/self/auxv` est inaccessible, `os_linux.go` vérifie les petits
+décalages acceptés par `mincore`. Sur la zone de test neuve du runtime,
+un décalage rejeté par `madvise` avec `EINVAL` est ignoré si la même
+opération réussit à la base alignée. Le contrôle évite de retenir 4 Kio
+sur une image Android 15 qui émule des pages de 16 Kio. Les autres ABI
+gardent la détection de Go. Les tests contrôlent le repli et la présence
+de cet appel dans le binaire x86_64.
 L’AAR approuvé est compilé avec Go 1.27.4 et cette adaptation. Celle à Go 1.26.9
 (`goruntime-go1.26.9-boottime.diff` et son manifeste), qui a servi à l’AAR de la
 1.1.0, reste dans `tunnel/tools/libwg-go`, hors de la série, comme trace
@@ -416,18 +437,22 @@ reste celle de `nativeBuild.sourceHashes`, dont les treize empreintes sont
 comparées à l’arbre par `tools/tests/test_generate_release_sbom.py`.
 
 L'AAR actuellement approuvé porte le SHA-256
-`35c3e2932dbfda8cd093b05d61e8d21cdd58797ca8fec1e4f2ce2804c0979815`
+`0d563df342537d27aa4f9a07f257475676205d02c744d3a323b521d77275961b`
 (Go 1.27.4, Xray-core 26.11.9, AmneziaWG 3.1). Son manifeste conserve le minimum SDK 24 de
 l'artefact officiel ; le minimum de l'application reste Android 26. Il a été
-assemblé le 22 décembre 2026 par `build_wireguard_patched_aar.ps1` à partir de
+assemblé le 24 décembre 2026 par `build_wireguard_patched_aar.ps1` à partir de
 l’AAR officiel `com.wireguard.android:tunnel:1.0.20260102` (Maven Central,
 SHA-256 `2b9c16db026496123e4db695d26d03d1958a201096c7c4c89b21077dc70f3119`,
-`upstreamAarSha256`). Par rapport à l’AAR de la 1.3.1, qui a intégré AmneziaWG,
-seules les quatre bibliothèques `libwg-go.so` changent : les négociations REALITY
-qui échouent sont fermées aussitôt, la limite du journal d’Xray suit l’horloge
-monotone et un démarrage qui échoue ne ferme le descripteur de l’interface
-qu’une fois. Les classes, le manifeste, `libwg.so` et `libwg-quick.so` sont
-identiques. Le champ `nativeBuild.ndk` décrit la version du NDK et
+`upstreamAarSha256`). Par rapport à l’AAR de la 1.4.2 (`35c3e293…`), seules les
+quatre bibliothèques `libwg-go.so` changent : quitter un candidat furtif qui ne
+répond pas libère aussitôt sa place et interrompt ses ouvertures de connexion, et
+une session furtive qui finit ne retire plus la suivante de l’entrée locale. Les
+classes, le manifeste, `libwg.so` et `libwg-quick.so` sont identiques. La 1.4.2
+n’avait elle aussi changé que ces bibliothèques depuis la 1.3.1, qui a intégré
+AmneziaWG : les négociations REALITY qui échouent sont fermées aussitôt, la limite
+du journal d’Xray suit l’horloge monotone et un démarrage qui échoue ne ferme le
+descripteur de l’interface qu’une fois.
+Le champ `nativeBuild.ndk` décrit la version du NDK et
 l’empreinte de ses propriétés sans inscrire le chemin local du compilateur.
 `tools/release_aab_safe.py` refuse tout build de publication (`build`,
 `apk-build`) dont l’AAR porterait une clé `provisional…` dans ses métadonnées
@@ -583,8 +608,8 @@ au verrou ne prouve pas une reconstruction aux mêmes octets.
 ```
 
 La destination doit être inexistante. Sans `-DestinationRoot`, l’import vise
-`android/app/src/main/cpp/third_party`. Java 17 est nécessaire ; `-JavaHome`
-permet de préciser son installation. `-OpenVpn3Source` est un checkout propre
+`android/app/src/main/cpp/third_party`. Java 17 est nécessaire : `JAVA_HOME`
+ou `-JavaHome` désigne son installation. `-OpenVpn3Source` est un checkout propre
 de `28469efe`. L’import vérifie l’empreinte de chaque patch de
 `patches/openvpn3/series` contre `android/native-provenance/import-metadata.json`,
 les applique dans l’ordre à un index et un répertoire d’objets temporaires

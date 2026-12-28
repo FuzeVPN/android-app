@@ -3,7 +3,7 @@
     <string name="vpn_notification_channel_description">بتاتا ہے کہ FuzeVPN کنکشن فعال ہے۔</string>
     <string name="vpn_notification_title">FuzeVPN</string>
     <string name="vpn_notification_connected">%1$s کنکشن فعال ہے</string>
-    <string name="vpn_notification_connecting">%1$s کنکشن جاری ہے</string>
+    <string name="vpn_notification_connecting">%1$s سے کنیکٹ کیا جا رہا ہے</string>
     <string name="vpn_notification_disconnecting">%1$s ڈسکنیکٹ کیا جا رہا ہے</string>
     <string name="vpn_notification_interrupted">%1$s کنکشن میں خلل پڑا</string>
     <string name="vpn_tile_label">FuzeVPN</string>
@@ -21,4 +21,5 @@
     <string name="vpn_notification_waiting_network">نیٹ ورک کا انتظار · %1$s</string>
     <string name="vpn_tile_waiting_network">نیٹ ورک کا انتظار · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
+    <string name="vpn_network_cut_by_update">اپ ڈیٹ کے بعد سے ایپ کسی بھی سرور سے رابطہ نہیں کر سکی۔ Android کبھی کبھی ایپ کا نیٹ ورک بلاک کر دیتا ہے۔ ڈیوائس ری سٹارٹ کریں۔</string>
 </resources>

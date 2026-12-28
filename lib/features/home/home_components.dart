@@ -13,9 +13,20 @@ class _HomeDestination {
 }
 
 class _PageBody extends StatelessWidget {
-  const _PageBody({required this.children, this.onRefresh, this.controller});
+  const _PageBody({
+    required this.children,
+    this.noticesOf,
+    this.errors = const <Widget>[],
+    this.onRefresh,
+    this.controller,
+  });
 
   final List<Widget> children;
+
+  /// Set for a page that tells its notices, always in sight as the [errors]:
+  /// what an action of the page did not do, wherever its button is.
+  final VpnAppController? noticesOf;
+  final List<Widget> errors;
   final Future<void> Function()? onRefresh;
   final ScrollController? controller;
 
@@ -34,9 +45,43 @@ class _PageBody extends StatelessWidget {
         padding: EdgeInsets.fromLTRB(horizontal, 12, horizontal, 32),
         children: children,
       );
-      if (onRefresh == null) return list;
-      return RefreshIndicator(onRefresh: onRefresh!, child: list);
+      final Widget page = onRefresh == null
+          ? list
+          : RefreshIndicator(onRefresh: onRefresh!, child: list);
+      return PageMessages(
+        notice: noticesOf?.notice,
+        onNoticeDismissed: noticesOf?.clearNotice,
+        others: errors,
+        margin: horizontal,
+        child: page,
+      );
     },
+  );
+}
+
+/// Among the errors of a page. [of] names the setting it is about, where the
+/// text does not.
+class _PageError extends StatelessWidget {
+  const _PageError({super.key, required this.text, this.of});
+
+  final String text;
+  final String? of;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    liveRegion: true,
+    child: Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: <Widget>[
+        if (of case final String of)
+          Text(of, style: Theme.of(context).textTheme.titleSmall),
+        Text(
+          text,
+          style: TextStyle(color: Theme.of(context).colorScheme.error),
+        ),
+      ],
+    ),
   );
 }
 
@@ -276,6 +321,12 @@ Future<void> _confirmRevocation(
   VpnAppController controller,
   VpnDevice device,
 ) async {
+  // Removed, this device may be one the server registers no more for a session
+  // without an account: said before, with the account that avoids it.
+  final account = _limitedSession(controller)
+      ? _accountAccess(controller)
+      : null;
+  final page = context;
   final bool? confirm = await showDialog<bool>(
     context: context,
     builder: (BuildContext context) => AlertDialog(
@@ -285,19 +336,37 @@ Future<void> _confirmRevocation(
         color: Theme.of(context).colorScheme.error,
       ),
       title: WholeWords(child: Text(context.copy('dialog.removeDevice'))),
-      content: WholeWords(
-        child: Text(
-          device.deviceId == controller.currentDeviceId
-              ? context.copy('dialog.removeCurrent')
-              : context.copy(
-                  'dialog.removeOther',
-                  arguments: <String, Object?>{
-                    'name': _deviceName(context, device.name),
-                  },
-                ),
-        ),
+      content: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: <Widget>[
+          WholeWords(
+            child: Text(
+              device.deviceId == controller.currentDeviceId
+                  ? context.copy('dialog.removeCurrent')
+                  : context.copy(
+                      'dialog.removeOther',
+                      arguments: <String, Object?>{
+                        'name': _deviceName(context, device.name),
+                      },
+                    ),
+            ),
+          ),
+          if (account != null) ...<Widget>[
+            const SizedBox(height: 12),
+            WholeWords(child: Text(context.copy('guest.removeDevice'))),
+          ],
+        ],
       ),
       actions: <Widget>[
+        if (account != null)
+          TextButton(
+            onPressed: () {
+              Navigator.of(context).pop(false);
+              if (page.mounted) account.open(page);
+            },
+            child: WholeWords(child: Text(context.copy(account.label))),
+          ),
         TextButton(
           onPressed: () => Navigator.of(context).pop(false),
           child: WholeWords(child: Text(context.copy('action.cancel'))),

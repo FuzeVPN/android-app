@@ -11,7 +11,7 @@ import '../../widgets/fuze_brand.dart';
 import '../../widgets/fuze_design.dart';
 import '../../widgets/language_settings.dart';
 import '../../widgets/main_action_focus.dart';
-import '../../widgets/notice_card.dart';
+import '../../widgets/page_messages.dart';
 import '../billing/subscription_card.dart';
 import 'auth_page.dart';
 import 'google_auth_page.dart';
@@ -42,88 +42,102 @@ class WelcomePage extends StatelessWidget {
             return Center(
               child: ConstrainedBox(
                 constraints: BoxConstraints(maxWidth: maximumWidth),
-                child: CustomScrollView(
-                  key: const ValueKey('welcome-scroll'),
-                  slivers: [
-                    SliverPadding(
-                      padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
-                      sliver: SliverToBoxAdapter(
-                        child: Wrap(
-                          alignment: WrapAlignment.spaceBetween,
-                          crossAxisAlignment: WrapCrossAlignment.center,
-                          spacing: 20,
-                          runSpacing: 12,
-                          children: [
-                            const FuzeBrand(emblemSize: 32),
-                            LanguageSettings(
-                              key: const ValueKey('welcome-language-settings'),
-                              locale: controller.locale,
-                              onChanged: controller.setLocale,
-                              compact: true,
-                            ),
-                          ],
-                        ),
+                child: PageMessages(
+                  notice: controller.notice,
+                  onNoticeDismissed: controller.clearNotice,
+                  others: [
+                    if (controller.guestMessageKey case final String key)
+                      GuestActionMessage(
+                        messageKey: key,
+                        // The button that restores a purchase, where there
+                        // is one.
+                        detailKey:
+                            key == 'guest.storageLost' &&
+                                !DeviceProfile.of(context).amazon
+                            ? 'guest.storageLostPurchase'
+                            : null,
                       ),
-                    ),
-                    if (controller.notice != null)
+                  ],
+                  child: CustomScrollView(
+                    key: const ValueKey('welcome-scroll'),
+                    slivers: [
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(24, 20, 24, 0),
                         sliver: SliverToBoxAdapter(
-                          child: NoticeCard(
-                            notice: controller.notice,
-                            onDismiss: controller.clearNotice,
-                          ),
-                        ),
-                      ),
-                    // A VPN host native code keeps without a tunnel of this
-                    // app, also with no account signed in (Android's start of
-                    // its permanent VPN after a reboot): its stop, as on the
-                    // home and the restoration page, decided by native code.
-                    if (controller.canStopHostWithoutTunnel)
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
-                        sliver: SliverToBoxAdapter(
-                          child: OutlinedButton.icon(
-                            key: const ValueKey(
-                              'welcome-host-without-tunnel-disconnect',
-                            ),
-                            onPressed: controller.requestUserDisconnect,
-                            icon: const Icon(Icons.link_off),
-                            label: Text(
-                              context.copy('connection.disconnect'),
-                              textAlign: TextAlign.center,
-                            ),
-                          ),
-                        ),
-                      ),
-                    SliverPadding(
-                      padding: EdgeInsets.fromLTRB(24, short ? 24 : 40, 24, 20),
-                      sliver: SliverFillRemaining(
-                        hasScrollBody: false,
-                        child: wide
-                            ? Row(
-                                children: [
-                                  const Expanded(
-                                    child: FuzeWelcomeArtwork(size: 360),
-                                  ),
-                                  const SizedBox(width: 64),
-                                  Expanded(
-                                    child: _content(context, wide: true),
-                                  ),
-                                ],
-                              )
-                            : Column(
-                                mainAxisAlignment:
-                                    MainAxisAlignment.spaceBetween,
-                                children: [
-                                  _introduction(context, short: short),
-                                  const SizedBox(height: 28),
-                                  _actions(context),
-                                ],
+                          child: Wrap(
+                            alignment: WrapAlignment.spaceBetween,
+                            crossAxisAlignment: WrapCrossAlignment.center,
+                            spacing: 20,
+                            runSpacing: 12,
+                            children: [
+                              const FuzeBrand(emblemSize: 32),
+                              LanguageSettings(
+                                key: const ValueKey(
+                                  'welcome-language-settings',
+                                ),
+                                locale: controller.locale,
+                                onChanged: controller.setLocale,
+                                compact: true,
                               ),
+                            ],
+                          ),
+                        ),
                       ),
-                    ),
-                  ],
+                      // A VPN host native code keeps without a tunnel of this
+                      // app, also with no account signed in (Android's start of
+                      // its permanent VPN after a reboot): its stop, as on the
+                      // home and the restoration page, decided by native code.
+                      if (controller.canStopHostWithoutTunnel)
+                        SliverPadding(
+                          padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
+                          sliver: SliverToBoxAdapter(
+                            child: OutlinedButton.icon(
+                              key: const ValueKey(
+                                'welcome-host-without-tunnel-disconnect',
+                              ),
+                              onPressed: controller.requestUserDisconnect,
+                              icon: const Icon(Icons.link_off),
+                              label: Text(
+                                context.copy('connection.disconnect'),
+                                textAlign: TextAlign.center,
+                              ),
+                            ),
+                          ),
+                        ),
+                      SliverPadding(
+                        padding: EdgeInsets.fromLTRB(
+                          24,
+                          short ? 24 : 40,
+                          24,
+                          20,
+                        ),
+                        sliver: SliverFillRemaining(
+                          hasScrollBody: false,
+                          child: wide
+                              ? Row(
+                                  children: [
+                                    const Expanded(
+                                      child: FuzeWelcomeArtwork(size: 360),
+                                    ),
+                                    const SizedBox(width: 64),
+                                    Expanded(
+                                      child: _content(context, wide: true),
+                                    ),
+                                  ],
+                                )
+                              : Column(
+                                  mainAxisAlignment:
+                                      MainAxisAlignment.spaceBetween,
+                                  children: [
+                                    _introduction(context, short: short),
+                                    const SizedBox(height: 28),
+                                    _actions(context),
+                                  ],
+                                ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             );
@@ -236,10 +250,6 @@ class WelcomePage extends StatelessWidget {
           ),
           const SizedBox(height: 16),
         ],
-        if (controller.guestMessageKey != null) ...[
-          GuestActionMessage(messageKey: controller.guestMessageKey!),
-          const SizedBox(height: 16),
-        ],
         if (!device.amazon) ...[
           MainActionFocus(
             builder: (context, focus) => FilledButton(
@@ -314,8 +324,13 @@ Future<void> openFuzeSignIn(
 );
 
 class GuestActionMessage extends StatelessWidget {
-  const GuestActionMessage({super.key, required this.messageKey});
+  const GuestActionMessage({
+    super.key,
+    required this.messageKey,
+    this.detailKey,
+  });
   final String messageKey;
+  final String? detailKey;
 
   @override
   Widget build(BuildContext context) => Semantics(
@@ -323,7 +338,12 @@ class GuestActionMessage extends StatelessWidget {
     child: FuzePanel(
       tone: FuzePanelTone.wash,
       padding: const EdgeInsets.all(16),
-      child: Text(context.copy(messageKey)),
+      child: Text(
+        [
+          context.copy(messageKey),
+          if (detailKey case final String key) context.copy(key),
+        ].join('\n'),
+      ),
     ),
   );
 }

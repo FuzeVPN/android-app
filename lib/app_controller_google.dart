@@ -73,11 +73,27 @@ extension _GoogleAccountOperations on VpnAppController {
     bool Function() isCurrent,
   ) async {
     if (!_googleIdentityMatches(before) || !isCurrent()) return false;
+    try {
+      return await _adoptGoogleSession(result, before, isCurrent);
+    } finally {
+      // The cancellation of an intent ends its session by itself.
+      if (isCurrent()) _logoutUnlessAdopted(result.session);
+    }
+  }
+
+  Future<bool> _adoptGoogleSession(
+    GoogleAuthenticatedResult result,
+    GoogleIdentitySnapshot before,
+    bool Function() isCurrent,
+  ) async {
     // The server owns the expiry of the session it just delivered; /me below
     // proves it valid even if the device clock runs ahead.
     final candidate = result.session;
-    final verified = await _api.me(candidate.accessToken);
-    if (!_googleIdentityMatches(before) || !isCurrent()) return false;
+    final verified = await _readGoogleProfile(
+      candidate.accessToken,
+      () => _googleIdentityMatches(before) && isCurrent(),
+    );
+    if (verified == null) return false;
     if (verified.isGuest ||
         verified.profileRedacted ||
         !verified.canManageAccount ||
@@ -141,6 +157,24 @@ extension _GoogleAccountOperations on VpnAppController {
     }
   }
 
+  /// The account that [access] opens. Null once the intent it proves is over.
+  Future<UserProfile?> _readGoogleProfile(
+    String access,
+    bool Function() current,
+  ) async {
+    try {
+      final read = await _readProfile(
+        access,
+        check: () {
+          if (!current()) throw const SessionOperationCancelled();
+        },
+      );
+      return current() ? read : null;
+    } on SessionOperationCancelled {
+      return null;
+    }
+  }
+
   /// The pending intent, which holds every other guest action back, hands its
   /// own guest over to the renewal. A guest that cannot be renewed keeps its
   /// session and its tunnel here: the intent stays cancellable, and the next
@@ -168,8 +202,9 @@ extension _GoogleAccountOperations on VpnAppController {
         before.accessToken == null) {
       return false;
     }
-    final next = await _api.me(before.accessToken!);
-    if (!_googleIdentityMatches(before) || !isCurrent()) return false;
+    bool current() => _googleIdentityMatches(before) && isCurrent();
+    final next = await _readGoogleProfile(before.accessToken!, current);
+    if (next == null) return false;
     if (next.userId != before.userId) throw const ApiProtocolException();
     if (next.isGuest ||
         next.profileRedacted ||
@@ -181,9 +216,17 @@ extension _GoogleAccountOperations on VpnAppController {
     // changes profile metadata, never the bearer, logical device or live VPN.
     profile = next;
     mayNeedEmailVerification = next.emailVerified == false;
-    await _safe<void>(
-      _guestStore?.clearGuestCredentials() ?? Future<void>.value(),
-    );
+    final store = _guestStore;
+    if (store != null) {
+      await _safe<void>(
+        _stored(
+          store.clearGuestCredentials,
+          check: () {
+            if (!current()) throw const SessionOperationCancelled();
+          },
+        ),
+      );
+    }
     if (!isCurrent() || !_googleIdentityMatches(before)) return false;
     if (_googleAuth.claimEmailUnsent && mayNeedEmailVerification) {
       notice = _controllerNotice('account_created_email_unavailable');

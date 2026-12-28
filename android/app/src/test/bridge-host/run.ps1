@@ -56,7 +56,7 @@ $SourceRoot = [IO.Path]::GetFullPath($SourceRoot)
 # engines are replaced by the doubles in stubs/ and fakes/.
 $production = @('AndroidVpnBridge.kt', 'VpnQuickTileService.kt', 'QuickTileSnapshotLoader.kt', 'QuickTileAction.kt',
     'QuickTileProfile.kt', 'AmneziaParameters.kt', 'PreparedProfiles.kt', 'SystemVpnResume.kt', 'SystemVpnNetworkWait.kt', 'SessionLifecycle.kt', 'SessionEndAttempt.kt',
-    'VpnState.kt', 'VpnDisclosurePolicy.kt', 'SecureStorageKeyPolicy.kt', 'WireGuardRecoveryPolicy.kt',
+    'VpnState.kt', 'VpnDisclosurePolicy.kt', 'SecureStorageKeyPolicy.kt', 'SecureStorageFailures.kt', 'StoragePatience.kt', 'WireGuardRecoveryPolicy.kt',
     'TunnelNetworkSpec.kt', 'NativeConnectionTiming.kt', 'GuestCredentialStorage.kt', 'GuestOnboardingStorage.kt',
     'ExpectedDeviceIdentity.kt', 'FavoriteLocations.kt', 'NativeLocalePolicy.kt', 'DiagnosticExport.kt',
     'DiagnosticSnapshot.kt', 'openvpn/OpenVpnRecoveryAttempt.kt', 'openvpn/OpenVpnRecoveryPolicy.kt',
@@ -72,7 +72,7 @@ $doubleContracts = @('openvpn/OpenVpnRenewalContract.kt', 'SessionRenewal.kt', '
 # older than that mode has none: the repository's own are compiled, and its bridge fails those tests.
 $doubleContracts += @('NetworkReachability.kt', 'stealth/StealthJson.kt', 'stealth/StealthEntries.kt')
 # Its transports and plans, which the bridge hands to the engine double, and the recovery of its outbound.
-$doubleContracts += @('WireGuardTransport.kt')
+$doubleContracts += @('WireGuardTransport.kt', 'openvpn/PhysicalNetworks.kt')
 $sources = @()
 foreach ($file in $production) {
     $path = Join-Path $SourceRoot $file
@@ -95,8 +95,8 @@ foreach ($file in $doubleContracts) {
 $controller = [IO.File]::ReadAllText((Join-Path $SourceRoot 'openvpn/OpenVpnController.kt'))
 $typesStart = $controller.IndexOf('internal data class OpenVpnCertificateStatus(')
 if ($typesStart -lt 0) { throw 'OpenVPN data type boundary changed' }
-# Keep the controller's JVM and project imports; Android APIs stay out of the double.
-$imports = ([regex]::Matches($controller, '(?m)^import (?!android\.)[\w.]+\r?$') | ForEach-Object { $_.Value.TrimEnd("`r") }) -join "`n"
+# Keep the controller's JVM and project imports; Android APIs stay out of the double, and what judges its keys.
+$imports = ([regex]::Matches($controller, '(?m)^import (?!android\.|com\.fuzevpn\.android\.StorageKey\b)[\w.]+\r?$') | ForEach-Object { $_.Value.TrimEnd("`r") }) -join "`n"
 $types = "package com.fuzevpn.android.openvpn`n`n$imports`n`n" + $controller.Substring($typesStart)
 [IO.File]::WriteAllText("$OutputDirectory/OpenVpnTypes.generated.kt", $types)
 $sources += "$OutputDirectory/OpenVpnTypes.generated.kt"

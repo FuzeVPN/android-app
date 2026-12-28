@@ -43,6 +43,42 @@ void main() {
     expect(focusIsIn(signIn), isTrue);
   });
 
+  // Its data lost, a subscription bought without an account comes back with
+  // the button below, named as it is shown; Fire TV has none.
+  for (final amazon in [false, true]) {
+    testWidgets('lost storage names only the actions on screen '
+        '(Amazon: $amazon)', (tester) async {
+      _screen(tester, const Size(320, 640), scale: 2);
+      final controller = WelcomeUiController()
+        ..guestMessageKey = 'guest.storageLost';
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        welcomeUiTestApp(
+          controller,
+          DeviceProfileScope(
+            profile: DeviceProfile(television: amazon, amazon: amazon),
+            child: WelcomePage(controller: controller),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final copy = AppLocalizations.of(
+        tester.element(find.byType(WelcomePage)),
+      );
+      expect(find.textContaining(copy.guest_storageLost), findsOneWidget);
+      final restore = find.byKey(const ValueKey('welcome-restore'));
+      expect(restore, amazon ? findsNothing : findsOneWidget);
+      expect(
+        find.textContaining(
+          copy.guest_storageLostPurchase(copy.welcome_alreadyPurchased),
+        ),
+        amazon ? findsNothing : findsOneWidget,
+      );
+      expect(tester.takeException(), isNull);
+    });
+  }
+
   testWidgets('a TV starts on the offer, on screen', (tester) async {
     _screen(tester, const Size(864, 486));
     final controller = WelcomeUiController();

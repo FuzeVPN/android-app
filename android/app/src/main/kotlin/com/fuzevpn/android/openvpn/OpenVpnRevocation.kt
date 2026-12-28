@@ -65,6 +65,26 @@ internal class OpenVpnRevocation(
         clearIdentity: () -> Unit,
         clearTile: () -> Unit,
         publish: (OpenVpnRevocationState) -> Unit = {},
+    ): OpenVpnRevocationState = try {
+        cleanSteps(identity, checkCurrent, matchesCsr, admitted, stop, clearIdentity, clearTile, publish)
+    } catch (error: Throwable) {
+        // Its checks can fail at any step: the fence stays while something is left to clean, but nothing is in
+        // progress any more.
+        pending.computeIfPresent(identity.accountId to identity.deviceId) { _, state ->
+            state.copy(inProgress = false).takeUnless { it.complete }
+        }
+        throw error
+    }
+
+    private suspend fun cleanSteps(
+        identity: RevokedOpenVpnIdentity,
+        checkCurrent: () -> Unit,
+        matchesCsr: () -> Boolean,
+        admitted: () -> Unit,
+        stop: suspend () -> Boolean,
+        clearIdentity: () -> Unit,
+        clearTile: () -> Unit,
+        publish: (OpenVpnRevocationState) -> Unit,
     ): OpenVpnRevocationState {
         checkCurrent()
         require(Regex("[a-f0-9]{64}").matches(identity.csrSha256))

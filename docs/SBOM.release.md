@@ -2,18 +2,19 @@
 
 Documents produits depuis le **19 octobre 2026** avec
 `tools/generate_release_sbom.py`, sans réseau, compilation, extraction sur
-disque ni exécution d'un binaire. Les deux plus récents sont ceux de la
-**1.4.2** et de la **1.4.0** ; les quatre autres décrivent la 0.2.10, avant Xray-core, AmneziaWG et la demande
+disque ni exécution d'un binaire. Les trois plus récents sont ceux de la
+**1.4.3**, de la **1.4.2** et de la **1.4.0** ; les quatre autres décrivent la 0.2.10, avant Xray-core, AmneziaWG et la demande
 d'avis Google Play.
 
 Le [SBOM de sources limité](SBOM.spdx.json) conserve son périmètre et ses
-constats historiques du 14 octobre. Six documents SPDX 2.3 séparent les
+constats historiques du 14 octobre. Sept documents SPDX 2.3 séparent les
 snapshots de préparation, les entrées finales et les octets d'AAB observés.
 Ils ne constituent pas une attestation de reconstruction ou une qualification
 complète des composants internes Flutter, des licences ou des vulnérabilités.
 
 | Document | Sujet et preuve |
 | --- | --- |
+| [SBOM.release.1.4.3.spdx.json](SBOM.release.1.4.3.spdx.json) | Entrées de la version **1.4.3+80403** lues le 28/12/2026 à 13:46:15 UTC dans l'arbre de travail, avant son commit, **et** AAB local non signé de cette version, compilé le 28/12, label `1.4.3-80403-unsigned-local-aab`, scope `unsigned-worktree`, SHA-256 `414fdcb2451f48ea4be59a6847854826fe2718fa6f2f2c301d868b3d1046bcdb` ; 174 paquets, 732 fichiers ; SHA-256 du document `fb07dc778797b73892352abde0dfe5eb589b00ff9513ad70c6f8f81c24504ca6`. L'AAB signé et les APK publiés sont d'autres fichiers, non inspectés ici. |
 | [SBOM.release.1.4.2.spdx.json](SBOM.release.1.4.2.spdx.json) | Entrées de la version **1.4.2+80402** lues le 23/12/2026 à 14:25:16 UTC dans l'arbre de travail, avant son commit, **et** AAB local non signé de cette version, compilé le 23/12, label `1.4.2-80402-unsigned-local-aab`, scope `unsigned-worktree`, SHA-256 `af8b00c3c1721b47ac0d648967a92b22bbcc4ad19e907ba3542e9cd785ed0feb` ; 174 paquets, 732 fichiers ; SHA-256 du document `97f82f16069919374a39d96b651c655846b771b74ef5ccd93f341b706cb19b8f`. L'AAB signé et les APK publiés sont d'autres fichiers, non inspectés ici. |
 | [SBOM.release.1.4.0.spdx.json](SBOM.release.1.4.0.spdx.json) | Entrées de la version **1.4.0+80400** lues le 22/12/2026 à 10:33:55 UTC, identiques à celles du commit `3c3b7be` (tag `v1.4.0`), **et** AAB local non signé de cette version, compilé le 19/12, label `1.4.0-80400-unsigned-local-aab`, scope `unsigned-worktree`, SHA-256 `f3b456c641a7fa4feeef7011bc4d49023072c5cb37682909b67ce531f72fee21` ; 174 paquets, 730 fichiers ; SHA-256 du document `69553388da07aaf2346d03b68d4eb309549d9c0c6a585a6bf926265a7ab9a542`. L'AAB signé et les APK publiés sont d'autres fichiers, non inspectés ici. |
 | [SBOM.release.sources.spdx.json](SBOM.release.sources.spdx.json) | **Snapshot préparatoire du 19/10 à 01:38:29 UTC, entrées exactes archivées** : classpaths release, résolution Pub, AAR WireGuard et informations Go lues dans ses ELF. Conservé inchangé ; la métadonnée AAR a été finalisée ensuite. Aucun AAB n'est déclaré produit par ce snapshot. |
@@ -27,8 +28,8 @@ complète des composants internes Flutter, des licences ou des vulnérabilités.
 coordonnées Maven dans `releaseRuntimeClasspath`**. Les snapshots du 19 et du 28
 octobre en comptaient 74. Depuis le 19 novembre 2026 s'y ajoutent
 `com.google.android.play:review:2.0.2` et `com.google.android.play:core-common:2.0.4`,
-pour la demande d'avis Google Play. Seuls les documents de la 1.4.0 et de la
-1.4.2 les contiennent ; les quatre documents d'octobre ne sont pas régénérés.
+pour la demande d'avis Google Play. Seuls les documents de la 1.4.0, de la
+1.4.2 et de la 1.4.3 les contiennent ; les quatre documents d'octobre ne sont pas régénérés.
 
 L'union avec `releaseCompileClasspath` contient 85 coordonnées (83 en octobre),
 chacune avec une identité comprenant sa version et la liste exacte de ses
@@ -104,7 +105,7 @@ Contrôle du 29 octobre sur l'AAB du 28/10 (`7b19aff4…`, scope
 révision moteur `69c8c617…` relevés dans les deux `libflutter.so`, les quatre
 bibliothèques wireguard-tools identiques à celles de l'AAR. Les quatre documents
 SPDX d'octobre ont été produits avant cette correction et ne contiennent pas ces
-paquets ; ceux de la 1.4.0 et de la 1.4.2 les contiennent (Dart **3.13.7** et la révision moteur
+paquets ; ceux de la 1.4.0, de la 1.4.2 et de la 1.4.3 les contiennent (Dart **3.13.7** et la révision moteur
 `cf636b1d…` relevés dans les trois `libflutter.so`).
 
 L'outil de livraison ne produit pas d'inventaire SPDX et n'en ajoute pas aux
@@ -120,7 +121,7 @@ nouvel inventaire à la version suivante.
 ## Go : outil de compilation et runtime statique
 
 L'AAR courant porte le SHA-256
-`35c3e2932dbfda8cd093b05d61e8d21cdd58797ca8fec1e4f2ce2804c0979815` (avec le
+`0d563df342537d27aa4f9a07f257475676205d02c744d3a323b521d77275961b` (avec le
 moteur AmneziaWG et Xray-core, assemblé à partir de l’AAR officiel, voir NATIVE_DEPENDENCIES.md).
 Le générateur vérifie son empreinte, celles des ABI et des entrées de sources Go
 énumérées par sa provenance. Les informations de chaque `libwg-go.so` sont
@@ -226,6 +227,21 @@ Play ou une version livrée.
   preuves, ni une signature/distribution Google Play, ni un futur binaire
   contenant les corrections du 19 octobre.
 
+## AAB local de la 1.4.3
+
+- Origine : `build/app/outputs/bundle/release/app-release.aab`, compilé le
+  28/12/2026 dans l'arbre de travail. Le manifeste porte 1.4.3 et 80403, et aucun
+  fichier de signature JAR n'est présent.
+- 709 entrées de l'AAB, avec `libwg-go.so` et `libflutter.so` pour les trois ABI
+  (ARM64, ARMv7 et x86_64). Les trois `libwg-go.so` sont ceux de l'AAR WireGuard
+  dont l'empreinte commence par `0d563df3`, refabriqué pour cette version : après
+  retrait des symboles (`llvm-strip --strip-unneeded` du NDK 28.2.13676358, comme
+  le fait Gradle), leurs octets sont identiques.
+- Les autres fichiers du document sont les entrées de l'AAR WireGuard et, pour
+  Xray-core, les fichiers amont, leurs versions modifiées et le correctif.
+- Le document ne relie pas cet AAB aux entrées par une relation de provenance,
+  comme pour les précédents.
+
 ## AAB local de la 1.4.2
 
 - Origine : `build/app/outputs/bundle/release/app-release.aab`, compilé le
@@ -307,7 +323,7 @@ poste ni flag de linker arbitraire n'est exporté depuis Go build-info.
 python -m unittest discover -s tools/tests -p test_generate_release_sbom.py -v
 ```
 
-Les **46 tests** couvrent notamment les 48 omissions de modules et deux écarts
+Les **50 tests** couvrent notamment les 48 omissions de modules et deux écarts
 de version, les deux versions de chaque configuration, le runtime Go statique,
 la coexistence des anciens/nouveaux runtimes, les composants natifs
 Asio/fmt/lz4, wireguard-tools et le moteur Flutter/Dart (y compris sur les

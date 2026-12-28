@@ -396,7 +396,8 @@ void googleControllerTests() {
           expect(h.store.sessionWriteUsers, hasLength(writes));
           expect(h.store.clearSessionCalls, 0);
           expect(h.tunnel.disconnectCalls, 0);
-          expect(h.api.logoutTokens, isEmpty);
+          // Only the session of the candidate, which nobody keeps, is closed.
+          expect(h.api.logoutTokens, ['candidate-google-token']);
         },
       );
     }

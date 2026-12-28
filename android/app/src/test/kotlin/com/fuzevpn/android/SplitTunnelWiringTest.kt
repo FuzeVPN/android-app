@@ -76,17 +76,32 @@ class SplitTunnelWiringTest {
             "private suspend fun reconnectOpenVpn(" to "restoring")) {
             val body = block(bridge, start)
             val excluded = body.indexOf(
-                "OpenVpnService.excludeApplications(beginTunnelExclusions(startedByAndroid = $byAndroid))")
+                "OpenVpnService.excludeApplications(beginTunnelExclusions(startedByAndroid = $byAndroid, before = exclusions))")
             val service = body.indexOf("OpenVpnService.start(appContext)")
             assertTrue(start, excluded in 0 until service)
         }
         val command = block(bridge, "private suspend fun connectWireGuard(")
-        assertTrue(command.contains("startWireGuardLocked(round, connectionSession, restoring, timing)"))
+        assertTrue(command.contains("startWireGuardLocked(round, connectionSession, restoring, timing, exclusions)"))
         val wireGuard = block(bridge, "private fun startWireGuardLocked(")
-        assertTrue(wireGuard.indexOf("val excludedApps = beginTunnelExclusions(startedByAndroid = restoring)") in 0 until
+        assertTrue(wireGuard.indexOf("val excludedApps = beginTunnelExclusions(startedByAndroid = restoring, before = exclusions)") in 0 until
             wireGuard.indexOf("tryWireGuardStages(round, excludedApps, timing)"))
         val attempts = block(bridge, "private fun tryWireGuardStages(")
         assertTrue(attempts.contains("wireGuard.connect(attempt, excludedApps,"))
+    }
+
+    // Its pauses when the storage refuses it come with the tunnel in place still up, and before VpnService.prepare,
+    // which ends another app's VPN.
+    @Test fun theBridgeWaitsForTheListBeforeItStopsAnyVpn() {
+        val bridge = kotlin("AndroidVpnBridge.kt")
+        for (start in listOf("private suspend fun connectWireGuard(", "private suspend fun connectOpenVpn(",
+            "private suspend fun reconnectOpenVpn(")) {
+            val body = block(bridge, start)
+            val read = body.indexOf("val exclusions = exclusionsBeforeStop()")
+            for (step in listOf("checkRequest(", "ensureVpnAuthorized(", "disconnectLocked(")) {
+                assertTrue("$start $step", read in 0 until body.indexOf(step))
+            }
+        }
+        assertFalse(block(bridge, "private fun beginTunnelExclusions(").contains(Regex("sleep|delay")))
     }
 
     private fun block(source: String, start: String): String {

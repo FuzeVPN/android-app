@@ -192,6 +192,52 @@ void main() {
       expect(_focusedKey(), const ValueKey('first'));
     });
 
+    // The page behind keeps its controls: an arrow then went to them, and OK
+    // pressed what the page in front hides.
+    testWidgets('fermer le clavier garde la télécommande sur la page', (
+      tester,
+    ) async {
+      await tester.pumpWidget(form());
+      await tester.pump();
+      tester
+          .state<NavigatorState>(find.byType(Navigator))
+          .push(
+            MaterialPageRoute<void>(
+              builder: (_) => Scaffold(
+                body: Column(
+                  children: <Widget>[
+                    const TextField(key: ValueKey('search')),
+                    TextButton(
+                      key: const ValueKey('front'),
+                      onPressed: () {},
+                      child: const Text('Devant'),
+                    ),
+                  ],
+                ),
+              ),
+            ),
+          );
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('search')));
+      await tester.pumpAndSettle();
+      expect(hasFocus('search'), isTrue);
+      closeKeyboard();
+      await tester.pumpAndSettle();
+      expect(hasFocus('search'), isFalse);
+      expect(keyboardSpace(tester), 0);
+
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(hasFocus('search'), isTrue);
+      await tester.sendKeyEvent(LogicalKeyboardKey.arrowDown);
+      await tester.pumpAndSettle();
+      expect(_focusedKey(), const ValueKey('front'));
+      // The button pressed keeps the focus.
+      closeKeyboard();
+      await tester.pumpAndSettle();
+      expect(_focusedKey(), const ValueKey('front'));
+    });
+
     testWidgets('rend le réglage du focus en partant', (tester) async {
       final FocusHighlightStrategy before =
           FocusManager.instance.highlightStrategy;

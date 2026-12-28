@@ -1,3 +1,220 @@
+# Android 1.4.3+80403 — 2026-12-28
+
+## Français
+
+Cette version corrige des défauts et n’ajoute pas de fonction.
+
+- Mise à jour de l’app : installée pendant une connexion, elle coupait le VPN,
+  qui ne revenait pas sans « VPN permanent ». Elle le coupe encore un instant,
+  puis il se rétablit de lui-même sur Android 10 et plus. Si vous venez d’une
+  version d’avant la 1.4.2, ce retour demande Android 11 ou plus et une app qui
+  n’est pas ouverte à l’écran ; sinon, cette mise à jour-ci coupe encore le VPN :
+  ouvrez l’app et reconnectez-vous. Sur Android 10 à 14,
+  la tuile peut montrer son ancien état pendant 35 secondes environ, parfois
+  plus longtemps, et un appui peut alors rester sans effet. Si cela dure, ouvrez
+  puis fermez le volet des réglages rapides et attendez une demi-minute. Si la
+  tuile ne répond toujours pas, recommencez une fois. Elle redevient juste au
+  prochain appui ou au prochain changement d’état du VPN. En attendant, l’app
+  marche toujours. Rien ne change sur Android 8 et 9.
+  « Se déconnecter » garde le dernier mot.
+- Défaut d’Android 10 à 16, corrigé par Google dans Android 17 : une app VPN
+  mise à jour pendant une connexion peut perdre tout accès au réseau jusqu’au
+  redémarrage de l’appareil. L’app ne peut pas l’empêcher. Quand plus rien ne lui
+  répond après une mise à jour, elle conseille maintenant de redémarrer
+  l’appareil, à l’écran et dans la notification, et espace les essais de
+  WireGuard pour laisser Internet aux autres apps.
+- Panne d’un instant : un refus passager du serveur ou du stockage chiffré du
+  téléphone ne fait plus échouer la plupart des actions. L’app réessaie
+  d’elle-même, et le dit si la panne dure.
+- Retour du VPN après une coupure, un arrêt de l’app par Android ou, avec
+  « VPN permanent », un redémarrage du téléphone : une telle panne n’arrête
+  plus le VPN pour de bon. L’app réessaie et affiche « Reconnexion… ». Sur un
+  téléphone très occupé, elle ne prend plus non plus son propre ancien VPN,
+  qu’Android n’a pas fini de fermer, pour celui d’une autre app.
+- OpenVPN : quand le service demande de patienter quelques secondes, ce n’est
+  plus pris pour un refus. Un certificat proche de sa fin mais encore valable
+  suffit à la tuile et au retour automatique du VPN quand le service de
+  renouvellement ne répond pas.
+- OpenVPN sur le Wi-Fi : quand une autre app allumait puis éteignait les
+  données mobiles, l’app coupait sa connexion et la refaisait. Elle ne le fait
+  plus.
+- OpenVPN, changement d’emplacement : on peut quitter un serveur en panne ou
+  en maintenance, et changer d’emplacement quand le certificat de l’appareil a
+  expiré. Si l’un des deux serveurs tombe en panne pendant le déplacement,
+  l’appareil attend encore son retour.
+  Lors du changement de lieu, l’app peut relancer une lecture commencée
+  juste après la fermeture du tunnel si l’erreur réseau arrive tardivement.
+- Lors de l’inscription, l’app distingue un achat en cours sur le site
+  d’un achat déjà payé qui reste à rattacher au compte.
+- Sur Android x86_64, le moteur VPN vérifie la taille des pages mémoire
+  lorsque le système doit émuler des pages de 16 Kio.
+- Furtif : quand une adresse du serveur ne répond plus, l’essai suivant par
+  une autre adresse, s’il y en a une, n’est plus perdu.
+- « Se connecter » n’attend plus que cinq secondes un service qui ne répond
+  pas, quand une connexion est déjà prête sur le téléphone, y compris au
+  démarrage de l’app. Avant, l’attente pouvait aller jusqu’à cinquante
+  secondes. OpenVPN n’est pas concerné.
+- Messages visibles : la raison d’un refus ou d’un échec s’affiche juste
+  au-dessus du bouton de connexion ou en haut de la page, et non plus hors de
+  l’écran. Pages concernées : Bienvenue, Connexion, Emplacements, Apps hors
+  VPN, Compte, Fuze Premium, Diagnostic, SmartDNS, connexion au compte et
+  « Compte temporairement indisponible ». Sur la page Connexion, cela vaut pour
+  la connexion et l’arrêt du VPN ; les autres messages restent sous la carte.
+- Apps hors VPN : la ligne d’une app reste sous le doigt quand on la coche ;
+  sauf cas rare, un second appui n’en coche plus une autre par erreur, pas non
+  plus après « Reconnecter ». Tout en haut de la page, elle peut encore
+  descendre sous un message.
+- Tuile et apps hors VPN : une panne d’un instant du stockage n’affiche plus
+  « Ouvrez d’abord l’application » et ne fait plus passer par le VPN les apps
+  que vous avez exclues.
+- Autre app réglée comme « VPN permanent » : l’app explique pourquoi Android
+  ne montre pas sa demande d’autorisation et propose d’ouvrir les réglages
+  Android (sauf sur téléviseur). À partir d’Android 12, elle ne peut pas
+  savoir si c’est la cause : elle dit quoi vérifier.
+- Comptes invités : la session de trente jours est prolongée quand l’app
+  s’ouvre dans les dix derniers jours. Même échue, elle ne bloque plus la
+  tuile ni le retour automatique du VPN. Un abonné sans compte qui a retiré
+  son propre téléphone peut le réinscrire avec l’achat Google Play présent sur
+  ce téléphone ; sans cet achat, l’app l’invite à créer un compte ou à se
+  connecter.
+- Connexion Google : une tentative laissée en plan, puis reprise après
+  plusieurs jours, ne bloque plus « Continuer avec Google ».
+- Compte : une lecture ratée de la session au lancement ne ferme plus le
+  compte. Si l’app ne peut pas enregistrer ses données, elle demande de
+  libérer de l’espace. Si Android a perdu la clé qui les protège, elle demande
+  de se reconnecter, au lieu de fermer le compte sans rien dire.
+- Achats : l’app n’annonce plus « Abonnements bientôt disponibles » quand un
+  achat n’est pas possible. Elle dit pourquoi (adresse à confirmer, paiement
+  en attente, abonnement suspendu) ou, si le serveur ne le précise pas, quoi
+  vérifier. Un abonnement payé sur le site est indiqué comme géré sur le site.
+  Sur Android 8 et 9, la première visite n’annonce plus à tort que Google Play
+  manque.
+- Diagnostic : sans compte, l’app prépare le rapport, vous laisse
+  l’enregistrer et dit qu’il faut se connecter pour l’envoyer. Avant, elle
+  proposait un envoi toujours refusé.
+- Traductions : 765 textes corrigés dans 64 langues.
+
+En complément des tests automatisés, les cinq modes ont transmis du trafic
+sur un téléphone ARM64 sous Android 13 avec une version de test séparée.
+En Furtif, le trafic a repris par le VPN après une coupure de 40 secondes
+des données mobiles. Ce téléphone utilise des pages de 4 Kio.
+
+Sur un émulateur Android 15 en pages de 16 Kio, l’app s’est arrêtée une fois
+après une réinstallation sous WireGuard pendant laquelle elle a été ouverte
+plusieurs fois. La cause reste inconnue.
+
+La reprise après mise à jour et la tuile ont été essayées uniquement sur
+émulateur. Les bascules entre réseaux, les achats Google Play réels, le
+lecteur d’écran et la télécommande restent à vérifier sur appareil physique.
+Les textes autres que le français et l’anglais n’ont pas été relus par des
+locuteurs natifs.
+
+## English
+
+This version fixes defects and adds no feature.
+
+- App update: when installed while connected, it cut the VPN, which did not
+  come back without "Always-on VPN". It still cuts it for a moment, then the
+  VPN comes back by itself on Android 10 and later. If you come from a version
+  before 1.4.2, this needs Android 11 or later and the app not open on the
+  screen; otherwise this update still cuts the VPN: open the app and connect
+  again. On Android 10 to 14, the
+  tile can keep its former state for about 35 seconds, sometimes longer, and a
+  tap may then do nothing. If it lasts, open then close the Quick Settings panel
+  and wait half a minute. If the tile still does not respond, do it once more.
+  It is right again at your next tap or at the next change of the VPN. In the
+  meantime, the app always works. Nothing changes on Android 8 and 9.
+  Disconnect keeps the last word.
+- A defect of Android 10 to 16, corrected by Google in Android 17: a VPN app
+  updated while connected may lose all access to the network until the device
+  restarts. The app cannot prevent it. When nothing answers it any more after an
+  update, it now advises restarting the device, on the screen and in the
+  notification, and spaces out the tries of WireGuard to leave the internet to
+  the other apps.
+- Momentary failure: a passing refusal from the server or from the phone’s
+  encrypted storage no longer makes most actions fail. The app tries again by
+  itself, and says so if the failure lasts.
+- Return of the VPN after a cut, after Android ends the app or, with
+  "Always-on VPN", after a phone restart: such a failure no longer stops the
+  VPN for good. The app tries again and shows "Reconnecting…". On a very busy
+  phone, it also no longer takes its own former VPN, which Android has not
+  finished closing, for another app’s.
+- OpenVPN: when the service asks to wait a few seconds, it is no longer taken
+  for a refusal. A certificate close to its end but still valid is enough for
+  the tile and for the automatic return of the VPN when the renewal service
+  does not answer.
+- OpenVPN over Wi-Fi: when another app turned mobile data on and off, the app
+  cut its connection and made it again. It no longer does.
+- OpenVPN, change of location: you can leave a server that is down or under
+  maintenance, and change location when the device’s certificate has expired.
+  If either server goes down during the move, the device still waits for it to
+  return. During an OpenVPN location change, the app can retry a read
+  started just after the tunnel closed if the network error arrives late.
+- During sign-up, the app distinguishes a purchase in progress on the
+  website from a paid purchase that still needs to be linked to an account.
+- On Android x86_64, the VPN engine checks the memory page size when the
+  system emulates 16 KiB pages.
+- Stealth: when one address of the server no longer responds, the next attempt
+  through another address, if there is one, is no longer lost.
+- Connect now waits only five seconds for a service that does not answer, when
+  a connection is already prepared on the phone, including when the app
+  starts. The wait used to last up to fifty seconds. This does not apply to
+  OpenVPN.
+- Visible messages: the reason for a refusal or a failure appears just above
+  the connection button or at the top of the page, no longer off screen. Pages
+  affected: Welcome, Connection, Locations, Apps outside the VPN, Account,
+  Fuze Premium, Diagnostics, SmartDNS, account sign-in and "Account
+  temporarily unavailable". On the Connection page, this applies to connecting
+  and stopping the VPN; other messages stay below the card.
+- Apps outside the VPN: the row of an app stays under your finger when you
+  tick it; except in rare cases, a second tap no longer ticks another one by
+  mistake, nor after "Reconnect". At the very top of the page, it can still move
+  down below a message.
+- Tile and apps outside the VPN: a momentary storage failure no longer shows
+  "Open the app first" and no longer sends the apps you excluded through the
+  VPN.
+- Another app set as "Always-on VPN": the app explains why Android does not
+  show its permission request and offers to open the Android settings (except
+  on a TV). From Android 12, it cannot know whether this is the cause: it says
+  what to check.
+- Guest accounts: the thirty-day session is extended when the app opens during
+  the last ten days. Even once expired, it no longer blocks the tile or the
+  automatic return of the VPN. A subscriber without an account who removed
+  their own phone can register it again with the Google Play purchase found on
+  that phone; without that purchase, the app invites them to create an account
+  or sign in.
+- Google sign-in: an attempt left unfinished, then resumed several days later,
+  no longer blocks "Continue with Google".
+- Account: a failed read of the session at launch no longer closes the
+  account. If the app cannot save its data, it asks you to free up space. If
+  Android has lost the key that protects it, the app asks you to sign in
+  again, instead of closing the account without a word.
+- Purchases: the app no longer announces "Subscriptions coming soon" when a
+  purchase is not possible. It says why (address to confirm, pending payment,
+  suspended subscription) or, if the server does not specify it, what to
+  check. A subscription paid on the website is shown as managed on the
+  website. On Android 8 and 9, the first visit no longer wrongly says that
+  Google Play is missing.
+- Diagnostics: without an account, the app prepares the report, lets you save
+  it and says that you must sign in to send it. It used to offer to send it,
+  which was always refused.
+- Translations: 765 texts corrected in 64 languages.
+
+In addition to automated tests, a separate test build carried traffic in all
+five modes on an ARM64 phone running Android 13. In Stealth mode, traffic
+resumed through the VPN after a 40-second mobile data outage. This phone
+uses 4 KiB pages.
+
+On an Android 15 emulator with 16 KiB pages, the app crashed once after a
+reinstall while WireGuard was connected. The app was opened several times
+during the reinstall. The cause remains unknown.
+
+VPN recovery after an app update and the Quick Settings tile were tested
+only on emulators. Switching networks, real Google Play purchases, screen
+reader use and remote control use still need testing on physical devices.
+Native speakers have not reviewed the translations into languages other than
+French and English.
+
 # Android 1.4.2+80402 — 2026-12-23
 
 ## Français

@@ -55,6 +55,65 @@ class _OfflineTunnel extends _PreparedTunnel implements OfflinePreparedGateway {
   }
 }
 
+/// A start no server answers, published as native code does: no tunnel is
+/// left, and [host] tells whether its VPN host stays (Android 10+).
+class _SilentServerTunnel extends _OfflineTunnel {
+  _SilentServerTunnel({required this.host});
+
+  final bool host;
+  bool silent = true;
+
+  VpnRuntimeState get failure => VpnRuntimeState(
+    phase: VpnRuntimePhase.error,
+    protocol: VpnProtocol.wireGuard,
+    messageCode: 'wireguard_handshake_timeout',
+    noTunnelLeft: true,
+    hostWithoutTunnel: host,
+  );
+
+  @override
+  Future<void> connectPreparedProfile({
+    required String accountId,
+    required String deviceId,
+    required String locationId,
+    required ProtocolPreference preference,
+  }) async {
+    if (!silent) {
+      return super.connectPreparedProfile(
+        accountId: accountId,
+        deviceId: deviceId,
+        locationId: locationId,
+        preference: preference,
+      );
+    }
+    starts.add((accountId, deviceId, locationId, preference));
+    emitState(failure);
+    await Future<void>(() {});
+    throw const NativeVpnException('wireguard_handshake_timeout');
+  }
+}
+
+/// Says « connected », as native code does, before it answers the start.
+class _UnansweredTunnel extends _OfflineTunnel {
+  final answered = Completer<void>();
+
+  @override
+  Future<void> connectPreparedProfile({
+    required String accountId,
+    required String deviceId,
+    required String locationId,
+    required ProtocolPreference preference,
+  }) async {
+    await super.connectPreparedProfile(
+      accountId: accountId,
+      deviceId: deviceId,
+      locationId: locationId,
+      preference: preference,
+    );
+    await answered.future;
+  }
+}
+
 void offlineRestoreTests() {
   const account = 'user-a';
   const device = 'device-current';
@@ -68,6 +127,8 @@ void offlineRestoreTests() {
     ApiFailure failure = offline,
     _OfflineStore? store,
     void Function(_OfflineStore)? prepare,
+    FutureOr<void> Function(_RestoredHarness)? launching,
+    _FakePreferences? preferences,
   }) async {
     tunnel
       ..keepEntries(device)
@@ -85,7 +146,7 @@ void offlineRestoreTests() {
       events: [],
       withTunnel: tunnel,
       withStore: offlineStore,
-      preferences: _FakePreferences()
+      preferences: (preferences ?? _FakePreferences())
         ..selectedLocation = selected
         ..selectedProtocol = preference?.storageValue,
       prepare: (api, _, _) {
@@ -93,8 +154,10 @@ void offlineRestoreTests() {
         api.locationsFailure = offline;
         prepare?.call(offlineStore);
       },
+      launching: launching,
     );
-    addTearDown(h.close);
+    // Launched in simulated time, it is closed within its test.
+    if (launching == null) addTearDown(h.close);
     return h;
   }
 
@@ -332,24 +395,128 @@ void offlineRestoreTests() {
         });
       }
 
-      testWidgets('a silent network offers it after the wait', (tester) async {
+      // As long as any connection that does not need the service waits for it.
+      testWidgets('a silent network offers it after 5 s', (tester) async {
         final tunnel = _OfflineTunnel();
         final store = _RenewableOfflineStore()
           ..outcome = (_) => Completer<SessionRenewal>().future;
-        VpnAppController? restored;
+        late final VpnAppController controller;
+        var restored = false;
         unawaited(
           restore(
             tunnel,
             store: store,
             prepare: (store) =>
                 store.storedSession = access(const Duration(minutes: -30)),
-          ).then((h) => restored = h.controller),
+            launching: (h) => controller = h.controller,
+          ).then((_) => restored = true),
         );
-        await tester.pump(const Duration(seconds: 24));
-        expect(restored, isNull);
+        await tester.pump(const Duration(seconds: 4));
+        expect(controller.offlinePreparedTarget, isNull);
         await tester.pump(const Duration(seconds: 2));
         await tester.pump();
-        expect(restored?.offlinePreparedTarget, isNotNull);
+        expect(controller.offlinePreparedTarget, isNotNull);
+        // The renewal is still waited for, as long as before.
+        expect(controller.isInitializing, isTrue);
+        await tester.pump(const Duration(seconds: 18));
+        expect(restored, isFalse);
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pump();
+        expect(restored, isTrue);
+        expect(controller.offlinePreparedTarget, isNotNull);
+        expect(controller.hasPendingAccountRestoration, isTrue);
+        expect(store.asked, 1);
+        controller.dispose();
+      });
+
+      // The renewal still owns the session: a start asked for meanwhile runs
+      // from it, never past its refusal.
+      for (final refused in [false, true]) {
+        testWidgets('a start during a silent renewal '
+            '(refused: $refused)', (tester) async {
+          final tunnel = _OfflineTunnel();
+          final answer = Completer<SessionRenewal>();
+          final store = _RenewableOfflineStore()
+            ..outcome = (_) => answer.future;
+          late final _RestoredHarness h;
+          unawaited(
+            restore(
+              tunnel,
+              store: store,
+              prepare: (store) =>
+                  store.storedSession = access(const Duration(minutes: -30)),
+              launching: (harness) {
+                harness.api.hooks.remove('me');
+                harness.api.locationsFailure = null;
+                h = harness;
+              },
+            ),
+          );
+          await tester.pump(const Duration(seconds: 6));
+          await tester.pump();
+          final permission = Completer<void>();
+          tunnel.hooks['requestVpnPermission'] = () => permission.future;
+          unawaited(h.controller.connectOfflinePrepared());
+          await tester.pump(const Duration(seconds: 1));
+          expect(h.controller.isConnecting, isTrue);
+
+          if (refused) {
+            answer.completeError(
+              const SessionRenewalFailure(SessionRenewalError.refreshExpired),
+            );
+          } else {
+            store.storedSession = access(const Duration(hours: 1));
+            answer.complete(
+              SessionRenewal(renewable: true, session: store.storedSession!),
+            );
+          }
+          await tester.pump(const Duration(seconds: 1));
+          expect(tunnel.starts, isEmpty);
+          permission.complete();
+          await tester.pump(const Duration(seconds: 1));
+          await tester.pump();
+          expect(tunnel.starts, hasLength(refused ? 0 : 1));
+          expect(h.controller.isConnected, !refused);
+          expect(h.controller.isConnecting, isFalse);
+          expect(h.controller.isSignedIn, !refused);
+          expect(h.controller.hasPendingAccountRestoration, isFalse);
+          expect(h.controller.isInitializing, isFalse);
+          expect(store.asked, 1);
+          h.controller.dispose();
+          unawaited(tunnel.close());
+          await tester.pump(const Duration(seconds: 60));
+        });
+      }
+
+      testWidgets('a failed start keeps its reason once a silent renewal gives '
+          'up', (tester) async {
+        final tunnel = _SilentServerTunnel(host: false);
+        final store = _RenewableOfflineStore()
+          ..outcome = (_) => Completer<SessionRenewal>().future;
+        late final VpnAppController controller;
+        unawaited(
+          restore(
+            tunnel,
+            store: store,
+            prepare: (store) =>
+                store.storedSession = access(const Duration(minutes: -30)),
+            launching: (h) => controller = h.controller,
+          ),
+        );
+        await tester.pump(const Duration(seconds: 6));
+        await tester.pump();
+        unawaited(controller.connectOfflinePrepared());
+        await tester.pump(const Duration(seconds: 1));
+        final reason = controller.notice;
+        expect(reason?.arguments['code'], 'wireguard_handshake_timeout');
+        await tester.pump(const Duration(seconds: 20));
+        await tester.pump();
+        expect(controller.isInitializing, isFalse);
+        expect(controller.hasPendingAccountRestoration, isTrue);
+        expect(controller.notice, same(reason));
+        controller.dispose();
+        unawaited(tunnel.close());
+        await tester.pump(const Duration(seconds: 60));
       });
 
       test('a retry shows its progress and is sent once', () async {
@@ -382,6 +549,36 @@ void offlineRestoreTests() {
       });
     });
 
+    // The answer says nothing against the account: only that it cannot be
+    // read now, as when the network fails at the next try.
+    for (final (status, code) in [
+      (503, 'service_unavailable'),
+      (500, 'server_error'),
+      (429, 'rate_limited'),
+    ]) {
+      test('a $status of the service offers nothing itself, and leaves the '
+          'offer to a later network failure', () async {
+        final tunnel = _OfflineTunnel();
+        final h = await restore(
+          tunnel,
+          failure: ApiException(statusCode: status, errorCode: code),
+        );
+        expect(tunnel.reads, isEmpty);
+        expect(h.controller.offlinePreparedTarget, isNull);
+        expect(h.controller.hasPendingAccountRestoration, isTrue);
+        h.api.hooks['me'] = () async => throw offline;
+        await h.controller.retryAccountRestoration();
+        expect(h.controller.offlinePreparedTarget, isNotNull);
+        // And it withdraws an offer already made, for that answer only.
+        h.api.hooks['me'] = () async =>
+            throw ApiException(statusCode: status, errorCode: code);
+        await h.controller.retryAccountRestoration();
+        expect(h.controller.offlinePreparedTarget, isNull);
+        await h.controller.connectOfflinePrepared();
+        expect(tunnel.starts, isEmpty);
+      });
+    }
+
     test('a subsequent account refusal withdraws the local action', () async {
       final tunnel = _OfflineTunnel();
       final h = await restore(tunnel);
@@ -394,6 +591,12 @@ void offlineRestoreTests() {
       expect(h.controller.offlinePreparedTarget, isNull);
       await h.controller.connectOfflinePrepared();
       expect(tunnel.starts, isEmpty);
+      // For good: no failure of the network brings it back.
+      if (h.controller.hasPendingAccountRestoration) {
+        h.api.hooks['me'] = () async => throw offline;
+        await h.controller.retryAccountRestoration();
+        expect(h.controller.offlinePreparedTarget, isNull);
+      }
     });
 
     for (final reason in [
@@ -538,6 +741,963 @@ void offlineRestoreTests() {
       expect(connect, findsNothing);
       expect(tester.takeException(), isNull);
       await tester.pumpWidget(const SizedBox.shrink());
+    });
+
+    // The start is the only way to connect while the service is out of reach:
+    // the stop of a VPN host kept without a tunnel comes beside it.
+    for (final bool host in [false, true]) {
+      testWidgets('a start no server answered can be tried again '
+          '(VPN host kept: $host)', (tester) async {
+        final tunnel = _SilentServerTunnel(host: host);
+        final h = await tester.runAsync(() => restore(tunnel));
+        await tester.pumpWidget(
+          FuzeVpnApp(controller: h!.controller, autoInitialize: false),
+        );
+        await tester.pumpAndSettle();
+        final connect = find.byKey(const ValueKey('restoration-connect-vpn'));
+        final retry = find.byKey(const ValueKey('retry-account-restoration'));
+        for (final button in [connect, retry]) {
+          await tester.ensureVisible(button);
+          await tester.tap(button);
+          await tester.pumpAndSettle();
+          expect(tunnel.starts, hasLength(1));
+          expect(connect, findsOneWidget);
+          expect(
+            find.byKey(const ValueKey('restoration-disconnect-vpn')),
+            host ? findsOneWidget : findsNothing,
+          );
+        }
+        tunnel.silent = false;
+        await tester.ensureVisible(connect);
+        await tester.tap(connect);
+        await tester.pumpAndSettle();
+        expect(tunnel.starts, hasLength(2));
+        expect(h.controller.isConnected, isTrue);
+        expect(connect, findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+      });
+
+      test('the app opened on that error offers the prepared node '
+          '(VPN host kept: $host)', () async {
+        final tunnel = _SilentServerTunnel(host: host);
+        tunnel.state = tunnel.failure;
+        final h = await restore(tunnel);
+        expect(h.controller.canStopHostWithoutTunnel, host);
+        expect(h.controller.offlinePreparedTarget, isNotNull);
+      });
+    }
+
+    test('an error that may leave a tunnel offers no other start', () async {
+      final tunnel = _OfflineTunnel()
+        ..state = const VpnRuntimeState(
+          phase: VpnRuntimePhase.error,
+          messageCode: 'tunnel_stop_failed',
+        );
+      final h = await restore(tunnel);
+      expect(h.controller.offlinePreparedTarget, isNull);
+      await h.controller.connectOfflinePrepared();
+      expect(tunnel.starts, isEmpty);
+    });
+  });
+
+  // The service does not refuse: it says nothing. It then holds back the
+  // account alone, for as long as its requests last.
+  group('Silent service', () {
+    /// The app being opened on [tunnel]: /me answers when the completer does,
+    /// or fails after twenty seconds; so does the catalogue, unless it stays
+    /// [catalogueSilent]. The app is [shown] from the start, as on a phone.
+    Future<(_RestoredHarness, Completer<void>)> launch(
+      WidgetTester tester,
+      _OfflineTunnel tunnel, {
+      bool catalogueSilent = false,
+      bool shown = false,
+      ProtocolPreference? preference,
+      _FakePreferences? preferences,
+    }) async {
+      final answer = Completer<void>();
+      final mounted = Completer<void>();
+      Future<void> silence([Completer<void>? other]) =>
+          (other ?? answer).future.timeout(
+            const Duration(seconds: 20),
+            onTimeout: () =>
+                throw const ApiNetworkException(code: 'network_timeout'),
+          );
+      late final _RestoredHarness harness;
+      unawaited(
+        restore(
+          tunnel,
+          preference: preference,
+          preferences: preferences,
+          launching: (h) {
+            h.api.hooks['me'] = silence;
+            h.api.hooks['locations'] = () =>
+                silence(catalogueSilent ? Completer<void>() : null);
+            h.api.locationsFailure = null;
+            harness = h;
+            return mounted.future;
+          },
+        ),
+      );
+      await tester.pump();
+      if (shown) {
+        await tester.pumpWidget(
+          FuzeVpnApp(controller: harness.controller, autoInitialize: false),
+        );
+      }
+      mounted.complete();
+      await tester.pump();
+      return (harness, answer);
+    }
+
+    Future<void> wait(WidgetTester tester, int seconds) async {
+      await tester.pump();
+      for (var second = 0; second < seconds; second++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await tester.pump();
+    }
+
+    /// Within the test: no timer may outlive it.
+    Future<void> close(WidgetTester tester, _RestoredHarness h) async {
+      h.controller.dispose();
+      unawaited(h.tunnel.close());
+      await tester.pump(const Duration(seconds: 60));
+    }
+
+    void answers(_RestoredHarness h) => h.api.hooks
+      ..remove('me')
+      ..remove('locations');
+
+    testWidgets('offers the prepared node after 5 s, and asks again through '
+        'it once the first request gave up', (tester) async {
+      final tunnel = _OfflineTunnel();
+      final (h, _) = await launch(tester, tunnel);
+      await wait(tester, 4);
+      expect(h.controller.offlinePreparedTarget, isNull);
+      await wait(tester, 2);
+      expect(h.controller.offlinePreparedTarget?.locationName, 'Frankfurt 1');
+      expect(h.controller.isInitializing, isTrue);
+      expect(tunnel.starts, isEmpty);
+      expect(tunnel.permissionCalls, 0);
+
+      unawaited(h.controller.connectOfflinePrepared());
+      await wait(tester, 1);
+      expect(tunnel.starts, [
+        (account, device, location, ProtocolPreference.automatic),
+      ]);
+      expect(h.controller.isConnected, isTrue);
+      expect(h.controller.isConnecting, isFalse);
+      expect(h.controller.isSignedIn, isFalse);
+      expect(h.controller.offlinePreparedTarget, isNull);
+
+      answers(h);
+      expect(h.api.meTokens, isEmpty);
+      await wait(tester, 14);
+      expect(h.api.meTokens, ['session-a']);
+      expect(h.controller.isSignedIn, isTrue);
+      expect(h.controller.isInitializing, isFalse);
+      expect(h.controller.isConnected, isTrue);
+      expect(h.controller.notice, isNull);
+      expect(tunnel.starts, hasLength(1));
+      expect(tunnel.disconnectCalls, 0);
+      await close(tester, h);
+    });
+
+    testWidgets('offers nothing before 5 s', (tester) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(tester, tunnel);
+      await wait(tester, 4);
+      answer.complete();
+      await wait(tester, 3);
+      expect(h.controller.isSignedIn, isTrue);
+      expect(h.controller.offlinePreparedTarget, isNull);
+      expect(tunnel.reads, isEmpty);
+      expect(tunnel.starts, isEmpty);
+      await close(tester, h);
+    });
+
+    testWidgets('a late answer opens the account by itself', (tester) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(tester, tunnel);
+      await wait(tester, 6);
+      expect(h.controller.offlinePreparedTarget, isNotNull);
+      answer.complete();
+      await wait(tester, 1);
+      expect(h.controller.isSignedIn, isTrue);
+      expect(h.controller.isInitializing, isFalse);
+      expect(h.controller.offlinePreparedTarget, isNull);
+      await h.controller.connectOfflinePrepared();
+      expect(tunnel.starts, isEmpty);
+      await close(tester, h);
+    });
+
+    testWidgets('an answer during that start waits for its end', (
+      tester,
+    ) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(tester, tunnel);
+      await wait(tester, 6);
+      final permission = Completer<void>();
+      tunnel.hooks['requestVpnPermission'] = () => permission.future;
+      unawaited(h.controller.connectOfflinePrepared());
+      await wait(tester, 1);
+      answer.complete();
+      await wait(tester, 2);
+      expect(h.controller.isConnecting, isTrue);
+      expect(h.controller.isSignedIn, isFalse);
+      permission.complete();
+      await wait(tester, 1);
+      expect(tunnel.starts, hasLength(1));
+      expect(h.controller.isConnected, isTrue);
+      expect(h.controller.isConnecting, isFalse);
+      expect(h.controller.isSignedIn, isTrue);
+      expect(h.api.meTokens, ['session-a']);
+      expect(h.controller.notice, isNull);
+      expect(tunnel.disconnectCalls, 0);
+      await close(tester, h);
+    });
+
+    for (final (status, code, ends) in [
+      (401, 'unauthorized', true),
+      (403, 'subscription_required', false),
+    ]) {
+      testWidgets('a late $status before the tunnel starts: nothing does', (
+        tester,
+      ) async {
+        final tunnel = _OfflineTunnel();
+        final (h, answer) = await launch(tester, tunnel);
+        await wait(tester, 6);
+        final permission = Completer<void>();
+        tunnel.hooks['requestVpnPermission'] = () => permission.future;
+        unawaited(h.controller.connectOfflinePrepared());
+        await wait(tester, 1);
+        expect(h.controller.isConnecting, isTrue);
+        answer.completeError(ApiException(statusCode: status, errorCode: code));
+        await wait(tester, 1);
+        permission.complete();
+        await wait(tester, 2);
+        expect(tunnel.starts, isEmpty);
+        expect(h.controller.isConnecting, isFalse);
+        expect(h.controller.offlinePreparedTarget, isNull);
+        expect(h.controller.hasPendingAccountRestoration, !ends);
+        expect(h.controller.notice, isNotNull);
+        expect(h.store.clearSessionCalls, ends ? 1 : 0);
+        await close(tester, h);
+      });
+    }
+
+    testWidgets('a late 401 while the tunnel starts takes it down', (
+      tester,
+    ) async {
+      final tunnel = _UnansweredTunnel();
+      final (h, answer) = await launch(tester, tunnel);
+      await wait(tester, 6);
+      unawaited(h.controller.connectOfflinePrepared());
+      await wait(tester, 1);
+      expect(tunnel.starts, hasLength(1));
+      expect(h.controller.isConnecting, isTrue);
+      answer.completeError(
+        const ApiException(statusCode: 401, errorCode: 'unauthorized'),
+      );
+      await wait(tester, 1);
+      tunnel.answered.complete();
+      await wait(tester, 2);
+      expect(tunnel.disconnectCalls, greaterThan(0));
+      expect(h.controller.isConnected, isFalse);
+      expect(h.controller.isConnecting, isFalse);
+      expect(h.controller.hasPendingAccountRestoration, isFalse);
+      expect(h.store.clearSessionCalls, 1);
+      await close(tester, h);
+    });
+
+    // Storage refused the choices at first, and the app came back to the
+    // front before the service answered: they are read again in between.
+    group('with choices read meanwhile', () {
+      Future<(_RestoredHarness, Completer<void>)> reread(
+        WidgetTester tester,
+        _OfflineTunnel tunnel, {
+        required int after,
+        ProtocolPreference preference = ProtocolPreference.amneziaWg,
+      }) async {
+        final preferences = _ChoicePreferences({'protocol', 'location'});
+        final (h, answer) = await launch(
+          tester,
+          tunnel,
+          preference: preference,
+          preferences: preferences,
+        );
+        await wait(tester, after);
+        preferences.unreadable.clear();
+        unawaited(h.controller.onAppResumed());
+        await wait(tester, 1);
+        expect(h.controller.protocolPreference, preference);
+        expect(h.controller.isInitializing, isTrue);
+        return (h, answer);
+      }
+
+      const chosen = (ProtocolPreference.amneziaWg, location);
+
+      testWidgets('the same wait ends with them', (tester) async {
+        final tunnel = _OfflineTunnel();
+        final (h, _) = await reread(tester, tunnel, after: 2);
+        expect(tunnel.reads, isEmpty);
+        await wait(tester, 1);
+        expect(h.controller.offlinePreparedTarget, isNull);
+        await wait(tester, 2);
+        expect(tunnel.reads, [chosen]);
+        expect(h.controller.offlinePreparedTarget, isNotNull);
+        await close(tester, h);
+      });
+
+      testWidgets('an offer already made follows them', (tester) async {
+        final tunnel = _OfflineTunnel();
+        final (h, _) = await reread(tester, tunnel, after: 6);
+        expect(tunnel.reads, [(ProtocolPreference.automatic, null), chosen]);
+        unawaited(h.controller.connectOfflinePrepared());
+        await wait(tester, 1);
+        expect(tunnel.starts, [
+          (account, device, location, ProtocolPreference.amneziaWg),
+        ]);
+        expect(h.controller.isConnected, isTrue);
+        await close(tester, h);
+      });
+
+      testWidgets('an answer during that start still waits for its end', (
+        tester,
+      ) async {
+        final tunnel = _OfflineTunnel();
+        final (h, answer) = await reread(tester, tunnel, after: 6);
+        final permission = Completer<void>();
+        tunnel.hooks['requestVpnPermission'] = () => permission.future;
+        unawaited(h.controller.connectOfflinePrepared());
+        await wait(tester, 1);
+        answer.complete();
+        await wait(tester, 2);
+        expect(h.controller.isConnecting, isTrue);
+        expect(h.controller.isSignedIn, isFalse);
+        permission.complete();
+        await wait(tester, 1);
+        expect(tunnel.starts, hasLength(1));
+        expect(h.controller.isConnected, isTrue);
+        expect(h.controller.isSignedIn, isTrue);
+        await close(tester, h);
+      });
+
+      testWidgets('a service that is down still withdraws the offer', (
+        tester,
+      ) async {
+        final tunnel = _OfflineTunnel();
+        final (h, answer) = await reread(tester, tunnel, after: 6);
+        expect(h.controller.offlinePreparedTarget, isNotNull);
+        answer.completeError(
+          const ApiException(statusCode: 503, errorCode: 'service_unavailable'),
+        );
+        await wait(tester, 1);
+        expect(h.controller.offlinePreparedTarget, isNull);
+        expect(h.controller.hasPendingAccountRestoration, isTrue);
+        await close(tester, h);
+      });
+
+      // Nothing prepared replaces OpenVPN, which needs the service.
+      for (final after in [2, 6]) {
+        testWidgets('OpenVPN offers nothing (after $after s)', (tester) async {
+          final tunnel = _OfflineTunnel();
+          final (h, _) = await reread(
+            tester,
+            tunnel,
+            after: after,
+            preference: ProtocolPreference.openVpn,
+          );
+          expect(h.controller.offlinePreparedTarget, isNull);
+          final reads = tunnel.reads.length;
+          await wait(tester, 30);
+          expect(h.controller.offlinePreparedTarget, isNull);
+          expect(tunnel.reads, hasLength(reads));
+          expect(tunnel.starts, isEmpty);
+          await close(tester, h);
+        });
+      }
+    });
+
+    // « Connect », on that offer, reads them again first.
+    group('with choices it reads first', () {
+      Future<(_RestoredHarness, Completer<void>, Completer<void>)> connecting(
+        WidgetTester tester,
+        _OfflineTunnel tunnel, {
+        ProtocolPreference preference = ProtocolPreference.amneziaWg,
+      }) async {
+        final preferences = _ChoicePreferences({'protocol', 'location'});
+        final (h, answer) = await launch(
+          tester,
+          tunnel,
+          preference: preference,
+          preferences: preferences,
+        );
+        await wait(tester, 6);
+        expect(h.controller.offlinePreparedTarget, isNotNull);
+        preferences.unreadable.clear();
+        final read = preferences.pending = Completer<void>();
+        unawaited(h.controller.connectOfflinePrepared());
+        await wait(tester, 1);
+        expect(h.controller.isConnecting, isTrue);
+        return (h, answer, read);
+      }
+
+      const down = ApiException(
+        statusCode: 503,
+        errorCode: 'service_unavailable',
+      );
+
+      for (final refusal in [null, down]) {
+        testWidgets('a start outlives the answer that comes meanwhile '
+            '(${refusal?.statusCode ?? 200})', (tester) async {
+          final tunnel = _OfflineTunnel();
+          final (h, answer, read) = await connecting(tester, tunnel);
+          refusal == null ? answer.complete() : answer.completeError(refusal);
+          await wait(tester, 1);
+          read.complete();
+          await wait(tester, 5);
+          expect(tunnel.starts, [
+            (account, device, location, ProtocolPreference.amneziaWg),
+          ]);
+          expect(h.controller.isConnected, isTrue);
+          expect(h.controller.isSignedIn, refusal == null);
+          expect(
+            h.controller.notice?.arguments['code'],
+            isNot('cached_profile_unavailable'),
+          );
+          await close(tester, h);
+        });
+      }
+
+      testWidgets('a start without a prepared node for them keeps that reason '
+          'once the service gives up', (tester) async {
+        final tunnel = _OfflineTunnel();
+        final (h, _, read) = await connecting(
+          tester,
+          tunnel,
+          preference: ProtocolPreference.openVpn,
+        );
+        read.complete();
+        await wait(tester, 1);
+        final reason = h.controller.notice;
+        expect(reason?.arguments['code'], 'cached_profile_unavailable');
+        expect(h.controller.isConnecting, isFalse);
+        await wait(tester, 20);
+        expect(h.controller.isInitializing, isFalse);
+        expect(h.controller.notice, same(reason));
+        expect(tunnel.starts, isEmpty);
+        await close(tester, h);
+      });
+
+      // That reason also says that the service is out of reach.
+      for (final refusal in [
+        null,
+        const ApiException(statusCode: 403, errorCode: 'subscription_required'),
+      ]) {
+        testWidgets('it is not given once the service answered '
+            '(${refusal?.statusCode ?? 200})', (tester) async {
+          final tunnel = _OfflineTunnel();
+          final (h, answer, read) = await connecting(
+            tester,
+            tunnel,
+            preference: ProtocolPreference.openVpn,
+          );
+          refusal == null ? answer.complete() : answer.completeError(refusal);
+          await wait(tester, 1);
+          read.complete();
+          await wait(tester, 2);
+          expect(h.controller.isInitializing, isFalse);
+          expect(h.controller.isSignedIn, refusal == null);
+          expect(h.controller.isConnecting, isFalse);
+          expect(h.controller.notice?.arguments['code'], refusal?.code);
+          expect(tunnel.starts, isEmpty);
+          await close(tester, h);
+        });
+      }
+    });
+
+    testWidgets('a service that is down withdraws the offer', (tester) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(tester, tunnel);
+      await wait(tester, 6);
+      expect(h.controller.offlinePreparedTarget, isNotNull);
+      answer.completeError(
+        const ApiException(statusCode: 503, errorCode: 'service_unavailable'),
+      );
+      await wait(tester, 1);
+      expect(h.controller.offlinePreparedTarget, isNull);
+      expect(h.controller.hasPendingAccountRestoration, isTrue);
+      await h.controller.connectOfflinePrepared();
+      expect(tunnel.starts, isEmpty);
+      await close(tester, h);
+    });
+
+    // Asked to wait four seconds, then met by silence: that silence is
+    // counted from the second request, not from the first.
+    testWidgets('a service that asks to wait is not silent', (tester) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(tester, tunnel);
+      await wait(tester, 2);
+      answer.completeError(
+        const ApiException(
+          statusCode: 503,
+          errorCode: 'service_unavailable',
+          retryAfterSeconds: 4,
+        ),
+      );
+      h.api.hooks['me'] = () => Completer<void>().future.timeout(
+        const Duration(seconds: 20),
+        onTimeout: () =>
+            throw const ApiNetworkException(code: 'network_timeout'),
+      );
+      await wait(tester, 8);
+      expect(tunnel.reads, isEmpty);
+      expect(h.controller.offlinePreparedTarget, isNull);
+      expect(h.controller.isInitializing, isTrue);
+      await wait(tester, 3);
+      expect(h.controller.offlinePreparedTarget, isNotNull);
+      await close(tester, h);
+    });
+
+    for (final logout in [false, true]) {
+      testWidgets('that start can be given up (logout: $logout)', (
+        tester,
+      ) async {
+        final tunnel = _OfflineTunnel();
+        final (h, answer) = await launch(tester, tunnel);
+        await wait(tester, 6);
+        final permission = Completer<void>();
+        tunnel.hooks['requestVpnPermission'] = () => permission.future;
+        unawaited(h.controller.connectOfflinePrepared());
+        await wait(tester, 1);
+        expect(h.controller.canCancelConnectionAttempt, isTrue);
+        unawaited(
+          logout
+              ? h.controller.signOut()
+              : h.controller.cancelConnectionAttempt(),
+        );
+        await wait(tester, 1);
+        expect(h.controller.isConnecting, isFalse);
+        permission.complete();
+        await wait(tester, 1);
+        expect(tunnel.starts, isEmpty);
+        answer.complete();
+        await wait(tester, 2);
+        expect(tunnel.starts, isEmpty);
+        expect(h.controller.isConnected, isFalse);
+        expect(h.controller.isSignedIn, !logout);
+        expect(h.controller.isInitializing, isFalse);
+        await close(tester, h);
+      });
+    }
+
+    testWidgets('a failed start keeps its reason once the service gives up', (
+      tester,
+    ) async {
+      final tunnel = _SilentServerTunnel(host: false);
+      final (h, _) = await launch(tester, tunnel);
+      await wait(tester, 6);
+      unawaited(h.controller.connectOfflinePrepared());
+      await wait(tester, 1);
+      final reason = h.controller.notice;
+      expect(reason?.arguments['code'], 'wireguard_handshake_timeout');
+      expect(h.controller.offlinePreparedTarget, isNotNull);
+      await wait(tester, 20);
+      expect(h.controller.isInitializing, isFalse);
+      expect(h.controller.notice, same(reason));
+      expect(h.controller.offlinePreparedTarget, isNotNull);
+      expect(tunnel.starts, hasLength(1));
+      expect(h.api.meTokens, isEmpty);
+      await close(tester, h);
+    });
+
+    // Down during a start, which takes the offer away, then silent.
+    for (final busyAgain in [false, true]) {
+      testWidgets('a silence that ends during a start offers the node again once '
+          'that start failed (busy again: $busyAgain)', (tester) async {
+        final tunnel = _OfflineTunnel()
+          ..cachedFailure = const NativeVpnException(
+            'wireguard_handshake_timeout',
+          );
+        final (h, answer) = await launch(tester, tunnel);
+        await wait(tester, 6);
+        final permission = Completer<void>();
+        tunnel.hooks['requestVpnPermission'] = () => permission.future;
+        unawaited(h.controller.connectOfflinePrepared());
+        await wait(tester, 1);
+        const down = ApiException(
+          statusCode: 503,
+          errorCode: 'service_unavailable',
+        );
+        var next = Completer<void>();
+        h.api.hooks['me'] = () => next.future.timeout(
+          const Duration(seconds: 20),
+          onTimeout: () =>
+              throw const ApiNetworkException(code: 'network_timeout'),
+        );
+        answer.completeError(down);
+        await wait(tester, 8);
+        expect(h.controller.isConnecting, isTrue);
+        if (busyAgain) {
+          final busy = next;
+          next = Completer<void>();
+          busy.completeError(down);
+          await tester.pump();
+        }
+        permission.complete();
+        await wait(tester, 0);
+        expect(h.controller.isConnecting, isFalse);
+        expect(h.controller.isInitializing, isTrue);
+        final reason = h.controller.notice;
+        expect(reason?.arguments['code'], 'wireguard_handshake_timeout');
+        if (busyAgain) {
+          expect(h.controller.offlinePreparedTarget, isNull);
+          await wait(tester, 4);
+          expect(h.controller.offlinePreparedTarget, isNull);
+          await wait(tester, 4);
+        }
+        expect(h.controller.offlinePreparedTarget, isNotNull);
+        expect(h.controller.notice, same(reason));
+        await close(tester, h);
+      });
+    }
+
+    // Neither failure came from native code, which would tell it by itself.
+    for (final (what, prepare) in <(String, void Function(_OfflineTunnel))>[
+      ('a refused permission', (tunnel) => tunnel.permissionGranted = false),
+      ('a removed profile', (tunnel) => tunnel.target = null),
+    ]) {
+      testWidgets('$what, once closed, is not told again when the account '
+          'opens', (tester) async {
+        final tunnel = _OfflineTunnel();
+        final (h, answer) = await launch(tester, tunnel);
+        await wait(tester, 6);
+        prepare(tunnel);
+        unawaited(h.controller.connectOfflinePrepared());
+        await wait(tester, 1);
+        expect(h.controller.isConnecting, isFalse);
+        expect(h.controller.notice, isNotNull);
+        h.controller.clearNotice();
+        answer.complete();
+        await wait(tester, 2);
+        expect(h.controller.isSignedIn, isTrue);
+        expect(h.controller.notice, isNull);
+        await close(tester, h);
+      });
+    }
+
+    for (final answered in [false, true]) {
+      testWidgets('a start asked again after Cancel is waited for in its turn '
+          '(the account answered during the first: $answered)', (tester) async {
+        final tunnel = _OfflineTunnel();
+        final (h, answer) = await launch(tester, tunnel);
+        await wait(tester, 6);
+        final first = Completer<void>();
+        tunnel.hooks['prepareTunnelRequest'] = () => first.future;
+        unawaited(h.controller.connectOfflinePrepared());
+        await wait(tester, 1);
+        if (answered) answer.complete();
+        await wait(tester, 1);
+        await h.controller.cancelConnectionAttempt();
+        expect(h.controller.offlinePreparedTarget, isNotNull);
+        tunnel.hooks.remove('prepareTunnelRequest');
+        final permission = Completer<void>();
+        tunnel.hooks['requestVpnPermission'] = () => permission.future;
+        unawaited(h.controller.connectOfflinePrepared());
+        await wait(tester, 1);
+        // The end of the start given up is not the end of this one.
+        first.complete();
+        await wait(tester, 1);
+        expect(h.controller.isConnecting, isTrue);
+        expect(h.controller.isSignedIn, isFalse);
+        if (!answered) answer.complete();
+        await wait(tester, 1);
+        permission.complete();
+        await wait(tester, 2);
+        expect(tunnel.starts, hasLength(1));
+        expect(h.controller.isConnected, isTrue);
+        expect(h.controller.isSignedIn, isTrue);
+        await close(tester, h);
+      });
+    }
+
+    testWidgets('an answer drops the search it overtakes', (tester) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(tester, tunnel);
+      final read = Completer<void>();
+      tunnel.hooks['readPreparedTarget'] = () => read.future;
+      await wait(tester, 6);
+      expect(tunnel.reads, hasLength(1));
+      answer.completeError(
+        const ApiException(statusCode: 503, errorCode: 'service_unavailable'),
+      );
+      await wait(tester, 1);
+      read.complete();
+      await wait(tester, 1);
+      expect(h.controller.hasPendingAccountRestoration, isTrue);
+      expect(h.controller.offlinePreparedTarget, isNull);
+      await close(tester, h);
+    });
+
+    testWidgets('an account other than the one offered is not opened', (
+      tester,
+    ) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(tester, tunnel);
+      await wait(tester, 6);
+      expect(h.controller.offlinePreparedTarget, isNotNull);
+      h.api.profilesByToken['session-a'] = _profile('user-b');
+      answer.complete();
+      await wait(tester, 2);
+      expect(h.api.meTokens, ['session-a']);
+      expect(h.controller.isSignedIn, isFalse);
+      expect(h.controller.hasPendingAccountRestoration, isTrue);
+      expect(h.controller.offlinePreparedTarget, isNull);
+      expect(h.controller.notice, isNotNull);
+      await close(tester, h);
+    });
+
+    testWidgets('a retry asked before the end of startup changes nothing', (
+      tester,
+    ) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(tester, tunnel, catalogueSilent: true);
+      await wait(tester, 6);
+      answer.completeError(
+        const ApiException(statusCode: 503, errorCode: 'service_unavailable'),
+      );
+      // Told once asked three times.
+      await wait(tester, 2);
+      // Startup still waits for the catalogue.
+      expect(h.controller.isInitializing, isTrue);
+      expect(h.controller.hasPendingAccountRestoration, isTrue);
+      final reason = h.controller.notice;
+      expect(reason, isNotNull);
+      answers(h);
+      await h.controller.retryAccountRestoration();
+      expect(h.api.meTokens, isEmpty);
+      expect(h.controller.notice, same(reason));
+      await close(tester, h);
+    });
+
+    testWidgets('a retry is offered the prepared node after 5 s too', (
+      tester,
+    ) async {
+      final tunnel = _OfflineTunnel();
+      final (h, _) = await launch(tester, tunnel);
+      await wait(tester, 21);
+      expect(h.controller.isInitializing, isFalse);
+      expect(h.controller.offlinePreparedTarget, isNotNull);
+      unawaited(h.controller.retryAccountRestoration());
+      await wait(tester, 4);
+      expect(h.controller.isRestoringAccount, isTrue);
+      expect(h.controller.offlinePreparedTarget, isNull);
+      await wait(tester, 2);
+      expect(h.controller.offlinePreparedTarget, isNotNull);
+      unawaited(h.controller.connectOfflinePrepared());
+      await wait(tester, 1);
+      expect(h.controller.isConnected, isTrue);
+      answers(h);
+      await wait(tester, 15);
+      expect(h.controller.isSignedIn, isTrue);
+      expect(tunnel.starts, hasLength(1));
+      await close(tester, h);
+    });
+
+    testWidgets('the startup page gives way to the offer, and does not come '
+        'back', (tester) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(tester, tunnel, catalogueSilent: true);
+      await tester.pumpWidget(
+        FuzeVpnApp(controller: h.controller, autoInitialize: false),
+      );
+      final page = find.byKey(const ValueKey('account-restoration-page'));
+      final connect = find.byKey(const ValueKey('restoration-connect-vpn'));
+      final retry = find.byKey(const ValueKey('retry-account-restoration'));
+      await wait(tester, 4);
+      expect(page, findsNothing);
+      await wait(tester, 2);
+      expect(page, findsOneWidget);
+      expect(connect, findsOneWidget);
+      // The first request still owns the retry, and shows it.
+      expect(tester.widget<ButtonStyleButton>(retry).onPressed, isNull);
+      expect(
+        find.descendant(
+          of: retry,
+          matching: find.byType(CircularProgressIndicator),
+        ),
+        findsOneWidget,
+      );
+
+      // Asked there, a start is stopped there, although Android says nothing
+      // of its permanent VPN before a VPN is established (Android 12+).
+      expect(h.controller.systemProtection.alwaysOn, isNull);
+      final permission = Completer<void>();
+      tunnel.hooks['requestVpnPermission'] = () => permission.future;
+      await tester.ensureVisible(connect);
+      await tester.tap(connect);
+      await wait(tester, 1);
+      final stop = find.byKey(const ValueKey('restoration-disconnect-vpn'));
+      expect(h.controller.isConnecting, isTrue);
+      await tester.ensureVisible(stop);
+      await tester.tap(stop);
+      await wait(tester, 1);
+      permission.complete();
+      await wait(tester, 1);
+      expect(tunnel.starts, isEmpty);
+      expect(h.controller.isConnecting, isFalse);
+      expect(h.controller.isInitializing, isTrue);
+      expect(page, findsOneWidget);
+      expect(connect, findsOneWidget);
+      answer.completeError(
+        const ApiException(statusCode: 503, errorCode: 'service_unavailable'),
+      );
+      await wait(tester, 1);
+      // Startup still waits for the catalogue.
+      expect(h.controller.isInitializing, isTrue);
+      expect(connect, findsNothing);
+      expect(page, findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await close(tester, h);
+    });
+
+    testWidgets('the end of startup leaves the language list open', (
+      tester,
+    ) async {
+      final (h, _) = await launch(tester, _OfflineTunnel(), shown: true);
+      await wait(tester, 6);
+      final languages = find.byKey(
+        const ValueKey('restoration-language-settings'),
+      );
+      await tester.ensureVisible(languages);
+      await tester.tap(languages);
+      await wait(tester, 1);
+      expect(find.byType(BottomSheet), findsOneWidget);
+      await wait(tester, 15);
+      expect(h.controller.isInitializing, isFalse);
+      expect(h.controller.hasPendingAccountRestoration, isTrue);
+      expect(find.byType(BottomSheet), findsOneWidget);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await close(tester, h);
+    });
+
+    for (final retry in [false, true]) {
+      testWidgets('${retry ? 'a retry' : 'a start'} that fails leaves the '
+          'language list open', (tester) async {
+        final tunnel = _OfflineTunnel()..permissionGranted = false;
+        final (h, _) = await launch(tester, tunnel, shown: true);
+        await wait(tester, 21);
+        expect(h.controller.isInitializing, isFalse);
+        final permission = Completer<void>();
+        tunnel.hooks['requestVpnPermission'] = () => permission.future;
+        unawaited(
+          retry
+              ? h.controller.retryAccountRestoration()
+              : h.controller.connectOfflinePrepared(),
+        );
+        await wait(tester, 1);
+        bool busy() =>
+            h.controller.isConnecting || h.controller.isRestoringAccount;
+        expect(busy(), isTrue);
+        final languages = find.byKey(
+          const ValueKey('restoration-language-settings'),
+        );
+        await tester.ensureVisible(languages);
+        await tester.tap(languages);
+        await wait(tester, 1);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        permission.complete();
+        await wait(tester, retry ? 20 : 3);
+        expect(busy(), isFalse);
+        expect(h.controller.hasPendingAccountRestoration, isTrue);
+        expect(h.controller.notice, isNotNull);
+        expect(find.byType(BottomSheet), findsOneWidget);
+        await tester.pumpWidget(const SizedBox.shrink());
+        await close(tester, h);
+      });
+    }
+
+    testWidgets('the end of a retry leaves open the question a start asks', (
+      tester,
+    ) async {
+      final tunnel = _OfflineTunnel();
+      final (h, _) = await launch(tester, tunnel);
+      await tester.pumpWidget(
+        FuzeVpnApp(controller: h.controller, autoInitialize: false),
+      );
+      final page = find.byKey(const ValueKey('account-restoration-page'));
+      await wait(tester, 21);
+      unawaited(h.controller.retryAccountRestoration());
+      await wait(tester, 6);
+      // As the disclosure asked before the Android permission.
+      final context = tester.element(page);
+      tunnel.hooks['requestVpnPermission'] = () => showDialog<void>(
+        context: context,
+        builder: (_) => const AlertDialog(content: Text('question')),
+      );
+      unawaited(h.controller.connectOfflinePrepared());
+      await wait(tester, 1);
+      expect(find.text('question'), findsOneWidget);
+      await wait(tester, 15);
+      expect(h.controller.isRestoringAccount, isFalse);
+      expect(h.controller.isConnecting, isTrue);
+      expect(find.text('question'), findsOneWidget);
+      Navigator.of(tester.element(find.text('question'))).pop();
+      await wait(tester, 1);
+      expect(h.controller.isConnected, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await close(tester, h);
+    });
+
+    testWidgets('a permanent VPN just established is stopped in Android '
+        'settings there too', (tester) async {
+      final tunnel = _UnansweredTunnel()
+        ..systemProtection = const SystemVpnProtection(
+          alwaysOn: true,
+          lockdown: false,
+        );
+      final (h, _) = await launch(tester, tunnel);
+      await tester.pumpWidget(
+        FuzeVpnApp(controller: h.controller, autoInitialize: false),
+      );
+      await wait(tester, 6);
+      final connect = find.byKey(const ValueKey('restoration-connect-vpn'));
+      await tester.ensureVisible(connect);
+      await tester.tap(connect);
+      await wait(tester, 1);
+      expect(h.controller.isConnecting, isTrue);
+      expect(h.controller.isConnected, isTrue);
+      final stop = find.byKey(const ValueKey('restoration-disconnect-vpn'));
+      await tester.ensureVisible(stop);
+      await tester.tap(stop);
+      await wait(tester, 1);
+      expect(tunnel.openVpnSettingsCalls, 1);
+      expect(tunnel.disconnectCalls, 0);
+      expect(h.controller.isConnected, isTrue);
+      tunnel.answered.complete();
+      await wait(tester, 1);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await close(tester, h);
+    });
+
+    testWidgets('without a prepared node the startup page stays', (
+      tester,
+    ) async {
+      final tunnel = _OfflineTunnel()..target = null;
+      final (h, _) = await launch(tester, tunnel);
+      await tester.pumpWidget(
+        FuzeVpnApp(controller: h.controller, autoInitialize: false),
+      );
+      final page = find.byKey(const ValueKey('account-restoration-page'));
+      await wait(tester, 8);
+      expect(h.controller.offlinePreparedTarget, isNull);
+      expect(page, findsNothing);
+      await wait(tester, 14);
+      expect(page, findsOneWidget);
+      expect(h.controller.hasPendingAccountRestoration, isTrue);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await close(tester, h);
     });
   });
 }

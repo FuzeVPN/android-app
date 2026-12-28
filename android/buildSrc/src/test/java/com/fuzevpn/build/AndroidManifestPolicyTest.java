@@ -75,6 +75,7 @@ public final class AndroidManifestPolicyTest {
         String[][] rejected = {
             {"<activity android:name=\"com.example.Exported\" android:exported=\"true\"/>", "", "ANDROID_EXPORTED_COMPONENT_UNREVIEWED: com.example.Exported"},
             {"<service android:name=\"com.example.Filtered\"><intent-filter><action android:name=\"x\"/></intent-filter></service>", "", "ANDROID_EXPORTED_COMPONENT_UNREVIEWED: com.example.Filtered"},
+            {"<receiver android:name=\"com.fuzevpn.android.SystemVpnUpdateReceiver\" android:exported=\"true\"><intent-filter><action android:name=\"android.intent.action.MY_PACKAGE_REPLACED\"/></intent-filter></receiver>", "", "ANDROID_EXPORTED_COMPONENT_UNREVIEWED: com.fuzevpn.android.SystemVpnUpdateReceiver"},
             {"<receiver android:name=\"com.example.Resource\" android:exported=\"@bool/exported\"/>", "", "ANDROID_EXPORTED_COMPONENT_UNREVIEWED: com.example.Resource"},
             {"<activity-alias android:name=\"com.example.Alias\" android:targetActivity=\"com.fuzevpn.android.MainActivity\" android:exported=\"true\"/>", "", "ANDROID_EXPORTED_COMPONENT_UNREVIEWED: com.example.Alias"},
             {"<provider android:name=\"com.example.Provider\" android:authorities=\"com.fuzevpn.example\" android:exported=\"true\"/>", "", "ANDROID_EXPORTED_COMPONENT_UNREVIEWED: com.example.Provider"},
@@ -127,6 +128,8 @@ public final class AndroidManifestPolicyTest {
                 + "<service android:name=\"com.google.android.gms.auth.api.signin.RevocationBoundService\" android:exported=\"true\" android:permission=\"com.google.android.gms.auth.api.signin.permission.REVOCATION_NOTIFICATION\"/>"
                 + "<receiver android:name=\"androidx.profileinstaller.ProfileInstallReceiver\" android:exported=\"true\" android:permission=\"android.permission.DUMP\">"
                 + "<intent-filter><action android:name=\"androidx.profileinstaller.action.INSTALL_PROFILE\"/></intent-filter></receiver>"
+                + "<receiver android:name=\"com.fuzevpn.android.SystemVpnUpdateReceiver\" android:exported=\"false\">"
+                + "<intent-filter><action android:name=\"android.intent.action.MY_PACKAGE_REPLACED\"/></intent-filter></receiver>"
                 + "<receiver android:name=\"com.google.android.datatransport.runtime.scheduling.jobscheduling.AlarmManagerSchedulerBroadcastReceiver\" android:exported=\"false\"/>"
                 + "<provider android:name=\"androidx.startup.InitializationProvider\" android:authorities=\"com.fuzevpn.androidx-startup\" android:exported=\"false\"/>"
                 + "<provider android:name=\"com.example.DefaultProvider\" android:authorities=\"com.fuzevpn.default\"/>"

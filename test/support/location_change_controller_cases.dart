@@ -241,9 +241,7 @@ void locationChangeControllerTests() {
         locationId: _frankfurt.id,
       );
       h.controller.tunnelState = h.tunnel.state;
-      h.api.entriesAnswers.add(
-        const ApiException(statusCode: 500, errorCode: 'server_error'),
-      );
+      h.api.entriesAnswers.addAll(_lastingRefusal);
 
       await h.controller.changeLocationAndConnect(_frankfurt02);
 
@@ -251,7 +249,7 @@ void locationChangeControllerTests() {
       // takes its place.
       expect(h.tunnel.disconnectCalls, greaterThan(0));
       expect(h.controller.selectedLocation?.id, _frankfurt02.id);
-      expect(h.api.entriesRequests, <String>['device-current']);
+      expect(h.api.entriesRequests, List.filled(3, 'device-current'));
       expect(h.tunnel.wireGuardConnections, isEmpty);
       expect(h.tunnel.transportConnections, isEmpty);
       expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);

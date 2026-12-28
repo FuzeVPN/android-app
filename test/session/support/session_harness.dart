@@ -410,7 +410,8 @@ class SessionStore extends Fake
   Object? readFailure;
   Object? deviceReadFailure;
 
-  /// Thrown after the write committed, like a late native failure.
+  /// Thrown after each write committed, like a late native failure, until it
+  /// is null again.
   Object? writeFailure;
   Object? replaceFailure;
   Object? autoResumeWriteFailure;
@@ -451,10 +452,7 @@ class SessionStore extends Fake
     }
     if (onWrite != null) await onWrite!();
     final failure = writeFailure;
-    if (failure != null) {
-      writeFailure = null;
-      throw failure;
-    }
+    if (failure != null) throw failure;
   }
 
   @override
@@ -472,10 +470,7 @@ class SessionStore extends Fake
     activeUser = userId;
     if (onReplace != null) await onReplace!();
     final failure = replaceFailure;
-    if (failure != null) {
-      replaceFailure = null;
-      throw failure;
-    }
+    if (failure != null) throw failure;
   }
 
   /// An older bridge: the flag is both the expiry and "keep guest recovery".
@@ -746,12 +741,15 @@ class SessionHarness {
     bool nativeModel = true,
     GoogleAuthController? google,
     DiagnosticService? diagnostics,
-  }) {
+    SessionTunnel? gateway,
+    SessionPreferences? preferences,
+  }) : tunnel = gateway ?? SessionTunnel(),
+       preferences = preferences ?? SessionPreferences() {
     store = SessionStore(tunnel, nativeModel: nativeModel);
     controller = VpnAppController(
       api: api,
       sessionStore: store,
-      preferences: preferences,
+      preferences: this.preferences,
       tunnel: tunnel,
       googleAuthOverride: google,
       diagnostics: diagnostics,
@@ -759,8 +757,8 @@ class SessionHarness {
   }
 
   final api = SessionApi();
-  final tunnel = SessionTunnel();
-  final preferences = SessionPreferences();
+  final SessionTunnel tunnel;
+  final SessionPreferences preferences;
   late final SessionStore store;
   late final VpnAppController controller;
   bool _closed = false;
@@ -771,8 +769,15 @@ class SessionHarness {
     VpnRuntimeState? tunnel,
     bool nativeModel = true,
     DiagnosticService? diagnostics,
+    SessionTunnel? gateway,
+    SessionPreferences? preferences,
   }) {
-    final h = SessionHarness(nativeModel: nativeModel, diagnostics: diagnostics);
+    final h = SessionHarness(
+      nativeModel: nativeModel,
+      diagnostics: diagnostics,
+      gateway: gateway,
+      preferences: preferences,
+    );
     h.store.activeUser = 'guest-a';
     h.store.accountSessions['guest-a'] = value;
     h.store.credential = guestCredential;

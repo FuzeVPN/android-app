@@ -41,6 +41,10 @@ class AppLocalizationsSo extends AppLocalizations {
       'Fadhigaaga waa la kaydiyay. Isku day mar kale si akoonkaaga loo soo celiyo; halkan waad ka maamuli kartaa xidhiidhka VPN.';
 
   @override
+  String get network_cutByUpdate =>
+      'Barnaamijku ma gaadhin wax server ah tan iyo cusboonaysiintii: Android mararka qaarkood wuxuu xannibaa shabakadda barnaamijka. Dib u bilow aaladda.';
+
+  @override
   String get action_retry => 'Isku day mar kale';
 
   @override
@@ -279,11 +283,11 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get splitTunnel_lockdownActive =>
-      '“Xannib xidhiidhada aan VPN lahayn” waa ka shidan yahay Android: barnaamijyada la calaamadeeyay gabi ahaanba ma gelin karaan internetka.';
+      '“Xannib xidhiidhada aan VPN lahayn” (Block connections without VPN) waa ka shidan yahay Android: barnaamijyada la calaamadeeyay gabi ahaanba ma gelin karaan internetka.';
 
   @override
   String get splitTunnel_lockdownNote =>
-      'Haddii “Xannib xidhiidhada aan VPN lahayn” uu ka shidan yahay Android, barnaamijyada la calaamadeeyay gabi ahaanba ma gelin karaan internetka.';
+      'Haddii “Xannib xidhiidhada aan VPN lahayn” (Block connections without VPN) uu ka shidan yahay Android, barnaamijyada la calaamadeeyay gabi ahaanba ma gelin karaan internetka.';
 
   @override
   String get connection_location => 'Goob';
@@ -479,7 +483,7 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'VPN kale ayaa firfircoon. Haddii loo dejiyay sida “VPN had iyo jeer”, ka demi dejintaas dejinta VPN-ka ee Android.';
+      'VPN kale ayaa firfircoon ama loo dejiyay sida “VPN had iyo jeer” (Always-on VPN). Haddii sidaas loo dejiyay, dejintaas ka demi dejinta VPN-ka ee Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -741,7 +745,7 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Mar kale bilow xidhiidhka, kadibna aqbal codsiga oggolaanshaha Android.';
+      'Aqbal codsiga Android. Haddii aanu muuqan, demi “VPN had iyo jeer” (Always-on VPN) ee barnaamij kale.';
 
   @override
   String get notice_wireguardTimeout_title => 'Server-ku ma jawaabayo';
@@ -835,7 +839,7 @@ class AppLocalizationsSo extends AppLocalizations {
       'vpn_permission_denied':
           'Android ayaa diiday oggolaanshaha VPN. Mar kale bilow xidhiidhka, kadibna aqbal codsiga nidaamka.',
       'vpn_permission_other_vpn':
-          'Android ma siin FuzeVPN oggolaanshaha VPN sababtoo ah barnaamij VPN kale ayaa firfircoon. Haddii loo dejiyay sida “VPN had iyo jeer”, ka demi dejintaas dejinta VPN-ka ee Android, kadibna isku day mar kale.',
+          'Android ma siin FuzeVPN oggolaanshaha VPN sababtoo ah barnaamij VPN kale ayaa firfircoon. Haddii loo dejiyay sida “VPN had iyo jeer” (Always-on VPN), dejintaas ka demi dejinta VPN-ka ee Android, kadibna isku day mar kale.',
       'revoked_identity_device_limit':
           'Gelitaanka VPN ee aaladdan waa la ka qaaday, xadka aaladahana waa la gaaray. Aalad ka saar qaybta Akoon → Maamul aaladahayga.',
       'tunnel_start_unexpected':
@@ -1016,6 +1020,18 @@ class AppLocalizationsSo extends AppLocalizations {
   String get notice_retryLater => 'Wax yar ka dib mar kale isku day.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Marar aad u badan ayaad isku dayday. Sug ka hor intaadan mar kale isku dayin; waxay qaadan kartaa ilaa hal saac.';
+
+  @override
+  String get notice_claimPending =>
+      'Lacagta isdiiwaangelin VPN ah horeba waa loogu bixiyay cinwaankan iimaylka. Si aad akoonka u samayso, fur iimaylka aan hadda kuu soo dirnay.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Iib ayaa ka socda bogga internetka iyadoo la adeegsanayo cinwaankan iimaylka. Dhammaystir iibka ama baaji, ama isticmaal cinwaan kale.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1105,11 +1121,12 @@ class AppLocalizationsSo extends AppLocalizations {
       'openvpn_profile_rejected': 'Profiilka OpenVPN waa la diiday',
       'openvpn_identity_inconsistent': 'Aqoonsiga OpenVPN isma waafaqsana',
       'tls_handshake_failed': 'Wada-xaajoodka OpenVPN waa la diiday',
-      'tls_alert_unknown_ca': 'Shahaadada macmiilka OpenVPN lama aqoonsan',
-      'tls_alert_bad_certificate': 'Shahaadada macmiilka OpenVPN waa la diiday',
+      'tls_alert_unknown_ca': 'Shahaadada aaladda ee OpenVPN lama aqoonsan',
+      'tls_alert_bad_certificate':
+          'Shahaadada aaladda ee OpenVPN waa la diiday',
       'tls_alert_unsupported_certificate': 'Shahaadada OpenVPN lama taageero',
       'tls_client_certificate_required':
-          'Shahaado macmiil OpenVPN ayaa loo baahan yahay',
+          'Shahaadada aaladda ee OpenVPN ayaa loo baahan yahay',
       'tls_alert_misc': 'Digniinta TLS ee OpenVPN',
       'tls_signature_algorithm_rejected': 'Saxiixa OpenVPN lama taageero',
       'tls_handshake_rejected': 'Wada-xaajoodka TLS ee OpenVPN waa la diiday',
@@ -1139,8 +1156,8 @@ class AppLocalizationsSo extends AppLocalizations {
           'OpenVPN wuu joogsaday ka hor inta aan la ku xidhin',
       'openvpn_auth_failed': 'Xaqiijinta aqoonsiga OpenVPN waa la diiday',
       'openvpn_client_setup_failed':
-          'Diyaarinta macmiilka OpenVPN way guuldareysatay',
-      'openvpn_client_halted': 'Macmiilka OpenVPN wuu go’ay',
+          'Diyaarinta barnaamijka OpenVPN way guuldareysatay',
+      'openvpn_client_halted': 'Barnaamijka OpenVPN wuu go’ay',
       'openvpn_client_restart': 'Dib u bilaabista OpenVPN waa la codsaday',
       'openvpn_inactive_timeout': 'OpenVPN waqti dheer ma firfircoonayn',
       'openvpn_session_expired': 'Fadhiga OpenVPN wuu dhacay',
@@ -1180,7 +1197,7 @@ class AppLocalizationsSo extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth lama heli karo',
       'stealth_handshake_timeout': 'Stealth ma jawaabin',
       'cached_profile_unavailable': 'Xidhiidh la keydiyay ma jiro',
-      'other': 'Khalad VPN oo aan la kala saarin',
+      'other': 'Khalad VPN oo aan la garanayn',
     });
     return '$_temp0';
   }
@@ -1227,11 +1244,11 @@ class AppLocalizationsSo extends AppLocalizations {
       'vpn_permission_denied':
           'Codsiga Android ku oggolow FuzeVPN si aad u sii waddo.',
       'vpn_permission_other_vpn':
-          'Android ma siin FuzeVPN oggolaanshaha VPN sababtoo ah barnaamij VPN kale ayaa firfircoon. Haddii loo dejiyay sida “VPN had iyo jeer”, ka demi dejintaas dejinta VPN-ka ee Android, kadibna isku day mar kale.',
+          'Android ma siin FuzeVPN oggolaanshaha VPN sababtoo ah barnaamij VPN kale ayaa firfircoon. Haddii loo dejiyay sida “VPN had iyo jeer” (Always-on VPN), dejintaas ka demi dejinta VPN-ka ee Android, kadibna isku day mar kale.',
       'vpn_permission_request_failed':
           'Android ma furi karin shaashadda oggolaanshaha VPN.',
       'wireguard_foreground_service_unavailable':
-          'Android ma ku sii hayn karin adeegga WireGuard oo hore u socda.',
+          'Android ma sii wadi karin adeegga WireGuard.',
       'wireguard_identity_invalid':
           'Furaha WireGuard ee la sireeyay ee akoonkan lama akhriyi karo ama ma sax aha.',
       'wireguard_identity_in_use':
@@ -1285,7 +1302,7 @@ class AppLocalizationsSo extends AppLocalizations {
       'tls_alert_unsupported_certificate':
           'Server-ku ma taageero nooca shahaadada ammaanka ah ee Android isticmaalo.',
       'tls_client_certificate_required':
-          'Server-ku wuxuu u baahan yahay shahaado macmiil, laakiin OpenVPN Core ma soo bandhigi karin mid.',
+          'Server-ku wuxuu u baahan yahay shahaadada aaladda, laakiin OpenVPN Core ma soo bandhigi karin.',
       'tls_alert_misc':
           'Server-ku wuxuu soo celiyay digniin TLS ah oo ka baxsan qaybaha shahaadada iyo nooca.',
       'tls_signature_algorithm_rejected':
@@ -1293,7 +1310,7 @@ class AppLocalizationsSo extends AppLocalizations {
       'tls_handshake_rejected':
           'Server-ku wuu hakiyay wada-xaajoodka TLS ka hor xidhiidhka.',
       'tls_version_rejected':
-          'Macmiilka iyo server-ku ma helin nooc TLS oo wadaag ah.',
+          'Aaladda iyo server-ku ma helin nooc TLS oo wadaag ah.',
       'tls_certificate_expired':
           'Shahaadada la soo bandhigay inta xidhiidhku socday way dhacday.',
       'tls_certificate_revoked':
@@ -1323,7 +1340,7 @@ class AppLocalizationsSo extends AppLocalizations {
       'tun_establish_returned_null':
           'Android ma abuurin interface-ka, badanaaba sababta oo ah VPN kale ayaa weli firfircoon.',
       'openvpn_service_start_failed':
-          'Android ma bilaabi karin adeegga OpenVPN oo hore u socda.',
+          'Android ma bilaabi karin adeegga OpenVPN.',
       'openvpn_operation_timeout':
           'Wicitaan JNI ah oo loo diray OpenVPN Core ayaa dhaafay muddadiisa ugu badan.',
       'openvpn_start_failed':
@@ -1337,9 +1354,9 @@ class AppLocalizationsSo extends AppLocalizations {
       'openvpn_auth_failed':
           'Server-ka OpenVPN wuu diiday xaqiijinta aqoonsiga profiilka.',
       'openvpn_client_setup_failed':
-          'OpenVPN Core ma diyaarin karin macmiilka ka hor xidhiidhka shabakadda.',
+          'OpenVPN Core ma diyaarin karin barnaamijka OpenVPN ka hor xidhiidhka shabakadda.',
       'openvpn_client_halted':
-          'OpenVPN Core wuxuu helay joojin macmiil oo kama dambays ah.',
+          'OpenVPN Core wuxuu helay amar kama dambays ah oo lagu joojinayo barnaamijka OpenVPN.',
       'openvpn_client_restart':
           'OpenVPN Core wuxuu codsaday in fadhiga gudbintiisa dib loo bilaabo.',
       'openvpn_inactive_timeout':
@@ -1355,7 +1372,7 @@ class AppLocalizationsSo extends AppLocalizations {
       'openvpn_ntlm_crypto_unavailable':
           'Profiilku wuxuu codsanayaa sirinta NTLM, taas oo aan ku jirin nooca hadda jira.',
       'openvpn_feature_unsupported':
-          'Profiilka ama server-ku wuxuu u baahan yahay sifo ka maqan macmiilkan Android.',
+          'Profiilka ama server-ku wuxuu u baahan yahay sifo ka maqan barnaamijkan Android.',
       'network_unavailable': 'Ma jirto shabakad jireed oo la isticmaali karo.',
       'network_lost':
           'Tunnel-ka waa la joojiyay ka dib marka shabakadda la waayay.',
@@ -1396,13 +1413,13 @@ class AppLocalizationsSo extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth wuxuu u baahan yahay profiil WireGuard oo shaqaynaya. Isku day mar kale marka la gaadhi karo FuzeVPN ama dooro protokol kale.',
       'stealth_engine_unavailable':
-          'Stealth kuma bilaabmi karo qalabkan. Dooro Toos ah ama WireGuard.',
+          'Stealth kuma bilaabmi karo aaladdan. Dooro protokol kale.',
       'stealth_handshake_timeout':
-          'Tunnelku kama jawaabin Stealth. Isku day mar dambe ama dooro goob kale.',
+          'Server-ku kuma jawaabin habka Stealth. Mar dambe isku day ama dooro protokol kale.',
       'cached_profile_unavailable':
           'FuzeVPN lama gaadhi karo, mana jiro xidhiidh la keydiyay oo goobtan ku habboon. Isku day mar dambe.',
       'other':
-          'Qayb asal ah oo aan la dukumeentiyin ayaa guuldareysatay. U dir koodhka baaritaanka ee hoos ku muuqda kooxda taageerada.',
+          'VPN-ku wuxuu la kulmay khalad aan la garanayn. U dir koodhka hoos ku muuqda kooxda taageerada.',
     });
     return '$_temp0';
   }
@@ -1430,6 +1447,10 @@ class AppLocalizationsSo extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Xidhiidhka OpenVPN lama xaqiijin karin. Amni darteed waa la joojiyay. Isku day mar kale.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Barnaamijku ma kaydin karin xogtiisa la ilaaliyay. Meel ka banee aaladda, kadibna isku day mar kale.';
 
   @override
   String get openvpnCleanup_title => 'Profiilka OpenVPN waa la baabi’iyay';
@@ -1506,7 +1527,7 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android ayaa maamula “VPN had iyo jeer” iyo xannibidda xidhiidhada ka baxsan VPN-ka. Hubi in FuzeVPN la doortay, kadibna dejinta nidaamka ka shid xannibaadda.';
+      'Android ayaa maamula “VPN had iyo jeer” (Always-on VPN) iyo xannibidda xidhiidhada ka baxsan VPN-ka. Hubi in FuzeVPN la doortay, kadibna dejinta nidaamka ka shid xannibaadda.';
 
   @override
   String get protection_dialogOpen => 'Fur dejinta';
@@ -1796,8 +1817,16 @@ class AppLocalizationsSo extends AppLocalizations {
       'Doorashadaada hadda waa la dabaqay, laakiin lama kaydin karin. Isku day mar kale si ay u sii jirto marka barnaamijka la xidho.';
 
   @override
+  String get notice_choicesUnread_title =>
+      'Doorashooyinkaaga lama akhrin karin';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Barnaamijku ma akhrin karin protokolka ama goobta aad dooratay. Hubi protokolka iyo goobta la muujiyay.';
+
+  @override
   String get connection_androidDisconnectHint =>
-      'Haddii Android uu VPN-ka firfircoon hayo, ka demi “VPN had iyo jeer” dejinta furmaysa.';
+      'Haddii Android uu VPN-ka firfircoon hayo, ka demi “VPN had iyo jeer” (Always-on VPN) dejinta furmaysa.';
 
   @override
   String get protection_learnMore => 'Wax ka baro ilaalinta Android';
@@ -1837,7 +1866,7 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get protection_guideStep3 =>
-      'Shid “VPN had iyo jeer”, kadibna “Xannib xidhiidhada aan VPN lahayn”, haddii doorashooyinkaasi jiraan.';
+      'Shid “VPN had iyo jeer” (Always-on VPN), kadibna “Xannib xidhiidhada aan VPN lahayn” (Block connections without VPN), haddii doorashooyinkaasi jiraan.';
 
   @override
   String get protection_guideManufacturers =>
@@ -1848,7 +1877,7 @@ class AppLocalizationsSo extends AppLocalizations {
 
   @override
   String get protection_guideDisable =>
-      'Isla dejintaas, demi “Xannib xidhiidhada aan VPN lahayn” si aad internetka ugu isticmaasho adigoo aan VPN isticmaalin. Sidoo kale demi “VPN had iyo jeer” haddii aadan mar dambe rabin in Android uu dib u bilaabo.';
+      'Isla dejintaas, demi “Xannib xidhiidhada aan VPN lahayn” (Block connections without VPN) si aad internetka ugu isticmaasho adigoo aan VPN isticmaalin. Sidoo kale demi “VPN had iyo jeer” (Always-on VPN) haddii aadan mar dambe rabin in Android uu dib u bilaabo.';
 
   @override
   String get protection_guideManual =>
@@ -2139,8 +2168,8 @@ class AppLocalizationsSo extends AppLocalizations {
       'Hadda ma jiraan qorshayaal la heli karo. Mar dambe isku day.';
 
   @override
-  String get billing_comingSoon =>
-      'Isdiiwaangelinnada dhawaan ayaa la heli doonaa.';
+  String get billing_purchaseRefused =>
+      'Akoonkan hadda isdiiwaangelin laguma iibsan karo. Waxaa laga yaabaa in lacag bixin ama lacag celin ay weli socoto, ama in profiilkaagu aanu dhammaystirnayn: ka hubi mareegta FuzeVPN, ama mar dambe isku day.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2290,6 +2319,26 @@ class AppLocalizationsSo extends AppLocalizations {
       'Iibsigan horeba waxaa lagu xiriiriyay akoon FuzeVPN ah. Soo gal akoonkaas si aad u gasho isdiiwaangelintaada.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Akoon la’aan, aaladdan mar kale lama diiwaangelin karo. Samee akoonkaaga ama soo gal si aad isdiiwaangelintaada halkan ugu isticmaasho.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Aaladdan waa laga saaray akoonkaaga, sidaas darteed VPN-keedu ma sii shaqayn karo. Jooji VPN-ka, ka dibna soo gal akoonkaaga si aad aaladda dib u diiwaangeliso.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Rakibaado hore oo barnaamijka ah ayaa buuxiyay dhammaan boosaska aaladaha ee isdiiwaangelintaada. Samee akoonkaaga ama soo gal si aad u aragto oo aad mid uga saarto.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Server-ka hadda ee aaladdan waa buuxaa ama lama heli karo. Mar dambe isku day. Si aad goobta isla hadda u beddesho, samee akoonkaaga ama soo gal.';
+
+  @override
+  String get guest_removeDevice =>
+      'Waxaad FuzeVPN isticmaalaysaa adigoo aan akoon soo gelin. Marka aaladdan la saaro, waxaa laga yaabaa inaanay mar dambe isticmaali karin isdiiwaangelintaada. Si aad gelitaankaas u sii haysato, marka hore samee akoonkaaga ama soo gal.';
+
+  @override
   String get guest_signOutWarning =>
       'Isdiiwaangelintaada waad dib u heli kartaa adigoo iibsiyada soo celinaya isla akoonka Google Play.';
 
@@ -2336,6 +2385,15 @@ class AppLocalizationsSo extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Fadhigaaga aaladdan lama ammaanin karin. Isku day mar kale.';
+
+  @override
+  String get guest_storageLost =>
+      'Aaladdan laguma sii akhrin karo xogta la ilaaliyay ee barnaamijka. Mar kale soo gal.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Haddii aad isdiiwaangelin iibsatay akoon la’aan, dooro “$restore”.';
+  }
 
   @override
   String get guest_premiumRequired =>

@@ -11,11 +11,11 @@ Ce dépôt contient le code source de l'application et ses entrées natives de
 compilation revues. Le backend et l'infrastructure VPN FuzeVPN sont des
 services distincts, absents de ce dépôt.
 
-## Version 1.4.2 (build 80402)
+## Version 1.4.3 (build 80403)
 
-La 1.4.2 corrige des défauts de stabilité du tunnel, d’annulation, de changement
-d’emplacement, d’achat et d’affichage ; les [notes de version](docs/RELEASE_NOTES.md)
-les détaillent.
+La 1.4.3 corrige des défauts de retour du VPN, de panne passagère, de comptes
+invités, d’achat, de messages et de traduction ; les
+[notes de version](docs/RELEASE_NOTES.md) les détaillent.
 
 La 1.4.0 a ajouté **SmartDNS** dans Compte > Protection. Les appareils du
 domicile qui ne peuvent pas utiliser de VPN (TV, console, routeur)
@@ -55,7 +55,7 @@ les contrôles de connexion et les essais à effectuer sur les nœuds.
 
 ## Télécharger
 
-Version actuelle : **1.4.2** (build 80402). Les APK signés figurent dans
+Version actuelle : **1.4.3** (build 80403). Les APK signés figurent dans
 les fichiers joints aux [versions GitHub](https://github.com/FuzeVPN/android-app/releases).
 Le [guide des APK](docs/APK.fr.md) explique quel fichier choisir et comment
 le vérifier avant installation.
@@ -122,7 +122,7 @@ Maven/Pub se préparent séparément.
 | --- | --- |
 | [Guide des APK](docs/APK.fr.md) | Quel APK pour quel téléphone, installation, vérifications |
 | [Notes de version](docs/RELEASE_NOTES.md) | Changements par version et limites de validation |
-| [Dernier SPDX release (1.4.2)](docs/SBOM.release.1.4.2.spdx.json) | Dépendances résolues, moteurs natifs et contenu d’un App Bundle non signé de la 1.4.2, issu de sa compilation locale ([guide des SBOM release](docs/SBOM.release.md)) |
+| [Dernier SPDX release (1.4.3)](docs/SBOM.release.1.4.3.spdx.json) | Dépendances résolues, moteurs natifs et contenu d’un App Bundle non signé de la 1.4.3, issu de sa compilation locale ([guide des SBOM release](docs/SBOM.release.md)) |
 | [SPDX release antérieur (28/10)](docs/SBOM.release.corrections-20261028.spdx.json) | Version 0.2.10 : résolution des dépendances et AAB exact non signé de l’arbre de travail, produit avant l’inventaire des composants natifs ([guide des SBOM release](docs/SBOM.release.md)) |
 | [Développement](docs/DEVELOPMENT.md) | Outils, compilation, tests et qualification sur appareil |
 | [Architecture](docs/ARCHITECTURE.md) | Comportement, stockage, tunnels et API attendue |

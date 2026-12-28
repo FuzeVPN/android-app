@@ -98,6 +98,17 @@ class RemoteReadingPolicy extends ReadingOrderTraversalPolicy {
       // A scope without any control offers itself.
       if (chosen?.node is FocusScopeNode) chosen = null;
     }
+    final FocusNode? below = down || focused == null
+        ? null
+        : _belowInArea(scope, focused, chosen?.node);
+    if (below != null) {
+      invalidateScopeData(scope);
+      requestFocusCallback(
+        below,
+        alignmentPolicy: ScrollPositionAlignmentPolicy.keepVisibleAtEnd,
+      );
+      return true;
+    }
     final ScrollableState? area =
         reading?.area ??
         // With no control focused yet, Flutter offers the first or the last one
@@ -141,7 +152,11 @@ class RemoteReadingPolicy extends ReadingOrderTraversalPolicy {
         if (!down) limit = math.min(page, _pageOf(area, shown.height));
         reached = true;
       } else {
-        reached = _isBeyond(target.rect, _rectOf(area), down: down);
+        // The keyboard of a field takes part of the area back: its end is read
+        // first.
+        reached =
+            _isBeyond(target.rect, _rectOf(area), down: down) &&
+            (distance == 0 || !_isField(target));
       }
     }
     if (distance > limit) {
@@ -223,6 +238,30 @@ class RemoteReadingPolicy extends ReadingOrderTraversalPolicy {
     return first;
   }
 
+  /// The control an area above [from] keeps below what it shows, where Flutter
+  /// does not look for one above. Null when the area shows one, which is [to].
+  static FocusNode? _belowInArea(
+    FocusScopeNode scope,
+    FocusNode from,
+    FocusNode? to,
+  ) {
+    for (final FocusNode node in scope.traversalDescendants) {
+      if (node is FocusScopeNode) continue;
+      final ScrollableState? area = Scrollable.maybeOf(
+        node.context!,
+        axis: Axis.vertical,
+      );
+      if (area == null) continue;
+      final Rect shown = _rectOf(area);
+      if (_isBeyond(shown, from.rect, down: false) &&
+          _isBeyond(node.rect, shown, down: true) &&
+          (to == null || _isBeyond(to.rect, shown, down: false))) {
+        return node;
+      }
+    }
+    return null;
+  }
+
   /// The first control of [area] from the edge the reading goes away from and
   /// after what it has [passed], otherwise the first one past the area.
   static FocusNode? _firstFrom(
@@ -232,6 +271,12 @@ class RemoteReadingPolicy extends ReadingOrderTraversalPolicy {
     required double? passed,
   }) {
     final Rect shown = _rectOf(area);
+    // One taller than the area is ahead until its end has been shown.
+    bool endsAhead(FocusNode node) =>
+        node.rect.height > shown.height &&
+        (down
+            ? node.rect.bottom > shown.bottom + 1
+            : node.rect.top < shown.top - 1);
     FocusNode? within;
     FocusNode? past;
     bool isFirst(FocusNode node, FocusNode? other) =>
@@ -243,10 +288,10 @@ class RemoteReadingPolicy extends ReadingOrderTraversalPolicy {
       if (node is FocusScopeNode) continue;
       if (_isInside(node, area)) {
         final bool ahead = down
-            ? node.rect.top >= shown.top - 1 &&
+            ? (node.rect.top >= shown.top - 1 || endsAhead(node)) &&
                   (passed == null ||
                       _heightIn(area, node.rect.top) >= passed - 1)
-            : node.rect.bottom <= shown.bottom + 1 &&
+            : (node.rect.bottom <= shown.bottom + 1 || endsAhead(node)) &&
                   (passed == null ||
                       _heightIn(area, node.rect.bottom) <= passed + 1);
         if (ahead && isFirst(node, within)) within = node;
@@ -287,6 +332,9 @@ class RemoteReadingPolicy extends ReadingOrderTraversalPolicy {
     return around != null;
   }
 
+  static bool _isField(FocusNode node) =>
+      node.context!.findAncestorStateOfType<EditableTextState>() != null;
+
   static bool _isBeyond(Rect rect, Rect other, {required bool down}) =>
       down ? rect.top >= other.bottom - 1 : rect.bottom <= other.top + 1;
 
@@ -302,9 +350,7 @@ class RemoteReadingPolicy extends ReadingOrderTraversalPolicy {
   /// bottom of the screen to the keyboard.
   Rect _shownWith(FocusNode node, ScrollableState area) {
     final Rect shown = _rectOf(area);
-    if (node.context!.findAncestorStateOfType<EditableTextState>() == null) {
-      return shown;
-    }
+    if (!_isField(node)) return shown;
     final double keyboard =
         MediaQuery.sizeOf(area.context).height * (1 - keyboardShare);
     return Rect.fromLTRB(

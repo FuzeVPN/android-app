@@ -40,6 +40,10 @@ class AppLocalizationsPt extends AppLocalizations {
       'Sua sessão foi mantida. Tente novamente para restaurar sua conta; você ainda pode gerenciar a conexão VPN aqui.';
 
   @override
+  String get network_cutByUpdate =>
+      'O app não se conectou a nenhum servidor desde a atualização: às vezes, o Android bloqueia a rede do app. Reinicie o dispositivo.';
+
+  @override
   String get action_retry => 'Tentar novamente';
 
   @override
@@ -474,7 +478,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Outra VPN está ativa. Se ela estiver definida como VPN sempre ativa, desative essa opção nas configurações de VPN do Android.';
+      'Outra VPN está ativa ou definida como “VPN sempre ativa”. Neste último caso, desative essa opção nas configurações de VPN do Android.';
 
   @override
   String get status_unprotectedDetail =>
@@ -739,7 +743,7 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Inicie a conexão novamente e aceite a solicitação de permissão do Android.';
+      'Aceite a solicitação do Android. Se ela não aparecer, desative a “VPN sempre ativa” de outro app.';
 
   @override
   String get notice_wireguardTimeout_title => 'O servidor não está respondendo';
@@ -808,7 +812,7 @@ class AppLocalizationsPt extends AppLocalizations {
           'Alteração de localização não confirmada',
       'location_migration_device_changed':
           'Dispositivo alterado durante a mudança de localização',
-      'tunnel_stop_failed': 'Localização indisponível',
+      'tunnel_stop_failed': 'Não foi possível fazer a alteração',
       'device_clock_ahead': 'Relógio do dispositivo adiantado',
       'stealth_preference_unavailable': 'Stealth indisponível',
       'stealth_update_required': 'Atualização necessária para o Stealth',
@@ -1013,6 +1017,18 @@ class AppLocalizationsPt extends AppLocalizations {
   String get notice_retryLater => 'Tente novamente em alguns instantes.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Tentativas demais. Aguarde antes de tentar novamente; isso pode levar até uma hora.';
+
+  @override
+  String get notice_claimPending =>
+      'Uma assinatura já foi paga com este endereço de e-mail. Para criar a conta, abra o e-mail que acabamos de enviar para você.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Há uma compra em andamento no site com este e-mail. Conclua ou cancele a compra, ou use outro e-mail.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1168,7 +1184,7 @@ class AppLocalizationsPt extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth indisponível',
       'stealth_handshake_timeout': 'O Stealth não respondeu',
       'cached_profile_unavailable': 'Nenhuma conexão salva',
-      'other': 'Erro nativo de VPN não classificado',
+      'other': 'Erro de VPN desconhecido',
     });
     return '$_temp0';
   }
@@ -1381,13 +1397,13 @@ class AppLocalizationsPt extends AppLocalizations {
       'stealth_entries_unavailable':
           'O Stealth exige um perfil WireGuard ativo. Tente novamente quando o FuzeVPN estiver acessível ou escolha outro protocolo.',
       'stealth_engine_unavailable':
-          'O Stealth não pode iniciar neste dispositivo. Escolha Automático ou WireGuard.',
+          'O Stealth não pode iniciar neste dispositivo. Escolha outro protocolo.',
       'stealth_handshake_timeout':
-          'O túnel não respondeu pelo Stealth. Tente mais tarde ou escolha outro local.',
+          'O servidor não respondeu pelo Stealth. Tente novamente mais tarde ou escolha outro protocolo.',
       'cached_profile_unavailable':
-          'Não é possível acessar o FuzeVPN e nenhuma conexão salva corresponde a este local. Tente mais tarde.',
+          'Não é possível acessar o FuzeVPN e nenhuma conexão salva corresponde a esta localização. Tente novamente mais tarde.',
       'other':
-          'Uma ramificação nativa não documentada falhou. Envie o código de diagnóstico exibido abaixo ao suporte.',
+          'A VPN encontrou um erro desconhecido. Envie ao suporte o código exibido abaixo.',
     });
     return '$_temp0';
   }
@@ -1415,6 +1431,10 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'Não foi possível confirmar a conexão OpenVPN. Ela foi interrompida por segurança. Tente novamente.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'O app não conseguiu salvar os dados protegidos. Libere espaço no dispositivo e tente novamente.';
 
   @override
   String get openvpnCleanup_title => 'Perfil OpenVPN revogado';
@@ -1780,6 +1800,13 @@ class AppLocalizationsPt extends AppLocalizations {
       'Sua escolha foi aplicada por enquanto, mas não pôde ser salva. Tente novamente para mantê-la depois de fechar o aplicativo.';
 
   @override
+  String get notice_choicesUnread_title => 'Preferências não recuperadas';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'O app não conseguiu ler o protocolo ou a localização que você tinha escolhido. Confira os que estão sendo exibidos.';
+
+  @override
   String get connection_androidDisconnectHint =>
       'Se o Android mantiver a VPN ativa, desative a VPN sempre ativa nas configurações abertas.';
 
@@ -2123,7 +2150,8 @@ class AppLocalizationsPt extends AppLocalizations {
       'Nenhum plano disponível no momento. Tente mais tarde.';
 
   @override
-  String get billing_comingSoon => 'Assinaturas disponíveis em breve.';
+  String get billing_purchaseRefused =>
+      'No momento, não é possível fazer uma assinatura com esta conta. Pode haver um pagamento ou um reembolso ainda em andamento, ou seu perfil pode estar incompleto: confira no site do FuzeVPN ou tente novamente mais tarde.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2272,6 +2300,26 @@ class AppLocalizationsPt extends AppLocalizations {
       'Esta compra já está vinculada a uma conta FuzeVPN. Entre nessa conta para acessar sua assinatura.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Sem uma conta, este dispositivo não pode ser registrado novamente. Crie sua conta ou entre para usar sua assinatura aqui.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Este dispositivo foi removido da sua conta, por isso a VPN dele não pode mais funcionar. Pare a VPN e depois entre na sua conta para registrar o dispositivo de novo.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Instalações antigas do app ocupam todas as vagas de dispositivos da sua assinatura. Crie sua conta ou entre para vê-las e remover uma.';
+
+  @override
+  String get guest_deviceHeld =>
+      'O servidor atual deste dispositivo está lotado ou indisponível. Tente novamente mais tarde. Para alterar a localização agora mesmo, crie uma conta ou entre na sua.';
+
+  @override
+  String get guest_removeDevice =>
+      'Você está usando o FuzeVPN sem ter entrado em uma conta. Depois de removido, este dispositivo pode não ter mais acesso à sua assinatura. Para manter esse acesso, primeiro crie uma conta ou entre na sua.';
+
+  @override
   String get guest_signOutWarning =>
       'Você pode recuperar sua assinatura restaurando as compras com a mesma conta do Google Play.';
 
@@ -2318,6 +2366,15 @@ class AppLocalizationsPt extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Não foi possível proteger sua sessão neste dispositivo. Tente novamente.';
+
+  @override
+  String get guest_storageLost =>
+      'Os dados protegidos do app não podem mais ser lidos neste dispositivo. Entre novamente na sua conta.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Se você fez uma assinatura sem conta, escolha “$restore”.';
+  }
 
   @override
   String get guest_premiumRequired =>

@@ -41,6 +41,10 @@ class AppLocalizationsFi extends AppLocalizations {
       'Istuntosi on säilytetty. Palauta tilisi yrittämällä uudelleen. Voit silti hallita VPN-yhteyttä täällä.';
 
   @override
+  String get network_cutByUpdate =>
+      'Sovellus ei ole saanut yhteyttä mihinkään palvelimeen päivityksen jälkeen: Android estää joskus sovelluksen verkkoyhteyden. Käynnistä laite uudelleen.';
+
+  @override
   String get action_retry => 'Yritä uudelleen';
 
   @override
@@ -476,7 +480,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Toinen VPN on käytössä. Jos sille on otettu käyttöön ”Aina käytössä oleva VPN”, poista asetus käytöstä Androidin VPN-asetuksista.';
+      'Toinen VPN on aktiivinen tai sille on valittu ”Aina käytössä oleva VPN”. Poista jälkimmäisessä tapauksessa asetus käytöstä Androidin VPN-asetuksista.';
 
   @override
   String get status_unprotectedDetail =>
@@ -736,7 +740,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Aloita yhteys uudelleen ja hyväksy Androidin lupapyyntö.';
+      'Hyväksy Androidin pyyntö. Jos se ei näy, poista toisen sovelluksen ”Aina käytössä oleva VPN” käytöstä.';
 
   @override
   String get notice_wireguardTimeout_title => 'Palvelin ei vastaa';
@@ -1000,6 +1004,18 @@ class AppLocalizationsFi extends AppLocalizations {
   String get notice_retryLater => 'Yritä uudelleen hetken kuluttua.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Olet yrittänyt liian monta kertaa. Odota, ennen kuin yrität uudelleen: siihen voi mennä jopa tunti.';
+
+  @override
+  String get notice_claimPending =>
+      'Tällä sähköpostiosoitteella on jo maksettu tilaus. Luo tili avaamalla sähköpostiviesti, jonka juuri lähetimme sinulle.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Sivustolla on kesken ostos tällä sähköpostiosoitteella. Viimeistele tai peruuta ostos tai käytä toista osoitetta.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1120,8 +1136,9 @@ class AppLocalizationsFi extends AppLocalizations {
       'openvpn_core_status_error': 'OpenVPN Core päättyi virheeseen',
       'openvpn_stopped_before_connected': 'OpenVPN pysähtyi ennen yhdistämistä',
       'openvpn_auth_failed': 'OpenVPN-todennus hylättiin',
-      'openvpn_client_setup_failed': 'OpenVPN-asiakkaan määritys epäonnistui',
-      'openvpn_client_halted': 'OpenVPN-asiakkaan toiminta keskeytyi',
+      'openvpn_client_setup_failed':
+          'OpenVPN-asiakasohjelman määritys epäonnistui',
+      'openvpn_client_halted': 'OpenVPN-asiakasohjelman toiminta keskeytyi',
       'openvpn_client_restart': 'OpenVPN:n uudelleenkäynnistys pyydetty',
       'openvpn_inactive_timeout': 'OpenVPN on ollut toimettomana liian kauan',
       'openvpn_session_expired': 'OpenVPN-istunto on vanhentunut',
@@ -1157,7 +1174,7 @@ class AppLocalizationsFi extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth ei ole käytettävissä',
       'stealth_handshake_timeout': 'Stealth ei vastannut',
       'cached_profile_unavailable': 'Ei tallennettua yhteyttä',
-      'other': 'Luokittelematon natiivi VPN-virhe',
+      'other': 'Tuntematon VPN-virhe',
     });
     return '$_temp0';
   }
@@ -1270,7 +1287,7 @@ class AppLocalizationsFi extends AppLocalizations {
       'tls_handshake_rejected':
           'Palvelin keskeytti TLS-neuvottelun ennen yhdistämistä.',
       'tls_version_rejected':
-          'Asiakas ja palvelin eivät löytäneet yhteistä TLS-versiota.',
+          'Asiakasohjelma ja palvelin eivät löytäneet yhteistä TLS-versiota.',
       'tls_certificate_expired':
           'Yhteyden aikana esitetty varmenne on vanhentunut.',
       'tls_certificate_revoked':
@@ -1310,9 +1327,9 @@ class AppLocalizationsFi extends AppLocalizations {
           'Natiivi OpenVPN-silmukka pysähtyi ennen CONNECTED-tilaa ilman selvää Core-virhettä.',
       'openvpn_auth_failed': 'OpenVPN-palvelin hylkäsi profiilin todennuksen.',
       'openvpn_client_setup_failed':
-          'OpenVPN Core ei voinut alustaa asiakasta ennen verkkoyhteyttä.',
+          'OpenVPN Core ei voinut alustaa asiakasohjelmaa ennen verkkoyhteyttä.',
       'openvpn_client_halted':
-          'OpenVPN Core sai asiakkaan lopullisen pysäytyspyynnön.',
+          'OpenVPN Core sai asiakasohjelman lopullisen pysäytyspyynnön.',
       'openvpn_client_restart':
           'OpenVPN Core pyysi kuljetusistuntonsa uudelleenkäynnistystä.',
       'openvpn_inactive_timeout':
@@ -1328,7 +1345,7 @@ class AppLocalizationsFi extends AppLocalizations {
       'openvpn_ntlm_crypto_unavailable':
           'Profiili pyytää NTLM-salausta, joka ei ole käytettävissä tässä versiossa.',
       'openvpn_feature_unsupported':
-          'Profiili tai palvelin vaatii ominaisuuden, jota tästä Android-asiakkaasta puuttuu.',
+          'Profiili tai palvelin vaatii ominaisuuden, joka tästä Android-asiakasohjelmasta puuttuu.',
       'network_unavailable':
           'Käyttökelpoista fyysistä verkkoa ei ole käytettävissä.',
       'network_lost': 'Tunneli pysäytettiin verkkoyhteyden katkettua.',
@@ -1368,13 +1385,13 @@ class AppLocalizationsFi extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth edellyttää aktiivista WireGuard-profiilia. Yritä uudelleen, kun FuzeVPN on tavoitettavissa, tai valitse toinen protokolla.',
       'stealth_engine_unavailable':
-          'Stealthia ei voi käynnistää tällä laitteella. Valitse Automaattinen tai WireGuard.',
+          'Stealthia ei voi käynnistää tällä laitteella. Valitse toinen protokolla.',
       'stealth_handshake_timeout':
-          'Tunneli ei vastannut Stealthin kautta. Yritä myöhemmin uudelleen tai valitse toinen sijainti.',
+          'Palvelin ei vastannut Stealthin kautta. Yritä myöhemmin uudelleen tai valitse toinen protokolla.',
       'cached_profile_unavailable':
           'FuzeVPN:ää ei tavoiteta, eikä mikään tallennettu yhteys vastaa tätä sijaintia. Yritä myöhemmin uudelleen.',
       'other':
-          'Dokumentoimaton natiivihaara epäonnistui. Lähetä alla näkyvä diagnostiikkakoodi tukeen.',
+          'VPN-yhteydessä tapahtui tuntematon virhe. Lähetä alla näkyvä koodi tukeen.',
     });
     return '$_temp0';
   }
@@ -1402,6 +1419,10 @@ class AppLocalizationsFi extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN-yhteyttä ei voitu vahvistaa. Se pysäytettiin turvallisuussyistä. Yritä uudelleen.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Sovellus ei voinut tallentaa suojattuja tietojaan. Vapauta laitteesta tilaa ja yritä sitten uudelleen.';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN-profiili peruutettu';
@@ -1461,7 +1482,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'Aina päällä oleva VPN on käytössä. Ota käyttöön VPN:n ulkopuolisten yhteyksien esto.';
+      '”Aina käytössä oleva VPN” on päällä. Ota käyttöön VPN:n ulkopuolisten yhteyksien esto.';
 
   @override
   String get protection_inactive => 'Järjestelmäsuojaus ei ole käytössä';
@@ -1477,7 +1498,7 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android hallitsee aina päällä olevaa VPN:ää ja VPN:n ulkopuolisten yhteyksien estoa. Tarkista, että FuzeVPN on valittuna, ja ota esto käyttöön järjestelmäasetuksissa.';
+      'Android hallitsee asetusta ”Aina käytössä oleva VPN” ja VPN:n ulkopuolisten yhteyksien estoa. Tarkista, että FuzeVPN on valittuna, ja ota esto käyttöön järjestelmäasetuksissa.';
 
   @override
   String get protection_dialogOpen => 'Avaa asetukset';
@@ -1765,6 +1786,13 @@ class AppLocalizationsFi extends AppLocalizations {
   @override
   String get notice_preferenceSave_message =>
       'Valintasi on käytössä toistaiseksi, mutta sitä ei voitu tallentaa. Yritä uudelleen, jotta se säilyy sovelluksen sulkemisen jälkeen.';
+
+  @override
+  String get notice_choicesUnread_title => 'Valintoja ei voitu lukea';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Sovellus ei voinut lukea aiemmin valitsemaasi protokollaa tai sijaintia. Tarkista näkyvissä olevat valinnat.';
 
   @override
   String get connection_androidDisconnectHint =>
@@ -2109,7 +2137,8 @@ class AppLocalizationsFi extends AppLocalizations {
       'Tilausvaihtoehtoja ei ole saatavilla juuri nyt. Yritä myöhemmin uudelleen.';
 
   @override
-  String get billing_comingSoon => 'Tilaukset tulevat pian saataville.';
+  String get billing_purchaseRefused =>
+      'Tällä tilillä ei voi juuri nyt tehdä tilausta. Maksu tai hyvitys saattaa olla vielä kesken, tai profiilisi on puutteellinen. Tarkista profiilisi FuzeVPN-verkkosivustolla tai yritä myöhemmin uudelleen.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2257,6 +2286,26 @@ class AppLocalizationsFi extends AppLocalizations {
       'Tämä osto on jo yhdistetty FuzeVPN-tiliin. Kirjaudu sisään siihen tiliin, jotta pääset tilauksesi käyttöön.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Ilman tiliä tätä laitetta ei voi rekisteröidä uudelleen. Luo tili tai kirjaudu sisään, jotta voit käyttää tilaustasi tällä laitteella.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'Tämä laite on poistettu tililtäsi, joten sen VPN ei voi enää toimia. Pysäytä VPN ja kirjaudu sitten sisään tilillesi, niin laite rekisteröidään taas.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Vanhat asennukset vievät kaikki tilauksesi laitepaikat. Luo tili tai kirjaudu sisään, jotta voit nähdä ne ja poistaa niistä yhden.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Tämän laitteen nykyinen palvelin on täynnä tai poissa käytöstä. Yritä myöhemmin uudelleen. Jos haluat vaihtaa sijaintia heti, luo tili tai kirjaudu sisään.';
+
+  @override
+  String get guest_removeDevice =>
+      'Käytät FuzeVPN:ää kirjautumatta tilille. Kun tämä laite on poistettu, sillä ei ehkä enää ole pääsyä tilaukseesi. Jos haluat säilyttää pääsyn, luo ensin tili tai kirjaudu sisään.';
+
+  @override
   String get guest_signOutWarning =>
       'Voit saada tilauksesi takaisin palauttamalla ostokset samalla Google Play -tilillä.';
 
@@ -2303,6 +2352,15 @@ class AppLocalizationsFi extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Istuntoa ei voitu suojata tällä laitteella. Yritä uudelleen.';
+
+  @override
+  String get guest_storageLost =>
+      'Sovelluksen suojattuja tietoja ei voi enää lukea tällä laitteella. Kirjaudu sisään uudelleen.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Jos olit tehnyt tilauksen ilman tiliä, valitse ”$restore”.';
+  }
 
   @override
   String get guest_premiumRequired =>

@@ -18,7 +18,13 @@ import org.junit.Test
 
 // The runner extracts actual bridge methods and both connection admission
 // prefixes. Only Android, durable registry, session and engine are fixtures.
-internal class VpnNativeException(val code: String) : Exception(code)
+internal class VpnNativeException(val code: String, cause: Throwable? = null) : Exception(code, cause)
+internal class SecureStorageException(val code: String, cause: Throwable? = null, val keyMissing: Boolean = false) : Exception(code, cause)
+/** The fixtures wait for no storage: how long the tries of a restore may wait for it is proven on the bridge bench. */
+internal object StoragePatience {
+    suspend fun <T> afterRefusal(refused: Boolean, attempt: suspend () -> T): T = attempt()
+    fun <T> atOnce(action: () -> T): T = action()
+}
 internal class UserManager {
     @Volatile var unlocked = true
     val queried = CountDownLatch(1)
@@ -35,6 +41,7 @@ internal object SharedVpnHost {
     fun systemFlags(): Pair<Boolean?, Boolean?> = false to false
     fun settingsIntent(): Any = Any()
     fun start(context: Any) {}
+    fun running(): Boolean = false
     // The process-restart branch (waiting for a network, releasing a dead process's host) only.
     fun awaitRunning(timeoutMillis: Long): Boolean = true
     fun stopIfNotPermanent() {}
@@ -47,14 +54,29 @@ internal object Log {
     fun i(tag: String, message: String): Int = 0
     fun w(tag: String, message: String): Int = 0
 }
+// No update has kept its network from the app here.
+internal object UpdateNotes {
+    fun networkMaybeCut(@Suppress("UNUSED_PARAMETER") context: Any?) = false
+    fun cutNetwork(@Suppress("UNUSED_PARAMETER") context: Any?): Any? = null
+}
 internal object NetworkCapabilities { const val TRANSPORT_VPN = 4 }
 internal object ConnectivityManager { const val TYPE_VPN = 17 }
-internal class CapabilitiesFixture { fun hasTransport(transport: Int): Boolean = false }
+internal class CapabilitiesFixture {
+    val ownerUid = -1
+    fun hasTransport(transport: Int): Boolean = false
+}
+// The wait for the VPN of a dead process: none is ever listed here, the bridge bench proves that wait.
+internal object Build {
+    object VERSION { const val SDK_INT = 34 }
+    object VERSION_CODES { const val R = 30 }
+}
+internal object Process { fun myUid(): Int = 10_190 }
+internal object SystemClock { fun uptimeMillis(): Long = System.nanoTime() / 1_000_000 }
 internal class NetworkInfoFixture(val type: Int)
 internal class ConnectivityFixture {
     val activeNetwork: Any? = null
     fun getNetworkCapabilities(network: Any?): CapabilitiesFixture? = null
-    // Legacy-type fallback of foreignVpnPresent when capabilities throw SecurityException.
+    // Legacy-type fallback of activeVpn when capabilities throw SecurityException.
     fun getNetworkInfo(network: Any?): NetworkInfoFixture? = null
 }
 internal object Settings {
@@ -78,11 +100,15 @@ internal class AmneziaParameters {
 internal data class WireGuardRequest(val accountId: String = "synthetic-account", val deviceId: String = "synthetic-device",
     val amnezia: AmneziaParameters? = null)
 internal data class QuickTileProfile(val protocol: VpnProtocol, val wireGuardRequest: WireGuardRequest? = WireGuardRequest()) {
+    val accountId = "synthetic-account"
+    val deviceId = "synthetic-device"
     val amnezia: Boolean get() = wireGuardRequest?.amnezia != null
     val automaticAmnezia: Boolean get() = false
 }
 internal data class ResumeFixture(val profile: QuickTileProfile,
-    val isResumable: Boolean = true, val errorCode: String? = null, val recoveryConsumed: Boolean = false)
+    val isResumable: Boolean = true, val errorCode: String? = null, val recoveryConsumed: Boolean = false) {
+    fun renewed(@Suppress("UNUSED_PARAMETER") identity: String, @Suppress("UNUSED_PARAMETER") network: Any): ResumeFixture = this
+}
 // The record the extracted process-restart checks return.
 internal typealias SystemVpnResumeRecord = ResumeFixture
 /** Durable record: READY, RESERVED by a system start, BLOCKED, or a tombstone. */
@@ -115,6 +141,8 @@ internal class RegistryFixture(var profile: QuickTileProfile) {
         reserved = false
         return ResumeFixture(profile)
     }
+    fun release(@Suppress("UNUSED_PARAMETER") reservation: ResumeFixture) { if (!missing && !blocked) reserved = false }
+    fun reserveAgain(@Suppress("UNUSED_PARAMETER") reservation: ResumeFixture) { if (!missing && !blocked) reserved = true }
     fun invalidate() { missing = true; blocked = false; reserved = false }
     fun arm() { missing = false; blocked = false; reserved = false }
 }
@@ -205,7 +233,21 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
     private val connectivity = ConnectivityFixture()
     // No network callback here: a wait for a network only looks once, then waits for a report.
     private val physicalNetworkSignal = PhysicalNetworkSignal<Any>()
+    // The storage refuses nothing that this fixture does not refuse itself, and no renewal is made here.
+    private class RecoveryRenewal(val identity: String, val network: Any) { fun named(identity: String) = takeIf { it.identity == identity } }
+    private class RestoreRenewal(val admission: Long, val last: RecoveryRenewal, val stored: Boolean)
+    private val restoreRenewal: RestoreRenewal? = null
+    private var recoveryIssue: String? = null
+    @Volatile private var unreturnedReservation: SystemVpnResumeRecord? = null
+    private var reservationReturn: Job? = null
+    private suspend fun pauseReconnection(@Suppress("UNUSED_PARAMETER") accountId: String, @Suppress("UNUSED_PARAMETER") deviceId: String,
+        millis: Long) = physicalNetworkSignal.pause(millis)
+    private suspend fun pauseCutNetwork(millis: Long, @Suppress("UNUSED_PARAMETER") tried: Any?) = physicalNetworkSignal.pause(millis)
+    private suspend fun letDeviceStop() = false
+    private var reservedBy: Job? = null
+    private fun giveBackAsDeviceStops() = Unit
     private var processRestartUnreserved = false
+    private var restoreHasItsHost = false
     // Read by the extracted check of the permanent VPN: Android's own start is always for this app's.
     @Volatile private var restoreWithoutPermanentVpn: Boolean? = null
     // Written only, by the extracted process-restart wait.
@@ -402,7 +444,9 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
         const val NOT_PERMANENT_VPN = "the permanent VPN is no longer this app"
         const val ALWAYS_ON_VPN_APP_SETTING = "always_on_vpn_app"
         const val HOST_RUNNING_WAIT_MS = 5_000L
+        const val DEAD_TUNNEL_WAIT_MS = 10_000L
         const val STEALTH_ENTRIES_UNAVAILABLE = "stealth_entries_unavailable"
+        val STORAGE_REFUSAL_CODES = setOf("secure_storage_read_failed", "secure_storage_write_failed", "openvpn_identity_store_failed")
     }
 }
 

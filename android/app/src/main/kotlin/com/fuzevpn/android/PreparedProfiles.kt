@@ -1,5 +1,6 @@
 package com.fuzevpn.android
 
+import com.fuzevpn.android.StoragePatience.Access
 import java.security.MessageDigest
 import org.json.JSONObject
 
@@ -33,7 +34,7 @@ internal class PreparedProfiles(
             .put("profile", profile.encode())
             .toString()
         // A delayed API response must never associate a configuration with a replacement key.
-        synchronized(store) {
+        store.together(Access.WRITE) {
             if (wireGuard.existingIdentityFingerprint(request.accountId, profile.amnezia) != fingerprint) {
                 throw VpnNativeException("session_operation_cancelled")
             }
@@ -46,7 +47,9 @@ internal class PreparedProfiles(
         deviceId: String,
         locationId: String?,
         amnezia: Boolean,
-    ): WireGuardRequest? = synchronized(store) {
+    ): WireGuardRequest? = store.together(Access.READ) { stored(accountId, deviceId, locationId, amnezia) }
+
+    private fun stored(accountId: String, deviceId: String, locationId: String?, amnezia: Boolean): WireGuardRequest? {
         val slot = SecureStorageKeyPolicy.preparedProfile(accountId, amnezia)
         val payload = try {
             store.read(slot.scope, slot.key)
@@ -80,7 +83,7 @@ internal class PreparedProfiles(
             store.delete(slot.scope, slot.key)
             return null
         }
-        request
+        return request
     }
 
     fun clear(accountId: String, amnezia: Boolean? = null) {

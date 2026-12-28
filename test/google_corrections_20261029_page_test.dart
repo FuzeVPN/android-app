@@ -38,6 +38,38 @@ void main() {
   _persistedTicketTests();
   _reviewFollowUpTests();
   _afterCrashTests();
+  _pendingPurchaseTests();
+}
+
+void _pendingPurchaseTests() {
+  testWidgets('an account whose purchase waits for its e-mail is sent to it, '
+      'and not asked to check the attempt again', (tester) async {
+    final f = _Fixture(status: 'registration_required');
+    addTearDown(f.app.dispose);
+    await f.open(tester, GoogleAuthPurpose.authenticate);
+    f.api.registrationFailure = const ApiException(
+      statusCode: 409,
+      errorCode: 'guest_claim_pending',
+    );
+    await f.auth.completeProfile(
+      countryCode: 'FR',
+      termsAccepted: true,
+      privacyAccepted: true,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text(_fr.notice_claimPending), findsOneWidget);
+    expect(find.text(_fr.google_uncertain), findsNothing);
+    expect(find.byKey(const ValueKey('google-resume')), findsNothing);
+    expect(find.byKey(const ValueKey('google-profile-submit')), findsNothing);
+
+    // Another attempt starts from the choice of the Google account.
+    await tester.ensureVisible(find.byKey(const ValueKey('google-restart')));
+    await tester.tap(find.byKey(const ValueKey('google-restart')));
+    await tester.pumpAndSettle();
+    expect(f.auth.state.step, GoogleAuthStep.registrationRequired);
+    expect(find.text(_fr.notice_claimPending), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 }
 
 void _retryAfterTests() {
@@ -498,7 +530,7 @@ void _reviewFollowUpTests() {
     await tester.tap(confirm);
     await tester.pumpAndSettle();
     expect(f.api.linkCalls, 2);
-    expect(find.text(_fr.google_rateLimited), findsOneWidget);
+    expect(find.text(_fr.notice_tooManyAttempts), findsOneWidget);
     expect(find.byKey(const ValueKey('google-retry-countdown')), findsNothing);
   });
 
@@ -835,7 +867,7 @@ class _Security implements SecurityChallengeGateway {
 class _Api implements GoogleAuthApiRepository {
   String status = 'registration_required';
   int linkCalls = 0, claims = 0;
-  Object? cancelFailure, linkFailure, claimFailure;
+  Object? cancelFailure, linkFailure, claimFailure, registrationFailure;
   Future<void> Function()? finalizeGate;
   final cancelledTickets = <String>[];
   final claimTokens = <String?>[];
@@ -922,7 +954,7 @@ class _Api implements GoogleAuthApiRepository {
     required bool termsAccepted,
     required bool privacyAccepted,
     String? turnstileToken,
-  }) => throw UnimplementedError();
+  }) async => throw registrationFailure ?? UnimplementedError();
   @override
   Future<GoogleGuestClaimResult> claimGuestWithGoogle({
     required GoogleBrowserContext browserContext,

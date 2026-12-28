@@ -100,6 +100,16 @@ typedef GoogleGuestRenewal =
 /// that may come from it, or null (no future) when it cannot say more.
 typedef GoogleNetworkMessage = Future<String?>? Function(Object error);
 
+/// Sends a request again while the API refuses it only for a moment. [check]
+/// throws once nobody waits for it, and [until] ends a pause at once.
+typedef GoogleApiResend =
+    Future<T> Function<T>(
+      Future<T> Function() send, {
+      required void Function() check,
+      required Future<void>? until,
+      required bool harmless,
+    });
+
 /// Owns one explicit Google intent. Pending tickets are encrypted by Android;
 /// Google ID tokens only exist while the native result is exchanged with API.
 class GoogleAuthController extends ChangeNotifier {
@@ -116,6 +126,7 @@ class GoogleAuthController extends ChangeNotifier {
     DateTime Function()? now,
     SecurityChallengeGateway? challengeGateway,
     GoogleNetworkMessage? networkMessage,
+    GoogleApiResend? resend,
   }) : // Public named injection deliberately keeps implementation fields private.
        // ignore: prefer_initializing_formals
        _api = api,
@@ -130,7 +141,8 @@ class GoogleAuthController extends ChangeNotifier {
        _renewGuest = renewGuest ?? ((_) async => false),
        _now = now ?? DateTime.now,
        _challengeGateway = challengeGateway ?? NativeSecurityChallengeGateway(),
-       _networkMessage = networkMessage ?? ((_) => null);
+       _networkMessage = networkMessage ?? ((_) => null),
+       _resend = resend ?? _sendOnce;
 
   static const serverClientId =
       '77017033563-bs6rpo2dro8mi19guaoq4ppdb9khqj6q.apps.googleusercontent.com';
@@ -147,6 +159,31 @@ class GoogleAuthController extends ChangeNotifier {
   final DateTime Function() _now;
   final SecurityChallengeGateway _challengeGateway;
   final GoogleNetworkMessage _networkMessage;
+  final GoogleApiResend _resend;
+
+  static Future<T> _sendOnce<T>(
+    Future<T> Function() send, {
+    required void Function() check,
+    required Future<void>? until,
+    required bool harmless,
+  }) => send();
+
+  /// Completed by Back, which waits for no pause.
+  Completer<void> _left = Completer<void>();
+
+  /// [send], for the attempt [epoch]. Never with a security proof: one proof
+  /// authorizes one request.
+  Future<T> _ask<T>(
+    int epoch,
+    Future<T> Function() send, {
+    bool harmless = false,
+  }) => _resend(
+    send,
+    check: () => _check(epoch),
+    until: _left.future,
+    harmless: harmless,
+  );
+
   DateTime get now => _now();
   GoogleAuthState _state = const GoogleAuthState();
   GoogleAuthState get state => _state;
@@ -302,6 +339,7 @@ class GoogleAuthController extends ChangeNotifier {
     if (isBusy || _disposed) return Future<void>.value();
     final done = Completer<void>();
     _action = done.future;
+    _left = Completer<void>();
     final epoch = ++_epoch;
     unawaited(() async {
       try {
@@ -410,12 +448,18 @@ class GoogleAuthController extends ChangeNotifier {
       final token = purpose == GoogleAuthPurpose.authenticate
           ? null
           : _before!.accessToken;
-      final browser = await _api.createGoogleBrowserContext(token: token);
+      final browser = await _ask(
+        epoch,
+        () => _api.createGoogleBrowserContext(token: token),
+      );
       _check(epoch);
-      final challenge = await _api.createGoogleChallenge(
-        browserContext: browser,
-        purpose: purpose.name,
-        token: token,
+      final challenge = await _ask(
+        epoch,
+        () => _api.createGoogleChallenge(
+          browserContext: browser,
+          purpose: purpose.name,
+          token: token,
+        ),
       );
       return (browser, challenge);
     }
@@ -446,11 +490,15 @@ class GoogleAuthController extends ChangeNotifier {
       );
       _check(epoch);
       _emit(const GoogleAuthState(step: GoogleAuthStep.verifying));
-      final result = await _api.verifyGoogleCredential(
-        browserContext: browser,
-        contextToken: _pending!.ticket,
-        challengeId: challenge.challengeId,
-        credential: credential.idToken,
+      final ticket = _pending!.ticket;
+      final result = await _ask(
+        epoch,
+        () => _api.verifyGoogleCredential(
+          browserContext: browser,
+          contextToken: ticket,
+          challengeId: challenge.challengeId,
+          credential: credential.idToken,
+        ),
       );
       _check(epoch);
       await _accept(result, epoch);
@@ -503,9 +551,13 @@ class GoogleAuthController extends ChangeNotifier {
 
   Future<void> _loadContext(int epoch) async {
     final pending = _pending!;
-    final context = await _api!.getGoogleContext(
-      browserContext: pending.browser,
-      contextToken: pending.ticket,
+    final context = await _ask(
+      epoch,
+      () => _api!.getGoogleContext(
+        browserContext: pending.browser,
+        contextToken: pending.ticket,
+      ),
+      harmless: true,
     );
     _check(epoch);
     if (context.purpose != pending.purpose.name ||
@@ -637,7 +689,7 @@ class GoogleAuthController extends ChangeNotifier {
       Future<void> send(String? turnstileToken) async {
         failure = null;
         try {
-          final result = await _api!.claimGuestWithGoogle(
+          Future<GoogleGuestClaimResult> claim() => _api!.claimGuestWithGoogle(
             browserContext: pending.browser,
             contextToken: pending.ticket,
             countryCode: countryCode,
@@ -645,6 +697,9 @@ class GoogleAuthController extends ChangeNotifier {
             privacyAccepted: privacyAccepted,
             turnstileToken: turnstileToken,
           );
+          final result = turnstileToken == null
+              ? await _ask(epoch, claim)
+              : await claim();
           if (identical(_pending, pending)) {
             _claimEmailUnsent =
                 !result.emailVerified && result.verificationEmailSent == false;
@@ -667,7 +722,27 @@ class GoogleAuthController extends ChangeNotifier {
         _check(epoch);
       }
 
-      Future<bool> admit() => _admitClaim(_before!, () => _anchored(epoch));
+      Future<bool> admit() async {
+        try {
+          return await _admitClaim(_before!, () => _anchored(epoch));
+        } on ApiFailure catch (readError) {
+          // An unavailable /me cannot undo an explicit refusal of the claim.
+          // Keep its delay and leave session or identity failures untouched.
+          final refusal = failure;
+          final unavailable =
+              ApiErrorMessages.networkFailure(readError) ||
+              (readError.statusCode ?? 0) >= 500;
+          if (!unavailable ||
+              refusal is! ApiException ||
+              refusal.statusCode != 409 ||
+              !ApiErrorMessages.webPurchaseNotices.containsKey(refusal.code)) {
+            rethrow;
+          }
+          if (identical(_pending, pending)) _rememberRetryAfter(readError);
+          return false;
+        }
+      }
+
       await send(turnstileToken);
       final sender = _before;
       // Re-read with the initiating session even after a lost reply.
@@ -696,14 +771,18 @@ class GoogleAuthController extends ChangeNotifier {
       return;
     }
     try {
-      final result = await _api!.registerGoogleAccount(
-        browserContext: pending.browser,
-        contextToken: pending.ticket,
-        countryCode: countryCode,
-        termsAccepted: termsAccepted,
-        privacyAccepted: privacyAccepted,
-        turnstileToken: turnstileToken,
-      );
+      Future<GoogleAuthenticatedResult> register() =>
+          _api!.registerGoogleAccount(
+            browserContext: pending.browser,
+            contextToken: pending.ticket,
+            countryCode: countryCode,
+            termsAccepted: termsAccepted,
+            privacyAccepted: privacyAccepted,
+            turnstileToken: turnstileToken,
+          );
+      final result = turnstileToken == null
+          ? await _ask(epoch, register)
+          : await register();
       _check(epoch);
       await _accept(result, epoch);
     } catch (error) {
@@ -748,7 +827,7 @@ class GoogleAuthController extends ChangeNotifier {
       ),
     );
     try {
-      final result = await action(pending);
+      final result = await _ask(epoch, () => action(pending));
       _check(epoch);
       await _accept(result, epoch);
     } catch (error) {
@@ -769,9 +848,12 @@ class GoogleAuthController extends ChangeNotifier {
     _check(epoch);
     final previous = _state;
     final pending = _pending!;
-    await _api!.requestGoogleLinkEmail(
-      browserContext: pending.browser,
-      contextToken: pending.ticket,
+    await _ask(
+      epoch,
+      () => _api!.requestGoogleLinkEmail(
+        browserContext: pending.browser,
+        contextToken: pending.ticket,
+      ),
     );
     // Sent, even if Back was pressed meanwhile: a refused cancellation keeps
     // this intent and its proof, a confirmed one clears both.
@@ -806,6 +888,7 @@ class GoogleAuthController extends ChangeNotifier {
     if (_admitted) return true;
     _cancelling = true;
     ++_epoch;
+    if (!_left.isCompleted) _left.complete();
     if (!_disposed) notifyListeners();
     try {
       final securityRequestId = _abandonSecurityChallenge();
@@ -947,18 +1030,27 @@ class GoogleAuthController extends ChangeNotifier {
     final pending = _pending;
     if (pending != null) {
       try {
-        await _api!.cancelGoogleAuth(
-          browserContext: pending.browser,
-          contextToken: pending.ticket,
-          challengeId: pending.stage == 'challenge'
-              ? pending.challengeId
-              : null,
+        await _resend(
+          () => _api!.cancelGoogleAuth(
+            browserContext: pending.browser,
+            contextToken: pending.ticket,
+            challengeId: pending.stage == 'challenge'
+                ? pending.challengeId
+                : null,
+          ),
+          check: () {
+            if (_disposed) throw const _GoogleIntentCancelled();
+          },
+          // The user already waits for this answer.
+          until: null,
+          // Cancelled twice, it is spent.
+          harmless: true,
         );
       } on ApiFailure catch (error) {
         // Expired or already consumed by a finalization: the server holds no
         // pending intent for this ticket, so nothing is left to cancel. A
         // claim was reconciled through /me before this call.
-        if (!_isClosedContext(error)) return false;
+        if (!_isSpentTicket(error)) return false;
       } catch (_) {
         return false;
       }
@@ -1021,12 +1113,59 @@ class GoogleAuthController extends ChangeNotifier {
         'turnstile_unavailable',
       }.contains(error.code);
 
-  static bool _isClosedContext(Object error) =>
+  /// What each refusal of the server says, by code: the only table from its
+  /// answers to the messages of this controller. A limit reached is apart, as
+  /// its message depends on the delay that comes with it.
+  static const Map<String, String> _refusals = {
+    'google_identity_conflict': 'google.conflict',
+    'invalid_current_password': 'google.invalidPassword',
+    'google_invalid_email_code': 'google.invalidCode',
+    'google_context_expired': 'google.expired',
+    'google_context_consumed': 'google.error',
+    'google_invalid_identity': 'google.error',
+    'account_context_changed': 'google.accountChanged',
+    'account_login_required': 'google.accountChanged',
+    'invalid_registration': 'google.invalidRegistration',
+    'country_required': 'google.invalidRegistration',
+    'google_auth_disabled': 'google.unavailable',
+    'google_unavailable': 'google.unavailable',
+    'turnstile_required': 'google.challengeRequired',
+    'turnstile_invalid': 'google.challengeRequired',
+    'turnstile_unavailable': 'google.challengeUnavailable',
+    ...ApiErrorMessages.webPurchaseNotices,
+  };
+
+  /// The server holds nothing any more for this ticket. Some time after its
+  /// expiry it no longer knows the ticket at all: `google_invalid_identity`.
+  static bool _isSpentTicket(Object error) =>
       error is ApiFailure &&
       const {
         'google_context_expired',
         'google_context_consumed',
+        'google_invalid_identity',
       }.contains(error.code);
+
+  /// The server has refused this attempt for good: checking it again would
+  /// only lead to the same refusal. A code without an explanation counts too:
+  /// it is still an answer, unlike a failure that leaves the result unknown.
+  /// A refused bearer (401) is the session's, not the attempt's.
+  static bool _isClosedContext(Object error) =>
+      _isSpentTicket(error) ||
+      switch (error) {
+        ApiFailure(
+          code: 'account_context_changed' || 'account_login_required',
+        ) =>
+          true,
+        ApiFailure(:final code)
+            when ApiErrorMessages.webPurchaseNotices.containsKey(code) =>
+          true,
+        ApiException(:final code, :final int statusCode) =>
+          statusCode >= 400 &&
+              statusCode < 500 &&
+              !const {401, 408, 429}.contains(statusCode) &&
+              !_refusals.containsKey(code),
+        _ => false,
+      };
 
   /// Server decisions about the current intent (Retry-After, required
   /// challenge) outlive a Back press, a failed cancellation or a failing /me.
@@ -1054,23 +1193,13 @@ class GoogleAuthController extends ChangeNotifier {
         ? 'google.invalidResponse'
         : switch (error) {
             _GooglePublicFailure(:final key) => key,
-            ApiFailure(code: 'google_identity_conflict') => 'google.conflict',
-            ApiFailure(code: 'invalid_current_password') =>
-              'google.invalidPassword',
-            ApiFailure(code: 'google_invalid_email_code') =>
-              'google.invalidCode',
-            ApiFailure(code: 'google_context_expired') => 'google.expired',
-            ApiFailure(code: 'account_context_changed') =>
-              'google.accountChanged',
-            ApiFailure(code: 'invalid_registration') =>
-              'google.invalidRegistration',
-            ApiFailure(code: 'rate_limited') => 'google.rateLimited',
-            ApiFailure(code: 'google_auth_disabled') => 'google.unavailable',
-            ApiFailure(code: 'google_unavailable') => 'google.unavailable',
-            ApiFailure(code: 'turnstile_required') ||
-            ApiFailure(code: 'turnstile_invalid') => 'google.challengeRequired',
-            ApiFailure(code: 'turnstile_unavailable') =>
-              'google.challengeUnavailable',
+            // Without a delay from the server, the wait may be a long one.
+            ApiFailure(code: 'rate_limited', :final retryAfterSeconds) =>
+              retryAfterSeconds == null
+                  ? 'notice.tooManyAttempts'
+                  : 'google.rateLimited',
+            ApiFailure(:final code) when _refusals.containsKey(code) =>
+              _refusals[code]!,
             GoogleCredentialException() => 'google.unavailable',
             _ => _pending != null ? 'google.uncertain' : 'google.unavailable',
           };
@@ -1081,6 +1210,7 @@ class GoogleAuthController extends ChangeNotifier {
           'google.invalidRegistration',
           'google.consentRequired',
           'google.rateLimited',
+          'notice.tooManyAttempts',
           'google.conflict',
         }.contains(message) &&
         _state.context != null;

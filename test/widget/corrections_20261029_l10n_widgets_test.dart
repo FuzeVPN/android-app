@@ -255,10 +255,13 @@ void main() {
 
 class _DeviceController extends ChangeNotifier implements VpnAppController {
   @override
+  UserProfile? profile;
+
+  @override
   String? currentDeviceId = 'current-device';
 
   @override
-  bool isRevoking = false;
+  bool canRevokeDevice = true;
 
   @override
   Future<bool> revokeDevice(VpnDevice device) async => true;

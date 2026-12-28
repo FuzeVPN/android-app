@@ -21,4 +21,5 @@
     <string name="vpn_notification_waiting_network">ქსელის მოლოდინში · %1$s</string>
     <string name="vpn_tile_waiting_network">ქსელის მოლოდინში · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
+    <string name="vpn_network_cut_by_update">განახლების შემდეგ აპი ვერცერთ სერვერს ვერ დაუკავშირდა. Android ზოგჯერ ბლოკავს აპის ქსელს. გადატვირთეთ მოწყობილობა.</string>
 </resources>

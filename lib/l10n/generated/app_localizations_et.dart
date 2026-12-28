@@ -40,6 +40,10 @@ class AppLocalizationsEt extends AppLocalizations {
       'Sinu seanss on säilitatud. Konto taastamiseks proovi uuesti. VPN-ühendust saad siin endiselt hallata.';
 
   @override
+  String get network_cutByUpdate =>
+      'Rakendus pole pärast uuendust ühegi serveriga ühendust saanud: Android blokeerib mõnikord rakenduse võrguühenduse. Taaskäivita seade.';
+
+  @override
   String get action_retry => 'Proovi uuesti';
 
   @override
@@ -299,7 +303,7 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get connection_protocolAutomaticHint =>
-      'Soovitatav. FuzeVPN kasutab kiireimat ühendust ja vahetab protokolli ainult siis, kui teie võrk selle blokeerib. Teil pole vaja midagi seadistada.';
+      'Soovitatav. FuzeVPN kasutab kiireimat ühendust ja vahetab protokolli ainult siis, kui sinu võrk selle blokeerib. Sul pole vaja midagi seadistada.';
 
   @override
   String get connection_protocolWireGuardHint =>
@@ -314,11 +318,11 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get connection_protocolStealthHint =>
-      'Viimase abinõuna võrkudele, mis blokeerivad kõik VPN-id. Aeglasem kui teised protokollid: kasutage seda ainult siis, kui ükski teine ühendust ei loo.';
+      'Viimase abinõuna võrkudele, mis blokeerivad kõik VPN-id. Aeglasem kui teised protokollid: kasuta seda ainult siis, kui ükski teine ühendust ei loo.';
 
   @override
   String get connection_protocolAmneziaWgHint =>
-      'Võrkudele, mis blokeerivad WireGuardi. Valige see ainult siis, kui muul viisil ühendus ei õnnestu.';
+      'Võrkudele, mis blokeerivad WireGuardi. Vali see ainult siis, kui muul viisil ühendus ei õnnestu.';
 
   @override
   String get connection_renewAmneziaTitle =>
@@ -476,7 +480,7 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get status_otherVpnDetail =>
-      'Teine VPN on aktiivne. Kui see on seadistatud kui „Alati sees VPN“, lülita see Androidi VPN-i seadetes välja.';
+      'Teine VPN on aktiivne või seadistatud kui „Alati sees VPN“. Viimasel juhul lülita see valik Androidi VPN-i seadetes välja.';
 
   @override
   String get status_unprotectedDetail =>
@@ -735,7 +739,7 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get notice_permissionDenied_message =>
-      'Alusta ühendamist uuesti ja nõustu Androidi loataotlusega.';
+      'Nõustu Androidi taotlusega. Kui seda ei kuvata, lülita teise rakenduse „Alati sees VPN“ välja.';
 
   @override
   String get notice_wireguardTimeout_title => 'Server ei vasta';
@@ -997,6 +1001,18 @@ class AppLocalizationsEt extends AppLocalizations {
   String get notice_retryLater => 'Proovi mõne hetke pärast uuesti.';
 
   @override
+  String get notice_tooManyAttempts =>
+      'Oled proovinud liiga palju kordi. Oota enne uuesti proovimist; see võib võtta kuni ühe tunni.';
+
+  @override
+  String get notice_claimPending =>
+      'Selle e-posti aadressiga on tellimuse eest juba makstud. Konto loomiseks ava e-kiri, mille sulle just saatsime.';
+
+  @override
+  String get notice_checkoutPending =>
+      'Veebisaidil on selle e-posti aadressiga ost pooleli. Viige ost lõpule, tühistage see või kasutage teist aadressi.';
+
+  @override
   String notice_retryAfter(int seconds) {
     String _temp0 = intl.Intl.pluralLogic(
       seconds,
@@ -1152,7 +1168,7 @@ class AppLocalizationsEt extends AppLocalizations {
       'stealth_engine_unavailable': 'Stealth pole saadaval',
       'stealth_handshake_timeout': 'Stealth ei vastanud',
       'cached_profile_unavailable': 'Salvestatud ühendus puudub',
-      'other': 'Liigitamata natiivne VPN-i viga',
+      'other': 'Tundmatu VPN-i viga',
     });
     return '$_temp0';
   }
@@ -1363,13 +1379,13 @@ class AppLocalizationsEt extends AppLocalizations {
       'stealth_entries_unavailable':
           'Stealth vajab protokolli WireGuard aktiivset profiili. Proovi uuesti, kui FuzeVPN on kättesaadav, või vali muu protokoll.',
       'stealth_engine_unavailable':
-          'Stealthi ei saa selles seadmes käivitada. Vali Automaatne või WireGuard.',
+          'Stealthi ei saa selles seadmes käivitada. Vali muu protokoll.',
       'stealth_handshake_timeout':
-          'Tunnel ei vastanud Stealthi kaudu. Proovi hiljem uuesti või vali teine asukoht.',
+          'Server ei vastanud Stealthi kaudu. Proovi hiljem uuesti või vali muu protokoll.',
       'cached_profile_unavailable':
           'FuzeVPN pole kättesaadav ja ükski salvestatud ühendus ei sobi selle asukohaga. Proovi hiljem uuesti.',
       'other':
-          'Dokumenteerimata natiivne koodiharu ebaõnnestus. Saada allpool kuvatud diagnostikakood klienditoele.',
+          'VPN-is ilmnes tundmatu viga. Saada allpool kuvatud kood klienditoele.',
     });
     return '$_temp0';
   }
@@ -1397,6 +1413,10 @@ class AppLocalizationsEt extends AppLocalizations {
   @override
   String get notice_openvpnProofMissing_message =>
       'OpenVPN-i ühendust ei õnnestunud kinnitada. Turvalisuse huvides see peatati. Proovi uuesti.';
+
+  @override
+  String get notice_secureWriteFailed_message =>
+      'Rakendus ei saanud oma kaitstud andmeid salvestada. Vabasta seadmes ruumi ja proovi siis uuesti.';
 
   @override
   String get openvpnCleanup_title => 'OpenVPN-i profiil tühistatud';
@@ -1456,7 +1476,7 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get protection_alwaysOnOnly =>
-      'Alati sees VPN on lubatud; lülita sisse blokeerimine ilma VPN-ita';
+      'Alati sees VPN on lubatud; lülita sisse VPN-ita ühenduste blokeerimine';
 
   @override
   String get protection_inactive => 'Süsteemikaitse pole aktiivne';
@@ -1472,7 +1492,7 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get protection_dialogMessage =>
-      'Android haldab alati sees VPN-i ja ühenduste blokeerimist ilma VPN-ita. Kontrolli, et valitud oleks FuzeVPN, ja luba blokeerimine süsteemiseadetes.';
+      'Android haldab alati sees VPN-i ja VPN-ita ühenduste blokeerimist. Kontrolli, et valitud oleks FuzeVPN, ja luba blokeerimine süsteemiseadetes.';
 
   @override
   String get protection_dialogOpen => 'Ava seaded';
@@ -1760,6 +1780,13 @@ class AppLocalizationsEt extends AppLocalizations {
       'Sinu valik on praegu rakendatud, kuid seda ei õnnestunud salvestada. Proovi uuesti, et see jääks alles ka pärast rakenduse sulgemist.';
 
   @override
+  String get notice_choicesUnread_title => 'Valikuid ei õnnestunud laadida';
+
+  @override
+  String get notice_choicesUnread_message =>
+      'Sinu valitud protokolli või asukohta ei õnnestunud laadida. Kontrolli kuvatud valikuid.';
+
+  @override
   String get connection_androidDisconnectHint =>
       'Kui Android hoiab VPN-i aktiivsena, lülita avanevates seadetes välja „Alati sees VPN“.';
 
@@ -1835,7 +1862,7 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get adBlocker_loadFailed =>
-      'Seda seadet ei õnnestunud laadida. Proovi uuesti.';
+      'Seda seadistust ei õnnestunud laadida. Proovi uuesti.';
 
   @override
   String get adBlocker_saveFailed =>
@@ -2102,7 +2129,8 @@ class AppLocalizationsEt extends AppLocalizations {
       'Praegu pole ühtegi paketti saadaval. Proovi hiljem uuesti.';
 
   @override
-  String get billing_comingSoon => 'Tellimused on peagi saadaval.';
+  String get billing_purchaseRefused =>
+      'Selle kontoga ei saa praegu tellimust vormistada. Võimalik, et makse või tagasimakse on veel pooleli või on sinu profiil puudulik. Kontrolli oma profiili FuzeVPN-i veebisaidil või proovi hiljem uuesti.';
 
   @override
   String get billing_priceDisclosure =>
@@ -2250,6 +2278,26 @@ class AppLocalizationsEt extends AppLocalizations {
       'See ost on juba seotud FuzeVPN-i kontoga. Tellimuse kasutamiseks logi sellele kontole sisse.';
 
   @override
+  String get guest_deviceBlocked =>
+      'Ilma kontota ei saa seda seadet uuesti registreerida. Loo konto või logi sisse, et siin oma tellimust kasutada.';
+
+  @override
+  String get guest_deviceRemovedVpnOn =>
+      'See seade on sinu kontolt eemaldatud, seega ei saa selle VPN enam töötada. Peata VPN ja logi siis oma kontole sisse, et seade taas registreerida.';
+
+  @override
+  String get guest_deviceLimit =>
+      'Rakenduse varasemad installid hõivavad kõik sinu tellimuse seadmekohad. Loo konto või logi sisse, et neid näha ja üks neist eemaldada.';
+
+  @override
+  String get guest_deviceHeld =>
+      'Selle seadme praegune server on täis või kättesaamatu. Proovi hiljem uuesti. Et asukohta kohe muuta, loo konto või logi sisse.';
+
+  @override
+  String get guest_removeDevice =>
+      'Kasutad FuzeVPN-i ilma kontole sisse logimata. Pärast eemaldamist ei pruugi sellel seadmel enam olla juurdepääsu sinu tellimusele. Juurdepääsu säilitamiseks loo kõigepealt konto või logi sisse.';
+
+  @override
   String get guest_signOutWarning =>
       'Tellimuse saad taastada, kui taastad ostud sama Google Play kontoga.';
 
@@ -2296,6 +2344,15 @@ class AppLocalizationsEt extends AppLocalizations {
   @override
   String get guest_secureStorageError =>
       'Seanssi ei õnnestunud selles seadmes turvata. Proovi uuesti.';
+
+  @override
+  String get guest_storageLost =>
+      'Rakenduse kaitstud andmeid ei saa selles seadmes enam lugeda. Logi uuesti sisse.';
+
+  @override
+  String guest_storageLostPurchase(Object restore) {
+    return 'Kui vormistasid tellimuse ilma kontota, vali „$restore“.';
+  }
 
   @override
   String get guest_premiumRequired => 'Vali VPN-i aktiveerimiseks tellimus.';
