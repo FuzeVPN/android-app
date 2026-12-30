@@ -91,6 +91,7 @@ internal object HarnessControl {
      * every two seconds while connected: a test ends it first.
      */
     @Volatile var workerSystemFlagsGate: Gate? = null
+    @Volatile var workerSystemFlagsReply: Gate? = null
     /** Holds the next read of this slot once its value is read, as a slow Keystore decrypt would. */
     @Volatile var slotReadGate: Pair<SecureStorageSlot, Gate>? = null
     /** Holds the next write or deletion of this slot before it lands, as a slow Keystore or disk would. */
@@ -274,6 +275,8 @@ internal object HarnessControl {
     @Volatile var hostStarts = 0
     /** SharedVpnHost.start throws this code, as a refused foreground start would. */
     @Volatile var hostStartFailure: String? = null
+    /** The service runs, but the worker that requested its start has not resumed yet. */
+    @Volatile var hostStartGate: Gate? = null
     /** The host the bridge itself started runs (until stopIfNotPermanent or the process death). */
     @Volatile var hostRunning = false
     /** Stops of that host (SharedVpnHost.stopIfNotPermanent while it ran). */
@@ -343,7 +346,7 @@ internal object HarnessControl {
         unreadableSlots.clear(); onUnreadable = {}
         failingRead.set(0); failingWrite.set(0); failingCaller = ""; openVpnStorageFailure = null
         corruptSlots.clear(); mainSystemFlagsGate = null; slotReadGate = null; slotWriteGate = null; openVpnRevocationMarker = null
-        workerSystemFlagsGate = null; openVpnHoldsInterface = true
+        workerSystemFlagsGate = null; workerSystemFlagsReply = null; openVpnHoldsInterface = true
         android.os.SystemClock.advancedMillis = 0L
         wireGuardConnect = { true }; wireGuardConnectGate = null; networkMaybeCut = false; UpdateNotes.triedInVain = false
         wireGuardConnects = 0; wireGuardStops = 0; wireGuardUp = false
@@ -367,7 +370,7 @@ internal object HarnessControl {
         renewalRequests.clear(); renewalCsrs.clear(); renewalResponse = { renewedActivation(it) }; renewalHold = false
         renewalRetryAfter = null
         sessionRequests.clear(); sessionPhysical.clear(); sessionResponse = ::defaultSessionResponse; sessionHold = false
-        sentinel.clear(); hostStarts = 0; hostStartFailure = null
+        sentinel.clear(); hostStarts = 0; hostStartFailure = null; hostStartGate = null
         hostRunning = false; hostStops = 0; orphanedHostNotification = null; orphanReleases = 0
         hostLateChecks = 0; hostInForeground = true; sentinelRefusals = 0; tileBound = 0; networkCheckGate = null
         afterNetworkCheck = null; systemStarts.set(0); duringHostStop = null; afterHostStop = null; duringOrphanRelease = null

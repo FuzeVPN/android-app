@@ -225,6 +225,60 @@ void main() {
     });
   }
 
+  for (final status in [200, 429]) {
+    for (final overflow in [false, true]) {
+      test(
+        'fragmented UTF-8 at the byte limit ($status, overflow: $overflow)',
+        () async {
+          final response = _Response(statusCode: status);
+          if (status == 429) response.headers.set('Retry-After', '7');
+          const suffix = 'é🔒';
+          final bytes = utf8.encode(suffix);
+          final prefix = ' ' * (1024 * 1024 - bytes.length);
+          response.controller.add(utf8.encode(prefix));
+          // Both code points straddle chunks. Only the extra byte should
+          // exceed the limit, even though the decoded string is shorter.
+          for (final byte in bytes) {
+            response.controller.add([byte]);
+          }
+          if (overflow) {
+            response.controller.add([32]);
+          } else {
+            unawaited(response.controller.close());
+          }
+          final transport = IoApiHttpTransport(
+            client: _Client(() async => _Request(() async => response)),
+            requestTimeout: const Duration(seconds: 5),
+          );
+          try {
+            final result = transport.send(_post());
+            if (overflow && status == 200) {
+              await expectLater(
+                result,
+                throwsA(
+                  isA<ApiProtocolException>().having(
+                    (error) => error.statusCode,
+                    'status',
+                    status,
+                  ),
+                ),
+              );
+            } else {
+              final reply = await result;
+              expect(reply.statusCode, status);
+              expect(reply.body, overflow ? '' : '$prefix$suffix');
+              if (status == 429) expect(reply.header('retry-after'), '7');
+            }
+            if (overflow) expect(response.cancelled, isTrue);
+          } finally {
+            await response.controller.close();
+            transport.close();
+          }
+        },
+      );
+    }
+  }
+
   // A04-transport-01: an error body over the budget is not a payload. Reading
   // stops at the budget (the stream below never ends) and the status stays.
   for (final status in [302, 429, 503]) {

@@ -50,7 +50,7 @@ abstract final class ConnectionTiming {
     if (_trace != null) return measure(stage, action);
     final trace = _TimingTrace(
       'c${DateTime.now().microsecondsSinceEpoch}${++_sequence}',
-      sink ?? (kDebugMode ? debugPrintSynchronously : (_) {}),
+      sink ?? (kDebugMode ? debugPrintSynchronously : null),
       _captureObservers(),
     );
     return runZoned(() async {
@@ -112,7 +112,7 @@ class _TimingTrace {
   _TimingTrace(this.id, this.sink, this.observers);
 
   final String id;
-  final void Function(String) sink;
+  final void Function(String)? sink;
   final List<ConnectionTimingObserver> observers;
   final Stopwatch watch = Stopwatch()..start();
   final Set<Timer> timers = <Timer>{};
@@ -136,7 +136,8 @@ class _TimingTrace {
       }
     }
     try {
-      sink(
+      // In release builds the observers need no serialized log line.
+      sink?.call(
         'FuzeVpnTiming ${jsonEncode(<String, Object?>{'source': 'flutter', 'trace_id': id, 'span_id': span, 'parent_span_id': parent, 'stage': stage, 'event': event, 'elapsed_ms': watch.elapsedMilliseconds, 'duration_ms': durationMs, if (status != null) 'status': status})}',
       );
     } catch (_) {

@@ -987,14 +987,13 @@ void main() {
         reason: source.name,
       );
     }
-    // The bridge only forwards the code of its own typed exceptions.
-    final bridge = kotlin.singleWhere((s) => s.name == 'AndroidVpnBridge.kt');
-    final start = bridge.text.indexOf('private fun messageCode(');
-    expect(start, greaterThan(0));
-    final body = bridge.text.substring(
-      start,
-      bridge.text.indexOf('?: fallback', start),
-    );
+    // The bridge and storage share one mapper. Only these typed exceptions
+    // can supply a code. The engine's no-argument messageCode() is unrelated.
+    final mapper = RegExp(r'\bfun\s+messageCode\s*\(\s*\w+\s*:');
+    final definition = kotlin.expand((s) => mapper.allMatches(s.text)).single;
+    final start = definition.start;
+    final source = definition.input;
+    final body = source.substring(start, source.indexOf('?: fallback', start));
     expect(RegExp(r'as\? (\w+)\)').allMatches(body).map((m) => m[1]).toSet(), {
       'VpnNativeException',
       'SecureStorageException',

@@ -33,10 +33,7 @@ extension _GoogleAccountOperations on VpnAppController {
         sessionTermination != null ||
         isIdentityBusy ||
         isConnecting ||
-        _guestActionOwner != null ||
-        _guestRenewing ||
-        _guestResuming ||
-        _guestRetryDelay != null) {
+        isGuestActionBusy) {
       return false;
     }
     if (purpose == GoogleAuthPurpose.claim) {
@@ -52,16 +49,10 @@ extension _GoogleAccountOperations on VpnAppController {
 
   void _googleChanged() {
     if (_disposed) return;
-    if (_googleAuth.hasPendingIntent &&
-        profile?.isGuest == true &&
-        _guestActionOwner == null) {
-      _googleGuestOwner = Object();
-      _guestActionOwner = _googleGuestOwner;
-    } else if (!_googleAuth.hasPendingIntent &&
-        identical(_guestActionOwner, _googleGuestOwner)) {
-      _guestActionOwner = null;
-      _googleGuestOwner = null;
-    }
+    _guestActions.followGoogle(
+      pending: _googleAuth.hasPendingIntent,
+      guest: profile?.isGuest == true,
+    );
     // A conversion deferred behind the intent runs once it has ended.
     if (!_googleAuth.hasPendingIntent) _scheduleSessionUpgrade();
     notifyListeners();
@@ -94,9 +85,7 @@ extension _GoogleAccountOperations on VpnAppController {
       () => _googleIdentityMatches(before) && isCurrent(),
     );
     if (verified == null) return false;
-    if (verified.isGuest ||
-        verified.profileRedacted ||
-        !verified.canManageAccount ||
+    if (!verified.isPersonal ||
         verified.authMethods?.contains('google') != true) {
       throw const ApiProtocolException();
     }
@@ -180,11 +169,10 @@ extension _GoogleAccountOperations on VpnAppController {
   /// session and its tunnel here: the intent stays cancellable, and the next
   /// ordinary request ends that session.
   Future<bool> _renewGoogleGuest(GoogleIdentitySnapshot before) async {
-    final owner = _googleGuestOwner;
+    final owner = _guestActions.googleOwner;
     if (!_googleIdentityMatches(before) ||
         profile?.isGuest != true ||
-        owner == null ||
-        !identical(_guestActionOwner, owner)) {
+        owner == null) {
       return false;
     }
     return await _renewGuestSession(owner: owner) == _GuestRecovery.admitted &&
@@ -206,10 +194,7 @@ extension _GoogleAccountOperations on VpnAppController {
     final next = await _readGoogleProfile(before.accessToken!, current);
     if (next == null) return false;
     if (next.userId != before.userId) throw const ApiProtocolException();
-    if (next.isGuest ||
-        next.profileRedacted ||
-        !next.canManageAccount ||
-        next.authMethods?.contains('google') != true) {
+    if (!next.isPersonal || next.authMethods?.contains('google') != true) {
       return false;
     }
     // Only the initiating session receives personal permissions. Conversion
@@ -231,7 +216,7 @@ extension _GoogleAccountOperations on VpnAppController {
     if (_googleAuth.claimEmailUnsent && mayNeedEmailVerification) {
       notice = _controllerNotice('account_created_email_unavailable');
     }
-    _guestMessage = 'guest.claimSuccess';
+    _guestMessages.message = 'guest.claimSuccess';
     return true;
   }
 }

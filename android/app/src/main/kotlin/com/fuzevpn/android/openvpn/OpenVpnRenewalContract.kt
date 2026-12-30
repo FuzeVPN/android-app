@@ -20,8 +20,8 @@ internal class OpenVpnRenewalRefused(val reason: String, val retryAfterSeconds: 
      * The API could not answer, or not yet: nothing was refused, and the same request may be accepted
      * later. A 429 is no part of it: it has a deadline of its own.
      */
-    val isTransient: Boolean get() = reason in setOf(NETWORK, TRANSPORT, TIMEOUT, OPERATION_PENDING) ||
-        SERVER_ERROR.matches(reason)
+    val isTransient: Boolean get() = reason in TRANSIENT || SERVER_ERROR.matches(reason)
+    fun hasStatus(code: Int): Boolean = reason == httpReason(code)
 
     companion object {
         const val SESSION = "session"
@@ -35,7 +35,9 @@ internal class OpenVpnRenewalRefused(val reason: String, val retryAfterSeconds: 
         /** 409 openvpn_operation_pending: the server has not applied it yet, and expects the same CSR again. */
         const val OPERATION_PENDING = "openvpn_operation_pending"
         private val SERVER_ERROR = Regex("http_5[0-9]{2}")
-        fun status(code: Int, retryAfterSeconds: Int? = null) = OpenVpnRenewalRefused("http_$code", retryAfterSeconds)
+        private val TRANSIENT = setOf(NETWORK, TRANSPORT, TIMEOUT, OPERATION_PENDING)
+        private fun httpReason(code: Int) = "http_$code"
+        fun status(code: Int, retryAfterSeconds: Int? = null) = OpenVpnRenewalRefused(httpReason(code), retryAfterSeconds)
     }
 }
 

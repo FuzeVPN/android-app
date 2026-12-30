@@ -23,6 +23,7 @@ class ConnectivityBindRaceWiringTest {
         .readText()
 
     private val bridge = source("AndroidVpnBridge.kt")
+    private val monitor = source("PhysicalNetworkMonitor.kt")
     private val service = source("OpenVpnService.kt")
     private val controller = source("openvpn/OpenVpnController.kt")
 
@@ -31,21 +32,24 @@ class ConnectivityBindRaceWiringTest {
     @Test fun aRefusedPhysicalCallbackIsRecordedInsteadOfThrown() {
         assertTrue(bridge.contains("private val physicalCallbackRegistered: Boolean"))
         assertEquals(bridge, 1, count(bridge, "physicalCallbackRegistered = "))
-        assertEquals(bridge, 1, count(bridge, "registerNetworkCallback("))
+        assertEquals(monitor, 1, count(monitor, "registerNetworkCallback("))
+        assertFalse(bridge.contains("registerNetworkCallback("))
         val init = block(bridge, "init {")
-        val register = block(init, "physicalCallbackRegistered = try {")
-        assertTrue(register, register.contains("connectivity.registerNetworkCallback("))
+        val bind = "physicalCallbackRegistered = physicalNetworks.register(::physicalNetworkChanged, ::signalOpenVpnNetworkLoss)"
+        assertTrue(init, init.contains(bind) && after(init, bind).startsWith(
+            "if (!physicalCallbackRegistered) watchPhysicalNetworksWithoutCallback()"))
+        val registration = block(monitor, "fun register(")
+        val register = block(registration, "return try {")
+        assertTrue(register, register.contains("connectivity.registerNetworkCallback(request, callback)"))
         assertTrue(register, register.removeSuffix("}").trimEnd().endsWith("true"))
         // Exactly SecurityException, and nothing broader after it: any other failure still surfaces.
-        val rest = after(init, register)
+        val rest = after(registration, register)
         assertTrue(rest, rest.startsWith("catch (_: SecurityException) {"))
         val refused = block(rest, "catch (_: SecurityException) {")
-        assertTrue(refused, refused.contains("Log.w(LOG_TAG, \"Physical network callback refused by Android: "))
+        assertTrue(refused, refused.contains("Log.w(\"FuzeVpnBridge\", \"Physical network callback refused by Android: "))
         assertTrue(refused, refused.removeSuffix("}").trimEnd().endsWith("false"))
         assertFalse(refused, refused.contains("registerNetworkCallback"))
-        // No other catch follows: the next statement launches the watcher of an affected process.
-        assertTrue(rest, after(rest, refused).startsWith(
-            "if (!physicalCallbackRegistered) watchPhysicalNetworksWithoutCallback()"))
+        assertEquals("}", after(rest, refused))
     }
 
     // Without the callback the tracker never learns a network and its inventory read throws too:
@@ -56,13 +60,11 @@ class ConnectivityBindRaceWiringTest {
         val guarded = block(postProof, "if (physicalCallbackRegistered) {")
         val outside = postProof.replace(guarded, "")
         for (line in listOf(
-            "wireGuardRecoveryInstance = tunnelInstanceEpoch.get()",
-            "val physical = reconcilePhysicalNetworksLocked()",
-            "wireGuardRecovery.start(wireGuardRecoveryInstance, physical, wireGuard.recoveryBaseline())",
+            "val physical = physicalNetworks.reconcile()",
+            "wireGuardRecovery.start(tunnelInstanceEpoch.get(), physical, wireGuard.recoveryBaseline())",
             // The stealth outbound follows the same recovery, and only it.
             "if (candidate != null) stealthOutbound.start(physical.outageGeneration)",
             "refreshWireGuardRecoveryLocked(sample = false)",
-            "startWireGuardRecoveryObserverLocked()",
         )) {
             assertTrue(guarded, guarded.contains(line))
             assertFalse(outside, outside.contains(line))
@@ -73,9 +75,21 @@ class ConnectivityBindRaceWiringTest {
         assertTrue(suspected, suspected.contains("val networks = recoveryNetworksLocked()"))
         assertEquals(suspected, 1, count(suspected, "wireGuardRecovery.start(instance, networks, statistics)"))
         assertTrue(block(bridge, "private fun recoveryNetworksLocked()").contains(
-            "if (physicalCallbackRegistered) it else it.copy(available = physicalNetworkPresent())"))
+            "if (physicalCallbackRegistered) it else it.copy(available = physicalNetworks.present())"))
+        assertTrue(bridge.contains("fun PhysicalNetworkSnapshot.canProbe() = available || !physicalCallbackRegistered && physicalNetworks.present()"))
+        assertTrue(postProof.contains("if (round.physical.canProbe())"))
+        assertTrue(block(bridge, "private fun checkInitialConnectionLocked(").contains("!physical.canProbe()"))
         assertEquals(bridge, 2, count(bridge, "wireGuardRecovery.start("))
-        assertEquals(bridge, 1, count(bridge, "wireGuardRecoveryInstance = tunnelInstanceEpoch.get()"))
+        assertEquals(bridge, 1, count(bridge, "wireGuardRecovery.start(tunnelInstanceEpoch.get(),"))
+        // With no callback the same observer samples only the initial peer until a freeze.
+        assertTrue(postProof, postProof.indexOf("startWireGuardRecoveryObserverLocked()") >
+            postProof.indexOf("initialConnection = InitialTunnelWatch("))
+        val observer = block(bridge, "private fun startWireGuardRecoveryObserverLocked(")
+        val tracking = block(observer, "if (wireGuardRecovery.tracks(instance)) {")
+        assertTrue(observer, tracking.contains("refreshWireGuardRecoveryLocked("))
+        val fallback = block(after(observer, tracking), "else {")
+        assertTrue(fallback, fallback.contains("checkInitialConnectionLocked("))
+        assertFalse(fallback, fallback.contains("refreshWireGuardRecoveryLocked("))
         val connected = postProof.indexOf("emitState(VpnStatus.CONNECTED, VpnProtocol.WIREGUARD, null)")
         assertTrue(postProof, connected >= 0 && connected < postProof.indexOf(guarded))
     }
@@ -97,14 +111,12 @@ class ConnectivityBindRaceWiringTest {
             """\(code == "openvpn_external_pki_failed" \|\| certificateRefusedByServer\(code\)\) && """ +
             """openVpn\.sessionCertificateDue\(\)\s""").containsMatchIn(bridge))
         val reconnect = failure.indexOf("val reconnect = recoverableOpenVpnFailure(code)")
-        val guard = block(failure, "if (reconnect && !physicalCallbackRegistered && physicalNetworkVanished()) {")
+        val guard = "if (reconnect && !physicalCallbackRegistered && physicalNetworks.legacyLoss()) recoveryPolicy.networkLost(generation)"
         val guardAt = failure.indexOf(guard)
-        val claim = failure.indexOf("recoveryPolicy.claimNetworkChange(generation)")
+        val claim = failure.indexOf("recoveryPolicy.interruption(generation, reconnect)")
         assertTrue(failure, reconnect >= 0 && guardAt > reconnect && guardAt + guard.length < claim)
-        assertTrue(guard, guard.contains("physicalLosses.incrementAndGet()"))
-        assertTrue(guard, guard.contains("recoveryPolicy.networkLost(generation)"))
         assertEquals(failure, 1, count(failure, "recoveryPolicy.networkLost("))
-        assertEquals(failure, 1, count(failure, "physicalLosses.incrementAndGet()"))
+        assertEquals(failure, 1, count(failure, "physicalNetworks.legacyLoss()"))
     }
 
     // Without the callback, Core alone noticed the lost Wi-Fi, at its keepalive: OpenVPN downloads
@@ -113,7 +125,8 @@ class ConnectivityBindRaceWiringTest {
     @Test fun anAffectedProcessWatchesThePhysicalNetworksInstead() {
         val init = block(bridge, "init {")
         assertTrue(init, init.contains("if (!physicalCallbackRegistered) watchPhysicalNetworksWithoutCallback()"))
-        assertFalse(init, block(init, "physicalCallbackRegistered = try {").contains("watchPhysicalNetworksWithoutCallback"))
+        assertEquals(bridge, 1, count(bridge, "physicalNetworks.register("))
+        assertFalse(monitor.contains("watchPhysicalNetworksWithoutCallback"))
         // The definition and that single call.
         assertEquals(bridge, 2, count(bridge, "watchPhysicalNetworksWithoutCallback()"))
     }
@@ -126,18 +139,14 @@ class ConnectivityBindRaceWiringTest {
     @Test fun theWatcherSignalsAVanishedNetworkOnlyDuringOpenVpn() {
         val watcher = block(bridge, "private fun watchPhysicalNetworksWithoutCallback() = observerScope.launch {")
         val tick = block(block(watcher, "while (true) {"), "synchronized(recoveryLock) {")
-        val active = block(tick, "if (activeProtocol == VpnProtocol.OPENVPN) {")
-        val vanished = block(active, "if (physicalNetworkVanished()) {")
-        val counted = vanished.indexOf("physicalLosses.incrementAndGet()")
-        assertTrue(vanished, counted >= 0 && counted < vanished.indexOf("signalOpenVpnNetworkLoss()"))
-        val outside = watcher.replace(active, "")
-        for (call in listOf("physicalNetworkVanished()", "physicalLosses", "signalOpenVpnNetworkLoss()", "networkLost(")) {
+        assertEquals("synchronized(recoveryLock) { if (activeProtocol != VpnProtocol.OPENVPN) physicalNetworks.resetLegacy() " +
+            "else if (physicalNetworks.legacyLoss()) signalOpenVpnNetworkLoss() }", flat(tick))
+        val outside = watcher.replace(tick, "")
+        for (call in listOf("physicalNetworks.", "signalOpenVpnNetworkLoss()", "networkLost(")) {
             assertFalse(outside, outside.contains(call))
         }
-        val rest = after(tick, active)
-        assertTrue(rest, rest.startsWith("else {"))
-        val idle = block(rest, "else {")
-        assertEquals(idle, "legacyDefaultNetwork.reset()", flat(idle.removePrefix("else {").removeSuffix("}")).trim())
+        assertTrue(monitor.contains("fun resetLegacy() = legacyDefaultNetwork.reset()"))
+        assertEquals(bridge, 1, count(bridge, "physicalNetworks.resetLegacy()"))
     }
 
     // Race (review): the watcher's look and the handler's look consume the same previous default,
@@ -155,29 +164,24 @@ class ConnectivityBindRaceWiringTest {
         // Nothing else in the loop: the tick, the wake of a network wait (outside the lock), then the delay.
         assertEquals(loop, "while (true) { ${flat(tick)} physicalNetworkSignal.nudge() delay(1_000L) }", flat(loop))
         assertFalse(tick, tick.contains("delay("))
-        assertTrue(tick, after(tick, "synchronized(recoveryLock) {").startsWith("if (activeProtocol == VpnProtocol.OPENVPN) {"))
-        for (part in listOf("physicalNetworkVanished()", "physicalLosses.incrementAndGet()", "signalOpenVpnNetworkLoss()",
-            "legacyDefaultNetwork.reset()")) {
-            assertTrue(tick, tick.contains(part))
-        }
-        // The definition, this tick and the handler: another look would consume the previous
-        // default and hide a loss from both. The look holds no lock of its own; only the look and
-        // this tick's reset use the tracker, a single one the bridge never replaces.
-        assertEquals(bridge, 3, count(bridge, "physicalNetworkVanished()"))
-        assertEquals(tick, 1, count(tick, "physicalNetworkVanished()"))
-        assertEquals(1, count(block(bridge, "private fun handleOpenVpnFailure("), "physicalNetworkVanished()"))
-        val look = block(bridge, "private fun physicalNetworkVanished(): Boolean {")
+        // A third look would consume the previous default and hide a loss from both callers.
+        assertEquals(bridge, 2, count(bridge, "physicalNetworks.legacyLoss()"))
+        assertEquals(tick, 1, count(tick, "physicalNetworks.legacyLoss()"))
+        assertEquals(1, count(block(bridge, "private fun handleOpenVpnFailure("), "physicalNetworks.legacyLoss()"))
+        val look = block(monitor, "fun legacyLoss(): Boolean {")
         assertFalse(look, look.contains("synchronized"))
-        assertEquals(bridge, 1, count(bridge, "private val legacyDefaultNetwork = LegacyDefaultNetworkTracker<Network>()"))
-        assertEquals(bridge, 1, count(bridge, "LegacyDefaultNetworkTracker<"))
+        assertEquals(monitor, 1, count(monitor, "fun legacyLoss("))
+        assertEquals(monitor, 1, count(monitor, "private val legacyDefaultNetwork = LegacyDefaultNetworkTracker<Network>()"))
+        assertEquals(monitor, 1, count(monitor, "LegacyDefaultNetworkTracker<"))
         assertEquals(look, 1, count(look, "legacyDefaultNetwork.look("))
-        assertEquals(tick, 1, count(tick, "legacyDefaultNetwork.reset()"))
-        assertEquals(bridge, 2, count(bridge, "legacyDefaultNetwork."))
+        assertEquals(tick, 1, count(tick, "physicalNetworks.resetLegacy()"))
+        assertEquals(monitor, 2, count(monitor, "legacyDefaultNetwork."))
+        assertFalse(bridge.contains("LegacyDefaultNetworkTracker"))
         // The earlier rounds' separate lock, their list of every physical network, the default
         // kept by its type alone, then by the bridge's own key and networks, are gone.
         for (name in listOf("legacyNetworksLock", "legacyPhysicalNetworks", "legacyDefaultType", "legacyDefaultKey",
             "legacyDefaultNetworks")) {
-            assertFalse(name, bridge.contains(name))
+            assertFalse(name, bridge.contains(name) || monitor.contains(name))
         }
     }
 
@@ -187,7 +191,7 @@ class ConnectivityBindRaceWiringTest {
     // info describes the VPN's underlying, physical default. The default is read last, after the
     // list: a default that moved during the listing is already another default at this look.
     @Test fun theLegacyLookReadsTheDefaultPhysicalNetworkWithoutAPackageCheck() {
-        val look = block(bridge, "private fun physicalNetworkVanished(): Boolean {")
+        val look = block(monitor, "fun legacyLoss(): Boolean {")
         assertTrue(look, look.contains("val listed: Map<Network, LegacyDefaultNetworkTracker.Reading>"))
         assertTrue(look, look.contains("val default: LegacyDefaultNetworkTracker.Reading?"))
         assertTrue(look, flat(look).contains("listed = connectivity.allNetworks.mapNotNull { network -> " +
@@ -201,14 +205,15 @@ class ConnectivityBindRaceWiringTest {
         assertEquals(look, 3, count(look, "connectivity."))
         // The definition and these two readings.
         assertEquals(look, 2, count(look, "legacyReading"))
-        assertEquals(bridge, 3, count(bridge, "legacyReading"))
+        assertEquals(monitor, 3, count(monitor, "legacyReading"))
         for (call in listOf("getNetworkCapabilities", "registerNetworkCallback", "requestNetwork")) {
             assertFalse(look, look.contains(call))
         }
         val refused = block(look, "catch (_: Exception) {")
         assertEquals(refused, "return false", refused.removePrefix("catch (_: Exception) {").removeSuffix("}").trim())
-        // A look only answers: its callers count the loss and signal it.
-        for (call in listOf("physicalLosses", "signalOpenVpnNetworkLoss", "networkLost")) {
+        // Only a confirmed loss increments the shared counter, before either caller can signal.
+        assertEquals(look, 1, count(look, "losses.incrementAndGet()"))
+        for (call in listOf("signalOpenVpnNetworkLoss", "networkLost", "onCarrierLost")) {
             assertFalse(look, look.contains(call))
         }
     }
@@ -220,15 +225,16 @@ class ConnectivityBindRaceWiringTest {
     // for a SUSPENDED default through a match by type alone, took the extra information a BLOCKED
     // report clears for another default, and hid a loss behind a new network of the same APN.
     @Test fun theLookLeavesTheDecisionToTheTracker() {
-        val look = block(bridge, "private fun physicalNetworkVanished(): Boolean {")
+        val look = block(monitor, "fun legacyLoss(): Boolean {")
         assertTrue(look, flat(look).endsWith(
-            "} catch (_: Exception) { return false } return legacyDefaultNetwork.look(listed, default) }"))
+            "} catch (_: Exception) { return false } val lost = legacyDefaultNetwork.look(listed, default) " +
+                "if (lost) losses.incrementAndGet() return lost }"))
         assertEquals(look, 1, count(look, "legacyDefaultNetwork."))
         // No rule of its own: no filter, no match by type, no fallback to the type alone.
         for (part in listOf(".type", "extraInfo", "detailedState", "isConnected", "filter", "ifEmpty", "State.")) {
             assertFalse(part, look.contains(part))
         }
-        assertFalse(bridge, bridge.contains("sameType"))
+        assertFalse(monitor, monitor.contains("sameType") || bridge.contains("sameType"))
     }
 
     // A reading is the legacy type, the extra information (a cellular network's APN) and the
@@ -238,7 +244,8 @@ class ConnectivityBindRaceWiringTest {
     // this app alone and clears its extra information. Any other state (a network still without
     // an address, one disconnecting) is no default's. The bridge reads no state anywhere else.
     @Test fun eachNetworkInfoIsReadByItsTypeExtraInfoAndState() {
-        val reading = block(bridge, "private fun legacyReading(info: NetworkInfo): LegacyDefaultNetworkTracker.Reading? =")
+        val source = monitor.replace("android.net.NetworkInfo", "NetworkInfo")
+        val reading = block(source, "private fun legacyReading(info: NetworkInfo): LegacyDefaultNetworkTracker.Reading? =")
         assertEquals(reading, "private fun legacyReading(info: NetworkInfo): LegacyDefaultNetworkTracker.Reading? = " +
             "if (info.type == ConnectivityManager.TYPE_VPN) null else LegacyDefaultNetworkTracker.Reading( " +
             "info.type, info.extraInfo, when (info.detailedState) { " +
@@ -246,10 +253,11 @@ class ConnectivityBindRaceWiringTest {
             "NetworkInfo.DetailedState.BLOCKED -> LegacyDefaultNetworkTracker.State.BLOCKED " +
             "else -> LegacyDefaultNetworkTracker.State.OTHER }", flat(reading))
         // The state is the reading's last argument.
-        val rest = flat(after(bridge, reading))
+        val rest = flat(after(source, reading))
         assertTrue(rest.take(80), rest.startsWith(", ) "))
-        assertEquals(bridge, 3, count(bridge, "LegacyDefaultNetworkTracker.State."))
-        assertEquals(bridge, 1, count(bridge, "info.detailedState"))
+        assertEquals(monitor, 3, count(monitor, "LegacyDefaultNetworkTracker.State."))
+        assertEquals(monitor, 1, count(monitor, "info.detailedState"))
+        assertFalse(bridge.contains("info.detailedState"))
     }
 
     // Only the default network's info answers: a legacy info per network would also count a
@@ -292,12 +300,14 @@ class ConnectivityBindRaceWiringTest {
     // prepare() would revoke another app's VPN: only the refused capability read falls back to the
     // legacy type, any other failure still fails closed and skips the restart.
     @Test fun theForeignVpnCheckFallsBackAndStillFailsClosed() {
-        assertTrue(bridge.contains("private fun foreignVpnPresent(): Boolean = activeVpn().let { it == ActiveVpn.FOREIGN || it == ActiveVpn.UNKNOWN }"))
-        val check = block(bridge, "private fun activeVpn(): ActiveVpn = try {")
+        val protection = source("AndroidVpnProtection.kt")
+        assertTrue(bridge.contains("androidVpn.foreignVpnPresent()"))
+        assertTrue(protection.contains("fun foreignVpnPresent(): Boolean = activeVpn().let { it == ActiveVpn.FOREIGN || it == ActiveVpn.UNKNOWN }"))
+        val check = block(protection, "private fun activeVpn(): ActiveVpn = try {")
         assertTrue(check, check.contains("val active = connectivity.activeNetwork"))
         val legacy = block(check, "catch (_: SecurityException) {")
         assertTrue(legacy, legacy.contains("connectivity.getNetworkInfo(active)?.type == ConnectivityManager.TYPE_VPN"))
-        val rest = after(bridge, check)
+        val rest = after(protection, check)
         assertTrue(rest, rest.startsWith("catch (_: Exception) {"))
         val closed = block(rest, "catch (_: Exception) {")
         assertEquals(closed, "ActiveVpn.UNKNOWN", closed.removePrefix("catch (_: Exception) {").removeSuffix("}").trim())

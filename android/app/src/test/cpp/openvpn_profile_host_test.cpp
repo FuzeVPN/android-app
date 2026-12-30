@@ -568,6 +568,33 @@ void LegitimateProfiles() {
   ExpectLegitimate("witness quoted pull-filter words", Spec{}, quoted);
 }
 
+void RequiredDirectives() {
+  for (const bool dual : {false, true}) {
+    Spec spec;
+    spec.dual_stack = dual;
+    const std::string profile = Build(spec);
+    for (const std::string line : {"client", "dev tun", "proto udp4", "nobind", "remote-cert-tls server",
+                                   "EXTERNAL_PKI true", "AUTOLOGIN true", "auth-nocache", "allow-compression no"}) {
+      const std::string label = (dual ? "dual-stack " : "single-stack ") + line;
+      const std::string missing = Replace(profile, line + "\n", "");
+      ExpectRejected(label + " missing", missing, dual, ProfileFailure::kMissingRequiredDirective);
+      ExpectRejected(label + " duplicated", profile + line + "\n", dual, ProfileFailure::kForbiddenDirective);
+      ExpectRejected(label + " extra argument", missing + line + " x\n", dual, ProfileFailure::kForbiddenDirective);
+
+      // The order of the required lines is not part of the contract.
+      const Verdict moved = Evaluate(missing + line + "\n", dual);
+      Check(moved.validated.has_value(), label + " rejected after the inline blocks");
+      if (moved.validated) ReportFindings(label, moved.findings);
+    }
+    if (dual) {
+      for (const std::string filter : {"route-ipv6", "ifconfig-ipv6"}) {
+        ExpectRejected("dual-stack " + filter, profile + "pull-filter ignore " + filter + "\n",
+                       dual, ProfileFailure::kMissingRequiredDirective);
+      }
+    }
+  }
+}
+
 std::string CaBreakout(const std::string& near_close, const std::vector<std::string>& directives) {
   std::vector<std::string> lines{kCaBegin, kCaBody, kCaEnd, near_close, "<tls-crypt-v2>", "</ca>"};
   lines.insert(lines.end(), directives.begin(), directives.end());
@@ -1079,6 +1106,7 @@ void RemoteCertParsing() {
 
 int main() {
   LegitimateProfiles();
+  RequiredDirectives();
   AuditCounterExamples();
   DivergenceForms();
   ServerNames();

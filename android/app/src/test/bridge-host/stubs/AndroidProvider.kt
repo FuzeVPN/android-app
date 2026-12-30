@@ -14,6 +14,7 @@ object Settings {
          */
         @Volatile var readable = false
         @Volatile var alwaysOnVpnApp: String? = null
+        @Volatile var onPermanentVpnRead: (() -> Unit)? = null
         /** always_on_vpn_lockdown as Android stores it: "1" when the permanent VPN blocks traffic without it. */
         @Volatile var alwaysOnVpnLockdown: String? = null
         @JvmStatic fun getString(resolver: ContentResolver?, name: String): String? {
@@ -22,11 +23,11 @@ object Settings {
                 throw SecurityException("Settings key: <$name> is not readable")
             }
             return when (name) {
-                "always_on_vpn_app" -> alwaysOnVpnApp
+                "always_on_vpn_app" -> alwaysOnVpnApp.also { onPermanentVpnRead?.invoke() }
                 "always_on_vpn_lockdown" -> alwaysOnVpnLockdown
                 else -> null
             }
         }
-        fun reset() { readable = false; alwaysOnVpnApp = null; alwaysOnVpnLockdown = null }
+        fun reset() { readable = false; alwaysOnVpnApp = null; alwaysOnVpnLockdown = null; onPermanentVpnRead = null }
     }
 }

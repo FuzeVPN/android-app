@@ -832,7 +832,7 @@ découvertes par les tests JVM Gradle ; leurs reçus restent séparés et
 obligatoires. Les seuils de `HOST_JUNIT_MINIMUMS` dans
 `tools/validation_support.py` imposent 44 tests JUnit et
 20 scénarios JavaScript pour `turnstile-bridge`, 31 tests pour
-`command-epochs` et 788 pour `bridge-host`. La suite du pont couvre
+`command-epochs` et 803 pour `bridge-host`. La suite du pont couvre
 notamment les autorisations de la tuile, les diagnostics, les invités, le
 démarrage par Android, la reprise furtive, les identités AmneziaWG, les
 profils préparés, leur consultation au démarrage hors ligne et le choix
@@ -849,6 +849,12 @@ contrôles hôtes n'exécute de WebView ou de tunnel Android réel. Pour
 `tools/test_wireguard_release_gate.ps1` (`WIREGUARD_GATE_CASES`), lancé sans
 `-Only`, dont `native-libraries-approved` avec son inventaire : `libwg-go.so`
 présent, `libwg.so` et `libwg-quick.so` absents.
+
+L’agrégateur vérifie aussi que chacune des quatre suites `buildSrc` apparaît
+une seule fois avec au moins une assertion réussie. Pour `dependency-integrity`,
+il vérifie le nom, le résultat et le code de sortie de chaque essai. Gradle doit
+accepter la dépendance approuvée et refuser les trois variantes avec une
+empreinte altérée, une version contradictoire ou un verrou absent.
 
 `summary.json` rapporte les nombres réellement exécutés. L'agrégateur refuse
 une suite vide, un résultat JUnit ancien, un test ignoré, une erreur lint et

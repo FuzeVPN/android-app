@@ -1700,6 +1700,53 @@ void main() {
     }
   }
 
+  for (final foreign in [true, false]) {
+    for (final readFirst in [true, false]) {
+      testWidgets(
+        'the latest Play read determines foreign receipts after a concurrent '
+        'verification (foreign=$foreign, readFirst=$readFirst)',
+        (tester) async {
+          final f = _Fixture();
+          addTearDown(f.dispose);
+          final other = _purchase(owner: _ownerB, token: 'foreign');
+          f.gateway.owned = [if (!foreign) other];
+          await f.controller.restorePurchases();
+          expect(f.controller.holdsOnlyForeignReceipts, !foreign);
+
+          final read = Completer<void>();
+          final verification = Completer<BillingVerification>();
+          f.gateway.owned = [if (foreign) other];
+          f.gateway.onQueryOwned = () => read.future;
+          f.api.onVerify = (_, _) => verification.future;
+          final restoring = f.controller.restorePurchases();
+          await tester.pump();
+          expect(f.gateway.ownedQueries, 2);
+          f.gateway.emitPurchase(_purchase(token: 'mine'));
+          await tester.pump();
+          expect(f.api.verifications.single.purchaseToken, 'mine');
+          if (readFirst) {
+            read.complete();
+            await restoring;
+          }
+          verification.complete(f.api.verification);
+          await tester.pump();
+          if (!readFirst) {
+            read.complete();
+            await restoring;
+          }
+          expect(f.controller.subscription?.hasAccess, isTrue);
+          // The server no longer grants access for our receipt. Only the
+          // other owner's receipt, if present, still blocks checkout.
+          await f.controller.refreshSubscription();
+          expect(f.controller.subscription?.hasAccess, isFalse);
+          expect(f.controller.holdsOnlyForeignReceipts, foreign);
+          expect(f.controller.purchaseAllowed, !foreign);
+          expect(f.api.verifications, hasLength(1));
+        },
+      );
+    }
+  }
+
   testWidgets('a duplicate during a restore keeps the processing timer', (
     tester,
   ) async {

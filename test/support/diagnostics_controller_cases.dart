@@ -2,6 +2,109 @@ part of '../app_controller_test.dart';
 
 void diagnosticsControllerTests() {
   group('Android diagnostics integration', () {
+    test(
+      'a synchronous listener can withdraw the consent being saved',
+      () async {
+        final h = await _diagnosticHarness();
+        addTearDown(h.close);
+        h.preferences.writes = 0;
+        late Future<void> decline;
+        void withdraw() {
+          h.controller.removeListener(withdraw);
+          decline = h.controller.setAutomaticDiagnostics(false);
+        }
+
+        h.controller.addListener(withdraw);
+        final enable = h.controller.setAutomaticDiagnostics(true);
+        await Future.wait([enable, decline]);
+        expect(h.preferences.writes, 1);
+        expect(h.preferences.owner, isNull);
+        expect(h.controller.automaticDiagnostics, isFalse);
+        expect(h.controller.diagnosticsBusy, isFalse);
+        expect(h.controller.diagnosticsPreferenceFailed, isFalse);
+      },
+    );
+
+    test(
+      'clearing a report before the picker opens cancels the export',
+      () async {
+        final h = await _diagnosticHarness();
+        addTearDown(h.close);
+        await h.controller.runDiagnostics(sendReport: false);
+        expect(h.controller.diagnosticReport, isNotNull);
+        void forget() {
+          if (!h.controller.diagnosticExporting) return;
+          h.controller.removeListener(forget);
+          h.controller.clearDiagnosticReport();
+        }
+
+        h.controller.addListener(forget);
+        await h.controller.exportDiagnosticReport();
+        expect(h.tunnel.exported, isNull);
+        expect(h.controller.diagnosticReport, isNull);
+        expect(h.controller.diagnosticExporting, isFalse);
+        expect(h.controller.diagnosticExportFailed, isFalse);
+      },
+    );
+
+    test('clearing a collection cannot release the following one', () async {
+      final h = await _diagnosticHarness();
+      addTearDown(h.close);
+      final first = h.tunnel.metadataGate = Completer<void>();
+      final old = h.controller.runDiagnostics(sendReport: true);
+      h.controller.clearDiagnosticReport();
+      final second = h.tunnel.metadataGate = Completer<void>();
+      final current = h.controller.runDiagnostics(sendReport: false);
+      first.complete();
+      await old;
+      expect(h.controller.diagnosticsBusy, isTrue);
+      expect(h.controller.diagnosticReport, isNull);
+      second.complete();
+      await current;
+      expect(h.controller.diagnosticsBusy, isFalse);
+      expect(h.controller.diagnosticReport, isNotNull);
+      expect(h.transport.requests, isEmpty);
+    });
+
+    test(
+      'cancelling a send during collection still prepares a local report',
+      () async {
+        final h = await _diagnosticHarness();
+        addTearDown(h.close);
+        final gate = h.tunnel.metadataGate = Completer<void>();
+        final pending = h.controller.runDiagnostics(sendReport: true);
+        h.controller.cancelDiagnosticSending();
+        expect(h.controller.diagnosticsBusy, isTrue);
+        gate.complete();
+        await pending;
+        expect(h.controller.diagnosticReport, isNotNull);
+        expect(h.controller.diagnosticsBusy, isFalse);
+        expect(h.transport.requests, isEmpty);
+        await h.controller.runDiagnostics(sendReport: true);
+        expect(h.transport.requests, hasLength(1));
+      },
+    );
+
+    test(
+      'an export failure after logout cannot follow the old report',
+      () async {
+        final h = await _diagnosticHarness();
+        addTearDown(h.close);
+        await h.controller.runDiagnostics(sendReport: false);
+        final gate = h.tunnel.exportGate = Completer<bool>();
+        final pending = h.controller.exportDiagnosticReport();
+        await h.controller.signOut();
+        expect(h.controller.diagnosticReport, isNull);
+        expect(h.controller.diagnosticExporting, isTrue);
+        gate.completeError(
+          const NativeVpnException('diagnostic_export_failed'),
+        );
+        await pending;
+        expect(h.controller.diagnosticExporting, isFalse);
+        expect(h.controller.diagnosticExportFailed, isFalse);
+      },
+    );
+
     test('late consent writes cannot re-enable after revocation', () async {
       final h = await _diagnosticHarness();
       addTearDown(h.close);
@@ -741,6 +844,7 @@ class _DiagnosticPreferences extends _FakePreferences
 class _DiagnosticTunnel extends _FakeTunnel
     implements DiagnosticPlatformGateway {
   String? exported;
+  Completer<bool>? exportGate;
   Completer<void>? metadataGate;
   bool failState = false;
   @override
@@ -772,7 +876,7 @@ class _DiagnosticTunnel extends _FakeTunnel
   @override
   Future<bool> exportDiagnosticReport(String json) async {
     exported = json;
-    return true;
+    return await exportGate?.future ?? true;
   }
 }
 

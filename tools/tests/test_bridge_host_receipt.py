@@ -107,13 +107,20 @@ class HostSuiteReceiptTests(unittest.TestCase):
     def test_the_receipt_names_each_source_and_the_junit_runner(self):
         receipt = self.receipt(SUITE, "AndroidVpnBridgeHostTest")
         named = {path.name: path for folder in (SUITE, SUITE / "stubs", SUITE / "fakes") for path in folder.glob("*.kt")}
-        named |= {name: PRODUCTION / name for name in ("AndroidVpnBridge.kt", "VpnQuickTileService.kt")}
+        named |= {name: PRODUCTION / name for name in (
+            "AndroidVpnBridge.kt", "VpnQuickTileService.kt", "BridgeArguments.kt", "SessionStorage.kt",
+            "DeviceProfiles.kt", "VpnActivityRequests.kt", "BridgePreferences.kt", "WireGuardRound.kt",
+            "AndroidVpnProtection.kt", "VpnChannels.kt", "ResumeDisplay.kt", "SystemRestoreAttempt.kt", "SystemRestoreHost.kt", "OpenVpnRenewal.kt", "PhysicalNetworkMonitor.kt",
+        )}
         named["HostJUnit.java"] = SUITE / "HostJUnit.java"  # Counts the cases and decides the exit code.
         self.assert_named(named, receipt)
 
     def test_the_command_epoch_receipt_names_each_source_and_the_junit_runner(self):
         receipt = self.receipt(EPOCHS, "SystemVpnCommandEpochTest")
-        named = {name: PRODUCTION / name for name in ("QuickTileAction.kt", "SystemVpnNetworkWait.kt", "VpnState.kt")}
+        named = {name: PRODUCTION / name for name in (
+            "QuickTileAction.kt", "SystemVpnNetworkWait.kt", "VpnState.kt", "SecureStorageFailures.kt",
+            "ResumeDisplay.kt", "SystemRestoreAttempt.kt", "SystemRestoreHost.kt", "AndroidVpnProtection.kt",
+        )}
         named["HostJUnit.java"] = SUITE / "HostJUnit.java"  # The same runner counts its cases.
         self.assert_named(named, receipt)
         self.assertEqual(sha256(PRODUCTION / "AndroidVpnBridge.kt"), receipt["bridge_sha256"])

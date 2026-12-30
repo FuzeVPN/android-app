@@ -56,6 +56,39 @@ void main() {
       await h.close();
     });
 
+    testWidgets('a stuck advance renewal cannot hold a later sign-in', (
+      tester,
+    ) async {
+      final h = SessionHarness.guest(
+        session('guest-token', DateTime.now().add(const Duration(days: 3))),
+        tunnel: const VpnRuntimeState(phase: VpnRuntimePhase.idle),
+      );
+      addTearDown(h.close);
+      final write = Completer<void>();
+      h.store.onReplace = () => write.future;
+      await h.controller.initialize();
+      await tester.pump();
+      expect(h.store.replacements, ['token-a1']);
+      expect(h.controller.isGuestActionBusy, isTrue);
+
+      unawaited(h.controller.signOut());
+      await tester.pump(const Duration(seconds: 11));
+      expect(h.controller.sessionTermination, isNull);
+      expect(h.controller.isGuestActionBusy, isFalse);
+      final signedIn = h.controller.signIn(
+        email: 'b@example.test',
+        password: 'fixture-password',
+      );
+      await tester.pump(const Duration(seconds: 15));
+      expect(await signedIn, isTrue);
+
+      final token = h.controller.token;
+      write.complete();
+      await tester.pump();
+      expect(h.controller.token, token);
+      expect(h.controller.isGuestActionBusy, isFalse);
+    });
+
     testWidgets('an unanswered native end becomes retryable, and a retry works', (
       tester,
     ) async {

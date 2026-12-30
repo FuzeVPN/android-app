@@ -1060,6 +1060,46 @@ void locationChangeControllerTests() {
       expect(h.controller.selectedLocation?.id, _frankfurt.id);
     });
 
+    test(
+      'a cancelled move cannot release the quick tile during the next stop',
+      () async {
+        final h = await _amneziaHarness(
+          profiles: {VpnProtocol.wireGuard},
+          preference: ProtocolPreference.wireGuard,
+        );
+        final preparing = Completer<void>();
+        h.tunnel.hooks['prepareTunnelRequest'] = () => preparing.future;
+        final cancelled = h.controller.changeLocationAndConnect(_frankfurt02);
+        await pumpEventQueue();
+        expect(h.tunnel.preparedTunnelRequests, ['user-a']);
+        await h.controller.cancelConnectionAttempt();
+        expect(h.tunnel.appRequests, [true, false]);
+
+        // Android restarted the original tunnel. The new move must hold
+        // the tile from the start of its stop through the next connection.
+        h.tunnel.emitState(
+          VpnRuntimeState(
+            phase: VpnRuntimePhase.connected,
+            protocol: VpnProtocol.wireGuard,
+            locationId: _frankfurt.id,
+          ),
+        );
+        await pumpEventQueue();
+        final stopping = Completer<void>();
+        h.tunnel.hooks['disconnect'] = () => stopping.future;
+        final next = h.controller.changeLocationAndConnect(_frankfurt02);
+        await pumpEventQueue();
+        expect(h.controller.isDisconnecting, isTrue);
+        preparing.complete();
+        await cancelled;
+        expect(h.tunnel.appRequests, [true, false, true]);
+        stopping.complete();
+        await next;
+        expect(h.tunnel.appRequests, [true, false, true, false]);
+        expect(h.tunnel.wireGuardConnections, hasLength(1));
+      },
+    );
+
     for (final cancel in [
       'user settings',
       'disconnect',

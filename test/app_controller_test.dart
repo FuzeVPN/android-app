@@ -1072,6 +1072,57 @@ void main() {
       expect(h.controller.notice, isNotNull);
     });
 
+    test(
+      'a new connection overtakes the idle snapshot after a user stop',
+      () async {
+        final tunnel = _StopSnapshotTunnel();
+        final h = await _signedInHarness(withTunnel: tunnel);
+        addTearDown(h.close);
+        tunnel.systemProtection = const SystemVpnProtection(alwaysOn: false);
+        tunnel.emitConnected(VpnProtocol.wireGuard);
+        await pumpEventQueue();
+        tunnel.hooks['disconnect'] = () async {
+          tunnel.emitState(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
+          await pumpEventQueue();
+        };
+        // The tile starts another tunnel after the read, before its reply.
+        tunnel.hooks['getState'] = () async {
+          tunnel.emitConnected(VpnProtocol.openVpn);
+          await pumpEventQueue();
+        };
+
+        await h.controller.requestUserDisconnect();
+
+        expect(tunnel.disconnectByUserCalls, 1);
+        expect(h.controller.isDisconnecting, isFalse);
+        expect(h.controller.isConnected, isTrue);
+        expect(h.controller.tunnelState.protocol, VpnProtocol.openVpn);
+      },
+    );
+
+    test(
+      'an event before the stop snapshot leaves its fresh reply usable',
+      () async {
+        final h = await _signedInHarness();
+        addTearDown(h.close);
+        h.tunnel.systemProtection = const SystemVpnProtection(alwaysOn: false);
+        h.tunnel.emitConnected(VpnProtocol.wireGuard);
+        await pumpEventQueue();
+        h.tunnel.hooks['disconnect'] = () async {
+          h.tunnel.emitState(
+            const VpnRuntimeState(phase: VpnRuntimePhase.disconnecting),
+          );
+          await pumpEventQueue();
+        };
+        // The last event was missed. Only the subsequent read reports idle.
+        await h.controller.requestUserDisconnect();
+
+        expect(h.tunnel.disconnectByUserCalls, 1);
+        expect(h.controller.isDisconnecting, isFalse);
+        expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      },
+    );
+
     // Native code answers this stop once it has published how it ended. The
     // read after it decrypts the account: a refusal there says nothing of the
     // stop.
@@ -1560,6 +1611,45 @@ void main() {
         },
       );
     }
+
+    test(
+      'a late cleanup error cannot reopen a revocation completed by Android',
+      () async {
+        final h = await _restoredHarness(events: []);
+        addTearDown(h.close);
+        final target = OpenVpnRevocationResult(
+          accountId: 'user-a',
+          deviceId: 'device-current',
+          csrSha256: sha256
+              .convert(utf8.encode(h.tunnel.openVpnCsr))
+              .toString(),
+        );
+        h.tunnel.pendingRevocation = target;
+        await h.controller.initialize();
+        h.tunnel.hooks['cleanRevokedOpenVpnIdentity'] = () async {
+          h.tunnel.emitState(
+            VpnRuntimeState(
+              phase: VpnRuntimePhase.idle,
+              openVpnRevocation: OpenVpnRevocationResult(
+                accountId: target.accountId,
+                deviceId: target.deviceId,
+                csrSha256: target.csrSha256,
+                tunnelStopped: true,
+                identityCleared: true,
+                tileCleared: true,
+                markerCleared: true,
+              ),
+            ),
+          );
+          await Future<void>.delayed(Duration.zero);
+          throw const NativeVpnException('operation_cancelled');
+        };
+        await h.controller.retryOpenVpnRevocation();
+        expect(h.controller.openVpnRevocation, isNull);
+        await h.controller.retryOpenVpnRevocation();
+        expect(h.tunnel.revocationCleanupCalls, hasLength(1));
+      },
+    );
 
     test(
       'simultaneous retries share cleanup and a late completion cannot update another account',
@@ -5733,6 +5823,16 @@ void main() {
       expect(h.controller.notice, isNull);
     });
   });
+}
+
+/// The native snapshot is already captured when the channel delays delivery.
+class _StopSnapshotTunnel extends _FakeTunnel {
+  @override
+  Future<VpnRuntimeState> getState() async {
+    final snapshot = state;
+    await super.getState();
+    return snapshot;
+  }
 }
 
 class _ForeignVpnTunnel extends _FakeTunnel implements ForeignVpnProbe {

@@ -140,6 +140,29 @@ void splitTunnelControllerTests() {
       },
     );
 
+    test(
+      'a listener can change exclusions during the first notification',
+      () async {
+        final (h, tunnel) = await _splitTunnelHarness();
+        addTearDown(h.close);
+        late Future<void> second;
+        void chooseAgain() {
+          h.controller.removeListener(chooseAgain);
+          second = h.controller.setAppExcluded(_game, true);
+        }
+
+        h.controller.addListener(chooseAgain);
+        final first = h.controller.setAppExcluded(_bank, true);
+        await Future.wait([first, second]);
+        expect(tunnel.writes, [
+          {_bank},
+          {_bank, _game},
+        ]);
+        expect(tunnel.saved, h.controller.excludedApps);
+        expect(h.controller.excludedAppsSaving, isFalse);
+      },
+    );
+
     test('a refused save restores the saved list and says so', () async {
       final (h, tunnel) = await _splitTunnelHarness(saved: {_bank});
       addTearDown(h.close);
@@ -505,6 +528,61 @@ void splitTunnelControllerTests() {
         );
         await pumpEventQueue();
       }
+
+      test('an older storage read cannot restore the removed app', () async {
+        final (h, tunnel) = await _splitTunnelHarness(saved: {_bank, gone});
+        addTearDown(h.close);
+        final older = tunnel.readGate = Completer<void>();
+        await h.controller.launchableApps();
+        await pumpEventQueue();
+
+        tunnel.readGate = null;
+        await startForgets(tunnel);
+        expect(h.controller.excludedApps, {_bank});
+        older.complete();
+        await pumpEventQueue();
+
+        expect(h.controller.excludedApps, {_bank});
+        expect(tunnel.writes, isEmpty);
+        await h.controller.setAppExcluded(_game, true);
+        expect(tunnel.saved, {_bank, _game});
+      });
+
+      test(
+        'an inventory cannot prune an old list during a newer native read',
+        () async {
+          final (h, tunnel) = await _splitTunnelHarness(
+            saved: {_bank, _game, gone},
+          );
+          addTearDown(h.close);
+          // The launcher offers the bank and the game. It would drop only gone.
+          final inventory = tunnel.readGate = Completer<void>();
+          await h.controller.launchableApps();
+          await pumpEventQueue();
+
+          // Android has already removed both gone and the game, e.g. on an
+          // earlier failed start. This connection names no skipped packages.
+          final latest = tunnel.readGate = Completer<void>();
+          tunnel
+            ..saved = {_bank}
+            ..emitState(
+              VpnRuntimeState(
+                phase: VpnRuntimePhase.connected,
+                protocol: VpnProtocol.wireGuard,
+                locationId: _frankfurt.id,
+                excludedApps: const [_bank],
+              ),
+            );
+          await pumpEventQueue();
+          inventory.complete();
+          await pumpEventQueue();
+          latest.complete();
+          await pumpEventQueue();
+          expect(tunnel.writes, isEmpty);
+          expect(tunnel.saved, {_bank});
+          expect(h.controller.excludedApps, {_bank});
+        },
+      );
 
       test('does not come back with the next choice', () async {
         final (h, tunnel) = await _splitTunnelHarness(saved: {_bank, gone});

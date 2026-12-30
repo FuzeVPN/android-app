@@ -44,6 +44,18 @@ class _ChoicePreferences extends _FakePreferences {
   }
 }
 
+class _SlowTheme extends _ChoicePreferences {
+  _SlowTheme() : super({'locale'});
+
+  final theme = Completer<void>();
+
+  @override
+  Future<String?> readThemeMode() async {
+    await theme.future;
+    return super.readThemeMode();
+  }
+}
+
 class _ChoiceTunnel extends _NodeTunnel
     implements VpnNotificationLocaleGateway {
   final notificationLocales = <String?>[];
@@ -89,6 +101,64 @@ void unreadChoicesTests() {
     'es',
     ProtocolPreference.amneziaWg,
     _frankfurt02.id,
+  );
+
+  test('startup reads independent preferences together and publishes the '
+      'language before waiting for connection choices', () async {
+    final preferences = _ChoicePreferences({});
+    final themeAndLocale = preferences.pending = Completer<void>();
+    final tunnel = _ChoiceTunnel();
+    final controller = _controller(
+      api: _FakeApi(),
+      store: _FakeSessionStore(),
+      preferences: preferences,
+      tunnel: tunnel,
+    );
+    addTearDown(() async {
+      controller.dispose();
+      await tunnel.close();
+    });
+    final startup = controller.initialize();
+    await pumpEventQueue();
+    expect(preferences.reads, ['theme', 'locale']);
+    final connectionChoices = preferences.pending = Completer<void>();
+    themeAndLocale.complete();
+    await pumpEventQueue();
+    expect(preferences.reads, ['theme', 'locale', 'protocol', 'location']);
+    expect(controller.themeMode, ThemeMode.dark);
+    expect(controller.locale?.languageCode, 'es');
+    expect(tunnel.notificationLocales, ['es']);
+    expect(controller.isInitializing, isTrue);
+    connectionChoices.complete();
+    await startup;
+    expect(controller.isInitializing, isFalse);
+  });
+
+  test(
+    'resume cannot lose a recovered locale while the theme is pending',
+    () async {
+      final preferences = _SlowTheme();
+      final tunnel = _ChoiceTunnel();
+      final controller = _controller(
+        api: _FakeApi(),
+        store: _FakeSessionStore(),
+        preferences: preferences,
+        tunnel: tunnel,
+      );
+      addTearDown(() async {
+        controller.dispose();
+        await tunnel.close();
+      });
+      final startup = controller.initialize();
+      await pumpEventQueue();
+      expect(preferences.reads, ['locale']);
+      preferences.unreadable.clear();
+      await controller.onAppResumed();
+      preferences.theme.complete();
+      await startup;
+      expect(controller.locale?.languageCode, 'es');
+      expect(tunnel.notificationLocales, ['es']);
+    },
   );
 
   group('Choices storage cannot read at startup', () {

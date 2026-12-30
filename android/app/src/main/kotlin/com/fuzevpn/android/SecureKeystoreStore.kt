@@ -151,12 +151,7 @@ internal class SecureKeystoreStore(
      */
     fun writeAtomically(scope: String, values: Map<String, String>) = ask(Access.WRITE) {
         require(values.isNotEmpty()) { "storage_values_empty" }
-        val encrypted = values.map { (key, value) ->
-            require(value.length <= MAX_VALUE_CHARS) { "storage_value_too_large" }
-            val storageKey = storageKey(scope, key)
-            storageKey to encrypt(storageKey, value)
-        }
-        commitRecords(encrypted.toMap())
+        commitUpdate(values, emptySet()) { storageKey(scope, it) }
     }
 
     /**
@@ -169,14 +164,21 @@ internal class SecureKeystoreStore(
         values: Map<String, String>,
         deletedKeys: Set<String>,
     ) = ask(if (values.isEmpty()) Access.ERASE else Access.WRITE) {
-        require(values.isNotEmpty() || deletedKeys.isNotEmpty()) { "storage_update_empty" }
-        require(values.keys.intersect(deletedKeys).isEmpty()) { "storage_update_conflict" }
-        val encrypted = values.map { (key, value) ->
+        commitUpdate(values, deletedKeys) { storageKey(scope, it) }
+    }
+
+    /** Prepare the whole batch under the caller's lock, before publishing any change. */
+    private fun <K> commitUpdate(values: Map<K, String>, deleted: Set<K>, recordName: (K) -> String) {
+        require(values.isNotEmpty() || deleted.isNotEmpty()) { "storage_update_empty" }
+        require(deleted.none(values::containsKey)) { "storage_update_conflict" }
+        val changes = mutableMapOf<String, String?>()
+        for ((key, value) in values) {
             require(value.length <= MAX_VALUE_CHARS) { "storage_value_too_large" }
-            val storageKey = storageKey(scope, key)
-            storageKey to encrypt(storageKey, value)
+            val record = recordName(key)
+            changes[record] = encrypt(record, value)
         }
-        commitRecords(encrypted.toMap() + deletedKeys.associate { key -> storageKey(scope, key) to null })
+        for (key in deleted) changes[recordName(key)] = null
+        commitRecords(changes)
     }
 
     fun delete(scope: String, key: String) = ask(Access.ERASE) {
@@ -257,14 +259,7 @@ internal class SecureKeystoreStore(
         values: Map<SecureStorageSlot, String>,
         deletedSlots: Set<SecureStorageSlot> = emptySet(),
     ) = ask(if (values.isEmpty()) Access.ERASE else Access.WRITE) {
-        require(values.isNotEmpty() || deletedSlots.isNotEmpty()) { "storage_update_empty" }
-        require(values.keys.intersect(deletedSlots).isEmpty()) { "storage_update_conflict" }
-        val encrypted = values.map { (slot, value) ->
-            require(value.length <= MAX_VALUE_CHARS) { "storage_value_too_large" }
-            val storageKey = storageKey(slot.scope, slot.key)
-            storageKey to encrypt(storageKey, value)
-        }
-        commitRecords(encrypted.toMap() + deletedSlots.associate { storageKey(it.scope, it.key) to null })
+        commitUpdate(values, deletedSlots) { storageKey(it.scope, it.key) }
     }
 
     /** Removes one related record set in a single committed transaction. */
@@ -429,7 +424,7 @@ internal class SecureKeystoreStore(
             ) { "invalid_account_id" }
             val digest = MessageDigest.getInstance("SHA-256")
                 .digest(accountId.toByteArray(StandardCharsets.UTF_8))
-                .joinToString(separator = "") { "%02x".format(it.toInt() and 0xff) }
+                .toHexString()
             return "account_${digest.take(48)}"
         }
     }

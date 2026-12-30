@@ -6,6 +6,8 @@ import kotlinx.coroutines.ExperimentalCoroutinesApi
 import kotlinx.coroutines.NonCancellable
 import kotlinx.coroutines.currentCoroutineContext
 import kotlinx.coroutines.test.StandardTestDispatcher
+import kotlinx.coroutines.test.advanceUntilIdle
+import kotlinx.coroutines.test.currentTime
 import kotlinx.coroutines.test.runCurrent
 import kotlinx.coroutines.test.runTest
 import kotlinx.coroutines.withContext
@@ -118,5 +120,61 @@ class QuickTileSnapshotLoaderTest {
         runCurrent()
         assertEquals(listOf(1, 2), delivered)
         loader.stopListening()
+    }
+
+    @Test fun anEndedTunnelIsReportedBeforeEachPauseUnlessTheDeviceIsStopping() = runTest {
+        val busy = QuickTileSnapshot(VpnState(), null, false, unreadable = true)
+        val ready = busy.copy(unreadable = false)
+        val refresh = QuickTileRefresh(this, { _, _ -> null }) { error("the last read succeeded") }
+        val refused = mutableListOf<Long>()
+        val reads = mutableListOf<Long>()
+        assertEquals(ready, refresh.load(deviceStopping = false, refused = { refused += currentTime }) {
+            reads += currentTime
+            if (reads.size == 4) ready else busy
+        })
+        assertEquals(listOf(0L, 150L, 500L, 1_500L), reads)
+        assertEquals(reads.dropLast(1), refused)
+        val start = currentTime
+        assertEquals(ready, refresh.load(deviceStopping = true, refused = { error("device is stopping") }) {
+            if (currentTime == start) busy else ready
+        })
+        assertEquals(150L, currentTime - start)
+    }
+
+    @Test fun storageBackoffIsCappedAndAFreshReadResetsIt() = runTest {
+        val busy = QuickTileSnapshot(VpnState(), null, false, unreadable = true)
+        val updates = mutableListOf<Long>()
+        val refresh = QuickTileRefresh(this, { _, _ -> null }) { updates += currentTime }
+        suspend fun outage(): Long {
+            updates.clear()
+            assertEquals(busy, refresh.load(false, {}) { busy })
+            val afterRead = currentTime
+            advanceUntilIdle()
+            return updates.single() - afterRead
+        }
+        for (seconds in listOf(5, 10, 20, 40, 80, 160, 320, 640, 1_280, 1_280)) {
+            assertEquals(seconds * 1_000L, outage())
+        }
+        refresh.load(false, {}) { busy.copy(unreadable = false) }
+        assertEquals(5_000L, outage())
+    }
+
+    @Test fun aRenewalDeadlineReplacesTheStorageWakeupAndIsCheckedAgainAfterSleep() = runTest {
+        val updates = mutableListOf<Long>()
+        val checks = mutableListOf<Long>()
+        val refresh = QuickTileRefresh(this, { account, device ->
+            assertEquals("account", account)
+            assertEquals("device", device)
+            checks += currentTime
+            if (checks.size == 1) 60 else null
+        }) { updates += currentTime }
+        refresh.load(false, {}) { QuickTileSnapshot(VpnState(), null, false, unreadable = true) }
+        runCurrent()
+        val start = currentTime
+        refresh.recheckTileAfterRateLimit("account", "device")
+        advanceUntilIdle()
+        val next = start + PhysicalNetworkSignal.DEADLINE_LOOK_MS
+        assertEquals(listOf(start, next), checks)
+        assertEquals(listOf(next), updates)
     }
 }

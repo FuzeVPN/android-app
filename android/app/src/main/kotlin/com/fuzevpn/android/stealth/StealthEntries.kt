@@ -141,7 +141,7 @@ internal data class StealthEntries(
             }
         }.joinToString("\n")
         MessageDigest.getInstance("SHA-256").digest(canonical.toByteArray(StandardCharsets.UTF_8))
-            .take(8).joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+            .toHexString(0, 8)
     }
 
     fun usableFor(deviceId: String, locationId: String, destination: String, now: Instant): Boolean =

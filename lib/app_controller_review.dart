@@ -1,76 +1,88 @@
 part of 'app_controller.dart';
 
-/// Google Play's review card (In-App Review API), asked for after a stop the
-/// user requested, once enough connections succeeded, then spaced out as
-/// [ReviewPromptState] says. Optional and silent: a platform without it, a
-/// storage failure or Play's refusal shows nothing and never touches the VPN.
+/// Storage and Play are optional. A platform without either never prompts.
 extension _ReviewPrompt on VpnAppController {
   InAppReviewGateway? get _reviewGateway =>
       _tunnel is InAppReviewGateway ? _tunnel as InAppReviewGateway : null;
 
-  /// A tunnel that comes up counts once; the recovery or the restore of a
-  /// connection already counted does not count again.
+  _PlayReviews? _createReviewPrompt() {
+    final gateway = _reviewGateway;
+    if (gateway == null) return null;
+    return _PlayReviews(
+      gateway,
+      canShow: () => !_disposed && !_monitor.hidden,
+      save: (state) => _stored(
+        () => gateway.writeReviewPromptState(state.encode()),
+        check: () {
+          if (_disposed) throw const SessionOperationCancelled();
+        },
+      ),
+    );
+  }
+}
+
+/// Connection counts and Play requests share one read-change-write queue.
+/// A stop sent to Android settings is counted only on return to the app.
+final class _PlayReviews {
+  _PlayReviews(this._gateway, {required this._canShow, required this._save});
+
+  final InAppReviewGateway _gateway;
+  final bool Function() _canShow;
+  final Future<void> Function(ReviewPromptState) _save;
+  Future<void> _writes = Future<void>.value();
+  Object? _settingsStop;
+
+  /// The recovery or restore of a connection already counted does not
+  /// count again.
   void _noteTunnelForReview(VpnRuntimeState previous, VpnRuntimeState state) {
-    if (state.phase != VpnRuntimePhase.connected ||
-        previous.phase == VpnRuntimePhase.connected ||
+    if (!state.isConnected ||
+        previous.isConnected ||
         previous.isWireGuardRecovery ||
         previous.messageCode == 'openvpn_reconnecting' ||
         previous.messageCode == 'system_vpn_restoring') {
       return;
     }
-    _updateReviewPrompt((ReviewPromptState current) async {
-      return current.withConnection();
-    });
+    _updateReviewPrompt((current) async => current.withConnection());
   }
 
-  /// The user's own stop has left the tunnel stopped, without an error.
-  void _afterUserStop() {
-    if (_disposed ||
-        tunnelState.phase != VpnRuntimePhase.idle ||
-        tunnelState.messageCode != null) {
+  /// A failed launch can withdraw only its own pending visit.
+  void Function() expectSettingsStop(bool wasConnected) {
+    final visit = _settingsStop = wasConnected ? Object() : null;
+    return () {
+      if (identical(_settingsStop, visit)) _settingsStop = null;
+    };
+  }
+
+  void _afterReturnFromVpnSettings(VpnRuntimeState state) {
+    if (_settingsStop == null) return;
+    _settingsStop = null;
+    _afterUserStop(state);
+  }
+
+  /// Only a user stop that left the tunnel idle without an error qualifies.
+  void _afterUserStop(VpnRuntimeState state) {
+    if (state.phase != VpnRuntimePhase.idle || state.messageCode != null) {
       return;
     }
-    _updateReviewPrompt((ReviewPromptState current) async {
-      final DateTime now = DateTime.now();
-      final InAppReviewGateway? gateway = _reviewGateway;
-      if (gateway == null ||
-          _disposed ||
-          _appInBackground ||
-          !current.isDue(now)) {
-        return null;
-      }
-      return await gateway.requestInAppReview() ? current.requested(now) : null;
+    _updateReviewPrompt((current) async {
+      final now = DateTime.now();
+      if (!_canShow() || !current.isDue(now)) return null;
+      return await _gateway.requestInAppReview()
+          ? current.requested(now)
+          : null;
     });
-  }
-
-  /// Where the stop goes through Android's VPN settings (Android 8 and 9, a
-  /// permanent VPN), the request waits for the return to the app, and only
-  /// follows a tunnel actually stopped there.
-  void _afterReturnFromVpnSettings() {
-    if (!_reviewAfterStopInSettings) return;
-    _reviewAfterStopInSettings = false;
-    _afterUserStop();
   }
 
   void _updateReviewPrompt(
     Future<ReviewPromptState?> Function(ReviewPromptState current) change,
   ) {
-    final InAppReviewGateway? gateway = _reviewGateway;
-    if (gateway == null) return;
-    _reviewPromptWrites = _reviewPromptWrites.then((_) async {
+    _writes = _writes.then((_) async {
       try {
-        final ReviewPromptState current = ReviewPromptState.decode(
-          await gateway.readReviewPromptState(),
+        final current = ReviewPromptState.decode(
+          await _gateway.readReviewPromptState(),
         );
-        final ReviewPromptState? next = await change(current);
-        if (next != null) {
-          await _stored(
-            () => gateway.writeReviewPromptState(next.encode()),
-            check: () {
-              if (_disposed) throw const SessionOperationCancelled();
-            },
-          );
-        }
+        final next = await change(current);
+        if (next != null) await _save(next);
       } catch (_) {
         // Optional: a lasting storage or Play failure is never shown.
       }

@@ -382,7 +382,7 @@ HOST_BOUNDARY_FILES = {
 # guest renewal, system resume and stealth recovery, and on 13/12 for prepared
 # profiles and automatic selection, and on 25/12 for the audit of 24/12 (1.4.3).
 # tools/tests pins each floor to its @Test count.
-HOST_JUNIT_MINIMUMS = {"turnstile-bridge": 44, "command-epochs": 31, "bridge-host": 788}
+HOST_JUNIT_MINIMUMS = {"turnstile-bridge": 44, "command-epochs": 31, "bridge-host": 803}
 TURNSTILE_JAVASCRIPT_MINIMUM = 20
 # Cases the complete local validation of 1.0.0+80000 executed in its Flutter, Gradle
 # JVM and Python suites: a run with fewer has lost tests or ran a subset. tools/tests
@@ -398,24 +398,58 @@ WIREGUARD_GATE_CASES = (
     "warm-release-false", "combined-debug-release-no-flag", "dependencies-no-flag", "dependencies-approved",
     "native-libraries-approved")
 WIREGUARD_TOOLS_LIBRARIES = ("libwg.so", "libwg-quick.so")
+DEPENDENCY_INTEGRITY_CASES = ("approved-dependency", "altered-checksum", "changed-lock-version", "missing-lock-state")
+
+
+def gate_results(path: Path, gate: str, required: tuple[str, ...]) -> dict[str, dict]:
+    """Each mandatory probe must pass once. Additional named probes count too."""
+    results = json.loads(path.read_text(encoding="utf-8-sig"))
+    failure = ValidationError(f"Incomplete or failed integration gate: {gate}")
+    if type(results) is not list:
+        raise failure
+    by_name = {}
+    for result in results:
+        if type(result) is not dict or result.get("passed") is not True:
+            raise failure
+        name = result.get("name")
+        if type(name) is not str or not name.strip() or name in by_name:
+            raise failure
+        by_name[name] = result
+    if set(required) - by_name.keys():
+        raise failure
+    return by_name
 
 
 def wireguard_gate_counts(path: Path) -> dict:
     """Require each named gate case once, passed, and the inventory of native-libraries-approved."""
-    results = json.loads(path.read_text(encoding="utf-8-sig"))
-    failure = ValidationError("Incomplete or failed integration gate: wireguard-gate")
-    if type(results) is not list or any(type(result) is not dict or result.get("passed") is not True for result in results):
-        raise failure
-    names = [result.get("name") for result in results]
-    if any(type(name) is not str for name in names) or len(set(names)) != len(names) or set(WIREGUARD_GATE_CASES) - set(names):
-        raise failure
-    packaged = results[names.index("native-libraries-approved")].get("nativeLibraries")
+    results = gate_results(path, "wireguard-gate", WIREGUARD_GATE_CASES)
+    packaged = results["native-libraries-approved"].get("nativeLibraries")
     if type(packaged) is str:
         packaged = [packaged]
     if (type(packaged) is not list or any(type(library) is not str for library in packaged)
             or "libwg-go.so" not in packaged or set(packaged) & set(WIREGUARD_TOOLS_LIBRARIES)):
-        raise failure
+        raise ValidationError("Incomplete or failed integration gate: wireguard-gate")
     return {"passed": len(results)}
+
+
+def dependency_integrity_counts(path: Path) -> dict:
+    results = gate_results(path, "dependency-integrity", DEPENDENCY_INTEGRITY_CASES)
+    for name in DEPENDENCY_INTEGRITY_CASES:
+        result = results[name]
+        rejected = name != "approved-dependency"
+        code = result.get("exitCode")
+        if result.get("expectedRejection") is not rejected or type(code) is not int or (code != 0) != rejected:
+            raise ValidationError(f"Inconsistent dependency-integrity result: {name}")
+    return {"passed": len(results)}
+
+
+def buildsrc_counts(path: Path) -> dict:
+    suites = {"AndroidManifestPolicy", "NativeBundlePolicy", "DebugApiBaseUrl", "WireGuard AAR policy"}
+    matches = re.findall(r"(?m)^([A-Za-z ]+): ([0-9]+) (?:checks|tests) passed\b", path.read_text(encoding="utf-8-sig"))
+    counts = {name: int(count) for name, count in matches}
+    if counts.keys() != suites or len(matches) != len(suites) or min(counts.values()) < 1:
+        raise ValidationError("The four executable buildSrc policy suites did not all execute exactly once")
+    return {"assertions": sum(counts.values()), "suites": len(suites)}
 
 
 # Last line of android/app/src/test/bridge-host/HostJUnit.java, which runs every host suite.
@@ -568,17 +602,9 @@ def summarize(directory: Path) -> dict:
     for name, minimum in SUITE_MINIMUMS.items():
         if checks[name]["passed"] < minimum:
             raise ValidationError(f"The {name} suite executed {checks[name]['passed']} cases; at least {minimum} are required")
-    buildsrc = (directory / "buildsrc.log").read_text(encoding="utf-8-sig")
-    assertions = [int(value) for value in re.findall(r"(?:AndroidManifestPolicy: |NativeBundlePolicy: |DebugApiBaseUrl: |WireGuard AAR policy: )(\d+) (?:checks|tests) passed", buildsrc)]
-    if len(assertions) != 4 or min(assertions) < 1:
-        raise ValidationError("The four executable buildSrc policy suites did not all execute")
-    checks["buildSrc"] = {"assertions": sum(assertions), "suites": len(assertions)}
+    checks["buildSrc"] = buildsrc_counts(directory / "buildsrc.log")
     checks["wireguard-gate"] = wireguard_gate_counts(directory / "wireguard-gate" / "results.json")
-    for name, minimum in (("dependency-integrity", 4),):
-        results = json.loads((directory / name / "results.json").read_text(encoding="utf-8-sig"))
-        if len(results) < minimum or any(result.get("passed") is not True for result in results):
-            raise ValidationError(f"Incomplete or failed integration gate: {name}")
-        checks[name] = {"passed": len(results)}
+    checks["dependency-integrity"] = dependency_integrity_counts(directory / "dependency-integrity" / "results.json")
     for name in HOST_BOUNDARY_FILES:
         checks[name] = host_boundary_counts(directory, name, by_name[name])
     vital = directory / "lint-vital-release.txt"

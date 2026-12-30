@@ -7,17 +7,32 @@ import org.json.JSONObject
 /** Hash the text sent at enrolment, as for the identity loaded into the running tunnel. */
 internal fun wireGuardIdentityFingerprint(publicKey: String): String = MessageDigest.getInstance("SHA-256")
     .digest(publicKey.toByteArray(Charsets.UTF_8))
-    .joinToString("") { byte -> "%02x".format(byte.toInt() and 0xff) }
+    .toHexString()
+
+/** The store removed a corrupt profile. A temporary Keystore refusal must reach the caller. */
+internal fun SecureKeystoreStore.readProfileSlot(slot: SecureStorageSlot): String? = try {
+    read(slot.scope, slot.key)
+} catch (error: SecureStorageException) {
+    if (error.code == "secure_storage_corrupt") null else throw error
+}
 
 /**
  * Two session-scoped, encrypted profiles for the current device. Reuse the tile codec
  * without writing a connection proof, a transport preference or a second copy of a
- * private key. The bridge checks the active session and device before admitting use.
+ * private key. [DeviceProfiles] checks the session and device before admitting use.
  */
 internal class PreparedProfiles(
     private val store: SecureKeystoreStore,
     private val wireGuard: WireGuardController,
 ) {
+    /** Whether [publicKey] is the AmneziaWG key stored here. An unreadable store refuses the binding. */
+    fun holdsAmneziaKey(accountId: String, publicKey: String): Boolean = try {
+        wireGuard.existingIdentityFingerprint(accountId, amnezia = true) == wireGuardIdentityFingerprint(publicKey)
+    } catch (error: VpnNativeException) {
+        if (error.code == "wireguard_identity_store_failed") throw error
+        false
+    }
+
     /** [superseded]: slots this profile makes unusable, erased by the same write. */
     fun save(request: WireGuardRequest, publicKey: String, superseded: Set<SecureStorageSlot> = emptySet()) {
         require(request.transport == WireGuardTransport.DIRECT)
@@ -51,13 +66,7 @@ internal class PreparedProfiles(
 
     private fun stored(accountId: String, deviceId: String, locationId: String?, amnezia: Boolean): WireGuardRequest? {
         val slot = SecureStorageKeyPolicy.preparedProfile(accountId, amnezia)
-        val payload = try {
-            store.read(slot.scope, slot.key)
-        } catch (error: SecureStorageException) {
-            // The store removes a corrupt slot. A temporary Keystore failure is retriable.
-            if (error.code == "secure_storage_corrupt") return null
-            throw error
-        } ?: return null
+        val payload = store.readProfileSlot(slot) ?: return null
         val (request, fingerprint) = try {
             val root = JSONObject(payload)
             require(root.length() == 3 && root.get("version") == 1)

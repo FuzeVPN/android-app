@@ -1,12 +1,7 @@
 part of 'app_controller.dart';
 
 bool _hasAmnezia(VpnDevice? device) =>
-    device?.profiles.any(
-      (profile) =>
-          profile.protocol == VpnProtocol.amneziaWg &&
-          profile.status == 'active',
-    ) ??
-    false;
+    _activeProfile(device, VpnProtocol.amneziaWg);
 
 /// The API refused the device of a limited session the profile it needs to
 /// leave its server. [code] is about that server, not about the location
@@ -90,7 +85,7 @@ extension VpnAmneziaWg on VpnAppController {
 
   Future<void> _renewAmneziaKeyAndConnect() async {
     if (_guestRenewal != null &&
-        !await _renewedForIdentityWork(_IdentityMutation())) {
+        !await _renewedForIdentityWork(IdentityMutation())) {
       return;
     }
     if (!amneziaRenewalRequired ||
@@ -105,8 +100,7 @@ extension VpnAmneziaWg on VpnAppController {
     final target = _identityScope(deviceId);
     final operation = _sessionOperation;
     final location = selectedLocation?.id;
-    final owner = _IdentityMutation();
-    _identityMutation = owner;
+    final owner = _work.beginIdentity();
     notifyListeners();
     try {
       target.check();
@@ -146,11 +140,9 @@ extension VpnAmneziaWg on VpnAppController {
         currentDeviceId = null;
       }
       _amneziaRenewalLineage = null;
-      if (location != selectedLocation?.id ||
-          !identical(owner, _identityMutation)) {
+      if (location != selectedLocation?.id || !_work.releaseIdentity(owner)) {
         return;
       }
-      _identityMutation = null;
       await connect();
     } on SessionOperationCancelled {
       return;
@@ -171,8 +163,7 @@ extension VpnAmneziaWg on VpnAppController {
         );
       }
     } finally {
-      if (identical(_identityMutation, owner)) {
-        _identityMutation = null;
+      if (_work.releaseIdentity(owner)) {
         if (operation.isCurrent) notifyListeners();
       }
     }
@@ -222,7 +213,7 @@ extension VpnAmneziaWg on VpnAppController {
   ) async {
     final String deviceId = device.deviceId;
     final identity = _identityScope(deviceId);
-    final Object? owner = _connectionOwner;
+    final Object? owner = _work.owner;
     var lastProfile = !device.profiles.any(
       (profile) =>
           profile.protocol != VpnProtocol.amneziaWg &&
@@ -367,9 +358,9 @@ extension VpnAmneziaWg on VpnAppController {
     final previous = _amneziaRevocation;
     final sent = _amneziaRevocation = (account: accountId, device: deviceId);
     try {
-      await _sendDeviceChange(send);
+      await _inventory.sendChange(send);
     } on ApiFailure catch (error) {
-      if (_refusedChange(error) && _amneziaRevocation == sent) {
+      if (DeviceInventory.refused(error) && _amneziaRevocation == sent) {
         _amneziaRevocation = previous;
       }
       rethrow;
@@ -388,7 +379,7 @@ extension VpnAmneziaWg on VpnAppController {
         revoked != null &&
         identity.isCurrent &&
         revoked.device == currentDeviceId &&
-        (_connectionOwner == null || identical(owner, _connectionOwner)) &&
+        (_work.owner == null || identical(owner, _work.owner)) &&
         _noTunnelRunning;
     if (revoked == null || !mayErase()) return;
     await _stored(
@@ -681,7 +672,7 @@ extension VpnAmneziaWg on VpnAppController {
       result = await _resendAfterTunnelStop(
         () => send(
           (token) => bound == null
-              ? _sendDeviceChange(() => create(token))
+              ? _inventory.sendChange(() => create(token))
               : api.attachAmneziaProfile(
                   token: token,
                   deviceId: bound,
@@ -713,7 +704,7 @@ extension VpnAmneziaWg on VpnAppController {
     }
 
     validate();
-    if (_deviceDoubt?.pending != true) _amneziaRevocation = null;
+    if (!_inventory.changePending) _amneziaRevocation = null;
     currentDeviceId = id;
     attempt.deviceId = id;
     attempt.deviceEpoch = _deviceEpoch;

@@ -29,6 +29,8 @@ internal enum class SessionKind(val wireValue: String) {
 
 /** A channel answer: the kind of session and its stored access payload (storageReadSession's format). */
 internal data class SessionAccess(val kind: SessionKind, val payload: String) {
+    override fun toString() = "SessionAccess(kind=$kind, redacted=true)"
+
     fun toMap(): Map<String, Any?> = mapOf("state" to kind.wireValue, "payload" to payload)
 }
 
@@ -94,22 +96,44 @@ internal interface SessionRenewalHost {
     fun isCurrent(): Boolean
 }
 
+// Check again inside the tunnel mutex: a sign-out or an account change can win while waiting.
+private suspend inline fun <T> SessionRenewalHost.withCurrent(crossinline block: () -> T): T =
+    locked { checkCurrent(); block() }
+
 /** The stored access payload `{access_token, expires_at}`. */
 internal data class AccessGrant(val token: String, val expiresAt: Instant) {
+    override fun toString() = "AccessGrant(redacted=true)"
+
     /** Exactly as Dart writes it (jsonEncode, DateTime.toIso8601String in UTC): a rewrite by Dart is no change. */
     fun encode(): String = dartJson("access_token" to token, "expires_at" to dartTimestamp(expiresAt))
 
     companion object {
-        fun decode(payload: String): AccessGrant? {
-            val session = validateSystemVpnSessionPayload(payload, Instant.MIN) ?: return null
-            val token = runCatching { JSONObject(payload).get("access_token") as String }.getOrNull() ?: return null
-            return AccessGrant(token, session.expiresAt)
-        }
+        private const val MAX_SESSION_PAYLOAD_CHARS = 8_192
+        private const val MAX_EXPIRY_CHARS = 64
+
+        /** Renewal needs the stored grant even after expiry. Only system resume asks whether it is usable now. */
+        fun decode(payload: String): AccessGrant? = parse(payload, Instant.MIN, null)
+
+        internal fun parse(payload: String, now: Instant, renewableUntil: Instant?): AccessGrant? = runCatching {
+            require(payload.length in 2..MAX_SESSION_PAYLOAD_CHARS)
+            val root = JSONObject(payload)
+            require(root.length() == 2)
+            require(root.has("access_token") && root.has("expires_at"))
+            val token = root.get("access_token") as? String ?: error("invalid_token")
+            require(SessionRenewalContract.isStoredToken(token))
+            val expiryText = root.get("expires_at") as? String ?: error("invalid_expiry")
+            require(expiryText.length in 1..MAX_EXPIRY_CHARS)
+            val expiresAt = Instant.parse(expiryText)
+            require(expiresAt.isAfter(now) || renewableUntil?.isAfter(now) == true)
+            AccessGrant(token, expiresAt)
+        }.getOrNull()
     }
 }
 
 /** The native-only renewal grant `{refresh_token, refresh_expires_at}` of a converted session. */
 internal data class RefreshGrant(val token: String, val expiresAt: Instant) {
+    override fun toString() = "RefreshGrant(redacted=true)"
+
     fun encode(): String = dartJson("refresh_token" to token, "refresh_expires_at" to dartTimestamp(expiresAt))
 
     companion object {
@@ -125,6 +149,8 @@ internal data class RefreshGrant(val token: String, val expiresAt: Instant) {
 
 /** A request written before it is sent, and sent again identically until it is answered. */
 internal data class PendingRenewal(val route: String, val presentedToken: String, val requestId: String) {
+    override fun toString() = "PendingRenewal(redacted=true)"
+
     fun encode(): String = dartJson("route" to route, "presented_token" to presentedToken, "request_id" to requestId)
 
     /** It names the credential this session still holds: otherwise it belongs to a session that is gone. */
@@ -235,7 +261,7 @@ internal object SessionRenewalContract {
         bytes.size == REQUEST_ID_BYTES && Base64.getUrlEncoder().withoutPadding().encodeToString(bytes) == value
     }.getOrDefault(false)
 
-    /** As validateSystemVpnSessionPayload accepts an access token. */
+    /** The same constraints apply to stored access and renewal tokens. */
     fun isStoredToken(value: String): Boolean =
         value.isNotBlank() && value.length <= MAX_TOKEN_CHARS && value.none(Char::isISOControl)
 
@@ -447,6 +473,12 @@ internal class SessionRenewal(
         class Unavailable(val retryAfterSeconds: Long?) : Outcome
     }
 
+    // Already holding the tunnel mutex: waiting for R would invert the lock order.
+    private inline fun <T> tryRenewal(onBusy: () -> T, action: () -> T): T {
+        if (!mutex.tryLock()) return onBusy()
+        return try { action() } finally { mutex.unlock() }
+    }
+
     /** Resumes a pending request first; converts a classic session; a converted one is returned as it is. */
     suspend fun upgrade(accountId: String, host: SessionRenewalHost): SessionAccess =
         mutex.withLock { renew(accountId, host, Intent.UPGRADE, CHANNEL_ATTEMPTS) }
@@ -468,18 +500,15 @@ internal class SessionRenewal(
      * renewal attempted here stays unavailable, the stored access is kept while it is valid.
      * Throws [SessionRenewalException] (UNAVAILABLE when that access has expired).
      */
-    suspend fun accessHoldingTunnel(accountId: String, host: SessionRenewalHost): String {
-        if (!mutex.tryLock()) {
-            log("Session renewal: busy elsewhere, stored access kept")
-            return storedAccessWhileValid(accountId)
-        }
+    suspend fun accessHoldingTunnel(accountId: String, host: SessionRenewalHost): String = tryRenewal(onBusy = {
+        log("Session renewal: busy elsewhere, stored access kept")
+        storedAccessWhileValid(accountId)
+    }) {
         try {
-            return renew(accountId, host, Intent.FRESH, attempts = 1).payload
+            renew(accountId, host, Intent.FRESH, attempts = 1).payload
         } catch (refused: SessionRenewalException) {
             if (refused.code != SessionRenewalException.UNAVAILABLE) throw refused
-            return storedAccessWhileValid(accountId)
-        } finally {
-            mutex.unlock()
+            storedAccessWhileValid(accountId)
         }
     }
 
@@ -493,30 +522,26 @@ internal class SessionRenewal(
      * refused). Never waits for R: while another renewal holds it (a rotation may be in flight),
      * and when the resumed request stays unanswered, throws UNAVAILABLE.
      */
-    suspend fun accessAfterRefusal(accountId: String, host: SessionRenewalHost, refusedAccess: String): String? {
-        if (!mutex.tryLock()) {
-            log("Session renewal: busy elsewhere after a refusal, tried again later")
-            throw SessionRenewalException(SessionRenewalException.UNAVAILABLE)
+    suspend fun accessAfterRefusal(
+        accountId: String, host: SessionRenewalHost, refusedAccess: String,
+    ): String? = tryRenewal(onBusy = {
+        log("Session renewal: busy elsewhere after a refusal, tried again later")
+        throw SessionRenewalException(SessionRenewalException.UNAVAILABLE)
+    }) {
+        val slots = slots(accountId)
+        val refused = AccessGrant.decode(refusedAccess)?.token
+        val (stored, pending) = host.withCurrent {
+            val raw = read(slots.access) ?: throw VpnNativeException(CANCELLED)
+            raw to pendingFor(slots, raw)
         }
-        try {
-            val slots = slots(accountId)
-            val refused = AccessGrant.decode(refusedAccess)?.token
-            val (stored, pending) = host.locked {
-                host.checkCurrent()
-                val raw = read(slots.access) ?: throw VpnNativeException(CANCELLED)
-                raw to pendingFor(slots, raw)
-            }
-            if (AccessGrant.decode(stored)?.token != refused) {
-                log("Session renewal: refused access already replaced")
-                return stored
-            }
-            if (!pending) return null
-            log("Session renewal: refused access, resuming the pending request")
-            return renew(accountId, host, Intent.FRESH, attempts = 1).payload
-                .takeIf { AccessGrant.decode(it)?.token != refused }
-        } finally {
-            mutex.unlock()
+        if (AccessGrant.decode(stored)?.token != refused) {
+            log("Session renewal: refused access already replaced")
+            return@tryRenewal stored
         }
+        if (!pending) return@tryRenewal null
+        log("Session renewal: refused access, resuming the pending request")
+        renew(accountId, host, Intent.FRESH, attempts = 1).payload
+            .takeIf { AccessGrant.decode(it)?.token != refused }
     }
 
     /**
@@ -527,26 +552,23 @@ internal class SessionRenewal(
      * its own end, so one still valid is kept whatever the answer. Without one, throws UNAVAILABLE
      * when a later try may succeed, UNAUTHORIZED when only the application can settle the refusal.
      */
-    suspend fun guestAccessHoldingTunnel(accountId: String, credential: String, host: SessionRenewalHost,
-        refusedAccess: String? = null): String {
-        if (!mutex.tryLock()) {
-            log("Session renewal: busy elsewhere, guest access kept")
-            if (refusedAccess != null) throw SessionRenewalException(SessionRenewalException.UNAVAILABLE)
-            return storedAccessWhileValid(accountId)
-        }
+    suspend fun guestAccessHoldingTunnel(
+        accountId: String, credential: String, host: SessionRenewalHost, refusedAccess: String? = null,
+    ): String = tryRenewal(onBusy = {
+        log("Session renewal: busy elsewhere, guest access kept")
+        if (refusedAccess != null) throw SessionRenewalException(SessionRenewalException.UNAVAILABLE)
+        storedAccessWhileValid(accountId)
+    }) {
+        val stored = host.withCurrent { read(slots(accountId).access) } ?: throw VpnNativeException(CANCELLED)
+        val access = AccessGrant.decode(stored) ?: throw SessionRenewalException(SessionRenewalException.INVALID)
+        val needsRenewal = if (refusedAccess != null) stored == refusedAccess
+            else expiresWithin(accountId, access, SessionRenewalContract.FRESHNESS_MARGIN)
+        if (!needsRenewal) return@tryRenewal stored
         try {
-            val stored = host.locked { host.checkCurrent(); read(slots(accountId).access) } ?: throw VpnNativeException(CANCELLED)
-            val access = AccessGrant.decode(stored) ?: throw SessionRenewalException(SessionRenewalException.INVALID)
-            if (if (refusedAccess != null) stored != refusedAccess
-                else !expiresWithin(accountId, access, SessionRenewalContract.FRESHNESS_MARGIN)) return stored
-            return try {
-                openGuestSession(accountId, credential, stored, host)
-            } catch (refused: SessionRenewalException) {
-                if (refusedAccess != null || expiresWithin(accountId, access, Duration.ZERO)) throw refused
-                stored
-            }
-        } finally {
-            mutex.unlock()
+            openGuestSession(accountId, credential, stored, host)
+        } catch (refused: SessionRenewalException) {
+            if (refusedAccess != null || expiresWithin(accountId, access, Duration.ZERO)) throw refused
+            stored
         }
     }
 
@@ -572,8 +594,7 @@ internal class SessionRenewal(
             throw SessionRenewalException(SessionRenewalException.UNAVAILABLE, blockedFor(accountId))
         }
         val access = granted.access.encode()
-        host.locked {
-            host.checkCurrent()
+        host.withCurrent {
             host.commit(SessionRotation(accountId, slots(accountId), previous, access, refresh = null))
         }
         gates.remove(accountId)
@@ -813,7 +834,7 @@ internal class SessionRenewal(
         var followedUp = false
         var restarted = false
         while (true) {
-            val plan = host.locked { host.checkCurrent(); plan(accountId, slots, intent, refreshNow = force || followedUp,
+            val plan = host.withCurrent { plan(accountId, slots, intent, refreshNow = force || followedUp,
                 serverDecides = force && !followedUp, refusedAccess = refusedAccess) }
             val send = when (plan) {
                 is Plan.Done -> return plan.access
@@ -822,7 +843,7 @@ internal class SessionRenewal(
             val route = send.pending.route
             when (val outcome = exchange(accountId, send, host, attempts)) {
                 is Outcome.Renewed -> {
-                    val access = host.locked { host.checkCurrent(); commitIfCurrent(accountId, slots, send, outcome.pair, host) }
+                    val access = host.withCurrent { commitIfCurrent(accountId, slots, send, outcome.pair, host) }
                     if (access == null) {
                         // The stored session moved on meanwhile (a new session, an end): never written over.
                         log("Session renewal: $route answer discarded, the session changed")
@@ -842,22 +863,20 @@ internal class SessionRenewal(
                 }
                 Outcome.Unknown -> {
                     log("Session renewal: upgrade unknown to the server, session kept classic")
-                    val access = host.locked { host.checkCurrent(); dropPending(slots, send); read(slots.access) }
+                    val access = host.withCurrent { dropPending(slots, send); read(slots.access) }
                         ?: throw VpnNativeException(CANCELLED)
                     return SessionAccess(SessionKind.CLASSIC, access)
                 }
                 Outcome.Conflict -> {
                     log("Session renewal: upgrade already consumed, storage read again")
-                    return host.locked {
-                        host.checkCurrent()
+                    return host.withCurrent {
                         dropPending(slots, send)
                         val access = read(slots.access) ?: throw VpnNativeException(CANCELLED)
                         SessionAccess(if (read(slots.refresh) != null) SessionKind.RENEWABLE else SessionKind.CLASSIC, access)
                     }
                 }
                 Outcome.Unauthorized -> {
-                    val changed = host.locked {
-                        host.checkCurrent()
+                    val changed = host.withCurrent {
                         stateChanged(slots, send).also { if (!it) dropPending(slots, send) }
                     }
                     if (changed && !restarted) {
@@ -871,7 +890,7 @@ internal class SessionRenewal(
                 Outcome.Invalid -> {
                     // A defect of this client: the same request would be refused again.
                     log("Session renewal: $route refused as invalid (400)")
-                    host.locked { host.checkCurrent(); dropPending(slots, send) }
+                    host.withCurrent { dropPending(slots, send) }
                     throw SessionRenewalException(SessionRenewalException.INVALID)
                 }
                 is Outcome.Unavailable -> throw SessionRenewalException(SessionRenewalException.UNAVAILABLE,

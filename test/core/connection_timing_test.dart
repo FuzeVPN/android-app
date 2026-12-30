@@ -138,12 +138,18 @@ void main() {
   });
 
   test('a failing diagnostic sink cannot change business outcomes', () async {
+    final events = <(String, String, int?)>[];
+    ConnectionTimingObserver observer() => (stage, event, duration, status) {
+      events.add((stage, event, status));
+    };
+    ConnectionTiming.observerFactories.add(observer);
+    addTearDown(() => ConnectionTiming.observerFactories.remove(observer));
+
     expect(
-      await ConnectionTiming.run(
-        'connection',
-        () async => 42,
-        sink: (_) => throw StateError('logger failed'),
-      ),
+      await ConnectionTiming.run('connection', () async {
+        ConnectionTiming.event('http.response', status: 429);
+        return 42;
+      }, sink: (_) => throw StateError('logger failed')),
       42,
     );
     final failure = StateError('business failure');
@@ -155,6 +161,13 @@ void main() {
       ),
       throwsA(same(failure)),
     );
+    expect(events, [
+      ('connection', 'begin', null),
+      ('http.response', 'event', 429),
+      ('connection', 'end', null),
+      ('connection', 'begin', null),
+      ('connection', 'error', null),
+    ]);
   });
 
   test('measure without a trace does not create diagnostics', () async {

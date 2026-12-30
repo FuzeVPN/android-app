@@ -14,13 +14,45 @@ extension _UiPreferences on VpnAppController {
     _ => ThemeMode.system,
   };
 
+  Future<String?> _restoreStartupPreferences(SessionOperation operation) async {
+    // A foreground resume may retry unread choices. Publish a pair's
+    // failures with its values, never while the other read is pending.
+    final unread = <String>{};
+    final (savedTheme, savedLocale) = await (
+      _readUiPreference('theme', unread),
+      _readUiPreference('locale', unread),
+    ).wait;
+    operation.check();
+    _unreadUiPreferences.addAll(unread);
+    themeMode = _themeModeFrom(savedTheme);
+    locale = _supportedLocale(savedLocale);
+    // The startup page lasts as long as the API stays silent: nothing else
+    // may tell it these choices before the end.
+    notifyListeners();
+    // Not read, the language of the notifications stays the last one known.
+    if (!_unreadUiPreferences.contains('locale')) {
+      await _syncNotificationLocale();
+      operation.check();
+    }
+    unread.clear();
+    final (savedProtocol, savedLocation) = await (
+      _readUiPreference('protocol', unread),
+      _readUiPreference('location', unread),
+    ).wait;
+    operation.check();
+    _unreadUiPreferences.addAll(unread);
+    protocolPreference = ProtocolPreference.fromStorage(savedProtocol);
+    _catalogue.preferredId = savedLocation;
+    return savedLocation;
+  }
+
   /// Null for a choice never made, lost for good, or not readable for now;
   /// only the last one is read again.
-  Future<String?> _readUiPreference(String key) async {
+  Future<String?> _readUiPreference(String key, Set<String> unread) async {
     try {
       return await _uiPreference(key);
     } on NativeVpnException catch (error) {
-      if (_isTransientNativeFailure(error)) _unreadUiPreferences.add(key);
+      if (_isTransientNativeFailure(error)) unread.add(key);
     } catch (_) {
       // Malformed: as if it had never been made.
     }
@@ -42,37 +74,33 @@ extension _UiPreferences on VpnAppController {
   Future<void> _rereadUiPreferences({Object? owner}) async {
     var applied = false;
     var choices = false;
-    await Future.wait([
-      for (final key in _unreadUiPreferences.toList())
-        () async {
-          String? value;
-          try {
-            value = await _uiPreference(
-              key,
-            ).timeout(const Duration(seconds: 5));
-          } on TimeoutException {
-            return;
-          } on NativeVpnException catch (error) {
-            if (_isTransientNativeFailure(error)) return;
-          } catch (_) {}
-          final choice = key == 'protocol' || key == 'location';
-          // A connection already under way goes where it was asked to. The
-          // follow of a move connects nothing, and keeps its own target.
-          if (_disposed ||
-              choice &&
-                  (isChangingLocation ||
-                      !identical(owner, _connectionOwner) &&
-                          !identical(_migrationFollowOwner, _connectionOwner) &&
-                          _connectionOwner != null)) {
-            return;
-          }
-          // Read or made anew meanwhile: that one is newer.
-          if (!_unreadUiPreferences.remove(key)) return;
-          await _applyUiPreference(key, value);
-          applied = true;
-          choices |= choice;
-        }(),
-    ]);
+    Future<void> reread(String key) async {
+      String? value;
+      try {
+        value = await _uiPreference(key).timeout(const Duration(seconds: 5));
+      } on TimeoutException {
+        return;
+      } on NativeVpnException catch (error) {
+        if (_isTransientNativeFailure(error)) return;
+      } catch (_) {
+        // A malformed choice has the same default as at startup.
+      }
+      if (_disposed) return;
+      final choice = key == 'protocol' || key == 'location';
+      // Only a connection that would use these choices can block a refresh.
+      // Following a migration keeps its own target.
+      final active = _work.owner;
+      final connecting =
+          active?.followsMigration == false && !identical(owner, active);
+      if (choice && (isChangingLocation || connecting)) return;
+      // A newer read or explicit choice has already removed the key.
+      if (!_unreadUiPreferences.remove(key)) return;
+      await _applyUiPreference(key, value);
+      applied = true;
+      choices |= choice;
+    }
+
+    await Future.wait(_unreadUiPreferences.toList().map(reread));
     if (_disposed || !applied) return;
     if (!_choicesUnread) _withdrawNotice(_unreadChoicesNotice);
     if (choices) await _renewOfflineStart();
@@ -89,7 +117,7 @@ extension _UiPreferences on VpnAppController {
       case 'protocol':
         protocolPreference = ProtocolPreference.fromStorage(value);
       default:
-        _preferredLocationId = value;
+        _catalogue.preferredId = value;
         // A move under way keeps its target selected until it ends.
         if (isLocationMigrationLocked &&
             locationMigration?.targetLocationId != value) {
@@ -100,8 +128,7 @@ extension _UiPreferences on VpnAppController {
             _amneziaTiedLocation(value);
         if (chosen == null || chosen.id == selectedLocation?.id) return;
         _cancelProfilePreparation();
-        selectedLocation = chosen;
-        _locationSelectionGeneration++;
+        _catalogue.choose(chosen);
         _stealth?.unavailableDevices.clear();
         _prepareProfilesInBackground();
     }
@@ -135,6 +162,11 @@ extension _UiPreferences on VpnAppController {
   ) async {
     final epoch = (_uiPreferenceEpochs[key] ?? 0) + 1;
     _uiPreferenceEpochs[key] = epoch;
+    bool current() => epoch == _uiPreferenceEpochs[key];
+    void check() {
+      if (!current()) throw const SessionOperationCancelled();
+    }
+
     if (_unreadUiPreferences.remove(key) && !_choicesUnread) {
       _withdrawNotice(_unreadChoicesNotice);
     }
@@ -142,40 +174,32 @@ extension _UiPreferences on VpnAppController {
         notice?.arguments['preference'] == key) {
       notice = null;
     }
-    notifyListeners();
     final AppNotice? failure = _connectionNotice;
     final write = _uiPreferenceWrites.then((_) async {
       try {
         // A newer choice is written next: this one gives way to it.
-        await _stored(
-          persist,
-          check: () {
-            if (epoch != _uiPreferenceEpochs[key]) {
-              throw const SessionOperationCancelled();
-            }
-          },
-        );
-        if (epoch == _uiPreferenceEpochs[key]) {
-          _unsavedUiPreferences.remove(key);
-        }
+        await _stored(persist, check: check);
+        if (current()) _unsavedUiPreferences.remove(key);
       } catch (_) {
-        if (!_disposed && epoch == _uiPreferenceEpochs[key]) {
-          _unsavedUiPreferences.add(key);
-          // Told late, it does not hide why a connection asked since failed.
-          if (connectionFailure == null ||
-              identical(_connectionNotice, failure)) {
-            notice = AppNotice(
-              titleKey: 'notice.preferenceSave.title',
-              messageKey: 'notice.preferenceSave.message',
-              arguments: {'preference': key},
-            );
-          }
+        if (_disposed || !current()) return;
+        _unsavedUiPreferences.add(key);
+        // A late save error must not hide a newer connection failure.
+        if (connectionFailure != null &&
+            !identical(_connectionNotice, failure)) {
+          return;
         }
+        notice = AppNotice(
+          titleKey: 'notice.preferenceSave.title',
+          messageKey: 'notice.preferenceSave.message',
+          arguments: {'preference': key},
+        );
       } finally {
-        if (!_disposed && epoch == _uiPreferenceEpochs[key]) notifyListeners();
+        if (!_disposed && current()) notifyListeners();
       }
     });
+    // A listener can make the next choice synchronously.
     _uiPreferenceWrites = write;
+    notifyListeners();
     await write;
   }
 }

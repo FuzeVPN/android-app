@@ -296,6 +296,26 @@ void main() {
       'can_use_vpn': true,
     };
 
+    test('personal management requires all three account conditions', () {
+      for (final identity in ['guest', 'registered']) {
+        for (final redacted in [false, true]) {
+          for (final allowed in [false, true]) {
+            final profile = UserProfile(
+              userId: 'account',
+              identityKind: identity,
+              profileRedacted: redacted,
+              canManageAccount: allowed,
+              canUseVpn: false,
+            );
+            expect(
+              profile.isPersonal,
+              identity == 'registered' && !redacted && allowed,
+            );
+          }
+        }
+      }
+    });
+
     test('legacy registered profiles need no name or new permissions', () {
       final profile = UserProfile.fromJson(<String, dynamic>{
         'user_id': 'user-123',
@@ -303,6 +323,7 @@ void main() {
       });
       expect(profile.identityKind, 'registered');
       expect(profile.hasSessionCapabilities, isFalse);
+      expect(profile.isPersonal, isTrue);
       expect(profile.isGuest, isFalse);
       expect(profile.profileRedacted, isFalse);
       expect(profile.canManageAccount, isTrue);

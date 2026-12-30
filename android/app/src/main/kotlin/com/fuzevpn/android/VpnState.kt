@@ -1,5 +1,7 @@
 package com.fuzevpn.android
 
+private val WIREGUARD_RECOVERY_CODES = setOf("wireguard_waiting_network", "wireguard_recovering", "stealth_recovery_stalled")
+
 /** The one public state contract delivered through the EventChannel. */
 internal enum class VpnStatus(val wireValue: String) {
     IDLE("idle"),
@@ -20,6 +22,9 @@ internal enum class VpnProtocol(val wireValue: String) {
         fun fromWireValue(value: String?): VpnProtocol? = entries.firstOrNull { it.wireValue == value }
     }
 }
+
+/** A restore can outlive its job on screen. ENDED keeps a late stop from being taken as a start. */
+internal enum class RestoreView { NONE, SHOWN, ENDED }
 
 internal data class VpnState(
     val status: VpnStatus = VpnStatus.IDLE,
@@ -64,7 +69,19 @@ internal data class VpnState(
     val recoveryIssue: String? = null,
     /** AmneziaWG shares WireGuard's lifecycle but has its own public protocol and identity. */
     val amnezia: Boolean = false,
+    // Internal only. Published and sampled together with the status the user can act on.
+    val restoreView: RestoreView = RestoreView.NONE,
 ) {
+    val showsRestore: Boolean get() = restoreView == RestoreView.SHOWN
+
+    /** IDLE ends a restore, including repeated stops. A connection replaces it. */
+    fun nextRestoreView(status: VpnStatus, restore: Boolean, systemStartInFlight: Boolean): RestoreView = when {
+        restore -> RestoreView.SHOWN
+        status == VpnStatus.IDLE -> if (restoreView == RestoreView.NONE) RestoreView.NONE else RestoreView.ENDED
+        status != VpnStatus.CONNECTED && showsRestore && systemStartInFlight -> RestoreView.SHOWN
+        else -> RestoreView.NONE
+    }
+
     /**
      * The recovery of the WireGuard tunnel the bridge holds (« Reconnexion… »), which its observer
      * follows. stealth_recovery_stalled is that of a tunnel of the Stealth preference that recovered a
@@ -72,8 +89,7 @@ internal data class VpnState(
      * the state says why it does not come back (AndroidVpnBridge.restartStealthOutboundLocked).
      */
     val isWireGuardRecovery: Boolean get() = protocol == VpnProtocol.WIREGUARD &&
-        status == VpnStatus.CONNECTING &&
-        messageCode in setOf("wireguard_waiting_network", "wireguard_recovering", "stealth_recovery_stalled")
+        status == VpnStatus.CONNECTING && messageCode in WIREGUARD_RECOVERY_CODES
 
     /** The OpenVPN recovery of the tunnel the bridge holds (« Reconnexion… »). */
     val isOpenVpnRecovery: Boolean get() = protocol == VpnProtocol.OPENVPN &&
@@ -90,18 +106,18 @@ internal data class VpnState(
         isSystemRestore && systemProtection["resume_state"] == "waiting_network"
 
     /** Stable protocol name used by Flutter and the diagnostic snapshot. */
-    val channelProtocol: String? get() = protocol?.let {
-        if (it == VpnProtocol.WIREGUARD && amnezia) "amneziawg" else it.wireValue
-    }
+    val channelProtocol: String? get() = if (protocol == VpnProtocol.WIREGUARD && amnezia) "amneziawg" else protocol?.wireValue
 
-    /** A failed read preserves an unknown first sample or the last successful one. */
-    fun withTunnelStatistics(statistics: TunnelStatistics?): VpnState = statistics?.let {
-        copy(
-            receivedBytes = it.receivedBytes,
-            sentBytes = it.sentBytes,
-            latestHandshakeMillis = it.latestHandshakeMillis,
-        )
-    } ?: this
+    /** Update all fields in one copy. A missing sample preserves counters, a valid one may clear the handshake. */
+    fun withTunnelStatistics(statistics: TunnelStatistics?, timestamp: Long = timestampMillis,
+        protection: Map<String, Any?> = systemProtection, termination: SessionTermination? = sessionTermination,
+        revocation: com.fuzevpn.android.openvpn.OpenVpnRevocationState? = openVpnRevocation) = copy(
+        receivedBytes = statistics?.receivedBytes ?: receivedBytes,
+        sentBytes = statistics?.sentBytes ?: sentBytes,
+        latestHandshakeMillis = if (statistics == null) latestHandshakeMillis else statistics.latestHandshakeMillis,
+        timestampMillis = timestamp, systemProtection = protection,
+        sessionTermination = termination, openVpnRevocation = revocation,
+    )
 
     fun toChannelMap(): Map<String, Any?> = buildMap {
         put("status", status.wireValue)

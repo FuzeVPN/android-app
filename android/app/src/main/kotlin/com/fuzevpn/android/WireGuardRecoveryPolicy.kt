@@ -224,6 +224,8 @@ internal class WireGuardRecoveryPolicy(
         enter(if (physical.available) State.CONNECTED else State.WAITING_NETWORK)
     }
 
+    fun tracks(tunnelInstance: Long) = instance == tunnelInstance
+
     fun stop() {
         instance = null; baseline = null; connectedStatistics = null; preLossHandshake = null
         awaited = null
@@ -270,7 +272,7 @@ internal class WireGuardRecoveryPolicy(
     }
 
     fun observe(tunnelInstance: Long, networkGeneration: Long, statistics: TunnelStatistics?) {
-        if (instance != tunnelInstance || network.generation != networkGeneration ||
+        if (!tracks(tunnelInstance) || network.generation != networkGeneration ||
             !network.available || statistics == null) return
         // statistics() returns an empty value while the requested peer is
         // absent. It must not lower a known baseline to zero and make the

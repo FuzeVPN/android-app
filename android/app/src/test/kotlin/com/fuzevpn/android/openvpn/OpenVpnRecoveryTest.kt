@@ -129,6 +129,23 @@ class OpenVpnRecoveryTest {
         assertEquals(-1, events.callback(generation, -1) { fail("TUN created after revocation"); 0 })
     }
 
+    @Test fun theInterruptedSessionChoosesItsRecoveryBeforeSpendingTheFailureRetry() {
+        val policy = OpenVpnRecoveryPolicy()
+        policy.newRequest()
+        policy.connected(1)
+        assertTrue(policy.networkLost(1))
+        assertEquals(RecoveryAction.STOP, policy.interruption(1, reconnect = false))
+        assertEquals(RecoveryAction.NETWORK_CHANGE, policy.interruption(1, reconnect = true))
+        policy.connected(2)
+        assertEquals(RecoveryAction.STOP, policy.interruption(1, reconnect = true))
+        assertEquals(RecoveryAction.SINGLE_RETRY, policy.interruption(2, reconnect = true))
+        policy.connected(3)
+        assertEquals(RecoveryAction.REPEATED, policy.interruption(3, reconnect = true))
+        assertEquals(RecoveryAction.STOP, policy.interruption(3, reconnect = true))
+        policy.cancel()
+        assertEquals(RecoveryAction.STOP, policy.interruption(3, reconnect = true))
+    }
+
     @Test fun onlyAnExplicitRequestRearmsRecovery() {
         val policy = OpenVpnRecoveryPolicy()
         policy.newRequest()

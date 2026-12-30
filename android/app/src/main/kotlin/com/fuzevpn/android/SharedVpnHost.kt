@@ -61,10 +61,7 @@ internal object SharedVpnHost {
                     // A revoked VPN is never restored after a process death: disarm now.
                     val release = runtime.holdProcessRestart()
                     val event = runtime.captureHostLoss(revoked = true)
-                    callbackHandler.post {
-                        if (event.second) runtime.onVpnHostLost("tun_permission_revoked", event.first, release)
-                        else release()
-                    }
+                    callbackHandler.post { runtime.onVpnHostLost("tun_permission_revoked", event, release) }
                     null
                 }
                 "onHostDestroyed" -> {
@@ -75,7 +72,7 @@ internal object SharedVpnHost {
                     val release = runtime.holdProcessRestart()
                     val event = runtime.captureHostLoss(revoked = false)
                     callbackHandler.post {
-                        if (event.second) runtime.onVpnHostLost("vpn_host_destroyed", event.first, release)
+                        if (event != null) runtime.onVpnHostLost("vpn_host_destroyed", event, release)
                         else {
                             release()
                             // No tunnel or restore lost: an ERROR that said this host was kept says so no more.

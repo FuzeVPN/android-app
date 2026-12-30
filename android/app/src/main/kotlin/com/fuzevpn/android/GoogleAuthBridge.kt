@@ -35,15 +35,19 @@ internal class GoogleAuthBridge(
     private val channel = MethodChannel(messenger, "com.fuzevpn/google_auth")
     private val main = Handler(Looper.getMainLooper())
     private val executor = ContextCompat.getMainExecutor(appContext)
-    private val manager = CredentialManager.create(appContext)
+    // The bridge is registered at startup. Only sign-in and sign-out need the provider.
+    private val manager by lazy { CredentialManager.create(appContext) }
     private val gate = GoogleAuthFlowGate()
-    private val secureStore = SecureKeystoreStore(appContext)
+    // Open preferences on the same worker that reads or updates the pending intent.
+    private val secureStore by lazy { SecureKeystoreStore(appContext) }
     private val pendingAuthentication = GooglePendingAuthStorage(
         read = { slot -> secureStore.read(slot.scope, slot.key, removeCorrupt = false) },
         update = { values, deleted -> secureStore.updateSlotsAtomically(values, deleted) },
     )
     // Keystore decryption and commit() stay off the main thread; answers come back on it.
-    private val storageWorker = GooglePendingAuthWorker(GooglePendingAuthWorker.shared) { main.post(it) }
+    private val storageWorker by lazy {
+        GooglePendingAuthWorker(GooglePendingAuthWorker.shared) { main.post(it) }
+    }
     private var operation: Operation? = null
     private var hostResumed = false
     private var closed = false

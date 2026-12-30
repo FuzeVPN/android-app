@@ -24,8 +24,8 @@ class WireGuardNetworkObservationInstrumentedTest {
         .executeShellCommand(command).use { descriptor ->
             android.os.ParcelFileDescriptor.AutoCloseInputStream(descriptor).bufferedReader().readText().trim()
         }
-    private fun field(bridge: AndroidVpnBridge, name: String): Any? =
-        AndroidVpnBridge::class.java.getDeclaredField(name).apply { isAccessible = true }.get(bridge)
+    private fun field(owner: Any, name: String): Any? =
+        owner.javaClass.getDeclaredField(name).apply { isAccessible = true }.get(owner)
     private fun set(bridge: AndroidVpnBridge, name: String, value: Any?) =
         AndroidVpnBridge::class.java.getDeclaredField(name).apply { isAccessible = true }.set(bridge, value)
     private fun invoke(bridge: AndroidVpnBridge, name: String) =
@@ -70,7 +70,7 @@ class WireGuardNetworkObservationInstrumentedTest {
             radios.setAll(true)
             await("No initial physical network", 30_000) { hasPhysical() }
             @Suppress("UNCHECKED_CAST")
-            val tracker = field(bridge, "physicalNetworks") as PhysicalNetworkTracker<Network>
+            val tracker = field(field(bridge, "physicalNetworks")!!, "tracker") as PhysicalNetworkTracker<Network>
             val parcel = android.os.Parcel.obtain()
             val phantom = try {
                 parcel.writeInt(999_999)
@@ -80,11 +80,12 @@ class WireGuardNetworkObservationInstrumentedTest {
             tracker.update(phantom, true) // entry with no possible matching callback
             val instance = field(bridge, "tunnelInstanceEpoch") as AtomicLong
             instance.set(100)
-            set(bridge, "wireGuardRecoveryInstance", 100L)
             set(bridge, "activeSessionEpoch", (field(bridge, "sessionLifecycle") as SessionLifecycle).ticket())
             set(bridge, "activeProtocol", VpnProtocol.WIREGUARD)
             set(bridge, "currentState", VpnState(status = VpnStatus.CONNECTED, protocol = VpnProtocol.WIREGUARD))
-            (field(bridge, "wireGuardRecovery") as WireGuardRecoveryPolicy).start(100, tracker.snapshot())
+            val policy = field(bridge, "wireGuardRecovery") as WireGuardRecoveryPolicy
+            policy.start(instance.get(), tracker.snapshot())
+            assertTrue(policy.tracks(instance.get()))
             invoke(bridge, "startWireGuardRecoveryObserverLocked")
             // A preparation command changes this counter without ending the
             // established tunnel. Its connectivity observer must keep running.

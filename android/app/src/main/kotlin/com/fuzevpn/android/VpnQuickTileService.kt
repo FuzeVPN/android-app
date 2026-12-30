@@ -8,7 +8,6 @@ import android.content.Intent
 import android.os.Build
 import android.os.Process
 import android.os.SystemClock
-import android.provider.Settings
 import android.service.quicksettings.Tile
 import android.service.quicksettings.TileService
 import android.util.Log
@@ -392,12 +391,8 @@ class VpnQuickTileService : TileService() {
         // For a tile left behind while the device started, Android 14+ opens nothing and reports nothing, and
         // nothing tells that tile from the visible one. The visit is noted briefly then: long enough to stop
         // the VPN in settings that did open, too short to pass a later loss of the tunnel off as that stop.
-        val noted = runtime.noteStopSentToSettings(
-            unsure = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isStartingInstance(this))
-        val settings = Intent(Settings.ACTION_VPN_SETTINGS)
-            .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
-        // Some devices have no VPN settings activity (Settings.ACTION_VPN_SETTINGS).
-        try {
+        val unsure = Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE && isStartingInstance(this)
+        val opened = runtime.sendToVpnSettings(unsure) { settings ->
             if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.UPSIDE_DOWN_CAKE) {
                 val pending = PendingIntent.getActivity(
                     this,
@@ -410,10 +405,8 @@ class VpnQuickTileService : TileService() {
                 @Suppress("DEPRECATION")
                 startActivityAndCollapse(settings)
             }
-        } catch (_: RuntimeException) {
-            runtime.settingsVisitFailed(noted)
-            updateTile()
         }
+        if (!opened) updateTile()
     }
 
     companion object {

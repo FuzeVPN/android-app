@@ -48,9 +48,7 @@ class _AuthenticationDialogState extends State<AuthenticationDialog> {
     if (_dismissScheduled ||
         widget.controller.isAuthenticating ||
         !widget.controller.isSignedIn ||
-        profile?.isGuest != false ||
-        profile?.profileRedacted != false ||
-        profile?.canManageAccount != true) {
+        profile?.isPersonal != true) {
       return;
     }
     _dismissScheduled = true;

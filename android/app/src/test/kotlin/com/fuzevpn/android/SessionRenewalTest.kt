@@ -187,6 +187,51 @@ class SessionRenewalTest {
         assertNull(RefreshGrant.decode("""{"refresh_token":"$REFRESH_1","refresh_expires_at":"2027-11-08T13:00:00Z","x":"y"}"""))
     }
 
+    @Test fun renewalAndSystemResumeReadTheSameGrantButOnlyResumeRequiresUsability() {
+        // A different field order and spacing must survive in the digest of the original UTF-8 bytes.
+        val payload = """{"expires_at":"2026-11-14T12:00:00Z", "access_token":"é"}"""
+        assertEquals(AccessGrant("é", START), AccessGrant.decode(payload))
+        assertNull(validateSystemVpnSessionPayload(payload, START, START))
+        val session = validateSystemVpnSessionPayload(payload, START, START.plusSeconds(1))!!
+        assertEquals(START, session.expiresAt)
+        assertEquals("32f0db4f7cdbb04cb93e82df7223b6c6e2ea57e6a00723b18cb13cd619c6da0c", session.fingerprint)
+        assertNull(AccessGrant.decode(payload.replace(START.toString(), Instant.MIN.toString())))
+    }
+
+    @Test fun evenRenewableSessionsMustHaveAnIntactTwoFieldAccessPayload() {
+        val grant = AccessGrant("a".repeat(4096), START)
+        val largest = grant.encode().padEnd(8192)
+        assertEquals(grant, AccessGrant.decode(largest))
+        assertNotNull(validateSystemVpnSessionPayload(largest, START.minusSeconds(1)))
+        for (invalid in listOf(
+            largest + " ",
+            grant.copy(token = grant.token + "a").encode(),
+            grant.copy(token = "a\nb").encode(),
+            grant.copy(token = "   ").encode(),
+            """{"access_token":42,"expires_at":"$START"}""",
+            """{"access_token":"a","expires_at":42}""",
+            """{"access_token":"a","expires_at":"$START","extra":true}""",
+            """{"access_token":"a","expires_at":"tomorrow"}""",
+        )) {
+            assertNull(AccessGrant.decode(invalid))
+            assertNull(validateSystemVpnSessionPayload(invalid, START, START.plusSeconds(60)))
+        }
+    }
+
+    @Test fun sessionObjectsKeepTokensAndRequestIdentifiersOutOfTheirText() {
+        val grant = newAccess()
+        val values = listOf(
+            grant,
+            SessionAccess(SessionKind.RENEWABLE, grant.encode()),
+            RefreshGrant(REFRESH_1, START.plus(YEAR)),
+            PendingRenewal(SessionRenewalContract.REFRESH, REFRESH_1, ID),
+        )
+        for (value in values) {
+            assertTrue(value.toString().contains("redacted=true"))
+            for (secret in listOf(grant.token, REFRESH_1, ID)) assertFalse(value.toString().contains(secret))
+        }
+    }
+
     @Test fun anUpgradeIsWrittenBeforeItLeavesAndItsPairIsCommittedOnce() = runBlocking {
         classic()
         answers += { request ->
@@ -583,6 +628,27 @@ class SessionRenewalTest {
         assertEquals(SessionRenewalException.REFRESH_EXPIRED, error.code)
         assertTrue(sent.isEmpty())
         assertNull(memory[slots.pending])
+    }
+
+    @Test fun anEndWhileReacquiringTheTunnelPreventsTheRotationCommit() {
+        renewable(accessIn = Duration.ofMinutes(1))
+        val before = memory.toMap()
+        answers += { pair(it) }
+        val ending = object : SessionRenewalHost by host {
+            var locks = 0
+            override suspend fun <T> locked(block: () -> T): T {
+                if (++locks == 2) current = false
+                return block()
+            }
+        }
+        val error = assertThrows(VpnNativeException::class.java) {
+            runBlocking { renewal().ensureFresh(ACCOUNT, ending) }
+        }
+        assertEquals("session_operation_cancelled", error.code)
+        assertEquals(2, ending.locks)
+        assertTrue(commits.isEmpty())
+        assertNotNull(memory[slots.pending])
+        assertEquals(before, memory - slots.pending)
     }
 
     @Test fun anAnswerForASessionThatChangedMeanwhileIsNeverCommitted() = runBlocking {

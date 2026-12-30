@@ -1,5 +1,12 @@
 package com.fuzevpn.android.openvpn
 
+internal enum class RecoveryAction(val trace: String? = null) {
+    NETWORK_CHANGE("OpenVPN recovery: network change"),
+    SINGLE_RETRY("OpenVPN recovery: interruption, single retry"),
+    REPEATED("OpenVPN recovery: repeated interruption"),
+    STOP,
+}
+
 /**
  * The failure retry belongs to a user request, never to a successful automatic
  * restart. A physical network change is followed at most once per proven
@@ -15,24 +22,18 @@ internal class OpenVpnRecoveryPolicy {
     private var networkClaimGeneration = 0L
     private var repeatedClaimGeneration = 0L
 
+    /** Every earlier ticket becomes stale. No session is proven, lost or claimed yet. */
     @Synchronized fun newRequest(recoveryConsumed: Boolean = false): Long {
-        replaceRequest(retryUsed = recoveryConsumed)
-        return request
-    }
-
-    @Synchronized fun cancel() {
-        replaceRequest(retryUsed = true)
-    }
-
-    /** Every earlier ticket becomes stale; nothing is proven, lost or claimed for the new one. */
-    private fun replaceRequest(retryUsed: Boolean) {
-        request += 1
+        request++
         provenGeneration = 0L
-        used = retryUsed
+        used = recoveryConsumed
         lostGeneration = 0L
         networkClaimGeneration = 0L
         repeatedClaimGeneration = 0L
+        return request
     }
+
+    fun cancel() { newRequest(recoveryConsumed = true) }
 
     @Synchronized fun currentRequest() = request
     @Synchronized fun isCurrent(ticket: Long) = request == ticket
@@ -44,23 +45,31 @@ internal class OpenVpnRecoveryPolicy {
         provenGeneration = generation
     }
 
+    /** A network change leaves the single failure retry available. Only later failures wait longer. */
+    @Synchronized fun interruption(generation: Long, reconnect: Boolean): RecoveryAction = when {
+        !reconnect -> RecoveryAction.STOP
+        claimNetworkChange(generation) != null -> RecoveryAction.NETWORK_CHANGE
+        claim(generation) != null -> RecoveryAction.SINGLE_RETRY
+        claimRepeated(generation) != null -> RecoveryAction.REPEATED
+        else -> RecoveryAction.STOP
+    }
+
     @Synchronized fun claim(generation: Long): Long? {
-        if (used || generation == 0L || generation != provenGeneration) return null
+        if (used || !isProven(generation)) return null
         used = true
         return request
     }
 
     /** Marks an OS network loss for the proven session; false once a command cancelled it. */
     @Synchronized fun networkLost(generation: Long): Boolean {
-        if (generation == 0L || generation != provenGeneration) return false
+        if (!isProven(generation)) return false
         lostGeneration = generation
         return true
     }
 
     /** One claim per proven generation that lost a network; [claim]'s retry is untouched. */
     @Synchronized fun claimNetworkChange(generation: Long): Long? {
-        if (generation == 0L || generation != provenGeneration || lostGeneration != generation ||
-            networkClaimGeneration == generation) return null
+        if (!isProven(generation) || lostGeneration != generation || networkClaimGeneration == generation) return null
         networkClaimGeneration = generation
         return request
     }
@@ -70,7 +79,7 @@ internal class OpenVpnRecoveryPolicy {
      * covers, once per session. Null for another session or once a command cancelled the request.
      */
     @Synchronized fun claimRepeated(generation: Long): Long? {
-        if (generation == 0L || generation != provenGeneration || repeatedClaimGeneration == generation) return null
+        if (!isProven(generation) || repeatedClaimGeneration == generation) return null
         repeatedClaimGeneration = generation
         return request
     }

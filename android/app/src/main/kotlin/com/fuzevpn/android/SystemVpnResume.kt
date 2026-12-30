@@ -221,38 +221,24 @@ internal class SystemVpnResumeRegistry(
         return blocked
     }
 
-    /**
-     * Persist the OpenVPN failure-recovery budget before such a restart begins.
-     * It is deliberately never reset here: only [arm] after a new explicit,
-     * proven connection may reset it. Network-change restarts use
-     * [admitNetworkRecovery] and neither need nor spend it.
-     */
-    @Synchronized
-    fun consumeRecovery(sessionPayload: String, identityFingerprint: String): SystemVpnResumeRecord? {
-        revokeAcknowledgement()
-        val current = readRecord() ?: return null
-        if (current.status !in setOf(SystemVpnResumeStatus.READY, SystemVpnResumeStatus.RESERVED) ||
-            current.recoveryConsumed || !matchesCurrentSession(current, sessionPayload, identityFingerprint) ||
-            current.profile.protocol != VpnProtocol.OPENVPN
-        ) return null
-        val consumed = current.copy(recoveryConsumed = true)
-        writeRaw(consumed.encode())
-        return consumed
-    }
+    /** Only an explicit proven connection can restore a spent failure retry. */
+    fun consumeRecovery(sessionPayload: String, identityFingerprint: String) =
+        admitRecovery(sessionPayload, identityFingerprint, spend = true)
 
-    /**
-     * Same admission as [consumeRecovery], without requiring or spending the
-     * failure budget: a physical network change is not a failure retry. Never writes.
-     */
+    /** Network changes and repeated interruptions neither require nor spend the failure retry. */
+    fun admitNetworkRecovery(sessionPayload: String, identityFingerprint: String) =
+        admitRecovery(sessionPayload, identityFingerprint, spend = false)
+
     @Synchronized
-    fun admitNetworkRecovery(sessionPayload: String, identityFingerprint: String): SystemVpnResumeRecord? {
+    private fun admitRecovery(sessionPayload: String, identityFingerprint: String, spend: Boolean): SystemVpnResumeRecord? {
         revokeAcknowledgement()
         val current = readRecord() ?: return null
-        if (current.status !in setOf(SystemVpnResumeStatus.READY, SystemVpnResumeStatus.RESERVED) ||
-            !matchesCurrentSession(current, sessionPayload, identityFingerprint) ||
+        if (current.status != SystemVpnResumeStatus.READY && current.status != SystemVpnResumeStatus.RESERVED ||
+            spend && current.recoveryConsumed || !matchesCurrentSession(current, sessionPayload, identityFingerprint) ||
             current.profile.protocol != VpnProtocol.OPENVPN
         ) return null
-        return current
+        if (!spend) return current
+        return current.copy(recoveryConsumed = true).also { writeRaw(it.encode()) }
     }
 
     /**
@@ -321,18 +307,8 @@ internal fun validateSystemVpnSessionPayload(
     now: Instant = Instant.now(),
     renewableUntil: Instant? = null,
 ): SystemVpnResumeSession? = runCatching {
-    require(payload.length in 2..MAX_SESSION_PAYLOAD_CHARS)
-    val root = JSONObject(payload)
-    require(root.length() == 2)
-    require(root.has("access_token") && root.has("expires_at"))
-    val token = root.get("access_token") as? String ?: error("invalid_token")
-    require(token.isNotBlank() && token.length <= MAX_TOKEN_CHARS)
-    require(token.none(Char::isISOControl))
-    val expiryText = root.get("expires_at") as? String ?: error("invalid_expiry")
-    require(expiryText.length in 1..MAX_EXPIRY_CHARS)
-    val expiresAt = Instant.parse(expiryText)
-    require(expiresAt.isAfter(now) || renewableUntil?.isAfter(now) == true)
-    SystemVpnResumeSession(sha256Hex(payload), expiresAt)
+    val access = AccessGrant.parse(payload, now, renewableUntil) ?: return@runCatching null
+    SystemVpnResumeSession(sha256Hex(payload), access.expiresAt)
 }.getOrNull()
 
 internal enum class SystemVpnResumeStatus(internal val wireValue: String) {
@@ -359,9 +335,10 @@ internal data class SystemVpnResumeRecord(
     val errorCode: String?,
     val version: Int = FORMAT_VERSION,
 ) {
-    val profile: QuickTileProfile
-        get() = QuickTileProfile.decode(profilePayload)
-            ?: throw SystemVpnResumeException("system_vpn_resume_corrupt")
+    // Decode at most once per record. A copied or renewed record validates its own payload.
+    val profile: QuickTileProfile by lazy {
+        QuickTileProfile.decode(profilePayload) ?: throw SystemVpnResumeException("system_vpn_resume_corrupt")
+    }
 
     val isResumable: Boolean get() = status == SystemVpnResumeStatus.READY
 
@@ -404,7 +381,6 @@ internal data class SystemVpnResumeRecord(
                 ?: error("invalid_status")
             val profilePayload = root.get("profile_payload") as? String ?: error("invalid_profile")
             require(profilePayload.length in 2..MAX_PROFILE_PAYLOAD_CHARS)
-            require(QuickTileProfile.decode(profilePayload) != null)
             val sessionFingerprint = root.get("session_fingerprint") as? String ?: error("invalid_session")
             val profileFingerprint = root.get("profile_fingerprint") as? String ?: error("invalid_profile")
             val identityFingerprint = root.get("identity_fingerprint") as? String ?: error("invalid_identity")
@@ -432,7 +408,7 @@ internal data class SystemVpnResumeRecord(
                 recoveryConsumed = recoveryConsumed,
                 status = status,
                 errorCode = errorCode,
-            )
+            ).also { it.profile } // Reject malformed nested profiles even when a caller only reads the status.
         }.getOrNull()
     }
 }
@@ -441,7 +417,7 @@ internal class SystemVpnResumeException(val code: String) : IllegalStateExceptio
 
 private fun sha256Hex(value: String): String = MessageDigest.getInstance("SHA-256")
     .digest(value.toByteArray(StandardCharsets.UTF_8))
-    .joinToString("") { byte -> "%02x".format(byte) }
+    .toHexString()
 
 private fun requireFingerprint(value: String, errorCode: String) {
     if (!FINGERPRINT.matches(value)) throw SystemVpnResumeException(errorCode)
@@ -451,9 +427,6 @@ private fun requireErrorCode(value: String) {
     if (!ERROR_CODE.matches(value)) throw SystemVpnResumeException("system_vpn_resume_error_invalid")
 }
 
-private const val MAX_SESSION_PAYLOAD_CHARS = 8_192
-private const val MAX_TOKEN_CHARS = 4_096
-private const val MAX_EXPIRY_CHARS = 64
 private const val MAX_PROFILE_PAYLOAD_CHARS = 16_384
 private const val MAX_RECORD_CHARS = 32_768
 private val FINGERPRINT = Regex("[a-f0-9]{64}")

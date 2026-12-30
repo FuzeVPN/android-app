@@ -784,6 +784,35 @@ void main() {
     },
   );
 
+  test('a stalled profile read cannot hold the next account', () async {
+    final h = await _signedInGuest();
+    addTearDown(h.close);
+    await pumpEventQueue();
+    final pending = Completer<UserProfile>();
+    h.api.onMe = (_) => pending.future;
+    final oldRead = h.controller.refreshGuestAccount();
+    await pumpEventQueue();
+    h.api.onMe = null;
+    await h.controller.signOut();
+    expect(
+      await h.controller.signIn(
+        email: 'existing@example.test',
+        password: 'fixture-password',
+      ),
+      isTrue,
+    );
+    await pumpEventQueue();
+    h.api.meTokens.clear();
+    final nextRead = h.controller.refreshGuestAccount();
+    await pumpEventQueue();
+    expect(h.api.meTokens, ['registered-token']);
+    pending.complete(_guest());
+    expect(await oldRead, isFalse);
+    expect(await nextRead, isTrue);
+    expect(h.controller.token, 'registered-token');
+    expect(h.api.meTokens, ['registered-token']);
+  });
+
   test(
     'confirmed voluntary logout disables automatic guest recovery and retains its credential',
     () async {

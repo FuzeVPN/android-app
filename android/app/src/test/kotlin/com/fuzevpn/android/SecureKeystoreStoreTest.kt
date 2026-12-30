@@ -496,6 +496,43 @@ class SecureKeystoreStoreTest {
         assertEquals("dark", fixture.reopen().read(theme.scope, theme.key))
     }
 
+    @Test fun emptyOrConflictingBatchesFailBeforeEncryption() {
+        val fixture = Fixture()
+        val slot = SecureStorageKeyPolicy.accountSession(account)
+        fun rejected(code: String, action: () -> Unit) {
+            assertEquals(code, assertThrows(IllegalArgumentException::class.java, action).message)
+        }
+        with(fixture.store) {
+            rejected("storage_values_empty") { writeAtomically(scope, emptyMap()) }
+            rejected("storage_update_empty") { updateAtomically(scope, emptyMap(), emptySet()) }
+            rejected("storage_update_empty") { updateSlotsAtomically(emptyMap()) }
+            rejected("storage_update_conflict") { updateAtomically(scope, mapOf(slot.key to "new"), setOf(slot.key)) }
+            rejected("storage_update_conflict") { updateSlotsAtomically(mapOf(slot to "new"), setOf(slot)) }
+        }
+        assertTrue(fixture.keys.requests.isEmpty())
+        assertEquals(0, fixture.encrypted.commits)
+    }
+
+    @Test fun updatesOfTheSameKeyInDifferentScopesCommitTogetherOrNotAtAll() {
+        val fixture = Fixture()
+        val former = SecureStorageKeyPolicy.accountSession(account)
+        val current = SecureStorageKeyPolicy.accountSession("other-account")
+        fixture.store.write(former.scope, former.key, "old")
+        val invalid = assertThrows(IllegalArgumentException::class.java) {
+            fixture.store.updateSlotsAtomically(mapOf(current to "new"), setOf(former, former.copy(key = ":")))
+        }
+        assertEquals("invalid_storage_key", invalid.message)
+        assertEquals(1, fixture.encrypted.commits)
+        assertEquals("old", fixture.store.read(former.scope, former.key))
+        assertNull(fixture.store.read(current.scope, current.key))
+
+        fixture.store.updateSlotsAtomically(mapOf(current to "new"), setOf(former))
+        assertEquals(2, fixture.encrypted.commits)
+        val reopened = fixture.reopen()
+        assertNull(reopened.read(former.scope, former.key))
+        assertEquals("new", reopened.read(current.scope, current.key))
+    }
+
     @Test fun failedEncryptionNeverPartiallyPublishesAnAtomicReplacement() {
         val fixture = Fixture()
         fixture.store.writeAtomically(scope, mapOf("profile" to "old-profile", "certificate" to "old-cert"))

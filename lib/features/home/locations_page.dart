@@ -54,10 +54,8 @@ class _LocationsPageState extends State<LocationsPage> {
   bool get _p2pOnly => _filter == _LocationFilter.p2p;
 
   /// The locations the page browses under the current filter.
-  List<Location> _catalogue(VpnAppController controller) => _p2pOnly
-      ? controller.locations
-            .where((location) => location.p2pAllowed)
-            .toList(growable: false)
+  Iterable<Location> _catalogue(VpnAppController controller) => _p2pOnly
+      ? controller.locations.where((location) => location.p2pAllowed)
       : controller.locations;
 
   void _setFilter(_LocationFilter filter) {
@@ -76,22 +74,28 @@ class _LocationsPageState extends State<LocationsPage> {
   void _catalogueChanged() {
     final browsing = _browsing;
     if (browsing == null) return;
-    final country = groupLocations(
-      _catalogue(widget.controller),
-      languageCode: 'en',
-    ).where((group) => group.countryCode == browsing.countryCode).firstOrNull;
-    final cityExists =
-        country?.cities.any((city) => city.key == browsing.cityKey) ?? false;
-    if (country == null || (browsing.cityKey != null && !cityExists)) {
-      setState(() {
-        _browsing = country == null
-            ? null
-            : (countryCode: browsing.countryCode, cityKey: null);
-      });
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
-      });
+    // Validate the path even while search or favorites hide it. Only the
+    // visible hierarchy needs translated labels and a sorted catalogue.
+    var countryExists = false;
+    for (final location in _catalogue(widget.controller)) {
+      if (normalizeLocationCountryCode(location.countryCode) !=
+          browsing.countryCode) {
+        continue;
+      }
+      countryExists = true;
+      if (browsing.cityKey == null ||
+          normalizeLocationSearch(location.city) == browsing.cityKey) {
+        return;
+      }
     }
+    setState(() {
+      _browsing = countryExists
+          ? (countryCode: browsing.countryCode, cityKey: null)
+          : null;
+    });
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted && _scroll.hasClients) _scroll.jumpTo(0);
+    });
   }
 
   @override
@@ -284,7 +288,10 @@ class _LocationsPageState extends State<LocationsPage> {
       final language = Localizations.localeOf(context).toLanguageTag();
       final query = _search.text.trim();
       final catalogue = _catalogue(controller);
-      final groups = groupLocations(catalogue, languageCode: language);
+      final flat = _favoritesOnly || query.isNotEmpty;
+      final groups = flat
+          ? const <LocationCountryGroup>[]
+          : groupLocations(catalogue, languageCode: language);
       final browsing = _browsing;
       final country = groups
           .where((group) => group.countryCode == browsing?.countryCode)
@@ -292,19 +299,26 @@ class _LocationsPageState extends State<LocationsPage> {
       final city = country?.cities
           .where((group) => group.key == browsing?.cityKey)
           .firstOrNull;
-      final flat = _favoritesOnly || query.isNotEmpty;
       final hasBack = flat || country != null || _p2pOnly;
-      final visible = catalogue
-          .where((location) {
-            return (!_favoritesOnly ||
-                    controller.isFavoriteLocation(location.id)) &&
-                locationMatchesQuery(location, query, language);
-          })
-          .toList(growable: false);
+      final servers = flat
+          ? [
+              for (final location in catalogue)
+                if ((!_favoritesOnly ||
+                        controller.isFavoriteLocation(location.id)) &&
+                    (query.isEmpty ||
+                        locationMatchesQuery(location, query, language)))
+                  location,
+            ]
+          : city?.servers;
       final scheme = Theme.of(context).colorScheme;
-      final servers = flat ? visible : city?.servers;
       final resultCount =
           servers?.length ?? country?.cities.length ?? groups.length;
+      // An empty catalogue always needs its own refresh action. Otherwise,
+      // the favorites filter cannot report an empty result until it is read.
+      final favoritesUnknown =
+          _favoritesOnly &&
+          controller.locations.isNotEmpty &&
+          (controller.favoritesLoading || controller.favoritesLoadFailed);
       final countKey = servers != null
           ? 'locations.serverCount'
           : country != null
@@ -569,7 +583,7 @@ class _LocationsPageState extends State<LocationsPage> {
                     selectionEnabled: !_confirmingChange,
                   ),
                 ),
-            ] else if (!controller.isLoadingLocations)
+            ] else if (!controller.isLoadingLocations && !favoritesUnknown)
               _LocationsEmptyState(
                 isCatalogEmpty: controller.locations.isEmpty,
                 isFavoritesOnly: _favoritesOnly,

@@ -21,3 +21,25 @@ internal fun Throwable.isTransientStorageFailure(): Boolean {
     }
     return false
 }
+
+internal fun messageCode(error: Throwable, fallback: String): String =
+    (error as? VpnNativeException)?.code
+        ?: (error as? SecureStorageException)?.code
+        ?: (error as? SystemVpnResumeException)?.code
+        ?: fallback
+
+internal val STORAGE_REFUSAL_CODES =
+    setOf("secure_storage_read_failed", "secure_storage_write_failed", "openvpn_identity_store_failed")
+
+/** Never retry an unconfirmed stop. An identity failure with a known cause must be judged by it. */
+internal fun storageRefused(error: Exception): Boolean {
+    val code = (error as? VpnNativeException)?.code
+    if (code == "wireguard_stop_timeout" || code == "openvpn_stop_timeout") return false
+    return error.isTransientStorageFailure() || error.cause == null && code in STORAGE_REFUSAL_CODES
+}
+
+/** Report the storage's own code even when a controller wrapped it. */
+internal fun storageRefusalCode(error: Exception): String {
+    val refusal = generateSequence<Throwable>(error) { it.cause }.firstNotNullOfOrNull { it as? SecureStorageException }
+    return messageCode(refusal ?: error, "system_vpn_resume_storage_failed")
+}

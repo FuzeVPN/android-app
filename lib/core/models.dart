@@ -797,6 +797,10 @@ class UserProfile {
 
   bool get isGuest => identityKind == 'guest';
 
+  /// A personal profile with permission to manage the account. VPN access
+  /// and session renewal have independent eligibility rules.
+  bool get isPersonal => !isGuest && canManageAccount && !profileRedacted;
+
   /// Null represents the current public API's unknown status.
   final bool? emailVerified;
 

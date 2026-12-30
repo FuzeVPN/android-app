@@ -64,7 +64,117 @@ class _GatedPreferences extends SessionPreferences {
   }
 }
 
+class _DelayedSnapshot extends SessionTunnel {
+  final requested = Completer<void>();
+  final release = Completer<void>();
+
+  @override
+  Future<VpnRuntimeState> getState() async {
+    final snapshot = await super.getState();
+    if (!requested.isCompleted) {
+      requested.complete();
+      await release.future;
+    }
+    return snapshot;
+  }
+}
+
 void main() {
+  for (final hasAccount in [true, false]) {
+    test(
+      'a connection event supersedes a delayed idle startup snapshot (account: $hasAccount)',
+      () async {
+        final tunnel = _DelayedSnapshot();
+        final store = SessionStore(tunnel, nativeModel: true);
+        if (hasAccount) {
+          store.activeUser = accountB.userId;
+          store.accountSessions[accountB.userId] = session('token-b');
+        }
+        final controller = VpnAppController(
+          api: SessionApi(),
+          sessionStore: store,
+          preferences: SessionPreferences(),
+          tunnel: tunnel,
+        );
+        addTearDown(() async {
+          controller.dispose();
+          await tunnel.close();
+        });
+        final starting = controller.initialize();
+        await tunnel.requested.future;
+        tunnel.emit(connectedAt(paris));
+        await pumpEventQueue();
+        expect(controller.isConnected, isTrue);
+        tunnel.release.complete();
+        await starting;
+        expect(controller.isConnected, hasAccount);
+        if (hasAccount) {
+          expect(controller.tunnelState.locationId, paris.id);
+          expect(store.causes, isEmpty);
+        } else {
+          // Observing a live orphan still requires the confirmed native stop.
+          expect(store.causes, [SessionEndCause.abandoned]);
+        }
+      },
+    );
+  }
+
+  test(
+    'a native end received during the startup snapshot prevents admission',
+    () async {
+      final tunnel = _DelayedSnapshot();
+      final store = SessionStore(tunnel, nativeModel: true)
+        ..activeUser = accountB.userId
+        ..accountSessions[accountB.userId] = session('token-b');
+      final controller = VpnAppController(
+        api: SessionApi(),
+        sessionStore: store,
+        preferences: SessionPreferences(),
+        tunnel: tunnel,
+      );
+      addTearDown(() async {
+        controller.dispose();
+        await tunnel.close();
+      });
+      final starting = controller.initialize();
+      await tunnel.requested.future;
+      tunnel.emit(_endInProgress);
+      await pumpEventQueue();
+      expect(controller.sessionTermination?.inProgress, isTrue);
+      tunnel.release.complete();
+      await starting;
+      expect(store.causes, [SessionEndCause.abandoned]);
+      expect(controller.isSignedIn, isFalse);
+      expect(store.stored, isNull);
+    },
+  );
+
+  test('a fresh startup snapshot settles a native end even if the last event '
+      'was lost', () async {
+    final tunnel = SessionTunnel();
+    final store = SessionStore(tunnel, nativeModel: true);
+    final preferences = _GatedPreferences();
+    final controller = VpnAppController(
+      api: SessionApi(),
+      sessionStore: store,
+      preferences: preferences,
+      tunnel: tunnel,
+    );
+    addTearDown(() async {
+      controller.dispose();
+      await tunnel.close();
+    });
+    final starting = controller.initialize();
+    tunnel.emit(_endInProgress);
+    await pumpEventQueue();
+    expect(controller.sessionTermination?.inProgress, isTrue);
+    tunnel.state = _endComplete; // No event, only the snapshot can tell Dart.
+    preferences.read.complete();
+    await starting;
+    expect(controller.sessionTermination, isNull);
+    expect(store.causes, isEmpty);
+  });
+
   test('an end native code runs for a cause that joined after the first end '
       'was settled leaves the cleanup page once it completes', () async {
     final tunnel = SessionTunnel();

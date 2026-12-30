@@ -6,10 +6,11 @@
 
 #include <algorithm>
 #include <array>
+#include <bitset>
 #include <cctype>
 #include <cstring>
+#include <initializer_list>
 #include <set>
-#include <sstream>
 #include <string>
 #include <utility>
 #include <vector>
@@ -29,6 +30,13 @@ constexpr std::string_view kCaBegin = "-----BEGIN CERTIFICATE-----";
 constexpr std::string_view kCaEnd = "-----END CERTIFICATE-----";
 constexpr std::string_view kTlsCryptV2Begin = "-----BEGIN OpenVPN tls-crypt-v2 client key-----";
 constexpr std::string_view kTlsCryptV2End = "-----END OpenVPN tls-crypt-v2 client key-----";
+
+// Required exactly once in either address family. Compare whole canonical
+// lines so that presence, uniqueness and the allowed value share one list.
+constexpr auto kRequiredLines = std::to_array<std::string_view>({
+    "client", "dev tun", "proto udp4", "nobind", "remote-cert-tls server",
+    "EXTERNAL_PKI true", "AUTOLOGIN true", "auth-nocache", "allow-compression no",
+});
 
 // Which part of the profile a line belongs to: directives or an inline block.
 enum class Section { kDirectives, kCa, kTlsCryptV2 };
@@ -153,7 +161,7 @@ bool IsPrintableProfileText(std::string_view text) {
   return true;
 }
 
-bool IsExact(std::vector<std::string_view> words,
+bool IsExact(const std::vector<std::string_view>& words,
              std::initializer_list<std::string_view> expected) {
   return words.size() == expected.size() &&
          std::equal(words.begin(), words.end(), expected.begin());
@@ -225,20 +233,11 @@ std::optional<ValidatedProfile> ProfileValidator::Validate(
     return reject(ProfileFailure::kInvalidIdentityAlias);
   }
 
-  bool has_client = false;
-  bool has_dev_tun = false;
-  bool has_proto = false;
+  std::bitset<kRequiredLines.size()> seen;
   bool has_remote = false;
-  bool has_nobind = false;
-  bool has_remote_cert_tls = false;
   bool has_verify_name = false;
-  bool has_auth_nocache = false;
-  bool has_no_compression = false;
   bool has_block_ipv6 = false;
-  bool has_ipv6_filter = false;
   bool has_data_ciphers = false;
-  bool has_external_pki = false;
-  bool has_autologin = false;
   bool has_ca = false;
   bool has_tls_crypt_v2 = false;
   bool has_route_ipv6_filter = false;
@@ -339,29 +338,22 @@ std::optional<ValidatedProfile> ProfileValidator::Validate(
       return reject(ProfileFailure::kForbiddenDirective);
     }
 
+    const auto fixed = std::find(kRequiredLines.begin(), kRequiredLines.end(), line);
+    if (fixed != kRequiredLines.end()) {
+      const auto index = static_cast<size_t>(fixed - kRequiredLines.begin());
+      if (seen.test(index)) return reject(ProfileFailure::kForbiddenDirective);
+      seen.set(index);
+      continue;
+    }
+
     const std::vector<std::string_view> words = Words(line);
     if (words.empty()) continue;
-    if (IsExact(words, {"client"})) {
-      if (has_client) return reject(ProfileFailure::kForbiddenDirective);
-      has_client = true;
-    } else if (IsExact(words, {"dev", "tun"})) {
-      if (has_dev_tun) return reject(ProfileFailure::kForbiddenDirective);
-      has_dev_tun = true;
-    } else if (IsExact(words, {"proto", "udp4"})) {
-      if (has_proto) return reject(ProfileFailure::kForbiddenDirective);
-      has_proto = true;
-    } else if (words[0] == "remote") {
+    if (words[0] == "remote") {
       if (has_remote || words.size() != 3 || !IsIpv4(words[1]) || words[2] != "1194") {
         return reject(ProfileFailure::kInvalidRemote);
       }
       has_remote = true;
       result.remote_ipv4.assign(words[1]);
-    } else if (IsExact(words, {"nobind"})) {
-      if (has_nobind) return reject(ProfileFailure::kForbiddenDirective);
-      has_nobind = true;
-    } else if (IsExact(words, {"remote-cert-tls", "server"})) {
-      if (has_remote_cert_tls) return reject(ProfileFailure::kForbiddenDirective);
-      has_remote_cert_tls = true;
     } else if (words[0] == "verify-x509-name") {
       if (has_verify_name || words.size() != 3 || words[2] != "name" ||
           !IsName(words[1])) {
@@ -369,18 +361,6 @@ std::optional<ValidatedProfile> ProfileValidator::Validate(
       }
       has_verify_name = true;
       result.verification_name.assign(words[1]);
-    } else if (IsExact(words, {"EXTERNAL_PKI", "true"})) {
-      if (has_external_pki) return reject(ProfileFailure::kForbiddenDirective);
-      has_external_pki = true;
-    } else if (IsExact(words, {"AUTOLOGIN", "true"})) {
-      if (has_autologin) return reject(ProfileFailure::kForbiddenDirective);
-      has_autologin = true;
-    } else if (IsExact(words, {"auth-nocache"})) {
-      if (has_auth_nocache) return reject(ProfileFailure::kForbiddenDirective);
-      has_auth_nocache = true;
-    } else if (IsExact(words, {"allow-compression", "no"})) {
-      if (has_no_compression) return reject(ProfileFailure::kForbiddenDirective);
-      has_no_compression = true;
     } else if (IsExact(words, {"block-ipv6"})) {
       if (has_block_ipv6) return reject(ProfileFailure::kForbiddenDirective);
       has_block_ipv6 = true;
@@ -401,12 +381,10 @@ std::optional<ValidatedProfile> ProfileValidator::Validate(
       // Each filter once: repeated lines could overflow Core's option budget.
       if (has_route_ipv6_filter) return reject(ProfileFailure::kForbiddenDirective);
       has_route_ipv6_filter = true;
-      has_ipv6_filter = true;
     } else if (IsExact(words, {"pull-filter", "ignore", "ifconfig-ipv6"}) ||
                IsExact(words, {"pull-filter", "ignore", "\"ifconfig-ipv6\""})) {
       if (has_ifconfig_ipv6_filter) return reject(ProfileFailure::kForbiddenDirective);
       has_ifconfig_ipv6_filter = true;
-      has_ipv6_filter = true;
     } else {
       // This excludes scripts, management, proxy, username/password auth,
       // compression, arbitrary files, static routes and unknown directives.
@@ -415,11 +393,10 @@ std::optional<ValidatedProfile> ProfileValidator::Validate(
   }
 
   if (section != Section::kDirectives) return reject(ProfileFailure::kForbiddenDirective);
-  if (!(has_client && has_dev_tun && has_proto && has_remote && has_nobind &&
-        has_remote_cert_tls && has_verify_name && has_auth_nocache &&
-        has_no_compression && ProfileIpv6Allowed(dual_stack, has_block_ipv6, has_ipv6_filter) && has_data_ciphers &&
-        has_external_pki && has_autologin && has_ca && has_tls_crypt_v2 &&
-        !result.dns_servers.empty())) {
+  const bool has_ipv6_filter = has_route_ipv6_filter || has_ifconfig_ipv6_filter;
+  if (!seen.all() || !has_remote || !has_verify_name || !has_data_ciphers ||
+      !has_ca || !has_tls_crypt_v2 || result.dns_servers.empty() ||
+      !ProfileIpv6Allowed(dual_stack, has_block_ipv6, has_ipv6_filter)) {
     return reject(ProfileFailure::kMissingRequiredDirective);
   }
 

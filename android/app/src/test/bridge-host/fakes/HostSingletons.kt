@@ -70,8 +70,17 @@ internal object SharedVpnHost {
         if (Thread.currentThread().name == "harness-main") {
             HarnessControl.mainSystemFlagsGate?.let { gate -> HarnessControl.mainSystemFlagsGate = null; gate.hold() }
         } else {
-            HarnessControl.workerSystemFlagsGate?.let { gate -> HarnessControl.workerSystemFlagsGate = null; gate.hold() }
+            HarnessControl.workerSystemFlagsGate?.let { gate ->
+                HarnessControl.workerSystemFlagsGate = null
+                val reply = HarnessControl.workerSystemFlagsReply
+                HarnessControl.workerSystemFlagsReply = null
+                gate.hold()
+                return currentFlags().also { reply?.hold() }
+            }
         }
+        return currentFlags()
+    }
+    private fun currentFlags(): Pair<Boolean?, Boolean?> {
         // As the real one: below Android 10 (SDK < Q) the host's answers are never read.
         if (android.os.Build.VERSION.SDK_INT < android.os.Build.VERSION_CODES.Q) return null to null
         if (HarnessControl.flagsNeedAHost && !HarnessControl.hostRunning) return null to null
@@ -101,6 +110,7 @@ internal object SharedVpnHost {
         HarnessControl.hostRunning = true
         // ActivityManager reuses the record a dead process left: the new host's notification replaces its own.
         HarnessControl.orphanedHostNotification = null
+        HarnessControl.hostStartGate?.let { HarnessControl.hostStartGate = null; it.hold() }
     }
     /** False while the host is not in the foreground yet (HarnessControl.hostLateChecks), as a busy main thread delays it. */
     fun awaitRunning(timeoutMillis: Long): Boolean {

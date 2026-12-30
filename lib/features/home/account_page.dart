@@ -1075,9 +1075,7 @@ class _LegalCard extends StatelessWidget {
           ),
         ),
         const Divider(height: 1),
-        if (controller.profile?.canManageAccount == true &&
-            controller.profile?.isGuest != true &&
-            controller.profile?.profileRedacted != true) ...[
+        if (controller.profile?.isPersonal == true) ...[
           ListTile(
             key: const ValueKey('delete-account'),
             leading: const _AccountIcon(

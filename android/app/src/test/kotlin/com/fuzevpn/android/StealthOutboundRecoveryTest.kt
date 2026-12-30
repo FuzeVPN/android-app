@@ -33,7 +33,9 @@ class StealthOutboundRecoveryTest {
     // The pauses grew on a network that blocked every candidate, and say nothing of another one.
     @Test fun anotherNetworkWithoutAnOutageGivesEachCandidateAPlainWindowAgain() {
         twoRoundsWithoutProof()
+        assertTrue(recovery.triedEveryCandidate)
         assertEquals(Action.NONE, at(80_500, State.RECOVERING, networks = 1))
+        assertFalse(recovery.triedEveryCandidate)
         // The candidate in place first has its own window there.
         assertEquals(Action.NONE, at(88_499, State.RECOVERING, networks = 1))
         assertEquals(Action.NEXT, at(88_500, State.RECOVERING, networks = 1))
@@ -41,6 +43,11 @@ class StealthOutboundRecoveryTest {
         // Networks that come and go do not put the next candidate off for ever.
         assertEquals(Action.NONE, at(100_000, State.RECOVERING, networks = 2))
         assertEquals(Action.NEXT, at(104_500, State.RECOVERING, networks = 3))
+        // Two switches on network 1 cannot count towards the three needed on network 3.
+        assertFalse(recovery.triedEveryCandidate)
+        assertEquals(Action.NEXT, at(112_500, State.RECOVERING, networks = 3))
+        assertEquals(Action.NEXT, at(120_500, State.RECOVERING, networks = 3))
+        assertTrue(recovery.triedEveryCandidate)
     }
 
     @Test fun theNetworkAfterAnOutageStartsWithoutTheEarlierPauses() {

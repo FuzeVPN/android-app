@@ -99,7 +99,10 @@ class MaintainedReleaseTest(unittest.TestCase):
         font_names = ['APP10 recovery controls remain reachable'] + [f'disconnected status keeps its word {i}' for i in range(6)]
         (directory/'flutter-fonts.log').write_text(flutter_log(font_names), encoding='utf-8')
         (directory/'python-tests.log').write_text(f"Ran {floors['python']} tests in 0.01s\n\nOK\n", encoding='utf-8')
-        (directory/'buildsrc.log').write_text('AndroidManifestPolicy: 1 checks passed\nNativeBundlePolicy: 1 checks passed\nDebugApiBaseUrl: 1 checks passed\nWireGuard AAR policy: 1 tests passed\n', encoding='utf-8')
+        (directory/'buildsrc.log').write_text(
+            'AndroidManifestPolicy: 43 checks passed.\nDebugApiBaseUrl: 28 checks passed\n'
+            'NativeBundlePolicy: 22 checks passed; fixtures: temp\nWireGuard AAR policy: 31 tests passed\n',
+            encoding='utf-8')
         (directory/'java-version.txt').write_text('synthetic JDK metadata', encoding='utf-8')
         (directory/'lint-results-debug.xml').write_text('<issues/>', encoding='utf-8')
         (directory/'lint-vital-release.txt').write_text('No issues found.\n', encoding='utf-8')
@@ -116,7 +119,10 @@ class MaintainedReleaseTest(unittest.TestCase):
         (directory/'wireguard-gate').mkdir()
         (directory/'wireguard-gate/results.json').write_text(json.dumps(gate), encoding='utf-8')
         (directory/'dependency-integrity').mkdir()
-        (directory/'dependency-integrity/results.json').write_text(json.dumps([{'passed': True}]*4), encoding='utf-8')
+        probes = [{'name': 'approved-dependency', 'passed': True, 'expectedRejection': False, 'exitCode': 0}]
+        for name in ('altered-checksum', 'changed-lock-version', 'missing-lock-state'):
+            probes.append({'name': name, 'passed': True, 'expectedRejection': True, 'exitCode': 1})
+        (directory/'dependency-integrity/results.json').write_text(json.dumps(probes), encoding='utf-8')
         # A complete synthetic report at the current mandatory host floors.
         for name, count in helper.HOST_JUNIT_MINIMUMS.items():
             folder = directory/name

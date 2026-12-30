@@ -1289,6 +1289,37 @@ void main() {
       },
     );
 
+    testWidgets('a retry after timeout owns the only clear when native '
+        'logout finally answers', (tester) async {
+      final h = _Harness();
+      addTearDown(h.close);
+      h.native
+        ..renewable = true
+        ..stored = _session('access-old', const Duration(days: 1));
+      final starting = h.controller.initialize();
+      await tester.pump();
+      await starting;
+      await tester.pump();
+      expect(h.controller.isSignedIn, isTrue);
+
+      final gate = h.native.logoutGate = Completer<void>();
+      final ending = h.controller.signOut();
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 31));
+      await ending;
+      expect(h.controller.sessionTermination?.inProgress, isFalse);
+
+      final retry = h.controller.retrySessionTermination();
+      await tester.pump();
+      expect(h.controller.sessionTermination?.inProgress, isTrue);
+      expect(h.native.calls, isNot(contains('clear')));
+      gate.complete();
+      await tester.pump();
+      await retry;
+      expect(h.native.calls.where((call) => call == 'clear'), ['clear']);
+      expect(h.controller.sessionTermination, isNull);
+    });
+
     testWidgets('storage is never cleared before the native logout '
         'answered', (tester) async {
       final h = _Harness();

@@ -7,9 +7,9 @@ internal class ExpectedDeviceIdentity private constructor(private val deviceId: 
     }
 
     companion object {
-        fun fromArguments(arguments: Map<String, Any?>): ExpectedDeviceIdentity {
-            if (!arguments.containsKey("expected_device_id")) throw VpnNativeException("invalid_arguments")
-            val value = arguments["expected_device_id"]
+        fun fromArguments(arguments: Map<String, Any?>, key: String = "expected_device_id"): ExpectedDeviceIdentity {
+            if (!arguments.containsKey(key)) throw VpnNativeException("invalid_arguments")
+            val value = arguments[key]
             if (value != null && (value !is String || value.isBlank() || value.length > 160 ||
                     value.any(Char::isISOControl))) throw VpnNativeException("invalid_arguments")
             return ExpectedDeviceIdentity(value)

@@ -1332,7 +1332,7 @@ internal class OpenVpnController(context: Context, private val patience: Storage
         } catch (error: Exception) {
             throw storageFailure(error, "openvpn_identity_store_failed")
         }
-        return identityForGeneration(accountId, deviceId, generation)
+        return if (generation == legacy.generation) legacy else identityForGeneration(accountId, deviceId, generation)
     }
 
     private fun pendingRenewalIdentityFor(accountId: String, deviceId: String): ActiveSession {
@@ -1379,23 +1379,21 @@ internal class OpenVpnController(context: Context, private val patience: Storage
         deviceId: String,
         generation: IdentityGeneration,
     ): ActiveSession {
-        try {
+        val scope = try {
             SecureKeystoreStore.accountScope(accountId)
         } catch (error: Exception) {
             throw VpnNativeException("invalid_account_id", error)
         }
         if (!isSafeIdentifier(deviceId)) throw VpnNativeException("invalid_device_id")
-        val scope = SecureKeystoreStore.accountScope(accountId)
         val baseId = sha256(deviceId).take(40)
         val id = if (generation == IdentityGeneration.LEGACY) baseId else "$baseId.b"
-        val aliasSuffix = if (generation == IdentityGeneration.LEGACY) baseId else "$baseId.b"
         return ActiveSession(
             accountId = accountId,
             deviceId = deviceId,
             scope = scope,
             baseIdentityId = baseId,
             identityId = id,
-            identityAlias = "${accountAliasPrefix(accountId)}$aliasSuffix",
+            identityAlias = "${accountAliasPrefix(accountId)}$id",
             generation = generation,
         )
     }
@@ -1423,7 +1421,7 @@ internal class OpenVpnController(context: Context, private val patience: Storage
 
     private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
         .digest(value.toByteArray(StandardCharsets.UTF_8))
-        .joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        .toHexString()
 
     private fun readResumeIdentityValue(
         identity: ActiveSession,
@@ -1442,7 +1440,7 @@ internal class OpenVpnController(context: Context, private val patience: Storage
             digest.update(component.toByteArray(StandardCharsets.UTF_8))
             digest.update(0.toByte())
         }
-        return digest.digest().joinToString("") { "%02x".format(it.toInt() and 0xff) }
+        return digest.digest().toHexString()
     }
 
     private data class KeyMaterial(val privateKey: PrivateKey, val certificate: Certificate)

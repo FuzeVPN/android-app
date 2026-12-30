@@ -44,6 +44,7 @@ class StealthEntriesTest {
         assertEquals(listOf("location_id", "destination", "refresh_after", "valid_until", "fingerprint"),
             entries.status().keys.toList())
         assertTrue(entries.fingerprint, Regex("[0-9a-f]{16}").matches(entries.fingerprint))
+        assertEquals("0e387892b9b2c8a5", entries.fingerprint)
         // An empty short identifier is REALITY's default; refresh_after may equal valid_until.
         val minimal = import(body(entries = listOf(entry(transports = listOf(raw(shortId = "")))),
             refreshAfter = "2026-12-19T10:00:00Z"))

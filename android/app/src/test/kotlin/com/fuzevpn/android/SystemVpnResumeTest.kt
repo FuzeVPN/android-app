@@ -3,6 +3,7 @@ package com.fuzevpn.android
 import org.junit.Assert.assertEquals
 import org.junit.Assert.assertFalse
 import org.junit.Assert.assertNotNull
+import org.junit.Assert.assertSame
 import org.junit.Assert.assertNull
 import org.junit.Assert.assertThrows
 import org.junit.Assert.assertTrue
@@ -20,6 +21,33 @@ class SystemVpnResumeTest {
         assertEquals("system_vpn_resume_corrupt", error.code)
         assertNull(SystemVpnResumeRecord.decode("{}"))
         assertNull(validateSystemVpnSessionPayload("{}", now))
+    }
+
+    @Test fun aLateReadCannotEraseAWriteFailureOrUndoDisarming() {
+        val raw = registry().arm(profile(), session(), identity).encode()
+        val display = ResumeDisplay {}
+        display.noteDurable(raw)
+        assertTrue(display.current.armed)
+        var reads = 0
+        val delayed = SystemVpnResumeRegistry(readRaw = {
+            if (++reads == 1) {
+                display.noteDurable(null)
+                display.writeFailed(SecureStorageException("secure_storage_write_failed"))
+            }
+            raw
+        }, writeRaw = { error("read only") })
+
+        repeat(2) { display.refresh(delayed, tunnelUp = false) }
+        assertEquals(1, reads)
+        assertEquals(ResumeState.BLOCKED, display.current.state)
+        assertEquals("secure_storage_write_failed", display.current.error)
+        assertFalse(display.current.armed)
+        display.noteDurable(raw)
+        display.refresh(delayed, tunnelUp = false)
+        assertEquals(2, reads)
+        assertEquals(ResumeState.READY, display.current.state)
+        assertNull(display.current.error)
+        assertTrue(display.current.armed)
     }
 
     @Test fun reserveIsOneDurableClaimAcrossProcessRecreation() {
@@ -676,6 +704,23 @@ class SystemVpnResumeTest {
             if (transport != WireGuardTransport.DIRECT) assertTrue(restored.wireGuardRequest != profile().wireGuardRequest)
         }
         assertFalse(profile().encode().contains("transport"))
+    }
+
+    @Test fun aDecodedProfileIsSharedOnlyWithinItsOwnRecord() {
+        val registry = registry()
+        registry.arm(openVpnProfile(), session(), identity)
+        val saved = registry.snapshot()!!
+        val original = saved.profile
+        assertSame(original, saved.profile)
+        val next = TunnelNetworkSpec.ipv4("10.8.0.3/32", listOf("0.0.0.0/0"))
+        val renewed = saved.renewed(otherIdentity, next)
+        assertEquals(next, renewed.profile.openVpnNetwork)
+        assertEquals(openVpnProfile(), saved.profile)
+        assertEquals(renewed.profile, SystemVpnResumeRecord.decode(renewed.encode())!!.profile)
+
+        val bad = "{}"
+        val fingerprint = java.security.MessageDigest.getInstance("SHA-256").digest(bad.toByteArray()).toHexString()
+        assertNull(SystemVpnResumeRecord.decode(saved.copy(profilePayload = bad, profileFingerprint = fingerprint).encode()))
     }
 
     private fun registryWithRaw(raw: String): SystemVpnResumeRegistry =

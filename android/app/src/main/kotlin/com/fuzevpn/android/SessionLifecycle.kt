@@ -43,30 +43,19 @@ internal enum class SessionEndCause(val wireValue: String) {
  * never holds that thread: [commitLock] alone is held across one, and the main thread never takes it.
  */
 internal class SessionLifecycle {
-    /**
-     * Open to commands, or closed by an end. A closed session carries how far that end went:
-     * in progress, finished complete, or finished incomplete (see [SessionTermination]).
-     */
-    private sealed interface State {
-        object Open : State
-        class Closed(val termination: SessionTermination) : State
-    }
-
-    /** Read as one value: an epoch is never seen with the state of another one. */
-    private class Fence(val epoch: Long, val state: State) {
-        val termination: SessionTermination? get() = (state as? State.Closed)?.termination
-    }
+    // Null means open. The epoch and the termination are always read together.
+    private class Fence(val epoch: Long, val termination: SessionTermination? = null)
 
     /** Orders the storage commits of a session with its purge. Taken before [publicationLock], never after. */
     private val commitLock = Any()
     /** Orders an end with the publications of the session it closes. Never held across a storage access. */
     private val publicationLock = Any()
     /** Replaced under [publicationLock]. */
-    @Volatile private var fence = Fence(0L, State.Open)
+    @Volatile private var fence = Fence(0L)
     val termination: SessionTermination? get() = fence.termination
 
     fun ticket() = fence.epoch
-    fun isCurrent(ticket: Long) = fence.let { it.epoch == ticket && it.state is State.Open }
+    fun isCurrent(ticket: Long) = fence.let { it.epoch == ticket && it.termination == null }
     fun check(ticket: Long) {
         if (!isCurrent(ticket)) throw VpnNativeException("session_operation_cancelled")
     }
@@ -87,8 +76,8 @@ internal class SessionLifecycle {
     }
 
     /** As [publish], for a state an ended session simply no longer shows. */
-    fun publishIfCurrent(ticket: Long, action: () -> Unit) = synchronized(publicationLock) {
-        if (isCurrent(ticket)) action()
+    fun <T> publishIfCurrent(ticket: Long, action: () -> T): T? = synchronized(publicationLock) {
+        if (isCurrent(ticket)) action() else null
     }
 
     /** The erasure an end owes, once every write admitted before that end has landed. */
@@ -120,32 +109,29 @@ internal class SessionLifecycle {
         synchronized(publicationLock) {
             // A sign-out received during this write owns the session: its purge erases what was just stored.
             checkMutation(ticket)
-            fence = Fence(ticket, State.Open)
+            fence = Fence(ticket)
         }
     }
     fun beginEnd(expired: Boolean): Long = beginEnd(if (expired) SessionEndCause.EXPIRED else SessionEndCause.VOLUNTARY)
 
     fun beginEnd(cause: SessionEndCause = SessionEndCause.VOLUNTARY): Long = synchronized(publicationLock) {
-        val epoch = fence.epoch
-        // Only an unfinished termination carries its causes into this request.
-        // A completed one belongs to a previous session (A01-auth-02). Any
-        // expired request reports an expiry; any voluntary one revokes recovery.
-        val unfinished = termination?.takeIf { !it.complete }
-        val sessionExpired = cause == SessionEndCause.EXPIRED || unfinished?.sessionExpired == true
-        val revoke = cause == SessionEndCause.VOLUNTARY || unfinished?.revokeGuestRecovery == true
-        val running = termination?.takeIf { it.inProgress }
-        if (running != null) {
-            fence = Fence(epoch, State.Closed(running.copy(sessionExpired = sessionExpired, revokeGuestRecovery = revoke)))
-            return epoch
-        }
-        fence = Fence(epoch + 1, State.Closed(
-            SessionTermination(inProgress = true, sessionExpired = sessionExpired, revokeGuestRecovery = revoke)))
-        return epoch + 1
+        // Joined requests share an epoch. A retry keeps unfinished causes but starts its own epoch.
+        // Never inherit a completed expiry into a later voluntary sign-out (A01-auth-02).
+        val previous = fence
+        val unfinished = previous.termination?.takeUnless { it.complete }
+        val epoch = if (unfinished?.inProgress == true) previous.epoch else previous.epoch + 1
+        fence = Fence(epoch, SessionTermination(
+            inProgress = true,
+            sessionExpired = cause == SessionEndCause.EXPIRED || unfinished?.sessionExpired == true,
+            revokeGuestRecovery = cause == SessionEndCause.VOLUNTARY || unfinished?.revokeGuestRecovery == true,
+        ))
+        epoch
     }
+
     fun finish(result: SessionTermination): SessionTermination = synchronized(publicationLock) {
         val completed = result.copy(sessionExpired = result.sessionExpired || termination?.sessionExpired == true,
             revokeGuestRecovery = result.revokeGuestRecovery || termination?.revokeGuestRecovery == true)
-        fence = Fence(fence.epoch, State.Closed(completed))
+        fence = Fence(fence.epoch, completed)
         return completed
     }
 }

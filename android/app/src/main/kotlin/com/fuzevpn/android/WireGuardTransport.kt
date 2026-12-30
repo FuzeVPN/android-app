@@ -121,7 +121,7 @@ internal class AutomaticRouteMemory<T : Any>(private val nowMillis: () -> Long) 
         if (canLearn(request, before, after)) blocked.remove(request.scope())
     }
 
-    private fun canLearn(request: WireGuardRequest, before: PhysicalNetworkSnapshot, after: PhysicalNetworkSnapshot) =
+    fun canLearn(request: WireGuardRequest, before: PhysicalNetworkSnapshot, after: PhysicalNetworkSnapshot) =
         request.transport == WireGuardTransport.AUTO &&
             before.available && after.available && before.generation == after.generation
 
@@ -164,7 +164,7 @@ internal class StealthPlan(
     /** A physical network is present (INTERNET and NOT_VPN, validated or not). */
     val networkPresent: () -> Boolean,
 ) {
-    val candidates: List<StealthCandidate> get() = entries.candidates(ipv6Route)
+    val candidates: List<StealthCandidate> by lazy { entries.candidates(ipv6Route) }
 
     override fun toString() = "StealthPlan(redacted)"
 }
@@ -188,25 +188,19 @@ internal class StealthOutboundRecovery(
 
     private var outageGeneration: Long? = null
     private var networkGeneration: Long? = null
-    private var recovering = false
-    private var restartPending = false
+    private var restartOnRecovery = true
     private var lastActionAt: Long? = null
     private var switchesThisRound = 0
     private var rounds = 0
 
     /** Every candidate had its window without proof on this network, since the last RESTART or [follow]. */
-    var triedEveryCandidate = false
-        private set
+    val triedEveryCandidate get() = rounds > 0
 
     fun start(outageGeneration: Long) {
         this.outageGeneration = outageGeneration
         networkGeneration = null
-        recovering = false
-        restartPending = false
         lastActionAt = null
-        switchesThisRound = 0
-        rounds = 0
-        triedEveryCandidate = false
+        awaitRestart()
     }
 
     /**
@@ -215,12 +209,13 @@ internal class StealthOutboundRecovery(
      */
     fun follow(outageGeneration: Long, waitedMillis: Long = 0L) {
         start(outageGeneration)
-        recovering = true
+        restartOnRecovery = false
         lastActionAt = nowMillis() - waitedMillis
     }
 
     fun stop() {
         outageGeneration = null
+        awaitRestart()
     }
 
     /**
@@ -236,55 +231,41 @@ internal class StealthOutboundRecovery(
         }
         if (networks != networkGeneration) {
             networkGeneration = networks
-            // The pauses grew on other networks. Here the candidate in place has a plain window, as the next ones.
-            if (rounds > 0 && !restartPending) lastActionAt = now
+            // A completed round on another network cannot authorize leaving stealth here.
+            // Restart a growing pause at the plain window. Flapping networks must never
+            // keep pushing a plain window forward, or NEXT would never run.
+            if (triedEveryCandidate) lastActionAt = now
+            switchesThisRound = 0
             rounds = 0
         }
-        when (state) {
-            WireGuardRecoveryPolicy.State.CONNECTED -> {
-                // The bridge observes the peer before asking for an action. Even a new outage may
-                // already have a fresh proof. A deferred RESTART would replace that working path
-                // and leave its unproven replacement labelled CONNECTED, without a NEXT.
-                restartPending = false
-                recovering = false
-                switchesThisRound = 0
-                rounds = 0
-                return Action.NONE
-            }
-            WireGuardRecoveryPolicy.State.WAITING_NETWORK -> {
-                // Nothing reaches an entry without a network: act once it is back.
-                recovering = false
-                return Action.NONE
-            }
-            WireGuardRecoveryPolicy.State.RECOVERING -> if (!recovering) {
-                recovering = true
-                awaitRestart()
-            }
+        // A fresh proof cancels any deferred restart. Never touch a working outbound or
+        // open a candidate offline. A future recovery begins at the first candidate.
+        if (state != WireGuardRecoveryPolicy.State.RECOVERING) {
+            awaitRestart()
+            return Action.NONE
         }
         val since = lastActionAt?.let { now - it }
-        if (restartPending) {
+        if (restartOnRecovery) {
             if (since != null && since < debounceMillis) return Action.NONE
-            restartPending = false
+            restartOnRecovery = false
             lastActionAt = now
-            // Back to the first candidate: a round counts from there.
-            switchesThisRound = 0
             return Action.RESTART
         }
-        if (!recovering || since == null) return Action.NONE
+        if (since == null) return Action.NONE
         val pause = candidateMillis + if (rounds == 0) 0L else reconnectBackoffMillis(rounds - 1)
         if (since < pause) return Action.NONE
         lastActionAt = now
         if (++switchesThisRound >= candidates.coerceAtLeast(1)) {
             switchesThisRound = 0
             rounds++
-            triedEveryCandidate = true
         }
         return Action.NEXT
     }
 
     private fun awaitRestart() {
-        restartPending = true
-        triedEveryCandidate = false
+        restartOnRecovery = true
+        switchesThisRound = 0
+        rounds = 0
     }
 
     private companion object {

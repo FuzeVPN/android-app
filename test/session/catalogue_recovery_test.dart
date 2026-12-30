@@ -131,25 +131,27 @@ void main() {
       expect(h.controller.selectedLocation?.id, paris.id);
     });
 
-    test('a background reload failure never replaces a native error notice',
-        () async {
-      final h = _offlineRegistered(tunnel: _startFailed);
-      addTearDown(h.close);
-      await h.controller.initialize();
-      expect(h.controller.hasPendingAccountRestoration, isTrue);
-      final answer = Completer<void>();
-      h.api.onLocations = () => answer.future;
-      await h.controller.retryAccountRestoration();
-      expect(h.controller.isSignedIn, isTrue, reason: observe(h));
-      expect(h.api.locationCalls, 2);
-      await h.controller.onAppResumed();
-      await pumpEventQueue();
-      expect(_isNative(h), isTrue, reason: observe(h));
-      answer.complete();
-      await pumpEventQueue();
-      expect(h.controller.locations, isEmpty);
-      expect(_isNative(h), isTrue, reason: observe(h));
-    });
+    test(
+      'a background reload failure never replaces a native error notice',
+      () async {
+        final h = _offlineRegistered(tunnel: _startFailed);
+        addTearDown(h.close);
+        await h.controller.initialize();
+        expect(h.controller.hasPendingAccountRestoration, isTrue);
+        final answer = Completer<void>();
+        h.api.onLocations = () => answer.future;
+        await h.controller.retryAccountRestoration();
+        expect(h.controller.isSignedIn, isTrue, reason: observe(h));
+        expect(h.api.locationCalls, 2);
+        await h.controller.onAppResumed();
+        await pumpEventQueue();
+        expect(_isNative(h), isTrue, reason: observe(h));
+        answer.complete();
+        await pumpEventQueue();
+        expect(h.controller.locations, isEmpty);
+        expect(_isNative(h), isTrue, reason: observe(h));
+      },
+    );
 
     test('after an offline start on the welcome page, a sign-in loads the '
         'catalogue once', () async {
@@ -277,46 +279,50 @@ void main() {
       expect(h.controller.selectedLocation?.id, paris.id);
     });
 
-    test('Retry after an unreadable stored session loads a missing catalogue',
-        () async {
-      final h = _offlineRegistered(meFails: false);
-      addTearDown(h.close);
-      h.store.readFailure = const NativeVpnException(
-        'secure_storage_read_failed',
-      );
-      await h.controller.initialize();
-      expect(h.controller.hasPendingAccountRestoration, isTrue);
-      expect(h.controller.locations, isEmpty);
-      // The restoration notice wins over the catalogue failure.
-      expect(_isNative(h), isTrue, reason: observe(h));
-      h.api.locationsFailure = null;
-      await h.controller.retryAccountRestoration();
-      await pumpEventQueue();
-      expect(h.controller.isSignedIn, isTrue, reason: observe(h));
-      expect(h.controller.locations, isNotEmpty);
-      expect(h.controller.selectedLocation?.id, paris.id);
-    });
+    test(
+      'Retry after an unreadable stored session loads a missing catalogue',
+      () async {
+        final h = _offlineRegistered(meFails: false);
+        addTearDown(h.close);
+        h.store.readFailure = const NativeVpnException(
+          'secure_storage_read_failed',
+        );
+        await h.controller.initialize();
+        expect(h.controller.hasPendingAccountRestoration, isTrue);
+        expect(h.controller.locations, isEmpty);
+        // The restoration notice wins over the catalogue failure.
+        expect(_isNative(h), isTrue, reason: observe(h));
+        h.api.locationsFailure = null;
+        await h.controller.retryAccountRestoration();
+        await pumpEventQueue();
+        expect(h.controller.isSignedIn, isTrue, reason: observe(h));
+        expect(h.controller.locations, isNotEmpty);
+        expect(h.controller.selectedLocation?.id, paris.id);
+      },
+    );
 
-    test('Retry of a deferred guest recovery loads a missing catalogue',
-        () async {
-      final h = SessionHarness.guest(
-        session('guest-token', pastExpiry),
-        tunnel: connectedAt(paris),
-      );
-      addTearDown(h.close);
-      h.preferences.location = paris.id;
-      h.api.locationsFailure = const ApiNetworkException();
-      h.api.createFailures.add(const ApiNetworkException());
-      await h.controller.initialize();
-      expect(h.controller.hasPendingAccountRestoration, isTrue);
-      expect(h.controller.locations, isEmpty);
-      h.api.locationsFailure = null;
-      await h.controller.retryAccountRestoration();
-      await pumpEventQueue();
-      expect(h.controller.isSignedIn, isTrue, reason: observe(h));
-      expect(h.controller.locations, isNotEmpty);
-      expect(h.controller.selectedLocation?.id, paris.id);
-    });
+    test(
+      'Retry of a deferred guest recovery loads a missing catalogue',
+      () async {
+        final h = SessionHarness.guest(
+          session('guest-token', pastExpiry),
+          tunnel: connectedAt(paris),
+        );
+        addTearDown(h.close);
+        h.preferences.location = paris.id;
+        h.api.locationsFailure = const ApiNetworkException();
+        h.api.createFailures.add(const ApiNetworkException());
+        await h.controller.initialize();
+        expect(h.controller.hasPendingAccountRestoration, isTrue);
+        expect(h.controller.locations, isEmpty);
+        h.api.locationsFailure = null;
+        await h.controller.retryAccountRestoration();
+        await pumpEventQueue();
+        expect(h.controller.isSignedIn, isTrue, reason: observe(h));
+        expect(h.controller.locations, isNotEmpty);
+        expect(h.controller.selectedLocation?.id, paris.id);
+      },
+    );
 
     test('a catalogue loaded at startup is not requested again by a resume or '
         'a stopped tunnel', () async {
@@ -435,6 +441,28 @@ void main() {
   });
 
   group('D1 phase 1a the startup catalogue beside the restoration', () {
+    test('a catalogue failure arriving after a completed orphan cleanup '
+        'does not restore a notice', () async {
+      final h = SessionHarness();
+      addTearDown(h.close);
+      h.tunnel.state = connectedAt(paris);
+      final answer = Completer<void>();
+      h.api.onLocations = () => answer.future;
+      h.api.locationsFailure = const ApiException(
+        statusCode: 403,
+        errorCode: 'target_unavailable',
+      );
+      expect(h.controller.sessionTermination, isNull);
+      final starting = h.controller.initialize();
+      await pumpEventQueue();
+      expect(h.store.causes, [SessionEndCause.abandoned], reason: observe(h));
+      expect(h.controller.sessionTermination, isNull);
+      expect(h.controller.notice, isNull);
+      answer.complete();
+      await starting;
+      expect(h.controller.notice, isNull, reason: observe(h));
+    });
+
     test('an expired registered session ended during startup keeps the public '
         'catalogue that answers after the end', () async {
       final h = SessionHarness();

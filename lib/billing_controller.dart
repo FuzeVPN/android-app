@@ -223,6 +223,18 @@ final class _LinkedReceipt extends _PlayReceipts {
   final _EntitlementBasis? basis;
 }
 
+/// The current restoration and callbacks received while it runs.
+final class _PlayRestore {
+  _PlayRestore({required this.requested});
+
+  final bool requested;
+
+  /// Only this account's receipts may enter verification. For other owners,
+  /// only their presence matters.
+  final updates = <String, PlayPurchase>{};
+  bool foreign = false;
+}
+
 /// Purchase tokens stay in memory. Only the authenticated API grants access.
 class BillingController extends ChangeNotifier {
   BillingController({
@@ -300,13 +312,9 @@ class BillingController extends ChangeNotifier {
   // Refused for good by the server; a restoration submits them again.
   final Set<String> _refusedTokens = {};
   final Map<String, _ProcessingPurchase> _processingPurchases = {};
-  // Only one restore can run at a time. While it reads Play, callbacks for
-  // this account can supply newer evidence, independently for each token.
-  Map<String, PlayPurchase>? _restoreUpdates;
+  _PlayRestore? _activeRestore;
   // Asked while another operation ran: started once the controller is free.
   _RestoreOrigin? _deferredRestore;
-  // The restoration that runs was asked for by the user.
-  bool _restoreRequested = false;
   Completer<void>? _deferredCatalog;
   Future<void> _catalogLoad = Future.value();
   Timer? _deferredWork;
@@ -519,8 +527,8 @@ class BillingController extends ChangeNotifier {
     final resumesRestore =
         next != null &&
         next.userId == _account?.userId &&
-        (_restoreRequested || _deferredRestore == _RestoreOrigin.requested);
-    _restoreRequested = false;
+        (_activeRestore?.requested == true ||
+            _deferredRestore == _RestoreOrigin.requested);
     _account = next;
     accountRevision++;
     // New-session events must not wait for an old session's network request.
@@ -545,7 +553,7 @@ class BillingController extends ChangeNotifier {
     _stopProcessingRetries();
     _processingPurchases.clear();
     _deferredRestore = null;
-    _restoreUpdates = null;
+    _activeRestore = null;
     _unsettledTokens.clear();
     _refusedTokens.clear();
     _playReceipts = const _UnknownReceipts();
@@ -615,7 +623,7 @@ class BillingController extends ChangeNotifier {
     _appliedEntitlementSequence = ++_entitlementSequence;
     _entitlementRevision++;
     subscription = recovered;
-    _restoreUpdates?[purchase.purchaseToken] = purchase;
+    _activeRestore?.updates[purchase.purchaseToken] = purchase;
     _rememberLinkedReceipt(suspended: purchase.suspended, foreign: false);
     _activated = true;
     if (purchaseStatus == 'pending') {
@@ -1174,11 +1182,12 @@ class BillingController extends ChangeNotifier {
     if (_context == null && !await _refreshContext(revision)) return;
     if (!_current(revision)) return;
     final owned = <PlayPurchase>[];
-    var foreign = _foreignReceiptSeen;
+    var foreign = false;
     for (final purchase in event.purchases) {
       if (purchase.productId != 'premium') continue;
       if (purchase.obfuscatedAccountId != _context!.obfuscatedAccountId) {
         foreign = true;
+        _activeRestore?.foreign = true;
         continue;
       }
       final token = purchase.purchaseToken;
@@ -1186,20 +1195,30 @@ class BillingController extends ChangeNotifier {
       // Even a duplicate confirms that Play still holds this purchase. Once
       // retries are spent, a fresh restore owns the next verification.
       if (processing == null || _hasRetriesLeft(processing)) {
-        _restoreUpdates?[token] = purchase;
+        _activeRestore?.updates[token] = purchase;
       }
       if (processing == null) owned.add(purchase);
     }
     if (owned.isEmpty) {
-      if (foreign && _playReceipts is! _LinkedReceipt) {
-        _playReceipts = const _UnlinkedReceipts();
+      // A callback adds evidence, unlike a fresh read of all Play receipts.
+      // Keep any linked receipt until its own entitlement changes.
+      final changed = foreign && !_foreignReceiptSeen;
+      if (changed) {
+        final current = _playReceipts;
+        _playReceipts = current is _LinkedReceipt
+            ? _LinkedReceipt(
+                suspended: current.suspended,
+                foreign: true,
+                basis: current.basis,
+              )
+            : const _UnlinkedReceipts();
       }
       // Recovery identifies the completed flow independently of receipts held
       // by other accounts. Those receipts remain excluded from verification.
-      if (_waitingOwner != null && event.obfuscatedAccountId == _waitingOwner) {
-        _waitingOwner = null;
-        _emit();
-      }
+      final released =
+          _waitingOwner != null && event.obfuscatedAccountId == _waitingOwner;
+      if (released) _waitingOwner = null;
+      if (released || changed) _emit();
       return;
     }
     _waitingOwner = null;
@@ -1208,8 +1227,11 @@ class BillingController extends ChangeNotifier {
     _emit();
     try {
       await _verify(owned, revision);
-      // Newer than the last read of Play, which may have found nothing.
-      if (_current(revision)) _rememberReceipts(owned, foreign: foreign);
+      // Play may have finished a full read during verification. Merge this
+      // event with the receipts known now, including any change of owner.
+      if (_current(revision)) {
+        _rememberReceipts(owned, foreign: foreign || _foreignReceiptSeen);
+      }
     } finally {
       if (_current(revision)) {
         _eventWorking = false;
@@ -1448,10 +1470,9 @@ class BillingController extends ChangeNotifier {
     if (!supportsPlay) return refreshSubscription(automatic: automatic);
     _activated = true;
     final revision = accountRevision;
-    final updates = <String, PlayPurchase>{};
-    _restoreUpdates = updates;
+    final restore = _PlayRestore(requested: !automatic);
+    _activeRestore = restore;
     _operation = _BillingOperation.restoring;
-    _restoreRequested = !automatic;
     final before = subscription;
     if (!automatic) messageKey = null;
     final messageRevision = _messageRevision;
@@ -1473,7 +1494,7 @@ class BillingController extends ChangeNotifier {
       final hadAccess = (before ?? subscription)?.hasAccess == true;
       final purchases = await _gateway.queryOwnedPurchases();
       if (!_current(revision)) return;
-      _restoreUpdates = null;
+      final updates = restore.updates;
       final premium = purchases.where((p) => p.productId == 'premium').toList();
       final owned = premium
           .where((p) => p.obfuscatedAccountId == _context!.obfuscatedAccountId)
@@ -1518,7 +1539,10 @@ class BillingController extends ChangeNotifier {
       }
       // The read is remembered with the entitlement its verification set. Any
       // premium receipt makes the native pre-check refuse a checkout.
-      _rememberReceipts({...held, ...updates}.values, foreign: foreign);
+      _rememberReceipts(
+        {...held, ...updates}.values,
+        foreign: foreign || restore.foreign,
+      );
       if (automatic) {
         _settleAutomaticRestore(messageRevision);
       } else if (owned.isEmpty && updates.isEmpty) {
@@ -1541,8 +1565,7 @@ class BillingController extends ChangeNotifier {
       }
     } finally {
       if (_current(revision)) {
-        _restoreUpdates = null;
-        _restoreRequested = false;
+        _activeRestore = null;
         _endOperation(_BillingOperation.restoring);
         _emit();
       }

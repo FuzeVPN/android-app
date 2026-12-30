@@ -70,8 +70,10 @@ class UpdateNotesTest {
     }
 
     @Test fun whateverAnswersRulesItOutWithoutTheAppEverBeingOpened() {
-        assertTrue(source("AndroidVpnBridge.kt").contains(
-            "if (!vpnEstablished()) UpdateNotes.networkKept(appContext)\n            establishedTunnel.set(tunnelInstanceEpoch.get())"))
+        assertTrue(source("AndroidVpnBridge.kt").contains("androidVpn.established(tunnelInstanceEpoch.get())"))
+        assertTrue(source("AndroidVpnProtection.kt").contains(
+            "if (establishedTunnel.get()?.instance == instance) return\n        UpdateNotes.networkKept(appContext)\n        " +
+            "establishedTunnel.set(Established(instance))"))
         for (api in listOf("SessionRenewalApi.kt", "openvpn/OpenVpnRenewalApi.kt")) {
             assertTrue(api, source(api).contains("val status = connection.responseCode\n            UpdateNotes.networkKept(appContext)"))
         }
@@ -88,8 +90,19 @@ class UpdateNotesTest {
     @Test fun aRestoreLetsTheDeviceStopBeforeItReservesAgain() {
         assertTrue(source("SharedVpnHost.kt").contains(
             "AndroidVpnBridge.obtain(applicationContext).onDeviceStopping()\n                val answer = goAsync()"))
-        val restore = source("AndroidVpnBridge.kt").substringAfter("private fun startSystemRestore(")
-        val stops = restore.indexOf("letDeviceStop()")
-        assertTrue("$stops", stops in restore.indexOf("val waited = awaitSystemVpnNetwork(")..restore.indexOf("resumeRegistry.reserveAgain(reserved)"))
+        val bridge = source("AndroidVpnBridge.kt")
+        val restore = bridge.substringAfter("private suspend fun restoreReserved(").substringBefore("private suspend fun connectReserved(")
+        val wait = restore.indexOf("val waited = attempt.awaitNetwork(target)")
+        val stops = restore.indexOf("val heldBack = letDeviceStop()")
+        val reserve = restore.indexOf("val reserveAgain = pause != null || heldBack")
+        val connect = restore.indexOf("attempt.access { connectReserved(reserved, reserveAgain) }")
+        assertTrue(restore, wait >= 0 && wait < stops && stops < reserve && reserve < connect)
+        val start = bridge.substringAfter("private suspend fun connectReserved(").substringBefore("private suspend fun returnAfterRefusal(")
+        val claim = start.substringBefore("when (target.protocol)")
+        assertTrue(start, claim != start)
+        val locked = claim.substringAfter("if (reserveAgain) withTunnelOperation {").substringBefore("}")
+        assertTrue(claim, claim.contains("if (reserveAgain) withTunnelOperation {"))
+        assertEquals(listOf("checkStillOurs()", "resumeRegistry.reserveAgain(reserved)", "giveBackAsDeviceStops()"),
+            locked.trim().lines().map { it.trim() })
     }
 }

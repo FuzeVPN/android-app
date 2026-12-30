@@ -142,7 +142,7 @@ extension VpnStealth on VpnAppController {
     final _StealthCache? cache = state.cache;
     return device != null &&
         (_preparedGateway == null ||
-            !_deviceListKnown ||
+            !_inventory.known ||
             _activeWireGuard(currentDevice)) &&
         cache != null &&
         cache.deviceId == device &&
@@ -166,7 +166,7 @@ extension VpnStealth on VpnAppController {
       _stealthDeviceCurrent(state, target) &&
       (_preparedGateway == null ||
           (selectedLocation?.id == target.locationId &&
-              (!_deviceListKnown || _activeWireGuard(currentDevice)))) &&
+              (!_inventory.known || _activeWireGuard(currentDevice)))) &&
       _stealthRefreshTarget(state) == target;
 
   // Automatic may load stealth entries directly in the native bridge.

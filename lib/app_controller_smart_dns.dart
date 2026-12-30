@@ -49,12 +49,7 @@ extension VpnSmartDns on VpnAppController {
   /// The current session's state, or null when nothing was read for it.
   _SmartDnsState? get _smartDns {
     final _SmartDnsState? state = _smartDnsState;
-    final SessionOperation operation = _sessionOperation;
-    return state != null &&
-            operation.isCurrent &&
-            identical(state.lineage, operation.lineage)
-        ? state
-        : null;
+    return state != null && _currentLineage(state.lineage) ? state : null;
   }
 
   /// A limited session (a guest) has no access to it, and a server without

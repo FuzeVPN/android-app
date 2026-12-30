@@ -19,8 +19,16 @@ class SystemVpnProcessRestartWiringTest {
 
     private fun kotlin(name: String) = source("kotlin/com/fuzevpn/android/$name")
     private val bridge = kotlin("AndroidVpnBridge.kt")
+    private val protection = kotlin("AndroidVpnProtection.kt")
     private val sentinel = kotlin("SystemVpnResumeSentinel.kt")
     private val host = kotlin("SharedVpnHost.kt")
+    private val restoreHost = kotlin("SystemRestoreHost.kt")
+    private val attempts = kotlin("SystemRestoreAttempt.kt")
+    private val startRestore by lazy { block(bridge, "private fun startSystemRestore(selfStarted: Boolean)") }
+    private val restoreJob by lazy { block(bridge, "private inner class RestoreJob(") }
+    private val reserve by lazy { block(restoreJob, "private fun reserveLocked()") }
+    private val finish by lazy { block(restoreJob, "private suspend fun finish(") }
+    private val finishWait by lazy { block(restoreJob, "private fun finishWaitLocked(") }
 
     @Test fun theSentinelIsAPrivateUnboundBackgroundService() {
         val manifest = source("AndroidManifest.xml")
@@ -126,7 +134,7 @@ class SystemVpnProcessRestartWiringTest {
         assertEquals("answered once", 1, receiver.split("answer.finish()").size - 1)
         assertTrue(receiver, receiver.contains("}.run()") && receiver.contains("RESTORE_ANSWER_MS = 8_000L"))
         assertTrue(bridge, bridge.contains(
-            "internal fun restartAwaitsHost(): Boolean = systemStartJob?.isActive == true && !SharedVpnHost.running()"))
+            "internal fun restartAwaitsHost(): Boolean = systemStart?.job?.isActive == true && !SharedVpnHost.running()"))
         val start = block(sentinel, "fun restoreAfterDeath(context: Context)")
         assertTrue(start, start.indexOf("startedArmed = true") > start.indexOf("if (!wasArmed(context)) return"))
         assertEquals("only what the process start found", 1, sentinel.split("startedArmed = true").size - 1)
@@ -147,7 +155,7 @@ class SystemVpnProcessRestartWiringTest {
         assertEquals("never after a death", 2, sentinel.split("endedTunnelWithoutMark(").size - 1)
         assertTrue(sentinel, sentinel.contains("PastExit(it.processName, it.reason, it.timestamp, it.importance, it.description)"))
         // The restore reads the record before anything else, and leaves without a word unless it is READY.
-        val eligible = block(bridge, "private fun checkProcessRestartEligible(")
+        val eligible = block(restoreJob, "private fun checkProcessRestartEligible(")
         assertTrue(eligible, eligible.contains("isResumable"))
         val byUpdate = block(sentinel, "private fun endedByUpdate(context: Context): Boolean")
         assertTrue(byUpdate, byUpdate.contains("if (Build.VERSION.SDK_INT < Build.VERSION_CODES.R) return true") &&
@@ -256,24 +264,45 @@ class SystemVpnProcessRestartWiringTest {
     }
 
     @Test fun everyDurableResumeWriteUpdatesTheArming() {
-        assertTrue(bridge.contains("writeRaw = { writeSlot(SecureStorageKeyPolicy.systemVpnResume(), it); noteDurableResume(it) }"))
-        // A guest's new session writes the record it moves and the one it renews in the same way.
-        val renewal = block(bridge, "private fun replaceStoredGuestSession(")
+        val storage = kotlin("SessionStorage.kt")
+        assertTrue(bridge.contains("private val resume: ResumeDisplay = ResumeDisplay(::syncProcessRestart)"))
+        assertTrue(bridge.contains("SessionStorage(store, sessionLifecycle, resume)"))
+        val display = kotlin("ResumeDisplay.kt")
+        assertInOrder(block(display, "fun noteDurable("), "armed = systemVpnResumeKeepsProcessRestart(raw)", "it.copy(armed = armed,", "syncProcessRestart()")
+        assertTrue(block(display, "fun waitingOnReady()").contains("armed = true"))
+        assertTrue(bridge.contains("private val resumeRegistry = sessionStorage.resumeRegistry"))
+        assertTrue(storage.contains("writeRaw = { store.writeSlot(SecureStorageKeyPolicy.systemVpnResume(), it); resume.noteDurable(it) }"))
+        // A rotation and a guest replacement arm only after committing the record with the access.
+        val rotation = block(storage, "fun commitSessionRotation(")
+        val update = rotation.indexOf("store.updateSlotsAtomically(")
+        assertTrue(rotation, update >= 0 && rotation.indexOf("if (encodedResume != null) resume.noteDurable(encodedResume)") > update)
+        val renewal = block(storage, "fun replaceStoredGuestSession(")
         val commit = block(renewal, "fun commit(encodedResume: String)")
-        assertTrue(commit, commit.contains("noteDurableResume(encodedResume)"))
+        assertTrue(commit, commit.indexOf("resume.noteDurable(encodedResume)") > commit.indexOf("store.updateSlotsAtomically("))
         assertTrue(renewal, renewal.split("updateSlotsAtomically(").size == 2 && commit.contains("updateSlotsAtomically("))
         assertTrue(renewal, Regex("""resumeRegistry\.(moveSession|renewSession)\(.*::commit\)""").findAll(renewal).count() == 2)
     }
 
     @Test fun aHostLossDisarmsBeforeAnythingIsPosted() {
-        for (event in listOf("\"onHostRevoked\" -> {", "\"onHostDestroyed\" -> {")) {
-            val body = block(host, event)
-            val hold = body.indexOf("holdProcessRestart()")
-            assertTrue(body, hold >= 0 && hold < body.indexOf("callbackHandler.post"))
-            // Without a tunnel or a restore lost, the hold is released first (onHostDestroyed then tells the
-            // bridge that host is gone, campaign 28/11, E2).
-            assertTrue(body, Regex("""else(\s*\{)?\s*release\(\)""").containsMatchIn(body))
+        val revoked = block(host, "\"onHostRevoked\" -> {")
+        val destroyed = block(host, "\"onHostDestroyed\" -> {")
+        for (body in listOf(revoked, destroyed)) {
+            assertInOrder(body, "holdProcessRestart()", "captureHostLoss(", "callbackHandler.post")
         }
+        // A callback must never couple one job to another job's service.
+        assertTrue(bridge.contains("@Volatile private var systemStart: SystemStart? = null"))
+        assertTrue(bridge.contains("private class SystemStart(val job: Job, val host: SystemRestoreHost)"))
+        assertTrue(bridge.contains("private val systemStartInFlight get() = systemStart?.host?.inFlight == true"))
+        val capture = block(bridge, "internal fun captureHostLoss(")
+        assertTrue(capture, capture.contains("systemStart?.takeIf { it.host.acceptsLoss(revoked) }?.job"))
+        assertTrue(restoreHost.contains("val inFlight get() = phase != Phase.FINISHED"))
+        assertInOrder(block(restoreHost, "fun acceptsLoss(revoked: Boolean)"), "when (phase)",
+            "Phase.ABSENT -> revoked", "Phase.FINISHED -> false", "else -> true")
+        // No tunnel or restore lost: release first, even when the bridge handles the null event.
+        assertInOrder(revoked, "callbackHandler.post", "runtime.onVpnHostLost(\"tun_permission_revoked\", event, release)")
+        val handler = block(bridge.substringAfter("internal fun onVpnHostLost("), ") {")
+        assertInOrder(handler, "if (loss == null) { release(); return }", "cancelSystemStart()")
+        assertInOrder(destroyed, "if (event != null) runtime.onVpnHostLost(", "else {", "release()", "onVpnHostGoneWithoutTunnel()")
     }
 
     @Test fun commandsDisarmAtReceiptAndTheRestoreChecksBeforeActing() {
@@ -285,33 +314,67 @@ class SystemVpnProcessRestartWiringTest {
         val tile = block(bridge, "internal fun toggleFromQuickTile(")
         assertTrue(tile, tile.indexOf("holdProcessRestart()") in 0 until tile.indexOf("cancelSystemStart()"))
         assertTrue(tile, tile.contains(".invokeOnCompletion { release() }"))
-        val restore = block(bridge, "private fun startSystemRestore(selfStarted: Boolean)")
-        val reserve = restore.indexOf("resumeRegistry.reserve(")
-        // The host that runs the engine starts once the record is reserved.
-        assertTrue(restore, reserve >= 0 && reserve < restore.lastIndexOf("SharedVpnHost.start(appContext)"))
-        val prepare = restore.indexOf("ensureVpnAuthorized(publishFailure = !selfStarted)")
-        // Even Android's first attempt may have waited for unlock or for the mutex.
-        assertTrue(restore, prepare >= 0 && restore.substring(0, prepare).trimEnd().lines().last().trim() == "checkPermanentVpnStillOurs()")
-        // The supersede check and the end of "unreserved" are one step, right before reserving (the
-        // wait for a network, earlier, checks it too before it shows anything).
-        val handOver = restore.indexOf("if (systemStartJob !== job) throw CancellationException", prepare)
-        assertTrue(restore, handOver in prepare until reserve)
-        for (shown in listOf("fun showRestoreStep(waiting: Boolean)", "suspend fun holdWaitingHost(forNetwork: Boolean)")) {
-            val step = block(restore, shown)
-            assertTrue(step, step.indexOf("if (systemStartJob !== job) throw CancellationException") in
-                0 until step.indexOf("\"system_vpn_restoring\", restore = true,"))
-        }
-        assertTrue(restore, restore.indexOf("processRestartUnreserved = false", handOver) in handOver until reserve)
-        val eligible = restore.indexOf("checkProcessRestartEligible(")
-        assertTrue(restore, eligible >= 0 && eligible < reserve)
+        assertRestoreLifecycle()
+        // The checks under the start lock straddle the storage write. No IPC or storage under that lock.
+        assertInOrder(block(restoreJob, "private fun checkOwner()"),
+            "if (systemStart?.job !== job) throw CancellationException", "checkAuthority()")
+        assertInOrder(block(restoreJob, "private fun checkAuthority("), "checkRequest(epoch)", "sessionLifecycle.check(ticket)",
+            "explicitAdmissionEpoch.get() != access.authority", "throw CancellationException")
+        val handOver = block(reserve, "synchronized(systemStartLock)")
+        assertInOrder(handOver, "checkOwner()", "host.replaceable = false",
+            "if (systemStartReadyWait === job) systemStartReadyWait = null")
+        val write = "resumeRegistry.reserve(session, identity)"
+        val afterWrite = reserve.substringAfter(write)
+        val admission = block(afterWrite.substringAfter("startForegroundHost(waiting = false,"), "synchronized(systemStartLock)")
+        assertInOrder(admission, "checkOwner()", "if (selfStarted) processRestartShown = null", "host.admit()",
+            "admitted = systemStartPublicationEpoch.incrementAndGet()")
+        assertEquals("access.checkPermanentVpnStillOurs()", reserve.substringBefore("ensureVpnAuthorized(").trimEnd().lines().last().trim())
+        assertInOrder(reserve, "ensureVpnAuthorized(publishFailure = !selfStarted)",
+            handOver, write, "if (selfStarted) {", "synchronized(systemStartLock) { checkOwner() }",
+            "startForegroundHost(waiting = false, reserved = true)", admission, "return ResumeClaim.Reserved(reserved)")
+        assertFalse(handOver.contains(write))
+        assertFalse(admission.contains("startForegroundHost("))
+        val foreground = block(restoreJob, "private fun startForegroundHost(")
+        assertInOrder(foreground, "host.notify(lookedAt, waiting, unprotected = !reserved && trafficUnprotected())",
+            "synchronized(systemStartLock) { checkOwner() }", "host.start()")
+        assertInOrder(block(restoreHost, "fun start()"), "val before = phase", "phase = Phase.STARTING",
+            "SharedVpnHost.start(context)", "catch (error: Exception)", "phase = before", "throw error",
+            "phase = Phase.WAITING")
+        assertTrue(restoreHost.contains("fun admit() { phase = Phase.RESTORING }"))
         // A VPN of another profile is listed by allNetworks but never revoked by prepare().
-        val owner = block(bridge, "private fun activeVpn()")
+        val owner = block(protection, "private fun activeVpn()")
         assertTrue(owner, owner.contains("connectivity.activeNetwork"))
         assertTrue(bridge.contains("private fun syncProcessRestart() = synchronized(processRestartSyncLock)"))
         // NetworkCapabilities.getOwnerUid exists only from Android 11; the restart runs from 10.
-        assertEquals(1, Regex("ownerUid").findAll(bridge).count())
+        assertEquals(1, Regex("ownerUid").findAll(bridge + protection + restoreHost + attempts).count())
         assertTrue(owner, owner.indexOf("Build.VERSION.SDK_INT < Build.VERSION_CODES.R -> ActiveVpn.UNKNOWN") in
             0 until owner.indexOf("ownerUid"))
+    }
+
+    private fun assertInOrder(body: String, vararg steps: String) {
+        var offset = 0
+        for (step in steps) {
+            val at = body.indexOf(step, offset)
+            assertTrue("Missing or out of order: $step\n$body", at >= 0)
+            offset = at + step.length
+        }
+    }
+
+    /** Follow each job to its own attempt, including cleanup of an inherited wait. */
+    private fun assertRestoreLifecycle() {
+        val launch = block(startRestore, "val started = operationScope.launch(start = CoroutineStart.ATOMIC)")
+        assertInOrder(startRestore, "synchronized(systemStartLock)", "val host = SystemRestoreHost(appContext, androidVpn, selfStarted)",
+            launch, "systemStart = SystemStart(started, host)")
+        assertTrue(launch, launch.contains("RestoreJob(host, epoch, ticket, authority, inherited, coroutineContext.job).run()"))
+        val run = block(restoreJob, "suspend fun run()")
+        assertInOrder(run, "host.awaitPlatform { checkRequest(epoch) }",
+            "val reserved = attempt.reserve(::claim, ::waitForStorage) { host.rearm(operationScope, ::syncProcessRestart) }",
+            "restoreReserved(reserved)", "} finally {", "finish(restored, relinquished, outcome)")
+        assertInOrder(block(restoreHost, "suspend fun awaitPlatform("), "isUserUnlocked", "check()", "delay(250)",
+            "DEAD_TUNNEL_WAIT_MS", "selfStarted && SharedVpnHost.running()", "protection.previousVpnPresent()", "check()", "delay(100)")
+        val cleanup = block(finish, "if (!restored) withContext(NonCancellable)")
+        assertInOrder(cleanup, "if (restoring != null || relinquished || borrowed || selfStarted && host.waited)",
+            "withTunnelOperation { finishWaitLocked(relinquished, borrowed) }", "if (selfStarted) releaseOrphanedHost()")
     }
 
     // Campaign 26/11 (N4, D1): offline, the restart waited 30 s for a network, then gave up for good.
@@ -319,81 +382,58 @@ class SystemVpnProcessRestartWiringTest {
     // the process), the record READY and the restart armed; it reserves only once a network is there
     // and everything has been checked again.
     @Test fun aRestartWithoutNetworkWaitsInTheForegroundBeforeReservingAnything() {
-        val restore = block(bridge, "private fun startSystemRestore(selfStarted: Boolean)")
-        // One function holds that host, for a missing network as for a storage that refused one access (24/12/2026).
-        val hold = block(restore, "suspend fun holdWaitingHost(forNetwork: Boolean): Boolean")
-        assertTrue(hold, hold.indexOf("SharedVpnHost.start(appContext)") in 0 until hold.indexOf("processRestartWaiting = true"))
-        assertFalse(hold, hold.contains("resumeRegistry."))
-        val eligible = restore.indexOf("checkProcessRestartEligible(")
-        // The profile's network: validated, or only present where the stealth engine may carry it.
-        val offline = restore.indexOf("if (!restoreHasNetwork(saved.profile)) {")
-        val waitingHost = restore.indexOf("lateHost = holdWaitingHost(forNetwork = true)")
-        val wait = restore.indexOf("awaitSystemVpnNetwork(")
-        // The reservation checks again what the wait may have outlived: record, session, identity,
-        // consent, another VPN and the permanent VPN, before prepare() (review of D1, 27/11).
-        val again = restore.indexOf("if (selfStarted && !vpnDisclosureAccepted()) throw VpnNativeException(\"vpn_disclosure_required\")", wait)
-        val ours = restore.indexOf("checkPermanentVpnStillOurs()", wait)
-        val prepare = restore.indexOf("ensureVpnAuthorized(publishFailure = !selfStarted)", wait)
-        val unarmed = restore.indexOf("processRestartWaiting = false")
-        val reserve = restore.indexOf("resumeRegistry.reserve(")
-        assertTrue(restore, eligible in 0 until offline && offline < waitingHost && waitingHost < wait)
-        assertTrue(restore, restore.indexOf("resumeRegistry.snapshot()", wait) in wait until again)
-        assertTrue(restore, wait < again && again < ours && ours < prepare && prepare < unarmed && unarmed < reserve)
-        assertEquals(restore, 1, restore.split("checkProcessRestartEligible(").size - 1)
-        // Between the waiting host and the reservation: no write of the record, no engine, no deadline.
-        val waiting = restore.substring(waitingHost, reserve)
+        val hold = block(restoreJob, "private suspend fun holdWaitingHost(forNetwork: Boolean): Boolean")
+        val foreground = block(restoreJob, "private fun startForegroundHost(")
+        val shown = block(restoreJob, "private fun showRestoreStep(")
+        assertInOrder(hold, "startForegroundHost(waiting = forNetwork)", "host.waiting()",
+            "lateHost = !host.awaitForeground()", "showRestoreStep(forNetwork, startingHost = true)")
+        assertTrue(restoreHost.contains("suspend fun awaitForeground() = SharedVpnHost.awaitRunning(HOST_RUNNING_WAIT_MS)"))
+        assertFalse((hold + foreground + shown + restoreHost).contains("resumeRegistry."))
+        val first = block(restoreJob, "private suspend fun preflightRestart(")
+        val preflight = block(restoreJob, "private fun checkProcessRestartEligible(")
+        // The profile decides which network is usable. Look again after the wait under the tunnel mutex.
+        assertTrue(restoreHost.contains("private var phase = if (selfStarted) Phase.ABSENT else Phase.RESTORING"))
+        assertTrue(restoreHost.contains("val needsHost get() = phase == Phase.ABSENT"))
+        assertInOrder(first, "if (!host.needsHost) return null", "withTunnelOperation {", "checkStillOurs()",
+            "val candidate = checkProcessRestartEligible()", "lookedAt = candidate",
+            "if (restoreHasNetwork(candidate)) null", "else ResumeClaim.AwaitNetwork(candidate, holdWaitingHost(forNetwork = true))")
+        assertEquals(1, restoreJob.split("val candidate = checkProcessRestartEligible()").size - 1)
+        assertFalse(first, first.contains("awaitNetwork("))
+        assertInOrder(preflight, "access.readInitialOwner()", "resumeRegistry.snapshot()?.takeIf { it.isResumable }?.profile",
+            "localSession(profile)", "localIdentity(profile)", "vpnDisclosureAccepted()", "access.checkPermanentVpnStillOurs()", "return profile")
+        assertEquals(1, preflight.split(".profile").size - 1)
+        assertInOrder(reserve, "checkStillOurs()", "if (host.needsHost && !(lookedAt?.let(::restoreHasNetwork) ?: openVpn.hasUsableNetwork())) {",
+            "return ResumeClaim.Recheck", "resumeRegistry.snapshot()", "if (selfStarted && !vpnDisclosureAccepted()) throw VpnNativeException(\"vpn_disclosure_required\")",
+            "access.checkPermanentVpnStillOurs()", "ensureVpnAuthorized(publishFailure = !selfStarted)",
+            "if (systemStartReadyWait === job) systemStartReadyWait = null", "resumeRegistry.reserve(")
+        // While waiting: no write of the record, no engine, no deadline.
+        val waiting = first + preflight + reserve.substringBefore("resumeRegistry.reserve(") + attempts
         for (forbidden in listOf("resumeRegistry.arm(", "resumeRegistry.block(", "resumeRegistry.complete(",
             "resumeRegistry.invalidate(", "connectWireGuard(", "reconnectOpenVpn(", "timeoutMillis", "withTimeout")) {
             assertFalse(forbidden, waiting.contains(forbidden))
         }
-        assertTrue(hold, hold.contains("syncProcessRestart()") &&
-            hold.contains("lateHost = !SharedVpnHost.awaitRunning(HOST_RUNNING_WAIT_MS)"))
-        // A host late in the foreground: the sentinel's start may have been refused, armed again once it
-        // runs, by a job that is not the restore's child and ends with the wait (review of D1, 27/11).
-        val rearm = restore.indexOf("val rearm = if (lateHost) armOnceHostRuns() else null", waitingHost)
-        assertTrue(restore, rearm in waitingHost until wait && restore.indexOf("rearm?.cancel()", wait) > wait)
-        val late = block(bridge, "private fun armOnceHostRuns(): Job = operationScope.launch")
-        assertTrue(late, late.contains("SharedVpnHost.awaitRunning(HOST_RUNNING_WAIT_MS)") && late.contains("syncProcessRestart()"))
-        // Its notification says the wait, and that the traffic is not protected unless Android blocks it
-        // (VM campaign of 28/11, E1).
-        assertTrue(hold, hold.contains("requiresAction = trafficUnprotected(), isWaitingForNetwork = forNetwork, amnezia = amnezia)"))
-        // Unused, that host stops at the end, whatever ended the wait first (a plain disconnect shows
-        // IDLE and keeps the host); a newer system start keeps it, and a dead process's host is released.
-        val end = restore.substring(restore.indexOf("} finally {"))
-        assertTrue(end, end.contains("val stop = (waitingHost && !hostStarted || relinquished) && activeProtocol == null && !systemStartInFlight &&"))
-        assertTrue(end, end.contains("synchronized(stateLock) { currentState }.status == VpnStatus.IDLE)"))
-        assertTrue(end, end.contains("val endsShown = orphan != null && activeProtocol == null && (shown === orphan ||"))
-        assertTrue(end, end.contains("if (selfStarted && !restored) withContext(NonCancellable) { releaseOrphanedHost() }"))
-        // Third review (27/11): the waiting host stops before the cleanup's IDLE (Android's false for a
-        // host with no established VPN would stay published), and that IDLE is decided and shown in one
-        // step with Android's own start, under systemStartLock, never from a decision read earlier.
-        val stopped = end.indexOf("try { SharedVpnHost.stopIfNotPermanent() } finally { endHostRelease(release) }")
-        val idle = end.indexOf("if (endsShown && synchronized(stateLock) { currentState } === shown) showIdleWithoutTunnelLocked()")
-        assertTrue(end, stopped >= 0 && idle > stopped)
-        val step = end.lastIndexOf("synchronized(systemStartLock) {", idle)
-        assertTrue(end, step > stopped && end.indexOf("if (systemStartJob !== job && systemStartJob?.isActive == true || activeProtocol != null)", step) in step until idle)
-        assertTrue(end, end.indexOf("else if (release != null) republishIdleAfterHostStop()", idle) > idle)
-        val ending = restore.substring(restore.indexOf("val orphan = synchronized(systemStartLock)"))
-        assertFalse(ending, ending.contains("disconnectLocked("))
-        assertTrue(bridge, bridge.contains("private fun showIdleWithoutTunnelLocked() {"))
-        val stopByUser = block(bridge, "private suspend fun disconnect(userInitiated: Boolean")
-        val hostStop = stopByUser.indexOf("SharedVpnHost.stopIfNotPermanent()")
-        assertTrue(stopByUser, hostStop >= 0 &&
-            stopByUser.indexOf("synchronized(systemStartLock) { republishIdleAfterHostStop() }", hostStop) > hostStop)
-        // Second pass (27/11): the network the restart's first look found is looked at again under the
-        // mutex just before reserving; only a restart that found none waits, and only with its host.
-        assertTrue(restore, restore.contains("if (waitingHost) try {"))
-        // The same network as that first look: the profile it read decides which (restoreHasNetwork).
-        val recheck = restore.indexOf(
-            "if (selfStarted && !waitingHost && !(lookedAt?.let(::restoreHasNetwork) ?: openVpn.hasUsableNetwork())) {")
-        assertTrue(restore, restore.indexOf("return@withTunnelOperation null", recheck) in recheck until recheck + 200)
-        assertTrue(restore, restore.indexOf("lookedAt = saved.profile") in eligible until offline)
-        assertTrue(restore, recheck in wait until restore.indexOf("resumeRegistry.snapshot()", wait))
-        assertTrue(restore, restore.contains("while (reserved == null) {") && restore.contains("if (selfStarted && !waitingHost) {"))
-        // The wait over, what it showed of the record is read again before the cleanup publishes.
-        val cleanup = restore.substring(restore.indexOf("val orphan = synchronized(systemStartLock)"))
-        val refresh = cleanup.indexOf("systemProtectionSnapshot(refresh = true)")
-        assertTrue(cleanup, refresh in 0 until cleanup.indexOf("showIdleWithoutTunnelLocked()"))
+        // A late foreground host can only rearm the sentinel during the wait, outside the restore's job.
+        assertInOrder(block(attempts, "private inline fun whileWaiting("), "val watcher = if (late) rearm() else null",
+            "try { wait() } finally { watcher?.cancel() }")
+        assertInOrder(block(restoreHost, "fun rearm("), "scope.launch", "while (isActive && !awaitForeground())", "if (isActive) sync()")
+        // A host borrowed only for the wait is released unless it must show a failure.
+        assertInOrder(block(restoreHost, "fun keepForFailure("), "if (phase == Phase.WAITING && storageRefused(error)) phase = Phase.RESTORING",
+            "return phase == Phase.RESTORING")
+        assertInOrder(block(restoreHost, "fun finish()"), "val borrowed = phase == Phase.WAITING", "phase = Phase.FINISHED", "return borrowed")
+        assertInOrder(finish, "val borrowed = synchronized(systemStartLock)", "host.finish()", "finishWaitLocked(relinquished, borrowed)")
+        assertTrue(restoreJob.contains("fun replacedLocked() = systemStart?.job !== job && systemStart?.job?.isActive == true"))
+        // Android's false for an idle service must not survive its stop. Recheck and publish together.
+        val stopped = "}) { SharedVpnHost.stopIfNotPermanent() }"
+        assertInOrder(finishWait, "val endsShown = restoring != null && activeProtocol == null && (shown === restoring ||",
+            "val released = (borrowed || relinquished) && releaseIdleHost(", "currentState.status == VpnStatus.IDLE)", stopped,
+            "systemProtectionSnapshot(refresh = true)")
+        val publish = block(finishWait.substringAfter("systemProtectionSnapshot(refresh = true)"), "synchronized(systemStartLock)")
+        assertInOrder(publish, "if (replacedLocked() || activeProtocol != null)",
+            "if (endsShown && currentState === shown) showIdleWithoutTunnelLocked()", "else if (released) republishIdleAfterHostStop()")
+        assertFalse((finish + finishWait).contains("disconnectLocked("))
+        assertTrue(bridge.contains("private fun showIdleWithoutTunnelLocked() {"))
+        assertInOrder(block(bridge, "private suspend fun disconnect(ticket: Long"), "SharedVpnHost.stopIfNotPermanent()",
+            "synchronized(systemStartLock) { republishIdleAfterHostStop() }")
     }
 
     // Audit 9/12, A3: Android's own start of the permanent VPN reserved its record at once, then
@@ -402,76 +442,64 @@ class SystemVpnProcessRestartWiringTest {
     // and reserves once the network is back and everything has been checked again. The bridge-host
     // suite pins that behaviour; the place of each step in the source is pinned here.
     @Test fun androidsStartWithoutANetworkWaitsBeforeReservingAnything() {
-        val restore = block(bridge, "private fun startSystemRestore(selfStarted: Boolean)")
-        val snapshot = restore.indexOf("val saved = resumeRegistry.snapshot() ?: throw VpnNativeException(\"system_vpn_resume_unavailable\")")
-        val resumable = restore.indexOf("if (!saved.isResumable) throw VpnNativeException(saved.errorCode ?: \"system_vpn_resume_blocked\")")
-        val prepare = restore.indexOf("ensureVpnAuthorized(publishFailure = !selfStarted)")
-        // A process restart that already waited on its own host waits the same way (24/12/2026).
-        val offline = restore.indexOf("if ((!selfStarted || waitingHost) && !restoreHasNetwork(saved.profile)) {")
-        val reserve = restore.indexOf("resumeRegistry.reserve(")
-        // The look comes after every check that precedes the reservation, and before it: an absent,
-        // blocked or RESERVED record, a session, an identity or a consent that fails still fails at once.
-        assertTrue(restore, snapshot >= 0 && snapshot < resumable && resumable < prepare && prepare < offline && offline < reserve)
-        val waits = restore.indexOf("return@withTunnelOperation null", offline)
-        assertTrue(restore, waits in offline until reserve)
-        // On the way to that wait: no write of the record, no admission, no engine, no host.
-        val unreserved = restore.substring(offline, waits)
+        val offline = block(reserve, "if (!host.needsHost && !restoreHasNetwork(candidate))")
+        // Fail immediately on a blocked record, changed identity or refused consent. READY may then wait.
+        assertInOrder(reserve, "val saved = resumeRegistry.snapshot() ?: throw VpnNativeException(\"system_vpn_resume_unavailable\")",
+            "if (!saved.isResumable) throw VpnNativeException(saved.errorCode ?: \"system_vpn_resume_blocked\")",
+            "val candidate = saved.profile", "val session = localSession(candidate)", "val identity = localIdentity(candidate)",
+            "ensureVpnAuthorized(publishFailure = !selfStarted)", offline,
+            "if (systemStartReadyWait === job) systemStartReadyWait = null", "resumeRegistry.reserve(")
+        assertFalse(reserve, reserve.contains("awaitNetwork("))
         for (forbidden in listOf("resumeRegistry.", "systemStartPublicationEpoch.incrementAndGet()", "connectWireGuard(",
-            "reconnectOpenVpn(", "SharedVpnHost.start(", "processRestartUnreserved")) {
-            assertFalse(forbidden, unreserved.contains(forbidden))
+            "reconnectOpenVpn(", "SharedVpnHost.start(", "host.start(", "startForegroundHost(", "host.replaceable")) {
+            assertFalse(forbidden, offline.contains(forbidden))
         }
-        // The wait is shown once, then the restart is armed for it: the record just read is READY.
-        val once = unreserved.indexOf("if (waitShown != true) {")
-        val shown = unreserved.indexOf("showRestoreStep(waiting = true)")
-        val armed = unreserved.indexOf("armReadyWait()")
-        assertTrue(unreserved, once >= 0 && once < shown && shown < armed)
-        assertTrue(unreserved, unreserved.indexOf("readyWait = saved.profile") > armed)
-        val arming = block(restore, "fun armReadyWait()")
-        val current = arming.indexOf("if (systemStartJob !== job) throw CancellationException")
-        val waiting = arming.indexOf("if (selfStarted) processRestartWaiting = true else systemStartReadyWait = job")
-        val stored = arming.indexOf("resumeArmedInStorage = true")
-        assertTrue(arming, current >= 0 && current < waiting && waiting < stored && stored < arming.indexOf("syncProcessRestart()"))
-        // What it shows is the step a reserved restore shows, declared before the reservation loop; the
-        // flag its cleanup reads, before the job's try.
-        val loop = restore.indexOf("while (reserved == null) {")
-        assertTrue(restore, restore.indexOf("fun showRestoreStep(waiting: Boolean) {") in 0 until loop)
-        assertEquals(restore, 1, restore.split("fun showRestoreStep(").size - 1)
-        assertTrue(restore, restore.indexOf("var readyWaitShown = false") in 0 until restore.indexOf("awaitUserUnlock(epoch)"))
-        // Reserving ends that wait's arming: the write of RESERVED disarms (everyDurableResumeWriteUpdatesTheArming).
-        val cleared = restore.indexOf("if (systemStartReadyWait === job) systemStartReadyWait = null", waits)
-        assertTrue(restore, cleared in waits until reserve)
-        // Three waits for a network, none with a deadline: the restart's with its host, this one, and
-        // the wait of a restore that has reserved. This one is in the reservation loop, outside the
-        // tunnel mutex hold that looked at the network, before the reserved record is used.
-        assertEquals(restore, 3, restore.split("awaitSystemVpnNetwork(").size - 1)
-        val first = restore.indexOf("awaitSystemVpnNetwork(")
-        val second = restore.indexOf("awaitSystemVpnNetwork(", first + 1)
-        val third = restore.indexOf("awaitSystemVpnNetwork(", second + 1)
-        val target = restore.indexOf("val target = reserved.profile")
-        assertTrue(restore, first < offline && second in reserve until target && third > target)
-        val held = block(restore.substring(restore.indexOf("reserved = try { StoragePatience.afterRefusal(storageRefusals > 0) { withTunnelOperation {")), "withTunnelOperation {")
-        assertTrue(held, held.contains("if ((!selfStarted || waitingHost) && !restoreHasNetwork(saved.profile)) {") &&
-            held.contains("resumeRegistry.reserve(") && !held.contains("awaitSystemVpnNetwork("))
-        assertTrue(restore, restore.indexOf("if (reserved == null && awaited != null) {") in reserve until second)
-        val wait = restore.substring(second, target)
-        assertTrue(wait, wait.contains("hasNetwork = { restoreHasNetwork(awaited) },"))
+        assertInOrder(offline, "if (shownStep != ResumeState.WAITING_NETWORK) {",
+            "showRestoreStep(waiting = true)", "return ResumeClaim.AwaitNetwork(candidate)")
+
+        // The waiting state and its owner are published together, then the sentinel is armed.
+        val arming = block(restoreJob, "private fun showRestoreStep(waiting: Boolean, startingHost: Boolean = false,")
+        val locked = block(arming, "synchronized(systemStartLock)")
+        assertInOrder(locked, "checkOwner()", "emitState(", "\"system_vpn_restoring\", restore = true,",
+            "if (ready) {", "systemStartReadyWait = job", "host.waiting()", "resume.waitingOnReady()")
+        assertInOrder(arming, "val ready = admitted == null", locked, "if (ready) syncProcessRestart()")
+        assertEquals(1, restoreJob.split("fun showRestoreStep(").size - 1)
+        assertInOrder(restoreHost, "var waited = false", "fun waiting() { waited = true }")
+        // One wait site before reservation for either host and one after it. Neither has a deadline.
+        assertTrue(restoreJob.contains("SystemRestoreAttempt(physicalNetworkSignal, ::stillCurrent, ::restoreHasNetwork)"))
+        assertTrue(attempts.contains("awaitSystemVpnNetwork(current, { hasNetwork(profile) }, signal, onWaiting)"))
+        val waits = restoreJob + attempts
+        assertEquals(1, waits.split("awaitSystemVpnNetwork(").size - 1)
+        assertEquals("one declaration and two calls", 3, waits.split("awaitNetwork(").size - 1)
+        assertTrue(restoreJob.contains("private suspend fun claim(): ResumeClaim = preflightRestart() ?: withTunnelOperation { reserveLocked() }"))
+        assertTrue(attempts.contains("StoragePatience.afterRefusal(refusals > 0, operation)"))
+        val loop = block(block(attempts, "suspend fun reserve("), "while (true)")
+        assertInOrder(loop, "access(claim)", "catch (error: Exception)", "val refusal = refusal(error) ?: throw error",
+            "val pause = refusal.pause()", "whileWaiting(holdStorage(refusal.code), rearm) { signal.pause(pause) }",
+            "continue", "when (result)", "ResumeClaim.Recheck -> continue",
+            "is ResumeClaim.AwaitNetwork -> whileWaiting(result.lateHost, rearm) { awaitNetwork(result.profile) }",
+            "is ResumeClaim.Reserved -> return result.record")
+        assertFalse(loop.contains("withTunnelOperation"))
+        assertFalse(block(loop, "try {").contains("awaitNetwork("))
+        assertInOrder(block(restoreJob, "private suspend fun restoreReserved("), "val target = reserved.profile",
+            "val waited = attempt.awaitNetwork(target)")
         for (forbidden in listOf("withTimeout", "timeoutMillis", "resumeRegistry.", "systemStartPublicationEpoch")) {
-            assertFalse(forbidden, wait.contains(forbidden))
+            assertFalse(forbidden, attempts.contains(forbidden))
         }
         // The restart stays armed while either wait runs.
         val sync = block(bridge, "private fun syncProcessRestart() = synchronized(processRestartSyncLock)")
-        assertTrue(sync, sync.contains("processRestartWaiting || systemStartReadyWait != null))"))
+        assertTrue(sync, sync.contains("systemStartReadyWait != null))"))
         // Without a wait, only a tunnel still in place arms it (review of 23/12/2026).
-        assertTrue(sync, sync.contains("resumeArmedInStorage, alwaysOnWhileEstablished.takeIf { activeProtocol != null },"))
+        assertTrue(sync, sync.contains("resume.current.armed, androidVpn.alwaysOnWhileEstablished.takeIf { activeProtocol != null },"))
         // The cleanup ends that arming by its job, reads the record again before its IDLE when nothing
         // was reserved, then follows what is left.
-        val cleanup = restore.substring(restore.indexOf("val orphan = synchronized(systemStartLock)"))
-        assertTrue(cleanup, block(cleanup, "val orphan = synchronized(systemStartLock)")
-            .contains("if (systemStartReadyWait === job) systemStartReadyWait = null"))
-        val reread = cleanup.indexOf("if ((relinquished || (selfStarted && waitingHost || readyWaitShown && admitted == null) &&")
-        assertTrue(cleanup, reread >= 0 && cleanup.indexOf("systemProtectionSnapshot(refresh = true)", reread) in
-            reread until cleanup.indexOf("showIdleWithoutTunnelLocked()"))
-        assertTrue(cleanup, cleanup.contains("if (!selfStarted && readyWaitShown && !restored) syncProcessRestart()"))
+        assertTrue(block(finish, "synchronized(systemStartLock)").contains("if (systemStartReadyWait === job) systemStartReadyWait = null"))
+        assertInOrder(finishWait, "val refreshWait = host.waited && (selfStarted || admitted == null)",
+            "if ((relinquished || refreshWait &&",
+            "resumeState == ResumeState.WAITING_NETWORK || resumeState == ResumeState.RESTORING",
+            "synchronized(systemStartLock) { !replacedLocked() }", "systemProtectionSnapshot(refresh = true)",
+            "showIdleWithoutTunnelLocked()")
+        assertTrue(finish.contains("if (!restored && (selfStarted || host.waited)) syncProcessRestart()"))
         // The guard against a crash loop is untouched: only READY is resumable, and both engines start
         // a restore only from RESERVED.
         assertTrue(kotlin("SystemVpnResume.kt").contains("val isResumable: Boolean get() = status == SystemVpnResumeStatus.READY"))
@@ -500,57 +528,38 @@ class SystemVpnProcessRestartWiringTest {
         assertTrue(release, settle > release.indexOf("if (stopped) released = true") &&
             release.indexOf("onMainThread(HOST_STOP_WAIT_MS) { }", settle) > settle &&
             release.indexOf("while (current() != null && SystemClock.elapsedRealtime() < end) Thread.sleep(10)", settle) > settle)
-        val restore = block(bridge, "private fun startSystemRestore(selfStarted: Boolean)")
-        val deferred = restore.indexOf("if (!selfStarted && hostReleaseInProgress) {")
-        assertTrue(restore, deferred in 0 until restore.indexOf("val running = systemStartJob") &&
-            restore.indexOf("deferredSystemStart = true", deferred) > deferred)
-        // The unreserved restart gives way up to the end of its cleanup, then leaves the place to a new
-        // start while its job still runs its last lines (third review, 27/11).
-        val end = restore.substring(restore.indexOf("} finally {"))
-        val last = block(end.substring(end.indexOf("if (selfStarted && !restored) withContext(NonCancellable) { releaseOrphanedHost() }")),
-            "synchronized(systemStartLock) {")
-        assertTrue(last, last.contains("if (systemStartJob === job) {") && last.contains("processRestartUnreserved = false") &&
-            last.contains("if (!restored) systemStartJob = null"))
-        val first = block(end, "val orphan = synchronized(systemStartLock)")
-        assertFalse(first, first.contains("processRestartUnreserved = false"))
-        // Nothing reserved after all (a reservation refused or unwritten, a record given back): the
-        // restart gives way again, before its cleanup.
-        val reserve = restore.indexOf("resumeRegistry.reserve(session, identity)")
-        val ways = restore.indexOf("if (selfStarted) giveWayToSystemStart(job)", reserve)
-        assertTrue(restore, ways > reserve && restore.indexOf("if (selfStarted) giveWayToSystemStart(job)", ways + 1) > ways)
-        // What the storage refuses to take back is given back before the next start reads it, or after this one
-        // (24/12/2026): the restart gives way either way.
-        val unhosted = block(restore.substring(ways), "catch (error: Exception) {")
-        assertTrue(unhosted, unhosted.indexOf("dropReservation(reservation)") in
-            0 until unhosted.indexOf("giveWayToSystemStart(job)"))
-        assertTrue(restore, restore.indexOf("if (!returnReservation()) throw") in 0 until restore.indexOf("resumeRegistry.snapshot()"))
-        assertTrue(last, last.contains("systemStartJob?.isActive != true) giveReservationBackLater()"))
-        val ended = block(bridge, "private fun invalidateResumeRecord()")
-        assertTrue(ended, ended.indexOf("unreturnedReservation = null") in 0 until ended.indexOf("resumeRegistry.invalidate()"))
-        assertTrue(block(bridge, "private fun giveWayToSystemStart(job: Job?)").contains("if (systemStartJob === job) processRestartUnreserved = true"))
-        // The decision to stop and the deferral are one step under systemStartLock.
-        assertTrue(end, end.contains("if (stop) beginHostRelease() else null") &&
-            end.contains("try { SharedVpnHost.stopIfNotPermanent() } finally { endHostRelease(release) }"))
-        val begin = block(bridge, "private fun beginHostRelease(): HostRelease")
-        assertTrue(begin, begin.contains("hostReleaseInProgress = true") && begin.contains("SharedVpnHost.systemStartCount()"))
+        assertInOrder(startRestore, "if (!selfStarted) hostRelease?.let {", "it.deferred = true", "return@synchronized true",
+            "val running = systemStart", "if (running?.job?.isActive == true)", "if (selfStarted || !running.host.replaceable)",
+            "running.job.cancel()", "val inherited: VpnState? = if (selfStarted) null else processRestartShown", "operationScope.launch(")
+        assertTrue(restoreHost.contains("var replaceable = selfStarted"))
+        assertTrue(restoreJob.contains("var restoring: VpnState? = inherited"))
+        // An unreserved start gives way through cleanup, including during an orphan release.
+        val last = block(finish.substringAfter("if (selfStarted) releaseOrphanedHost()"), "synchronized(systemStartLock) {")
+        assertInOrder(last, "if (!restored && systemStart?.job === job) systemStart = null",
+            "if (selfStarted && processRestartShown === restoring) processRestartShown = null",
+            "systemStart?.job?.isActive != true) giveReservationBackLater()")
+        assertFalse(finish.contains("replaceable = false"))
+        assertFalse(block(restoreHost, "fun finish()").contains("replaceable = false"))
+        // A refused write may have updated memory. A refused service already has a reservation.
+        // Both must give it back before allowing another Android start.
+        assertInOrder(reserve, "if (!returnReservation()) throw", "resumeRegistry.snapshot()", "resumeRegistry.reserve(session, identity)",
+            "?: throw VpnNativeException(\"system_vpn_resume_identity_changed\")", "startForegroundHost(waiting = false, reserved = true)",
+            "return ResumeClaim.Reserved(reserved)", "catch (error: Exception)",
+            "if (reserved != null || storageRefused(error)) dropReservation(reserved ?: saved)",
+            "if (selfStarted) synchronized(systemStartLock) { host.replaceable = true }", "throw error")
+        val refused = block(block(restoreJob, "private fun startForegroundHost("), "catch (error: Exception)")
+        assertInOrder(refused, "WireGuardForegroundNotifier.startProtocol(appContext, null, VpnStatus.IDLE)", "throw ProcessRestartSkip(")
+        assertInOrder(block(bridge, "private fun invalidateResumeRecord()"), "unreturnedReservation = null", "resumeRegistry.invalidate()")
+        assertInOrder(finishWait, "releaseIdleHost(eligible = {", "val stop = !replacedLocked()", "if (stop && relinquished",
+            "}) { SharedVpnHost.stopIfNotPermanent() }")
+        checkIdleRelease()
         val again = block(bridge, "private fun endHostRelease(release: HostRelease)")
-        assertTrue(again, again.contains("SharedVpnHost.systemStartCount() != release.systemStarts") &&
-            again.contains("tunnelRequestEpoch.get() == release.epoch") && again.contains("foreignVpnPresent()"))
-        assertTrue(again, again.indexOf("SharedVpnHost.start(appContext)") in 0 until again.indexOf("startSystemRestore(selfStarted = false)"))
-        // Admitted as startSystemRestore admits it before a host is started for it, and a host started
-        // for a start refused all the same is stopped (third review, 27/11).
-        assertTrue(again, again.indexOf("(systemStartJob?.isActive != true || processRestartUnreserved)") in
-            0 until again.indexOf("SharedVpnHost.start(appContext)"))
-        assertTrue(again, again.indexOf("SharedVpnHost.stopIfNotPermanent()") > again.indexOf("startSystemRestore(selfStarted = false)"))
-        assertTrue(block(bridge, "private fun cancelSystemStart()").contains("deferredSystemStart = false"))
-        // Android's own start that supersedes the wait ends what it showed if it ends first.
-        val head = restore.substring(0, restore.indexOf("systemStartJob = operationScope.launch"))
-        // Also the wait of a restart a command ended, whose cleanup still runs (third review, 27/11).
-        assertTrue(head, head.indexOf("val inherited: VpnState? = if (selfStarted) null else processRestartShown") > head.indexOf("running.cancel()"))
-        assertTrue(restore, restore.contains("var restoring: VpnState? = inherited"))
-        // Every admitted start runs its cleanup, also one cancelled before it began (third review, 27/11).
-        assertTrue(restore, restore.contains("systemStartJob = operationScope.launch(start = CoroutineStart.ATOMIC) {"))
-        assertFalse(bridge, bridge.contains("SYSTEM_VPN_NETWORK_WAIT_TIMEOUT_MS"))
+        assertInOrder(again, "synchronized(systemStartLock)", "hostRelease = null", "release.deferred ||",
+            "SharedVpnHost.systemStartCount() != release.systemStarts", "tunnelRequestEpoch.get() == release.epoch",
+            "systemStart?.job?.isActive != true || systemStart?.host?.replaceable == true", "foreignVpnPresent()",
+            "SharedVpnHost.start(appContext)", "startSystemRestore(selfStarted = false)", "SharedVpnHost.stopIfNotPermanent()")
+        assertTrue(block(bridge, "private fun cancelSystemStart()").contains("hostRelease?.deferred = false"))
+        assertFalse((bridge + restoreHost + attempts).contains("SYSTEM_VPN_NETWORK_WAIT_TIMEOUT_MS"))
         assertTrue(source("kotlin/com/fuzevpn/android/SystemVpnResume.kt")
             .contains("resumable && (alwaysOn != null || restoreWaiting)"))
     }
@@ -580,80 +589,98 @@ class SystemVpnProcessRestartWiringTest {
     // behaviour too. Their wiring is pinned here, except the place of each end before its engine stop
     // outside disconnectLocked and stopOld, which the bridge-host suite alone pins.
     @Test fun aSystemStartsStateWithoutATunnelDecidesTheFlagsAndTheUserStop() {
-        val restore = block(bridge, "private fun startSystemRestore(selfStarted: Boolean)")
+        val restore = restoreJob
         val calls = restore.lines().joinToString(" ") { it.trim() }
-        assertEquals(restore, 2, calls.split("\"system_vpn_restoring\", restore = true,").size - 1)
-        assertTrue(restore, calls.contains("emitState(VpnStatus.CONNECTING, protocol, \"system_vpn_restoring\", restore = true, amnezia = amnezia)"))
+        // A single publication is shared by the first foreground wait and subsequent retries.
+        assertEquals(restore, 1, calls.split("\"system_vpn_restoring\", restore = true,").size - 1)
+        assertTrue(block(restore, "private suspend fun holdWaitingHost(").contains("showRestoreStep(forNetwork, startingHost = true)"))
+        assertTrue(block(restore, "private suspend fun restoreReserved(").contains("if (!refusalShown) showRestoreStep(waiting)"))
         assertTrue(restore, calls.contains("emitState(VpnStatus.CONNECTING, shown?.protocol, \"system_vpn_restoring\", restore = true, amnezia = shown?.amnezia == true)"))
         assertTrue(restore, calls.contains("emitState(VpnStatus.ERROR, activeProtocol ?: profile?.protocol, code, restore = activeProtocol == null, amnezia = amnezia)"))
         val publish = block(bridge, "private fun publishState(")
         val assigned = publish.indexOf("currentState = state")
-        assertTrue(publish, assigned >= 0 && publish.indexOf("restoreView = nextRestoreView(status, restore)", assigned) > assigned)
+        val view = publish.indexOf("val view = previous.nextRestoreView(status, restore, systemStartInFlight)")
+        assertTrue(publish, view >= 0 && publish.indexOf("restoreView = view,", view) in view until assigned)
+        assertTrue(publish, publish.indexOf("if (replacing != null && currentState !== replacing) return null") in view until assigned)
+        assertTrue(bridge, bridge.contains("@Volatile\n    private var currentState = VpnState()") ||
+            bridge.contains("@Volatile\r\n    private var currentState = VpnState()"))
+        assertTrue(restore, restore.contains("restoring = emitState(VpnStatus.CONNECTING"))
+        assertTrue(block(attempts, "class Refusal(").contains("val code = storageRefusalCode(error)"))
+        assertInOrder(block(restore, "private suspend fun restoreReserved("), "val refusal = attempt.refusal(error)",
+            "refusal.pause { returnAfterRefusal(reserved, refusal.code) }")
+        assertInOrder(block(restore, "private suspend fun returnAfterRefusal("), "if (!released && !refusalShown)",
+            "restoring = showRestoreError(resume.blocked(code))")
         assertTrue(publish, publish.indexOf("systemProtectionSnapshot(restoreShown = restoreShown)") in 0 until assigned)
-        val next = block(bridge, "private fun nextRestoreView(status: VpnStatus, restore: Boolean): RestoreView")
+        val next = block(kotlin("VpnState.kt"), "fun nextRestoreView(status: VpnStatus, restore: Boolean, systemStartInFlight: Boolean)")
         assertTrue(next, next.contains("restore -> RestoreView.SHOWN") &&
             next.contains("status == VpnStatus.IDLE -> if (restoreView == RestoreView.NONE) RestoreView.NONE else RestoreView.ENDED") &&
-            next.contains("status != VpnStatus.CONNECTED && restoreView == RestoreView.SHOWN && systemStartInFlight -> RestoreView.SHOWN"))
+            next.contains("status != VpnStatus.CONNECTED && showsRestore && systemStartInFlight -> RestoreView.SHOWN"))
         val snapshot = block(bridge, "private fun systemProtectionSnapshot(")
-        assertTrue(snapshot, snapshot.contains("val (host, tunnel) = hostAnswers()") &&
-            snapshot.contains("restoreWithoutTunnel = (systemStartInFlight || shown) && !tunnel"))
-        assertFalse(snapshot, snapshot.contains("SharedVpnHost.systemFlags()") || snapshot.contains("vpnEstablished()"))
-        // Android's false counts only for the same tunnel's VPN, established before Android was asked and
-        // once it answered (second review of the seventh, 28/11), in every read and in the sample.
-        val answers = block(bridge, "private fun hostAnswers(): Pair<Pair<Boolean?, Boolean?>, Boolean>")
-        val asked = answers.indexOf("SharedVpnHost.systemFlags()")
-        assertTrue(answers, answers.indexOf("val instance = establishedTunnel.get()") in 0 until asked &&
-            answers.indexOf("val before = vpnEstablished()") in 0 until asked &&
-            answers.indexOf("return host to (before && vpnEstablished() && establishedTunnel.get() == instance)") > asked)
-        val sampler = block(bridge, "private fun startAlwaysOnSampler()")
-        assertTrue(sampler, sampler.contains("val (host, established) = hostAnswers()") &&
-            sampler.contains("if (established) noteAlwaysOn(host.first)"))
-        assertEquals(2, bridge.split("SharedVpnHost.systemFlags()").size - 1)
-        // The established VPN: set by the tunnel's CONNECTED before its flags are read, ended when its
-        // engine is being stopped, its retained interface is gone or its host is lost (sixth review).
-        assertTrue(bridge, bridge.contains("activeProtocol != null && establishedTunnel.get() == tunnelInstanceEpoch.get()"))
-        val marked = publish.indexOf("establishedTunnel.set(tunnelInstanceEpoch.get())")
+        assertTrue(snapshot, snapshot.contains("androidVpn.flags { systemStartInFlight || shown }"))
+        assertTrue(protection, protection.contains("publishedSystemFlags(host, tunnel, restoreWithoutTunnel = restoring() && !tunnel,"))
+        assertFalse(bridge, bridge.contains("SharedVpnHost.systemFlags()"))
+        // Reads and samples must straddle the Android call with the same establishment, even across a recovery.
+        val answers = block(protection, "private inline fun <T> readHost(")
+        assertInOrder(answers, "val before = establishedTunnel.get()?.takeIf { activeInstance() == it.instance }",
+            "SharedVpnHost.systemFlags()", "before != null && activeInstance() == before.instance && establishedTunnel.get() === before")
+        val sampler = block(protection, "fun observeAlwaysOn(")
+        assertTrue(sampler, sampler.contains("readHost { host, established -> if (established) remember(host.first) }"))
+        assertEquals(2, protection.split("SharedVpnHost.systemFlags()").size - 1)
+        assertTrue(bridge, bridge.contains("if (activeProtocol == null) null else tunnelInstanceEpoch.get()"))
+        val marked = publish.indexOf("androidVpn.established(tunnelInstanceEpoch.get())")
         assertTrue(publish, marked >= 0 && marked < publish.indexOf("systemProtectionSnapshot(restoreShown = restoreShown)"))
         // Only by the tunnel's own CONNECTED, never by a republication of it (seventh review).
         assertTrue(publish, publish.contains(
             "if (replacing == null && status == VpnStatus.CONNECTED && protocol != null && activeProtocol == protocol) {"))
-        assertEquals(1, bridge.split("establishedTunnel.set(tunnelInstanceEpoch.get())").size - 1)
-        // Its end, and the thirteen places where it ends: a step failing after a published CONNECTED (each
+        assertEquals(1, bridge.split("androidVpn.established(").size - 1)
+        assertEquals(1, protection.split("establishedTunnel.set(Established(instance))").size - 1)
+        // Its end, with the repeated recovery checks and stops shared below: a step failing after a published CONNECTED (each
         // of the three connections), a stop, a revoked identity's cleanup, a tunnel that ended on its
         // own, and a recovery's stop of a Core without a copy of its interface, unconfirmed stop, missing
         // interface, failed restart without a copy, connected restart whose record the storage refused and whose
         // stop is unconfirmed, superseded restart and end.
-        assertTrue(bridge, bridge.contains("private fun vpnNoLongerEstablished() = establishedTunnel.set(NO_ESTABLISHED_TUNNEL)"))
-        assertEquals(14, bridge.split("vpnNoLongerEstablished()").size - 1)
+        assertTrue(protection, protection.contains("fun ending() = establishedTunnel.set(null)"))
+        assertEquals(10, bridge.split("androidVpn.ending()").size - 1)
+        for (start in listOf("connectOpenVpn", "reconnectOpenVpn")) {
+            assertInOrder(block(bridge, "private suspend fun $start("), "finishOpenVpnStartLocked(", "publishOpenVpnConnection(")
+        }
+        assertInOrder(block(bridge, "private suspend inline fun finishOpenVpnStartLocked("),
+            "checkRequest(epoch)", "publish()", "catch (error: Exception)", "androidVpn.ending()",
+            "finishEngineStopLocked(VpnProtocol.OPENVPN, openVpn.disconnect(timing))", "confirmRestoredTunnelLocked()")
         // The recovery of a WireGuard tunnel is no such place: it neither stops an engine nor starts one, since
         // Android lets packets out of the VPN while an interface replaces another.
         assertEquals(1, bridge.split("wireGuard.connect(").size - 1)
         assertTrue(block(bridge, "private fun tryWireGuardStages(").contains("wireGuard.connect("))
         for (step in listOf("continueFrozenConnectionLocked", "followRecoveryLocked", "tryOtherPathLocked", "moveToStealthLocked",
-            "returnToNodeLocked", "restartStealthOutboundLocked", "refreshWireGuardRecoveryLocked")) {
+            "returnToNodeLocked", "refreshStealthOutboundLocked", "reconcileStealthPathLocked", "refreshWireGuardRecoveryLocked")) {
             val body = block(bridge, "private fun $step(")
             assertFalse(body, body.contains("isconnect"))
         }
-        assertTrue(block(bridge, "private suspend fun tunnelEndedUnexpectedly(").contains("vpnNoLongerEstablished()"))
+        assertTrue(block(bridge, "private suspend fun tunnelEndedUnexpectedly(").contains("androidVpn.ending()"))
         val stop = block(bridge, "private suspend fun disconnectLocked(")
-        assertTrue(stop, stop.indexOf("vpnNoLongerEstablished()") in 0 until stop.indexOf("emitState(VpnStatus.DISCONNECTING, protocol, null)"))
-        assertTrue(block(bridge, "internal fun captureHostLoss(").contains("establishedTunnel.compareAndSet(epoch, NO_ESTABLISHED_TUNNEL)"))
-        val unheld = "if (!OpenVpnService.holdsInterface()) vpnNoLongerEstablished()"
-        assertEquals(3, bridge.split(unheld).size - 1)
-        // Before and after the stop of the interrupted engine, and on any failure of a restart (third
-        // review of the seventh, 28/11).
-        val stopOld = block(bridge, "stopOld = { withTunnelOperation {")
-        val engineStop = stopOld.indexOf("if (!openVpn.disconnect())")
-        assertTrue(stopOld, stopOld.indexOf(unheld) in 0 until engineStop && stopOld.lastIndexOf(unheld) > engineStop)
-        val restart = block(bridge, "restartLocal = { StoragePatience.afterRefusal(refused) { withTunnelOperation {")
-        val failed = restart.indexOf("} catch (failure: Throwable) {")
-        assertTrue(restart, failed >= 0 && restart.indexOf(unheld, failed) in failed until restart.indexOf("throw failure", failed))
-        assertTrue(block(bridge, "private suspend fun endOpenVpnRecoveryLocked(").contains("vpnNoLongerEstablished()"))
+        assertTrue(stop, stop.indexOf("androidVpn.ending()") in 0 until stop.indexOf("emitState(VpnStatus.DISCONNECTING, protocol, null)"))
+        assertTrue(block(bridge, "internal fun captureHostLoss(").contains("androidVpn.hostLost(epoch)"))
+        assertTrue(block(protection, "fun hostLost(").contains(
+            "establishedTunnel.updateAndGet { if (it?.instance == instance) null else it }"))
+        val unheld = "if (!OpenVpnService.holdsInterface()) androidVpn.ending()"
+        assertEquals(2, bridge.split(unheld).size - 1)
+        // The interrupted engine and any failed restart both recheck the TUN before yielding the mutex.
+        val attempt = block(bridge, "private suspend fun recoverOpenVpn(")
+        assertInOrder(block(attempt, "fun refreshInterface()"), unheld, "if (retry && current()) refreshOpenVpnRecovery()")
+        val stopOld = block(attempt, "suspend fun stopOld() = withTunnelOperation {")
+        assertInOrder(stopOld, unheld, "stopRecoveryCoreLocked()", "refreshInterface()")
+        val restart = block(attempt, "suspend fun restartLocal(): Unit = withTunnelOperation {")
+        assertInOrder(restart, "if (!current()) {", "androidVpn.ending()", "finishEngineStopLocked(",
+            "} catch (failure: Throwable) {", "refreshInterface()", "stopRecoveryCoreLocked()", "throw interrupted ?: failure")
+        assertInOrder(block(bridge, "private suspend fun stopRecoveryCoreLocked("),
+            "if (openVpn.disconnect()) return", "androidVpn.ending()", "throw VpnNativeException(\"openvpn_stop_timeout\")")
+        assertInOrder(attempt, "stopOld = ::stopOld", "restartLocal = { StoragePatience.afterRefusal(refused, ::restartLocal) }")
+        assertTrue(block(bridge, "private suspend fun endOpenVpnRecoveryLocked(").contains("androidVpn.ending()"))
         val decision = block(bridge, "internal fun userStopEndsSystemRestore(): Boolean")
-        assertTrue(decision, decision.contains("synchronized(stateLock)") &&
-            decision.contains("currentState.status != VpnStatus.CONNECTED && (systemStartInFlight ||") &&
+        assertTrue(decision, decision.contains("currentState.run {") &&
+            decision.contains("status != VpnStatus.CONNECTED && (systemStartInFlight ||") &&
             decision.contains("restoreView != RestoreView.NONE && activeProtocol == null &&") &&
-            decision.contains("(currentState.status != VpnStatus.ERROR || Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q))"))
+            decision.contains("(status != VpnStatus.ERROR || Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q))"))
         val call = block(bridge, "override fun onMethodCall(call: MethodCall, result: MethodChannel.Result)")
         val byUser = call.substring(call.indexOf("\"disconnectByUser\" ->"))
         // Settings that cannot open leave that stop to the app (VM campaign of 11/12/2026).
@@ -661,13 +688,15 @@ class SystemVpnProcessRestartWiringTest {
         // The user stop of an OpenVPN recovery with no VPN established never takes Android's false for an
         // answer: the settings the app may read decide (second review of the seventh, 28/11).
         assertTrue(bridge, bridge.contains("internal fun userStopOpensSettings(): Boolean = userStopRequiresSettings(userStopPermanentVpn())"))
-        val permanent = block(bridge, "internal fun userStopPermanentVpn(): Boolean?")
-        assertTrue(permanent, permanent.contains("val recovery = openVpnRecoveryShown()") &&
-            permanent.contains("val (host, established) = hostAnswers()") &&
-            permanent.contains("return if (host.first == false && recovery && !established) recoveryPermanentVpn() else host.first"))
-        assertTrue(bridge, bridge.contains("private fun openVpnRecoveryShown(): Boolean = activeProtocol == VpnProtocol.OPENVPN &&") &&
-            bridge.contains("it.status == VpnStatus.CONNECTING && it.protocol == VpnProtocol.OPENVPN && it.messageCode == OPENVPN_RECONNECTING"))
-        val known = block(bridge, "private fun recoveryPermanentVpn(): Boolean? = when")
+        assertTrue(bridge, bridge.contains("internal fun userStopPermanentVpn(): Boolean? = androidVpn.permanentForStop("))
+        assertTrue(bridge, bridge.contains("recoveringOpenVpn = activeProtocol == VpnProtocol.OPENVPN && currentState.isOpenVpnRecovery"))
+        val permanent = block(protection, "fun permanentForStop(")
+        assertInOrder(permanent, "readHost { host, established ->",
+            "if (host.first == false && recoveringOpenVpn && !established) recoveryPermanentVpn() else host.first")
+        val recovery = kotlin("VpnState.kt").lines().joinToString(" ") { it.trim() }
+        assertTrue(recovery, recovery.contains("val isOpenVpnRecovery: Boolean get() = protocol == VpnProtocol.OPENVPN && " +
+            "status == VpnStatus.CONNECTING && messageCode == \"openvpn_reconnecting\""))
+        val known = block(protection, "private fun recoveryPermanentVpn(): Boolean? = when")
         assertTrue(known, known.contains("Build.VERSION.SDK_INT < Build.VERSION_CODES.S -> alwaysOnSetting() != false") &&
             known.indexOf("lockdownSetting() == true -> true") in 0 until known.indexOf("else -> alwaysOnWhileEstablished"))
         assertFalse(host, host.contains("fun userStopOpensSettings()"))
@@ -676,7 +705,7 @@ class SystemVpnProcessRestartWiringTest {
             tile.contains("else quickTileAction(activeProtocol, userStopPermanentVpn())"))
         // A stop that finds nothing left to stop connects nothing (fifth review, 27/11), nor does a stop of a tunnel
         // that ended for good while the tile read the permanent VPN (review of E1-E3, 28/11).
-        val guard = tile.indexOf("if ((stopRestore || stopping) && action == QuickTileAction.CONNECT) {")
+        val guard = tile.indexOf("if (action == QuickTileAction.CONNECT && (stopRestore || stopping || appRequest.get())) {")
         assertTrue(tile, guard >= 0 && tile.indexOf("onComplete(null)", guard) in guard until tile.indexOf("operationScope.launch"))
         val click = block(kotlin("VpnQuickTileService.kt"), "private fun runClick()")
         val ends = click.indexOf("val stopsRestore = stopping && runtime.userStopEndsSystemRestore()")
@@ -713,12 +742,14 @@ class SystemVpnProcessRestartWiringTest {
         assertTrue(update, update.contains("stealthStalled = isStealthStalled,") &&
             update.contains("stealth = isStealth ?: it.stealth)") &&
             update.contains("isReconnecting, isWaitingForNetwork, shown.stealth, shown.amnezia)"))
-        val restore = block(bridge, "private fun startSystemRestore(selfStarted: Boolean)")
-        assertTrue(restore, restore.contains("requiresAction = unprotected, isWaitingForNetwork = waiting, amnezia = shown?.amnezia == true)"))
-        assertTrue(restore, restore.contains("onWaiting = { if (!waiting) { waiting = true; showRestoreStep(waiting = true) } },"))
-        assertTrue(restore, restore.contains("if (waiting) showRestoreStep(waiting = false)"))
+        val notify = block(restoreHost, "fun notify(")
+        assertTrue(notify, notify.contains("requiresAction = unprotected, isWaitingForNetwork = waiting, amnezia = profile?.amnezia == true)"))
+        val restore = block(restoreJob, "private suspend fun restoreReserved(")
+        assertTrue(block(restore, "val waited = attempt.awaitNetwork(target)").contains(
+            "if (!waiting) showRestoreStep(waiting = true)"))
+        assertTrue(restore, restore.contains("if (waiting || waited) showRestoreStep(waiting = false)"))
         val destroyed = block(host, "\"onHostDestroyed\" -> {")
-        val lost = destroyed.indexOf("if (event.second) runtime.onVpnHostLost(\"vpn_host_destroyed\", event.first, release)")
+        val lost = destroyed.indexOf("if (event != null) runtime.onVpnHostLost(\"vpn_host_destroyed\", event, release)")
         val gone = destroyed.indexOf("runtime.onVpnHostGoneWithoutTunnel()")
         assertTrue(destroyed, lost >= 0 && gone > lost && destroyed.indexOf("release()", lost + 1) in lost until gone)
         assertTrue(host, host.contains("fun running(): Boolean = current() != null"))
@@ -732,7 +763,10 @@ class SystemVpnProcessRestartWiringTest {
     // connection never inherits. The engine's own down report is the only unexpected end left. The
     // bridge-host suite pins the behaviour.
     @Test fun aStealthRecoveryWithoutUsableEntriesNeverTakesItsTunnelDown() {
-        val restart = block(bridge, "private fun restartStealthOutboundLocked(next: Boolean): Boolean")
+        val restart = block(bridge, "private fun refreshStealthOutboundLocked(")
+        assertInOrder(restart, "StealthOutboundRecovery.Action.NONE -> return false",
+            "StealthOutboundRecovery.Action.RESTART -> false", "StealthOutboundRecovery.Action.NEXT -> true",
+            "usableStealthEntries(request)")
         assertFalse(restart, restart.contains("tunnelEndedUnexpectedly(") || restart.contains("dispatchAsync") ||
             restart.contains("blockResume(") || restart.contains("wireGuard.disconnect("))
         val usable = restart.indexOf("if (usable.candidates.isNotEmpty()) {")
@@ -742,21 +776,30 @@ class SystemVpnProcessRestartWiringTest {
         assertTrue(restart, window >= 0 && restart.indexOf("stealthStalled = true") > window)
         assertEquals(1, bridge.split("stealthStalled = true").size - 1)
         val refresh = block(bridge, "private fun refreshWireGuardRecoveryLocked(")
+        assertInOrder(refresh, "wireGuardRecovery.observe(", "val state = wireGuardRecovery.state",
+            "val connected = state == WireGuardRecoveryPolicy.State.CONNECTED", "refreshStealthOutboundLocked(after)")
         val outbound = refresh.indexOf("refreshStealthOutboundLocked(after)")
         val cleared = refresh.indexOf(
-            "if (!wireGuardStealth || wireGuardRecovery.state == WireGuardRecoveryPolicy.State.CONNECTED) stealthStalled = false")
+            "if (!wireGuardStealth || connected) stealthStalled = false")
         val stalled = refresh.indexOf(
-            "val stalled = stealthStalled && wireGuardRecovery.state == WireGuardRecoveryPolicy.State.RECOVERING")
+            "val stalled = stealthStalled && state == WireGuardRecoveryPolicy.State.RECOVERING")
         assertTrue(refresh, outbound >= 0 && cleared > outbound && stalled > cleared)
-        assertTrue(refresh, refresh.contains("val code = if (stalled) STEALTH_RECOVERY_STALLED else wireGuardRecovery.state.messageCode") &&
+        assertTrue(refresh, refresh.contains("val code = if (stalled) STEALTH_RECOVERY_STALLED else state.messageCode") &&
             refresh.contains("isStealth = wireGuardStealth, isStealthStalled = stalled)"))
         val connect = bridge.indexOf("stealthCandidateCount = stealthPlan?.candidates?.size ?: 0")
         assertTrue(connect >= 0 && bridge.indexOf("stealthStalled = false", connect) in
-            connect until bridge.indexOf("stealthRequest = request.takeIf { candidate != null }", connect))
-        assertEquals(1, bridge.split("tunnelEndedUnexpectedly(VpnProtocol.").size - 1)
-        assertTrue(bridge, bridge.contains("tunnelEndedUnexpectedly(VpnProtocol.WIREGUARD, ticket = ticket)"))
-        assertTrue(kotlin("VpnState.kt").contains(
-            "messageCode in setOf(\"wireguard_waiting_network\", \"wireguard_recovering\", \"stealth_recovery_stalled\")"))
+            connect until bridge.indexOf("if (candidate != null) wireGuardStage = AutomaticStage.STEALTH", connect))
+        assertEquals(2, bridge.split("tunnelEndedUnexpectedly(").size - 1) // callback and declaration
+        val down = block(bridge, "onUnexpectedTunnelDown =")
+        assertTrue(down, down.contains("val instance = tunnelInstanceEpoch.get()") &&
+            down.contains("tunnelEndedUnexpectedly(ticket, instance)"))
+        val unexpected = block(bridge, "private suspend fun tunnelEndedUnexpectedly(")
+        assertTrue(unexpected, unexpected.contains("val protocol = VpnProtocol.WIREGUARD") &&
+            unexpected.contains("instance != tunnelInstanceEpoch.get()") && unexpected.contains("wireGuard.isConnected()"))
+        val state = kotlin("VpnState.kt")
+        assertTrue(state.contains(
+            "WIREGUARD_RECOVERY_CODES = setOf(\"wireguard_waiting_network\", \"wireguard_recovering\", \"stealth_recovery_stalled\")"))
+        assertTrue(state.contains("status == VpnStatus.CONNECTING && messageCode in WIREGUARD_RECOVERY_CODES"))
         // What the notification says of it: the tunnel's Â« trafic bloquÃ© Â», never Â« non protÃ©gÃ© Â».
         assertTrue(kotlin("VpnNotificationText.kt").contains(
             "stealthStalled && status == VpnStatus.CONNECTING && reconnecting -> VpnNotificationText("))
@@ -782,10 +825,18 @@ class SystemVpnProcessRestartWiringTest {
         val atStart = block(bridge, "private fun releaseOrphanedHostAtStart()")
         assertTrue(atStart, atStart.indexOf("withContext(Dispatchers.Main)") in 0 until atStart.indexOf("releaseOrphanedHost()"))
         val guarded = block(bridge, "private suspend fun releaseOrphanedHost() = withTunnelOperation")
-        assertTrue(guarded, guarded.contains("if (activeProtocol == null && !systemStartInFlight && !hostReleaseInProgress) beginHostRelease() else null"))
-        assertTrue(guarded, guarded.contains("finally { endHostRelease(release) }"))
+        assertInOrder(guarded, "releaseIdleHost {", "SharedVpnHost.releaseOrphanedHost(appContext)")
+        checkIdleRelease()
         val obtain = block(bridge, "fun obtain(context: Context): AndroidVpnBridge")
         assertTrue(obtain, obtain.contains("it.releaseOrphanedHostAtStart()"))
+    }
+
+    private fun checkIdleRelease() {
+        val release = block(bridge.substringAfter("private inline fun releaseIdleHost("), "stop: () -> Unit): Boolean")
+        val locked = block(release, "synchronized(systemStartLock)")
+        assertInOrder(locked, "if (activeProtocol != null || systemStartInFlight || hostRelease != null || !eligible()) return false",
+            "HostRelease(SharedVpnHost.systemStartCount(), tunnelRequestEpoch.get())", "hostRelease = it")
+        assertInOrder(release, locked, "try { stop() } finally { endHostRelease(release) }")
     }
 
     /** The braces-balanced body that follows [start]; these bodies hold no brace in a string. */

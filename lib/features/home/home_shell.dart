@@ -54,6 +54,7 @@ class HomeShell extends StatefulWidget {
 
 class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   int _index = 0;
+  final _visited = <int>{0};
   final _connectionScroll = ScrollController();
   // Crossing 720 dp (rotation, multi-window, unfolding) swaps the rail and the
   // bar. The pages keep their identity so search, navigation and a pending
@@ -92,7 +93,10 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
   void _selectDestination(int index) {
     if (_index == index) return;
     FocusManager.instance.primaryFocus?.unfocus();
-    setState(() => _index = index);
+    setState(() {
+      _index = index;
+      _visited.add(index);
+    });
     if (index == 2) {
       unawaited(widget.controller.billing.refreshSubscriptionIfStale());
       unawaited(widget.controller.refreshAdBlocker());
@@ -138,7 +142,15 @@ class _HomeShellState extends State<HomeShell> with WidgetsBindingObserver {
         final Widget content = SafeArea(
           key: _contentKey,
           top: false,
-          child: IndexedStack(index: _index, children: pages),
+          // Mount each tab on its first visit. Stable slots keep the search,
+          // scroll positions and focus tree intact on every subsequent visit.
+          child: IndexedStack(
+            index: _index,
+            children: [
+              for (final (index, page) in pages.indexed)
+                _visited.contains(index) ? page : const SizedBox.shrink(),
+            ],
+          ),
         );
         return Scaffold(
           appBar: AppBar(

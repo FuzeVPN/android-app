@@ -1,25 +1,6 @@
 part of 'app_controller.dart';
 
 extension _LocationCapacityRecovery on VpnAppController {
-  List<Location> _filterCapacityRejections(
-    List<Location> received,
-    int capacityGeneration, {
-    String? rejectedLocationId,
-  }) {
-    // A later successful catalogue can admit a recovered location. Responses
-    // requested before its rejection, and the rejection's own recovery refresh,
-    // cannot bring it back from an outdated catalogue snapshot.
-    _capacityRejectedLocations.removeWhere(
-      (id, generation) =>
-          generation <= capacityGeneration && id != rejectedLocationId,
-    );
-    return List<Location>.unmodifiable(
-      received.where(
-        (item) => !_capacityRejectedLocations.containsKey(item.id),
-      ),
-    );
-  }
-
   Future<void> _refreshAfterCapacityFailure(
     ApiFailure failure,
     String locationId, {
@@ -31,32 +12,14 @@ extension _LocationCapacityRecovery on VpnAppController {
       return;
     }
     check();
-    final operation = _sessionOperation;
-    final generation = ++_locationsRefreshGeneration;
-    final capacityGeneration = ++_capacityRejectionGeneration;
-    _capacityRejectedLocations[locationId] = capacityGeneration;
-    _setCatalogue(
-      List<Location>.unmodifiable(
-        locations.where((item) => item.id != locationId),
-      ),
-    );
-    isLoadingLocations = true;
+    final read = _catalogue.begin(_sessionOperation);
+    final snapshot = _catalogue.reject(locationId);
     notifyListeners();
-    bool ownsPublication() =>
-        !_disposed &&
-        operation.isCurrent &&
-        generation == _locationsRefreshGeneration;
     try {
       final received = await _readLocations(check: check);
       check();
-      if (ownsPublication()) {
-        _setCatalogue(
-          _filterCapacityRejections(
-            received,
-            capacityGeneration,
-            rejectedLocationId: locationId,
-          ),
-        );
+      if (read.current) {
+        _catalogue.publish(received, snapshot, rejectedLocationId: locationId);
       }
     } on SessionOperationCancelled {
       rethrow;
@@ -65,10 +28,7 @@ extension _LocationCapacityRecovery on VpnAppController {
       // Keep both the original capacity notice and the local exclusion when
       // this recovery fails. No connection is retried.
     } finally {
-      if (ownsPublication()) {
-        isLoadingLocations = false;
-        notifyListeners();
-      }
+      if (read.finish()) notifyListeners();
     }
     check();
     // Keep the requested location. The catalogue lists alternatives,

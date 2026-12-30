@@ -271,7 +271,10 @@ class OpenVpnRenewalContractTest {
         for (reason in listOf(OpenVpnRenewalRefused.SESSION, OpenVpnRenewalRefused.REQUEST, OpenVpnRenewalRefused.RESPONSE,
             OpenVpnRenewalRefused.RENEWAL_EXPIRED)) assertFalse(reason, OpenVpnRenewalRefused(reason).isTransient)
         for (status in listOf(200, 400, 401, 402, 403, 404, 409, 429)) {
-            assertFalse("$status", OpenVpnRenewalRefused.status(status).isTransient)
+            val refusal = OpenVpnRenewalRefused.status(status)
+            assertFalse("$status", refusal.isTransient)
+            assertEquals(status == 401, refusal.hasStatus(401))
+            assertEquals(status == 429, refusal.hasStatus(429))
         }
     }
 

@@ -93,6 +93,24 @@ class OpenVpnLostKeyTest {
         assertEquals("openvpn_core_unavailable", reconnect())
     }
 
+    @Test fun bothGenerationsKeepTheirStoredAliasesAndFingerprintBytes() {
+        assertEquals("account_" + sha256("account").take(48), SecureKeystoreStore.accountScope("account"))
+        fun checkIdentity(generation: String, csr: String) {
+            val components = listOf(generation, csr, CERTIFICATE, "client", "legacy_ipv4_network_v1")
+            val expected = sha256(components.joinToString("\u0000", postfix = "\u0000"))
+            assertEquals(expected, controller.existingIdentityFingerprint("account", "device"))
+            assertEquals("valid", status().status)
+        }
+        checkIdentity("a", CSR)
+        LostKeyKeystore.hold("$ALIAS.b")
+        write("active_generation", "b")
+        write("b.csr", PENDING_CSR)
+        write("b.certificate", CERTIFICATE)
+        write("b.profile", "client")
+        write("b.not_after", "2099-01-01T00:00:00Z")
+        checkIdentity("b", PENDING_CSR)
+    }
+
     @Test fun aLostKeyMakesItsValidCertificateDueForRenewal() {
         LostKeyKeystore.lose(ALIAS)
         val status = status()

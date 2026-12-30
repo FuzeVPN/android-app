@@ -468,11 +468,54 @@ void main() {
     addTearDown(f.dispose);
     await f.controller.loadPlans();
     await f.controller.restorePurchases();
-    f.gateway.emit([_receipt('foreign', owner: _other)]);
+    final shown = <PlayCheckoutBlock>[];
+    f.controller.addListener(() => shown.add(f.controller.playCheckoutBlock));
+    final receipt = _receipt('foreign', owner: _other);
+    f.gateway.emit([receipt]);
+    f.gateway.emit([receipt]);
     await pumpEventQueue();
     expect(f.api.verified, isEmpty);
+    expect(shown, [PlayCheckoutBlock.existingReceipt]);
     expect(f.controller.playCheckoutBlock, PlayCheckoutBlock.existingReceipt);
     expect(f.controller.purchaseAllowed, isFalse);
+  });
+
+  test('a later foreign callback survives the linked receipt expiring '
+      'until Play reports an empty account', () async {
+    final f = _Fixture(_none);
+    addTearDown(f.dispose);
+    f.api.verifyEffects['mine'] = _active;
+    f.gateway.owned = [_receipt('mine')];
+    await f.controller.restorePurchases();
+    f.gateway.emit([_receipt('foreign', owner: _other)]);
+    await pumpEventQueue();
+    expect(f.controller.holdsOnlyForeignReceipts, isFalse);
+    expect(f.controller.subscription, same(_active));
+    f.api.server = _expired;
+    await f.controller.refreshSubscription();
+    expect(f.controller.holdsOnlyForeignReceipts, isTrue);
+    expect(f.controller.playCheckoutBlock, PlayCheckoutBlock.existingReceipt);
+    f.gateway.owned = const [];
+    await f.controller.restorePurchases();
+    expect(f.controller.purchaseAllowed, isTrue);
+    expect(f.api.verified, ['mine']);
+  });
+
+  test('an older empty Play read cannot undo a foreign callback', () async {
+    final f = _Fixture(_none);
+    addTearDown(f.dispose);
+    final pending = Completer<List<PlayPurchase>>();
+    f.gateway.pendingRead = pending;
+    final restoring = f.controller.restorePurchases();
+    await pumpEventQueue();
+    expect(f.gateway.ownedQueries, 1);
+    f.gateway.emit([_receipt('unbound', owner: null)]);
+    await pumpEventQueue();
+    pending.complete(const []);
+    await restoring;
+    expect(f.api.verified, isEmpty);
+    expect(f.controller.playCheckoutBlock, PlayCheckoutBlock.existingReceipt);
+    expect(f.controller.messageKey, 'billing.playReceiptUnlinked');
   });
 
   test('A07-billing-02 a recovered suspended subscription asks to fix '
@@ -545,6 +588,7 @@ class _Api implements BillingApiRepository {
 class _Gateway implements PlayBillingGateway {
   final _events = StreamController<PlayBillingEvent>.broadcast(sync: true);
   List<PlayPurchase> owned = const [];
+  Completer<List<PlayPurchase>>? pendingRead;
   PlayBillingException? launchError;
   final launches = <String>[];
   int ownedQueries = 0;
@@ -577,6 +621,8 @@ class _Gateway implements PlayBillingGateway {
   @override
   Future<List<PlayPurchase>> queryOwnedPurchases() async {
     ownedQueries++;
+    final pending = pendingRead;
+    if (pending != null) return pending.future;
     return List.of(owned);
   }
 

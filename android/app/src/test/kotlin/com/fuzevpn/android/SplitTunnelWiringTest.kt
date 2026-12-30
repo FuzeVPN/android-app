@@ -72,14 +72,16 @@ class SplitTunnelWiringTest {
 
     @Test fun theBridgeSetsTheListBeforeEachNewOpenVpnService() {
         val bridge = kotlin("AndroidVpnBridge.kt")
-        for ((start, byAndroid) in listOf("private suspend fun connectOpenVpn(" to "false",
-            "private suspend fun reconnectOpenVpn(" to "restoring")) {
-            val body = block(bridge, start)
-            val excluded = body.indexOf(
-                "OpenVpnService.excludeApplications(beginTunnelExclusions(startedByAndroid = $byAndroid, before = exclusions))")
-            val service = body.indexOf("OpenVpnService.start(appContext)")
-            assertTrue(start, excluded in 0 until service)
-        }
+        val app = block(bridge, "private suspend fun connectOpenVpn(")
+        val local = block(bridge, "private suspend fun reconnectOpenVpn(")
+        assertTrue(app.contains("prepareOpenVpnServiceLocked(exclusions, restoring = false, reportFailure = true"))
+        assertTrue(local.contains("prepareOpenVpnServiceLocked(exclusions, restoring, reportFailure = false)"))
+        val service = block(bridge, "private fun prepareOpenVpnServiceLocked(")
+        val excluded = service.indexOf(
+            "OpenVpnService.excludeApplications(beginTunnelExclusions(startedByAndroid = restoring, before = exclusions))")
+        assertTrue(excluded in 0 until service.indexOf("OpenVpnService.start(appContext)"))
+        // Neither caller may start the service independently of the exclusion check.
+        for (body in listOf(app, local)) assertFalse(body.contains("OpenVpnService.start("))
         val command = block(bridge, "private suspend fun connectWireGuard(")
         assertTrue(command.contains("startWireGuardLocked(round, connectionSession, restoring, timing, exclusions)"))
         val wireGuard = block(bridge, "private fun startWireGuardLocked(")
@@ -96,11 +98,18 @@ class SplitTunnelWiringTest {
         for (start in listOf("private suspend fun connectWireGuard(", "private suspend fun connectOpenVpn(",
             "private suspend fun reconnectOpenVpn(")) {
             val body = block(bridge, start)
-            val read = body.indexOf("val exclusions = exclusionsBeforeStop()")
-            for (step in listOf("checkRequest(", "ensureVpnAuthorized(", "disconnectLocked(")) {
-                assertTrue("$start $step", read in 0 until body.indexOf(step))
-            }
+            val read = body.indexOf("val exclusions = preferences.exclusionsBeforeStop()")
+            val check = body.indexOf(if (start.contains(" connectOpenVpn(")) "checkRequest(" else "checkLocalStart(")
+            val consent = body.indexOf("ensureVpnAuthorized(")
+            val stop = body.indexOf("stopForReplacementLocked(")
+            assertTrue(start, read in 0 until check && check < consent && consent < stop)
+            assertFalse(start, body.contains("disconnectLocked("))
         }
+        assertTrue(block(bridge, "private fun checkLocalStart(").contains("checkRequest(epoch)"))
+        val stop = block(bridge, "private suspend fun stopForReplacementLocked(")
+        assertTrue(stop.indexOf("invalidateResumeRecord()") in 0 until stop.indexOf("disconnectLocked("))
+        val preferences = kotlin("BridgePreferences.kt")
+        assertTrue(block(preferences, "fun beginTunnelExclusions(").contains("StoragePatience.atOnce"))
         assertFalse(block(bridge, "private fun beginTunnelExclusions(").contains(Regex("sleep|delay")))
     }
 

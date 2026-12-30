@@ -1,6 +1,8 @@
 package io.flutter.plugin.common
 
-interface BinaryMessenger
+interface BinaryMessenger {
+    fun onStreamHandler(value: EventChannel.StreamHandler?) {}
+}
 class MethodCall(val method: String, val arguments: Any?)
 
 class MethodChannel(messenger: BinaryMessenger, name: String) {
@@ -13,7 +15,7 @@ class MethodChannel(messenger: BinaryMessenger, name: String) {
     fun setMethodCallHandler(value: MethodCallHandler?) {}
 }
 
-class EventChannel(messenger: BinaryMessenger, name: String) {
+class EventChannel(private val messenger: BinaryMessenger, name: String) {
     interface EventSink {
         fun success(event: Any?)
         fun error(code: String, message: String?, details: Any?)
@@ -23,5 +25,5 @@ class EventChannel(messenger: BinaryMessenger, name: String) {
         fun onListen(arguments: Any?, events: EventSink)
         fun onCancel(arguments: Any?)
     }
-    fun setStreamHandler(value: StreamHandler?) {}
+    fun setStreamHandler(value: StreamHandler?) = messenger.onStreamHandler(value)
 }

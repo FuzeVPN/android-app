@@ -75,24 +75,14 @@ extension VpnLocationChange on VpnAppController {
       _session != null && (profile?.isGuest == true || _sessionLive(_session!));
 
   bool get _canConnectAtLocation =>
-      !_disposed &&
+      _tunnelWorkIdle &&
       _sessionOperation.isCurrent &&
       isSignedIn &&
       _sessionCarriesOn &&
       sessionTermination == null &&
       !isInitializing &&
-      !isAuthenticating &&
-      !isChangingLocation &&
-      !isConnecting &&
-      !isIdentityBusy &&
-      !isRevoking &&
-      _disconnectsInFlight == 0 &&
       openVpnRevocation == null &&
-      !isLocationMigrationLocked &&
-      (tunnelState.phase == VpnRuntimePhase.idle ||
-          tunnelState.phase == VpnRuntimePhase.error ||
-          tunnelState.phase == VpnRuntimePhase.connected ||
-          tunnelState.isReconnecting);
+      (!isTunnelActive || isConnected || tunnelState.isReconnecting);
 
   void _cancelLocationChange() {
     final change = _locationChangeOperation;
@@ -106,7 +96,7 @@ extension VpnLocationChange on VpnAppController {
       change.finished = true;
       _locationChangeOperation = null;
     }
-    _networkAttemptEpoch++;
+    _work.cancelNetworkAttempt();
     _requestsGivenUp++;
     // A cancelled migration may finish server-side, but its stale completion
     // must never continue this connection or replace a newer screen's state.
@@ -177,7 +167,7 @@ extension VpnLocationChange on VpnAppController {
       if (protocol == VpnProtocol.openVpn &&
           account != null &&
           device != null &&
-          (currentDevice != null || !_deviceListKnown)) {
+          (currentDevice != null || !_inventory.known)) {
         await _checkOpenVpnRequestDelay(account, device);
       } else if (protocol == VpnProtocol.amneziaWg &&
           currentDevice?.location?.id != target.id) {
@@ -326,7 +316,7 @@ extension VpnLocationChange on VpnAppController {
         change.check();
         if (tunnelState.phase != VpnRuntimePhase.idle) return;
         if (protocol == VpnProtocol.openVpn) {
-          change.openVpnMoveStop = _tunnelStopped;
+          change.openVpnMoveStop = _monitor.lastStop;
         }
       }
       change.check();
@@ -335,7 +325,7 @@ extension VpnLocationChange on VpnAppController {
       change.check();
       if (isIdentityBusy ||
           isConnecting ||
-          _disconnectsInFlight > 0 ||
+          isDisconnecting ||
           selectedLocation?.id != target.id ||
           (tunnelState.phase != VpnRuntimePhase.idle && !reconnect)) {
         return;
@@ -368,18 +358,19 @@ extension VpnLocationChange on VpnAppController {
           profile?.profileRedacted == false &&
           current != null &&
           !_sessionLive(current)) {
-        await _terminateSession(expired: true);
+        await _terminateSession(cause: SessionEndCause.expired);
       }
     } finally {
-      // A change that ended between its stop and its connection.
-      if (!isConnecting) _announceAppRequest(false);
       if (identical(_locationChangeOperation, change)) {
+        // A cancelled change already released its hold. A later one may
+        // have told the quick tile to wait between its own stop and start.
+        if (!isConnecting) _announceAppRequest(false);
         change.finished = true;
         _locationChangeOperation = null;
         notifyListeners();
         // Refused while this change ran: no node answered it, and a second
         // silence asks for the configurations again.
-        if (_silentStarts != null) _prepareProfilesInBackground();
+        if (_inventory.hadSilentStart) _prepareProfilesInBackground();
       }
     }
   }

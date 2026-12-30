@@ -58,6 +58,35 @@ const _wide = Size(1000, 700); // rail (>= 720 dp), ex. rotation paysage
 
 void main() {
   testWidgets(
+    'chaque onglet est monté à la première visite et garde son état',
+    (tester) async {
+      final h = await _mount(tester, _narrow);
+      final locations = find.byType(LocationsPage, skipOffstage: false);
+      final account = find.byType(AccountPage, skipOffstage: false);
+      expect(locations, findsNothing);
+      expect(account, findsNothing);
+
+      await _openLocations(tester);
+      expect(account, findsNothing);
+      final state = tester.state(locations);
+      final search = find.byKey(const ValueKey('locations-search'));
+      await tester.enterText(search, 'Frank');
+      await tester.pumpAndSettle();
+
+      final copy = lookupAppLocalizations(const Locale('fr'));
+      await tester.tap(find.text(copy.nav_account).last);
+      await tester.pumpAndSettle();
+      expect(find.byType(AccountPage), findsOneWidget);
+      expect(tester.state(locations), same(state));
+      await _openLocations(tester);
+      expect(account, findsOneWidget);
+      expect(tester.state(locations), same(state));
+      expect(tester.widget<TextField>(search).controller!.text, 'Frank');
+      await _dispose(tester, h);
+    },
+  );
+
+  testWidgets(
     '700 -> 1000 dp : la recherche saisie et le State sont conservés',
     (tester) async {
       final h = await _mount(tester, _narrow);

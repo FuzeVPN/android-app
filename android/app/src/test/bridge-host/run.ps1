@@ -55,14 +55,16 @@ $SourceRoot = [IO.Path]::GetFullPath($SourceRoot)
 # Production sources compiled unchanged. Android, Flutter, storage and both
 # engines are replaced by the doubles in stubs/ and fakes/.
 $production = @('AndroidVpnBridge.kt', 'VpnQuickTileService.kt', 'QuickTileSnapshotLoader.kt', 'QuickTileAction.kt',
-    'QuickTileProfile.kt', 'AmneziaParameters.kt', 'PreparedProfiles.kt', 'SystemVpnResume.kt', 'SystemVpnNetworkWait.kt', 'SessionLifecycle.kt', 'SessionEndAttempt.kt',
+    'QuickTileProfile.kt', 'AmneziaParameters.kt', 'PreparedProfiles.kt', 'SystemVpnResume.kt', 'SystemVpnNetworkWait.kt', 'SystemRestoreAttempt.kt', 'SystemRestoreHost.kt', 'SessionLifecycle.kt', 'SessionEndAttempt.kt',
     'VpnState.kt', 'VpnDisclosurePolicy.kt', 'SecureStorageKeyPolicy.kt', 'SecureStorageFailures.kt', 'StoragePatience.kt', 'WireGuardRecoveryPolicy.kt',
     'TunnelNetworkSpec.kt', 'NativeConnectionTiming.kt', 'GuestCredentialStorage.kt', 'GuestOnboardingStorage.kt',
     'ExpectedDeviceIdentity.kt', 'FavoriteLocations.kt', 'NativeLocalePolicy.kt', 'DiagnosticExport.kt',
     'DiagnosticSnapshot.kt', 'openvpn/OpenVpnRecoveryAttempt.kt', 'openvpn/OpenVpnRecoveryPolicy.kt',
     'openvpn/OpenVpnRevocation.kt', 'openvpn/OpenVpnSessionEvents.kt', 'SplitTunnel.kt')
 # Optional production units: compiled when the checked source defines them.
-$optional = @('SystemStartAuthority.kt')
+$optional = @('SystemStartAuthority.kt', 'BridgeArguments.kt', 'SessionStorage.kt', 'DeviceProfiles.kt',
+    'VpnActivityRequests.kt', 'BridgePreferences.kt', 'WireGuardRound.kt',
+    'AndroidVpnProtection.kt', 'VpnChannels.kt', 'ResumeDisplay.kt', 'OpenVpnRenewal.kt', 'PhysicalNetworkMonitor.kt')
 # The renewal transport doubles read their answers through these units, and the notification double
 # its words through VpnNotificationText.kt. A checked source older than the automatic renewal (or than
 # renewable sessions, or than those words) has none: the repository's own is compiled so the doubles

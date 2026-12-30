@@ -24,6 +24,99 @@ des moteurs VPN sont dans [NATIVE_DEPENDENCIES.md](NATIVE_DEPENDENCIES.md).
 | Bridge Android | Opérations typées, stockage chiffré, autorisation VPN et cycle des tunnels | `lib/native_vpn_bridge.dart`, `android/app/src/main/kotlin/com/fuzevpn/android/` |
 | Moteurs natifs | WireGuard Android, AmneziaWG 3.1 et Xray-core (mode furtif) dans `libwg-go` (voir [NATIVE_DEPENDENCIES.md](NATIVE_DEPENDENCIES.md#moteur-furtif-xray-core)), et OpenVPN 3 Core/OpenSSL via JNI | `android/third_party/wireguard-android/`, `android/app/src/main/cpp/` |
 
+`VpnAppController` reste le point d'entrée de l'interface et publie les
+changements. Ses fichiers `part` orchestrent les opérations. Les objets
+ci-dessous possèdent chacun leur propre état privé, dans des bibliothèques
+Dart distinctes. Ils sont créés pour une instance du contrôleur.
+
+| État | Fichier dans `lib/` | Règle à préserver |
+| --- | --- | --- |
+| Tentative de connexion, mutation d’identité et arrêts | `core/connection_work.dart` | Vérifier le propriétaire après une attente. L'indicateur affiché ne donne aucun droit sur la tentative. La tuile reste réservée entre l’arrêt et la reconnexion. |
+| Renouvellement d'accès | `session_renewals.dart` | Rattacher la réponse à sa session. La fin d’une ancienne requête ne doit pas libérer celle qui l'a remplacée. |
+| Accès invité et passage à Google | `core/guest_operations.dart` | Distinguer une action de l’utilisateur, une lecture en cours et une relance programmée. |
+| Favoris et applications exclues | `device_selections.dart` | Conserver le dernier choix pendant l’écriture et ignorer une liste d'applications arrivée après une actualisation plus récente. |
+| Listes et choix de destination | `core/list_refresh.dart` | Seule la dernière lecture peut publier la liste et terminer son chargement. Respecter les choix et refus de capacité survenus depuis la demande. |
+| Appareils de la session | `core/device_inventory.dart` | Une liste demandée pendant une modification ne peut pas en confirmer le résultat. Un renouvellement ne peut lever que le doute qui l’a déclenché. |
+| Suivi du tunnel | `core/tunnel_monitor.dart` | En arrière-plan, maintenir le suivi d’OpenVPN et des reprises. Attendre la fin d’une mesure avant la suivante. |
+| Consentement et export du diagnostic | `core/diagnostic_workflow.dart` | Ordonner les changements de consentement avant de notifier les observateurs. Un rapport effacé ne doit plus partir en export. |
+
+Côté Android, `AndroidVpnBridge.kt` distribue les appels, coordonne les
+moteurs et assure l’ordre des accès au tunnel. Pour suivre un appel, partir
+de `onMethodCall` et de la tâche qui l’exécute. Une commande de tunnel
+prend son rang dès sa réception. `TunnelTarget` conserve ensemble le compte,
+l’appareil, l’identifiant et le nom de la destination active.
+
+* `VpnChannels.kt` rattache un écouteur à un seul moteur Flutter. L’état
+  initial porte le numéro de la dernière publication qu’il contient. Les
+  événements déjà couverts et ceux d’un moteur remplacé sont ignorés.
+* `BridgeArguments.kt` définit `BridgeOperation`. Le fil du canal choisit
+  l’opération et capture la session. Le fil de travail valide les arguments
+  et exécute l’opération. Le pont répond sur le fil principal. Les commandes
+  qui annulent une reprise gardent leur effet immédiat à la réception.
+* `SessionLifecycle.kt` ordonne les écritures et la fin de session.
+  `SessionStorage.kt` contrôle les accès invités et la sélection du compte.
+  Les écritures successives sont intentionnelles. Une écriture disque
+  refusée peut déjà avoir modifié la vue en mémoire.
+* `DeviceProfiles.kt` lie les profils préparés au compte, à l’appareil et à
+  la destination. `BridgePreferences.kt` partage le verrou des exclusions
+  avec le démarrage du tunnel. `VpnActivityRequests.kt` suit les dialogues
+  et l’export associés à l’activité Android.
+* `PhysicalNetworkMonitor.kt` rapproche les rappels Android des lectures
+  du réseau physique. `AndroidVpnProtection.kt` interprète les réponses
+  du service et les réglages Android selon l’interface établie.
+* Chaque reprise associe une tâche à son service Android. `SystemRestoreHost`
+  suit le service depuis le premier déverrouillage. `SystemRestoreAttempt`
+  gère les attentes réseau et les refus temporaires de stockage.
+  `RestoreAccess` garde la lecture initiale du VPN permanent et les
+  renouvellements propres à cette reprise.
+* Le pont vérifie le propriétaire avant de réserver, après l’écriture et
+  au retour du démarrage du service. En cas d’annulation avant admission,
+  il rend la réservation et libère le service provisoire si personne ne
+  l’a repris. `ResumeDisplay.kt` protège l’état affiché contre une relecture
+  tardive du stockage.
+* Sous le verrou du tunnel, `WireGuardRound.kt` suit les chemins d’un nœud,
+  la génération du réseau et les délais de nouvel essai.
+  `OpenVpnRecoveryPolicy.kt` décide du nouvel essai après une interruption.
+  `OpenVpnRenewal.kt` applique les quotas et les règles de renouvellement du
+  certificat. Tant qu’une écriture reste incertaine, il faut vérifier
+  l’identité en place avant de rendre la réservation.
+  Le pont décide quand démarrer ou arrêter chaque moteur.
+
+Les deux moteurs partagent un seul mutex pour les opérations sur le tunnel.
+Seules les commandes et les tentatives de reprise qui prennent la main
+doivent rendre cette priorité à la sortie. Un arrêt non confirmé conserve
+le moteur actif. Une bascule de transport ou un redémarrage de Core peut
+garder l’interface et ne constitue pas un arrêt définitif.
+
+Une reprise peut lancer plusieurs tentatives sur le même service Android.
+Lors d’une perte de service, `HostLoss` identifie le tunnel et la tâche de
+reprise. La perte bloque encore la réservation si la tentative vient de
+s’arrêter. Une connexion de remplacement garde son propre tunnel.
+L’application et la tuile suivent chaque ouverture des réglages VPN par
+une référence distincte. Un échec tardif ne peut annuler que cette visite,
+même si deux ouvertures concernent le même tunnel.
+
+`VpnState` réunit le statut et le contexte de reprise affichés. Les lecteurs
+prennent cet instantané sans attendre le verrou de publication. Les lectures
+Android et l’encodage pour Flutter se font hors de ce verrou. Une réponse
+tardive ne peut modifier que l’état dont elle est partie.
+
+Pour suivre une opération depuis Flutter, partir de la méthode publique dans
+`lib/app_controller.dart`, puis de la partie qui en porte les règles.
+
+| Opération | Fichiers dans `lib/` | Règle à préserver |
+| --- | --- | --- |
+| Restaurer un compte | `app_controller_account_restoration.dart` | Lier le profil à la session avant de publier le compte. |
+| Renouveler ou terminer une session | `app_controller_session_renewal.dart`, `app_controller_session_end.dart` | Distinguer une nouvelle session d’un renouvellement, et une expiration d’une déconnexion volontaire. |
+| Ouvrir un tunnel | `app_controller_connection.dart`, `app_controller_activation.dart`, `app_controller_amneziawg.dart` | Ignorer les réponses d’une tentative annulée. Seul le moteur confirme la connexion. |
+| Changer de serveur | `app_controller_location_change.dart`, `app_controller_migration.dart` | Distinguer la sélection à l’écran de la migration de l’appareil côté service. |
+| Modifier un choix | `app_controller_preferences.dart`, `app_controller_account_settings.dart` | Sérialiser les écritures locales. Pour SmartDNS et le bloqueur, limiter les réponses à la session du compte. |
+
+Les routes et leurs réponses métier sont dans `core/api_client.dart`.
+Le transport `core/api_http_transport.dart` gère les connexions réutilisables,
+l'annulation et les limites de temps et de taille. Le client réexporte son
+interface pour les appelants existants.
+
 L'application porte l'identifiant `com.fuzevpn` et requiert Android 8
 ou ultérieur. Le namespace Kotlin `com.fuzevpn.android` reste celui des classes
 et des symboles JNI ; les composants du manifeste sont entièrement qualifiés.
@@ -96,8 +189,10 @@ ne l'a, si elle est à l'écran et si aucune autre page ne la recouvre
 L'anneau autour de l'élément choisi a deux bandes contrastées, visibles sur un
 fond clair comme sur un fond sombre (`lib/widgets/remote_focus.dart`).
 
-La page de démarrage affiche le thème et la langue enregistrés dès qu'ils sont
-lus, sans attendre l'API. Si un VPN tourne déjà, elle montre son état et permet
+Au démarrage, l'application demande ensemble le thème et la langue puis
+les affiche sans attendre l'API. Elle lit ensuite le protocole et la destination
+en parallèle. Un événement du tunnel reçu pendant la lecture de son état
+initial a priorité sur la réponse tardive. Si un VPN tourne déjà, elle montre son état et permet
 de le couper pendant cette attente, comme la page de restauration du compte. Ce
 bouton ne prend jamais le focus de lui-même : un appui sur OK pendant
 l'ouverture ne coupe pas le VPN. Quand l'API ne dit rien et qu'un tunnel préparé
@@ -175,7 +270,10 @@ par exemple (`foundMessageKey`), reste dans la carte, sous ses boutons : la page
 n'y perd pas de place. La raison durable qui empêche un achat s'y trouve aussi,
 et s'efface tant que la page la dit.
 
-Les trois onglets présentent la connexion, les emplacements et le compte.
+L'accueil monte d'abord la page de connexion. Les onglets Emplacements et
+Compte se chargent à la première visite. Ensuite, chaque page conserve sa
+position dans `IndexedStack`, y compris quand la barre de navigation change
+de côté. La recherche et la position de défilement restent disponibles.
 L'écran de connexion affiche l'état natif, l'emplacement actif, la durée et
 les compteurs reçus/envoyés. WireGuard et AmneziaWG ajoutent l’âge de la
 dernière poignée de main.
@@ -1514,14 +1612,14 @@ avec de nouveaux essais. Une reprise OpenVPN dont la copie de l'interface a
 copie. Chaque fin que le pont décide est marquée avant qu'il arrête le moteur
 qui tient l'interface, y compris l'arrêt, par une reprise, d'un Core qui tient
 seul le descripteur (copie absente) ; une perte du service l'est dès qu'Android
-la signale. Une réponse « inactif » d'Android ne compte que si le VPN de la même
-instance du tunnel était établi avant la question et l'est encore une fois la
-réponse reçue : une relecture partie pendant une poignée de main ne reprend pas,
-après l'état connecté, l'« inactif » qu'Android a donné avant l'établissement,
-une relecture faite à cheval sur le début d'un arrêt ne reprend pas l'« inactif »
-qu'Android donne une fois l'interface partie, et l'échantillon du VPN permanent,
-pris toutes les deux secondes tant que le tunnel est connecté, suit la même
-règle (seconde et troisième relectures de la septième, 28/11/2026). Les fins que
+la signale. Une réponse « inactif » d'Android ne compte que si
+la même interface est restée établie pendant toute la lecture. Une lecture
+commencée pendant la poignée de main ou terminée après le début de l'arrêt
+écarte cette réponse. Une reprise OpenVPN qui conserve l'interface garde
+le même marqueur. Si elle perd l'interface puis en établit une nouvelle,
+le marqueur change même si la connexion garde son numéro. L'échantillon du
+VPN permanent, pris toutes les deux secondes pendant la connexion, suit
+la même règle. Les fins que
 le pont n'apprend qu'après coup, ou dont un arrêt non confirmé libère lui-même
 la copie, sont des limites connues (voir plus haut). Seul l'état
 connecté du tunnel lui-même le pose, sous
@@ -2962,9 +3060,10 @@ système lit un profil Stealth sans accès utilisable et échoue pour de bon
 (`stealth_entries_unavailable`, action requise). Un renouvellement natif des
 accès à `refresh_after`, hors du tunnel, reste à prévoir.
 
-Le chargement des favoris est indépendant de leur sauvegarde. Le démarrage attend
-au plus quatre secondes, mais accepte une lecture tardive ; la nouvelle tentative
-réutilise une lecture encore en cours. Avant une lecture réussie, les modifications
+L'application lance la lecture des favoris en arrière-plan au démarrage.
+Après quatre secondes sans réponse, elle propose de réessayer et accepte
+toujours le résultat tardif. Une nouvelle tentative réutilise la lecture
+en cours. Avant une lecture réussie, les modifications
 sont bloquées pour ne pas écraser des identifiants enregistrés mais inconnus.
 Une erreur de lecture possède son propre message et une action de nouvelle tentative.
 Les erreurs d'écriture conservent le retour au dernier ensemble durable.

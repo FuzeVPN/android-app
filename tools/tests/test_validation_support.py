@@ -518,209 +518,29 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
 
     def test_complete_new_steps_have_counts_from_executed_logs(self):
         data = support.summarize(self.directory)
+        self.assertEqual({'suites': 4, 'assertions': 124}, data['checks']['buildSrc'])
+        self.assertEqual({'passed': 4}, data['checks']['dependency-integrity'])
         self.assertEqual(44, data['checks']['turnstile-bridge']['junit']['passed'])
         self.assertEqual(20, data['checks']['turnstile-bridge']['javascript']['passed'])
         self.assertEqual(31, data['checks']['command-epochs']['junit']['passed'])
         self.assertEqual(support.HOST_JUNIT_MINIMUMS['bridge-host'], data['checks']['bridge-host']['junit']['passed'])
 
     def test_runs_below_the_cases_executed_on_30_october_are_refused(self):
-        # Integration of corrections-20261029: Turnstile 44 JUnit + 20 JavaScript
-        # scenarios and command-epoch 27 cases (measured runs; the counts are those of
-        # lot N's re-audit pass, 30/10 12:10 UTC), then 28 with a restore retried after a
-        # transient failure (26/11), then 31 with Android's own start waiting for a network before
-        # its reservation (audit 9/12, A3: a duplicate start, an older tile click and a cancellation
-        # during that wait); bridge-host 54 cases after lot K of
-        # corrections-20261031 (31/10), then 61 with the OpenVPN network-change cases, then 79
-        # with the permanent VPN restored after a process death (campaign 74018, 01/11), then 83
-        # with the Android 11 ConnectivityManager left on package android (campaign vm31i, 02/11), then 85
-        # with its physical networks listed instead of the refused callback (campaign vm31j, 02/11), then 87
-        # with only its default physical network followed (campaign vm31k, 02/11), then 91 with that
-        # default matched by its legacy type and APN (IMS beside it, Wi-Fi gap, dual SIM, 02/11), then 94
-        # with that default suspended, blocked (APN cleared) or replaced by one of the same APN (02/11), then
-        # 102 with the OpenVPN certificate renewed by a recovery, a tile click or a system restore (11/11), then
-        # 109 with the VPN consent and notification requests lost with their activity, the resume error after a
-        # failed write and the restart disarmed by a session purge (explicit state machines, 12/11), then
-        # 110 with the failure of a session the user stopped, which starts no recovery (OpenVPN freeze, 14/11), then
-        # 126 with renewable sessions: the channel methods, the purge of the renewal slots and the tile, restore and
-        # recovery on an access expired for hours, the certificate renewal renewing the session first, the forced
-        # refresh and the logout that never waits for a rotation (14/11), then 134 with the stop made in Android's VPN
-        # settings, from the app or the tile, ending idle instead of revoked (Android 8 and 9 campaign, 15/11), then
-        # 137 with the OpenVPN requests held until the Retry-After of the API's 429, and the renewal the API found
-        # expired (409 openvpn_renewal_expired) renewed once more with a new key (16/11), then 139 with the Google Play
-        # review state kept in its own preference and the review flow launched only from the activity on screen (19/11),
-        # then 142 with a VPN taken by another app handled as one loss, and the other app's VPN reported to Flutter
-        # and named in the state after a refused permission (20/11), then 147 with split tunneling: the excluded apps
-        # kept in their own preference, the launcher's apps and their icons, and the list each new WireGuard or
-        # OpenVPN tunnel excludes, from the app, the tile or the permanent VPN, kept by OpenVPN's recoveries (24/11),
-        # then 192 with the logout written before the session end, never behind the tunnel mutex, and sent until
-        # answered (also by the next process), the forced renewal a rotation already answered, one renewal owner per
-        # process and deadlines that count deep sleep; an unreadable VPN disclosure record asked again, the
-        # notification refusal that never republishes a transition or a replaced state, the settings stop bounded to
-        # the visit (app back on screen, a few minutes, settings that cannot open), the startup restoration answering
-        # while a connection holds the tunnel, the verification flag kept out of key names, never moved back after a
-        # purge and removed with the session or at a signed-out start, and the code of an unclassified connection
-        # failure; OpenVPN's outages and failed restarts kept on the retained TUN, a restore retried after a
-        # transient failure without an error, superseded at once by an explicit command, a renewal proven by a later
-        # restart, and a preparation that leaves the live tunnel's recovery and resume armed; a certificate renewal
-        # refused after a rotation (resumed, or tried again with the TUN held), gateway refusals and Retry-After waits
-        # kept on the TUN, a backoff that starts again after a network change, and a failed connect that leaves the
-        # previous tunnel up never called unprotected (26/11), then 199 with the permanent VPN restored after a
-        # process death without a network: the restart waits with no deadline, its host in the foreground and the
-        # record READY, armed for another death, never takes over another app's VPN at the network's return, ends at
-        # once at a stop or a session end, and a dead process's host record is released with its notification
-        # (VM campaign 26/11, N4, defects D1 and D2), then 204 with that wait's host stopped after an internal
-        # disconnect that ended first, Android's own start that takes the wait over without an IDLE (and ends what
-        # it showed when cancelled first), a host late in the foreground armed again once it runs, and a lockdown
-        # read on Android 11 that keeps the wait from saying unprotected (review of D1 and D2, 27/11), then 213
-        # with the lockdown read alone on Android 14 (the wait says unprotected only without it), a published
-        # state that carries the notification's lockdown and never Android's false for a host with no established
-        # VPN, a user stop that ends the wait in the app while the permanent VPN is unknown, Android's own start
-        # never lost during the cleanup of a skipped wait, the stop of its host or an orphan release, a network
-        # lost right after the restart's look waited for with its host, and the record state published again after
-        # a wait ended without a restore (second review of D1 and D2, 27/11), then 220 with the IDLE ending a
-        # skipped wait published once its host is gone (Android 11 and 14) and a user stop's IDLE published again
-        # after that stop, never Android's false for a host with no established VPN, Android's own start never
-        # shown an IDLE during the cleanup's record read, never refused after an unwritten reservation nor during
-        # the last lines of a skipped restart, and the wait a replayed start inherits ended when that start is
-        # cancelled before showing anything (third review of D1 and D2, 27/11), then 241 with what a system
-        # start shows without a tunnel followed up to the state that replaces it: a user stop or a tile click
-        # once the waiting host is gone, during its stop or during the wait, Flutter's stop sequence, and a stop
-        # sent before Flutter read the IDLE ending the wait, all ended in the app without the settings (an IDLE
-        # that ended no restore still follows Android), the reads during the host's stop and after the ERROR of
-        # a restore that keeps its host (after the wait, at boot, without a record; Android 11 and 14) never
-        # Android's false (an explicit connection's error as before), and the behaviour of an internal disconnect
-        # published again once the host is gone (Android 11 and 14) and of a restart that gives way after a
-        # refused reservation or a record given back (fourth review of D1 and D2, 27/11), then 252 with a running
-        # host's false never published without a tunnel of this app (a plain disconnect, a cancelled connection or
-        # an explicit connection failing after the ERROR of a restore that kept its host, an explicit connection
-        # whose engine started the host; Android 11 and 14), and the branches of the fourth review pinned by
-        # behaviour: a command's state replacing that ERROR, the IDLE ending a wait kept for the IDLE published
-        # again, an engine a failed stop kept, a tile stop that finds nothing left to stop (fifth review, 27/11),
-        # then 265 with Android's false counted only for an established VPN (an OpenVPN restore's attempt and an
-        # explicit OpenVPN connection before Core's CONNECTED, Android 11 and 14; a WireGuard connection and a
-        # WireGuard restore before their handshake), the ERROR that kept its host pinned once that host is gone
-        # (Android 11 and 14), the flags of the wait once its host is stopped (Android 11 and 14), Android 9 (the
-        # ERROR of a finished restore sends its stop to Android's settings, a stop during the wait leaves the
-        # permanent VPN's host) and a user stop of an ordinary IDLE without a host (sixth review, 27/11),
-        # then 287 with the established VPN pinned over its whole life: set by CONNECTED (a connected tunnel
-        # without a permanent VPN reads Android's false, WireGuard and OpenVPN), ended by a stop that begins
-        # (an unconfirmed stop of the permanent VPN, Android 11 and 14; a recovery ending on one; a tunnel
-        # that ended on its own), by a step failing after CONNECTED (WireGuard, OpenVPN, a tile's OpenVPN),
-        # by a revoked identity's cleanup, by a recovery that ends for good or is replaced during its
-        # restart, kept or ended by an OpenVPN recovery with or without its interface, ended by a host loss
-        # from its capture (Android 11 and 14), never set again by a republication (a refused notification
-        # permission read as a stop begins); the user stop of an ERROR that kept its engine tried again in
-        # the app (WireGuard and OpenVPN); and the exception of Android 8 and 9: its boundary (Android 10),
-        # the IDLE that ended the wait and a stop during a restore's attempt (Android 9) (seventh review,
-        # 27/11), then 309 with the end a recovery's unconfirmed stop of the interrupted engine marks, read while an
-        # operation queued behind that stop holds the tunnel before the recovery's end (Android 11 and 14); a read
-        # held on Android's answer across a stop that never reads the permanent VPN off (WireGuard and OpenVPN,
-        # confirmed or not, Android 14; OpenVPN on Android 11) and one held without a stop that keeps Android's
-        # answers; the user stop of an OpenVPN recovery without its interface, from the app and the tile, sent to
-        # Android's settings for FuzeVPN's permanent VPN (Android 14 with and without lockdown, Android 11, the
-        # settings changed during the recovery on Android 11 and 14, Android 9) and stopped in the app or left by
-        # the tile without it (Android 11 and 14), while an explicit connection's handshake is still stopped in the app
-        # (Android 14); and a sample of the permanent VPN straddling such a recovery that keeps Android's last answer
-        # (second review of the seventh, 28/11), then 317 with the reads and « Annuler » while an OpenVPN recovery
-        # stops a Core holding the only descriptor of its interface (Android 11 and 14); the reads while an operation
-        # queued behind a recovery's restart holds the tunnel once that failed restart released its copy (Android 11
-        # and 14), the reads and « Annuler » during the pause that follows such a transient failure, and the reads
-        # during the pause of a failed restart that kept its copy, still Android's answers (Android 14);
-        # a read asked during an OpenVPN handshake and answered once connected (Android 14); and « Annuler » of a
-        # recovery without its interface with the settings unreadable (Android 11) (third review of the seventh, 28/11),
-        # then 343 with the VM campaign of 28/11 (D1 and D2 fixes): the notification and the tile of a restart after a
-        # death waiting for a network (Android 14, 11 and 17, with and without lockdown), of Android's own start
-        # waiting for one (Android 14 and 9) and of a restore's pause with a network, then a wait once it is gone (E1);
-        # the host Android's start without a READY record keeps without a tunnel, said and stopped (Android 14, 17,
-        # 11, 9 and 8), an explicit connection's ERROR that keeps the host its engine started, two errors that keep no
-        # host without a tunnel, that ERROR published again once its host is gone, and a read of what is left (E2);
-        # the tile of an OpenVPN recovery, clickable, with FuzeVPN's permanent VPN (Android 14, 11 and 17) and without
-        # (Android 14 and 11), of a system start's wait, and an explicit connection's handshake still unavailable (E3);
-        # then 352 with the review of E1-E3 (28/11): below Android 10 the label of the tile of a system start's wait
-        # (Android 9, Android 14 its control), of a restore's pause and of an OpenVPN recovery; a stop click on the
-        # tile of an OpenVPN recovery or of a connected tunnel that ends for good meanwhile, connecting nothing; an
-        # explicit connection's error that keeps the host its engine started, saying no host on Android 9 and 8; and
-        # the host kept after a reboot without an account, stopped in the app;
-        # then 374 with the stealth mode (6/12): stealth and automatic connections, the cached profile, the tile and
-        # the recovery by their transport, the stealth outbound's restart from the node, and stored entries;
-        # then 376 with the review of the stealth mode (6/12): its recovery reads the stored entries again, tries
-        # those renewed since the connection and never an entry past its validity;
-        # then 377 with its second review (6/12): a recovery without any usable entry ended the stealth tunnel
-        # (stealth_entries_unavailable; it keeps it since the audit's A1, below) and brings an automatic one back
-        # to its node;
-        # then 379 with its third review (6/12): that end comes at a window without proof, never at the restart
-        # entering the recovery, so a tunnel proven again meanwhile stays up; and an automatic tunnel whose return
-        # to its node expired for the bridge, yet completed, is published again without « Stealth »;
-        # then 398 with the audit of 9/12, A3: Android's own start without a network waits with its record
-        # READY and the restart armed, reserves once the network is back and everything is checked again, and a
-        # death once it has reserved is still never retried;
-        # then 401 with the audit of 9/12, A1: a stealth recovery without any usable entry no longer ends
-        # its tunnel: it keeps it and says so (stealth_recovery_stalled), resumes with entries usable again, says
-        # so again after a wait for a network until it is proven, and a new tunnel never inherits it;
-        # then 405 with its B5 and B6 (10/12): a connection refused before it stops the tunnel in place (OpenVPN,
-        # WireGuard) leaves it its resume record, and still withdraws its OpenVPN recovery (known limit); nothing
-        # calls VpnService.prepare before the VPN disclosure is accepted;
-        # then 408 with the VM campaign of 11/12: a user stop whose Android VPN settings cannot open (WireGuard,
-        # OpenVPN on Android 9, an IDLE shown on Android 14) is made in the app instead of failing.
-        # The 12/12 cases cover tile permission, diagnostics, guest renewal, system resume and stealth recovery.
-        # AmneziaWG identity, restart, removal and scoped WireGuard renewal add 18 cases for 1.3.0.
-        # The former floors (35, 15, 14, 26, 27, then 26, 33 and 43), their « +1 » runs or one lost case no longer qualify.
-        for name, filename, count in [('turnstile-bridge','junit.log',35), ('turnstile-bridge','junit.log',43),
-                                      ('command-epochs','result.log',14), ('command-epochs','result.log',26),
-                                      ('command-epochs','result.log',27), ('command-epochs','result.log',28),
-                                      ('command-epochs','result.log',30),
-                                      ('bridge-host','result.log',support.HOST_JUNIT_MINIMUMS['bridge-host'] - 1),
-                                      ('bridge-host','result.log',459), ('bridge-host','result.log',439),
-                                      ('bridge-host','result.log',433), ('bridge-host','result.log',421),
-                                      ('bridge-host','result.log',408),
-                                      ('bridge-host','result.log',407), ('bridge-host','result.log',406), ('bridge-host','result.log',405),
-                                      ('bridge-host','result.log',404), ('bridge-host','result.log',403), ('bridge-host','result.log',402),
-                                      ('bridge-host','result.log',401),
-                                      ('bridge-host','result.log',400), ('bridge-host','result.log',399), ('bridge-host','result.log',398),
-                                      ('bridge-host','result.log',397), ('bridge-host','result.log',379),
-                                      ('bridge-host','result.log',378), ('bridge-host','result.log',377),
-                                      ('bridge-host','result.log',376), ('bridge-host','result.log',375), ('bridge-host','result.log',374),
-                                      ('bridge-host','result.log',373), ('bridge-host','result.log',352), ('bridge-host','result.log',351), ('bridge-host','result.log',344),
-                                      ('bridge-host','result.log',343),
-                                      ('bridge-host','result.log',342), ('bridge-host','result.log',318),
-                                      ('bridge-host','result.log',317),
-                                      ('bridge-host','result.log',316), ('bridge-host','result.log',310),
-                                      ('bridge-host','result.log',309),
-                                      ('bridge-host','result.log',308), ('bridge-host','result.log',288),
-                                      ('bridge-host','result.log',287),
-                                      ('bridge-host','result.log',286), ('bridge-host','result.log',266),
-                                      ('bridge-host','result.log',265),
-                                      ('bridge-host','result.log',264), ('bridge-host','result.log',253),
-                                      ('bridge-host','result.log',252),
-                                      ('bridge-host','result.log',251), ('bridge-host','result.log',241),
-                                      ('bridge-host','result.log',240), ('bridge-host','result.log',220),
-                                      ('bridge-host','result.log',219), ('bridge-host','result.log',218), ('bridge-host','result.log',213),
-                                      ('bridge-host','result.log',212), ('bridge-host','result.log',204),
-                                      ('bridge-host','result.log',203), ('bridge-host','result.log',199),
-                                      ('bridge-host','result.log',198), ('bridge-host','result.log',192),
-                                      ('bridge-host','result.log',191), ('bridge-host','result.log',147),
-                                      ('bridge-host','result.log',146), ('bridge-host','result.log',145),
-                                      ('bridge-host','result.log',144), ('bridge-host','result.log',143),
-                                      ('bridge-host','result.log',142),
-                                      ('bridge-host','result.log',141), ('bridge-host','result.log',140),
-                                      ('bridge-host','result.log',139),
-                                      ('bridge-host','result.log',137), ('bridge-host','result.log',134), ('bridge-host','result.log',126), ('bridge-host','result.log',110), ('bridge-host','result.log',109), ('bridge-host','result.log',108), ('bridge-host','result.log',102),
-                                      ('bridge-host','result.log',101), ('bridge-host','result.log',94),
-                                      ('bridge-host','result.log',93), ('bridge-host','result.log',92), ('bridge-host','result.log',91),
-                                      ('bridge-host','result.log',90), ('bridge-host','result.log',89),
-                                      ('bridge-host','result.log',88), ('bridge-host','result.log',87),
-                                      ('bridge-host','result.log',86), ('bridge-host','result.log',85),
-                                      ('bridge-host','result.log',84), ('bridge-host','result.log',83),
-                                      ('bridge-host','result.log',82), ('bridge-host','result.log',79),
-                                      ('bridge-host','result.log',78), ('bridge-host','result.log',76), ('bridge-host','result.log',61),
-                                      ('bridge-host','result.log',60), ('bridge-host','result.log',54),
-                                      ('bridge-host','result.log',53), ('bridge-host','result.log',43),
-                                      ('bridge-host','result.log',33),
-                                      ('bridge-host','result.log',26), ('bridge-host','result.log',1)]:
+        # Cover every smaller count, including all previous floors. Only the
+        # boundary needs a full receipt with the unrelated Flutter and JVM logs.
+        for name, minimum in support.HOST_JUNIT_MINIMUMS.items():
+            filename = 'junit.log' if name == 'turnstile-bridge' else 'result.log'
+            log = mock.Mock(spec=Path)
+            log.name = filename
+            for count in range(minimum):
+                log.read_text.return_value = self.fixture.junit_console(count)
+                with self.subTest(name=name, count=count), self.assertRaisesRegex(support.ValidationError, 'missing cases'):
+                    support.host_junit_counts(log, minimum)
+
             path = self.directory/name/filename
             original = path.read_text()
-            path.write_text(self.fixture.junit_console(count))
-            with self.subTest(name=name, count=count), self.assertRaisesRegex(support.ValidationError, 'missing cases'):
+            path.write_text(self.fixture.junit_console(minimum - 1))
+            with self.subTest(name=name, receipt=True), self.assertRaisesRegex(support.ValidationError, 'missing cases'):
                 support.summarize(self.directory)
             path.write_text(original)
         path = self.directory/'turnstile-bridge/javascript.log'
@@ -730,7 +550,7 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
             with self.subTest(javascript=count), self.assertRaisesRegex(support.ValidationError, 'scenarios'):
                 support.summarize(self.directory)
         path.write_text(original)
-        self.assertEqual({'turnstile-bridge': 44, 'command-epochs': 31, 'bridge-host': 788}, support.HOST_JUNIT_MINIMUMS)
+        self.assertEqual({'turnstile-bridge': 44, 'command-epochs': 31, 'bridge-host': 803}, support.HOST_JUNIT_MINIMUMS)
         self.assertEqual(20, support.TURNSTILE_JAVASCRIPT_MINIMUM)
 
     def test_each_floor_is_the_number_of_cases_versioned_in_its_suite(self):
@@ -930,6 +750,46 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
         self.steps_path.write_text(json.dumps(self.steps+[next(s for s in self.steps if s['name']=='command-epochs')]))
         with self.assertRaisesRegex(support.ValidationError, 'incomplete'):
             support.summarize(self.directory)
+
+    def test_buildsrc_requires_each_named_policy_once(self):
+        path = self.directory/'buildsrc.log'
+        lines = path.read_text().splitlines()
+        for label, changed in {
+            'missing': lines[1:],
+            'repeated': lines + lines[:1],
+            'duplicate instead of missing': lines[1:] + lines[1:2],
+            'unknown replacement': lines[1:] + ['OtherPolicy: 43 checks passed'],
+            'empty suite': lines[1:] + ['AndroidManifestPolicy: 0 checks passed'],
+        }.items():
+            path.write_text('\n'.join(changed))
+            with self.subTest(label), self.assertRaisesRegex(support.ValidationError, 'buildSrc'):
+                support.buildsrc_counts(path)
+
+    def test_dependency_integrity_requires_each_named_probe_and_its_expected_outcome(self):
+        script = (Path(__file__).parents[1]/'test_dependency_integrity.ps1').read_text(encoding='utf-8')
+        cases = re.findall(r"(?m)^Invoke-IntegrityCase '([^']+)'", script)
+        self.assertCountEqual(cases, support.DEPENDENCY_INTEGRITY_CASES)
+        path = self.directory/'dependency-integrity/results.json'
+        original = json.loads(path.read_text())
+        approved, *rejections = original
+        variants = {
+            'missing': rejections,
+            'repeated': original + [approved],
+            'duplicate instead of missing': rejections + rejections[:1],
+            'unknown replacement': rejections + [dict(approved, name='future-case')],
+            'anonymous results': [{'passed': True}] * 4,
+            'failed probe': rejections + [dict(approved, passed=False)],
+            'wrong rejection flag': rejections + [dict(approved, expectedRejection=True)],
+            'approved dependency refused': rejections + [dict(approved, exitCode=1)],
+            'altered checksum accepted': [approved, dict(rejections[0], exitCode=0), *rejections[1:]],
+            'boolean exit code': rejections + [dict(approved, exitCode=False)],
+        }
+        for label, changed in variants.items():
+            path.write_text(json.dumps(changed))
+            with self.subTest(label), self.assertRaisesRegex(support.ValidationError, 'dependency-integrity'):
+                support.dependency_integrity_counts(path)
+        path.write_text(json.dumps([*rejections, approved, dict(approved, name='future-case')]))
+        self.assertEqual({'passed': 5}, support.dependency_integrity_counts(path))
 
     def test_wireguard_gate_cases_are_those_the_gate_script_runs(self):
         root = Path(__file__).resolve().parents[2]

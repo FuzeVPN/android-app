@@ -186,6 +186,63 @@ void main() {
     );
 
     _locationsTest(
+      'search forgets a browsed city that stopped offering P2P, even if it returns',
+      (tester, h) async {
+        await h.mount(tester, searchAll: false);
+        for (final key in [
+          'locations-filter-p2p',
+          'browse-country-DE',
+          'browse-city-DE-frankfurt',
+        ]) {
+          await _tap(tester, key);
+          await tester.pumpAndSettle();
+        }
+        await tester.enterText(
+          find.byKey(const ValueKey('locations-search')),
+          'Chisinau',
+        );
+        await tester.pumpAndSettle();
+        // Frankfurt still exists outside the filter. Berlin keeps Germany
+        // available, so leaving search should return to its list of cities.
+        h.api.catalog = [
+          _frankfurt,
+          _chisinau,
+          const Location(
+            id: 'berlin-01',
+            city: 'Berlin',
+            countryCode: 'DE',
+            displayName: 'Berlin 01',
+            supportedProtocols: {VpnProtocol.wireGuard},
+            p2pAllowed: true,
+          ),
+        ];
+        await h.controller.refreshLocations();
+        await tester.pumpAndSettle();
+        h.api.catalog = [...h.api.catalog, _frankfurtP2p];
+        await h.controller.refreshLocations();
+        await tester.pumpAndSettle();
+        expect(
+          find.byKey(const ValueKey('location-chisinau-01')),
+          findsOneWidget,
+        );
+        await _tap(tester, 'locations-clear-search');
+        await tester.pumpAndSettle();
+        expect(find.text('P2P › Allemagne'), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('browse-city-DE-berlin')),
+          findsOneWidget,
+        );
+        expect(
+          find.byKey(const ValueKey('browse-city-DE-frankfurt')),
+          findsOneWidget,
+        );
+        expect(find.byType(LocationRow), findsNothing);
+        expect(h.tunnel.actions, isEmpty);
+      },
+      setup: (h) => h.api.catalog = _p2pCatalog,
+    );
+
+    _locationsTest(
       'without any P2P server the P2P list says so and offers every location',
       (tester, h) async {
         await h.mount(tester, searchAll: false);
@@ -935,6 +992,43 @@ void main() {
       expect(tester.widget<TextField>(search).controller!.text, isEmpty);
       expect(find.byType(CountryFlag), findsNWidgets(3));
     },
+  );
+
+  _locationsTest(
+    'favorites filter waits for the saved list even after a read timeout',
+    (tester, h) async {
+      await h.mount(tester, searchAll: false);
+      await _tap(tester, 'locations-filter-favorites');
+      await tester.pumpAndSettle();
+      final empty = find.byKey(const ValueKey('locations-empty'));
+      final loading = find.byKey(const ValueKey('locations-favorites-loading'));
+      final retry = find.byKey(const ValueKey('locations-favorite-retry'));
+      expect(loading, findsOneWidget);
+      expect(empty, findsNothing);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('locations-search')),
+        'Paris',
+      );
+      await tester.pumpAndSettle();
+      expect(loading, findsOneWidget);
+      expect(empty, findsNothing);
+      await tester.pump(const Duration(seconds: 4));
+      await tester.pumpAndSettle();
+      expect(retry, findsOneWidget);
+      expect(empty, findsNothing);
+
+      h.preferences.favoriteRead!.complete({_paris.id, _saoPaulo.id});
+      await tester.pumpAndSettle();
+      expect(retry, findsNothing);
+      expect(loading, findsNothing);
+      expect(find.byKey(const ValueKey('location-paris-01')), findsOneWidget);
+      expect(find.byKey(const ValueKey('location-sao-paulo-01')), findsNothing);
+      await _tap(tester, 'locations-clear-search');
+      await tester.pumpAndSettle();
+      expect(find.byType(LocationRow), findsNWidgets(2));
+    },
+    setup: (h) => h.preferences.favoriteRead = Completer<Set<String>>(),
   );
 
   _locationsTest(
@@ -2385,6 +2479,7 @@ class _LocationsSession implements SecureSessionStore {
 class _LocationsPreferences
     implements AppPreferenceStore, FavoriteLocationStore {
   Set<String> favorites = {};
+  Completer<Set<String>>? favoriteRead;
   final selectedWrites = <String>[];
   Future<void>? writeGate;
   Future<void>? selectedGate;
@@ -2395,6 +2490,7 @@ class _LocationsPreferences
   @override
   Future<Set<String>> readFavoriteLocations() async {
     if (failRead) throw const NativeVpnException('fixture_read_failed');
+    if (favoriteRead != null) return favoriteRead!.future;
     return Set.of(favorites);
   }
 

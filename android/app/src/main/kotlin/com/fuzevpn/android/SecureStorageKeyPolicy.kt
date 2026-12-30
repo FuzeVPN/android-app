@@ -64,6 +64,15 @@ internal object SecureStorageKeyPolicy {
         GUEST_CREDENTIAL, GUEST_PENDING_CREDENTIAL,
         SecureAppPreference.EXCLUDED_APPS.storageKey, SecureAppPreference.FAVORITE_LOCATIONS.storageKey)
     private val safeIdentifier = Regex("[A-Za-z0-9._-]{1,160}")
+    private val accountScopePattern = Regex("account_[a-f0-9]{48}")
+    private val globalSessionKeys = setOf(
+        SESSION_PENDING, SESSION_ACTIVE_USER, QUICK_TILE_PROFILE, SYSTEM_VPN_RESUME,
+        SecureAppPreference.DIAGNOSTICS_AUTOMATIC_OPT_IN.storageKey,
+    )
+    private val accountSessionKeys = setOf(
+        SESSION_CURRENT, SESSION_REFRESH, SESSION_RENEWAL_PENDING, VERIFICATION_NEEDED,
+        STEALTH_CURRENT, PREPARED_WIREGUARD, PREPARED_AMNEZIA,
+    )
 
     fun pendingSession() = global(SESSION_PENDING)
 
@@ -98,13 +107,9 @@ internal object SecureStorageKeyPolicy {
 
     fun isSessionSlot(scope: String, key: String): Boolean =
         if (scope == SecureKeystoreStore.GLOBAL_SCOPE) {
-            key in setOf(SESSION_PENDING, SESSION_ACTIVE_USER, QUICK_TILE_PROFILE, SYSTEM_VPN_RESUME,
-                SecureAppPreference.DIAGNOSTICS_AUTOMATIC_OPT_IN.storageKey) ||
-                key.startsWith(LEGACY_VERIFICATION_NEEDED_PREFIX)
+            key in globalSessionKeys || key.startsWith(LEGACY_VERIFICATION_NEEDED_PREFIX)
         } else {
-            Regex("account_[a-f0-9]{48}").matches(scope) &&
-                key in setOf(SESSION_CURRENT, SESSION_REFRESH, SESSION_RENEWAL_PENDING, VERIFICATION_NEEDED,
-                    STEALTH_CURRENT, PREPARED_WIREGUARD, PREPARED_AMNEZIA)
+            accountScopePattern.matches(scope) && key in accountSessionKeys
         }
 
     fun currentDevice(accountId: String) = account(accountId, DEVICE_CURRENT)

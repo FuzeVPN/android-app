@@ -20,13 +20,19 @@ class OpenVpnNetworkLossWiringTest {
         .readText()
 
     private val bridge = source("AndroidVpnBridge.kt")
+    private val monitor = source("PhysicalNetworkMonitor.kt")
     private val service = source("OpenVpnService.kt")
     private val controller = source("openvpn/OpenVpnController.kt")
 
     @Test fun onLostDecidesWithoutQueryingTheNetworkInventory() {
-        val onLost = block(bridge, "override fun onLost(network: Network) {")
-        assertFalse(onLost, onLost.contains("hasUsableNetwork"))
-        assertTrue(onLost, onLost.contains("signalOpenVpnNetworkLoss()"))
+        val onLost = block(monitor, "override fun onLost(network: Network) {")
+        val report = block(monitor, "private fun report(network: Network,")
+        for (call in listOf("hasUsableNetwork", "connectivity.", "defaultNetwork(", "reconcile(")) {
+            assertFalse(onLost, onLost.contains(call) || report.contains(call))
+        }
+        assertTrue(onLost, onLost.contains("if (carrier.let { it != null && it != network }) return"))
+        assertTrue(onLost, onLost.indexOf("losses.incrementAndGet()") in 0 until onLost.indexOf("onCarrierLost()"))
+        assertTrue(bridge.contains("physicalNetworks.register(::physicalNetworkChanged, ::signalOpenVpnNetworkLoss)"))
         val signal = block(bridge, "private fun signalOpenVpnNetworkLoss()")
         assertFalse(signal, signal.contains("hasUsableNetwork"))
     }
@@ -37,14 +43,22 @@ class OpenVpnNetworkLossWiringTest {
             controller.indexOf("override fun onPkiCertificate("))
         assertTrue(protect, protect.contains("{ OpenVpnService.protectForCore(fd) }.also { if (it) onSocketOpening() }"))
         assertTrue(bridge.contains("OpenVpnController(appContext) { openVpnSocketOpening() }"))
-        val opening = block(bridge, "private fun openVpnSocketOpening()")
-        assertTrue(opening, opening.contains("openVpnCarrier = connectivity.defaultPhysicalNetwork()"))
+        assertTrue(bridge.contains("fun openVpnSocketOpening() = physicalNetworks.trackSocket(identifyCarrier = physicalCallbackRegistered)"))
+        val opening = block(monitor, "fun trackSocket(")
+        val count = opening.indexOf("lossesAtStart = losses.get()")
+        assertTrue(opening, opening.indexOf("carrier = null") in 0 until count &&
+            count < opening.indexOf("if (identifyCarrier) carrier = defaultNetwork()"))
+        assertTrue(monitor.contains("fun defaultNetwork() = connectivity.defaultPhysicalNetwork()"))
+        assertTrue(bridge.contains("if (physicalNetworks.lostWhileConnecting()) signalOpenVpnNetworkLoss()"))
     }
 
     @Test fun theRecoveryStopKeepsTheTunInterface() {
-        val stopOld = block(bridge, "stopOld = {")
-        assertTrue(stopOld, stopOld.contains("openVpn.disconnect()"))
-        assertFalse(stopOld, stopOld.contains("OpenVpnService.stop"))
+        assertTrue(bridge.contains("stopOld = ::stopOld"))
+        val stopOld = block(bridge, "suspend fun stopOld()")
+        val stopCore = block(bridge, "private suspend fun stopRecoveryCoreLocked(")
+        assertTrue(stopOld, stopOld.contains("stopRecoveryCoreLocked()"))
+        assertTrue(stopCore, stopCore.contains("openVpn.disconnect()"))
+        assertFalse((stopOld + stopCore).contains("OpenVpnService.stop"))
     }
 
     @Test fun establishRetainsADuplicateBeforeDetachingCoresDescriptor() {
@@ -93,7 +107,8 @@ class OpenVpnNetworkLossWiringTest {
         assertTrue(block(service, "internal fun stop(context: Context) {").contains("recoveryMayReuse = false"))
         val recoveryStart = "OpenVpnService.start(appContext, reconnecting = true)"
         assertEquals(bridge, 1, bridge.split(recoveryStart).size - 1)
-        assertTrue(block(bridge, "restartLocal = {").contains(recoveryStart))
+        assertTrue(block(bridge, "restartLocal = {").contains("::restartLocal"))
+        assertTrue(block(bridge, "suspend fun restartLocal()").contains(recoveryStart))
         assertFalse(bridge.contains("OpenVpnService.start(appContext, true)"))
         val helper = block(service, "private fun reuseRetainedTun(")
         assertTrue(helper, helper.contains("val routed = routedVpnInterfaces(service)") &&

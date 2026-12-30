@@ -4,6 +4,17 @@ import android.os.SystemClock
 import org.json.JSONArray
 import org.json.JSONObject
 
+/** A fresh identity per tunnel start, even when reconnecting the same account, device and location. */
+internal class TunnelTarget(
+    val accountId: String, val deviceId: String, val locationId: String, val locationName: String,
+) {
+    fun matches(account: String, device: String) = accountId == account && deviceId == device
+    // A new display name alone does not change the tunnel.
+    fun matches(profile: QuickTileProfile) = matches(profile.accountId, profile.deviceId) && locationId == profile.locationId
+    fun openVpnProfile(network: TunnelNetworkSpec) =
+        QuickTileProfile(VpnProtocol.OPENVPN, accountId, deviceId, locationId, locationName, openVpnNetwork = network)
+}
+
 /** The tile's slot: its profile, with the OpenVPN identity that profile's tunnel was proven with. */
 internal class SavedQuickTile(val profile: QuickTileProfile, val openVpnIdentity: String?) {
     fun encode(): String = if (openVpnIdentity == null) profile.encode()

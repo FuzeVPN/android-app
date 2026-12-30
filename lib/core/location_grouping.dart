@@ -646,22 +646,21 @@ Location? chooseLocationServer(
   String? selectedLocationId,
   bool Function(Location server)? accepts,
 }) {
-  final candidates =
-      servers
-          .where(
-            (server) =>
-                server.supports(selectedProtocol) &&
-                (accepts?.call(server) ?? true),
-          )
-          .toList()
-        ..sort(_compareServers);
-  for (final preferred in [activeLocationId, selectedLocationId]) {
-    if (preferred == null) continue;
-    for (final candidate in candidates) {
-      if (candidate.id == preferred) return candidate;
+  Location? selected;
+  Location? first;
+  for (final server in servers) {
+    if (!server.supports(selectedProtocol) ||
+        (accepts != null && !accepts(server))) {
+      continue;
+    }
+    if (server.id == activeLocationId) return server;
+    if (server.id == selectedLocationId) selected = server;
+    if (selected == null &&
+        (first == null || _compareServers(server, first) < 0)) {
+      first = server;
     }
   }
-  return candidates.firstOrNull;
+  return selected ?? first;
 }
 
 String _cleanLabel(String value) =>

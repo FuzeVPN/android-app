@@ -54,6 +54,44 @@ void favoriteControllerTests() {
         expect(preferences.saved, isEmpty);
       },
     );
+    test(
+      'a listener can change favorites during the first notification',
+      () async {
+        await controller.initialize();
+        late Future<void> second;
+        void chooseAgain() {
+          controller.removeListener(chooseAgain);
+          second = controller.toggleFavoriteLocation(_frankfurt02);
+        }
+
+        controller.addListener(chooseAgain);
+        final first = controller.toggleFavoriteLocation(_frankfurt);
+        await Future.wait([first, second]);
+        expect(preferences.writes, [
+          {'frankfurt-01'},
+          {'frankfurt-01', 'frankfurt-02'},
+        ]);
+        expect(preferences.saved, controller.favoriteLocationIds);
+        expect(controller.favoritesSaving, isFalse);
+      },
+    );
+
+    test('a listener can replace the theme during its notification', () async {
+      await controller.initialize();
+      late Future<void> second;
+      void chooseAgain() {
+        controller.removeListener(chooseAgain);
+        second = controller.setThemeMode(ThemeMode.light);
+      }
+
+      controller.addListener(chooseAgain);
+      final first = controller.setThemeMode(ThemeMode.dark);
+      await Future.wait([first, second]);
+      expect(preferences.choiceWrites, ['theme', 'theme']);
+      expect(controller.themeMode, ThemeMode.light);
+      expect(preferences.themeMode, 'light');
+    });
+
     test('rapid changes are written in order and newest choice wins', () async {
       await controller.initialize();
       preferences.writeGate = Completer<void>();
@@ -115,11 +153,18 @@ void favoriteControllerTests() {
       expect(controller.canChangeFavorites, isFalse);
       expect(controller.isInitializing, isFalse);
     });
-    test(
-      'a timed-out read accepts its late result and retries share it',
-      () async {
+    testWidgets(
+      'startup finishes before a slow favorites read and accepts it after timeout',
+      (tester) async {
         preferences.readGate = Completer<Set<String>>();
-        await controller.initialize();
+        final startup = controller.initialize();
+        await tester.pump();
+        expect(controller.isInitializing, isFalse);
+        expect(controller.favoritesLoading, isTrue);
+        expect(controller.favoritesLoadFailed, isFalse);
+        expect(controller.canChangeFavorites, isFalse);
+        await startup;
+        await tester.pump(const Duration(seconds: 4));
         expect(controller.favoritesLoadFailed, isTrue);
         expect(controller.favoritesSaveFailed, isFalse);
         expect(controller.favoritesLoading, isTrue);

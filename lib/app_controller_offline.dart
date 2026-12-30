@@ -5,7 +5,7 @@ part of 'app_controller.dart';
 class _OfflineStart {
   _OfflineStart(this.identity, this.preference);
 
-  final _SessionIdentity identity;
+  final SessionIdentity identity;
 
   /// Changes with choices that storage refused at first, once they are read.
   ProtocolPreference preference;
@@ -42,23 +42,24 @@ extension OfflineTunnel on VpnAppController {
   /// Only a session read back at startup, already bound to its account, may
   /// use a prepared tunnel before /me.
   void _beginOfflineStart(AuthSession session) {
-    final _SessionIdentity identity = _identityOf(session)!;
+    final SessionIdentity identity = _identityOf(session)!;
     // Its renewal, asked first, may have offered it already.
-    if (identical(_offlineStart?.identity, identity)) return;
-    _endOfflineStart();
-    if (!identical(session, _registeredSession) &&
+    if (identical(_restoration.offline?.identity, identity)) return;
+    final eligible =
+        !identical(session, _registeredSession) &&
         _tunnel is OfflinePreparedGateway &&
         _preparedGateway != null &&
-        protocolPreference != ProtocolPreference.openVpn) {
-      _offlineStart = _OfflineStart(identity, protocolPreference);
-    }
+        protocolPreference != ProtocolPreference.openVpn;
+    _restoration.offer(
+      eligible ? _OfflineStart(identity, protocolPreference) : null,
+    );
   }
 
   /// The offer in place was made without the choices just read: it follows
   /// them, or goes with a protocol nothing prepared can replace. A request
   /// about the account may be waiting with this same start.
   Future<void> _renewOfflineStart() async {
-    final start = _offlineStart;
+    final start = _restoration.offline;
     if (start == null || _session == null || profile != null) return;
     if (protocolPreference == ProtocolPreference.openVpn) {
       _endOfflineStart();
@@ -69,17 +70,14 @@ extension OfflineTunnel on VpnAppController {
     if (start.search != null) await _findOfflineTarget(start);
   }
 
-  void _endOfflineStart() {
-    _offlineStart?.silence?.cancel();
-    _offlineStart = null;
-  }
+  void _endOfflineStart() => _restoration.offer(null);
 
   /// The service is asked for the account. Its silence holds the prepared
   /// tunnel back as long as any connection that does not need its answer
   /// ([VpnDeviceDoubt._doubtWait]), once for a restoration. The request goes
   /// on, and its answer, even late, decides as before.
   void _offerAfterSilence() {
-    final start = _offlineStart;
+    final start = _restoration.offline;
     if (start == null || start.target != null) return;
     start.silence?.cancel();
     late final Timer silence;
@@ -104,7 +102,7 @@ extension OfflineTunnel on VpnAppController {
   bool _ownsOfflineStart(_OfflineStart start) {
     final session = _session;
     return !_disposed &&
-        identical(start, _offlineStart) &&
+        identical(start, _restoration.offline) &&
         _sessionOperation.isCurrent &&
         sessionTermination == null &&
         session != null &&
@@ -118,11 +116,11 @@ extension OfflineTunnel on VpnAppController {
   /// A renewable session outlives its one-hour access. Before the first
   /// answer to a renewal, only native code knows whether this one is
   /// renewable: it refuses the prepared target of a session that ended.
-  bool _mayOutliveItsAccess(_SessionIdentity identity) =>
-      _renewalStore != null && identity.renewal != _AccessRenewal.classic;
+  bool _mayOutliveItsAccess(SessionIdentity identity) =>
+      _renewalStore != null && identity.renewal != AccessRenewal.classic;
 
   PreparedTarget? get offlinePreparedTarget {
-    final start = _offlineStart;
+    final start = _restoration.offline;
     if (start == null ||
         !_ownsOfflineStart(start) ||
         !_connectionSettled ||
@@ -140,7 +138,7 @@ extension OfflineTunnel on VpnAppController {
   /// followed by a failed session renewal, or from a defect of the client.
   /// Only the first offers this path.
   Future<UserProfile> _restoreProfileOrFindTunnel(void Function() check) async {
-    final start = _offlineStart;
+    final start = _restoration.offline;
     if (start == null) {
       return _authorized(
         (token) => _readProfile(token, check: check),
@@ -205,10 +203,10 @@ extension OfflineTunnel on VpnAppController {
 
   /// The same when /me could not even be asked: the access expired and its
   /// renewal, which ended as [outcome], failed.
-  Future<void> _findTunnelWithoutRenewal(_Freshness outcome) async {
-    final start = _offlineStart;
+  Future<void> _findTunnelWithoutRenewal(AccessFreshness outcome) async {
+    final start = _restoration.offline;
     if (start == null) return;
-    if (outcome == _Freshness.unreachable) {
+    if (outcome == AccessFreshness.unreachable) {
       await _findOfflineTarget(start);
     } else {
       _withdrawOfflineTarget(start);
@@ -244,11 +242,11 @@ extension OfflineTunnel on VpnAppController {
       final target = await (_tunnel as OfflinePreparedGateway)
           .readPreparedTarget(
             preference: start.preference,
-            locationId: _preferredLocationId,
+            locationId: _catalogue.preferredId,
           );
       if (target == null ||
-          (_preferredLocationId != null &&
-              target.locationId != _preferredLocationId) ||
+          (_catalogue.preferredId != null &&
+              target.locationId != _catalogue.preferredId) ||
           !_ownsOfflineStart(start)) {
         return null;
       }
@@ -283,7 +281,7 @@ extension OfflineTunnel on VpnAppController {
     'connection',
     () async {
       if (_choicesUnread && offlinePreparedTarget != null) {
-        final _OfflineStart asked = _offlineStart!;
+        final _OfflineStart asked = _restoration.offline!;
         final reread = Completer<void>();
         asked.reread = reread.future;
         try {
@@ -305,7 +303,7 @@ extension OfflineTunnel on VpnAppController {
           notifyListeners();
         }
       }
-      final start = _offlineStart;
+      final start = _restoration.offline;
       final target = offlinePreparedTarget;
       final gateway = _preparedGateway;
       if (start == null || target == null || gateway == null) return;
@@ -313,11 +311,10 @@ extension OfflineTunnel on VpnAppController {
       final ended = Completer<void>();
       start.attempt = ended.future;
       final owner = _beginConnectionWork();
-      _tunnelAttemptOwner = owner;
       _clearNoticeForAttempt();
       notifyListeners();
       bool current() =>
-          identical(owner, _connectionOwner) && _ownsOfflineStart(start);
+          identical(owner, _work.owner) && _ownsOfflineStart(start);
       try {
         if (!current()) return;
         await _prepareTunnelRequest(
@@ -376,7 +373,7 @@ extension OfflineTunnel on VpnAppController {
         }
         return;
       } finally {
-        if (identical(owner, _connectionOwner)) {
+        if (identical(owner, _work.owner)) {
           _releaseConnectionWork();
           _syncTunnelMetricsTimer();
           notifyListeners();
@@ -398,7 +395,7 @@ extension OfflineTunnel on VpnAppController {
   /// A restoration ended without the account while the prepared tunnel came
   /// up: the service is asked again, through it.
   void _retryThroughOfflineTunnel() {
-    final start = _offlineStart;
+    final start = _restoration.offline;
     if (start == null || !start.retryOwed || !_ownsOfflineStart(start)) return;
     start.retryOwed = false;
     if (isConnected) unawaited(retryAccountRestoration());

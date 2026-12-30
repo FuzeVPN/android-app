@@ -212,6 +212,27 @@ void main() {
   });
 
   group('automatic group choice', () {
+    test('fallback follows natural order and breaks normalized ties by id', () {
+      final winner = server('b', name: 'SÃO Paulo 02');
+      final servers = [
+        server('a', name: 'Sao Paulo 10'),
+        server('c', name: 'Sao Paulo 2'),
+        server('d', name: 'Sao Paulo 1'),
+        winner,
+      ];
+      for (final order in [servers, servers.reversed]) {
+        expect(
+          chooseLocationServer(
+            order,
+            selectedProtocol: VpnProtocol.wireGuard,
+            activeLocationId: 'd',
+            accepts: (candidate) => candidate.id != 'd',
+          ),
+          same(winner),
+        );
+      }
+    });
+
     test('preserves a compatible active member before selected member', () {
       final first = server('a');
       final selected = server('b');
