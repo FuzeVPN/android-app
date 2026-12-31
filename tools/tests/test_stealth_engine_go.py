@@ -240,6 +240,8 @@ GO_BACKEND = REPOSITORY / ("android/third_party/wireguard-android/tunnel/src/mai
 PEER_UPDATE_TEST = r"""package peerupdate
 
 import (
+	"crypto/ecdh"
+	"encoding/hex"
 	"net"
 	"strings"
 	"sync/atomic"
@@ -395,6 +397,71 @@ func TestAReplacedPeerInitiatesAtOnceWithoutReopeningTheSockets(t *testing.T) {
 		t.Error("the sockets were reopened")
 	}
 }
+
+// Automatique's move from the node to the engine: the node's reply to the last direct initiation still counts.
+func TestAMovedPeerStillAcceptsTheNodesLateReply(t *testing.T) {
+	keys := func(seed string) (string, string) {
+		private, _ := hex.DecodeString(strings.Repeat(seed, 32))
+		private[0] &= 248
+		private[31] = private[31]&127 | 64
+		key, err := ecdh.X25519().NewPrivateKey(private)
+		if err != nil {
+			t.Fatal(err)
+		}
+		return hex.EncodeToString(private), hex.EncodeToString(key.PublicKey().Bytes())
+	}
+	clientKey, clientPublic := keys("11")
+	nodeKey, nodePublic := keys("22")
+	start := func(settings string) *device.Device {
+		dev := device.NewDevice(tuntest.NewChannelTUN().TUN(), conn.NewStdNetBind(), device.NewLogger(device.LogLevelSilent, ""))
+		t.Cleanup(dev.Close)
+		if err := dev.IpcSet(settings); err != nil {
+			t.Fatal(err)
+		}
+		if err := dev.Up(); err != nil {
+			t.Fatal(err)
+		}
+		return dev
+	}
+	for move, accepted := range map[string]bool{"update_only=true\n": true, "": false} {
+		path, err := net.ListenPacket("udp4", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		defer path.Close()
+		path.SetDeadline(time.Now().Add(10 * time.Second))
+		read := func() ([]byte, net.Addr) {
+			packet := make([]byte, 2048)
+			n, from, err := path.ReadFrom(packet)
+			if err != nil {
+				t.Fatal(err)
+			}
+			return packet[:n], from
+		}
+		node := start("private_key=" + nodeKey + "\nlisten_port=0\npublic_key=" + clientPublic + "\nallowed_ip=0.0.0.0/0\n")
+		settings, _ := node.IpcGet()
+		nodeAddress, _ := net.ResolveUDPAddr("udp4", "127.0.0.1:"+value(settings, "listen_port"))
+		peer := "public_key=" + nodePublic + "\n"
+		rest := "allowed_ip=0.0.0.0/0\npersistent_keepalive_interval=25\nendpoint="
+		client := start("private_key=" + clientKey + "\nlisten_port=0\n" + peer + rest + path.LocalAddr().String() + "\n")
+		initiation, clientAddress := read()
+		path.WriteTo(initiation, nodeAddress)
+		reply, _ := read()
+		// The engine's entry, where nothing answers.
+		if move == "" {
+			peer = "replace_peers=true\n" + peer
+		}
+		if err := client.IpcSet(peer + move + rest + "127.0.0.1:9\n"); err != nil {
+			t.Fatal(err)
+		}
+		path.WriteTo(reply, clientAddress)
+		time.Sleep(500 * time.Millisecond)
+		settings, _ = client.IpcGet()
+		if got := value(settings, "last_handshake_time_sec") != "0"; got != accepted {
+			t.Errorf("move %q: late reply accepted = %v", move, got)
+		}
+	}
+}
 """
 
 
@@ -446,6 +513,7 @@ class GoBackendPeerUpdateTests(unittest.TestCase):
         self.assertEqual(0, code, output)
         self.assertIn("--- PASS: TestUpdateOnlyEndpointAndKeepaliveKeepTheSockets", output)
         self.assertIn("--- PASS: TestAReplacedPeerInitiatesAtOnceWithoutReopeningTheSockets", output)
+        self.assertIn("--- PASS: TestAMovedPeerStillAcceptsTheNodesLateReply", output)
         self.assertIn("--- PASS: TestWireGuardLogOnlyReportsFixedCategories", output)
 
 

@@ -96,7 +96,7 @@ internal class WireGuardController(
         /**
          * Each window of a connection that may use the stealth engine: Automatique's direct try, then
          * each candidate. wireguard-go sends an initiation as it opens ([PeerEndpoints.replace]), then
-         * one every 5 to 5.3 s.
+         * one every 5 to 5.3 s. Only the first candidate after a direct try waits for the next one.
          */
         val stealthWindowMillis: Long = STEALTH_WINDOW_MS,
         /** What such a connection allows beside its windows: the start, the engine's included, and the final stop. */
@@ -381,11 +381,14 @@ internal class WireGuardController(
      *
      * That forgets a handshake already there, and a window ends up to one poll after its last
      * reading: the statistics are read once more before each change of path, so that it is credited
-     * to the path that obtained it.
+     * to the path that obtained it. From the node to the engine the peer only moves: wireguard-go
+     * still accepts the reply to its last direct initiation, until the next one (REKEY_TIMEOUT).
      *
      * Once the peer points at the engine, a handshake proves the current candidate only if the
      * engine delivered datagrams to WireGuard since its last start or switch (it counts each one
-     * before WireGuard can read it). Without any, it proves nothing: the window goes on.
+     * before WireGuard can read it). Without any, in Automatique and before the first switch, the
+     * node answered directly: the peer goes back to the node, the engine stops and the connection
+     * is direct. Anywhere else, the handshake proves nothing: the window goes on.
      */
     private fun awaitStealthHandshake(
         tunnel: ManagedTunnel,
@@ -427,14 +430,23 @@ internal class WireGuardController(
                 return direct
             }
             // The entries' keepalive from here on, as a stealth tunnel starts with it.
-            peerEndpoints.replace(tunnel, peerThroughEngine(session))
+            peerEndpoints.update(tunnel, session.localEndpoint, attempt.plan.entries.persistentKeepalive)
             session.carriesTunnel = true
         }
         val session = stealthSession?.takeIf { it.tunnel === tunnel } ?: return null
+        // The node may still answer directly until the engine's first switch.
+        var directInFlight = attempt.directFirst
 
         /** One reading: the statistics of a handshake whose path is proven, or null. */
-        fun proven(): TunnelStatistics? =
-            latestHandshake(tunnel, peerKey)?.takeIf { stealthEngine.downlinkPackets(session.handle) > 0L }
+        fun proven(): TunnelStatistics? {
+            val handshake = latestHandshake(tunnel, peerKey) ?: return null
+            if (stealthEngine.downlinkPackets(session.handle) > 0L) return handshake
+            if (!directInFlight) return null
+            peerEndpoints.update(tunnel, request.endpoint, DIRECT_KEEPALIVE_SECONDS)
+            stopStealth(tunnel)
+            stealthAttempted = false
+            return handshake
+        }
 
         while (true) {
             poll(isCurrent, window(), ::proven)?.let { return it }
@@ -451,6 +463,7 @@ internal class WireGuardController(
                 val code = switchStealth(session.handle, attempt.candidates[next], attempt.plan.entries.validUntil)
                 if (code == 0) {
                     session.moveTo(next)
+                    directInFlight = false
                     peerEndpoints.replace(tunnel, peerThroughEngine(session))
                     break
                 }

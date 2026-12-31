@@ -120,7 +120,7 @@ class WireGuardStealthControllerTest {
         val controller = controller()
         winsThrough(A_XHTTP)
         assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan(body = body(keepalive = 15))))
-        assertEquals(listOf("wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:replace", "wg:endpoint $LOCAL_ENTRY",
+        assertEquals(listOf("wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:endpoint $LOCAL_ENTRY",
             "xray:switch $A_XHTTP", "wg:replace", "wg:endpoint $LOCAL_ENTRY"), journal.toList())
         // One tunnel, never torn down: its direct configuration already fixed the source Xray accepts.
         assertEquals(1, backend.ups.get())
@@ -233,6 +233,32 @@ class WireGuardStealthControllerTest {
         assertTrue(controller.isConnected())
     }
 
+    // The node's reply to the last direct initiation lands once the peer points at the engine:
+    // wireguard-go accepts it there, but the engine delivered nothing to WireGuard. The connection
+    // is direct: the peer goes back to the node and the engine stops, no candidate is retained
+    // (the bridge then names no stealth transport).
+    @Test fun automaticCreditsTheNodesReplyLandingAfterTheMoveToTheDirectPath() {
+        val replied = AtomicBoolean(false)
+        val controller = controller(endpoints = { FakeEndpoints { endpoint, keepalive ->
+            backend.moveTo(endpoint, keepalive)
+            if (endpoint == LOCAL_ENTRY) replied.set(true)
+        } })
+        backend.handshakes = { replied.get() }
+        engine.delivered = { 0L }
+        assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan(body = body(keepalive = 15))))
+        assertEquals(listOf("wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:endpoint $LOCAL_ENTRY",
+            "wg:endpoint $DESTINATION", "xray:stop"), journal.toList())
+        // The entries' keepalive through the engine, the direct one back at the node.
+        assertEquals(listOf(15, 25), backend.keepalives.toList())
+        assertEquals(DESTINATION, backend.endpoint)
+        assertNull(engine.alive)
+        assertFalse(controller.stealthAttempted())
+        assertNull(controller.stealthCandidate())
+        assertTrue(controller.isConnected())
+        assertEquals(1, backend.ups.get())
+        assertTrue(controller.disconnect())
+    }
+
     // The same handshake, with datagrams the engine delivered since its start: the candidate.
     @Test fun automaticCreditsAHandshakeTheEngineDeliveredToTheCurrentCandidate() {
         val replied = AtomicBoolean(false)
@@ -243,7 +269,7 @@ class WireGuardStealthControllerTest {
         backend.handshakes = { replied.get() }
         engine.delivered = { 1L }
         assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan()))
-        assertEquals(listOf("wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:replace", "wg:endpoint $LOCAL_ENTRY"),
+        assertEquals(listOf("wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:endpoint $LOCAL_ENTRY"),
             journal.toList())
         assertEquals(LOCAL_ENTRY, backend.endpoint)
         assertTrue(engine.alive != null)
@@ -259,7 +285,7 @@ class WireGuardStealthControllerTest {
         backend.handshakes = { backend.endpoint == LOCAL_ENTRY && engine.server != A_RAW }
         engine.delivered = { server -> if (server == B_RAW) 1L else 0L }
         assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan()))
-        assertEquals(listOf("wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:replace", "wg:endpoint $LOCAL_ENTRY",
+        assertEquals(listOf("wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:endpoint $LOCAL_ENTRY",
             "xray:switch $A_XHTTP", "wg:replace", "wg:endpoint $LOCAL_ENTRY",
             "xray:switch $B_RAW", "wg:replace", "wg:endpoint $LOCAL_ENTRY"), journal.toList())
         assertEquals(LOCAL_ENTRY, backend.endpoint)
