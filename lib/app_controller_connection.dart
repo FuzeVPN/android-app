@@ -332,10 +332,24 @@ extension _ConnectionAttempt on VpnAppController {
     if (!await capability) {
       // Lost together, as the tunnel stopped or the API restarted: the list,
       // which the connection needs, is asked for again once the wait is over.
-      devices = devices.onError<ApiFailure>((_, _) {
-        networkAttempt.check();
-        return _refreshDevicesForConnection(networkAttempt: networkAttempt);
-      })..ignore();
+      // Refused, or lost long after the servers, it had its chance.
+      final Duration since = _monotonicNow();
+      devices = devices.onError<ApiFailure>(
+        (_, _) {
+          networkAttempt.check();
+          return _refreshDevicesForConnection(networkAttempt: networkAttempt);
+        },
+        test: (lost) =>
+            _monotonicNow() - since <= const Duration(seconds: 5) &&
+            (lost is ApiNetworkException ||
+                lost is ApiException &&
+                    VpnAppController._passingRefusalPause(
+                          lost,
+                          0,
+                          harmless: true,
+                        ) !=
+                        null),
+      )..ignore();
     }
     networkAttempt.check();
     _checkProtocolOffered(location.id, start.protocol);

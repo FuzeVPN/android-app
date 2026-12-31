@@ -1401,8 +1401,9 @@ void main() {
         ApiFailure? devicesFailure,
         List<Location> offered = const [dualLocation],
         Completer<void>? list,
+        Duration Function()? clock,
       }) async {
-        final h = await _signedInHarness();
+        final h = await _signedInHarness(clock: clock);
         addTearDown(h.close);
         h.api.locationsResult = [dualLocation];
         await h.controller.refreshLocations(quiet: true);
@@ -1483,12 +1484,53 @@ void main() {
         expect(h.tunnel.openVpnConnections, hasLength(1));
       });
 
+      for (final refusal in const [
+        ApiException(statusCode: 403, errorCode: 'account_suspended'),
+        ApiException(
+          statusCode: 503,
+          errorCode: 'service_unavailable',
+          retryAfterSeconds: 30,
+        ),
+      ]) {
+        test('a list refused by a ${refusal.statusCode} stands when the servers '
+            'are lost', () async {
+          final (h, answer) = await connecting(devicesFailure: refusal);
+          h.api.locationsFailure = const ApiNetworkException();
+          answer.complete();
+          await settled(h);
+          expect(h.api.listDeviceTokens, hasLength(1));
+          expect(h.controller.notice, isNotNull);
+          expect(h.tunnel.openVpnConnections, isEmpty);
+        });
+      }
+
+      test('a list lost long after the servers is not waited for twice', () async {
+        var now = Duration.zero;
+        final list = Completer<void>();
+        final (h, answer) = await connecting(list: list, clock: () => now);
+        h.api
+          ..locationsFailure = const ApiNetworkException()
+          ..listDevicesFailure = const ApiNetworkException(
+            code: 'network_timeout',
+          );
+        answer.complete();
+        await pumpEventQueue();
+        now = const Duration(seconds: 18);
+        list.complete();
+        await settled(h);
+        expect(h.api.listDeviceTokens, hasLength(1));
+        expect(h.controller.notice, isNotNull);
+      });
+
       test('a cancelled connection asks for no list again', () async {
+        var now = Duration.zero;
         final first = Completer<void>(), second = Completer<void>();
-        final (h, answer) = await connecting(list: first);
+        final (h, answer) = await connecting(list: first, clock: () => now);
         h.api.locationsFailure = const ApiNetworkException(
           code: 'network_timeout',
         );
+        // A slow failure of the relay comes back without a new check.
+        now = const Duration(seconds: 6);
         answer.complete();
         await pumpEventQueue();
         await h.controller.disconnect();
@@ -1496,8 +1538,8 @@ void main() {
         final refreshed = h.controller.refreshDevices();
         await pumpEventQueue();
         h.api.listDevicesFailure = const ApiException(
-          statusCode: 403,
-          errorCode: 'forbidden',
+          statusCode: 504,
+          errorCode: 'api_error',
         );
         first.complete();
         await pumpEventQueue();
@@ -1521,6 +1563,7 @@ void main() {
         expect(h.controller.notice, isNull);
         answer.complete();
         await settled(h);
+        expect(h.api.listDeviceTokens, hasLength(1));
         expect(h.controller.notice, isNotNull);
         expect(h.api.csrRequests, isEmpty);
         expect(h.tunnel.openVpnConnections, isEmpty);
@@ -6282,6 +6325,7 @@ Future<_SignedInHarness> _signedInHarness({
   UserProfile? withProfile,
   _FakePreferences? withPreferences,
   Future<void> Function(Duration)? delay,
+  Duration Function()? clock,
 }) async {
   final _FakeApi api = _FakeApi()
     ..loginResult = _session('session-a')
@@ -6297,6 +6341,7 @@ Future<_SignedInHarness> _signedInHarness({
     preferences: withPreferences ?? _FakePreferences(),
     tunnel: tunnel,
     migrationDelay: delay,
+    storageClock: clock,
   );
   await controller.initialize();
   await _startupCatalogue(controller);
