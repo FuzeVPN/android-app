@@ -6548,7 +6548,7 @@ class AndroidVpnBridgeHostTest {
             bridge.quickTileState().toChannelMap()["recovery_issue"] == "secure_storage_read_failed"
         }
         com.fuzevpn.android.openvpn.OpenVpnController.network = false
-        HarnessControl.storageFault = null
+        storageAnswersAgain()
         endRestorePause()
         eventually("waiting for a network") { bridge.quickTileState().systemProtection["resume_state"] == "waiting_network" }
         assertNull(bridge.quickTileState().toChannelMap()["recovery_issue"])
@@ -14947,6 +14947,15 @@ class AndroidVpnBridgeHostTest {
         return pauses
     }
 
+    /**
+     * The storage answers again during a pause of the restore, whose next try finds it. During a try, it may have refused
+     * an access already: one more pause follows or, with the record given back by then, the restore ends with its error.
+     */
+    private fun storageAnswersAgain() {
+        awaitRecoveryPause()
+        HarnessControl.storageFault = null
+    }
+
     /** What the end of a restore whose storage never answered leaves: said, and nothing lost for the next start. */
     private fun assertStorageFailureSaid(protocol: String?) {
         eventually("the failure shown") { published() == "error/$protocol/secure_storage_read_failed" }
@@ -15062,7 +15071,7 @@ class AndroidVpnBridgeHostTest {
     @Test fun aRestoreThatCannotTellItsIdentityGoesOnUntilItCan() {
         renewedThenUnreadable(activated = false, identityReadAtTheEnd = false)
         assertTrue("it goes on", systemJob()!!.isActive)
-        HarnessControl.storageFault = null
+        storageAnswersAgain()
         pausesUntil { published() == OPENVPN_CONNECTED }
         settleSystemJob()
         assertEquals(SystemVpnResumeStatus.READY, registry().snapshot()?.status)
@@ -15090,7 +15099,7 @@ class AndroidVpnBridgeHostTest {
             assertEquals(case, "blocked" to "secure_storage_write_failed", shownResume())
             assertTrue("$case: it goes on", systemJob()!!.isActive)
             // Room again: the restore ends by itself, and says that it tries.
-            HarnessControl.storageFault = null
+            storageAnswersAgain()
             pausesUntil { published() == WIREGUARD_CONNECTED }
             settleSystemJob()
             val events = settledEvents()
@@ -15136,7 +15145,7 @@ class AndroidVpnBridgeHostTest {
         // Said from the sixth refusal on, while the tries go on.
         assertTrue(published(), published().startsWith("error/wireguard/secure_storage_"))
         assertTrue(systemJob()!!.isActive)
-        HarnessControl.storageFault = null
+        storageAnswersAgain()
         pausesUntil { published() == WIREGUARD_CONNECTED }
         settleSystemJob()
         assertEquals(SystemVpnResumeStatus.READY, registry().snapshot()?.status)
@@ -15158,7 +15167,7 @@ class AndroidVpnBridgeHostTest {
             var pauses = 0
             eventually("eight tries", seconds = 15) { if (endRestorePause()) pauses++; pauses >= 8 }
             assertTrue("$readsRefusedFirst reads refused first: the tries go on", systemJob()!!.isActive)
-            HarnessControl.storageFault = null
+            storageAnswersAgain()
             pausesUntil { published() == WIREGUARD_CONNECTED }
             settleSystemJob()
             processDeath()
