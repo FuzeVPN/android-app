@@ -285,6 +285,22 @@ void amneziaInterfaceTests() {
       expect(h.tunnel.clearedAmnezia, hasLength(1));
     });
 
+    testWidgets('a key to renew waits for a known server', (tester) async {
+      final h = await _amneziaHarness();
+      h.api.enrolmentFailure = const ApiException(
+        statusCode: 409,
+        errorCode: 'device_identity_revoked',
+      );
+      await h.controller.connect();
+      h.api.enrolmentFailure = null;
+      h.api.locationsResult = [];
+      await h.controller.refreshLocations(quiet: true);
+      expect(h.controller.selectedLocation, isNull);
+      expect(h.controller.amneziaRenewalRequired, isTrue);
+      await _showProtocolOptions(tester, h.controller);
+      expect(tester.widget<FilledButton>(connect).onPressed, isNull);
+    });
+
     testWidgets('the options fit large RTL text', (tester) async {
       final h = await _amneziaHarness(profiles: {VpnProtocol.amneziaWg});
       await _showProtocolOptions(

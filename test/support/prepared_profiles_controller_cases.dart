@@ -139,6 +139,7 @@ typedef _PreparedHarness = ({
   _PreparedApi api,
   _PreparedTunnel tunnel,
   _FakeSessionStore store,
+  _FakePreferences preferences,
 });
 
 Future<_PreparedHarness> _preparedHarness({
@@ -162,13 +163,14 @@ Future<_PreparedHarness> _preparedHarness({
   if (!signIn) store.storedSession ??= _session('session-a');
   if (profiles.isNotEmpty) store.deviceIds['user-a'] = 'device-current';
   final tunnel = _PreparedTunnel();
+  final preferences = _FakePreferences()
+    ..selectedLocation = _frankfurt.id
+    ..selectedProtocol = preference?.storageValue;
   prepare?.call(api, tunnel);
   final controller = _controller(
     api: api,
     store: store,
-    preferences: _FakePreferences()
-      ..selectedLocation = _frankfurt.id
-      ..selectedProtocol = preference?.storageValue,
+    preferences: preferences,
     tunnel: tunnel,
     migrationDelay: (_) async {},
   );
@@ -186,7 +188,13 @@ Future<_PreparedHarness> _preparedHarness({
     );
   }
   await pumpEventQueue();
-  return (controller: controller, api: api, tunnel: tunnel, store: store);
+  return (
+    controller: controller,
+    api: api,
+    tunnel: tunnel,
+    store: store,
+    preferences: preferences,
+  );
 }
 
 void preparedProfilesControllerTests() {

@@ -679,15 +679,14 @@ class MaintainedReleaseTest(unittest.TestCase):
         self.canonical_fixture()
         data, proof = self.module.local_validation()
         self.assertEqual(7, data['checks']['fonts']['passed'])
-        self.assertEqual(538, data['checks']['jvm']['passed'])
-        self.assertEqual(4003, data['checks']['flutter']['passed'])
-        self.assertEqual(238, data['checks']['python']['passed'])
+        floors = load('validation_support')
+        for name, minimum in floors.SUITE_MINIMUMS.items():
+            self.assertEqual(minimum, data['checks'][name]['passed'])
         self.assertIn('python-tests.log', {item['path'] for item in proof})
         self.assertIn('flutter-fonts.log', {item['path'] for item in proof})
-        self.assertEqual(44, data['checks']['turnstile-bridge']['junit']['passed'])
+        for name, minimum in floors.HOST_JUNIT_MINIMUMS.items():
+            self.assertEqual(minimum, data['checks'][name]['junit']['passed'])
         self.assertEqual(20, data['checks']['turnstile-bridge']['javascript']['passed'])
-        self.assertEqual(31, data['checks']['command-epochs']['junit']['passed'])
-        self.assertEqual(load('validation_support').HOST_JUNIT_MINIMUMS['bridge-host'], data['checks']['bridge-host']['junit']['passed'])
         self.assertEqual(17, data['checks']['wireguard-gate']['passed'])
         self.assertTrue({'turnstile-bridge/result.json',
                          'turnstile-bridge/junit.log', 'turnstile-bridge/javascript.log',

@@ -73,9 +73,9 @@ class WireGuardStealthControllerTest {
         val plan = plan(body = body(keepalive = 15))
         assertTrue(controller.connect(request(WireGuardTransport.STEALTH), stealth = plan))
 
-        // The safety net at the controller's start and before the start, then the engine before the tunnel.
-        assertEquals(listOf("xray:stopAll", "xray:stopAll", "xray:start $A_RAW", "wg:up", "xray:switch $A_XHTTP",
-            "xray:switch $B_RAW"), journal.toList())
+        // The safety net before the start, then the engine before the tunnel.
+        assertEquals(listOf("xray:stopAll", "xray:start $A_RAW", "wg:up", "xray:switch $A_XHTTP", "xray:switch $B_RAW"),
+            journal.toList())
         assertEquals(mapOf("wireguard_port" to LISTEN_PORT, "destination" to DESTINATION, "server" to server(A_RAW)),
             plain(engine.configs.single()))
         val configuration = backend.configurations.single()
@@ -118,7 +118,7 @@ class WireGuardStealthControllerTest {
         val controller = controller()
         winsThrough(A_XHTTP)
         assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan(body = body(keepalive = 15))))
-        assertEquals(listOf("xray:stopAll", "wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:endpoint $LOCAL_ENTRY",
+        assertEquals(listOf("wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:endpoint $LOCAL_ENTRY",
             "xray:switch $A_XHTTP"), journal.toList())
         // One tunnel, never torn down: its direct configuration already fixed the source Xray accepts.
         assertEquals(1, backend.ups.get())
@@ -199,7 +199,7 @@ class WireGuardStealthControllerTest {
         val controller = controller()
         backend.handshakes = { backend.endpoint == DESTINATION }
         assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan()))
-        assertEquals(listOf("xray:stopAll", "wg:up"), journal.toList())
+        assertEquals(listOf("wg:up"), journal.toList())
         assertFalse(controller.stealthAttempted())
         assertNull(controller.stealthCandidate())
         assertEquals(LISTEN_PORT, backend.configurations.single().`interface`.listenPort.get())
@@ -212,7 +212,7 @@ class WireGuardStealthControllerTest {
         val replied = AtomicBoolean(false)
         backend.handshakes = { replied.get() }
         assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan(present = { replied.set(true); true })))
-        assertEquals(listOf("xray:stopAll", "wg:up"), journal.toList())
+        assertEquals(listOf("wg:up"), journal.toList())
         assertFalse(controller.stealthAttempted())
         assertNull(controller.stealthCandidate())
         assertEquals(DESTINATION, backend.endpoint)
@@ -244,7 +244,7 @@ class WireGuardStealthControllerTest {
         backend.handshakes = { replied.get() }
         engine.delivered = { 0L }
         assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan(body = body(keepalive = 15))))
-        assertEquals(listOf("xray:stopAll", "wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:endpoint $LOCAL_ENTRY",
+        assertEquals(listOf("wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:endpoint $LOCAL_ENTRY",
             "wg:endpoint $DESTINATION", "xray:stop"), journal.toList())
         // The entries' keepalive through the engine, the direct one back at the node.
         assertEquals(listOf(15, 25), backend.keepalives.toList())
@@ -267,7 +267,7 @@ class WireGuardStealthControllerTest {
         backend.handshakes = { replied.get() }
         engine.delivered = { 1L }
         assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan()))
-        assertEquals(listOf("xray:stopAll", "wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:endpoint $LOCAL_ENTRY"),
+        assertEquals(listOf("wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:endpoint $LOCAL_ENTRY"),
             journal.toList())
         assertEquals(LOCAL_ENTRY, backend.endpoint)
         assertTrue(engine.alive != null)
@@ -283,7 +283,7 @@ class WireGuardStealthControllerTest {
         backend.handshakes = { backend.endpoint == LOCAL_ENTRY && engine.server != A_RAW }
         engine.delivered = { server -> if (server == B_RAW) 1L else 0L }
         assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan()))
-        assertEquals(listOf("xray:stopAll", "wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:endpoint $LOCAL_ENTRY",
+        assertEquals(listOf("wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:endpoint $LOCAL_ENTRY",
             "xray:switch $A_XHTTP", "xray:switch $B_RAW"), journal.toList())
         assertEquals(LOCAL_ENTRY, backend.endpoint)
         assertEquals(B_RAW, controller.stealthCandidate()?.let(::name))
@@ -326,11 +326,11 @@ class WireGuardStealthControllerTest {
         assertEquals(DESTINATION, configuration.peers.single().endpoint.get().toString())
         assertEquals(25, configuration.peers.single().persistentKeepalive.get())
         assertFalse(controller.stealthAttempted())
-        assertEquals(listOf("xray:stopAll"), journal.filter { it.startsWith("xray") })
+        assertEquals(emptyList<String>(), journal.filter { it.startsWith("xray") })
         // A direct request ignores entries altogether.
         assertFalse(controller.connect(request(WireGuardTransport.DIRECT), stealth = plan()))
         assertFalse(backend.configurations.last().`interface`.listenPort.isPresent)
-        assertEquals(listOf("xray:stopAll"), journal.filter { it.startsWith("xray") })
+        assertEquals(emptyList<String>(), journal.filter { it.startsWith("xray") })
     }
 
     @Test fun automaticWithoutANetworkPresentLeavesTheEngineAlone() {
@@ -338,7 +338,7 @@ class WireGuardStealthControllerTest {
         backend.handshakes = { false }
         assertFalse(controller.connect(request(WireGuardTransport.AUTO), stealth = plan(present = { false })))
         assertFalse(controller.stealthAttempted())
-        assertEquals(listOf("xray:stopAll"), journal.filter { it.startsWith("xray") })
+        assertEquals(emptyList<String>(), journal.filter { it.startsWith("xray") })
     }
 
     @Test fun stealthWithoutEntriesIsRefusedBeforeAnythingStarts() {
@@ -525,6 +525,62 @@ class WireGuardStealthControllerTest {
         assertNull(engine.alive)
     }
 
+    /** Android's VPN service stays after a failure: asked for just before the tunnel, it follows no refusal. */
+    @Test fun theVpnServiceIsAskedForOnceTheTunnelAloneIsLeftToStart() {
+        val controller = controller()
+        fun connect(transport: WireGuardTransport, stealth: StealthPlan?, on: WireGuardController = controller) = code {
+            journal.clear()
+            on.connect(request(transport), stealth = stealth) { journal += "host" }
+        }
+        fun steps() = journal.filter { it != "xray:stopAll" }
+
+        backend.handshakes = { true }
+        assertEquals("true", connect(WireGuardTransport.DIRECT, null))
+        assertEquals(listOf("host", "wg:up"), steps())
+        assertTrue(controller.disconnect())
+        winsThrough(A_RAW)
+        assertEquals("true", connect(WireGuardTransport.STEALTH, plan()))
+        assertEquals(listOf("xray:start $A_RAW", "host", "wg:up"), steps())
+        assertTrue(controller.disconnect())
+
+        val portless = controller(ports = ListenPorts({ LISTEN_PORT }, { false }))
+        assertEquals(StealthEngine.UNAVAILABLE, connect(WireGuardTransport.STEALTH, plan(), portless))
+        assertEquals(emptyList<String>(), steps())
+        engine.missing = true
+        assertEquals(StealthEngine.UNAVAILABLE, connect(WireGuardTransport.STEALTH, plan()))
+        assertEquals(emptyList<String>(), steps())
+    }
+
+    /** The configuration's parser trims a key, the peer's own does not: refused before a tunnel that could only stop. */
+    @Test fun aServerKeyWithATrailingSpaceIsRefusedBeforeAnythingStarts() {
+        val controller = controller()
+        for (transport in listOf(WireGuardTransport.DIRECT, WireGuardTransport.STEALTH)) {
+            val spaced = request(transport).let { it.copy(serverPublicKey = it.serverPublicKey + " ") }
+            assertEquals("wireguard_configuration_invalid", code {
+                controller.connect(spaced, stealth = plan()) { journal += "host" }
+            })
+            assertEquals(emptyList<String>(), journal.toList())
+        }
+    }
+
+    /** Without its service the tunnel never starts, and nothing is left of the attempt. */
+    @Test fun aVpnServiceThatDoesNotComeStopsTheEngineBeforeAnyTunnel() {
+        val controller = controller()
+        assertEquals("vpn_host_unavailable", code {
+            controller.connect(request(WireGuardTransport.STEALTH), stealth = plan()) { throw VpnNativeException("vpn_host_unavailable") }
+        })
+        assertEquals(0, backend.ups.get())
+        assertNull(engine.alive)
+        // A command cancelled during that wait starts no tunnel either.
+        val current = AtomicBoolean(true)
+        assertEquals("session_operation_cancelled", code {
+            controller.connect(request(WireGuardTransport.DIRECT), isCurrent = current::get) { current.set(false) }
+        })
+        assertEquals(0, backend.ups.get())
+        backend.handshakes = { true }
+        assertTrue(controller.connect(request(WireGuardTransport.DIRECT)))
+    }
+
     @Test fun aBackendWithoutUpdatePeerEndpointMakesTheEngineUnavailableAndStopsBoth() {
         val controller = controller(endpoints = null)
         backend.handshakes = { false }
@@ -593,16 +649,12 @@ class WireGuardStealthControllerTest {
         assertTrue(journal.indexOf("xray:stop") > journal.indexOf("xray:start $A_RAW"))
     }
 
-    @Test fun anInstanceNoStopReachedIsStoppedOnceAndTheStartTriedAgain() {
+    @Test fun anInstanceNoStopReachedIsStoppedBeforeTheStart() {
         val controller = controller()
-        // After the controller's own safety net: an instance that one did not reach.
-        assertTrue(fixture.eventually { journal.contains("xray:stopAll") })
         engine.alive = 99
-        engine.ignoreStopAll = 1
         winsThrough(A_RAW)
         assertTrue(controller.connect(request(WireGuardTransport.STEALTH), stealth = plan()))
-        assertEquals(listOf("xray:stopAll", "xray:stopAll", "xray:start $A_RAW", "xray:stopAll", "xray:start $A_RAW", "wg:up"),
-            journal.toList())
+        assertEquals(listOf("xray:stopAll", "xray:start $A_RAW", "wg:up"), journal.toList())
         assertTrue(engine.alive != null && engine.alive != 99)
     }
 
@@ -801,7 +853,7 @@ class WireGuardStealthControllerTest {
         val controller = controller(ports = TAKEN)
         backend.handshakes = { backend.endpoint == DESTINATION }
         assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan()))
-        assertEquals(listOf("xray:stopAll", "wg:up"), journal.toList())
+        assertEquals(listOf("wg:up"), journal.toList())
         val configuration = backend.configurations.single()
         assertFalse(configuration.`interface`.listenPort.isPresent)
         assertEquals(DESTINATION, configuration.peers.single().endpoint.get().toString())
@@ -846,7 +898,7 @@ class WireGuardStealthControllerTest {
     @Test fun stealthWithoutAFreeListenPortIsRefusedBeforeTheEngineAndTheTunnel() {
         val controller = controller(ports = TAKEN)
         assertEquals(StealthEngine.UNAVAILABLE, code { controller.connect(request(WireGuardTransport.STEALTH), stealth = plan()) })
-        assertEquals(listOf("xray:stopAll"), journal.toList())
+        assertEquals(emptyList<String>(), journal.toList())
         assertEquals(0, backend.ups.get())
         assertNull(engine.alive)
         assertFalse(controller.stealthAttempted())
@@ -865,7 +917,6 @@ class WireGuardStealthControllerTest {
         @Volatile var server: String? = null
         @Volatile var missing = false
         @Volatile var onStart: () -> Unit = {}
-        @Volatile var ignoreStopAll = 0
         /** The datagrams delivered to WireGuard since the last start or switch, by the outbound in place. */
         @Volatile var delivered: (server: String?) -> Long = { 0L }
         val configs = CopyOnWriteArrayList<String>()
@@ -914,10 +965,6 @@ class WireGuardStealthControllerTest {
 
         override fun stopAll() {
             journal += "xray:stopAll"
-            if (ignoreStopAll > 0) {
-                ignoreStopAll--
-                return
-            }
             if (alive != null) stopped.incrementAndGet()
             alive = null
         }

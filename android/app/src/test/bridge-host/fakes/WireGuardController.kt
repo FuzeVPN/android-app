@@ -101,6 +101,7 @@ internal class WireGuardController(
         timing: NativeConnectionTiming.TraceContext? = null,
         stealth: StealthPlan? = null,
         stealthReady: Boolean = false,
+        awaitHost: () -> Unit = {},
     ): Boolean {
         if (request.amnezia != null) {
             if (request.transport != WireGuardTransport.DIRECT || stealth != null) {
@@ -114,6 +115,11 @@ internal class WireGuardController(
         if (!isCurrent()) throw VpnNativeException("session_operation_cancelled")
         // As the controller: only a start that needs the enrolled key names what refused it.
         if (requireExistingIdentity) readIdentity() else if (request.amnezia == null) asked(write = false)
+        HarnessControl.wireGuardRefusal?.let { throw VpnNativeException(it) }
+        if (isCurrent()) awaitHost()
+        if (!isCurrent()) throw VpnNativeException("session_operation_cancelled")
+        // As GoBackend, which asks for the host that no one started, and gives it two seconds.
+        if (!SharedVpnHost.tunnelHost(2_000)) throw java.util.concurrent.TimeoutException()
         HarnessControl.wireGuardExclusions += excludedApplications
         HarnessControl.wireGuardRequests += request
         HarnessControl.wireGuardStealthPlans += plan

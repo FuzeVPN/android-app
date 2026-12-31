@@ -7,10 +7,12 @@ import 'widgets/third_party_notices.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  registerThirdPartyNotices();
   // Flutter handles the Android window; explicitly request edge-to-edge on
   // supported versions (API 29+). SafeAreas protect bars/cutouts on 15/16 too.
-  await SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge);
-  registerThirdPartyNotices();
-  final DeviceProfile device = await DeviceProfile.load();
+  final (_, DeviceProfile device) = await (
+    SystemChrome.setEnabledSystemUIMode(SystemUiMode.edgeToEdge),
+    DeviceProfile.load(),
+  ).wait;
   runApp(FuzeVpnApp(device: device));
 }

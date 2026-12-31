@@ -20,7 +20,9 @@ concurrency:
 
 jobs:
   validate:
-    # A self-hosted machine must never execute an untrusted fork automatically.
+    # This only spares a useless run: a fork's PR runs its own copy of this file and can drop the condition.
+    # The barrier is the approval the repository requires for every outside contributor: never give it
+    # before reading the PR, .github and tools first, since the run executes its scripts, Gradle files and tests.
     if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name == github.repository
     runs-on: [self-hosted, Windows, X64, fuzevpn-android-36]
     timeout-minutes: 90

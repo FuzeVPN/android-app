@@ -78,9 +78,6 @@ enum VpnTransport {
   final String wireValue;
 }
 
-/// Backward-compatible helper for code ported from the Windows application.
-VpnProtocol? vpnProtocolFromApi(String value) => VpnProtocol.fromApi(value);
-
 /// A location advertised by the server. The protocol list is authoritative:
 /// an empty list means that no protocol can be offered for that location.
 class Location {
@@ -126,7 +123,9 @@ class Location {
   /// Parses a catalogue row. A well-formed row whose label the native layer
   /// would refuse, a blank one included, raises
   /// [UnsupportedLocationException] before it can be selected, hence before
-  /// any server-side activation or migration.
+  /// any server-side activation or migration. The city and the country are
+  /// only shown: a malformed one never withdraws the server, which would move
+  /// whoever chose it to another one.
   factory Location.fromJson(Map<String, dynamic> json) {
     final Object? rawProtocols = json['supported_protocols'];
     final Set<VpnProtocol> protocols = <VpnProtocol>{};
@@ -158,22 +157,18 @@ class Location {
         protocols.remove(VpnProtocol.amneziaWg);
       }
     }
-    final String id = _requiredIdentifier(
-      json,
-      'id',
-      'Emplacement VPN invalide.',
-    );
+    final String id = _requiredIdentifier(json, 'id');
+    // Any text, of any length, is well formed here; isNativeDisplayName
+    // below decides whether this client can offer it.
+    final String displayName = _requiredString(json, 'display_name');
+    final Object? city = json['city'];
     final Location location = Location(
       id: id,
-      city: _requiredText(json, 'city', 'Emplacement VPN invalide.'),
-      countryCode: _requiredCountryCode(json, 'country_code'),
-      // Any text, of any length, is well formed here; isNativeDisplayName
-      // below decides whether this client can offer it.
-      displayName: _requiredString(
-        json,
-        'display_name',
-        'Emplacement VPN invalide.',
-      ),
+      city: city is String && city.trim().isNotEmpty && city.length <= 16384
+          ? city
+          : displayName,
+      countryCode: _countryCodeOrUnknown(json['country_code']),
+      displayName: displayName,
       supportedProtocols: Set<VpnProtocol>.unmodifiable(protocols),
       supportsIpv6: VpnNetworkConfiguration.advertisedIpv6(
         json['supported_ip_families'],
@@ -258,36 +253,16 @@ class DeviceConfiguration {
       VpnNetworkConfiguration.ipv4(address, routes: allowedIps);
 
   factory DeviceConfiguration.fromJson(Map<String, dynamic> json) {
-    final String address = _requiredIpv4Cidr(
-      json,
-      'address',
-      'Configuration WireGuard invalide.',
-    );
-    final List<String> dns = _requiredIpv4List(
-      json,
-      'dns',
-      'Configuration WireGuard invalide.',
-    );
+    final String address = _requiredIpv4Cidr(json, 'address');
+    final List<String> dns = _requiredIpv4List(json, 'dns');
     final network = VpnNetworkConfiguration.fromJson(json);
     final allowedIps = network.allowedIps;
     return DeviceConfiguration(
-      deviceId: _requiredIdentifier(
-        json,
-        'device_id',
-        'Configuration WireGuard invalide.',
-      ),
+      deviceId: _requiredIdentifier(json, 'device_id'),
       address: address,
       dns: List<String>.unmodifiable(dns),
-      serverPublicKey: _requiredText(
-        json,
-        'server_public_key',
-        'Configuration WireGuard invalide.',
-      ),
-      endpoint: _requiredText(
-        json,
-        'endpoint',
-        'Configuration WireGuard invalide.',
-      ),
+      serverPublicKey: _requiredText(json, 'server_public_key'),
+      endpoint: _requiredText(json, 'endpoint'),
       allowedIps: List<String>.unmodifiable(allowedIps),
       networkConfiguration: network,
     );
@@ -297,9 +272,6 @@ class DeviceConfiguration {
   String toString() =>
       'DeviceConfiguration(deviceId: $deviceId, redacted: true)';
 }
-
-/// Clearer name for new code; retained as a type alias for the Windows model.
-typedef WireGuardConfiguration = DeviceConfiguration;
 
 /// Metadata for one profile on an account device. It never carries credentials
 /// or tunnel configuration.
@@ -324,15 +296,15 @@ class VpnProfile {
     if (protocol == null) {
       throw const FormatException('Profil VPN invalide.');
     }
-    final String status = _requiredText(json, 'status', 'Profil VPN invalide.');
+    final String status = _requiredText(json, 'status');
     if (!RegExp(r'^[a-z0-9_]{1,64}$').hasMatch(status)) {
       throw const FormatException('Profil VPN invalide.');
     }
     return VpnProfile(
       protocol: protocol,
       status: status,
-      createdAt: _optionalDateTime(json['created_at'], 'Profil VPN invalide.'),
-      expiresAt: _optionalDateTime(json['expires_at'], 'Profil VPN invalide.'),
+      createdAt: _optionalDateTime(json['created_at']),
+      expiresAt: _optionalDateTime(json['expires_at']),
     );
   }
 
@@ -367,20 +339,13 @@ class VpnDevice {
       throw const FormatException('Appareil invalide.');
     }
     return VpnDevice(
-      deviceId: _requiredIdentifier(
-        json,
-        'device_id',
-        'Appareil VPN invalide.',
-      ),
+      deviceId: _requiredIdentifier(json, 'device_id'),
       // Absent or blank stays empty: the interface shows a localized label.
       name: _deviceName(json['name']),
       location: rawLocation is Map<String, dynamic>
           ? Location._ofDevice(rawLocation)
           : null,
-      createdAt: _optionalDateTime(
-        json['created_at'],
-        'Appareil VPN invalide.',
-      ),
+      createdAt: _optionalDateTime(json['created_at']),
       profiles: List<VpnProfile>.unmodifiable(
         _optionalProfiles(json['profiles']),
       ),
@@ -485,11 +450,7 @@ class DeviceLocationMigration {
     Map<String, dynamic> json, {
     required String expectedDeviceId,
   }) {
-    final String deviceId = _requiredIdentifier(
-      json,
-      'device_id',
-      'Migration d’emplacement invalide.',
-    );
+    final String deviceId = _requiredIdentifier(json, 'device_id');
     if (deviceId != expectedDeviceId) {
       throw const FormatException('Migration d’emplacement invalide.');
     }
@@ -497,25 +458,11 @@ class DeviceLocationMigration {
       json['retry_after_seconds'],
     );
     return DeviceLocationMigration(
-      migrationId: _requiredIdentifier(
-        json,
-        'migration_id',
-        'Migration d’emplacement invalide.',
-      ),
+      migrationId: _requiredIdentifier(json, 'migration_id'),
       deviceId: deviceId,
-      sourceLocationId: _requiredIdentifier(
-        json,
-        'source_location_id',
-        'Migration d’emplacement invalide.',
-      ),
-      targetLocationId: _requiredIdentifier(
-        json,
-        'target_location_id',
-        'Migration d’emplacement invalide.',
-      ),
-      status: LocationMigrationStatus.fromApi(
-        _requiredText(json, 'status', 'Migration d’emplacement invalide.'),
-      ),
+      sourceLocationId: _requiredIdentifier(json, 'source_location_id'),
+      targetLocationId: _requiredIdentifier(json, 'target_location_id'),
+      status: LocationMigrationStatus.fromApi(_requiredText(json, 'status')),
       retryAfterSeconds: retryAfter,
     );
   }
@@ -563,11 +510,7 @@ class DeviceProfiles {
   final List<VpnProfile> profiles;
 
   factory DeviceProfiles.fromJson(Map<String, dynamic> json) {
-    final String deviceId = _requiredIdentifier(
-      json,
-      'device_id',
-      'Profils VPN invalides.',
-    );
+    final String deviceId = _requiredIdentifier(json, 'device_id');
     return DeviceProfiles(
       deviceId: deviceId,
       profiles: List<VpnProfile>.unmodifiable(
@@ -616,35 +559,19 @@ class OpenVpnActivation {
     Map<String, dynamic> json, {
     required String expectedDeviceId,
   }) {
-    final String deviceId = _requiredIdentifier(
-      json,
-      'device_id',
-      'Profil OpenVPN invalide.',
-    );
+    final String deviceId = _requiredIdentifier(json, 'device_id');
     if (deviceId != expectedDeviceId || json['protocol'] != 'openvpn') {
       throw const FormatException('Profil OpenVPN invalide.');
     }
-    final String endpoint = _requiredText(
-      json,
-      'endpoint',
-      'Profil OpenVPN invalide.',
-    );
+    final String endpoint = _requiredText(json, 'endpoint');
     if (!_isIpv4Address(endpoint)) {
       throw const FormatException('Profil OpenVPN invalide.');
     }
-    final String address = _requiredIpv4Cidr(
-      json,
-      'address',
-      'Profil OpenVPN invalide.',
-    );
+    final String address = _requiredIpv4Cidr(json, 'address');
     if (!_hasIpv4Prefix(address, 32)) {
       throw const FormatException('Profil OpenVPN invalide.');
     }
-    final String serverName = _requiredText(
-      json,
-      'server_name',
-      'Profil OpenVPN invalide.',
-    );
+    final String serverName = _requiredText(json, 'server_name');
     // Neither a leading nor a final dot: the native validator refuses both.
     if (!RegExp(
       r'^[A-Za-z0-9](?:[A-Za-z0-9._-]{0,251}[A-Za-z0-9_-])?$',
@@ -655,35 +582,18 @@ class OpenVpnActivation {
       throw const FormatException('Profil OpenVPN invalide.');
     }
     final List<String> ciphers = _requiredCiphers(json['ciphers']);
-    final DateTime? notAfter = _optionalDateTime(
-      json['not_after'],
-      'Profil OpenVPN invalide.',
-    );
+    final DateTime? notAfter = _optionalDateTime(json['not_after']);
     if (notAfter == null) {
       throw const FormatException('Profil OpenVPN invalide.');
     }
     return OpenVpnActivation(
       deviceId: deviceId,
       protocol: 'openvpn',
-      certificatePem: _requiredText(
-        json,
-        'certificate_pem',
-        'Profil OpenVPN invalide.',
-      ),
-      caCertificatePem: _requiredText(
-        json,
-        'ca_certificate_pem',
-        'Profil OpenVPN invalide.',
-      ),
-      tlsCryptV2ClientKey: _requiredText(
-        json,
-        'tls_crypt_v2_client_key',
-        'Profil OpenVPN invalide.',
-      ),
+      certificatePem: _requiredText(json, 'certificate_pem'),
+      caCertificatePem: _requiredText(json, 'ca_certificate_pem'),
+      tlsCryptV2ClientKey: _requiredText(json, 'tls_crypt_v2_client_key'),
       endpoint: endpoint,
-      dns: List<String>.unmodifiable(
-        _requiredIpv4List(json, 'dns', 'Profil OpenVPN invalide.'),
-      ),
+      dns: List<String>.unmodifiable(_requiredIpv4List(json, 'dns')),
       address: address,
       serverName: serverName,
       remoteCertTlsServer: true,
@@ -708,16 +618,8 @@ class AuthSession {
   final DateTime expiresAt;
 
   factory AuthSession.fromJson(Map<String, dynamic> json) => AuthSession(
-    accessToken: _requiredText(
-      json,
-      'access_token',
-      'Réponse d’authentification invalide.',
-    ),
-    expiresAt: _requiredDateTime(
-      json,
-      'expires_at',
-      'Réponse d’authentification invalide.',
-    ),
+    accessToken: _requiredText(json, 'access_token'),
+    expiresAt: _requiredDateTime(json, 'expires_at'),
   );
 
   @override
@@ -859,7 +761,8 @@ class UserProfile {
       throw const FormatException('Profil utilisateur invalide.');
     }
     if (identityKind == 'guest' &&
-        (json.containsKey('auth_methods') || json.containsKey('has_password'))) {
+        (json.containsKey('auth_methods') ||
+            json.containsKey('has_password'))) {
       throw const FormatException('Projection utilisateur invalide.');
     }
     List<String>? authMethods;
@@ -867,9 +770,7 @@ class UserProfile {
       final rawMethods = json['auth_methods'];
       if (rawMethods is! List ||
           rawMethods.isEmpty ||
-          rawMethods.any(
-            (method) => !const <String>['password', 'google'].contains(method),
-          ) ||
+          rawMethods.any((method) => method is! String) ||
           rawMethods.toSet().length != rawMethods.length) {
         throw const FormatException('Méthodes d’authentification invalides.');
       }
@@ -889,14 +790,10 @@ class UserProfile {
       throw const FormatException('Méthodes d’authentification invalides.');
     }
     return UserProfile(
-      userId: _requiredIdentifier(
-        json,
-        'user_id',
-        'Profil utilisateur invalide.',
-      ),
+      userId: _requiredIdentifier(json, 'user_id'),
       email: profileRedacted || identityKind == 'guest'
           ? _optionalText(json['email']) ?? ''
-          : _requiredText(json, 'email', 'Profil utilisateur invalide.'),
+          : _requiredText(json, 'email'),
       firstName: _optionalText(json['first_name']) ?? '',
       lastName: _optionalText(json['last_name']) ?? '',
       phone: _optionalText(json['phone']) ?? '',
@@ -1006,40 +903,34 @@ class UpdateProfileRequest {
 bool isVpnIdentifier(String value) =>
     RegExp(r'^[A-Za-z0-9_-]{3,128}$').hasMatch(value);
 
-String _requiredIdentifier(
-  Map<String, dynamic> json,
-  String key,
-  String message,
-) {
-  final String value = _requiredText(json, key, message);
+String _requiredIdentifier(Map<String, dynamic> json, String key) {
+  final String value = _requiredText(json, key);
   if (!isVpnIdentifier(value)) {
-    throw FormatException(message);
+    throw const FormatException('Réponse API invalide.');
   }
   return value;
 }
 
-String _requiredCountryCode(Map<String, dynamic> json, String key) {
-  final String value = _requiredText(json, key, 'Emplacement VPN invalide.');
-  if (!RegExp(r'^[A-Z]{2}$').hasMatch(value)) {
-    throw const FormatException('Emplacement VPN invalide.');
-  }
-  return value;
+/// `ZZ` is the unknown region of CLDR, named in every bundled language.
+String _countryCodeOrUnknown(Object? value) {
+  final String code = value is String ? value.trim().toUpperCase() : '';
+  return RegExp(r'^[A-Z]{2}$').hasMatch(code) ? code : 'ZZ';
 }
 
-String _requiredText(Map<String, dynamic> json, String key, String message) {
+String _requiredText(Map<String, dynamic> json, String key) {
   final Object? value = json[key];
   if (value is! String || value.trim().isEmpty || value.length > 16384) {
-    throw FormatException(message);
+    throw const FormatException('Réponse API invalide.');
   }
   return value;
 }
 
 /// Any JSON string. Its length is already bounded by the response byte
 /// budget; the caller decides which values it can use.
-String _requiredString(Map<String, dynamic> json, String key, String message) {
+String _requiredString(Map<String, dynamic> json, String key) {
   final Object? value = json[key];
   if (value is! String) {
-    throw FormatException(message);
+    throw const FormatException('Réponse API invalide.');
   }
   return value;
 }
@@ -1052,23 +943,19 @@ String? _optionalText(Object? value) {
   return value;
 }
 
-DateTime _requiredDateTime(
-  Map<String, dynamic> json,
-  String key,
-  String message,
-) {
-  final DateTime? parsed = _optionalDateTime(json[key], message);
-  if (parsed == null) throw FormatException(message);
+DateTime _requiredDateTime(Map<String, dynamic> json, String key) {
+  final DateTime? parsed = _optionalDateTime(json[key]);
+  if (parsed == null) throw const FormatException('Réponse API invalide.');
   return parsed;
 }
 
-DateTime? _optionalDateTime(Object? value, String message) {
+DateTime? _optionalDateTime(Object? value) {
   if (value == null) return null;
   if (value is! String || !RegExp(r'^\d{4}-\d{2}-\d{2}T').hasMatch(value)) {
-    throw FormatException(message);
+    throw const FormatException('Réponse API invalide.');
   }
   final DateTime? parsed = tryParseApiDate(value);
-  if (parsed == null) throw FormatException(message);
+  if (parsed == null) throw const FormatException('Réponse API invalide.');
   return parsed.toUtc();
 }
 
@@ -1099,32 +986,24 @@ List<VpnProfile> _requiredProfiles(Object? value) {
   return profiles;
 }
 
-List<String> _requiredIpv4List(
-  Map<String, dynamic> json,
-  String key,
-  String message,
-) {
+List<String> _requiredIpv4List(Map<String, dynamic> json, String key) {
   final Object? raw = json[key];
   if (raw is! List || raw.isEmpty || raw.length > 8) {
-    throw FormatException(message);
+    throw const FormatException('Réponse API invalide.');
   }
   final List<String> values = <String>[];
   for (final Object? item in raw) {
     if (item is! String || !_isIpv4Address(item)) {
-      throw FormatException(message);
+      throw const FormatException('Réponse API invalide.');
     }
     values.add(item);
   }
   return values;
 }
 
-String _requiredIpv4Cidr(
-  Map<String, dynamic> json,
-  String key,
-  String message,
-) {
-  final String value = _requiredText(json, key, message);
-  if (!_isIpv4Cidr(value)) throw FormatException(message);
+String _requiredIpv4Cidr(Map<String, dynamic> json, String key) {
+  final String value = _requiredText(json, key);
+  if (!_isIpv4Cidr(value)) throw const FormatException('Réponse API invalide.');
   return value;
 }
 

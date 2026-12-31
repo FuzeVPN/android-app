@@ -9,7 +9,7 @@ extension VpnLocationChange on VpnAppController {
   /// The confirmed location change still running, for its progress card.
   LocationChangeProgress? get locationChangeProgress {
     final change = _locationChangeOperation;
-    if (change == null || change.finished || !change.isCurrent) return null;
+    if (change == null || !change.isCurrent) return null;
     return LocationChangeProgress(
       sourceLocationId: change.sourceLocationId,
       targetLocationId: change.targetLocationId,
@@ -60,21 +60,17 @@ extension VpnLocationChange on VpnAppController {
   // The server reported its new node activating, or ready, during this change:
   // the card never goes back to its preparation step afterwards.
   void _noteLocationChangeActivation() {
-    final change = _locationChangeOperation;
-    if (change != null && !change.finished) change.activating = true;
+    _locationChangeOperation?.activating = true;
   }
-
-  // An AmneziaWG profile no longer holds the device at its location: the
-  // move releases it ([_releaseAmneziaForMove]).
-  bool get canChangeLocation =>
-      _canConnectAtLocation && !amneziaRenewalRequired;
 
   /// The current session is live, or a guest's: past its end, that one is
   /// renewed by the connection it is needed for.
   bool get _sessionCarriesOn =>
       _session != null && (profile?.isGuest == true || _sessionLive(_session!));
 
-  bool get _canConnectAtLocation =>
+  // An AmneziaWG profile no longer holds the device at its location: the
+  // move releases it ([_releaseAmneziaForMove]).
+  bool get canChangeLocation =>
       _tunnelWorkIdle &&
       _sessionOperation.isCurrent &&
       isSignedIn &&
@@ -82,7 +78,8 @@ extension VpnLocationChange on VpnAppController {
       sessionTermination == null &&
       !isInitializing &&
       openVpnRevocation == null &&
-      (!isTunnelActive || isConnected || tunnelState.isReconnecting);
+      (!isTunnelActive || isConnected || tunnelState.isReconnecting) &&
+      !amneziaRenewalRequired;
 
   void _cancelLocationChange() {
     final change = _locationChangeOperation;
@@ -92,10 +89,7 @@ extension VpnLocationChange on VpnAppController {
     change?.invalidate();
     // The abandoned continuation keeps its own object and stops at its next
     // check; controls are released now, not when its request returns.
-    if (change != null) {
-      change.finished = true;
-      _locationChangeOperation = null;
-    }
+    _locationChangeOperation = null;
     _work.cancelNetworkAttempt();
     _requestsGivenUp++;
     // A cancelled migration may finish server-side, but its stale completion
@@ -197,17 +191,11 @@ extension VpnLocationChange on VpnAppController {
     Location location, {
     bool reconnect = false,
   }) async {
-    bool canProceed() =>
-        canChangeLocation ||
-        (reconnect &&
-            _canConnectAtLocation &&
-            !amneziaRenewalRequired &&
-            tunnelState.locationId == location.id);
-    if (!canProceed()) return;
+    if (!canChangeLocation) return;
     // An AmneziaWG key to renew, found during a wait below, was on no screen
     // when the user asked for this change.
     bool mayContinue() {
-      if (canProceed()) return true;
+      if (canChangeLocation) return true;
       if (amneziaRenewalRequired) _noticeAmneziaRenewal();
       return false;
     }
@@ -290,7 +278,6 @@ extension VpnLocationChange on VpnAppController {
           !_disposed &&
           _sessionOperation.isCurrent &&
           identical(lineage, _sessionOperation.lineage) &&
-          (change.finished || identical(change, _locationChangeOperation)) &&
           profile?.userId == account &&
           _sessionCarriesOn &&
           (change.connecting ||
@@ -365,7 +352,6 @@ extension VpnLocationChange on VpnAppController {
         // A cancelled change already released its hold. A later one may
         // have told the quick tile to wait between its own stop and start.
         if (!isConnecting) _announceAppRequest(false);
-        change.finished = true;
         _locationChangeOperation = null;
         notifyListeners();
         // Refused while this change ran: no node answered it, and a second
@@ -421,13 +407,7 @@ class _LocationChangeOperation extends SessionOperation {
   VpnProtocol get protocol => preference.engine;
   bool activating = false;
   bool connecting = false;
-  bool finished = false;
 
   @override
   bool get isCurrent => super.isCurrent && matches();
-
-  @override
-  void check() {
-    if (!isCurrent) throw const SessionOperationCancelled();
-  }
 }

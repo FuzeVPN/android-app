@@ -300,6 +300,74 @@ void main() {
     },
   );
 
+  _locationsTest('a malformed city or country never moves the chosen server', (
+    tester,
+    h,
+  ) async {
+    await h.controller.selectLocation(_frankfurt);
+    h.api.catalogueLoader = ApiClient(
+      transport: _CatalogueTransport([
+        _row(_paris),
+        {..._row(_frankfurt), 'city': '', 'country_code': 'de'},
+      ]),
+    ).locations;
+    await h.controller.refreshLocations();
+    expect(h.controller.notice, isNull);
+    expect(h.controller.selectedLocation?.id, _frankfurt.id);
+    await h.controller.connect();
+    expect(h.api.registeredLocations, [_frankfurt.id]);
+    expect(h.tunnel.actions, ['permission', 'connect:${_frankfurt.id}']);
+  });
+
+  _locationsTest('the connection card names a device location without a '
+      'usable city or country', (tester, h) async {
+    final semantics = tester.ensureSemantics();
+    h.controller
+      ..deviceList = DeviceList.fromJson({
+        'limit': 2,
+        'devices': [
+          {
+            'device_id': 'fixture-device',
+            'location': {
+              ..._row(_frankfurt),
+              'id': 'withdrawn-01',
+              'city': '',
+              'country_code': null,
+            },
+          },
+        ],
+      })
+      ..currentDeviceId = 'fixture-device'
+      ..tunnelState = const VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: VpnProtocol.wireGuard,
+        locationId: 'withdrawn-01',
+      );
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('fr'),
+        theme: FuzeVpnTheme.light(),
+        localizationsDelegates: AppLocalizationDelegates.all,
+        supportedLocales: AppLocalizations.supportedLocales,
+        home: Scaffold(
+          body: ConnectionLocationSelector(
+            controller: h.controller,
+            onPressed: () {},
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Frankfurt 01'), findsOneWidget);
+    expect(find.text('région indéterminée'), findsOneWidget);
+    expect(find.text(''), findsNothing);
+    expect(
+      find.semantics.byValue('Frankfurt 01, région indéterminée'),
+      findsOne,
+    );
+    semantics.dispose();
+  });
+
   _locationsTest('a remote keeps the focus in the confirmation', (
     tester,
     h,
@@ -2446,6 +2514,26 @@ class _DuplicateCatalogueTransport extends ApiHttpTransport {
           },
       ],
     }),
+  );
+}
+
+Map<String, Object?> _row(Location location) => {
+  'id': location.id,
+  'city': location.city,
+  'country_code': location.countryCode,
+  'display_name': location.displayName,
+  'supported_protocols': ['wireguard', 'openvpn'],
+};
+
+class _CatalogueTransport extends ApiHttpTransport {
+  _CatalogueTransport(this.rows);
+  final List<Map<String, Object?>> rows;
+
+  @override
+  Future<ApiHttpResponse> send(ApiHttpRequest request) async => ApiHttpResponse(
+    statusCode: 200,
+    headers: const {},
+    body: jsonEncode({'locations': rows}),
   );
 }
 

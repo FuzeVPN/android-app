@@ -660,9 +660,15 @@ void main() {
     // its settings tell, or unknown, no longer Android's false for the
     // service. Its stop (the account restoration page) goes to native code,
     // which decides from Android's own answer and ends a restore in the app.
-    for (final bool? alwaysOn in <bool?>[null, true]) {
+    for (final (VpnRuntimePhase phase, bool? alwaysOn)
+        in <(VpnRuntimePhase, bool?)>[
+          (VpnRuntimePhase.authorizing, null),
+          (VpnRuntimePhase.preparing, null),
+          (VpnRuntimePhase.connecting, null),
+          (VpnRuntimePhase.connecting, true),
+        ]) {
       test('a stop during a connection native code started lets native code '
-          'decide (always-on: $alwaysOn)', () async {
+          'decide (${phase.name}, always-on: $alwaysOn)', () async {
         final h = await _signedInHarness();
         addTearDown(h.close);
         final SystemVpnProtection protection = SystemVpnProtection(
@@ -671,7 +677,7 @@ void main() {
         );
         h.tunnel.systemProtection = protection;
         h.tunnel.state = VpnRuntimeState(
-          phase: VpnRuntimePhase.connecting,
+          phase: phase,
           protocol: VpnProtocol.openVpn,
           systemProtection: protection,
         );
@@ -689,35 +695,39 @@ void main() {
 
     // Controls of the above: the controller's own connection, still idle for
     // native code, keeps its decision (always-on off: the attempt is
-    // cancelled, nothing is sent to native code or Android's settings).
-    test('a stop while the app itself connects keeps the app decision', () async {
-      final h = await _signedInHarness();
-      addTearDown(h.close);
-      h.tunnel.systemProtection = const SystemVpnProtection(
-        alwaysOn: false,
-        lockdown: false,
-      );
-      final Completer<void> entered = Completer<void>();
-      final Completer<void> release = Completer<void>();
-      h.tunnel.hooks['prepareTunnelRequest'] = () {
-        entered.complete();
-        return release.future;
-      };
-      final Future<void> connect = h.controller.connect();
-      await entered.future;
-      expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
-      expect(h.controller.canCancelConnectionAttempt, isTrue);
+    // cancelled, nothing is sent to native code or Android's settings; on or
+    // unknown: Android's settings).
+    for (final bool? alwaysOn in <bool?>[false, null, true]) {
+      test('a stop while the app itself connects keeps the app decision '
+          '(always-on: $alwaysOn)', () async {
+        final h = await _signedInHarness();
+        addTearDown(h.close);
+        h.tunnel.systemProtection = SystemVpnProtection(
+          alwaysOn: alwaysOn,
+          lockdown: false,
+        );
+        final Completer<void> entered = Completer<void>();
+        final Completer<void> release = Completer<void>();
+        h.tunnel.hooks['prepareTunnelRequest'] = () {
+          entered.complete();
+          return release.future;
+        };
+        final Future<void> connect = h.controller.connect();
+        await entered.future;
+        expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+        expect(h.controller.canCancelConnectionAttempt, isTrue);
 
-      await h.controller.requestUserDisconnect();
-      release.complete();
-      await connect;
+        await h.controller.requestUserDisconnect();
+        release.complete();
+        await connect;
 
-      expect(h.tunnel.disconnectByUserCalls, 0);
-      expect(h.tunnel.openVpnSettingsCalls, 0);
-      expect(h.tunnel.wireGuardConnections, isEmpty);
-      expect(h.tunnel.openVpnConnections, isEmpty);
-      expect(h.controller.isConnecting, isFalse);
-    });
+        expect(h.tunnel.disconnectByUserCalls, 0);
+        expect(h.tunnel.openVpnSettingsCalls, alwaysOn == false ? 0 : 1);
+        expect(h.tunnel.wireGuardConnections, isEmpty);
+        expect(h.tunnel.openVpnConnections, isEmpty);
+        expect(h.controller.isConnecting, isFalse);
+      });
+    }
 
     // Same review: after a stop its engine did not confirm, native code keeps
     // that engine with its error and no longer holds its VPN established (the
@@ -4652,6 +4662,35 @@ void main() {
       });
     }
 
+    test('Connect without a server asks for the catalogue again instead of '
+        'blaming the protocol', () async {
+      final _RestoredHarness h = await _restoredHarness(
+        events: <String>[],
+        preferences: _FakePreferences()..selectedLocation = _frankfurt02.id,
+        prepare: (api, store, tunnel) {
+          api
+            ..locationsResult = const <Location>[_frankfurt, _frankfurt02]
+            ..locationsFailure = const ApiNetworkException();
+        },
+      );
+      addTearDown(h.close);
+      await pumpEventQueue();
+      expect(h.controller.selectedLocation, isNull);
+
+      await h.controller.connect();
+      await pumpEventQueue();
+      expect(h.controller.notice?.arguments['code'], 'network_unavailable');
+
+      h.api.locationsFailure = null;
+      await h.controller.connect();
+      await pumpEventQueue();
+      // The saved server shows first: the next press goes there.
+      expect(h.controller.selectedLocation?.id, _frankfurt02.id);
+      expect(h.controller.notice, isNull);
+      expect(h.controller.isConnected, isFalse);
+      expect(h.tunnel.permissionCalls, 0);
+    });
+
     test('a successful startup catalogue is not requested again by Retry, '
         'sign-in, resume or a stopped tunnel', () async {
       var catalogueCalls = 0;
@@ -4699,6 +4738,7 @@ void main() {
         await tunnel.close();
       });
       await controller.initialize();
+      await pumpEventQueue();
       expect(
         await controller.signIn(
           email: 'client@example.test',
@@ -4751,6 +4791,196 @@ void main() {
       expect(controller.isSignedIn, isTrue);
       expect(controller.locations, const <Location>[_frankfurt, _frankfurt02]);
       expect(controller.selectedLocation?.id, _frankfurt02.id);
+    });
+
+    test('asks for the account and its devices together, then publishes them '
+        'as one account', () async {
+      final Completer<void> release = Completer<void>();
+      final List<String> asked = <String>[];
+      final _FakeApi api = _FakeApi()
+        ..profilesByToken['session-a'] = _profile('user-a')
+        ..deviceListResult = _devices('device-current')
+        ..hooks['me'] = () async {
+          asked.add('me');
+          await release.future;
+        }
+        ..hooks['listDevices'] = () async => asked.add('listDevices');
+      final _FakeSessionStore store = _FakeSessionStore()
+        ..storedSession = _session('session-a')
+        ..deviceIds['user-a'] = 'device-current';
+      final _FakeTunnel tunnel = _FakeTunnel();
+      final VpnAppController controller = _controller(
+        api: api,
+        store: store,
+        preferences: _FakePreferences(),
+        tunnel: tunnel,
+      );
+      addTearDown(() async {
+        controller.dispose();
+        await tunnel.close();
+      });
+
+      final Future<void> starting = controller.initialize();
+      await pumpEventQueue();
+      expect(asked, unorderedEquals(<String>['me', 'listDevices']));
+      // Nothing of the account shows before its profile.
+      expect(controller.isSignedIn, isFalse);
+      expect(controller.deviceList.devices, isEmpty);
+
+      release.complete();
+      await starting;
+      expect(controller.isSignedIn, isTrue);
+      expect(controller.currentDevice?.deviceId, 'device-current');
+      expect(controller.isLoadingDevices, isFalse);
+      expect(asked, hasLength(2));
+    });
+
+    test('does not wait for the permanent VPN Android tells, then shows '
+        'it', () async {
+      final Completer<void> release = Completer<void>();
+      final _FakeApi api = _FakeApi()
+        ..profilesByToken['session-a'] = _profile('user-a')
+        ..deviceListResult = _devices('device-current');
+      final _FakeSessionStore store = _FakeSessionStore()
+        ..storedSession = _session('session-a')
+        ..deviceIds['user-a'] = 'device-current';
+      final _FakeTunnel tunnel = _FakeTunnel()
+        ..systemProtection = const SystemVpnProtection(alwaysOn: true)
+        ..hooks['getSystemVpnProtection'] = () => release.future;
+      final VpnAppController controller = _controller(
+        api: api,
+        store: store,
+        preferences: _FakePreferences(),
+        tunnel: tunnel,
+      );
+      addTearDown(() async {
+        controller.dispose();
+        await tunnel.close();
+      });
+
+      final Future<void> starting = controller.initialize();
+      await pumpEventQueue();
+      expect(api.meTokens, <String>['session-a']);
+      expect(controller.isInitializing, isFalse);
+      expect(controller.isSignedIn, isTrue);
+      expect(controller.systemProtection.alwaysOn, isNull);
+
+      await starting;
+      var notified = 0;
+      controller.addListener(() => notified++);
+      release.complete();
+      await pumpEventQueue();
+      expect(controller.systemProtection.alwaysOn, isTrue);
+      expect(notified, 1);
+    });
+
+    for (final failing in <bool>[false, true]) {
+      test('without an account, the welcome page does not wait for the '
+          'catalogue (failing=$failing)', () async {
+        final Completer<void> release = Completer<void>();
+        final _FakeApi api = _FakeApi()
+          ..locationsResult = const <Location>[_frankfurt, _frankfurt02]
+          ..locationsFailure = failing ? const ApiNetworkException() : null
+          ..hooks['locations'] = () => release.future;
+        final _FakeTunnel tunnel = _FakeTunnel();
+        final VpnAppController controller = _controller(
+          api: api,
+          store: _FakeSessionStore(),
+          preferences: _FakePreferences()..selectedLocation = _frankfurt02.id,
+          tunnel: tunnel,
+        );
+        addTearDown(() async {
+          controller.dispose();
+          await tunnel.close();
+        });
+
+        final Future<void> starting = controller.initialize();
+        await pumpEventQueue();
+        expect(controller.isInitializing, isFalse);
+        expect(controller.isStartupHeld, isFalse);
+        expect(controller.isLoadingLocations, isTrue);
+        expect(controller.notice, isNull);
+
+        release.complete();
+        await starting;
+        await pumpEventQueue();
+        expect(controller.isLoadingLocations, isFalse);
+        expect(
+          controller.selectedLocation?.id,
+          failing ? isNull : _frankfurt02.id,
+        );
+        expect(controller.notice, failing ? isNotNull : isNull);
+      });
+    }
+
+    test('an account opened before the startup catalogue answers still gets '
+        'its servers', () async {
+      final Completer<void> release = Completer<void>();
+      final _FakeApi api = _FakeApi()
+        ..loginResult = _session('session-b')
+        ..profilesByToken['session-b'] = _profile('user-b')
+        ..locationsResult = const <Location>[_frankfurt, _frankfurt02]
+        ..hooks['locations'] = () => release.future;
+      final _FakeTunnel tunnel = _FakeTunnel();
+      final VpnAppController controller = _controller(
+        api: api,
+        store: _FakeSessionStore(),
+        preferences: _FakePreferences()..selectedLocation = _frankfurt02.id,
+        tunnel: tunnel,
+      );
+      addTearDown(() async {
+        controller.dispose();
+        await tunnel.close();
+      });
+      await controller.initialize();
+      expect(
+        await controller.signIn(
+          email: 'client@example.test',
+          password: 'secret',
+        ),
+        isTrue,
+      );
+      expect(controller.locations, isEmpty);
+      release.complete();
+      await pumpEventQueue();
+      expect(controller.isLoadingLocations, isFalse);
+      expect(controller.selectedLocation?.id, _frankfurt02.id);
+      expect(controller.notice, isNull);
+    });
+
+    test('a profile that cannot be read leaves no device request behind, nor '
+        'its failure', () async {
+      final _FakeApi api = _FakeApi()
+        ..hooks['me'] = (() async => throw const ApiNetworkException())
+        ..listDevicesFailure = const ApiNetworkException();
+      final _FakeSessionStore store = _FakeSessionStore()
+        ..storedSession = _session('session-a')
+        ..deviceIds['user-a'] = 'device-current';
+      final _FakeTunnel tunnel = _FakeTunnel();
+      final VpnAppController controller = _controller(
+        api: api,
+        store: store,
+        preferences: _FakePreferences(),
+        tunnel: tunnel,
+      );
+      addTearDown(() async {
+        controller.dispose();
+        await tunnel.close();
+      });
+
+      await controller.initialize();
+      await pumpEventQueue();
+      expect(controller.hasPendingAccountRestoration, isTrue);
+      expect(controller.isLoadingDevices, isFalse);
+
+      api
+        ..hooks.remove('me')
+        ..listDevicesFailure = null
+        ..profilesByToken['session-a'] = _profile('user-a')
+        ..deviceListResult = _devices('device-current');
+      await controller.retryAccountRestoration();
+      expect(controller.isSignedIn, isTrue);
+      expect(controller.currentDevice?.deviceId, 'device-current');
     });
 
     for (final failing in <bool>[false, true]) {
@@ -5908,6 +6138,15 @@ VpnAppController _controller({
   stealthDelay: stealthDelay,
 );
 
+/// Without an account, the startup ends before the catalogue is published.
+/// Microtasks only: this also runs under the fake clock of widget tests.
+Future<void> _startupCatalogue(VpnAppController controller) async {
+  for (var i = 0; controller.isLoadingLocations && i < 1000; i++) {
+    await Future<void>.value();
+  }
+  expect(controller.isLoadingLocations, isFalse);
+}
+
 Future<_SignedInHarness> _signedInHarness({
   _FakeTunnel? withTunnel,
   UserProfile? withProfile,
@@ -5930,6 +6169,7 @@ Future<_SignedInHarness> _signedInHarness({
     migrationDelay: delay,
   );
   await controller.initialize();
+  await _startupCatalogue(controller);
   expect(
     await controller.signIn(email: 'client@example.test', password: 'secret'),
     isTrue,
@@ -6842,8 +7082,10 @@ class _FakeTunnel implements VpnTunnelGateway, VpnSystemProtectionGateway {
   }
 
   @override
-  Future<SystemVpnProtection> getSystemVpnProtection() async =>
-      systemProtection;
+  Future<SystemVpnProtection> getSystemVpnProtection() async {
+    await pause('getSystemVpnProtection');
+    return systemProtection;
+  }
 
   @override
   Future<void> openVpnSettings() async {

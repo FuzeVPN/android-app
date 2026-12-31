@@ -4,6 +4,8 @@ param(
     [string]$SourceRoot,
     [string]$JavaHome = $env:JAVA_HOME,
     [string]$ModuleCache,
+    # The cases mostly wait on real delays: JVMs side by side shorten the suite. 1 runs them all in one.
+    [ValidateRange(1, 32)][int]$Shards = 8,
     [switch]$ExpectFailure
 )
 $ErrorActionPreference = 'Stop'
@@ -60,36 +62,16 @@ $production = @('AndroidVpnBridge.kt', 'VpnQuickTileService.kt', 'QuickTileSnaps
     'TunnelNetworkSpec.kt', 'NativeConnectionTiming.kt', 'GuestCredentialStorage.kt', 'GuestOnboardingStorage.kt',
     'ExpectedDeviceIdentity.kt', 'FavoriteLocations.kt', 'NativeLocalePolicy.kt', 'DiagnosticExport.kt',
     'DiagnosticSnapshot.kt', 'openvpn/OpenVpnRecoveryAttempt.kt', 'openvpn/OpenVpnRecoveryPolicy.kt',
-    'openvpn/OpenVpnRevocation.kt', 'openvpn/OpenVpnSessionEvents.kt', 'SplitTunnel.kt')
-# Optional production units: compiled when the checked source defines them.
-$optional = @('SystemStartAuthority.kt', 'BridgeArguments.kt', 'SessionStorage.kt', 'DeviceProfiles.kt',
+    'openvpn/OpenVpnRevocation.kt', 'openvpn/OpenVpnSessionEvents.kt', 'SplitTunnel.kt',
+    'BridgeArguments.kt', 'SessionStorage.kt', 'DeviceProfiles.kt',
     'VpnActivityRequests.kt', 'BridgePreferences.kt', 'WireGuardRound.kt',
-    'AndroidVpnProtection.kt', 'VpnChannels.kt', 'ResumeDisplay.kt', 'OpenVpnRenewal.kt', 'PhysicalNetworkMonitor.kt')
-# The renewal transport doubles read their answers through these units, and the notification double
-# its words through VpnNotificationText.kt. A checked source older than the automatic renewal (or than
-# renewable sessions, or than those words) has none: the repository's own is compiled so the doubles
-# still build. SessionRenewal.kt is also the bridge's own session owner when present.
-$doubleContracts = @('openvpn/OpenVpnRenewalContract.kt', 'SessionRenewal.kt', 'VpnNotificationText.kt')
-# The stealth mode's entries and network reading, which the bridge and the tests use. A checked source
-# older than that mode has none: the repository's own are compiled, and its bridge fails those tests.
-$doubleContracts += @('NetworkReachability.kt', 'stealth/StealthJson.kt', 'stealth/StealthEntries.kt')
-# Its transports and plans, which the bridge hands to the engine double, and the recovery of its outbound.
-$doubleContracts += @('WireGuardTransport.kt', 'openvpn/PhysicalNetworks.kt')
+    'AndroidVpnProtection.kt', 'VpnChannels.kt', 'ResumeDisplay.kt', 'OpenVpnRenewal.kt', 'PhysicalNetworkMonitor.kt',
+    'openvpn/OpenVpnRenewalContract.kt', 'SessionRenewal.kt', 'VpnNotificationText.kt',
+    'NetworkReachability.kt', 'stealth/StealthJson.kt', 'stealth/StealthEntries.kt',
+    'WireGuardTransport.kt', 'openvpn/PhysicalNetworks.kt')
 $sources = @()
 foreach ($file in $production) {
     $path = Join-Path $SourceRoot $file
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Production source missing: $file" }
-    $sources += $path
-}
-foreach ($file in $optional) {
-    $path = Join-Path $SourceRoot $file
-    if (Test-Path -LiteralPath $path -PathType Leaf) { $sources += $path }
-}
-foreach ($file in $doubleContracts) {
-    $path = Join-Path $SourceRoot $file
-    if (-not (Test-Path -LiteralPath $path -PathType Leaf)) {
-        $path = Join-Path "$repository/android/app/src/main/kotlin/com/fuzevpn/android" $file
-    }
     if (-not (Test-Path -LiteralPath $path -PathType Leaf)) { throw "Production source missing: $file" }
     $sources += $path
 }
@@ -123,7 +105,8 @@ $output = Invoke-Native $Java (@('-cp', $compilerCp, 'org.jetbrains.kotlin.cli.j
 [IO.File]::WriteAllLines("$OutputDirectory/compile.log", [string[]]@($output | ForEach-Object { $_.ToString() }), [Text.UTF8Encoding]::new($false))
 if ($LASTEXITCODE -ne 0) { $output; throw 'Kotlin compile failed' }
 $junitRunner = "$PSScriptRoot/HostJUnit.java"
-$output = Invoke-Native $Java @('-cp', "$classes;$runtimeCp", $junitRunner, 'com.fuzevpn.android.AndroidVpnBridgeHostTest')
+$output = Invoke-Native $Java @("-Dhost.shards=$Shards", "-Dhost.runner=$junitRunner", '-cp', "$classes;$runtimeCp",
+    $junitRunner, 'com.fuzevpn.android.AndroidVpnBridgeHostTest')
 $code = $LASTEXITCODE
 [IO.File]::WriteAllLines("$OutputDirectory/result.log", [string[]]@($output | ForEach-Object { $_.ToString() }), [Text.UTF8Encoding]::new($false))
 $hashes = [ordered]@{}

@@ -246,6 +246,7 @@ Future<_SignedInHarness> _roamingHarness({
     migrationDelay: delay ?? (_) => Future<void>.value(),
   );
   await controller.initialize();
+  await _startupCatalogue(controller);
   await controller.signIn(email: 'client@example.test', password: 'secret');
   return _SignedInHarness(
     api: api,

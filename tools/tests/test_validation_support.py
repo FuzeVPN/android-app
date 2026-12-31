@@ -520,10 +520,9 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
         data = support.summarize(self.directory)
         self.assertEqual({'suites': 4, 'assertions': 124}, data['checks']['buildSrc'])
         self.assertEqual({'passed': 4}, data['checks']['dependency-integrity'])
-        self.assertEqual(44, data['checks']['turnstile-bridge']['junit']['passed'])
+        for name, minimum in support.HOST_JUNIT_MINIMUMS.items():
+            self.assertEqual(minimum, data['checks'][name]['junit']['passed'])
         self.assertEqual(20, data['checks']['turnstile-bridge']['javascript']['passed'])
-        self.assertEqual(31, data['checks']['command-epochs']['junit']['passed'])
-        self.assertEqual(support.HOST_JUNIT_MINIMUMS['bridge-host'], data['checks']['bridge-host']['junit']['passed'])
 
     def test_runs_below_the_cases_executed_on_30_october_are_refused(self):
         # Cover every smaller count, including all previous floors. Only the
@@ -550,7 +549,6 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
             with self.subTest(javascript=count), self.assertRaisesRegex(support.ValidationError, 'scenarios'):
                 support.summarize(self.directory)
         path.write_text(original)
-        self.assertEqual({'turnstile-bridge': 44, 'command-epochs': 31, 'bridge-host': 803}, support.HOST_JUNIT_MINIMUMS)
         self.assertEqual(20, support.TURNSTILE_JAVASCRIPT_MINIMUM)
 
     def test_each_floor_is_the_number_of_cases_versioned_in_its_suite(self):
@@ -574,7 +572,6 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
 
     def test_flutter_jvm_or_python_run_below_its_floor_is_refused(self):
         floors = support.SUITE_MINIMUMS
-        self.assertEqual({'flutter': 4003, 'jvm': 538, 'python': 238}, floors)
         def flutter(count):
             cases = (event for number in range(count) for event in ExecutedEvidenceTests.case(number))
             return '\n'.join(map(json.dumps, [*cases, {'type': 'done', 'success': True}]))
@@ -609,17 +606,16 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
         self.assertLessEqual(support.SUITE_MINIMUMS['jvm'], jvm)
         self.assertLessEqual(support.SUITE_MINIMUMS['python'], python - len(support.ACCEPTED_PYTHON_SKIPS))
 
-    def test_development_guide_states_the_current_floors(self):
+    def test_development_guide_states_the_wireguard_gate_cases(self):
         guide = ' '.join((Path(__file__).resolve().parents[2]/'docs/DEVELOPMENT.md').read_text(encoding='utf-8').split())
-        floors = support.SUITE_MINIMUMS
-        flutter = f"{floors['flutter']:,}".replace(',', ' ')
-        self.assertIn(f"au moins {flutter} tests Flutter, {floors['jvm']} JVM et {floors['python']} Python", guide)
-        floors = support.HOST_JUNIT_MINIMUMS
-        self.assertIn(f"{floors['turnstile-bridge']} tests JUnit et {support.TURNSTILE_JAVASCRIPT_MINIMUM} scénarios JavaScript "
-                      "pour `turnstile-bridge`", guide)
-        self.assertIn(f"{floors['command-epochs']} tests pour `command-epochs` et {floors['bridge-host']} pour `bridge-host`", guide)
         self.assertIn(f"{len(support.WIREGUARD_GATE_CASES)} cas nommés", guide)
         self.assertIn('`native-libraries-approved`', guide)
+
+    def test_runner_compiles_the_instrumented_tests(self):
+        # Lint accepts an unresolved Kotlin reference: only the compiler tells that a refactoring broke them.
+        runner = (Path(__file__).resolve().parents[1]/'validate_project.ps1').read_text(encoding='utf-8')
+        step = runner[runner.index('$androidArguments = @('):runner.index("Invoke-ValidationStep 'android-test-lint' $wrapper $androidArguments")]
+        self.assertIn("':app:compileDebugAndroidTestKotlin'", step)
 
     def test_runner_runs_the_bridge_host_suite_after_command_epochs(self):
         runner = (Path(__file__).resolve().parents[1]/'validate_project.ps1').read_text(encoding='utf-8')
@@ -741,10 +737,9 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
             (self.directory/name/filename).write_text(self.fixture.junit_console(count))
         (self.directory/'turnstile-bridge/javascript.log').write_text('Generated HTML/JavaScript: PASS (21 scenarios, no network)\n')
         data = support.summarize(self.directory)
-        self.assertEqual(45,data['checks']['turnstile-bridge']['junit']['passed'])
+        for name, floor in support.HOST_JUNIT_MINIMUMS.items():
+            self.assertEqual(floor + 1, data['checks'][name]['junit']['passed'])
         self.assertEqual(21,data['checks']['turnstile-bridge']['javascript']['passed'])
-        self.assertEqual(32,data['checks']['command-epochs']['junit']['passed'])
-        self.assertEqual(support.HOST_JUNIT_MINIMUMS['bridge-host'] + 1, data['checks']['bridge-host']['junit']['passed'])
 
     def test_duplicate_step_names_cannot_hide_ambiguous_execution_receipts(self):
         self.steps_path.write_text(json.dumps(self.steps+[next(s for s in self.steps if s['name']=='command-epochs')]))

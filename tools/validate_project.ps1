@@ -149,7 +149,7 @@ try {
     if ($LASTEXITCODE -ne 0) { throw "Cannot fingerprint the versioned generated localizations: $($snapshot.Trim())" }
     if ($PrepareDependencies) {
         Invoke-ValidationStep 'prepare-pub-online' $flutter @('pub', 'get', '--enforce-lockfile')
-        Invoke-ValidationStep 'prepare-gradle-online' $wrapper @(':app:compileDebugUnitTestKotlin', ':app:lintDebug', ':app:lintVitalRelease',
+        Invoke-ValidationStep 'prepare-gradle-online' $wrapper @(':app:compileDebugUnitTestKotlin', ':app:compileDebugAndroidTestKotlin', ':app:lintDebug', ':app:lintVitalRelease',
             '-Pfuzevpn.usePatchedWireGuardAar=true', '--console=plain', '--max-workers=2') (Join-Path $projectRoot 'android')
     }
     Invoke-ValidationStep 'pub-offline' $flutter @('pub', 'get', '--offline', '--enforce-lockfile')
@@ -158,14 +158,15 @@ try {
     Invoke-ValidationStep 'translations' $PythonExecutable @('tools/generate_translations.py', '--check', '--require-all')
     Invoke-ValidationStep 'google-sdk-notices' $PythonExecutable @('tools/generate_google_sdk_notices.py', '--check', '--module-cache', $moduleCache)
     Invoke-ValidationStep 'flutter-analyze' $flutter @('analyze', '--no-pub')
-    Invoke-ValidationStep 'flutter-test' $flutter @('test', '--no-pub', '--concurrency=2', '--reporter=json')
+    # Four files at a time: with two, a 20-thread machine mostly waited here. Each further one costs memory.
+    Invoke-ValidationStep 'flutter-test' $flutter @('test', '--no-pub', '--concurrency=4', '--reporter=json')
     Invoke-ValidationStep 'flutter-fonts' $flutter @('test', '--no-pub', '--dart-define=FUZEVPN_REVIEW_FONTS=true', '--name',
         'APP10 recovery controls remain reachable|disconnected status keeps its word', 'test/widget/app_ui_test.dart', '--concurrency=2', '--reporter=json')
     Invoke-ValidationStep 'python-tests' $PythonExecutable @('-m', 'unittest', 'discover', '-s', 'tools/tests', '-v')
     Invoke-ValidationStep 'buildsrc' $wrapper @('-p', 'buildSrc', 'check', '--offline', '--console=plain', '--max-workers=2') (Join-Path $projectRoot 'android')
     $androidArguments = @(':app:testDebugUnitTest', '--rerun', ':app:lintAnalyzeDebug', '--rerun', ':app:lintAnalyzeDebugAndroidTest', '--rerun',
         ':app:lintAnalyzeDebugUnitTest', '--rerun', ':app:lintReportDebug', '--rerun', ':app:lintVitalAnalyzeRelease', '--rerun',
-        ':app:lintVitalReportRelease', '--rerun', '--offline', '-Pfuzevpn.usePatchedWireGuardAar=true', '--console=plain', '--max-workers=2')
+        ':app:lintVitalReportRelease', '--rerun', ':app:compileDebugAndroidTestKotlin', '--offline', '-Pfuzevpn.usePatchedWireGuardAar=true', '--console=plain', '--max-workers=2')
     Invoke-ValidationStep 'android-test-lint' $wrapper $androidArguments (Join-Path $projectRoot 'android')
     $junit = Join-Path $OutputDirectory 'junit'
     New-Item -ItemType Directory -Force -Path $junit | Out-Null

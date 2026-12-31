@@ -297,9 +297,7 @@ class BillingController extends ChangeNotifier {
   BillingSubscription? subscription;
   List<PlaySubscriptionPlan> plans = const [];
   int accountRevision = 0;
-  int _entitlementRevision = 0;
   int _subscriptionReadRevision = 0;
-  int _appliedSubscriptionReadRevision = 0;
   int _appliedContextReadRevision = 0;
   Future<Object?>? _newestContextRead;
   // Why the purchase context is missing, until a read succeeds.
@@ -537,9 +535,7 @@ class BillingController extends ChangeNotifier {
     _entitlementQueue = Future.value();
     _entitlementSequence = 0;
     _appliedEntitlementSequence = 0;
-    _entitlementRevision = 0;
     _subscriptionReadRevision = 0;
-    _appliedSubscriptionReadRevision = 0;
     _appliedContextReadRevision = 0;
     _newestContextRead = null;
     _contextFailure = null;
@@ -621,7 +617,6 @@ class BillingController extends ChangeNotifier {
     // This response was already verified by the recovery endpoint. Older
     // requests admitted in this scope must not undo that server snapshot.
     _appliedEntitlementSequence = ++_entitlementSequence;
-    _entitlementRevision++;
     subscription = recovered;
     _activeRestore?.updates[purchase.purchaseToken] = purchase;
     _rememberLinkedReceipt(suspended: purchase.suspended, foreign: false);
@@ -895,16 +890,13 @@ class BillingController extends ChangeNotifier {
     try {
       final read = _queueEntitlement(revision, () async {
         final sequence = ++_entitlementSequence;
-        final entitlementRevision = _entitlementRevision;
         final subscriptionResult = await _api.getSubscription(
           _account!.accessToken,
         );
         if (!_current(revision)) return false;
         // Recovery can publish an already verified snapshot outside this queue.
-        if (entitlementRevision == _entitlementRevision &&
-            readRevision > _appliedSubscriptionReadRevision) {
+        if (sequence > _appliedEntitlementSequence) {
           subscription = subscriptionResult;
-          _appliedSubscriptionReadRevision = readRevision;
           _appliedEntitlementSequence = sequence;
           _forgetLapsedLinkedReceipt();
         }
@@ -1279,7 +1271,6 @@ class BillingController extends ChangeNotifier {
         _appliedEntitlementSequence = sequence;
         // Apply before resolving this future or admitting a later read/write.
         // A shared waiter must never reapply this snapshot after a newer one.
-        _entitlementRevision++;
         subscription = result.subscription;
         _forgetLapsedLinkedReceipt();
       }

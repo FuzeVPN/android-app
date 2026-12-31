@@ -6,7 +6,6 @@ import android.content.Intent
 import android.net.VpnService
 import android.net.ConnectivityManager
 import android.net.Network
-import android.net.NetworkCapabilities
 import android.os.Build
 import android.os.SystemClock
 import android.util.Log
@@ -141,7 +140,7 @@ internal class AndroidVpnBridge private constructor(
     @Volatile private var wireGuardStage = AutomaticStage.WIREGUARD
     private val wireGuardAmnezia get() = wireGuardStage == AutomaticStage.AMNEZIAWG
     private val wireGuardStealth get() = wireGuardStage == AutomaticStage.STEALTH
-    private val stealthOutbound = StealthOutboundRecovery(android.os.SystemClock::elapsedRealtime)
+    private val stealthOutbound = StealthOutboundRecovery(android.os.SystemClock::uptimeMillis)
     private var stealthCandidateCount = 0
     // Under the tunnel mutex: a tunnel of the Stealth preference recovered a whole window without
     // proof and without any usable entry (refreshStealthOutboundLocked). It keeps its interface and
@@ -284,10 +283,11 @@ internal class AndroidVpnBridge private constructor(
         if (!wireGuardRecoveryIsCurrent()) return null
         val physical = recoveryNetworksLocked()
         wireGuardRecovery.updateNetwork(physical)
-        val statistics = if (sample && physical.available) try {
+        val sampled = sample && physical.available
+        val statistics = if (sampled) try {
             wireGuard.statistics()
         } catch (_: Exception) { null } else null
-        val after = recoveryNetworksLocked()
+        val after = if (sampled) recoveryNetworksLocked() else physical
         wireGuardRecovery.updateNetwork(after)
         if (!wireGuardRecoveryIsCurrent()) return null
         val sameNetwork = physical.generation == after.generation
@@ -370,9 +370,16 @@ internal class AndroidVpnBridge private constructor(
         val observation = initialConnection ?: return
         val round = tunnelRound
         val physical = physicalNetworks.reconcile()
-        if (round == null || !physical.canProbe() || physical.generation != round.physical.generation ||
-            !round.currentCommand() || currentState.status != VpnStatus.CONNECTED) {
+        // A newer command that still prepares itself leaves this tunnel, and what it shows, in place.
+        if (round == null || !physical.canProbe() || !sessionLifecycle.isCurrent(round.ticket) ||
+            currentState.status != VpnStatus.CONNECTED) {
             initialConnection = null
+            return
+        }
+        // The path taken now has a window of its own, even if the recovery only started after the change.
+        if (physical.generation != round.physical.generation) {
+            initialConnection = null
+            wireGuardRecovery.awaitProof()
             return
         }
         when (observation.sample(statistics)) {
@@ -900,6 +907,7 @@ internal class AndroidVpnBridge private constructor(
                 host.start()
             } catch (error: Exception) {
                 runCatching { WireGuardForegroundNotifier.startProtocol(appContext, null, VpnStatus.IDLE) }
+                if (error is CancellationException) throw error
                 throw ProcessRestartSkip(messageCode(error, "vpn_host_unavailable"))
             }
         }
@@ -964,7 +972,7 @@ internal class AndroidVpnBridge private constructor(
             // prepare() can revoke a different VPN. Recheck both ownership and consent.
             if (selfStarted && !vpnDisclosureAccepted()) throw VpnNativeException("vpn_disclosure_required")
             access.checkPermanentVpnStillOurs()
-            ensureVpnAuthorized(publishFailure = !selfStarted)
+            ensureVpnAuthorized()
 
             // A death while waiting must leave READY. An interrupted RESERVED record is never retried.
             if (!host.needsHost && !restoreHasNetwork(candidate)) {
@@ -1696,10 +1704,10 @@ internal class AndroidVpnBridge private constructor(
             // handshake, the revocation is read as it stands, recording nothing.
             withTunnelOperationOr(held = {
                 sessionStorage.requireAccountSession(sessionTicket, account)
-                openVpn.peekRevocation(account, device)?.toMap()
+                readableRevocation { openVpn.peekRevocation(account, device) }?.toMap()
             }) {
                 sessionStorage.requireAccountSession(sessionTicket, account)
-                openVpn.pendingRevocation(account, device)?.toMap()
+                readableRevocation { openVpn.pendingRevocation(account, device) }?.toMap()
             }
         }
         "cleanRevokedOpenVpnIdentity" -> call.readArgs { args ->
@@ -1712,6 +1720,13 @@ internal class AndroidVpnBridge private constructor(
             clearAccountIdentity(args.requiredString(ACCOUNT_ID), ExpectedDeviceIdentity.fromArguments(args), sessionTicket)
         }
         else -> null
+    }
+
+    // A marker lost for good must not hold the account back: isRevocationBlocked refuses OpenVPN by itself.
+    private inline fun readableRevocation(read: () -> OpenVpnRevocationState?): OpenVpnRevocationState? = try {
+        read()
+    } catch (error: Exception) {
+        if (error is CancellationException || error.isTransientStorageFailure()) throw error else null
     }
 
     /** Storage operations that also coordinate with the tunnel. Local writes stay with their store. */
@@ -1969,11 +1984,27 @@ internal class AndroidVpnBridge private constructor(
                 WireGuardForegroundNotifier.start(appContext, VpnStatus.CONNECTING, amnezia = wireGuardAmnezia)
             }
             round.connecting = emitState(VpnStatus.CONNECTING, VpnProtocol.WIREGUARD, null)
-            val connected = wireGuard.connect(attempt, excludedApps,
-                requireExistingIdentity = round.existingOnly || wireGuardAmnezia, timing = timing,
-                isCurrent = { round.currentCommand() }, stealth = round.attemptStealth, stealthReady = round.stealthReady)
+            val connected = try {
+                val answered = wireGuard.connect(attempt, excludedApps,
+                    requireExistingIdentity = round.existingOnly || wireGuardAmnezia, timing = timing,
+                    isCurrent = { round.currentCommand() }, stealth = round.attemptStealth, stealthReady = round.stealthReady) {
+                    // The engine gives a late service two seconds only, and reports it as a failure of its own.
+                    val hosted = NativeConnectionTiming.span(timing, "vpn_service_await") {
+                        SharedVpnHost.startAndAwait(appContext, VPN_SERVICE_START_TIMEOUT_MS)
+                    }
+                    // A command cancelled meanwhile is refused as such by the controller.
+                    if (!hosted && round.currentCommand()) throw VpnNativeException("vpn_host_unavailable")
+                }
+                if (!answered && wireGuard.stealthAttempted()) round.stealthFailure = "stealth_handshake_timeout"
+                answered
+            } catch (error: VpnNativeException) {
+                // Stealth alone failed: Automatique goes on with the stages it has left, as without an answer.
+                if (!round.stagesLeftAfterStealth || error.code != "stealth_engine_unavailable" &&
+                    error.code != STEALTH_ENTRIES_UNAVAILABLE) throw error
+                round.stealthFailure = error.code
+                false
+            }
             if (!round.currentCommand()) return false
-            round.stealthTried = round.stealthTried || wireGuard.stealthAttempted()
             val after = physicalNetworks.reconcile()
             if (connected) {
                 val passed = if (round.combined && wireGuard.stealthCandidate() != null) AutomaticStage.STEALTH else round.stage
@@ -2060,7 +2091,7 @@ internal class AndroidVpnBridge private constructor(
         ensureNoCrossAccountTunnel(request.accountId)
         // The tile checks permission once, here under the mutex after the local checks. A refusal
         // opens the app without a global error and without admitting an explicit connection.
-        ensureVpnAuthorized(publishFailure = expectedSystemStartEpoch == null)
+        ensureVpnAuthorized()
         if (!restoring) beginExplicitConnection()
         stopForReplacementLocked(restoring, timing)
         startWireGuardLocked(round, connectionSession, restoring, timing, exclusions)
@@ -2109,13 +2140,14 @@ internal class AndroidVpnBridge private constructor(
         if (!connected) {
             val amnezia = wireGuardAmnezia
             stopFailedStart()
-            // Where the stealth engine could be used, no physical network present says so (a
-            // network is present without being validated: furtif contract §0). An automatic
-            // connection times out as stealth once the engine was tried.
+            // No physical network present says so, whatever the protocol (a network is present
+            // without being validated: furtif contract §0). An automatic connection times out as
+            // stealth once the engine was tried.
             val code = when {
-                stealthPlan != null && !physicalNetworks.present() -> "network_unavailable"
-                round.stealthTried -> "stealth_handshake_timeout"
-                else -> "wireguard_handshake_timeout"
+                !physicalNetworks.present() -> "network_unavailable"
+                // Stealth's own refusal would end a restore for good, which the other stages' silence does not.
+                restoring && round.stealthFailure != null -> "stealth_handshake_timeout"
+                else -> round.stealthFailure ?: "wireguard_handshake_timeout"
             }
             if (code != "network_unavailable") UpdateNotes.unanswered(appContext)
             // A restore shows itself again and tries once more (startSystemRestore).
@@ -2171,12 +2203,12 @@ internal class AndroidVpnBridge private constructor(
     // App and local starts use the same service. The tile and system restore handle a refusal themselves.
     private fun prepareOpenVpnServiceLocked(
         exclusions: List<String>?, restoring: Boolean, reportFailure: Boolean, timing: NativeConnectionTiming.TraceContext? = null,
-    ) {
+    ): VpnState? {
         OpenVpnService.excludeApplications(beginTunnelExclusions(startedByAndroid = restoring, before = exclusions))
         emitState(VpnStatus.PREPARING, VpnProtocol.OPENVPN, null)
         NativeConnectionTiming.span(timing, "vpn_service_start") { OpenVpnService.start(appContext) }
         val ready = NativeConnectionTiming.span(timing, "vpn_service_await") {
-            OpenVpnService.awaitReady(OPENVPN_SERVICE_START_TIMEOUT_MS)
+            OpenVpnService.awaitReady(VPN_SERVICE_START_TIMEOUT_MS)
         }
         if (!ready) {
             OpenVpnService.stop(appContext)
@@ -2184,10 +2216,11 @@ internal class AndroidVpnBridge private constructor(
             if (reportFailure) emitState(VpnStatus.ERROR, VpnProtocol.OPENVPN, "openvpn_service_start_failed")
             throw VpnNativeException("openvpn_service_start_failed")
         }
-        emitState(VpnStatus.CONNECTING, VpnProtocol.OPENVPN, null)
+        val connecting = emitState(VpnStatus.CONNECTING, VpnProtocol.OPENVPN, null)
         // Retain the active marker until a confirmed stop, even if the native start fails.
         activeProtocol = VpnProtocol.OPENVPN
         markOpenVpnStart()
+        return connecting
     }
 
     private fun requireOpenVpnIdentityAvailable(accountId: String, deviceId: String) {
@@ -2214,7 +2247,7 @@ internal class AndroidVpnBridge private constructor(
         ensureNoCrossAccountTunnel(accountId)
         stopForReplacementLocked(restoring = false, timing = timing)
         val target = setActiveMetadata(accountId, deviceId, locationId, locationName)
-        prepareOpenVpnServiceLocked(exclusions, restoring = false, reportFailure = true, timing = timing)
+        val connecting = prepareOpenVpnServiceLocked(exclusions, restoring = false, reportFailure = true, timing = timing)
         suspend fun stopFailedStart(cause: Exception? = null) {
             val trace = if (cause == null || cause is VpnNativeException) timing else null
             if (!finishEngineStopLocked(VpnProtocol.OPENVPN, openVpn.disconnect(trace))) {
@@ -2238,7 +2271,11 @@ internal class AndroidVpnBridge private constructor(
         if (!started.isConnected()) {
             stopFailedStart()
             val code = started.messageCode()
-            emitState(VpnStatus.ERROR, VpnProtocol.OPENVPN, code)
+            if (commandCurrent(ticket, requestEpoch)) emitState(VpnStatus.ERROR, VpnProtocol.OPENVPN, code)
+            // Cancelled: withdraw this start's own state only, never another operation's publication.
+            else if (connecting != null && emitState(VpnStatus.IDLE, null, null, replacing = connecting) != null) {
+                WireGuardForegroundNotifier.startProtocol(appContext, null, VpnStatus.IDLE)
+            }
             throw VpnNativeException(code)
         }
         finishOpenVpnStartLocked(requestEpoch, restoring = false, timing = timing) {
@@ -2531,6 +2568,13 @@ internal class AndroidVpnBridge private constructor(
         true
     }
 
+    private fun runningOpenVpn(accountId: String, deviceId: String) =
+        activeProtocol == VpnProtocol.OPENVPN && activeTarget?.matches(accountId, deviceId) == true
+
+    private fun resumeUsesOpenVpn(accountId: String, deviceId: String) = resumeRegistry.snapshot()?.profile?.let {
+        it.protocol == VpnProtocol.OPENVPN && it.accountId == accountId && it.deviceId == deviceId
+    } == true
+
     /**
      * Removes the OpenVPN keys of a profile the server has revoked, with the tunnel, the resume record
      * and the tile profile that use them. [use] is openVpnIdentityUse as Flutter read it before it asked
@@ -2539,13 +2583,6 @@ internal class AndroidVpnBridge private constructor(
      * ones: openvpn_profile_revoked). A WireGuard tunnel, its resume record and a connection in progress
      * are never concerned, so nothing is withdrawn at the receipt of this command.
      */
-    private fun runningOpenVpn(accountId: String, deviceId: String) =
-        activeProtocol == VpnProtocol.OPENVPN && activeTarget?.matches(accountId, deviceId) == true
-
-    private fun resumeUsesOpenVpn(accountId: String, deviceId: String) = resumeRegistry.snapshot()?.profile?.let {
-        it.protocol == VpnProtocol.OPENVPN && it.accountId == accountId && it.deviceId == deviceId
-    } == true
-
     private suspend fun clearOpenVpnIdentity(accountId: String, deviceId: String, use: Long, ticket: Long) =
         withTunnelOperation {
             sessionStorage.requireAccountSession(ticket, accountId)
@@ -2676,8 +2713,6 @@ internal class AndroidVpnBridge private constructor(
                 if (action == QuickTileAction.DISCONNECT) {
                     disconnect(ticket = ticket, stopHost = true, requestEpoch = requestEpoch)
                 } else {
-                    checkRequest(requestEpoch)
-                    sessionLifecycle.check(ticket)
                     val profile = quickTileProfiles.read()
                         ?: throw VpnNativeException("quick_tile_profile_unavailable")
                     selectedProfile = profile
@@ -2781,7 +2816,7 @@ internal class AndroidVpnBridge private constructor(
             snapshot(profile, idle && canQuickTileConnect(profile))
         } catch (error: Exception) {
             val transient = idle && error.isTransientStorageFailure()
-            if (!transient && profile != null && (error as? VpnNativeException)?.code == OPENVPN_RENEWAL_RATE_LIMITED) {
+            if (!transient && profile != null && (error as? VpnNativeException)?.code == OpenVpnRenewal.RATE_LIMITED) {
                 tileRefresh.recheckTileAfterRateLimit(profile.accountId, profile.deviceId)
             }
             snapshot(profile, canConnect = false, unreadable = transient)
@@ -2827,7 +2862,7 @@ internal class AndroidVpnBridge private constructor(
         // A blocked, mandatory renewal must fail before asking Android to take another app's VPN.
         val certificate = openVpn.certificateStatus(profile.accountId, profile.deviceId)
         if (certificate.renewalRequired) openVpnRenewal.requireAllowed(profile.accountId, profile.deviceId)
-        ensureVpnAuthorized(publishFailure = expectedSystemStartEpoch == null)
+        ensureVpnAuthorized()
         if (!restoring) beginExplicitConnection()
         stopForReplacementLocked(restoring)
         val target = setActiveMetadata(profile.accountId, profile.deviceId, profile.locationId, profile.locationName,
@@ -3018,14 +3053,10 @@ internal class AndroidVpnBridge private constructor(
 
     private fun networkReachability() = physicalNetworks.reachability()
 
-    private fun ensureVpnAuthorized(publishFailure: Boolean = true) {
-        if (!vpnDisclosureAccepted()) {
-            throw VpnNativeException("vpn_disclosure_required")
-        }
-        if (prepareVpnService() != null) {
-            if (publishFailure) emitState(VpnStatus.ERROR, null, "vpn_permission_required")
-            throw VpnNativeException("vpn_permission_required")
-        }
+    // Each caller shows the refusal itself, or stays silent.
+    private fun ensureVpnAuthorized() {
+        if (!vpnDisclosureAccepted()) throw VpnNativeException("vpn_disclosure_required")
+        if (prepareVpnService() != null) throw VpnNativeException("vpn_permission_required")
     }
 
     /** Only for an explicit user action: prepare revokes another app's VPN. */
@@ -3299,7 +3330,7 @@ internal class AndroidVpnBridge private constructor(
                             ?.let { throw VpnNativeException(it) }
                     }
                     OpenVpnService.start(appContext, reconnecting = true)
-                    if (!OpenVpnService.awaitReady(OPENVPN_SERVICE_START_TIMEOUT_MS)) {
+                    if (!OpenVpnService.awaitReady(VPN_SERVICE_START_TIMEOUT_MS)) {
                         throw VpnNativeException("openvpn_service_start_failed")
                     }
                     markOpenVpnStart()
@@ -3689,7 +3720,8 @@ internal class AndroidVpnBridge private constructor(
             currentState
         }.toChannelMap()
 
-    // While live, the target already names the account and device. An outage keeps the last known marker.
+    // While live, the target already names the account and device. A marker that cannot be read, for now or for
+    // good, keeps the last one known and never hides the state: isRevocationBlocked refuses OpenVPN by itself.
     private suspend fun refreshRevocation(live: Boolean) {
         try {
             val target = activeTarget
@@ -3697,7 +3729,7 @@ internal class AndroidVpnBridge private constructor(
             val device = if (live) target?.deviceId else account?.let { store.readSlot(SecureStorageKeyPolicy.currentDevice(it)) }
             revocationState = if (account != null && device != null) openVpn.pendingRevocation(account, device) else null
         } catch (error: Exception) {
-            if (!error.isTransientStorageFailure()) throw error
+            if (error is CancellationException) throw error
         }
     }
 
@@ -3803,8 +3835,7 @@ internal class AndroidVpnBridge private constructor(
                     // The last failed attempt already identified the actual engine (possibly AWG
                     // for an automatic request). Do not publish a second, conflicting terminal event.
                     val terminal = currentState.takeIf {
-                        protocol == VpnProtocol.WIREGUARD && it !== before && it.protocol == protocol &&
-                            it.status == VpnStatus.ERROR && it.messageCode == failure
+                        it !== before && it.protocol == protocol && it.status == VpnStatus.ERROR && it.messageCode == failure
                     }
                     val showAmnezia = terminal?.amnezia ?: if (activeProtocol == null) amnezia else wireGuardAmnezia
                     if (terminal == null) emitState(VpnStatus.ERROR, activeProtocol ?: protocol, failure, amnezia = showAmnezia)
@@ -3853,7 +3884,7 @@ internal class AndroidVpnBridge private constructor(
     }
 
     companion object {
-        private const val OPENVPN_SERVICE_START_TIMEOUT_MS = 5_000L
+        private const val VPN_SERVICE_START_TIMEOUT_MS = 5_000L
         private const val TUNNEL_HOLD_WAIT_MS = 1_000L
         private const val SETTINGS_VISIT_MS = 5 * 60_000L
         private const val UNSURE_SETTINGS_VISIT_MS = 60_000L
@@ -3863,7 +3894,6 @@ internal class AndroidVpnBridge private constructor(
         private const val NO_RELEASED_SYSTEM_START = -1L
         private const val NOT_PERMANENT_VPN = "the permanent VPN is no longer this app"
         private const val OPENVPN_RECONNECTING = "openvpn_reconnecting"
-        internal const val OPENVPN_RENEWAL_RATE_LIMITED = OpenVpnRenewal.RATE_LIMITED
         private const val LOG_TAG = "FuzeVpnBridge"
         // A progress state of a tunnel that stays, never a failure (VpnState.isWireGuardRecovery).
         private const val STEALTH_RECOVERY_STALLED = "stealth_recovery_stalled"

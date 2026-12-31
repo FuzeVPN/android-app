@@ -346,8 +346,7 @@ class ApiClient
     if (turnstileToken != null &&
         turnstileToken.isNotEmpty &&
         (turnstileToken.length > 2048 ||
-            !RegExp(r'^[\x21-\x7e]+$').hasMatch(turnstileToken) ||
-            turnstileToken.contains('\n'))) {
+            !RegExp(r'^[\x21-\x7e]+$').hasMatch(turnstileToken))) {
       throw const ApiProtocolException(code: 'invalid_google_auth_request');
     }
     return <String, Object?>{
@@ -772,11 +771,7 @@ class ApiClient
       expectedStatusCodes: const <int>{201},
       requireNoStore: true,
     );
-    try {
-      return DeviceConfiguration.fromJson(_jsonObject(response));
-    } on FormatException {
-      throw ApiProtocolException(statusCode: response.statusCode);
-    }
+    return _parseObject(response, DeviceConfiguration.fromJson);
   }
 
   @override
@@ -933,15 +928,8 @@ class ApiClient
       expectedStatusCodes: const <int>{200},
       requireNoStore: true,
     );
-    try {
-      return DeviceList.fromJson(_jsonObject(response));
-    } on FormatException {
-      throw ApiProtocolException(statusCode: response.statusCode);
-    }
+    return _parseObject(response, DeviceList.fromJson);
   }
-
-  /// Compatibility alias for code ported from the Windows application.
-  Future<DeviceList> devices(String token) => listDevices(token);
 
   @override
   Future<DeviceLocationMigration> startLocationMigration({
@@ -1009,17 +997,11 @@ class ApiClient
       expectedStatusCodes: const <int>{200},
       requireNoStore: true,
     );
-    try {
-      final DeviceProfiles profiles = DeviceProfiles.fromJson(
-        _jsonObject(response),
-      );
-      if (profiles.deviceId != deviceId) {
-        throw ApiProtocolException(statusCode: response.statusCode);
-      }
-      return profiles;
-    } on FormatException {
+    final profiles = _parseObject(response, DeviceProfiles.fromJson);
+    if (profiles.deviceId != deviceId) {
       throw ApiProtocolException(statusCode: response.statusCode);
     }
+    return profiles;
   }
 
   @override
@@ -1082,41 +1064,33 @@ class ApiClient
       expectedStatusCodes: const <int>{201},
       requireNoStore: true,
     );
-    try {
-      return OpenVpnActivation.fromJson(
-        _jsonObject(response),
-        expectedDeviceId: deviceId,
-      );
-    } on FormatException {
-      throw ApiProtocolException(statusCode: response.statusCode);
-    }
+    return _parseObject(
+      response,
+      (json) => OpenVpnActivation.fromJson(json, expectedDeviceId: deviceId),
+    );
   }
 
   DeviceLocationMigration _parseLocationMigration(
     ApiHttpResponse response, {
     required String expectedDeviceId,
   }) {
-    try {
-      final DeviceLocationMigration migration =
-          DeviceLocationMigration.fromJson(
-            _jsonObject(response),
-            expectedDeviceId: expectedDeviceId,
-          );
-      // The server has accepted or reported this migration: an unreadable
-      // delay is ignored and an excessive one bounded, never a rejection.
-      final int? headerRetryAfter = ApiRetryAfter.parseHeader(
-        response.header('retry-after'),
-        dateHeader: response.header('date'),
-        maximum: DeviceLocationMigration.maximumRetryAfterSeconds,
-      );
-      return headerRetryAfter == null
-          ? migration
-          : migration.withRetryAfterSeconds(headerRetryAfter);
-    } on ApiProtocolException {
-      rethrow;
-    } on FormatException {
-      throw ApiProtocolException(statusCode: response.statusCode);
-    }
+    final migration = _parseObject(
+      response,
+      (json) => DeviceLocationMigration.fromJson(
+        json,
+        expectedDeviceId: expectedDeviceId,
+      ),
+    );
+    // The server has accepted or reported this migration: an unreadable
+    // delay is ignored and an excessive one bounded, never a rejection.
+    final int? headerRetryAfter = ApiRetryAfter.parseHeader(
+      response.header('retry-after'),
+      dateHeader: response.header('date'),
+      maximum: DeviceLocationMigration.maximumRetryAfterSeconds,
+    );
+    return headerRetryAfter == null
+        ? migration
+        : migration.withRetryAfterSeconds(headerRetryAfter);
   }
 
   Future<ApiHttpResponse> _request(
@@ -1203,8 +1177,6 @@ class ApiClient
   ) {
     try {
       return parser(_jsonObject(response));
-    } on ApiProtocolException {
-      rethrow;
     } on FormatException {
       throw ApiProtocolException(statusCode: response.statusCode);
     }

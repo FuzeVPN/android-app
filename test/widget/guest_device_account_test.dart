@@ -165,6 +165,52 @@ void main() {
     controller.dispose();
   });
 
+  for (final (String button, UserProfile profile) in const [
+    ('connection-error-account', _guest),
+    ('guest-existing-subscriber-sign-in', _guest),
+    ('redacted-sign-in', _claimedElsewhere),
+  ]) {
+    testWidgets('"$button" waits for any work that would refuse it', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(800, 900);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final controller = _BusyController()
+        ..profile = profile
+        ..notice = const AppNotice(
+          titleKey: 'notice.controller.title',
+          messageKey: 'guest.deviceBlocked',
+          arguments: {'code': 'device_revoked'},
+        );
+      await tester.pumpWidget(
+        _app(
+          ListenableBuilder(
+            listenable: controller,
+            builder: (_, _) => button == 'connection-error-account'
+                ? ConnectionPage(
+                    controller: controller,
+                    onBrowseLocations: () {},
+                  )
+                : AccountPage(controller: controller),
+          ),
+        ),
+      );
+      final Finder entry = find.byKey(ValueKey(button), skipOffstage: false);
+      for (final _Work? work in <_Work?>[null, ..._Work.values, null]) {
+        controller.does(work);
+        await tester.pump();
+        expect(
+          tester.widget<ButtonStyleButton>(entry).onPressed,
+          work == null ? isNotNull : isNull,
+          reason: '$work',
+        );
+      }
+      await tester.pumpWidget(const SizedBox());
+      controller.dispose();
+    });
+  }
+
   testWidgets('any other notice offers no account', (tester) async {
     final controller = await _connectionPage(
       tester,
@@ -292,6 +338,33 @@ class _AccountController extends WelcomeUiController {
   SystemVpnProtection get systemProtection => const SystemVpnProtection();
   @override
   bool get diagnosticsPreferenceFailed => false;
+}
+
+enum _Work { guest, authentication, identity, connection }
+
+class _BusyController extends VpnAppController {
+  _BusyController()
+    : super(
+        api: _UnusedApi(),
+        sessionStore: _UnusedStore(),
+        preferences: _UnusedPreferences(),
+        tunnel: _IdleTunnel(),
+      );
+
+  _Work? _work;
+  void does(_Work? work) {
+    _work = work;
+    notifyListeners();
+  }
+
+  @override
+  bool get isGuestActionBusy => _work == _Work.guest;
+  @override
+  bool get isAuthenticating => _work == _Work.authentication;
+  @override
+  bool get isIdentityBusy => _work == _Work.identity;
+  @override
+  bool get isConnecting => _work == _Work.connection;
 }
 
 class _UnusedApi extends Fake implements VpnApiRepository {}

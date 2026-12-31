@@ -244,7 +244,7 @@ class VpnQuickTileService : TileService() {
                 failureCode == QUICK_TILE_OPEN_SETTINGS -> openVpnSettings(runtime)
                 // Published as an error too: the app says until when the API holds that renewal.
                 quickTileFailureOpensApplication(failureCode) ||
-                    failureCode == AndroidVpnBridge.OPENVPN_RENEWAL_RATE_LIMITED -> openApplication()
+                    failureCode == OpenVpnRenewal.RATE_LIMITED -> openApplication()
             }
             // SystemUI stopped the tile after the busy render, so updateTile()
             // would do nothing: every outcome, also a refusal that published

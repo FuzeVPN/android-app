@@ -60,8 +60,8 @@ Un reçu suspendu du compte, ou un abonnement `google_play` que le serveur
 montre suspendu ou en pause (voir
 [les corrections du 24 décembre](#correction-des-sources-du-24-décembre-2026--une-raison-et-un-bouton-par-refus)),
 est présenté comme un abonnement suspendu à régulariser. Dans ces cas, sans
-droit actif et sans achat en attente, la carte, la page Premium et la sélection
-des offres ne proposent plus un paiement que Play refuserait : elles affichent
+droit actif et sans achat en attente, la carte et la page Premium ne proposent
+plus un paiement que Play refuserait : elles affichent
 « Gérer l’abonnement », qui ouvre les abonnements Google Play. Cette mémoire ne décide que de l’offre affichée :
 l’interface masque l’achat tant que la dernière lecture de la session montre
 un tel reçu, mais `purchase()` ne refuse jamais lui-même un lancement à partir
@@ -103,12 +103,12 @@ lettres, comme la date du premier débit de l’essai.
   achat en attente, suspendu ou impossible à vérifier. Seule une restauration
   demandée, ou lancée par le refus `already_owned`, dit qu’il n’y a rien à
   restaurer.
-- **Raison du blocage.** La page Premium et la sélection des offres disent
-  toujours pourquoi le paiement est désactivé, même à côté du résultat d’une
-  action. Si seule la réponse du serveur l’empêche, « Réessayer » la redemande.
-- **Départ pendant la préparation.** Quitter Premium ou fermer la sélection des
-  offres avant l’ouverture de la feuille Google Play abandonne l’achat : elle ne
-  s’ouvre plus. Une feuille déjà ouverte garde son résultat.
+- **Raison du blocage.** La page Premium dit toujours pourquoi le paiement est
+  désactivé, même à côté du résultat d’une action. Si seule la réponse du serveur
+  l’empêche, « Réessayer » la redemande.
+- **Départ pendant la préparation.** Quitter Premium avant l’ouverture de la
+  feuille Google Play abandonne l’achat : elle ne s’ouvre plus. Une feuille déjà
+  ouverte garde son résultat.
 - **Téléviseur.** « Gérer l’abonnement » y affiche l’adresse des abonnements
   Google Play et son QR code, à ouvrir sur un téléphone ou un ordinateur.
 
@@ -293,7 +293,8 @@ Réponse **200**, achat vérifié :
 `subscription` est le même objet commun que celui retourné par
 `GET /v1/billing/subscription`. Le client utilise ses droits serveur ; il ne
 construit pas de droit à partir d’un callback, d’un achat local ou de son état
-« acknowledged ».
+« acknowledged ». Seul `has_access` décide de l’accès : un `status` textuel que
+l’application ne connaît pas n’invalide pas la réponse.
 
 | HTTP | `purchase_status` | Signification et comportement Android |
 | --- | --- | --- |
@@ -302,8 +303,8 @@ construit pas de droit à partir d’un callback, d’un achat local ou de son �
 | **202** | `processing` | Vérification ou enregistrement durable en cours. Aucun nouveau droit annoncé par ce statut ; reprendre la vérification de manière bornée au premier plan. |
 
 Les états en attente préservent les droits indépendants éventuels du compte.
-Une valeur inconnue, un format invalide ou une combinaison HTTP/statut qui ne
-respecte pas ce tableau est une erreur de contrat.
+Un `purchase_status` inconnu, un format invalide ou une combinaison HTTP/statut
+qui ne respecte pas ce tableau est une erreur de contrat.
 
 ### Propriété, idempotence et acquittement
 
@@ -389,7 +390,8 @@ ou sa vérification est à reprendre en restaurant les achats.
 L’invalidation est transmise au client natif, qui vérifie à nouveau le compte
 juste avant l’ouverture du paiement. Une feuille Play déjà ouverte conserve
 son propriétaire initial. Un retour sans achat libère l’attente pour ce
-propriétaire. La sélection Flutter se ferme lors d’un changement de compte.
+propriétaire. Lors d’un changement de compte, la page Premium oublie l’offre
+choisie et recharge les offres.
 
 La gestion ouvre les abonnements Google Play pour `premium` et `com.fuzevpn`.
 Au retour, le client relit le droit serveur. Une fermeture de fenêtre ou un

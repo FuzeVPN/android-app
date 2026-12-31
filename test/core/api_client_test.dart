@@ -373,6 +373,56 @@ void main() {
       },
     );
 
+    final Map<String, Future<Object> Function(ApiClient client)> readings =
+        <String, Future<Object> Function(ApiClient client)>{
+          'enregistrement': (ApiClient client) => client.registerDevice(
+            token: 'session-token',
+            name: 'FuzeVPN — Android',
+            publicKey: 'public-key-only',
+            locationId: 'frankfurt-01',
+          ),
+          'liste des appareils': (ApiClient client) =>
+              client.listDevices('session-token'),
+          'liste des profils': (ApiClient client) => client.deviceProfiles(
+            token: 'session-token',
+            deviceId: 'device-123',
+          ),
+          'activation OpenVPN': (ApiClient client) =>
+              client.createOpenVpnProfile(
+                token: 'session-token',
+                deviceId: 'device-123',
+                csrPem: 'csr-public-only',
+              ),
+          'migration': (ApiClient client) => client.getLocationMigration(
+            token: 'session-token',
+            deviceId: 'device-123',
+            migrationId: 'migration-123',
+          ),
+        };
+    for (final MapEntry(key: name, value: read) in readings.entries) {
+      test('refuse une réponse illisible avec son statut : $name', () async {
+        final int status = switch (name) {
+          'enregistrement' || 'activation OpenVPN' => 201,
+          _ => 200,
+        };
+        // An object without its fields, then a body that is not an object.
+        for (final Object body in <Object>[<String, dynamic>{}, <Object>[]]) {
+          final RecordingTransport transport = RecordingTransport()
+            ..respond(status, headers: noStoreHeaders, body: body);
+          await expectLater(
+            read(ApiClient(transport: transport)),
+            throwsA(
+              isA<ApiProtocolException>().having(
+                (ApiProtocolException error) => error.statusCode,
+                'statusCode',
+                status,
+              ),
+            ),
+          );
+        }
+      });
+    }
+
     test(
       'démarre et suit une migration avec no-store et Retry-After',
       () async {

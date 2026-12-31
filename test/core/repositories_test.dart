@@ -167,8 +167,8 @@ void main() {
 
   test('ne relaie pas de détail natif non stable comme message', () {
     final VpnRuntimeState state = VpnRuntimeState.fromWire(<Object?, Object?>{
-      'phase': 'error',
-      'messageCode': 'tls-key=secret endpoint=198.51.100.10',
+      'status': 'error',
+      'message_code': 'tls-key=secret endpoint=198.51.100.10',
     });
 
     expect(state.phase, VpnRuntimePhase.error);
@@ -196,7 +196,7 @@ void main() {
   test('lit la protection système sans confondre inconnu et inactif', () {
     final VpnRuntimeState protected = VpnRuntimeState.fromWire(
       <Object?, Object?>{
-        'phase': 'connected',
+        'status': 'connected',
         'system_protection': <Object?, Object?>{
           'always_on': true,
           'lockdown': true,
@@ -205,7 +205,7 @@ void main() {
       },
     );
     final VpnRuntimeState unknown = VpnRuntimeState.fromWire(<Object?, Object?>{
-      'phase': 'idle',
+      'status': 'idle',
       'system_protection': <Object?, Object?>{},
     });
 
@@ -296,7 +296,7 @@ void main() {
 
   test('traite la reprise système comme une reconnexion visible', () {
     final VpnRuntimeState state = VpnRuntimeState.fromWire(<Object?, Object?>{
-      'phase': 'connecting',
+      'status': 'connecting',
       'message_code': 'system_vpn_restoring',
     });
 

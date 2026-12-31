@@ -3,6 +3,7 @@ package com.fuzevpn.android.openvpn
 import android.content.Context
 import android.net.ConnectivityManager
 import android.net.Network
+import android.os.SystemClock
 import com.fuzevpn.android.UpdateNotes
 import com.fuzevpn.android.VpnNativeException
 import kotlinx.coroutines.delay
@@ -50,10 +51,11 @@ internal class OpenVpnRenewalApi(context: Context, private val baseUrl: String) 
             outcome.set(runCatching { send(network, request, deviceId, connection, abandoned) })
         }
         try {
-            val deadline = System.nanoTime() + REQUEST_TIMEOUT_MS * 1_000_000L
+            // Deep sleep counts: at the wake-up, a dead connection is not waited for.
+            val deadline = SystemClock.elapsedRealtimeNanos() + REQUEST_TIMEOUT_MS * 1_000_000L
             while (outcome.get() == null) {
                 if (!isCurrent()) throw VpnNativeException("session_operation_cancelled")
-                if (System.nanoTime() >= deadline) throw OpenVpnRenewalRefused(OpenVpnRenewalRefused.TIMEOUT)
+                if (SystemClock.elapsedRealtimeNanos() >= deadline) throw OpenVpnRenewalRefused(OpenVpnRenewalRefused.TIMEOUT)
                 delay(POLL_MS)
             }
         } finally {

@@ -1057,7 +1057,8 @@ class SessionRenewalTest {
         assertTrue(source("SessionRenewalApi.kt").contains("val deadline = SystemClock.elapsedRealtimeNanos() + "))
         assertTrue(source("openvpn/OpenVpnRenewalContract.kt")
             .contains("class OpenVpnRequestGate(private val nanoTime: () -> Long = SystemClock::elapsedRealtimeNanos)"))
-        for (path in listOf("SessionRenewal.kt", "SessionRenewalApi.kt", "openvpn/OpenVpnRenewalContract.kt")) {
+        for (path in listOf("SessionRenewal.kt", "SessionRenewalApi.kt", "openvpn/OpenVpnRenewalApi.kt",
+            "openvpn/OpenVpnRenewalContract.kt")) {
             assertFalse(path, source(path).contains("System.nanoTime") || source(path).contains("System::nanoTime"))
         }
         // Retry-After waits too: a wall clock set back never extends them.

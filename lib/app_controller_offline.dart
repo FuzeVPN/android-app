@@ -194,7 +194,9 @@ extension OfflineTunnel on VpnAppController {
       await (start.attempt ?? start.reread);
     }
     check();
+    final bool offered = start.target != null;
     _endOfflineStart();
+    if (offered) notifyListeners();
     if (start.account != null && result.userId != start.account) {
       throw const NativeVpnException('invalid_arguments');
     }
@@ -209,7 +211,9 @@ extension OfflineTunnel on VpnAppController {
     if (outcome == AccessFreshness.unreachable) {
       await _findOfflineTarget(start);
     } else {
+      final bool offered = start.target != null;
       _withdrawOfflineTarget(start);
+      if (offered) notifyListeners();
     }
   }
 
@@ -315,20 +319,14 @@ extension OfflineTunnel on VpnAppController {
       notifyListeners();
       bool current() =>
           identical(owner, _work.owner) && _ownsOfflineStart(start);
+      void check() {
+        if (!current()) throw const SessionOperationCancelled();
+      }
+
       try {
         if (!current()) return;
-        await _prepareTunnelRequest(
-          target.accountId,
-          check: () {
-            if (!current()) throw const SessionOperationCancelled();
-          },
-        );
-        final granted = await ConnectionTiming.measure(
-          'permission.android',
-          _tunnel.requestVpnPermission,
-        );
-        if (!current()) return;
-        if (!granted) throw _ControllerFailure(await _vpnPermissionRefusal());
+        await _prepareTunnelRequest(target.accountId, check: check);
+        await _requireVpnPermission(check);
         // The settings dialog can outlive a session change or a user stop.
         final now = await _readOfflineTarget(start);
         if (!current()) return;
@@ -365,12 +363,7 @@ extension OfflineTunnel on VpnAppController {
         }
         return;
       } catch (_) {
-        if (current()) {
-          _publishStartFailure(
-            'tunnel_start_failed',
-            _controllerNotice('tunnel_start_unexpected'),
-          );
-        }
+        if (current()) _publishUnexpectedStartFailure();
         return;
       } finally {
         if (identical(owner, _work.owner)) {

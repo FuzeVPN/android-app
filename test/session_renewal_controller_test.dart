@@ -1647,7 +1647,7 @@ void main() {
       await pumpEventQueue();
 
       expect(transport.authorizations, ['Bearer access-r2']);
-      expect(h.controller.diagnosticStatus, DiagnosticSendStatus.sent);
+      expect(h.controller.diagnosticStatus, DiagnosticStatus.sent);
       expect(h.controller.isSignedIn, isTrue);
     });
 

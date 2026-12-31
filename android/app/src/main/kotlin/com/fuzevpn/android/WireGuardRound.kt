@@ -24,7 +24,8 @@ internal class WireGuardRound(
     enum class ProfileUpdate { NORMAL, AMNEZIA_ONLY, REPLACE_PRIMARY }
 
     var connecting: VpnState? = null
-    var stealthTried = false
+    /** How Stealth last failed: its own refusal, or no answer. Null when it was not tried. */
+    var stealthFailure: String? = null
     var stealth = stealth
         private set
     var physical = physical
@@ -55,6 +56,9 @@ internal class WireGuardRound(
     val stage get() = stages.first()
     val combined get() = stage == AutomaticStage.WIREGUARD && stages.getOrNull(1) == AutomaticStage.STEALTH
     val attemptStealth get() = if (combined || stage == AutomaticStage.STEALTH) stealth else null
+    // A combined attempt consumes the direct and stealth stages together.
+    private val attemptStages get() = if (combined) 2 else 1
+    val stagesLeftAfterStealth get() = attemptStealth != null && stages.size > attemptStages
     // Automatique may go on through Stealth later, without touching the interface.
     val stealthReady get() = stage == AutomaticStage.WIREGUARD && request.transport == WireGuardTransport.AUTO
 
@@ -90,8 +94,7 @@ internal class WireGuardRound(
             stealth = refreshStealth()
             stages = plannedStages(stealth != null)
         } else {
-            // A combined attempt consumes the direct and stealth stages together.
-            val count = if (combined) 2 else 1
+            val count = attemptStages
             failed += stages.take(count)
             stages = stages.drop(count)
         }

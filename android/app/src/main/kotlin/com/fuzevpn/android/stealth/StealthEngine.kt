@@ -20,7 +20,7 @@ internal interface StealthEngine {
     /** Stops the instance. Bounded, never throws, and does nothing when it is already stopped. */
     fun stop(handle: Int)
 
-    /** Stops any instance of the process: the safety net before a start and at the controller's start. */
+    /** Stops any instance of the process: the safety net before a start. */
     fun stopAll()
 
     /**
@@ -34,11 +34,8 @@ internal interface StealthEngine {
         /** The channel code of an engine this build lacks, or cannot load. */
         const val UNAVAILABLE = "stealth_engine_unavailable"
 
-        // Codes below zero of start, localPort and switch (furtif contract §1.2).
+        // Among the codes below zero of start, localPort and switch (furtif contract §1.2).
         const val CONFIG_INVALID = -1
-        const val LOCAL_PORT_UNAVAILABLE = -2
-        const val START_FAILED = -3
-        const val PROTECT_UNAVAILABLE = -4
         const val INSTANCE_EXISTS = -5
         const val UNKNOWN_HANDLE = -6
 
@@ -68,11 +65,6 @@ internal interface StealthEngine {
 internal class JniStealthEngine(private val buildVersion: String) : StealthEngine {
     @Volatile private var verified = false
 
-    private companion object {
-        /** Process-wide, as the engine's only instance is: a start was asked of the library. */
-        val started = java.util.concurrent.atomic.AtomicBoolean()
-    }
-
     override fun start(config: String): Int {
         if (!verified) {
             if (buildVersion.isEmpty() || linked { XrayNative.xrayVersion() } != buildVersion) {
@@ -80,7 +72,6 @@ internal class JniStealthEngine(private val buildVersion: String) : StealthEngin
             }
             verified = true
         }
-        started.set(true)
         return linked { XrayNative.xrayStart(config) }
     }
 
@@ -103,11 +94,7 @@ internal class JniStealthEngine(private val buildVersion: String) : StealthEngin
     }
 
     private inline fun stopping(call: () -> Unit) {
-        // No instance runs in a process that never started one: no JNI call. At the controller's
-        // start, before GoBackend has loaded the library, that call only made Android write an
-        // UnsatisfiedLinkError to the log at every start of the process (VM campaigns of 13/12
-        // and 14/12, A6).
-        if (buildVersion.isEmpty() || !started.get()) return
+        if (buildVersion.isEmpty()) return
         try {
             call()
         } catch (_: UnsatisfiedLinkError) {

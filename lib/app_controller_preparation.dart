@@ -844,12 +844,7 @@ extension _PreparedProfiles on VpnAppController {
       }
     }
     // Asked first: a refusal stops nothing.
-    final granted = await ConnectionTiming.measure(
-      'permission.android',
-      _tunnel.requestVpnPermission,
-    );
-    attempt.check();
-    if (!granted) throw _ControllerFailure(await _vpnPermissionRefusal());
+    await _requireVpnPermission(attempt.check);
     await _stopActiveTunnelBeforeChange();
     attempt.check();
     try {

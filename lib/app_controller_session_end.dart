@@ -256,8 +256,6 @@ extension _SessionEnd on VpnAppController {
     }
   }
 
-  /// Sends every cause of this end at once: native storage merges requests
-  /// that join one end. A store without causes gets the legacy flag once.
   Future<SessionTerminationResult> _clearNativeSession(
     _SessionEnding ending,
   ) async {
@@ -280,6 +278,8 @@ extension _SessionEnd on VpnAppController {
     );
   }
 
+  /// Sends every cause of this end at once: native storage merges requests
+  /// that join one end. A store without causes gets the legacy flag once.
   Future<SessionTerminationResult> _sendSessionEnd() async {
     final SecureSessionStore store = _sessionStore;
     final causes = _ending.submit();

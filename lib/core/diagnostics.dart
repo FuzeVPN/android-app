@@ -12,7 +12,7 @@ import 'diagnostic_schema.dart';
 export 'diagnostic_schema.dart'
     show DiagnosticCheck, DiagnosticError, DiagnosticEvent, DiagnosticSnapshot;
 
-enum DiagnosticSendStatus {
+enum DiagnosticStatus {
   idle,
   prepared,
   sending,
@@ -21,8 +21,6 @@ enum DiagnosticSendStatus {
   failed,
   authenticationRequired,
 }
-
-typedef DiagnosticStatus = DiagnosticSendStatus;
 
 /// Intentionally separate from ApiFailure: this endpoint never revokes a VPN session.
 class DiagnosticFailure implements Exception {
@@ -55,7 +53,9 @@ class DiagnosticReceipt {
   final bool duplicate;
 }
 
-class DiagnosticReport implements DiagnosticReportView {
+/// Private construction by the service fixes content/identity before any send.
+/// JSON is the only retained payload; mutable caller maps are never retained.
+class DiagnosticReport {
   DiagnosticReport._({
     required this.reportId,
     required this.json,
@@ -69,15 +69,10 @@ class DiagnosticReport implements DiagnosticReportView {
     required this._collectedAt,
   }) : byteLength = utf8.encode(json).length;
 
-  @override
   final String reportId;
-  @override
   final String json;
-  @override
   final int byteLength;
-  @override
   final DateTime createdAt;
-  @override
   final int eventCount;
   final String reportType;
   final bool automatic;
@@ -86,7 +81,6 @@ class DiagnosticReport implements DiagnosticReportView {
   final int _generation;
   final int _collectedAt;
   final _Delivery _delivery = _Delivery();
-  @override
   Map<String, Object?> toJson() => diagnosticJsonCopy(json);
   @override
   String toString() =>
@@ -238,6 +232,7 @@ class DiagnosticService extends ChangeNotifier {
     'tun_network_mismatch',
     'traffic_guard_failed',
     'vpn_host_destroyed',
+    'vpn_host_unavailable',
   };
 
   final _DiagnosticSender _sender;
@@ -268,7 +263,7 @@ class DiagnosticService extends ChangeNotifier {
   DiagnosticReport? _preparedReport;
   DiagnosticReport? _lastManual;
   DiagnosticReport? _sending;
-  DiagnosticSendStatus _status = DiagnosticSendStatus.idle;
+  DiagnosticStatus _status = DiagnosticStatus.idle;
   DiagnosticReceipt? _lastReceipt;
   DiagnosticFailure? _lastFailure;
 
@@ -283,7 +278,7 @@ class DiagnosticService extends ChangeNotifier {
 
   bool get automaticConsent =>
       _account != null && _account == _consentingAccount;
-  DiagnosticSendStatus get status => _status;
+  DiagnosticStatus get status => _status;
   DiagnosticReport? get preparedReport {
     // Local-only reports have no delivery timer. Enforce their lifetime on
     // every preview/export access as well as while draining the send queue.
@@ -468,7 +463,7 @@ class DiagnosticService extends ChangeNotifier {
     _preparedReport = report;
     _lastReceipt = null;
     _lastFailure = null;
-    _setStatus(DiagnosticSendStatus.prepared);
+    _setStatus(DiagnosticStatus.prepared);
     _notify();
     return report;
   }
@@ -545,19 +540,8 @@ class DiagnosticService extends ChangeNotifier {
       'truncated': full && (_droppedEvents > 0 || checks.length > 64),
       'dropped_events': full ? _droppedEvents : 0,
     };
-    final limit = full ? 512 * 1024 : 8192;
-    var json = jsonEncode(payload);
-    while (utf8.encode(json).length > limit && events.isNotEmpty) {
-      events.removeAt(0);
-      payload['dropped_events'] = min(
-        1000000,
-        (payload['dropped_events']! as int) + 1,
-      );
-      payload['truncated'] = true;
-      if (events.isEmpty) payload.remove('events');
-      json = jsonEncode(payload);
-    }
-    if (utf8.encode(json).length > limit) {
+    final json = jsonEncode(payload);
+    if (utf8.encode(json).length > (full ? 512 * 1024 : 8192)) {
       throw const DiagnosticFailure('report_too_large');
     }
     return DiagnosticReport._(
@@ -583,7 +567,7 @@ class DiagnosticService extends ChangeNotifier {
     _lastManual = report;
     if (report._delivery.receipt != null) {
       _lastReceipt = report._delivery.receipt;
-      _setStatus(DiagnosticSendStatus.sent);
+      _setStatus(DiagnosticStatus.sent);
       _notify();
       return;
     }
@@ -606,10 +590,10 @@ class DiagnosticService extends ChangeNotifier {
     _lastFailure = null;
     _setStatus(
       _lastReceipt != null
-          ? DiagnosticSendStatus.sent
+          ? DiagnosticStatus.sent
           : _preparedReport != null
-          ? DiagnosticSendStatus.prepared
-          : DiagnosticSendStatus.idle,
+          ? DiagnosticStatus.prepared
+          : DiagnosticStatus.idle,
     );
     _schedule();
     _notify();
@@ -620,7 +604,7 @@ class DiagnosticService extends ChangeNotifier {
     cancelManual();
     _preparedReport = null;
     _lastReceipt = null;
-    _setStatus(DiagnosticSendStatus.idle);
+    _setStatus(DiagnosticStatus.idle);
     _notify();
   }
 
@@ -663,7 +647,7 @@ class DiagnosticService extends ChangeNotifier {
       return false;
     }
     _queue.add(report);
-    if (!report.automatic) _setStatus(DiagnosticSendStatus.queued);
+    if (!report.automatic) _setStatus(DiagnosticStatus.queued);
     _notify();
     return true;
   }
@@ -721,7 +705,7 @@ class DiagnosticService extends ChangeNotifier {
       final delivery = report._delivery;
       final revision = delivery.revision;
       _sending = report;
-      _showDelivery(report, DiagnosticSendStatus.sending);
+      _showDelivery(report, DiagnosticStatus.sending);
       _notify();
       // A notification may synchronously revoke consent or switch accounts.
       if (!_owns(report) ||
@@ -743,7 +727,7 @@ class DiagnosticService extends ChangeNotifier {
             (!report.automatic || automaticConsent)) {
           delivery.end = _Delivered(receipt);
           _queue.remove(report);
-          _showDelivery(report, DiagnosticSendStatus.sent, receipt: receipt);
+          _showDelivery(report, DiagnosticStatus.sent, receipt: receipt);
         }
       } on DiagnosticFailure catch (failure) {
         if (!_owns(report)) continue;
@@ -764,7 +748,7 @@ class DiagnosticService extends ChangeNotifier {
             delivery.rejectedToken = token;
             _showDelivery(
               report,
-              DiagnosticSendStatus.authenticationRequired,
+              DiagnosticStatus.authenticationRequired,
               failure: failure,
             );
           } else if (failure.retryable && delivery.attempts < maxAttempts) {
@@ -773,11 +757,7 @@ class DiagnosticService extends ChangeNotifier {
             delivery.nextAt = _tick() + delaySeconds * 1000;
             // Back pressure applies to this account's whole queue.
             _blockedUntil = max(_blockedUntil, delivery.nextAt);
-            _showDelivery(
-              report,
-              DiagnosticSendStatus.queued,
-              failure: failure,
-            );
+            _showDelivery(report, DiagnosticStatus.queued, failure: failure);
           } else {
             delivery.end = const _Refused();
             _queue.remove(report);
@@ -785,8 +765,8 @@ class DiagnosticService extends ChangeNotifier {
             _showDelivery(
               report,
               failure.code == 'account_login_required'
-                  ? DiagnosticSendStatus.authenticationRequired
-                  : DiagnosticSendStatus.failed,
+                  ? DiagnosticStatus.authenticationRequired
+                  : DiagnosticStatus.failed,
               failure: failure,
             );
           }
@@ -821,14 +801,14 @@ class DiagnosticService extends ChangeNotifier {
       _lastManual = null;
       if (manual._delivery.receipt == null) {
         _lastFailure = const DiagnosticFailure('report_expired');
-        _setStatus(DiagnosticSendStatus.failed);
+        _setStatus(DiagnosticStatus.failed);
       }
     }
     final prepared = _preparedReport;
     if (prepared != null && now - prepared._collectedAt >= queueTtlMs) {
       _preparedReport = null;
-      if (_status == DiagnosticSendStatus.prepared) {
-        _setStatus(DiagnosticSendStatus.idle);
+      if (_status == DiagnosticStatus.prepared) {
+        _setStatus(DiagnosticStatus.idle);
       }
     }
     _queue.removeWhere(
@@ -861,7 +841,7 @@ class DiagnosticService extends ChangeNotifier {
   }
 
   /// The only writer of the manual report status.
-  void _setStatus(DiagnosticSendStatus status) {
+  void _setStatus(DiagnosticStatus status) {
     _status = status;
   }
 
@@ -870,7 +850,7 @@ class DiagnosticService extends ChangeNotifier {
   /// reach that UI.
   void _showDelivery(
     DiagnosticReport report,
-    DiagnosticSendStatus status, {
+    DiagnosticStatus status, {
     DiagnosticReceipt? receipt,
     DiagnosticFailure? failure,
   }) {
@@ -884,8 +864,8 @@ class DiagnosticService extends ChangeNotifier {
     _lastFailure = failure;
     _setStatus(
       failure.code == 'session_required'
-          ? DiagnosticSendStatus.authenticationRequired
-          : DiagnosticSendStatus.failed,
+          ? DiagnosticStatus.authenticationRequired
+          : DiagnosticStatus.failed,
     );
     _notify();
   }
@@ -937,7 +917,7 @@ class DiagnosticService extends ChangeNotifier {
     _lastErrorAt = null;
     _lastReceipt = null;
     _lastFailure = null;
-    _setStatus(DiagnosticSendStatus.idle);
+    _setStatus(DiagnosticStatus.idle);
   }
 
   void clear() {

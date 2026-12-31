@@ -101,11 +101,25 @@ internal object SharedVpnHost {
         HarnessControl.hostStops++
         HarnessControl.afterHostStop?.let { HarnessControl.afterHostStop = null; it() }
     }
+    /**
+     * The host of a tunnel, asked for here unless something else did: up HarnessControl.hostDelayMillis after
+     * that. False when it is not after [timeoutMillis]. Its start is not counted: see above.
+     */
+    internal fun tunnelHost(timeoutMillis: Long): Boolean {
+        val now = System.nanoTime()
+        if (HarnessControl.hostReadyAt == 0L) HarnessControl.hostReadyAt = now + HarnessControl.hostDelayMillis * 1_000_000L
+        val left = (HarnessControl.hostReadyAt - now) / 1_000_000L
+        if (left > 0L) Thread.sleep(minOf(left, timeoutMillis))
+        return left <= timeoutMillis
+    }
+    fun startAndAwait(context: Context, timeoutMillis: Long): Boolean =
+        tunnelHost(timeoutMillis).also { if (it) HarnessControl.hostRunning = true }
     fun start(context: Context) {
         // As GoBackend.startHost: a running host needs no start.
         if (HarnessControl.hostRunning) return
         HarnessControl.hostStartFailure?.let { throw VpnNativeException(it) }
         HarnessControl.hostStarts++
+        tunnelHost(0)
         HarnessControl.hostInForeground = HarnessControl.hostLateChecks == 0
         HarnessControl.hostRunning = true
         // ActivityManager reuses the record a dead process left: the new host's notification replaces its own.

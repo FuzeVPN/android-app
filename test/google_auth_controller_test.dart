@@ -1486,6 +1486,37 @@ void _phoneNetworkTests() {
       expect(h.controller.state, same(later));
     });
 
+    test(
+      'the network answer keeps a delay only while it is in force',
+      () async {
+        for (final (int waited, Matcher delay) in <(int, Matcher)>[
+          (10, isNotNull),
+          (60, isNull),
+        ]) {
+          DateTime clock = DateTime.utc(2026, 12, 30);
+          final answer = Completer<String?>();
+          final h = _Harness(
+            now: () => clock,
+            networkMessage: (_) => answer.future,
+          );
+          h.api.challengeFailure = const ApiException(
+            statusCode: 503,
+            errorCode: 'service_unavailable',
+            retryAfterSeconds: 60,
+          );
+          await h.controller.begin(GoogleAuthPurpose.authenticate);
+          expect(h.controller.state.messageKey, 'google.unavailable');
+          clock = clock.add(Duration(seconds: waited));
+          answer.complete('network.offline');
+          await pumpEventQueue();
+          expect(h.controller.state.step, GoogleAuthStep.failure);
+          expect(h.controller.state.messageKey, 'network.offline');
+          expect(h.controller.state.retryAfter, delay, reason: '$waited s');
+          h.close();
+        }
+      },
+    );
+
     test('an uncertain intent keeps its own message', () async {
       final probed = <Object>[];
       final h = _Harness(
@@ -1647,6 +1678,67 @@ void _serverRefusalTests() {
       expect(h.store.payload, isNull);
     });
   }
+
+  // Android checks the stored ticket on each write and read
+  // (GooglePendingAuthStorageTest); this is the typed reading of what it gives.
+  test('a stored ticket outside its schema is dropped unused', () async {
+    const ticket = <String, Object?>{
+      'version': 1,
+      'request_id': 'request-fixture',
+      'purpose': 'authenticate',
+      'stage': 'continuation',
+      'ticket': 'private-api-ticket-fixture',
+      'context': 'private-browser-context-fixture',
+      'expires_at': '2099-01-01T00:00:00Z',
+      'generation': 1,
+      'challenge_id': 'challenge-fixture',
+    };
+    final valid = _Harness();
+    addTearDown(valid.close);
+    valid.store.payload = jsonEncode(ticket);
+    await valid.controller.begin(GoogleAuthPurpose.authenticate);
+    expect(valid.api.contextReads, 1);
+    expect(valid.store.payload, isNotNull);
+
+    for (final payload in <String>[
+      for (final overrides in <Map<String, Object?>>[
+        for (final key in const <String>[
+          'idToken',
+          'id_token',
+          'credential',
+          'jwt',
+          'email',
+          'name',
+          'nonce',
+        ])
+          {key: 'fixture.header.signature'},
+        {
+          'context': {'email': 'person@example.test'},
+        },
+        {'version': '1'},
+        {'purpose': 'purchase'},
+        {'stage': 'authenticated'},
+        {'generation': 0},
+        {'generation': 1.5},
+        {'ticket': 't' * 8193},
+        {'ticket': 'private\nticket'},
+        {'user_id': null},
+      ])
+        jsonEncode({...ticket, ...overrides}),
+      '${' ' * 16384}${jsonEncode(ticket)}',
+      '{private-corrupt-fixture}',
+    ]) {
+      final h = _Harness();
+      addTearDown(h.close);
+      h.store.payload = payload;
+      await h.controller.begin(GoogleAuthPurpose.authenticate);
+      expect(h.controller.state.messageKey, 'google.error', reason: payload);
+      expect(h.controller.hasPendingIntent, isFalse, reason: payload);
+      expect(h.store.payload, isNull, reason: payload);
+      expect(h.api.contextReads, 0, reason: payload);
+      expect(h.gateway.selections, 0, reason: payload);
+    }
+  });
 
   // The server forgets an attempt 24 h after its expiry: the app, closed in the
   // middle of one and opened again days later, must not stay locked on it.

@@ -202,14 +202,25 @@ void locationChangeControllerTests() {
 
     test('Automatic reconnects an old OpenVPN start using the requested '
         'node and its prepared WireGuard profile', () async {
-      final h = await _stealthHarness(
-        prepare: (api, tunnel) => tunnel.keepEntries(
-          'device-current', locationId: _frankfurt02.id,
-        ),
+      final h = await _preparedHarness(
+        profiles: {VpnProtocol.wireGuard},
+        prepare: (api, tunnel) {
+          // The device is there: a profile of another place never starts.
+          api.deviceListResult = _devices(
+            'device-current',
+            location: _frankfurt02,
+          );
+          tunnel
+            ..keepEntries('device-current', locationId: _frankfurt02.id)
+            ..cachedKeys[(
+                  'user-a',
+                  'device-current',
+                  _frankfurt02.id,
+                  VpnProtocol.wireGuard,
+                )] =
+                tunnel.wireGuardPublicKey;
+        },
       );
-      addTearDown(h.close);
-      h.api.locationsResult = const [_frankfurt, _frankfurt02];
-      await h.controller.refreshLocations();
       h.tunnel.state = VpnRuntimeState(
         phase: VpnRuntimePhase.connected,
         protocol: VpnProtocol.openVpn,
@@ -220,7 +231,14 @@ void locationChangeControllerTests() {
 
       await h.controller.changeLocationAndConnect(_frankfurt02);
 
-      expect(h.tunnel.cachedConnections, ['device-current/frankfurt-02/auto']);
+      expect(h.tunnel.starts, [
+        (
+          'user-a',
+          'device-current',
+          _frankfurt02.id,
+          ProtocolPreference.automatic,
+        ),
+      ]);
       expect(h.tunnel.wireGuardConnections, isEmpty);
       expect(h.tunnel.openVpnConnections, isEmpty);
       expect(h.controller.protocolPreference, ProtocolPreference.automatic);
@@ -1179,6 +1197,58 @@ void locationChangeControllerTests() {
         );
       });
     }
+
+    test('a migration still pending when its change ends is followed '
+        'afterwards', () async {
+      final h = await _restoredHarness(
+        events: [],
+        migrationDelay: (_) async {},
+      );
+      addTearDown(h.close);
+      h.api.locationsResult = const [_frankfurt, _frankfurt02];
+      await h.controller.refreshLocations();
+      h.api.migrationStartResult = _locationMigration(
+        status: LocationMigrationStatus.draining,
+      );
+      h.api.hooks['getLocationMigration'] = () async =>
+          throw const ApiNetworkException();
+      await h.controller.selectProtocol(VpnProtocol.openVpn);
+      h.controller.tunnelState = const VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: VpnProtocol.openVpn,
+        locationId: 'frankfurt-01',
+      );
+      await h.controller.changeLocationAndConnect(_frankfurt02);
+      expect(h.controller.isChangingLocation, isFalse);
+      expect(h.controller.isLocationMigrationPending, isTrue);
+      expect(h.api.startMigrationCalls, hasLength(1));
+
+      // The next tunnel state starts the follow the lost request held.
+      final entered = Completer<void>(), release = Completer<void>();
+      h.api.hooks['getLocationMigration'] = () {
+        entered.complete();
+        return release.future;
+      };
+      h.api.migrationPollResults.add(
+        _locationMigration(status: LocationMigrationStatus.ready),
+      );
+      h.api.deviceListResult = _devices(
+        'device-current',
+        location: _frankfurt02,
+      );
+      h.tunnel.emitState(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
+      await entered.future.timeout(const Duration(seconds: 2));
+      expect(h.controller.isConnecting, isTrue);
+      expect(h.controller.isLocationMigrationPending, isTrue);
+      release.complete();
+      await pumpEventQueue();
+      expect(h.controller.isConnecting, isFalse);
+      expect(h.controller.locationMigration, isNull);
+      expect(h.store.migrations, isEmpty);
+      expect(h.controller.activeDeviceLocation?.id, _frankfurt02.id);
+      expect(h.api.startMigrationCalls, hasLength(1));
+      expect(h.tunnel.openVpnConnections, isEmpty);
+    });
 
     test(
       'cancelling a pending migration retains its lock without restarting',

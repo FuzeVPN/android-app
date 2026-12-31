@@ -40,6 +40,7 @@ void favoriteControllerTests() {
       'favorite changes persist without selecting or altering the tunnel',
       () async {
         await controller.initialize();
+        await _startupCatalogue(controller);
         final selected = controller.selectedLocation;
         controller.tunnelState = const VpnRuntimeState(
           phase: VpnRuntimePhase.connected,

@@ -329,7 +329,7 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
     private fun trafficUnprotectedAfter(code: String?): Boolean = true
     // No OpenVPN renewal here, so no Retry-After to wait for: the usual backoff.
     private fun renewalRetryAfterMillis(profile: QuickTileProfile, code: String): Long? = null
-    private fun ensureVpnAuthorized(publishFailure: Boolean = true) {}
+    private fun ensureVpnAuthorized() {}
     private fun localSession(profile: QuickTileProfile): String = "synthetic-session"
     // Direct profiles only: no stealth entries, and the validated network every start waited for before.
     private fun stealthPlanFor(request: WireGuardRequest): Any? = null
@@ -424,14 +424,17 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
     private fun showIdleWithoutTunnelLocked() { emitState(VpnStatus.IDLE, null, null) }
     private fun republishIdleAfterHostStop() {}
     private fun disconnectLocked(userInitiated: Boolean = false): Boolean {
-        if (userInitiated) { stopCalls.incrementAndGet(); stopped.countDown() }
+        if (userInitiated) stopCalls.incrementAndGet()
         val protocol = activeProtocol
-        if (protocol == null) { emitState(VpnStatus.IDLE, null, null); return true }
-        if (!userInitiated) autoStops.incrementAndGet()
-        emitState(VpnStatus.DISCONNECTING, protocol, null)
-        activeProtocol = null
-        wireGuardAmnezia = false
+        if (protocol != null) {
+            if (!userInitiated) autoStops.incrementAndGet()
+            emitState(VpnStatus.DISCONNECTING, protocol, null)
+            activeProtocol = null
+            wireGuardAmnezia = false
+        }
         emitState(VpnStatus.IDLE, null, null)
+        // Once the stop is published: the tests read the state right after this signal.
+        if (userInitiated) stopped.countDown()
         return true
     }
     fun receiveExplicitStop() {
@@ -446,10 +449,15 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
         val ticket = sessionLifecycle.ticket()
         operationScope.launch {
             preLock()
+            val before = currentState
             try { connectWireGuard(WireGuardRequest(), ticket, requestEpoch) }
             catch (error: Exception) {
                 if (sessionLifecycle.isCurrent(ticket) && tunnelRequestEpoch.get() == requestEpoch) {
-                    emitState(VpnStatus.ERROR, activeProtocol ?: VpnProtocol.WIREGUARD, messageCode(error, "native_operation_failed"))
+                    val failure = messageCode(error, "native_operation_failed")
+                    val terminal = currentState.takeIf {
+                        it !== before && it.protocol == VpnProtocol.WIREGUARD && it.status == VpnStatus.ERROR && it.messageCode == failure
+                    }
+                    if (terminal == null) emitState(VpnStatus.ERROR, activeProtocol ?: VpnProtocol.WIREGUARD, failure)
                 }
                 explicitFailed.countDown()
             }
@@ -908,6 +916,7 @@ class SystemVpnCommandEpochTest {
         Thread.sleep(100)
         assertEquals(VpnStatus.ERROR, bridge.status)
         assertEquals("wireguard_handshake_timeout", bridge.lastCode)
+        assertEquals(bridge.published.toString(), 1, bridge.published.count { it.startsWith("ERROR/") })
         assertTrue(bridge.resumeRegistry.blocks.isEmpty())
         assertFalse(bridge.published.toString(), bridge.published.any { it.contains("system_vpn_resume_") || it.startsWith("IDLE/") })
     }

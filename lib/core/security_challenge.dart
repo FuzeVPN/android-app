@@ -139,13 +139,8 @@ class NativeSecurityChallengeGateway implements SecurityChallengeGateway {
     }
   }
 
-  static bool _validId(String value) =>
-      value.length <= 128 &&
-      _requestIdPattern.firstMatch(value)?.end == value.length;
-  static bool _validToken(String value) =>
-      value.length <= 2048 &&
-      _tokenPattern.hasMatch(value) &&
-      !value.contains('\n');
+  static bool _validId(String value) => _requestIdPattern.hasMatch(value);
+  static bool _validToken(String value) => _tokenPattern.hasMatch(value);
   static bool _validLabel(String value, int maxLength) =>
       value.trim().isNotEmpty &&
       value.length <= maxLength &&

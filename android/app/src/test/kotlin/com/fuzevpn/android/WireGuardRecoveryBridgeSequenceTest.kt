@@ -14,8 +14,8 @@ import org.junit.Test
  *
  * The real tracker and policy are driven in AndroidVpnBridge's call order:
  * - start: start(instance, reconcilePhysicalNetworksLocked(), recoveryBaseline()), then refresh(false);
- * - refresh = refreshWireGuardRecoveryLocked: reconcile, updateNetwork(physical), statistics only
- *   when sampling with a network, reconcile, updateNetwork(after), observe on the same generation;
+ * - refresh = refreshWireGuardRecoveryLocked: reconcile, updateNetwork(physical), statistics then
+ *   reconcile only when sampling with a network, updateNetwork(after), observe on the same generation;
  * - tick = the 1 s observer, sampling only in a recovery state: without the UI, statistics are
  *   never read while CONNECTED, so a rekey made then stays unknown to the policy;
  * - uiPoll = getState from a live Flutter engine; callback = physicalNetworkChanged.
@@ -50,11 +50,12 @@ class WireGuardRecoveryBridgeSequenceTest {
         fun refresh(sample: Boolean) {
             val physical = reconcile()
             policy.updateNetwork(physical)
-            val statistics = if (sample && physical.available) {
+            val sampled = sample && physical.available
+            val statistics = if (sampled) {
                 statisticsReads++
                 TunnelStatistics(peerRx, 2_000L, peerHandshake)
             } else null
-            val after = reconcile()
+            val after = if (sampled) reconcile() else physical
             policy.updateNetwork(after)
             if (physical.generation == after.generation) policy.observe(1, after.generation, statistics)
         }

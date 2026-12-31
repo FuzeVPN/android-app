@@ -227,6 +227,51 @@ void offlineRestoreTests() {
       },
     );
 
+    test('an unexpected failure is recorded for the diagnostics', () async {
+      final tunnel = _OfflineTunnel()
+        ..keepEntries(device)
+        ..hooks['requestVpnPermission'] = () async => throw StateError('test');
+      final controller = VpnAppController(
+        api: _FakeApi()
+          ..hooks['me'] = () async {
+            throw offline;
+          }
+          ..locationsFailure = offline,
+        sessionStore: _OfflineStore()
+          ..tunnel = tunnel
+          ..storedSession = _session('session-a')
+          ..deviceIds[account] = device,
+        preferences: _FakePreferences()..selectedLocation = location,
+        tunnel: tunnel,
+        diagnostics: DiagnosticService(
+          transport: _DiagnosticTransport(),
+          baseUri: Uri.parse('https://synthetic.invalid/'),
+          scheduleRetries: false,
+        )..setMetadata(const {'app_version': '2.3.4'}),
+      );
+      addTearDown(() async {
+        controller.dispose();
+        await tunnel.close();
+      });
+      await controller.initialize();
+      await controller.connectOfflinePrepared();
+      expect(tunnel.starts, isEmpty);
+      expect(controller.tunnelState.messageCode, 'tunnel_start_failed');
+      expect(controller.notice?.arguments['code'], 'tunnel_start_unexpected');
+
+      await controller.runDiagnostics(sendReport: false);
+      final events =
+          controller.diagnosticReport!.toJson()['events'] as List<Object?>;
+      expect(
+        events.map((event) => (event! as Map)['code']),
+        contains('tunnel_start_unexpected'),
+      );
+      expect(
+        controller.notice?.diagnosticCode,
+        'APP-CONNECT · tunnel_start_unexpected',
+      );
+    });
+
     test('a failed handshake never retries /me or changes protocol', () async {
       final tunnel = _OfflineTunnel()
         ..publishRefusals = true
@@ -427,6 +472,45 @@ void offlineRestoreTests() {
         expect(controller.hasPendingAccountRestoration, isTrue);
         expect(store.asked, 1);
         controller.dispose();
+      });
+
+      testWidgets('a storage refused after the offer takes it off the screen '
+          'and says why', (tester) async {
+        final tunnel = _OfflineTunnel();
+        final answer = Completer<SessionRenewal>();
+        final store = _RenewableOfflineStore()..outcome = (_) => answer.future;
+        late final VpnAppController controller;
+        unawaited(
+          restore(
+            tunnel,
+            store: store,
+            prepare: (store) =>
+                store.storedSession = access(const Duration(minutes: -30)),
+            launching: (h) {
+              controller = h.controller;
+              h.api.hooks['locations'] = () => Completer<void>().future;
+            },
+          ),
+        );
+        await tester.pump();
+        await tester.pumpWidget(
+          FuzeVpnApp(controller: controller, autoInitialize: false),
+        );
+        final connect = find.byKey(const ValueKey('restoration-connect-vpn'));
+        await tester.pump(const Duration(seconds: 6));
+        await tester.pump();
+        expect(connect, findsOneWidget);
+        answer.completeError(
+          const NativeVpnException('secure_storage_read_failed'),
+        );
+        await tester.pump(const Duration(seconds: 1));
+        await tester.pump();
+        expect(controller.offlinePreparedTarget, isNull);
+        expect(controller.notice, isNotNull);
+        expect(connect, findsNothing);
+        await tester.pumpWidget(const SizedBox.shrink());
+        controller.dispose();
+        await tester.pump(const Duration(seconds: 60));
       });
 
       // The renewal still owns the session: a start asked for meanwhile runs
@@ -805,11 +889,16 @@ void offlineRestoreTests() {
   group('Silent service', () {
     /// The app being opened on [tunnel]: /me answers when the completer does,
     /// or fails after twenty seconds; so does the catalogue, unless it stays
-    /// [catalogueSilent]. The app is [shown] from the start, as on a phone.
+    /// [catalogueSilent] or waits for [catalogue]. The app is [shown] from the
+    /// start, as on a phone. The
+    /// device list answers at once, or like a network lost with each start when
+    /// [devicesNeedTunnel].
     Future<(_RestoredHarness, Completer<void>)> launch(
       WidgetTester tester,
       _OfflineTunnel tunnel, {
       bool catalogueSilent = false,
+      Completer<void>? catalogue,
+      bool devicesNeedTunnel = false,
       bool shown = false,
       ProtocolPreference? preference,
       _FakePreferences? preferences,
@@ -831,8 +920,13 @@ void offlineRestoreTests() {
           launching: (h) {
             h.api.hooks['me'] = silence;
             h.api.hooks['locations'] = () =>
-                silence(catalogueSilent ? Completer<void>() : null);
+                silence(catalogueSilent ? Completer<void>() : catalogue);
             h.api.locationsFailure = null;
+            if (devicesNeedTunnel) {
+              h.api.hooks['listDevices'] = () async {
+                if (!h.controller.isConnected) await Completer<void>().future;
+              };
+            }
             harness = h;
             return mounted.future;
           },
@@ -954,6 +1048,203 @@ void offlineRestoreTests() {
       expect(h.api.meTokens, ['session-a']);
       expect(h.controller.notice, isNull);
       expect(tunnel.disconnectCalls, 0);
+      await close(tester, h);
+    });
+
+    testWidgets('the offer leaves the screen as soon as the service answers, '
+        'even if the devices stay silent', (tester) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(
+        tester,
+        tunnel,
+        devicesNeedTunnel: true,
+        shown: true,
+      );
+      final connect = find.byKey(const ValueKey('restoration-connect-vpn'));
+      await wait(tester, 6);
+      expect(connect, findsOneWidget);
+      answer.complete();
+      await wait(tester, 1);
+      expect(h.controller.offlinePreparedTarget, isNull);
+      expect(connect, findsNothing);
+      await close(tester, h);
+    });
+
+    testWidgets('a silent device list holds the account back 5 s at most, and '
+        'is asked again', (tester) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(tester, tunnel, devicesNeedTunnel: true);
+      answer.complete();
+      await wait(tester, 4);
+      expect(h.controller.isSignedIn, isFalse);
+      h.api.hooks.remove('listDevices');
+      await wait(tester, 2);
+      expect(h.controller.isInitializing, isFalse);
+      expect(h.controller.isSignedIn, isTrue);
+      expect(h.controller.notice, isNull);
+      expect(h.controller.currentDevice?.deviceId, device);
+      await close(tester, h);
+    });
+
+    testWidgets('a silent catalogue holds the account back 5 s at most', (
+      tester,
+    ) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(tester, tunnel, catalogueSilent: true);
+      answer.complete();
+      await wait(tester, 4);
+      expect(h.controller.isSignedIn, isTrue);
+      expect(h.controller.isInitializing, isTrue);
+      await wait(tester, 2);
+      expect(h.controller.isInitializing, isFalse);
+      expect(h.controller.isLoadingLocations, isTrue);
+      expect(h.controller.notice, isNull);
+      // Its failure is still told, on the home page.
+      await wait(tester, 20);
+      expect(h.controller.notice, isNotNull);
+      await close(tester, h);
+    });
+
+    testWidgets('a device list that stays silent is not blamed on the home '
+        'page', (tester) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(tester, tunnel, devicesNeedTunnel: true);
+      answer.complete();
+      await wait(tester, 4);
+      h.api.hooks['listDevices'] = () => Future<void>.delayed(
+        const Duration(seconds: 20),
+        () => throw const ApiNetworkException(code: 'network_timeout'),
+      );
+      await wait(tester, 2);
+      expect(h.controller.isSignedIn, isTrue);
+      await wait(tester, 21);
+      expect(h.controller.notice, isNull);
+      expect(h.controller.deviceListMayBeOutdated, isTrue);
+      await close(tester, h);
+    });
+
+    testWidgets('Connect asks for a silent catalogue again, and tells its '
+        'failure', (tester) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(tester, tunnel, catalogueSilent: true);
+      answer.complete();
+      await wait(tester, 26);
+      // The startup request failed, and a background one took over.
+      expect(h.controller.isLoadingLocations, isTrue);
+      h.controller.clearNotice();
+      unawaited(h.controller.connect());
+      await wait(tester, 21);
+      expect(h.controller.notice, isNotNull);
+
+      h.controller.clearNotice();
+      expect(h.controller.isLoadingLocations, isFalse);
+      unawaited(h.controller.refreshLocations(quiet: true));
+      answers(h);
+      unawaited(h.controller.connect());
+      await wait(tester, 1);
+      expect(h.controller.selectedLocation, isNotNull);
+      expect(h.controller.notice, isNull);
+      await close(tester, h);
+    });
+
+    testWidgets('Connect keeps the server list already on its way', (
+      tester,
+    ) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(tester, tunnel, catalogueSilent: true);
+      answer.complete();
+      await wait(tester, 26);
+      // The network is slow, not dead: each answer takes six seconds.
+      h.api.hooks['locations'] = () =>
+          Future<void>.delayed(const Duration(seconds: 6));
+      unawaited(h.controller.refreshLocations(quiet: true));
+      await wait(tester, 5);
+      expect(h.controller.locations, isEmpty);
+      unawaited(h.controller.connect());
+      var shown = 0;
+      h.controller.addListener(() => shown = h.controller.locations.length);
+      await wait(tester, 2);
+      expect(shown, 1);
+      await close(tester, h);
+    });
+
+    testWidgets('a request lost after the servers came says nothing', (
+      tester,
+    ) async {
+      final tunnel = _OfflineTunnel();
+      final catalogue = Completer<void>();
+      final (h, answer) = await launch(tester, tunnel, catalogue: catalogue);
+      answer.complete();
+      await wait(tester, 7);
+      h.api.hooks['locations'] = () => Future<void>.delayed(
+        const Duration(seconds: 8),
+        () => throw const ApiNetworkException(stage: 'http'),
+      );
+      unawaited(h.controller.connect());
+      await wait(tester, 1);
+      catalogue.complete();
+      await wait(tester, 12);
+      expect(h.controller.locations, hasLength(1));
+      expect(h.controller.isLoadingLocations, isFalse);
+      expect(h.controller.notice, isNull);
+      await close(tester, h);
+    });
+
+    testWidgets('Connect keeps the list the startup asked for', (tester) async {
+      final tunnel = _OfflineTunnel();
+      final catalogue = Completer<void>();
+      final (h, answer) = await launch(tester, tunnel, catalogue: catalogue);
+      answer.complete();
+      await wait(tester, 7);
+      expect(h.controller.isInitializing, isFalse);
+      h.api.hooks['locations'] = () => Completer<void>().future;
+      unawaited(h.controller.connect());
+      catalogue.complete();
+      await wait(tester, 1);
+      expect(h.controller.selectedLocation, isNotNull);
+      await close(tester, h);
+    });
+
+    testWidgets('a protocol chosen by hand stays offered while the servers '
+        'load', (tester) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(
+        tester,
+        tunnel,
+        catalogueSilent: true,
+        shown: true,
+        preference: ProtocolPreference.stealth,
+      );
+      answer.complete();
+      await wait(tester, 7);
+      expect(h.controller.isInitializing, isFalse);
+      expect(h.controller.locations, isEmpty);
+      expect(find.textContaining('Stealth unavailable'), findsNothing);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await close(tester, h);
+    });
+
+    testWidgets('a device list lost to that start is asked again through it', (
+      tester,
+    ) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(
+        tester,
+        tunnel,
+        devicesNeedTunnel: true,
+      );
+      await wait(tester, 6);
+      final permission = Completer<void>();
+      tunnel.hooks['requestVpnPermission'] = () => permission.future;
+      unawaited(h.controller.connectOfflinePrepared());
+      await wait(tester, 1);
+      answer.complete();
+      permission.complete();
+      await wait(tester, 1);
+      expect(h.controller.isConnected, isTrue);
+      expect(h.controller.isSignedIn, isTrue);
+      expect(h.controller.currentDevice?.deviceId, device);
+      expect(h.controller.notice, isNull);
       await close(tester, h);
     });
 

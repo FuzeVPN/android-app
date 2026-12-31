@@ -144,23 +144,24 @@ void main() {
     ]);
   });
 
-  test('unsupported storage defaults off and rejects writes', () async {
-    final accountOnly = NativeSecureStore(_AccountOnlyStorage());
-    expect(
-      await accountOnly.readGuestOnboardingCompleted(userId: 'guest-a'),
-      isFalse,
-    );
-    await expectLater(
-      accountOnly.writeGuestOnboardingCompleted(userId: 'guest-a'),
-      throwsA(
-        isA<NativeVpnException>().having(
-          (error) => error.code,
-          'code',
-          'native_bridge_unavailable',
+  test('an absent native side is reported, never read as an answer', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+    for (final Future<void> Function() call in <Future<void> Function()>[
+      () => store.readGuestOnboardingCompleted(userId: 'guest-a'),
+      () => store.writeGuestOnboardingCompleted(userId: 'guest-a'),
+    ]) {
+      await expectLater(
+        call(),
+        throwsA(
+          isA<NativeVpnException>().having(
+            (error) => error.code,
+            'code',
+            'native_bridge_unavailable',
+          ),
         ),
-      ),
-    );
-    expect(calls, isEmpty);
+      );
+    }
   });
 
   test(
@@ -183,5 +184,3 @@ void main() {
     },
   );
 }
-
-class _AccountOnlyStorage extends Fake implements NativeStorageGateway {}

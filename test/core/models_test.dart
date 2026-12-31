@@ -465,13 +465,23 @@ void main() {
       }
     });
 
+    test('keeps an authentication method this version does not know', () {
+      final profile = UserProfile.fromJson(<String, dynamic>{
+        'user_id': 'user-google',
+        'email': 'client@example.test',
+        'auth_methods': ['google', 'passkey'],
+        'has_password': false,
+      });
+      expect(profile.authMethods, ['google', 'passkey']);
+      expect(profile.hasPassword, isFalse);
+    });
+
     test('malformed authentication metadata does not imply a passwordless account', () {
       for (final metadata in <Map<String, dynamic>>[
         {'auth_methods': null},
         {'auth_methods': 'google'},
         {'auth_methods': <String>[]},
         {'auth_methods': ['google', 'google']},
-        {'auth_methods': ['unknown']},
         {'auth_methods': ['google', false]},
         {'has_password': null},
         {'has_password': 'false'},

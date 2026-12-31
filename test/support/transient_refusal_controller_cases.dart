@@ -473,7 +473,8 @@ void transientRefusalControllerTests() {
         ),
       );
       await pumpEventQueue();
-      expect(planned, const [Duration(seconds: 30)]);
+      // The first one bounds the wait for the startup catalogue.
+      expect(planned, const [Duration(seconds: 5), Duration(seconds: 30)]);
       expect(refusals, lessThan(0));
       expect(h.tunnel.cachedKeys.keys.map((key) => key.$4), contains(wg));
     });

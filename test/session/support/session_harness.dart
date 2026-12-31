@@ -666,9 +666,16 @@ class SessionTunnel extends Fake
   @override
   Future<void> disconnect() async {
     disconnectCalls++;
+    if (stopRefusals > 0) {
+      stopRefusals--;
+      throw const NativeVpnException('tunnel_stop_failed');
+    }
     openVpnRetained = false;
     emit(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
   }
+
+  /// The next stops native code refuses, its engine still there.
+  int stopRefusals = 0;
 
   int openVpnConnections = 0;
 

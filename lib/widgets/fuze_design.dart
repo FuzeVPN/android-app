@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 
 import '../app_theme.dart';
 
-enum FuzePanelTone { surface, wash, dark, signal }
+enum FuzePanelTone { surface, wash, dark }
 
 /// A restrained, bordered surface shared by forms and product information.
 class FuzePanel extends StatelessWidget {
@@ -11,13 +11,11 @@ class FuzePanel extends StatelessWidget {
     required this.child,
     this.padding = const EdgeInsets.all(20),
     this.tone = FuzePanelTone.surface,
-    this.border = true,
   });
 
   final Widget child;
   final EdgeInsetsGeometry padding;
   final FuzePanelTone tone;
-  final bool border;
 
   @override
   Widget build(BuildContext context) {
@@ -26,7 +24,6 @@ class FuzePanel extends StatelessWidget {
       FuzePanelTone.surface => scheme.surface,
       FuzePanelTone.wash => scheme.surfaceContainer,
       FuzePanelTone.dark => FuzeVpnTheme.surfaceDark,
-      FuzePanelTone.signal => scheme.secondaryContainer,
     };
     final foreground = tone == FuzePanelTone.dark
         ? FuzeVpnTheme.paper
@@ -36,13 +33,11 @@ class FuzePanel extends StatelessWidget {
       decoration: BoxDecoration(
         color: background,
         borderRadius: BorderRadius.circular(12),
-        border: border
-            ? Border.all(
-                color: tone == FuzePanelTone.dark
-                    ? const Color(0xFF465158)
-                    : scheme.outlineVariant,
-              )
-            : null,
+        border: Border.all(
+          color: tone == FuzePanelTone.dark
+              ? const Color(0xFF465158)
+              : scheme.outlineVariant,
+        ),
       ),
       child: IconTheme.merge(
         data: IconThemeData(color: foreground),
@@ -56,23 +51,17 @@ class FuzePanel extends StatelessWidget {
 }
 
 class FuzeEyebrow extends StatelessWidget {
-  const FuzeEyebrow(this.text, {super.key, this.color, this.leading});
+  const FuzeEyebrow(this.text, {super.key, this.color});
 
   final String text;
   final Color? color;
-  final Widget? leading;
 
   @override
   Widget build(BuildContext context) => Row(
     crossAxisAlignment: CrossAxisAlignment.center,
     children: <Widget>[
-      if (leading != null) ...<Widget>[
-        leading!,
-        const SizedBox(width: 10),
-      ] else ...<Widget>[
-        Container(width: 22, height: 2, color: FuzeVpnTheme.signalDeep),
-        const SizedBox(width: 10),
-      ],
+      Container(width: 22, height: 2, color: FuzeVpnTheme.signalDeep),
+      const SizedBox(width: 10),
       Flexible(
         child: Text(
           text.toUpperCase(),
@@ -92,15 +81,11 @@ class FuzePageHeader extends StatelessWidget {
     super.key,
     required this.title,
     this.description,
-    this.eyebrow,
-    this.trailing,
     this.compact = false,
   });
 
   final String title;
   final String? description;
-  final String? eyebrow;
-  final Widget? trailing;
   final bool compact;
 
   @override
@@ -109,29 +94,14 @@ class FuzePageHeader extends StatelessWidget {
     child: Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: <Widget>[
-        if (eyebrow != null) ...<Widget>[
-          FuzeEyebrow(eyebrow!),
-          const SizedBox(height: 12),
-        ],
-        Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: <Widget>[
-            Expanded(
-              child: Semantics(
-                header: true,
-                child: FuzeAdaptiveText(
-                  title,
-                  style: compact
-                      ? Theme.of(context).textTheme.headlineSmall
-                      : Theme.of(context).textTheme.headlineLarge,
-                ),
-              ),
-            ),
-            if (trailing != null) ...<Widget>[
-              const SizedBox(width: 12),
-              trailing!,
-            ],
-          ],
+        Semantics(
+          header: true,
+          child: FuzeAdaptiveText(
+            title,
+            style: compact
+                ? Theme.of(context).textTheme.headlineSmall
+                : Theme.of(context).textTheme.headlineLarge,
+          ),
         ),
         if (description != null) ...<Widget>[
           const SizedBox(height: 10),
@@ -240,18 +210,10 @@ class FuzeAdaptiveText extends StatelessWidget {
 }
 
 class FuzeEmptyState extends StatelessWidget {
-  const FuzeEmptyState({
-    super.key,
-    required this.icon,
-    required this.title,
-    this.description,
-    this.action,
-  });
+  const FuzeEmptyState({super.key, required this.icon, required this.title});
 
   final IconData icon;
   final String title;
-  final String? description;
-  final Widget? action;
 
   @override
   Widget build(BuildContext context) => FuzePanel(
@@ -272,17 +234,6 @@ class FuzeEmptyState extends StatelessWidget {
           textAlign: TextAlign.center,
           style: Theme.of(context).textTheme.titleMedium,
         ),
-        if (description != null) ...<Widget>[
-          const SizedBox(height: 8),
-          Text(
-            description!,
-            textAlign: TextAlign.center,
-            style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
-          ),
-        ],
-        if (action != null) ...<Widget>[const SizedBox(height: 20), action!],
       ],
     ),
   );

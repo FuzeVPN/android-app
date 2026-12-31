@@ -94,7 +94,8 @@ internal class WireGuardController(
         val handshakeMillis: Long = HANDSHAKE_TIMEOUT_MS,
         /**
          * Each window of a connection that may use the stealth engine: Automatique's direct try, then
-         * each candidate. wireguard-go sends an initiation every 5 s: a window sees at least two.
+         * each candidate. wireguard-go sends an initiation every 5 to 5.3 s, and a change of path sends
+         * none: a candidate reached that way may see a single one, up to 5.3 s after its window opens.
          */
         val stealthWindowMillis: Long = STEALTH_WINDOW_MS,
         /** What such a connection allows beside its windows: the start, the engine's included, and the final stop. */
@@ -141,12 +142,6 @@ internal class WireGuardController(
     /** Whether the last connect tried the stealth engine (its handshake timeout is then stealth's). */
     @Volatile
     private var stealthAttempted = false
-
-    init {
-        // A safety net: no instance of an earlier controller can outlive this one's start. Without
-        // the engine, or before GoBackend loaded it, this calls nothing that could load it.
-        postToWorker { stealthEngine.stopAll() }
-    }
 
     /**
      * What the first handshake of [activeTunnel] proved. Written on the engine worker only:
@@ -195,7 +190,7 @@ internal class WireGuardController(
      * reject a snapshot when its account key changed after it was armed.
      * A storage read on the caller thread: it never waits for the engine.
      */
-    fun existingIdentityFingerprint(accountId: String, amnezia: Boolean = false): String = run {
+    fun existingIdentityFingerprint(accountId: String, amnezia: Boolean = false): String {
         val slot = try {
             identitySlot(accountId, amnezia)
         } catch (error: Exception) {
@@ -211,16 +206,16 @@ internal class WireGuardController(
         } catch (error: Exception) {
             throw VpnNativeException("wireguard_identity_invalid", error)
         }
-        wireGuardIdentityFingerprint(publicKey)
+        return wireGuardIdentityFingerprint(publicKey)
     }
 
     /** Evidence from the key actually loaded into this proven tunnel; never waits for the engine. */
-    fun currentConnectionIdentityFingerprint(accountId: String, amnezia: Boolean = false): String = run {
+    fun currentConnectionIdentityFingerprint(accountId: String, amnezia: Boolean = false): String {
         val identity = provenConnection?.takeIf { it.amnezia == amnezia }?.identity
         if (isOperationUncertain() || !isConnected() || identity?.first != accountId) {
             throw VpnNativeException("wireguard_identity_unavailable")
         }
-        identity.second
+        return identity.second
     }
 
     /**
@@ -233,6 +228,7 @@ internal class WireGuardController(
      * tunnel is never torn down between two tries: only its peer's endpoint and the engine's
      * outbound change (furtif contract §2.4).
      * [stealthReady]: a direct tunnel that [moveToStealth] may later move to the stealth engine.
+     * [awaitHost]: brings Android's VPN service up, on the worker, just before the backend that needs it.
      */
     fun connect(
         request: WireGuardRequest,
@@ -242,6 +238,7 @@ internal class WireGuardController(
         timing: NativeConnectionTiming.TraceContext? = null,
         stealth: StealthPlan? = null,
         stealthReady: Boolean = false,
+        awaitHost: () -> Unit = {},
     ): Boolean {
         if (request.amnezia != null && (stealth != null || request.transport != WireGuardTransport.DIRECT)) {
             throw VpnNativeException("wireguard_configuration_invalid")
@@ -252,7 +249,8 @@ internal class WireGuardController(
         }
         val attempt = plan?.let { StealthAttempt(it, request.transport == WireGuardTransport.AUTO, timeouts) }
         return runBackend(attempt?.boundMillis ?: timeouts.connectMillis, ownsTunnel = true) {
-            connectOnWorker(request, excludedApplications, isCurrent, requireExistingIdentity, timing, attempt, stealthReady)
+            connectOnWorker(request, excludedApplications, isCurrent, requireExistingIdentity, timing, attempt, stealthReady,
+                awaitHost)
         }
     }
 
@@ -264,6 +262,7 @@ internal class WireGuardController(
         timing: NativeConnectionTiming.TraceContext?,
         attempt: StealthAttempt?,
         stealthReady: Boolean,
+        awaitHost: () -> Unit,
     ): Boolean {
         val entered = System.nanoTime()
         if (!isCurrent()) throw VpnNativeException("session_operation_cancelled")
@@ -292,6 +291,11 @@ internal class WireGuardController(
         val directConfiguration = NativeConnectionTiming.span(timing, "wireguard_identity_config") {
             buildConfiguration(request, privateKey, excludedApplications, listenPort = listenPort)
         }
+        val peerKey = try {
+            Key.fromBase64(request.serverPublicKey)
+        } catch (error: Exception) {
+            throw VpnNativeException("wireguard_configuration_invalid", error)
+        }
         val identityFingerprint = wireGuardIdentityFingerprint(KeyPair(Key.fromBase64(privateKey)).publicKey.toBase64())
         val tunnel = ManagedTunnel(TUNNEL_NAME, onDown = ::tunnelDown) {
             if (!stopping && isCurrent()) onUnexpectedTunnelDown()
@@ -312,6 +316,8 @@ internal class WireGuardController(
             throughEngine
         } else directConfiguration
         try {
+            // Not before: the service stays after a failure, and every refusal above must leave none.
+            if (isCurrent()) awaitHost()
             NativeConnectionTiming.span(timing, "wireguard_native_start") {
                 val amnezia = request.amnezia
                 if (amnezia == null) activateBackend(tunnel, configuration, isCurrent)
@@ -336,12 +342,6 @@ internal class WireGuardController(
             throw error
         }
 
-        val peerKey = try {
-            Key.fromBase64(request.serverPublicKey)
-        } catch (error: Exception) {
-            safeStop(tunnel)
-            throw VpnNativeException("wireguard_configuration_invalid", error)
-        }
         val activation = try {
             NativeConnectionTiming.span(timing, "wireguard_handshake_wait") {
                 if (attempt == null || listenPort == null) {
@@ -489,7 +489,6 @@ internal class WireGuardController(
         stealthEngine.stopAll()
         val candidates = attempt.candidates
         var index = 0
-        var instanceRetried = false
         while (true) {
             val config = StealthEngine.startConfig(listenPort, destination, candidates[index])
             requireUnexpiredEntries(attempt.plan.entries.validUntil)
@@ -508,11 +507,6 @@ internal class WireGuardController(
                         throw error
                     }
                     return session
-                }
-                // An instance no stop reached: the safety net, once.
-                handle == StealthEngine.INSTANCE_EXISTS && !instanceRetried -> {
-                    instanceRetried = true
-                    stealthEngine.stopAll()
                 }
                 handle == StealthEngine.CONFIG_INVALID && index + 1 < candidates.size -> index++
                 else -> throw VpnNativeException(StealthEngine.UNAVAILABLE)

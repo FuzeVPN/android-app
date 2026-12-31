@@ -73,11 +73,7 @@ class ConnectionPage extends StatelessWidget {
             alignment: AlignmentDirectional.centerStart,
             child: FilledButton(
               key: const ValueKey('connection-error-account'),
-              onPressed:
-                  controller.isGuestActionBusy ||
-                      controller.isAuthenticating ||
-                      controller.isIdentityBusy ||
-                      controller.isConnecting
+              onPressed: _accountAccessHeld(controller)
                   ? null
                   : () => _accountAccess(controller).open(context),
               child: Text(context.copy(_accountAccess(controller).label)),

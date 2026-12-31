@@ -3,11 +3,14 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:fuzevpn_android/app_controller.dart';
 import 'package:fuzevpn_android/app_theme.dart';
 import 'package:fuzevpn_android/billing_controller.dart';
 import 'package:fuzevpn_android/core/device_profile.dart';
+import 'package:fuzevpn_android/core/models.dart';
 import 'package:fuzevpn_android/core/play_billing.dart';
 import 'package:fuzevpn_android/core/public_links.dart';
+import 'package:fuzevpn_android/features/billing/premium_offer_widgets.dart';
 import 'package:fuzevpn_android/features/billing/subscription_card.dart';
 import 'package:fuzevpn_android/l10n/app_copy.dart';
 import 'package:fuzevpn_android/l10n/app_languages.dart';
@@ -152,39 +155,34 @@ void main() {
       ('tablet', const Size(800, 1280)),
       ('desktop', const Size(1280, 800)),
     ]) {
-      testWidgets(
-        'billing review with fixture prices on ${review.$1}',
-        (tester) async {
-          tester.view.physicalSize = review.$2;
-          tester.view.devicePixelRatio = 1;
-          addTearDown(tester.view.resetPhysicalSize);
-          addTearDown(tester.view.resetDevicePixelRatio);
-          final fixture = _BillingFixture();
-          addTearDown(fixture.controller.dispose);
-          await tester.pumpWidget(
-            RepaintBoundary(
-              key: const ValueKey('billing-review-screen'),
-              child: _app(fixture.controller, review: true),
-            ),
-          );
-          await _openPlans(tester);
-          await tester.tap(
-            find.byKey(const ValueKey('subscription-plan-yearly')),
-          );
-          await tester.pumpAndSettle();
-          expect(fixture.gateway.launchedPlans, isEmpty);
-          expect(find.text('REVUE UI · PRIX DE TEST'), findsOneWidget);
-          expect(tester.takeException(), isNull);
-          await expectLater(
-            find.byKey(const ValueKey('billing-review-screen')),
-            matchesGoldenFile(
-              '../../build/reports/play-billing-integration-2026-10-03/ui/'
-              'subscription_${review.$1}_test_prices.png',
-            ),
-          );
-        },
-        tags: <String>['billing-review'],
-      );
+      testWidgets('billing review with fixture prices on ${review.$1}', (
+        tester,
+      ) async {
+        tester.view.physicalSize = review.$2;
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.resetPhysicalSize);
+        addTearDown(tester.view.resetDevicePixelRatio);
+        final fixture = _BillingFixture();
+        addTearDown(fixture.controller.dispose);
+        await tester.pumpWidget(
+          RepaintBoundary(
+            key: const ValueKey('billing-review-screen'),
+            child: _app(fixture.controller, review: true),
+          ),
+        );
+        await _openPlans(tester);
+        await _choose(tester, 'yearly');
+        expect(fixture.gateway.launchedPlans, isEmpty);
+        expect(find.text('REVUE UI · PRIX DE TEST'), findsOneWidget);
+        expect(tester.takeException(), isNull);
+        await expectLater(
+          find.byKey(const ValueKey('billing-review-screen')),
+          matchesGoldenFile(
+            '../../build/reports/play-billing-integration-2026-10-03/ui/'
+            'subscription_${review.$1}_test_prices.png',
+          ),
+        );
+      }, tags: <String>['billing-review']);
     }
   }
 
@@ -213,8 +211,7 @@ void main() {
       expect(_continueButton(tester).onPressed, isNull);
       expect(fixture.gateway.launchedPlans, isEmpty);
 
-      await tester.tap(find.byKey(const ValueKey('subscription-plan-yearly')));
-      await tester.pumpAndSettle();
+      await _choose(tester, 'yearly');
       expect(_continueButton(tester).onPressed, isNotNull);
       expect(fixture.gateway.launchedPlans, isEmpty);
       final copy = AppLocalizations.of(
@@ -244,8 +241,7 @@ void main() {
       await tester.pumpWidget(_app(fixture.controller));
       await _openPlans(tester);
       expect(find.text(_monthly.formattedPrice), findsOneWidget);
-      await tester.tap(find.byKey(const ValueKey('subscription-plan-monthly')));
-      await tester.pumpAndSettle();
+      await _choose(tester, 'monthly');
       expect(_continueButton(tester).onPressed, isNull);
       final copy = AppLocalizations.of(
         tester.element(find.byKey(const ValueKey('subscription-selection'))),
@@ -385,8 +381,7 @@ void main() {
       find.byKey(const ValueKey('subscription-trial-monthly')),
       findsNothing,
     );
-    await tester.tap(find.byKey(const ValueKey('subscription-plan-monthly')));
-    await tester.pumpAndSettle();
+    await _choose(tester, 'monthly');
     expect(find.text(copy.billing_trialStart), findsNothing);
     expect(find.text(copy.billing_continue), findsOneWidget);
     expect(
@@ -453,14 +448,15 @@ void main() {
   });
 
   testWidgets(
-    'changing accounts closes the old selection before another action',
+    'changing accounts drops the old selection of the Premium page before '
+    'another action',
     (tester) async {
       final fixture = _BillingFixture();
       addTearDown(fixture.controller.dispose);
       await tester.pumpWidget(_app(fixture.controller));
       await _openPlans(tester);
-      await tester.tap(find.byKey(const ValueKey('subscription-plan-monthly')));
-      await tester.pumpAndSettle();
+      await _choose(tester, 'monthly');
+      expect(_continueButton(tester).onPressed, isNotNull);
       fixture.account = BillingAccount(
         userId: 'second-user',
         accessToken: 'second-session',
@@ -468,11 +464,13 @@ void main() {
       );
       fixture.controller.syncAccount();
       await tester.pumpAndSettle();
-      expect(
-        find.byKey(const ValueKey('subscription-selection')),
-        findsNothing,
-      );
+      // The new account gets the plans, and chooses again.
+      expect(fixture.gateway.catalogRequests, 2);
+      expect(fixture.controller.purchaseAllowed, isTrue);
+      expect(_continueButton(tester).onPressed, isNull);
       expect(fixture.gateway.launchedPlans, isEmpty);
+      await _choose(tester, 'monthly');
+      expect(_continueButton(tester).onPressed, isNotNull);
       expect(tester.takeException(), isNull);
     },
   );
@@ -609,7 +607,7 @@ void main() {
     });
   }
 
-  testWidgets('A07-billing-02 a refused checkout turns the plan sheet into '
+  testWidgets('A07-billing-02 a refused checkout turns the Premium page into '
       'Play management', (tester) async {
     final fixture = _BillingFixture()
       ..gateway.launchError = const PlayBillingException('already_owned');
@@ -617,12 +615,11 @@ void main() {
     await tester.pumpWidget(_app(fixture.controller));
     await _openPlans(tester);
     expect(
-      find.byKey(const ValueKey('subscription-selection-manage')),
+      find.byKey(const ValueKey('subscription-paywall-manage')),
       findsNothing,
     );
     fixture.gateway.owned = [_receipt('unbound', owner: null)];
-    await tester.tap(find.byKey(const ValueKey('subscription-plan-monthly')));
-    await tester.pumpAndSettle();
+    await _choose(tester, 'monthly');
     await tester.ensureVisible(
       find.byKey(const ValueKey('subscription-continue')),
     );
@@ -635,7 +632,7 @@ void main() {
     );
     expect(find.text(copy.billing_purchaseRefused), findsNothing);
     expect(find.text(copy.billing_restoreEmpty), findsNothing);
-    final manage = find.byKey(const ValueKey('subscription-selection-manage'));
+    final manage = find.byKey(const ValueKey('subscription-paywall-manage'));
     await tester.ensureVisible(manage);
     await tester.tap(manage);
     await tester.pumpAndSettle();
@@ -643,7 +640,7 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
-  testWidgets('on a TV, the card and the plan sheet give the address and the '
+  testWidgets('on a TV, the card and the Premium page give the address and the '
       'QR code of Play management', (tester) async {
     final fixture = _BillingFixture();
     addTearDown(fixture.controller.dispose);
@@ -675,33 +672,10 @@ void main() {
     fixture.gateway.owned = [_receipt('unbound', owner: null)];
     await fixture.controller.restorePurchases();
     await tester.pumpAndSettle();
-    await expectAddress('subscription-selection-manage');
+    await expectAddress('subscription-paywall-manage');
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
     await expectAddress('subscription-manage');
-    expect(tester.takeException(), isNull);
-  });
-
-  testWidgets('closing the plan sheet during the preparation never opens '
-      'Play', (tester) async {
-    final fixture = _BillingFixture();
-    addTearDown(fixture.controller.dispose);
-    await tester.pumpWidget(_app(fixture.controller));
-    await _openPlans(tester);
-    await tester.tap(find.byKey(const ValueKey('subscription-plan-monthly')));
-    await tester.pumpAndSettle();
-    final held = fixture.api.heldContext = Completer<void>();
-    await tester.ensureVisible(
-      find.byKey(const ValueKey('subscription-continue')),
-    );
-    await tester.tap(find.byKey(const ValueKey('subscription-continue')));
-    await tester.pump();
-    await tester.binding.handlePopRoute();
-    held.complete();
-    await tester.pumpAndSettle();
-    expect(find.byKey(const ValueKey('subscription-selection')), findsNothing);
-    expect(fixture.gateway.launchedPlans, isEmpty);
-    expect(fixture.controller.isBusy, isFalse);
     expect(tester.takeException(), isNull);
   });
 
@@ -822,8 +796,10 @@ void main() {
     );
   }
 
-  testWidgets('wide dark display uses a bounded dialog', (tester) async {
-    tester.view.physicalSize = const Size(1024, 900);
+  testWidgets('wide dark display bounds the content of the Premium page', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(1920, 1080);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
@@ -831,12 +807,9 @@ void main() {
     addTearDown(fixture.controller.dispose);
     await tester.pumpWidget(_app(fixture.controller, dark: true));
     await _openPlans(tester);
-    expect(find.byType(Dialog), findsOneWidget);
     expect(
-      tester
-          .getSize(find.byKey(const ValueKey('subscription-selection')))
-          .width,
-      lessThanOrEqualTo(560),
+      tester.getSize(find.byType(PremiumOfferLayout)).width,
+      lessThanOrEqualTo(1120),
     );
     expect(tester.takeException(), isNull);
   });
@@ -844,6 +817,13 @@ void main() {
 
 Future<void> _openPlans(WidgetTester tester) async {
   await tester.tap(find.byKey(const ValueKey('subscription-open')));
+  await tester.pumpAndSettle();
+}
+
+Future<void> _choose(WidgetTester tester, String plan) async {
+  final target = find.byKey(ValueKey('subscription-plan-$plan'));
+  await tester.ensureVisible(target);
+  await tester.tap(target);
   await tester.pumpAndSettle();
 }
 
@@ -906,12 +886,43 @@ Widget _app(
         ],
         child: SingleChildScrollView(
           padding: const EdgeInsets.all(16),
-          child: SubscriptionCard(controller: controller),
+          child: SubscriptionCard(
+            controller: controller,
+            appController: _AppController(controller),
+          ),
         ),
       ),
     ),
   ),
 );
+
+/// The signed-in account of the account page, around its [billing].
+class _AppController extends ChangeNotifier implements VpnAppController {
+  _AppController(this.billing);
+
+  @override
+  final BillingController billing;
+  @override
+  final UserProfile profile = UserProfile(
+    userId: 'first-user',
+    identityKind: 'registered',
+    profileRedacted: false,
+    canManageAccount: true,
+    canClaimAccount: false,
+    canUseVpn: false,
+    email: 'registered@example.invalid',
+    firstName: 'Fixture',
+  );
+  @override
+  bool get isSignedIn => true;
+  @override
+  bool get isGuestActionBusy => false;
+  @override
+  String? get guestMessageKey => null;
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 class _BillingFixture {
   _BillingFixture() {
@@ -1014,7 +1025,6 @@ PlaySubscriptionPlan _withTrial(PlaySubscriptionPlan recurring) =>
 
 class _BillingApi implements BillingApiRepository {
   bool contextUnavailable = false;
-  Completer<void>? heldContext;
   Completer<void>? heldSubscription;
   int subscriptionRequests = 0;
   int contextRequests = 0;
@@ -1032,7 +1042,6 @@ class _BillingApi implements BillingApiRepository {
   @override
   Future<BillingPurchaseContext> getPurchaseContext(String token) async {
     contextRequests++;
-    await heldContext?.future;
     if (contextUnavailable) throw const PlayBillingException('unavailable');
     return const BillingPurchaseContext(
       obfuscatedAccountId: 'opaque-owner',

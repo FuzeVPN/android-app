@@ -80,12 +80,12 @@ class StealthAvailability {
     required StealthEngineVersion this.engineMinVersion,
   }) : available = true;
 
-  /// `{"available":false}` has exactly that one member. An offered mode names
-  /// its locations, its transports and the `xray-core` minimum version.
+  /// `"available":false` is enough, whatever else is sent with it. An offered
+  /// mode names its locations, its transports and the `xray-core` minimum
+  /// version.
   factory StealthAvailability.fromJson(Map<String, dynamic> json) {
     final Object? available = json['available'];
     if (available == false) {
-      if (json.length != 1) throw const FormatException('invalid_stealth');
       return const StealthAvailability.unavailable();
     }
     if (available != true) throw const FormatException('invalid_stealth');

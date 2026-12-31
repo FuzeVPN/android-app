@@ -680,6 +680,7 @@ class _GoogleAuthenticationPageState extends State<GoogleAuthenticationPage> {
             textDirection: TextDirection.ltr,
             autocorrect: false,
             enableSuggestions: false,
+            enableIMEPersonalizedLearning: false,
             keyboardType: TextInputType.visiblePassword,
             textCapitalization: TextCapitalization.characters,
             validator: (value) => value == null || value.trim().isEmpty

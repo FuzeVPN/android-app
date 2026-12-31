@@ -27,6 +27,7 @@ CASES = {
     "UnmetClass": '    @BeforeClass public static void before() { Assume.assumeTrue("fixture", false); }\n' + PASSED.format(1),
     "Omitted": PASSED.format(1) + '    @Ignore("fixture") @Test public void omitted() {}\n',
     "Failed": PASSED.format(1) + '    @Test public void failed() { Assert.fail("fixture"); }\n',
+    "Killed": PASSED.format(1) + "    @Test public void passed2() { Runtime.getRuntime().halt(0); }\n",
 }
 
 
@@ -56,9 +57,10 @@ class HostJUnitRunnerTests(unittest.TestCase):
         subprocess.run([javac, "-cp", cls.classpath, "-d", str(cls.root), *map(str, sources)], check=True,
                        capture_output=True, timeout=120)
 
-    def execute(self, *classes):
-        result = subprocess.run([self.java, "-cp", self.classpath, str(RUNNER), *classes], capture_output=True,
-                                text=True, encoding="utf-8", errors="replace", timeout=120)
+    def execute(self, *classes, shards=1):
+        spread = [f"-Dhost.shards={shards}", f"-Dhost.runner={RUNNER}"] if shards > 1 else []
+        result = subprocess.run([self.java, *spread, "-cp", self.classpath, str(RUNNER), *classes],
+                                capture_output=True, text=True, encoding="utf-8", errors="replace", timeout=120)
         log = self.root / "junit.log"
         log.write_text(result.stdout, encoding="utf-8")
         return result.returncode, log, result.stdout + result.stderr
@@ -82,6 +84,27 @@ class HostJUnitRunnerTests(unittest.TestCase):
                     support.host_junit_counts(log, 0)
                 if name != "Failed":  # That log has no "OK" line at all.
                     self.assertIn(counts, str(refused.exception))
+
+    def test_a_spread_run_counts_every_case_once(self):
+        # "passed1" and "passed2" have hash codes of different parity: each share gets one case of every class.
+        code, log, output = self.execute("Complete", shards=2)
+        self.assertEqual(0, code, output)
+        self.assertEqual({"total": 2, "passed": 2, "skipped": 0, "assumptionUnmet": 0}, support.host_junit_counts(log, 2))
+
+    def test_a_share_without_a_case_does_not_fail_the_run(self):
+        code, log, output = self.execute("Complete", shards=5)
+        self.assertEqual(0, code, output)
+        self.assertEqual({"total": 2, "passed": 2, "skipped": 0, "assumptionUnmet": 0}, support.host_junit_counts(log, 2))
+
+    def test_a_spread_run_fails_and_shows_the_console_of_the_share_that_did(self):
+        for name, shown in [("Failed", "java.lang.AssertionError: fixture"), ("Unmet", "assumption-unmet=1"),
+                            ("Killed", "Share ")]:  # That JVM dies without a word, and with exit code 0.
+            with self.subTest(name=name):
+                code, log, output = self.execute("Complete", name, shards=2)
+                self.assertEqual(1, code, output)
+                self.assertIn(shown, output)
+                with self.assertRaises(support.ValidationError):
+                    support.host_junit_counts(log, 0)
 
     def test_a_run_without_a_class_is_refused(self):
         self.assertNotEqual(0, self.execute()[0])

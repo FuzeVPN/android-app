@@ -464,7 +464,7 @@ void main() {
       // location of the tunnel.
       h.tunnel.emit(
         VpnRuntimeState.fromWire(<Object?, Object?>{
-          'phase': 'error',
+          'status': 'error',
           'protocol': 'wireguard',
           'message_code': 'wireguard_stop_timeout',
           'location_id': frankfurt.id,
@@ -484,7 +484,7 @@ void main() {
       // An error that left no tunnel hides nothing.
       h.tunnel.emit(
         VpnRuntimeState.fromWire(const <Object?, Object?>{
-          'phase': 'error',
+          'status': 'error',
           'protocol': 'wireguard',
           'message_code': 'wireguard_handshake_timeout',
         }),

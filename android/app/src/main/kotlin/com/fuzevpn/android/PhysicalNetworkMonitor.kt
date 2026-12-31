@@ -40,8 +40,7 @@ internal class PhysicalNetworkMonitor(private val connectivity: ConnectivityMana
                 onChange()
             }
 
-            override fun onAvailable(network: Network) = report(network)
-
+            // Always follows onAvailable, which knows nothing of the network (Android 8 and later).
             override fun onCapabilitiesChanged(network: Network, capabilities: NetworkCapabilities) =
                 report(network, capabilities)
 

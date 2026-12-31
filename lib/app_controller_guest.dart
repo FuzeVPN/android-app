@@ -549,11 +549,6 @@ extension GuestAccountsController on VpnAppController {
     if (!_disposed) _logoutUnlessAdopted(session);
   }
 
-  Future<bool> _beginGuestPurchase(PlaySubscriptionPlan plan) =>
-      _runGuestPurchase(plan: plan);
-
-  Future<bool> _restoreGuestPurchases() => _runGuestPurchase();
-
   /// Without a [plan] only restore existing purchases. Both flows keep the
   /// same owner even when a technical guest gives way to the paying one.
   Future<bool> _runGuestPurchase({PlaySubscriptionPlan? plan}) async {

@@ -376,9 +376,22 @@ extension _AccountRestoration on VpnAppController {
           return save();
         });
 
+    Future<DeviceList> readDevices() => _resendPassingRefusal(
+      () => _authorized(_api.listDevices, check: check),
+      check: check,
+      harmless: true,
+    );
+
+    final offline = _restoration.offline;
+    final devicesRead = _devices.begin(operation);
+    final doubt = _inventory.settleableDoubt;
     bool published = false;
     try {
-      final restoredProfile = await _restoreProfileOrFindTunnel(check);
+      // The devices are asked right behind the profile: the account opens after
+      // the longer of the two requests, not their sum.
+      final askedProfile = _restoreProfileOrFindTunnel(check);
+      final askedDevices = readDevices()..ignore();
+      final restoredProfile = await askedProfile;
       check();
       final userId = restoredProfile.userId;
       if (expectedUserId != null && userId != expectedUserId) {
@@ -455,16 +468,19 @@ extension _AccountRestoration on VpnAppController {
       }
       DeviceList restoredDevices = const DeviceList(limit: 2, devices: []);
       var listed = false;
-      final devicesRead = _devices.begin(operation);
-      final doubt = _inventory.settleableDoubt;
+      var silent = false;
       try {
-        restoredDevices = await _resendPassingRefusal(
-          () => _authorized(_api.listDevices, check: check),
-          check: check,
-          harmless: true,
-        );
+        // A prepared tunnel offered meanwhile may have taken away the network
+        // that carried the first request.
+        restoredDevices =
+            await (offline?.account == null ? askedDevices : readDevices())
+                .timeout(VpnDeviceDoubt._doubtWait);
         check();
         listed = true;
+      } on TimeoutException {
+        // Asked again below, once the account is shown.
+        check();
+        silent = true;
       } on ApiFailure catch (error) {
         check();
         // As a profile refused below: its guest resumes, or the session ends.
@@ -474,8 +490,6 @@ extension _AccountRestoration on VpnAppController {
         if (devicesRead.current) {
           _setApiFailureNotice(error);
         }
-      } finally {
-        devicesRead.finish();
       }
       DeviceLocationMigration? migration;
       if (restoredDevice != null) {
@@ -562,10 +576,10 @@ extension _AccountRestoration on VpnAppController {
       }
       _noticeClockAhead(session);
       _tellDeviceRemoved();
+      if (silent) unawaited(_refreshDevices(quiet: true));
       // Every account publication ends here: a catalogue missed before it
       // (offline start, failed reload) is loaded now, in the background.
       _reloadCatalogueIfMissing();
-      unawaited(_refreshOpenVpnCertificate());
       _scheduleSessionUpgrade();
       _renewGuestAhead();
       published = true;
@@ -607,6 +621,7 @@ extension _AccountRestoration on VpnAppController {
       notice = _nativeNotice(error.code);
       return false;
     } finally {
+      devicesRead.finish();
       if (_restoration.release(owner, published: published)) {
         // Every admitted session (startup, sign-in, registration, Google,
         // guest) reads whether Stealth is offered, once it is signed in.

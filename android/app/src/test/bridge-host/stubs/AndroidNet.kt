@@ -99,8 +99,9 @@ open class ConnectivityManager {
      */
     open val activeNetworkInfo: NetworkInfo? get() =
         synchronized(lock) { listedDefault()?.let { physicalInfo(it) } }.also { defaultReads.incrementAndGet() }
-    /** Every listed network. */
-    open val allNetworks: Array<Network> get() = synchronized(lock) { (physicalNetworks + listOfNotNull(vpn)).toTypedArray() }
+    /** Every listed network; each read is counted in [inventories]. */
+    open val allNetworks: Array<Network> get() =
+        synchronized(lock) { (physicalNetworks + listOfNotNull(vpn)).toTypedArray() }.also { inventories.incrementAndGet() }
     /** The default network of this app: a VPN that covers it, otherwise the physical default one. */
     open val activeNetwork: Network? get() = synchronized(lock) { listedDefault().let { if (vpnCoversApp) vpn ?: it else it } }
     companion object {
@@ -130,6 +131,7 @@ open class ConnectivityManager {
          * test waits for one more to know that a look completed.
          */
         val defaultReads = AtomicInteger()
+        val inventories = AtomicInteger()
         /** Another app's VPN network, listed while set, or this app's own once its process died ([vpnIsOurs]). */
         @Volatile var vpn: Network? = null
         @Volatile var vpnIsOurs = false

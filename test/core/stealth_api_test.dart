@@ -152,10 +152,14 @@ void main() {
       expect(request.body, isNull);
     });
 
-    test(
-      '{"available":false} exactement : le mode n est pas proposé',
-      () async {
-        transport.answer(200, <String, Object?>{'available': false});
+    test('available:false suffit : le mode n est pas proposé', () async {
+      for (final Map<String, Object?> others in <Map<String, Object?>>[
+        <String, Object?>{},
+        <String, Object?>{'reason': 'maintenance'},
+        <String, Object?>{'location_ids': <String>[]},
+        <String, Object?>{'engine': null},
+      ]) {
+        transport.answer(200, <String, Object?>{'available': false, ...others});
 
         final StealthAvailability availability = await client
             .stealthAvailability('session-token');
@@ -164,16 +168,13 @@ void main() {
         expect(availability.locationIds, isEmpty);
         expect(availability.engineMinVersion, isNull);
         expect(availability.acceptsEngine(engine), isFalse);
-      },
-    );
+      }
+    });
 
     test('refuse une réponse hors du contrat', () async {
       Map<String, Object?> offered(String key, Object? value) =>
           <String, Object?>{..._offered, key: value};
       for (final Object response in <Object>[
-        // available:false porte exactement un champ.
-        <String, Object?>{'available': false, 'location_ids': <String>[]},
-        <String, Object?>{'available': false, 'engine': null},
         <String, Object?>{'available': 'false'},
         <String, Object?>{'available': null},
         const <String, Object?>{},

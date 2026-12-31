@@ -25,6 +25,27 @@ void main() {
     },
   );
 
+  test(
+    'an operation whose owner changed refuses like a cancelled one',
+    () async {
+      final unheard = <Object>[];
+      Object? thrown;
+      await runZonedGuarded(() async {
+        final pending = Completer<void>();
+        final operation = _OwnedOperation(() => false);
+        try {
+          await operation.wait(pending.future);
+        } catch (error) {
+          thrown = error;
+        }
+        pending.completeError(StateError('late'));
+        await pumpEventQueue();
+      }, (error, _) => unheard.add(error));
+      expect(thrown, isA<SessionOperationCancelled>());
+      expect(unheard, isEmpty);
+    },
+  );
+
   test('a wait still reports the failure of what it waits for', () async {
     final failure = StateError('refused');
     await expectLater(
@@ -32,4 +53,11 @@ void main() {
       throwsA(same(failure)),
     );
   });
+}
+
+class _OwnedOperation extends SessionOperation {
+  _OwnedOperation(this.owned);
+  final bool Function() owned;
+  @override
+  bool get isCurrent => super.isCurrent && owned();
 }

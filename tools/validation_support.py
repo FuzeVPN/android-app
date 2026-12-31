@@ -382,12 +382,13 @@ HOST_BOUNDARY_FILES = {
 # guest renewal, system resume and stealth recovery, and on 13/12 for prepared
 # profiles and automatic selection, and on 25/12 for the audit of 24/12 (1.4.3).
 # tools/tests pins each floor to its @Test count.
-HOST_JUNIT_MINIMUMS = {"turnstile-bridge": 44, "command-epochs": 31, "bridge-host": 803}
+HOST_JUNIT_MINIMUMS = {"turnstile-bridge": 44, "command-epochs": 31, "bridge-host": 830}
 TURNSTILE_JAVASCRIPT_MINIMUM = 20
-# Cases the complete local validation of 1.0.0+80000 executed in its Flutter, Gradle
-# JVM and Python suites: a run with fewer has lost tests or ran a subset. tools/tests
+# Just under the 7134 Flutter, 971 Gradle JVM and 362 Python cases the complete local
+# validation of 30/12/2026 executed: a run with fewer has lost tests or ran a subset. The
+# margin lets a few obsolete cases go; raise these floors at each version. tools/tests
 # checks that the JVM and Python floors do not exceed the cases versioned in their sources.
-SUITE_MINIMUMS = {"flutter": 4003, "jvm": 538, "python": 238}
+SUITE_MINIMUMS = {"flutter": 7000, "jvm": 950, "python": 350}
 # Named cases of tools/test_wireguard_release_gate.ps1, which the runner runs
 # without -Only. native-libraries-approved proves that the AAR's wireguard-tools
 # executables are not packaged (A17-supply-chain-05).

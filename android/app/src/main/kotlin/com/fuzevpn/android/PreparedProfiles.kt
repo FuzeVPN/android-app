@@ -94,12 +94,4 @@ internal class PreparedProfiles(
         }
         return request
     }
-
-    fun clear(accountId: String, amnezia: Boolean? = null) {
-        val slots = buildSet {
-            if (amnezia != true) add(SecureStorageKeyPolicy.preparedProfile(accountId, amnezia = false))
-            if (amnezia != false) add(SecureStorageKeyPolicy.preparedProfile(accountId, amnezia = true))
-        }
-        store.updateSlotsAtomically(emptyMap(), slots)
-    }
 }

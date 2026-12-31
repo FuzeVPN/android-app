@@ -728,6 +728,97 @@ void main() {
     });
   });
 
+  group('a malformed city or country, only shown, withdraws nothing', () {
+    final malformed = <String, (Map<String, Object?>, String, String)>{
+      'an empty city': ({'city': ' '}, 'Paris paris-02', 'FR'),
+      'a city that is not text': ({'city': 42}, 'Paris paris-02', 'FR'),
+      'an endless city': ({'city': 'P' * 16385}, 'Paris paris-02', 'FR'),
+      'a lower case country': ({'country_code': 'fr'}, 'Paris', 'FR'),
+      'a country that is no code': ({'country_code': 'FRA'}, 'Paris', 'ZZ'),
+      'no city and no country': (
+        {'city': null, 'country_code': null},
+        'Paris paris-02',
+        'ZZ',
+      ),
+    };
+    for (final entry in malformed.entries) {
+      test(entry.key, () async {
+        final (change, city, country) = entry.value;
+        final rows = [
+          _location('paris-01'),
+          {
+            ..._location('paris-02', families: ['ipv4', 'ipv6']),
+            ...change,
+          },
+          _location('paris-03'),
+        ];
+        final list = await _devices([
+          for (final (index, row) in rows.indexed)
+            {'device_id': 'device-$index', 'name': 'Android', 'location': row},
+        ]);
+        for (final locations in [
+          await _catalogue(rows),
+          [for (final device in list.devices) device.location!],
+        ]) {
+          expect(locations.map((location) => location.id), [
+            'paris-01',
+            'paris-02',
+            'paris-03',
+          ]);
+          expect(locations[1].city, city);
+          expect(locations[1].countryCode, country);
+          expect(locations[1].displayName, 'Paris paris-02');
+          expect(locations[1].supportedProtocols, {
+            VpnProtocol.wireGuard,
+            VpnProtocol.openVpn,
+          });
+          expect(locations[1].supportsIpv6, isTrue);
+        }
+      });
+    }
+
+    test(
+      'a device without a usable label either shows its identifier',
+      () async {
+        final list = await _devices([
+          {
+            'device_id': 'device-123',
+            'location': {
+              ..._location('paris-01', displayName: '\t'),
+              'city': '',
+            },
+          },
+        ]);
+        expect(list.devices.single.location!.city, 'paris-01');
+      },
+    );
+
+    test('what identifies or drives a server is still required', () async {
+      for (final change in <Map<String, Object?>>[
+        {'id': null},
+        {'id': '../x'},
+        {'id': 'paris-01'},
+        {'display_name': null},
+        {'supported_protocols': 'wireguard'},
+      ]) {
+        final row = {..._location('paris-02'), 'city': '', ...change};
+        await expectLater(
+          _catalogue([_location('paris-01'), row]),
+          throwsA(isA<ApiProtocolException>()),
+          reason: '$change',
+        );
+        if (change['id'] == 'paris-01') continue;
+        await expectLater(
+          _devices([
+            {'device_id': 'device-123', 'location': row},
+          ]),
+          throwsA(isA<ApiProtocolException>()),
+          reason: '$change',
+        );
+      }
+    });
+  });
+
   group('A05-models-02 the model never invents a French device name', () {
     final cases = <String, (Object?, bool, String)>{
       'absent name': (null, false, ''),

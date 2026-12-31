@@ -1271,7 +1271,7 @@ void main() {
         addTearDown(h.close);
         h.store.session = _session;
         h.tunnel.initialState = VpnRuntimeState.fromWire({
-          'phase': 'connected',
+          'status': 'connected',
           'protocol': 'openvpn',
           'ip_families': ['ipv4', 'ipv6'],
         });
@@ -1640,6 +1640,70 @@ void main() {
     expect(find.text(l.verification_message), findsOneWidget);
     expect(resend, findsOneWidget);
   });
+
+  // A button that goes grey gives a keyboard's focus to the control used
+  // before: here the one that cancels the connection.
+  for (final bool canUseVpn in <bool>[false, true]) {
+    testWidgets('a second Enter on the resend button sends nothing more and '
+        'leaves the connection alone (VPN: $canUseVpn)', (tester) async {
+      tester.view.physicalSize = const Size(900, 1600);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final h = _UiHarness();
+      addTearDown(h.close);
+      h.store.session = _session;
+      h.api.profileResult = UserProfile(
+        userId: 'user-test',
+        email: 'client@example.test',
+        firstName: 'Client',
+        emailVerified: false,
+        hasSessionCapabilities: true,
+        canUseVpn: canUseVpn,
+      );
+      h.tunnel.initialState = VpnRuntimeState(
+        phase: VpnRuntimePhase.connecting,
+        protocol: VpnProtocol.wireGuard,
+        locationId: _frankfurt.id,
+      );
+      await h.controller.initialize();
+      await h.controller.setLocale(const Locale('fr'));
+      await tester.pumpWidget(
+        FuzeVpnApp(controller: h.controller, autoInitialize: false),
+      );
+      await tester.pump(const Duration(seconds: 1));
+      final l = lookupAppLocalizations(const Locale('fr'));
+      expect(
+        find.byType(VerificationBanner, skipOffstage: false),
+        canUseVpn ? findsNothing : findsOneWidget,
+      );
+      final cancel = find.widgetWithText(FilledButton, l.action_cancel);
+      final resend = find.ancestor(
+        of: find.text(l.verification_resend),
+        matching: find.bySubtype<TextButton>(),
+      );
+      Future<void> press(LogicalKeyboardKey key) async {
+        await tester.sendKeyEvent(key);
+        await tester.pump(const Duration(milliseconds: 200));
+      }
+
+      for (int i = 0; i < 10 && !focusIsIn(cancel); i++) {
+        await press(LogicalKeyboardKey.tab);
+      }
+      expect(focusIsIn(cancel), isTrue);
+      await press(LogicalKeyboardKey.tab);
+      expect(focusIsIn(resend), isTrue);
+      final answer = h.api.verificationRelease = Completer<void>();
+      await press(LogicalKeyboardKey.enter);
+      await press(LogicalKeyboardKey.enter);
+      expect(h.api.verificationResends, 1);
+      expect(h.tunnel.disconnectCalls, 0);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.connecting);
+      expect(focusIsIn(resend), isTrue);
+      answer.complete();
+      await tester.pump(const Duration(seconds: 1));
+      expect(tester.takeException(), isNull);
+    });
+  }
 
   // VM Android 17, 20/11/2026: another app's VPN took the place (or the VPN
   // was stopped in Android's settings). The status says so, not "not confirmed".
@@ -2227,6 +2291,16 @@ void main() {
       expect(tunnel.reads, 2);
       final failed = find.byKey(const ValueKey('split-tunnel-load-failed'));
       expect(failed, findsOneWidget);
+      // A screen reader hears why, and nothing else of the page.
+      final semantics = tester.ensureSemantics();
+      final reason = lookupAppLocalizations(
+        const Locale('fr'),
+      ).splitTunnel_loadFailed;
+      expect(
+        tester.getSemantics(find.text(reason)),
+        isSemantics(label: reason, isLiveRegion: true),
+      );
+      semantics.dispose();
       tunnel
         ..readFailure = null
         ..saved = <String>{'org.example.bank'};
@@ -5611,6 +5685,8 @@ class _UiHarness {
 }
 
 class _UiApi implements VpnApiRepository, DnsFilterApiRepository {
+  int verificationResends = 0;
+  Completer<void>? verificationRelease;
   DnsFilterSettings dnsFilterResult = const DnsFilterSettings(
     adBlocking: false,
     available: true,
@@ -5790,7 +5866,10 @@ class _UiApi implements VpnApiRepository, DnsFilterApiRepository {
   }
 
   @override
-  Future<void> resendVerification(String token) async {}
+  Future<void> resendVerification(String token) async {
+    verificationResends++;
+    await verificationRelease?.future;
+  }
 
   @override
   Future<void> revokeDevice({

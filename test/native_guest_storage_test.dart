@@ -241,13 +241,22 @@ void main() {
     },
   );
 
-  test(
-    'an account-only adapter cannot silently opt in to guest recovery',
-    () async {
-      final accountOnly = NativeSecureStore(_AccountOnlyStorage());
-      expect(await accountOnly.readGuestAutoResume(), isFalse);
+  test('an absent native side is reported, never read as an answer', () async {
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, null);
+    for (final Future<void> Function() call in <Future<void> Function()>[
+      () => store.readGuestAutoResume(),
+      () => store.writeGuestCredential(credential),
+      () => store.replaceGuestSession(
+        AuthSession(
+          accessToken: 'renewal-token-fixture',
+          expiresAt: DateTime.utc(2027),
+        ),
+        userId: 'guest-a',
+      ),
+    ]) {
       await expectLater(
-        accountOnly.writeGuestCredential(credential),
+        call(),
         throwsA(
           isA<NativeVpnException>().having(
             (error) => error.code,
@@ -256,24 +265,6 @@ void main() {
           ),
         ),
       );
-      await expectLater(
-        accountOnly.replaceGuestSession(
-          AuthSession(
-            accessToken: 'renewal-token-fixture',
-            expiresAt: DateTime.utc(2027),
-          ),
-          userId: 'guest-a',
-        ),
-        throwsA(
-          isA<NativeVpnException>().having(
-            (error) => error.code,
-            'code',
-            'native_bridge_unavailable',
-          ),
-        ),
-      );
-    },
-  );
+    }
+  });
 }
-
-class _AccountOnlyStorage extends Fake implements NativeStorageGateway {}

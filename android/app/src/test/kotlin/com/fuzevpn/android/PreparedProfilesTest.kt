@@ -145,18 +145,24 @@ class PreparedProfilesTest {
     }
 
     @Test fun revocationCanClearJustOneProfileOrBothWithoutGeneratingNewKeys() {
+        val lifecycle = SessionLifecycle()
+        val device = DeviceProfiles(store, controller, QuickTileProfileStore(store),
+            SessionStorage(store, lifecycle, ResumeDisplay {}), lifecycle) {}
+        val place = ProfileLocation(mapOf("account_id" to account, "device_id" to wireGuard.deviceId,
+            "location_id" to wireGuard.locationId))
+        store.writeSlot(SecureStorageKeyPolicy.currentDevice(account), wireGuard.deviceId)
         saveBoth()
         val key = controller.existingIdentityFingerprint(account)
         val amneziaKey = controller.existingIdentityFingerprint(account, amnezia = true)
-        profiles.clear(account, amnezia = true)
+        device.discardPreparedProfile(place, amnezia = true, lifecycle.ticket())
         assertNull(cached(true))
         assertEquals(wireGuard, cached(false))
         saveBoth()
-        profiles.clear(account, amnezia = false)
+        device.discardPreparedProfile(place, amnezia = false, lifecycle.ticket())
         assertNull(cached(false))
         assertEquals(amnezia, cached(true))
         saveBoth()
-        profiles.clear(account)
+        device.clearProfiles(account)
         assertNull(cached(false))
         assertNull(cached(true))
         assertEquals(key, controller.existingIdentityFingerprint(account))

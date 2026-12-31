@@ -561,6 +561,18 @@ void main() {
         expect(find.byType(BottomSheet), findsNothing);
         await _tapDiagnostic(tester, 'appearance-settings');
         await tester.pumpAndSettle();
+        final semantics = tester.ensureSemantics();
+        final sheet = find.byType(BottomSheet);
+        final appearance = AppLocalizations.of(
+          tester.element(sheet),
+        ).settings_appearance;
+        expect(
+          tester.getSemantics(
+            find.descendant(of: sheet, matching: find.text(appearance)),
+          ),
+          isSemantics(label: appearance, isHeader: true),
+        );
+        semantics.dispose();
         final dark = find.byKey(const ValueKey('theme-dark'));
         await tester.ensureVisible(dark);
         await tester.pumpAndSettle();

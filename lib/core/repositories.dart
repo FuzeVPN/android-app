@@ -614,10 +614,9 @@ class VpnRuntimeState {
   static const String stealthRecoveryStalledCode = 'stealth_recovery_stalled';
 
   factory VpnRuntimeState.fromWire(Map<Object?, Object?> value) {
-    final Object? rawPhase = value['phase'] ?? value['status'];
+    final Object? rawPhase = value['status'];
     final Object? rawProtocol = value['protocol'];
-    final Object? rawMessageCode =
-        value['messageCode'] ?? value['message_code'];
+    final Object? rawMessageCode = value['message_code'];
     final VpnProtocol? protocol = rawProtocol is String
         ? VpnProtocol.fromApi(rawProtocol)
         : null;

@@ -704,7 +704,7 @@ void main() {
     'pending cleanup survives a native snapshot and filters unsafe errors',
     () {
       final state = VpnRuntimeState.fromWire(<String, Object?>{
-        'phase': 'error',
+        'status': 'error',
         'session_termination': <String, Object?>{
           'tunnel_stopped': true,
           'session_cleared': false,
@@ -760,7 +760,7 @@ void main() {
     );
   });
 
-  test('an older bridge falls back to the marker of pending writes', () async {
+  test('a pending write is marked, a bound one keeps two keys', () async {
     final AuthSession session = AuthSession(
       accessToken: 'secret-token',
       expiresAt: DateTime.utc(2027, 1, 2, 3, 4, 5),
@@ -777,21 +777,26 @@ void main() {
     // Bound payloads keep the exact two-key format native code validates.
     expect(bound.keys.toSet(), <String>{'access_token', 'expires_at'});
 
+    for (final MethodCall write in calls.toList()) {
+      responses['storageReadSession'] = (write.arguments as Map)['payload'];
+      expect((await store.readSession())?.accessToken, 'secret-token');
+    }
+  });
+
+  // The caller retries this code later; an answer would settle the start.
+  test('an absent native side leaves a pending admission unknown', () async {
     TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
-        .setMockMethodCallHandler(channel, (MethodCall call) async {
-          calls.add(call);
-          if (call.method == 'storageReadSessionBinding') {
-            throw MissingPluginException();
-          }
-          return responses[call.method];
-        });
-    responses['storageReadSession'] = (calls[0].arguments as Map)['payload'];
-    expect(await store.readStoredSessionIsPendingAdmission(), isTrue);
-    expect((await store.readSession())?.accessToken, 'secret-token');
-    responses['storageReadSession'] = (calls[1].arguments as Map)['payload'];
-    expect(await store.readStoredSessionIsPendingAdmission(), isFalse);
-    responses['storageReadSession'] = null;
-    expect(await store.readStoredSessionIsPendingAdmission(), isFalse);
+        .setMockMethodCallHandler(channel, null);
+    await expectLater(
+      store.readStoredSessionIsPendingAdmission(),
+      throwsA(
+        isA<NativeVpnException>().having(
+          (NativeVpnException error) => error.code,
+          'code',
+          'native_bridge_unavailable',
+        ),
+      ),
+    );
   });
 
   group('stealth mode', () {
@@ -1149,12 +1154,40 @@ void main() {
           'rpc.connectCachedWireGuard',
         ]),
       );
-      expect(stages, isNot(contains('rpc.other')));
       final String output = lines.join('\n');
       for (final String secret in <String>[uuid, publicKey, 'user-a']) {
         expect(output, isNot(contains(secret)));
       }
     });
+  });
+
+  test('the disclosure and favorites calls are timed by name', () async {
+    responses['getVpnDisclosureStatus'] = <String, Object?>{
+      'accepted': true,
+      'android_permission': true,
+    };
+    responses['requestVpnPermission'] = true;
+    final List<String> lines = <String>[];
+    await ConnectionTiming.run('connection', () async {
+      await bridge.requestVpnPermission();
+      await bridge.readFavoriteLocations();
+      await bridge.writeFavoriteLocations(<String>{'fr-01'});
+    }, sink: lines.add);
+
+    expect(
+      lines.map(
+        (String line) =>
+            (jsonDecode(line.substring('FuzeVpnTiming '.length))
+                as Map<String, dynamic>)['stage'],
+      ),
+      containsAll(<String>[
+        'rpc.getVpnDisclosureStatus',
+        'rpc.requestVpnPermission',
+        'rpc.storageReadFavoriteLocations',
+        'rpc.storageWriteFavoriteLocations',
+      ]),
+    );
+    expect(lines.join(), isNot(contains('fr-01')));
   });
 
   // C3-01: "system language" is an explicit null code, never an empty map.

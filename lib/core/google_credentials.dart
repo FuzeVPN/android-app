@@ -1,5 +1,3 @@
-import 'dart:convert';
-
 import 'package:flutter/services.dart';
 
 import 'storage_retry.dart';
@@ -16,6 +14,7 @@ abstract interface class GoogleCredentialGateway {
 }
 
 /// Private API continuations survive a lost response, unlike Google ID tokens.
+/// Android checks their schema on each write and read (GooglePendingAuthPolicy).
 abstract interface class GooglePendingAuthStore {
   Future<String?> readPendingAuthentication();
   Future<void> writePendingAuthentication(String payload);
@@ -171,7 +170,7 @@ class NativeGoogleCredentialGateway
   Future<String?> readPendingAuthentication() async {
     final raw = await _stored('readPendingAuthentication');
     if (raw == null) return null;
-    if (raw is! String || !_validPendingAuthentication(raw)) {
+    if (raw is! String) {
       throw GoogleCredentialException('secure_storage_corrupt');
     }
     return raw;
@@ -179,9 +178,6 @@ class NativeGoogleCredentialGateway
 
   @override
   Future<void> writePendingAuthentication(String payload) async {
-    if (!_validPendingAuthentication(payload)) {
-      throw GoogleCredentialException('invalid_pending_authentication');
-    }
     await _stored('writePendingAuthentication', {'payload': payload});
   }
 
@@ -219,95 +215,4 @@ class NativeGoogleCredentialGateway
 class _ActiveSignIn {
   _ActiveSignIn(this.requestId);
   final String requestId;
-}
-
-bool _validPendingAuthentication(String payload) {
-  try {
-    if (utf8.encode(payload).length > 16384) return false;
-    final value = jsonDecode(payload);
-    if (value is! Map<String, dynamic>) return false;
-    const required = {
-      'version',
-      'request_id',
-      'purpose',
-      'stage',
-      'ticket',
-      'context',
-      'expires_at',
-      'generation',
-    };
-    const optional = {'challenge_id', 'user_id'};
-    if (!value.keys.toSet().containsAll(required) ||
-        value.keys.any(
-          (key) => !required.contains(key) && !optional.contains(key),
-        )) {
-      return false;
-    }
-    bool text(String key, int limit) =>
-        value[key] is String &&
-        (value[key] as String).isNotEmpty &&
-        (value[key] as String).length <= limit;
-    if (value['version'] is! int ||
-        value['version'] != 1 ||
-        !text('request_id', 128) ||
-        !_validRequestIdentifier(value['request_id'] as String) ||
-        !{'authenticate', 'claim', 'link'}.contains(value['purpose']) ||
-        !{'challenge', 'continuation', 'uncertain'}.contains(value['stage']) ||
-        !text('ticket', 8192) ||
-        !_printable(value['ticket'] as String) ||
-        !text('context', 8192) ||
-        !_printable(value['context'] as String) ||
-        !text('expires_at', 64) ||
-        !_validExpiry(value['expires_at'] as String) ||
-        value['generation'] is! int ||
-        (value['generation'] as int) < 1 ||
-        (value['generation'] as int) > 9007199254740991) {
-      return false;
-    }
-    for (final key in optional) {
-      if (value.containsKey(key) &&
-          (!text(key, 160) ||
-              !_printable(value[key] as String) ||
-              !RegExp(
-                r'^[A-Za-z0-9._-]{1,160}$',
-              ).hasMatch(value[key] as String))) {
-        return false;
-      }
-    }
-    return true;
-  } catch (_) {
-    return false;
-  }
-}
-
-bool _validExpiry(String value) {
-  final match = RegExp(
-    r'^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2}):(\d{2})(?:\.\d{1,9})?(Z|[+-](\d{2}):(\d{2}))$',
-  ).firstMatch(value);
-  if (match == null || match.end != value.length) return false;
-  final year = int.parse(match[1]!);
-  final month = int.parse(match[2]!);
-  final day = int.parse(match[3]!);
-  final hour = int.parse(match[4]!);
-  final minute = int.parse(match[5]!);
-  final second = int.parse(match[6]!);
-  if (month < 1 ||
-      month > 12 ||
-      day < 1 ||
-      day > DateTime.utc(year, month + 1, 0).day ||
-      hour > 23 ||
-      minute > 59 ||
-      second > 59) {
-    return false;
-  }
-  if (match[7] != 'Z') {
-    final offsetHour = int.parse(match[8]!);
-    final offsetMinute = int.parse(match[9]!);
-    if (offsetHour > 18 ||
-        offsetMinute > 59 ||
-        offsetHour == 18 && offsetMinute != 0) {
-      return false;
-    }
-  }
-  return DateTime.tryParse(value) != null;
 }

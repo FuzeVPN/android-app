@@ -101,7 +101,12 @@ void main() {
     }
   });
 
-  for (final locale in const <Locale>[Locale('fr'), Locale('en')]) {
+  // Japanese is not laid out as English is: its script has its own metrics.
+  for (final locale in const <Locale>[
+    Locale('fr'),
+    Locale('en'),
+    Locale('ja'),
+  ]) {
     for (final (label, metadata, version, url)
         in <(String, Object, String?, String)>[
           (
@@ -193,6 +198,8 @@ void main() {
             expect(page.licensesPageTitle, copy.settings_licenses);
             expect(app.licensesPageTitle, isNot(copy.settings_licenses));
             expect(page.backButtonTooltip, app.backButtonTooltip);
+            expect(page.closeButtonTooltip, app.closeButtonTooltip);
+            expect(page.scriptCategory, app.scriptCategory);
             expect(
               page.licensesPackageDetailText(2),
               app.licensesPackageDetailText(2),

@@ -1080,11 +1080,10 @@ class GoogleAuthController extends ChangeNotifier {
     }
   }
 
-  Future<bool> _clearPending() async {
+  Future<void> _clearPending() async {
     await _store?.clearPendingAuthentication();
     _pending = null;
     _clearBlocks();
-    return true;
   }
 
   void _clearBlocks() {
@@ -1242,24 +1241,16 @@ class GoogleAuthController extends ChangeNotifier {
     if (network == null) return;
     final GoogleAuthState shown = _state;
     unawaited(
-      network.then<void>(
-        (String? key) {
-          if (key == null || _disposed || !identical(_state, shown)) return;
-          _state = GoogleAuthState(
+      network.then<void>((String? key) {
+        if (key == null || _disposed || !identical(_state, shown)) return;
+        _emit(
+          GoogleAuthState(
             step: shown.step,
             messageKey: key,
             context: shown.context,
-            emailRequested: shown.emailRequested,
-            retryAfter: shown.retryAfter,
-            emailRetryAfter: shown.emailRetryAfter,
-            block: shown.block,
-            securityChallengeRequired: shown.securityChallengeRequired,
-            challengeExpiresAt: shown.challengeExpiresAt,
-          );
-          notifyListeners();
-        },
-        onError: (Object _) {},
-      ),
+          ),
+        );
+      }, onError: (Object _) {}),
     );
   }
 

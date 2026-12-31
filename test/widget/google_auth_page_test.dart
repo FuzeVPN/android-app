@@ -361,6 +361,12 @@ void main() {
       expect(auth.emailConfirms, 0);
       final code = find.byKey(const ValueKey('google-email-code'));
       await _reveal(tester, code);
+      final text = tester.widget<EditableText>(
+        find.descendant(of: code, matching: find.byType(EditableText)),
+      );
+      expect(text.autocorrect, isFalse);
+      expect(text.enableSuggestions, isFalse);
+      expect(text.enableIMEPersonalizedLearning, isFalse);
       await tester.enterText(code, 'ABCD EFGH IJKL MNOP');
       expect(auth.emailConfirms, 0);
       final confirm = find.byKey(const ValueKey('google-email-confirm'));

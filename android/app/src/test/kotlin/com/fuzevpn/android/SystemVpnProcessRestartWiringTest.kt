@@ -329,7 +329,7 @@ class SystemVpnProcessRestartWiringTest {
         assertInOrder(admission, "checkOwner()", "if (selfStarted) processRestartShown = null", "host.admit()",
             "admitted = systemStartPublicationEpoch.incrementAndGet()")
         assertEquals("access.checkPermanentVpnStillOurs()", reserve.substringBefore("ensureVpnAuthorized(").trimEnd().lines().last().trim())
-        assertInOrder(reserve, "ensureVpnAuthorized(publishFailure = !selfStarted)",
+        assertInOrder(reserve, "ensureVpnAuthorized()",
             handOver, write, "if (selfStarted) {", "synchronized(systemStartLock) { checkOwner() }",
             "startForegroundHost(waiting = false, reserved = true)", admission, "return ResumeClaim.Reserved(reserved)")
         assertFalse(handOver.contains(write))
@@ -404,7 +404,7 @@ class SystemVpnProcessRestartWiringTest {
         assertEquals(1, preflight.split(".profile").size - 1)
         assertInOrder(reserve, "checkStillOurs()", "if (host.needsHost && !(lookedAt?.let(::restoreHasNetwork) ?: openVpn.hasUsableNetwork())) {",
             "return ResumeClaim.Recheck", "resumeRegistry.snapshot()", "if (selfStarted && !vpnDisclosureAccepted()) throw VpnNativeException(\"vpn_disclosure_required\")",
-            "access.checkPermanentVpnStillOurs()", "ensureVpnAuthorized(publishFailure = !selfStarted)",
+            "access.checkPermanentVpnStillOurs()", "ensureVpnAuthorized()",
             "if (systemStartReadyWait === job) systemStartReadyWait = null", "resumeRegistry.reserve(")
         // While waiting: no write of the record, no engine, no deadline.
         val waiting = first + preflight + reserve.substringBefore("resumeRegistry.reserve(") + attempts
@@ -447,7 +447,7 @@ class SystemVpnProcessRestartWiringTest {
         assertInOrder(reserve, "val saved = resumeRegistry.snapshot() ?: throw VpnNativeException(\"system_vpn_resume_unavailable\")",
             "if (!saved.isResumable) throw VpnNativeException(saved.errorCode ?: \"system_vpn_resume_blocked\")",
             "val candidate = saved.profile", "val session = localSession(candidate)", "val identity = localIdentity(candidate)",
-            "ensureVpnAuthorized(publishFailure = !selfStarted)", offline,
+            "ensureVpnAuthorized()", offline,
             "if (systemStartReadyWait === job) systemStartReadyWait = null", "resumeRegistry.reserve(")
         assertFalse(reserve, reserve.contains("awaitNetwork("))
         for (forbidden in listOf("resumeRegistry.", "systemStartPublicationEpoch.incrementAndGet()", "connectWireGuard(",

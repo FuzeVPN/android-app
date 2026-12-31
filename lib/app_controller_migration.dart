@@ -884,10 +884,5 @@ class _MigrationContext extends SessionOperation {
   bool get isCurrent => super.isCurrent && isAccountCurrent && matches();
 
   @override
-  void check() {
-    if (!isCurrent) throw const SessionOperationCancelled();
-  }
-
-  @override
   Future<void> wait(Future<void> pending) => session.wait(super.wait(pending));
 }

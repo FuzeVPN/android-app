@@ -101,7 +101,8 @@ internal suspend fun awaitSystemVpnNetwork(
  * the handshake, a gateway that answers for an API out of reach): the same start may succeed after
  * a network change. A renewal the API asked to hold (429) may succeed after its Retry-After. So may
  * a start the encrypted storage or the Keystore refused for a moment, under the storage's own codes:
- * a corrupt value or a lost key never comes under them (OpenVpnController.storageFailure).
+ * a corrupt value or a lost key never comes under them (OpenVpnController.storageFailure). So may a
+ * start that Android's VPN service was too late for, on a busy device.
  * Anything else (another refusal by the server, a profile, certificate or permission failure, an
  * unconfirmed stop) is definitive.
  */
@@ -181,7 +182,7 @@ internal class LastingStorageFailure {
 private val TRANSIENT_START_FAILURES = setOf(
     "network_unavailable", "openvpn_connection_timeout", "openvpn_reconnect_required", "wireguard_handshake_timeout",
     "openvpn_renewal_rate_limited", "stealth_handshake_timeout",
-    "secure_storage_read_failed", "secure_storage_write_failed",
+    "secure_storage_read_failed", "secure_storage_write_failed", "vpn_host_unavailable",
 )
 private val RECONNECT_BACKOFF_MS = longArrayOf(5_000L, 10_000L, 20_000L, 40_000L, 60_000L)
 

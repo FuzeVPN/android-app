@@ -189,9 +189,10 @@ Le dossier de sortie doit être hors du dépôt, ou sous son dossier racine
 et un reçu `execution.json` (empreinte de chaque source compilée et du lanceur
 `HostJUnit.java`).
 
-Pour vérifier que les assertions rejettent un ancien pont, passer
-`-SourceRoot <copie de com/fuzevpn/android avant correction> -ExpectFailure`.
-Le script réussit alors seulement si JUnit a rejeté l'ancien code.
+Pour vérifier que les assertions rejettent un défaut, annuler sa correction dans
+une copie de `com/fuzevpn/android` et passer `-SourceRoot <copie> -ExpectFailure`.
+Le script réussit alors seulement si JUnit a rejeté ce code. Chaque source de la
+liste est obligatoire : une copie trop ancienne, où l'une manque, est refusée.
 
 Cas couverts, par constat d'audit :
 

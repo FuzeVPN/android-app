@@ -575,6 +575,7 @@ class _SplitTunnelError extends StatelessWidget {
   Widget build(BuildContext context) {
     final ColorScheme scheme = Theme.of(context).colorScheme;
     return Semantics(
+      container: true,
       liveRegion: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,

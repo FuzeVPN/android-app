@@ -1627,28 +1627,69 @@ void stealthControllerTests() {
   });
 
   group('stealth: the API cannot be reached', () {
-    test('Automatic starts the cached profile from a present network',
-        () async {
-      for (final reachability in const <NetworkReachability>[
-        NetworkReachability.online,
-        NetworkReachability.unvalidated,
-      ]) {
-        final h = await _stealthHarness(
-          prepare: (api, tunnel) => tunnel.keepEntries('device-current'),
-        );
-        h.tunnel.reachability = reachability;
-        h.api.listDevicesFailure = const ApiNetworkException(stage: 'connect');
-        await h.controller.connect();
-        expect(h.tunnel.cachedConnections, <String>[
-          'device-current/frankfurt-01/auto',
-        ], reason: '$reachability');
-        expect(h.tunnel.permissionCalls, greaterThan(0));
-        expect(h.controller.notice, isNull, reason: '$reachability');
-        expect(h.tunnel.wireGuardConnections, isEmpty);
-        await h.close();
-      }
-    });
+    const account = 'user-a', device = 'device-current', here = 'frankfurt-01';
+    const wg = VpnProtocol.wireGuard;
 
+    /// The device's profiles and its entries are already kept by native code
+    /// when the app opens; the API then fails with [failure].
+    Future<_PreparedHarness> prepared({
+      required ApiFailure failure,
+      ProtocolPreference preference = ProtocolPreference.automatic,
+      void Function(_PreparedApi, _PreparedTunnel)? prepare,
+    }) async {
+      const awg = VpnProtocol.amneziaWg;
+      final h = await _preparedHarness(
+        profiles: {wg, awg},
+        preference: preference,
+        prepare: (api, tunnel) {
+          tunnel
+            ..keepEntries(device)
+            ..cachedKeys[(account, device, here, wg)] =
+                tunnel.wireGuardPublicKey
+            ..cachedKeys[(account, device, here, awg)] = tunnel.amneziaKey;
+          prepare?.call(api, tunnel);
+        },
+      );
+      expect(h.tunnel.starts, isEmpty);
+      expect(h.api.entriesRequests, isEmpty);
+      h.api
+        ..listDevicesFailure = failure
+        ..registerDeviceFailure = failure;
+      return h;
+    }
+
+    void expectNothingElseStarted(_PreparedHarness h, {String? reason}) {
+      expect(h.tunnel.cachedConnections, isEmpty, reason: reason);
+      expect(h.tunnel.transportConnections, isEmpty, reason: reason);
+      expect(h.tunnel.wireGuardConnections, isEmpty, reason: reason);
+      expect(h.tunnel.amneziaConnections, isEmpty, reason: reason);
+      expect(h.tunnel.openVpnConnections, isEmpty, reason: reason);
+    }
+
+    test(
+      'Automatic starts the prepared profile from a present network',
+      () async {
+        for (final reachability in const <NetworkReachability>[
+          NetworkReachability.online,
+          NetworkReachability.unvalidated,
+        ]) {
+          final h = await prepared(
+            failure: const ApiNetworkException(stage: 'connect'),
+          );
+          h.tunnel.reachability = reachability;
+          await h.controller.connect();
+          expect(h.tunnel.starts, [
+            (account, device, here, ProtocolPreference.automatic),
+          ], reason: '$reachability');
+          expect(h.tunnel.permissionCalls, greaterThan(0));
+          expect(h.controller.notice, isNull, reason: '$reachability');
+          expectNothingElseStarted(h, reason: '$reachability');
+        }
+      },
+    );
+
+    // Only without the gateway of prepared profiles: with it, a profile that
+    // is ready starts before the API is asked.
     for (final preference in const <String?>[null, 'stealth']) {
       test('a defect of the client starts nothing without the API '
           '(${preference ?? 'automatic'})', () async {
@@ -1673,223 +1714,273 @@ void stealthControllerTests() {
     }
 
     test('Stealth starts it through Stealth with its entries', () async {
-      final h = await _stealthHarness(
-        preference: 'stealth',
-        prepare: (api, tunnel) => tunnel.keepEntries('device-current'),
+      final h = await prepared(
+        preference: ProtocolPreference.stealth,
+        failure: const ApiNetworkException(stage: 'tls'),
       );
-      addTearDown(h.close);
-      h.api.registerDeviceFailure = const ApiNetworkException(stage: 'tls');
       await h.controller.connect();
-      expect(h.tunnel.cachedConnections, <String>[
-        'device-current/frankfurt-01/stealth',
+      expect(h.tunnel.starts, [
+        (account, device, here, ProtocolPreference.stealth),
       ]);
+      expectNothingElseStarted(h);
     });
 
     test('Stealth cannot use a direct profile with expired entries', () async {
       final expired = DateTime.now().toUtc().subtract(const Duration(hours: 1));
-      final h = await _stealthHarness(
-        preference: 'stealth',
-        prepare: (api, tunnel) => tunnel.keepEntries(
-          'device-current',
-          refreshAfter: expired.subtract(const Duration(days: 1)),
-          validUntil: expired,
-        ),
+      const failure = ApiNetworkException(stage: 'tls');
+      final h = await prepared(
+        preference: ProtocolPreference.stealth,
+        failure: failure,
       );
-      addTearDown(h.close);
-      h.api.registerDeviceFailure = const ApiNetworkException(stage: 'tls');
+      h.tunnel.keepEntries(
+        device,
+        refreshAfter: expired.subtract(const Duration(days: 1)),
+        validUntil: expired,
+      );
+      h.api.entriesAnswers.add(failure);
       await h.controller.connect();
-      expect(h.tunnel.cachedConnections, isEmpty);
-      expect(h.tunnel.transportConnections, isEmpty);
-      expect(h.tunnel.wireGuardConnections, isEmpty);
-      expect(h.tunnel.openVpnConnections, isEmpty);
-      expect(h.controller.notice?.arguments['code'], 'api_unreachable');
-      expect(h.controller.effectiveProtocolPreference,
-          ProtocolPreference.stealth);
+      expect(h.tunnel.starts, isEmpty);
+      expectNothingElseStarted(h);
+      expect(
+        h.controller.notice?.arguments['code'],
+        'stealth_entries_unavailable',
+      );
+      expect(
+        h.controller.effectiveProtocolPreference,
+        ProtocolPreference.stealth,
+      );
       expect(h.preferences.selectedProtocol, 'stealth');
     });
 
-    test('Stealth whose entries do not serve the cached profile ends in '
+    test('Stealth whose entries do not serve the prepared profile ends in '
         'the refusal of native code, never started as Automatic', () async {
-      final h = await _stealthHarness(
-        preference: 'stealth',
-        prepare: (api, tunnel) => tunnel.keepEntries('device-current'),
+      final h = await prepared(
+        preference: ProtocolPreference.stealth,
+        failure: const ApiNetworkException(stage: 'tls'),
       );
-      addTearDown(h.close);
       h.tunnel
         ..publishRefusals = true
         ..cachedFailuresOnce.add(
           const NativeVpnException('stealth_entries_unavailable'),
         );
-      h.api.registerDeviceFailure = const ApiNetworkException(stage: 'tls');
       await h.controller.connect();
-      expect(h.tunnel.cachedConnections, <String>[
-        'device-current/frankfurt-01/stealth',
+      expect(h.tunnel.starts, [
+        (account, device, here, ProtocolPreference.stealth),
       ]);
-      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expectNothingElseStarted(h);
       expect(h.controller.notice?.titleKey, 'notice.native.title');
-      expect(h.controller.notice?.arguments['code'],
-          'stealth_entries_unavailable');
+      expect(
+        h.controller.notice?.arguments['code'],
+        'stealth_entries_unavailable',
+      );
       expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
-      expect(h.controller.tunnelState.messageCode,
-          'stealth_entries_unavailable');
+      expect(
+        h.controller.tunnelState.messageCode,
+        'stealth_entries_unavailable',
+      );
     });
 
-    test('Stealth shown, entries of another location: the cached profile '
-        'is asked as Stealth, never started as Automatic', () async {
-      // Native code refuses the entries, or holds no profile at all.
-      for (final (String refusal, String title, String code)
-          in const <(String, String, String)>[
-            (
-              'stealth_entries_unavailable',
-              'notice.native.title',
-              'stealth_entries_unavailable',
-            ),
-            (
-              'cached_profile_unavailable',
-              'notice.api.title',
-              'api_unreachable',
-            ),
-          ]) {
-        final h = await _stealthHarness(
-          preference: 'stealth',
-          prepare: (api, tunnel) =>
-              tunnel.keepEntries('device-current', locationId: 'frankfurt-02'),
+    // The API gave this process the destination of the profile, or never did.
+    for (final (bool known, String title, String code)
+        in const <(bool, String, String)>[
+          (true, 'notice.native.title', 'stealth_entries_unavailable'),
+          (false, 'notice.api.title', 'api_unreachable'),
+        ]) {
+      test('Stealth shown, entries of another location: the prepared profile '
+          'never starts, not even as Automatic (known: $known)', () async {
+        const failure = ApiNetworkException(stage: 'tls');
+        void keepOther(_PreparedTunnel tunnel) =>
+            tunnel.keepEntries(device, locationId: 'frankfurt-02');
+        final h = await prepared(
+          preference: ProtocolPreference.stealth,
+          failure: failure,
+          prepare: (api, tunnel) {
+            if (known) return;
+            keepOther(tunnel);
+            api.hooks['attachWireGuardProfile'] = () async => throw failure;
+          },
         );
-        expect(h.controller.effectiveProtocolPreference,
-            ProtocolPreference.stealth, reason: refusal);
-        h.tunnel.cachedFailure = NativeVpnException(refusal);
-        h.api.registerDeviceFailure = const ApiNetworkException(stage: 'tls');
+        if (known) keepOther(h.tunnel);
+        h.api.entriesAnswers.add(failure);
         await h.controller.connect();
-        expect(h.tunnel.cachedConnections, <String>[
-          'device-current/frankfurt-01/stealth',
-        ], reason: refusal);
-        expect(h.tunnel.wireGuardConnections, isEmpty, reason: refusal);
-        expect(h.tunnel.transportConnections, isEmpty, reason: refusal);
-        expect(h.controller.notice?.titleKey, title, reason: refusal);
-        expect(h.controller.notice?.arguments['code'], code, reason: refusal);
-        if (refusal == 'stealth_entries_unavailable') {
-          expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
-        }
-        await h.close();
-      }
-    });
+        expect(h.tunnel.starts, isEmpty);
+        expectNothingElseStarted(h);
+        expect(h.controller.notice?.titleKey, title);
+        expect(h.controller.notice?.arguments['code'], code);
+        expect(
+          h.controller.effectiveProtocolPreference,
+          ProtocolPreference.stealth,
+        );
+      });
+    }
 
     test('a start without the API renews the entries through the tunnel, '
         'once proven and at a return to the foreground', () async {
       final DateTime due = DateTime.now().toUtc().subtract(
         const Duration(minutes: 1),
       );
-      final h = await _stealthHarness(
-        prepare: (api, tunnel) => tunnel.keepEntries('device-current'),
-      );
-      addTearDown(h.close);
-      h.api.registerDeviceFailure = const ApiNetworkException(stage: 'tls');
+      const failure = ApiNetworkException(stage: 'tls');
+      final h = await prepared(failure: failure);
       await h.controller.connect();
-      expect(h.tunnel.cachedConnections, hasLength(1));
+      expect(h.tunnel.starts, hasLength(1));
       // Fresh entries: nothing to ask.
       await h.controller.onAppResumed();
       await pumpEventQueue();
       expect(h.api.entriesRequests, isEmpty);
       // Past their refresh date, with the API reachable again.
-      h.tunnel.keepEntries('device-current', refreshAfter: due);
+      h.tunnel.keepEntries(device, refreshAfter: due);
       await h.controller.onAppResumed();
       await pumpEventQueue();
-      expect(h.api.entriesRequests, <String>['device-current']);
-      expect(h.tunnel.imports, <String>[
-        'device-current/frankfurt-01/198.51.100.10:51820',
-      ]);
+      expect(h.api.entriesRequests, <String>[device]);
+      expect(h.tunnel.imports, <String>['$device/$here/198.51.100.10:51820']);
 
       // A new start without the API, proven while it runs.
-      final h2 = await _stealthHarness(
-        prepare: (api, tunnel) =>
-            tunnel.keepEntries('device-current', refreshAfter: due),
-      );
-      addTearDown(h2.close);
-      h2.api.registerDeviceFailure = const ApiNetworkException(stage: 'tls');
-      h2.tunnel.stateDuringStart = const VpnRuntimeState(
-        phase: VpnRuntimePhase.connected,
-        protocol: VpnProtocol.wireGuard,
-        locationId: 'frankfurt-01',
-      );
+      final h2 = await prepared(failure: failure);
+      h2.tunnel
+        ..keepEntries(device, refreshAfter: due)
+        ..stateDuringStart = const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: wg,
+          locationId: here,
+        );
       await h2.controller.connect();
       await pumpEventQueue();
-      expect(h2.tunnel.cachedConnections, hasLength(1));
-      expect(h2.api.entriesRequests, <String>['device-current']);
+      expect(h2.tunnel.starts, hasLength(1));
+      expect(h2.api.entriesRequests, <String>[device]);
     });
 
-    test('no cached profile: the unreachable API is said', () async {
-      final h = await _stealthHarness(
-        prepare: (api, tunnel) => tunnel.keepEntries('device-current'),
-      );
-      addTearDown(h.close);
-      h.tunnel.cachedFailure = const NativeVpnException(
-        'cached_profile_unavailable',
-      );
-      h.api.listDevicesFailure = const ApiNetworkException(stage: 'dns');
-      await h.controller.connect();
-      expect(h.tunnel.cachedConnections, hasLength(1));
-      expect(h.controller.notice?.titleKey, 'notice.api.title');
-      expect(h.controller.notice?.arguments['code'], 'api_unreachable');
-      expect(h.controller.notice?.messageKey, 'notice.api.message');
-      expect(h.controller.notice?.diagnosticCode,
-          'API-NETWORK · network_unavailable/dns/online');
-    });
-
-    for (final preference in ['stealth', 'automatic']) {
-      test(
-        '$preference refreshes entries once after a cached timeout',
-        () async {
-          final h = await _stealthHarness(
-            preference: preference,
-            prepare: (api, tunnel) => tunnel.keepEntries('device-current'),
+    // Native code holds no profile it can start: the failed request is what
+    // is said, with what the phone sees of its network.
+    for (final (
+          ProtocolPreference preference,
+          NetworkReachability seen,
+          String code,
+          String message,
+        )
+        in const <(ProtocolPreference, NetworkReachability, String, String)>[
+          (
+            ProtocolPreference.automatic,
+            NetworkReachability.online,
+            'api_unreachable',
+            'notice.api.message',
+          ),
+          (
+            ProtocolPreference.stealth,
+            NetworkReachability.online,
+            'api_unreachable',
+            'notice.api.message',
+          ),
+          (
+            ProtocolPreference.wireGuard,
+            NetworkReachability.online,
+            'api_unreachable',
+            'notice.apiUnreachable.stealth',
+          ),
+          (
+            ProtocolPreference.automatic,
+            NetworkReachability.offline,
+            'network_offline',
+            'notice.api.message',
+          ),
+          (
+            ProtocolPreference.automatic,
+            NetworkReachability.captive,
+            'network_captive_portal',
+            'notice.api.message',
+          ),
+          (
+            ProtocolPreference.automatic,
+            NetworkReachability.unvalidated,
+            'network_unvalidated',
+            'notice.api.message',
+          ),
+        ]) {
+      test('no prepared profile, ${preference.name}, ${seen.name}: $code is '
+          'said', () async {
+        final h = await prepared(
+          preference: preference,
+          failure: const ApiNetworkException(stage: 'dns'),
+        );
+        h.tunnel
+          ..reachability = seen
+          ..cachedFailure = const NativeVpnException(
+            'cached_profile_unavailable',
           );
-          addTearDown(h.close);
-          h.tunnel
-            ..publishRefusals = true
-            ..cachedFailure = const NativeVpnException(
-              'stealth_handshake_timeout',
-            );
-          h.api.registerDeviceFailure = const ApiNetworkException(
-            stage: 'connect',
-          );
-          final transport = preference == 'stealth' ? 'stealth' : 'auto';
-          for (var attempt = 1; attempt <= 2; attempt++) {
-            await h.controller.connect();
-            await pumpEventQueue();
-            expect(
-              h.tunnel.cachedConnections,
-              List.filled(attempt, 'device-current/frankfurt-01/$transport'),
-            );
-            expect(
-              h.controller.tunnelState.messageCode,
-              'stealth_handshake_timeout',
-            );
-            expect(h.api.entriesRequests, ['device-current']);
-            expect(h.tunnel.imports, [
-              'device-current/frankfurt-01/198.51.100.10:51820',
-            ]);
-            expect(h.tunnel.wireGuardConnections, isEmpty);
-            expect(h.tunnel.transportConnections, isEmpty);
-          }
-        },
-      );
+        await h.controller.connect();
+        expect(h.tunnel.starts, [(account, device, here, preference)]);
+        expectNothingElseStarted(h);
+        expect(h.controller.notice?.titleKey, 'notice.api.title');
+        expect(h.controller.notice?.arguments['code'], code);
+        expect(h.controller.notice?.messageKey, message);
+        expect(
+          h.controller.notice?.diagnosticCode,
+          'API-NETWORK · network_unavailable/dns/${seen.wireValue}',
+        );
+      });
     }
 
-    test('a native failure of the cached start shows its own notice', () async {
-      final h = await _stealthHarness(
-        prepare: (api, tunnel) => tunnel.keepEntries('device-current'),
-      );
-      addTearDown(h.close);
+    for (final preference in const [
+      ProtocolPreference.automatic,
+      ProtocolPreference.stealth,
+    ]) {
+      test('no prepared profile and a defect of the client: nothing starts '
+          '(${preference.name})', () async {
+        final h = await prepared(
+          preference: preference,
+          failure: const ApiNetworkException(stage: 'client'),
+        );
+        h.tunnel.cachedKeys.clear();
+        final int probes = h.tunnel.probes;
+        await h.controller.connect();
+        expect(h.tunnel.starts, isEmpty);
+        expectNothingElseStarted(h);
+        expect(h.tunnel.probes, probes);
+        expect(h.controller.isConnected, isFalse);
+        expect(h.controller.isSignedIn, isTrue);
+        expect(h.controller.notice?.messageKey, 'notice.generic.message');
+      });
+
+      test('${preference.name} refreshes entries once after a prepared '
+          'timeout', () async {
+        final h = await prepared(
+          preference: preference,
+          failure: const ApiNetworkException(stage: 'connect'),
+        );
+        h.tunnel
+          ..publishRefusals = true
+          ..cachedFailure = const NativeVpnException(
+            'stealth_handshake_timeout',
+          );
+        for (var attempt = 1; attempt <= 2; attempt++) {
+          await h.controller.connect();
+          await pumpEventQueue();
+          expect(
+            h.tunnel.starts,
+            List.filled(attempt, (account, device, here, preference)),
+          );
+          expect(
+            h.controller.tunnelState.messageCode,
+            'stealth_handshake_timeout',
+          );
+          expect(h.api.entriesRequests, [device]);
+          expect(h.tunnel.imports, ['$device/$here/198.51.100.10:51820']);
+          expectNothingElseStarted(h);
+        }
+      });
+    }
+
+    test('a native failure of the prepared start shows its own '
+        'notice', () async {
+      final h = await prepared(failure: const ApiNetworkException());
       h.tunnel.cachedFailure = const NativeVpnException(
         'stealth_handshake_timeout',
       );
-      h.api.listDevicesFailure = const ApiNetworkException();
       h.api.entriesAnswers.add(const ApiNetworkException());
       await h.controller.connect();
       await pumpEventQueue();
-      expect(h.api.entriesRequests, ['device-current']);
+      expect(h.api.entriesRequests, [device]);
       expect(h.tunnel.imports, isEmpty);
-      expect(h.tunnel.cachedConnections, hasLength(1));
+      expect(h.tunnel.starts, hasLength(1));
       expect(
         h.controller.notice?.arguments['code'],
         'stealth_handshake_timeout',
@@ -1897,6 +1988,7 @@ void stealthControllerTests() {
       expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
     });
 
+    // As above, only without the gateway of prepared profiles.
     test('offline, a captive portal, a network without Internet: no cached '
         'start, the network is said', () async {
       for (final (reachability, code) in const [

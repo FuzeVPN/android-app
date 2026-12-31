@@ -21,8 +21,7 @@ extension VpnSplitTunnel on VpnAppController {
       tunnelState.isConnected ? tunnelState.excludedApps : null;
 
   bool get noTunnelForExclusions =>
-      tunnelState.phase == VpnRuntimePhase.idle ||
-      (tunnelState.phase == VpnRuntimePhase.error && tunnelState.noTunnelLeft);
+      VpnAppController._leavesNoTunnel(tunnelState);
 
   /// Recoveries may hold a TUN with its original exclusions. Until native
   /// code reports the list again, the saved preferences say nothing about it.
@@ -88,8 +87,7 @@ extension VpnSplitTunnel on VpnAppController {
   bool get canReconnectToApplyExcludedApps =>
       excludedAppsAwaitReconnect &&
       !excludedAppsSaving &&
-      _canConnectAtLocation &&
-      !amneziaRenewalRequired &&
+      canChangeLocation &&
       _excludedAppsTarget != null;
 
   /// Reconnects the current tunnel at its location, with its protocol, so

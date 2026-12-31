@@ -108,6 +108,25 @@ void main() {
     },
   );
 
+  test('guest restore keeps a paid access under an unknown status', () async {
+    final transport = _Transport()
+      ..response = <String, Object?>{
+        ..._restoreJson,
+        'subscription': <String, Object?>{
+          ..._subscriptionJson,
+          'status': 'in_grace_period',
+        },
+      };
+    final client = ApiClient(transport: transport);
+    addTearDown(client.close);
+    final result = await client.restoreGuestSession(
+      purchaseToken: 'fixture-purchase',
+      guestCredential: _credential,
+    );
+    expect(result.session.accessToken, 'fixture-guest-session');
+    expect(result.subscription.hasAccess, isTrue);
+  });
+
   test('pending restoration retains the server denial of access', () async {
     final transport = _Transport()
       ..response = <String, Object?>{

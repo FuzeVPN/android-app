@@ -1488,11 +1488,23 @@ Future<WholeApp> _begin(WidgetTester tester, _Flow flow) async {
   return app;
 }
 
+/// Drops the timing lines of every request: nothing here reads them, and they
+/// were nine tenths of the log of the whole suite.
+void _sweep(String name, WidgetTesterCallback body) => testWidgets(
+  name,
+  (tester) => runZoned(
+    () => body(tester),
+    zoneSpecification: ZoneSpecification(
+      print: (_, parent, zone, line) {
+        if (!line.startsWith('FuzeVpnTiming ')) parent.print(zone, line);
+      },
+    ),
+  ),
+);
+
 void main() {
   for (final flow in _flows) {
-    testWidgets('${flow.name}, whatever is refused for a moment', (
-      tester,
-    ) async {
+    _sweep('${flow.name}, whatever is refused for a moment', (tester) async {
       final whole = await _begin(tester, flow);
       whole.refuse(null);
       await whole.play(() => flow.act(whole));
@@ -1598,7 +1610,7 @@ void main() {
     });
   }
 
-  testWidgets('every request of the app belongs to a flow', (tester) async {
+  _sweep('every request of the app belongs to a flow', (tester) async {
     final asked = <String>{};
     for (final flow in _flows) {
       final app = await _begin(tester, flow);

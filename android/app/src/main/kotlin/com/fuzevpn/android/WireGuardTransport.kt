@@ -176,7 +176,8 @@ internal class StealthPlan(
  * « Ordre d'essai »); in RECOVERING without proof, the next candidate in that order every
  * [candidateMillis], back to the first after the last, and after a whole round the same with a
  * growing pause (reconnectBackoffMillis). A fresh proof cancels any restart still pending. Used under the
- * bridge's tunnel mutex, from its recovery refresh; a monotonic clock.
+ * bridge's tunnel mutex, from its recovery refresh; a monotonic clock that stops while the device
+ * sleeps, or a candidate would lose its window without having sent anything.
  */
 internal class StealthOutboundRecovery(
     private val nowMillis: () -> Long,

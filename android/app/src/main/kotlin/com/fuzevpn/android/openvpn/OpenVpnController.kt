@@ -552,18 +552,16 @@ internal class OpenVpnController(context: Context, private val patience: Storage
         }
 
         val connection: CurrentOpenVpnConnectionIdentity
+        val certificateNotAfter: Instant
         try {
             // A server-issued certificate is valid only for the CSR/key pair
             // that created it. Never silently generate a replacement key here:
             // doing so would make an idempotent profile point to the wrong
             // non-exportable identity.
             val existing = NativeConnectionTiming.span(timing, "openvpn_key_csr_load") { requireExistingIdentity(identity) }
-            val certificateNotAfter = NativeConnectionTiming.span(timing, "openvpn_certificate_validate") {
+            certificateNotAfter = NativeConnectionTiming.span(timing, "openvpn_certificate_validate") {
                 validatedCertificateNotAfter(profile.certificatePem, existing.keyMaterial)
-            }
-            if (certificateNotAfter == null) {
-                return@withLock failed("openvpn_certificate_identity_mismatch")
-            }
+            } ?: return@withLock failed("openvpn_certificate_identity_mismatch")
             if (!sameCertificateInstant(profile.notAfter, certificateNotAfter)) {
                 return@withLock failed("openvpn_certificate_expiry_mismatch")
             }
@@ -607,7 +605,7 @@ internal class OpenVpnController(context: Context, private val patience: Storage
         // ready profile and is intentionally no longer used.
         if (!hasUsableNetwork()) return@withLock failed("network_unavailable")
 
-        val started = startValidatedProfileLocked(identity, profile.canonical, profile.network, profile.notAfter, ::requestIsCurrent, timing)
+        val started = startValidatedProfileLocked(identity, profile.canonical, profile.network, certificateNotAfter, ::requestIsCurrent, timing)
         if (started.isConnected()) {
             connectionIdentity = connection.copy(nativeGeneration = sessionGeneration)
         }
@@ -778,7 +776,6 @@ internal class OpenVpnController(context: Context, private val patience: Storage
     }
 
     suspend fun clearIdentity(accountId: String, deviceId: String) = operationMutex.withLock {
-        clearConnectionIdentity()
         clearIdentityLocked(accountId, deviceId)
     }
 
@@ -806,7 +803,6 @@ internal class OpenVpnController(context: Context, private val patience: Storage
     }
 
     suspend fun clearAccountIdentity(accountId: String) = operationMutex.withLock {
-        clearConnectionIdentity()
         val scope = try {
             SecureKeystoreStore.accountScope(accountId)
         } catch (error: Exception) {
@@ -815,6 +811,7 @@ internal class OpenVpnController(context: Context, private val patience: Storage
         if (ownedNative.nativeSessionInUse()) {
             throw VpnNativeException("openvpn_identity_in_use")
         }
+        clearConnectionIdentity()
         try {
             secureStore.deleteByKeyPrefix(scope, OPENVPN_SLOT_PREFIX)
             deleteKeyStoreAliases(accountAliasPrefix(accountId))
@@ -968,16 +965,16 @@ internal class OpenVpnController(context: Context, private val patience: Storage
         clearConnectionIdentity()
         val values = mutableMapOf(
             certificateSlot(identity.identityId) to profile.certificatePem,
-            caSlot(identity.identityId) to profile.caCertificatePem,
-            tlsCryptSlot(identity.identityId) to profile.tlsCryptV2ClientKey,
             profileSlot(identity.identityId) to profile.canonical,
             networkSlot(identity.identityId) to profile.network.encode(),
             notAfterSlot(identity.identityId) to profile.notAfter.toString(),
         )
+        // The profile holds both: an earlier version also stored them apart.
+        val retired = mutableSetOf(caSlot(identity.identityId), tlsCryptSlot(identity.identityId))
         if (activateGeneration) {
             values.putAll(renewalGenerations(identity.baseIdentityId, identity.generation))
+            retired += renewalPendingSlot(identity.baseIdentityId)
         }
-        val retired = if (activateGeneration) setOf(renewalPendingSlot(identity.baseIdentityId)) else emptySet()
         secureStore.updateSlotsAtomically(
             values.mapKeys { SecureStorageSlot(identity.scope, it.key) } + related.values,
             retired.map { SecureStorageSlot(identity.scope, it) }.toSet() + related.deleted,
@@ -1191,9 +1188,6 @@ internal class OpenVpnController(context: Context, private val patience: Storage
         certificatePem: String,
         keyMaterial: KeyMaterial,
     ): Instant? = unexpiredCertificateNotAfter(certificatePem, keyMaterial.certificate, Instant.now())
-
-    private fun certificateMatchesKey(certificatePem: String, keyMaterial: KeyMaterial): Boolean =
-        validatedCertificateNotAfter(certificatePem, keyMaterial) != null
 
     private fun sameCertificateInstant(left: Instant, right: Instant): Boolean =
         kotlin.math.abs(left.epochSecond - right.epochSecond) <= 1L
@@ -1416,9 +1410,6 @@ internal class OpenVpnController(context: Context, private val patience: Storage
 
     private fun keyStore(): KeyStore = KeyStore.getInstance(ANDROID_KEYSTORE).apply { load(null) }
 
-    private fun isSafeIdentifier(value: String): Boolean =
-        value.isNotBlank() && value.length <= MAX_IDENTIFIER_LENGTH && value.none { it == '\u0000' || it == '\n' || it == '\r' }
-
     private fun sha256(value: String): String = MessageDigest.getInstance("SHA-256")
         .digest(value.toByteArray(StandardCharsets.UTF_8))
         .toHexString()
@@ -1473,8 +1464,6 @@ internal class OpenVpnController(context: Context, private val patience: Storage
     internal data class CanonicalProfile(
         val canonical: String,
         val certificatePem: String,
-        val caCertificatePem: String,
-        val tlsCryptV2ClientKey: String,
         val notAfter: Instant,
         val network: TunnelNetworkSpec,
     )
@@ -1526,14 +1515,14 @@ internal class OpenVpnController(context: Context, private val patience: Storage
             if (canonical.toByteArray(StandardCharsets.UTF_8).size > MAX_PROFILE_LENGTH) {
                 throw VpnNativeException("profile_too_large")
             }
-            return CanonicalProfile(canonical, certificatePem, caCertificatePem, tlsCryptV2ClientKey, notAfter, network)
+            return CanonicalProfile(canonical, certificatePem, notAfter, network)
         }
 
         companion object {
             fun from(values: Map<String, Any?>, accountId: String, deviceId: String): OpenVpnActivation {
-                if (!isSafeIdentifierStatic(accountId)) throw VpnNativeException("invalid_account_id")
+                if (!isSafeIdentifier(accountId)) throw VpnNativeException("invalid_account_id")
                 val suppliedDeviceId = requiredText(values, "device_id", MAX_IDENTIFIER_LENGTH)
-                if (suppliedDeviceId != deviceId || !isSafeIdentifierStatic(deviceId)) {
+                if (suppliedDeviceId != deviceId || !isSafeIdentifier(deviceId)) {
                     throw VpnNativeException("invalid_device_id")
                 }
                 val certificate = requiredPem(values, "certificate_pem", MAX_CERTIFICATE_LENGTH)
@@ -1608,9 +1597,6 @@ internal class OpenVpnController(context: Context, private val patience: Storage
                 }
                 return "${requiredIpv4(value.substring(0, separator))}/32"
             }
-
-            private fun isSafeIdentifierStatic(value: String): Boolean =
-                value.isNotBlank() && value.length <= MAX_IDENTIFIER_LENGTH && value.none { it == '\u0000' || it == '\n' || it == '\r' }
         }
     }
 
@@ -1680,6 +1666,9 @@ internal class OpenVpnController(context: Context, private val patience: Storage
                 // are gone. The next proven connection will retry.
             }
         }
+
+        private fun isSafeIdentifier(value: String): Boolean =
+            value.isNotBlank() && value.length <= MAX_IDENTIFIER_LENGTH && value.none { it == '\u0000' || it == '\n' || it == '\r' }
 
         private fun isCsrPem(value: String): Boolean =
             value.length <= MAX_CERTIFICATE_LENGTH &&

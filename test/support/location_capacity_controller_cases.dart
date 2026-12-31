@@ -2,6 +2,28 @@ part of '../app_controller_test.dart';
 
 void locationCapacityControllerTests() {
   group('location capacity recovery', () {
+    test('a late list never replaces the full server the user chose', () async {
+      final h = await _capacityHarness();
+      addTearDown(h.close);
+      h.api.locationsResult = [_frankfurt];
+      await h.controller.refreshLocations();
+      final late = _CapacityCatalogueReply();
+      h.api.catalogueReplies.add(late);
+      final refresh = h.controller.refreshLocations();
+      await late.entered.future;
+      h.api.registerDeviceFailure = const ApiException(
+        statusCode: 409,
+        errorCode: 'server_full',
+      );
+      h.api.hooks['registerDevice'] = () async =>
+          h.api.locationsFailure = const ApiNetworkException();
+      await h.controller.connect();
+      expect(h.controller.locations, isEmpty);
+      late.result.complete([_frankfurt, _frankfurt02]);
+      await refresh;
+      expect(h.controller.selectedLocation?.id, _frankfurt.id);
+    });
+
     for (final (status, code) in [
       (409, 'server_full'),
       (503, 'capacity_unavailable'),

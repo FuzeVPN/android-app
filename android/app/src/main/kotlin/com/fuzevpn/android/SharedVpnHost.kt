@@ -131,6 +131,16 @@ internal object SharedVpnHost {
         return onMainThread(timeoutMillis) { current() != null } == true
     }
 
+    /**
+     * [start], then [awaitRunning]: false when that host is late. One that already runs is not awaited. The
+     * unpatched development AAR starts its own.
+     */
+    fun startAndAwait(context: Context, timeoutMillis: Long): Boolean {
+        if (!BuildConfig.USE_PATCHED_WIREGUARD_AAR) return true
+        start(context)
+        return running() || awaitRunning(timeoutMillis)
+    }
+
     /** Android's own starts of a host so far (onSystemStart). */
     fun systemStartCount(): Long = systemStarts.get()
 

@@ -233,10 +233,12 @@ String _protocolPreferenceLabel(
 bool _manualSelectionUnavailable(VpnAppController controller) {
   if (controller.isTunnelActive) return false;
   final location = controller.selectedLocation;
+  // While no server is known, nothing says the choice is unavailable. Only a
+  // key to renew needs its server first.
+  if (location == null) return controller.amneziaRenewalRequired;
   return switch (controller.protocolPreference) {
     ProtocolPreference.amneziaWg => !controller.amneziaProposable,
-    ProtocolPreference.stealth =>
-      location == null || !controller.isStealthLocation(location),
+    ProtocolPreference.stealth => !controller.isStealthLocation(location),
     _ => false,
   };
 }

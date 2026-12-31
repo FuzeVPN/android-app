@@ -56,48 +56,23 @@ $bridge=[IO.File]::ReadAllText($BridgeSource)
 $blocks=@{
     CANCEL=@('    private fun cancelSystemStart()', '    private fun invalidateSystemResume()');
     SYSTEM=@('    internal fun onSystemVpnStart()', '    internal fun captureHostLoss(');
-    TILE=@('    internal fun toggleFromQuickTile(', '    internal fun quickTileState()')
-}
-# The current bridge shares admission across both protocols. Older controls carry
-# their checks inline and must keep those checks, even when they are incomplete.
-$localStart='    private fun checkLocalStart('
-if ($bridge.Contains($localStart)) {
-    $blocks.LOCAL_START=@($localStart, '    private suspend fun stopForReplacementLocked(')
-    $ovpnCheck='        checkLocalStart(requestEpoch,'
-} else {
-    $ovpnCheck='        checkRequest(requestEpoch)'
+    TILE=@('    internal fun toggleFromQuickTile(', '    internal fun quickTileState()');
+    LOCAL_START=@('    private fun checkLocalStart(', '    private suspend fun stopForReplacementLocked(')
 }
 $generated=[IO.File]::ReadAllText("$PSScriptRoot/SystemVpnCommandEpoch.template.kt")
-# Compile the real retry loop with current bridges. Historical controls still
-# declare the older inner type or use the explicit restoring flag.
-$retrySource = @()
-if ($bridge.Contains('class RestoreAccess(')) {
-    $retrySource = @("$native/SystemRestoreAttempt.kt")
-    $generated = $generated.Replace('restore: SystemRestoreAttempt?', 'restore: RestoreAccess?')
-    $generated = $generated.Replace('private var systemStartJob: Job? = null', 'private var systemStart: SystemStart? = null')
-    $generated = $generated.Replace('private var systemStartInFlight = false', 'private val systemStartInFlight get() = systemStart?.host?.inFlight == true')
-    $generated = $generated.Replace('systemStartJob', 'systemStart?.job')
-    $hostSource = [IO.File]::ReadAllText("$native/SystemRestoreHost.kt")
-    $generated += "`n" + $hostSource.Substring($hostSource.IndexOf('internal class SystemRestoreHost('))
-} elseif (-not $bridge.Contains('class SystemRestoreAttempt')) {
-    $generated += "`nprivate class SystemRestoreAttempt`n"
-}
+# The template names the restoration by its former fields: give it the bridge's, with the real retry loop.
+$generated = $generated.Replace('restore: SystemRestoreAttempt?', 'restore: RestoreAccess?')
+$generated = $generated.Replace('private var systemStartJob: Job? = null', 'private var systemStart: SystemStart? = null')
+$generated = $generated.Replace('private var systemStartInFlight = false', 'private val systemStartInFlight get() = systemStart?.host?.inFlight == true')
+$generated = $generated.Replace('systemStartJob', 'systemStart?.job')
+$hostSource = [IO.File]::ReadAllText("$native/SystemRestoreHost.kt")
+$generated += "`n" + $hostSource.Substring($hostSource.IndexOf('internal class SystemRestoreHost('))
 # The negative control must run every test of the template, not just some (final reaudit C7).
 $expectedTests=([regex]::Matches($generated, '@Test\b')).Count
 foreach ($key in $blocks.Keys) {
     $start=$bridge.IndexOf($blocks[$key][0]); $end=$bridge.IndexOf($blocks[$key][1],$start)
     if ($start -lt 0 -or $end -lt 0) { throw "Cannot locate production block $key" }
-    $block=$bridge.Substring($start,$end-$start)
-    # A negative control on a bridge older than the explicit-authority hold
-    # (H-E22-N01-01) keeps that bridge's behaviour: both hooks do nothing.
-    if ($key -eq 'CANCEL' -and -not $block.Contains('fun closeTunnelHold(')) {
-        $block += "    private fun admitExplicitCommand() {}`n    private fun closeTunnelHold() {}`n`n"
-    }
-    # Older bridges cleared this flag in the engine body. Keep that behavior for negative controls.
-    if ($key -eq 'CANCEL' -and -not $block.Contains('fun confirmRestoredTunnelLocked(')) {
-        $block += "    private fun confirmRestoredTunnelLocked() { systemRestoreHoldOpen = false }`n`n"
-    }
-    $generated=$generated.Replace("/* PRODUCTION_$key */",$block)
+    $generated=$generated.Replace("/* PRODUCTION_$key */",$bridge.Substring($start,$end-$start))
 }
 $wgStart=$bridge.IndexOf('    private suspend fun connectWireGuard(')
 $wgBody=$bridge.IndexOf('        val connectionSession = NativeConnectionTiming.span(timing, "session_validation") {',$wgStart)
@@ -105,14 +80,11 @@ $wgEnd=$bridge.IndexOf('        activeSessionEpoch = ticket',$wgBody)
 if ($wgStart -lt 0 -or $wgBody -lt 0 -or $wgEnd -lt 0 -or $bridge.Substring($wgStart,$wgBody-$wgStart) -notmatch '= withTunnelOperation\(timing\) \{') { throw 'WireGuard admission boundary changed' }
 $generated=$generated.Replace('/* PRODUCTION_WG_ADMISSION */',$bridge.Substring($wgBody,$wgEnd-$wgBody))
 $ovpnStart=$bridge.IndexOf('    private suspend fun reconnectOpenVpn(')
-$ovpnBody=$bridge.IndexOf($ovpnCheck,$ovpnStart)
-# Since session renewal (14/11) a certificate renewal may replace the session: the line is a var.
-# An older bridge (negative control) still declares a val.
-$ovpnEnd=$bridge.IndexOf('        var connectionSession = localSession(profile)',$ovpnBody)
-if ($ovpnEnd -lt 0) { $ovpnEnd=$bridge.IndexOf('        val connectionSession = localSession(profile)',$ovpnBody) }
+$ovpnBody=$bridge.IndexOf('        checkLocalStart(requestEpoch,',$ovpnStart)
+$ovpnEnd=$bridge.IndexOf('        val connectionSession = localSession(profile)',$ovpnBody)
 if ($ovpnStart -lt 0 -or $ovpnBody -lt 0 -or $ovpnEnd -lt 0 -or $bridge.Substring($ovpnStart,$ovpnBody-$ovpnStart) -notmatch '= withTunnelOperation \{') { throw 'OpenVPN admission boundary changed' }
 $generated=$generated.Replace('/* PRODUCTION_OVPN_ADMISSION */',$bridge.Substring($ovpnBody,$ovpnEnd-$ovpnBody))
-# Compile the ownership checks against the same Android fixtures used for historical bridges.
+# Compile the real ownership checks against the template's Android fixtures.
 $protection = [IO.File]::ReadAllText("$native/AndroidVpnProtection.kt")
 $generated += "`n" + $protection.Substring($protection.IndexOf('internal class AndroidVpnProtection('))
 [IO.File]::WriteAllText("$OutputDirectory/SystemVpnCommandEpoch.generated.kt",$generated)
@@ -120,7 +92,7 @@ $state=[IO.File]::ReadAllText("$native/VpnState.kt")
 [IO.File]::WriteAllText("$OutputDirectory/VpnPrimitives.generated.kt",$state.Substring(0,$state.IndexOf('internal data class VpnState')))
 $classes="$OutputDirectory/classes"
 New-Item -ItemType Directory -Path $classes -Force | Out-Null
-$sources=@("$OutputDirectory/SystemVpnCommandEpoch.generated.kt","$OutputDirectory/VpnPrimitives.generated.kt","$native/QuickTileAction.kt","$native/SystemVpnNetworkWait.kt","$native/SecureStorageFailures.kt","$native/ResumeDisplay.kt") + $retrySource
+$sources=@("$OutputDirectory/SystemVpnCommandEpoch.generated.kt","$OutputDirectory/VpnPrimitives.generated.kt","$native/QuickTileAction.kt","$native/SystemVpnNetworkWait.kt","$native/SecureStorageFailures.kt","$native/ResumeDisplay.kt","$native/SystemRestoreAttempt.kt")
 function Invoke-Native([string]$Executable, [string[]]$Arguments) {
     # Windows PowerShell 5.1 turns redirected native stderr (the JAVA_TOOL_OPTIONS
     # notice, compiler warnings) into terminating NativeCommandError records
@@ -141,8 +113,7 @@ $code=$LASTEXITCODE
 [IO.File]::WriteAllLines("$OutputDirectory/result.log", [string[]]@($output | ForEach-Object { $_.ToString() }), [Text.UTF8Encoding]::new($false))
 $hashes=[ordered]@{}
 # The runner counts the cases and decides the exit code: it is part of what this receipt proves.
-$dependencies = @("$native/VpnState.kt","$native/QuickTileAction.kt","$native/SystemVpnNetworkWait.kt","$native/SecureStorageFailures.kt","$native/ResumeDisplay.kt","$native/AndroidVpnProtection.kt",$junitRunner)
-if ($retrySource) { $dependencies += $retrySource + @("$native/SystemRestoreHost.kt") }
+$dependencies = @("$native/VpnState.kt","$native/QuickTileAction.kt","$native/SystemVpnNetworkWait.kt","$native/SecureStorageFailures.kt","$native/ResumeDisplay.kt","$native/AndroidVpnProtection.kt",$junitRunner,"$native/SystemRestoreAttempt.kt","$native/SystemRestoreHost.kt")
 foreach ($path in $dependencies) { $hashes[[IO.Path]::GetFileName($path)]=(Get-FileHash -LiteralPath $path -Algorithm SHA256).Hash.ToLowerInvariant() }
 [ordered]@{started_utc=$started;ended_utc=(Get-Date).ToUniversalTime().ToString('o');bridge_source=$BridgeSource;bridge_sha256=(Get-FileHash -LiteralPath $BridgeSource -Algorithm SHA256).Hash.ToLowerInvariant();java=$Java;module_cache=$ModuleCache;runner_sha256=(Get-FileHash -LiteralPath $PSCommandPath -Algorithm SHA256).Hash.ToLowerInvariant();template_sha256=(Get-FileHash -LiteralPath "$PSScriptRoot/SystemVpnCommandEpoch.template.kt" -Algorithm SHA256).Hash.ToLowerInvariant();sources_sha256=$hashes;junit_exit_code=$code;expect_failure=[bool]$ExpectFailure} | ConvertTo-Json -Depth 4 | Set-Content -LiteralPath "$OutputDirectory/execution.json"
 $output

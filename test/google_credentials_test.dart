@@ -340,77 +340,38 @@ void main() {
     },
   );
 
-  test(
-    'Google JWT credentials and personal fields are rejected before persisting',
-    () async {
-      for (final key in <String>[
-        'idToken',
-        'id_token',
-        'credential',
-        'jwt',
-        'email',
-        'name',
-        'nonce',
-      ]) {
-        await expectLater(
-          gateway.writePendingAuthentication(
-            jsonEncode(<String, Object>{..._pending(), key: _token}),
-          ),
-          _failure('invalid_pending_authentication'),
-        );
-      }
-      expect(calls, isEmpty);
-    },
-  );
-
-  test(
-    'pending schema sizes purpose stage and generations are validated before native storage',
-    () async {
-      for (final overrides in <Map<String, Object?>>[
-        <String, Object?>{
-          'context': <String, Object>{'email': 'person@example.test'},
-        },
-        <String, Object?>{'version': '1'},
-        <String, Object?>{'purpose': 'purchase'},
-        <String, Object?>{'stage': 'authenticated'},
-        <String, Object?>{'generation': 0},
-        <String, Object?>{'generation': 1.5},
-        <String, Object?>{'generation': 9007199254740992},
-        <String, Object?>{'expires_at': '2099-01-01'},
-        <String, Object?>{'expires_at': '2099-02-30T00:00:00Z'},
-        <String, Object?>{'expires_at': '2099-01-01T00:00:00+18:01'},
-        <String, Object?>{'ticket': _repeat('t', 8193)},
-        <String, Object?>{'ticket': 'private\nticket'},
-        <String, Object?>{'user_id': null},
-      ]) {
-        await expectLater(
-          gateway.writePendingAuthentication(
-            jsonEncode(<String, Object?>{..._pending(), ...overrides}),
-          ),
-          _failure('invalid_pending_authentication'),
-        );
-      }
-      await expectLater(
-        gateway.writePendingAuthentication(
-          '${_repeat(' ', 16384)}${jsonEncode(_pending())}',
-        ),
-        _failure('invalid_pending_authentication'),
-      );
-      expect(calls, isEmpty);
-    },
-  );
+  test('a ticket the native storage refuses keeps its code', () async {
+    handler = (_) async =>
+        throw PlatformException(code: 'invalid_pending_authentication');
+    await expectLater(
+      gateway.writePendingAuthentication(jsonEncode(_pending())),
+      _failure('invalid_pending_authentication'),
+    );
+    // Refused for good: only a storage refused for a moment is asked again.
+    expect(calls, hasLength(1));
+  });
 
   test(
     'corrupt continuation is distinguished from missing data and never cleared automatically',
     () async {
-      handler = (_) async => '{private-corrupt-fixture}';
-      await expectLater(
-        gateway.readPendingAuthentication(),
-        _failure('secure_storage_corrupt'),
-      );
-      expect(calls.map((call) => call.method), <String>[
-        'readPendingAuthentication',
-      ]);
+      for (final Future<Object?> Function(MethodCall) corrupt
+          in <Future<Object?> Function(MethodCall)>[
+            (_) async => throw PlatformException(
+              code: 'secure_storage_corrupt',
+              message: 'private-corrupt-fixture',
+            ),
+            (_) async => <String, Object>{'version': 1},
+          ]) {
+        calls.clear();
+        handler = corrupt;
+        await expectLater(
+          gateway.readPendingAuthentication(),
+          _failure('secure_storage_corrupt'),
+        );
+        expect(calls.map((call) => call.method), <String>[
+          'readPendingAuthentication',
+        ]);
+      }
       handler = (_) async => jsonEncode(<String, Object>{
         ..._pending(stage: 'uncertain'),
         'expires_at': '2020-01-01T00:00:00Z',

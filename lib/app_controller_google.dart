@@ -105,6 +105,7 @@ extension _GoogleAccountOperations on VpnAppController {
       if (_disposed || sessionTermination != null || !isCurrent()) return false;
     }
     _sessionOperation.invalidate();
+    _invalidateListRefreshes();
     _openSessionScope();
     final operation = _sessionOperation;
     operation.check();
@@ -199,8 +200,7 @@ extension _GoogleAccountOperations on VpnAppController {
     }
     // Only the initiating session receives personal permissions. Conversion
     // changes profile metadata, never the bearer, logical device or live VPN.
-    profile = next;
-    mayNeedEmailVerification = next.emailVerified == false;
+    _publishClaimedProfile(next);
     final store = _guestStore;
     if (store != null) {
       await _safe<void>(
@@ -216,7 +216,6 @@ extension _GoogleAccountOperations on VpnAppController {
     if (_googleAuth.claimEmailUnsent && mayNeedEmailVerification) {
       notice = _controllerNotice('account_created_email_unavailable');
     }
-    _guestMessages.message = 'guest.claimSuccess';
     return true;
   }
 }

@@ -57,7 +57,8 @@ internal class OpenVpnController(context: Context, private val onSocketOpening: 
             if (HarnessControl.failsNow(HarnessControl.failingRead)) throw SecureStorageException(STORAGE_FAILURE)
             HarnessControl.storageRefusal(null, write = false)?.let { throw SecureStorageException(it) }
         }
-        false
+        // As OpenVpnRevocation.isBlocked: any marker refuses, readable or not.
+        HarnessControl.openVpnRevocationMarker != null
     } catch (refused: SecureStorageException) {
         if (refused.isTransientStorageFailure()) throw refused
         true
@@ -238,6 +239,8 @@ internal class OpenVpnController(context: Context, private val onSocketOpening: 
             // handles it meanwhile), and may be reported again after the start gave up.
             // As the controller, the start answers with the first outcome Core published (messageCode).
             HarnessControl.openVpnFailedStartEvent?.let { code ->
+                // As the controller (failAndStopLocked): a start its command withdrew is stopped, then reported.
+                if (code == "session_operation_cancelled") events.requestStop()
                 reportFailure(generation, code)
                 HarnessControl.openVpnFailedStartRefusal?.let { refusal ->
                     events.requestStop()

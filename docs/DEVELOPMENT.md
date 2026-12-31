@@ -782,7 +782,8 @@ Le mode normal effectue une résolution Pub hors ligne avec verrou imposé,
 l'analyse et la suite Flutter complète, les sept cas APP10/statut avec polices,
 la découverte de tous les tests Python sous `tools/tests`, les traductions,
 la fraîcheur des notices des SDK Google (`tools/generate_google_sdk_notices.py
---check`, cache Gradle hors ligne), buildSrc, les tests JVM et lints Android, les trois suites hôtes obligatoires
+--check`, cache Gradle hors ligne), buildSrc, les tests JVM et lints Android, la compilation des tests
+instrumentés (sans les exécuter : lint ne signale pas une référence disparue), les trois suites hôtes obligatoires
 `turnstile-bridge`, `command-epochs` et `bridge-host`, les gardes WireGuard et dépendances,
 la provenance native, les assertions C++, les tests hôtes JNI/adaptateur/NAT
 et leur compilation contre le Core épinglé pour trois ABI, le contrôle d'export, le registre
@@ -806,7 +807,9 @@ avec des frontières Android simulées. `bridge-host`
 (`android/app/src/test/bridge-host/run.ps1`) compile sans modification
 `AndroidVpnBridge.kt` et les sources de production qu'il appelle, avec des
 doublures Android, Flutter, stockage et moteurs (`stubs/`, `fakes/`), puis
-exécute `AndroidVpnBridgeHostTest` ; ses reçus `execution.json` et
+exécute `AndroidVpnBridgeHostTest`, réparti sur 8 JVM (`-Shards`) parce que ses
+cas attendent surtout de vrais délais ; chaque cas est joué une seule fois et
+une part en échec fait échouer la suite. Ses reçus `execution.json` et
 `result.log` ont le format de command-epoch. Chaque test commence une fois
 terminé ce que le démarrage du processus du pont a lancé (lecture des
 déconnexions dues, libération d'une fiche d'hôte orpheline), et le double
@@ -829,10 +832,9 @@ chargée peut encore faire dépasser un délai. Elle a été vérifiée seule, e
 avec deux autres suites lancées en même temps ; le runner la lance seule, et
 rien d'autre ne doit charger la machine pendant ce temps. Ces suites ne sont pas
 découvertes par les tests JVM Gradle ; leurs reçus restent séparés et
-obligatoires. Les seuils de `HOST_JUNIT_MINIMUMS` dans
-`tools/validation_support.py` imposent 44 tests JUnit et
-20 scénarios JavaScript pour `turnstile-bridge`, 31 tests pour
-`command-epochs` et 803 pour `bridge-host`. La suite du pont couvre
+obligatoires. Leur nombre minimal de cas est écrit dans
+`tools/validation_support.py` : `HOST_JUNIT_MINIMUMS` et, pour les scénarios
+JavaScript de `turnstile-bridge`, `TURNSTILE_JAVASCRIPT_MINIMUM`. La suite du pont couvre
 notamment les autorisations de la tuile, les diagnostics, les invités, le
 démarrage par Android, la reprise furtive, les identités AmneziaWG, les
 profils préparés, leur consultation au démarrage hors ligne et le choix
@@ -860,10 +862,10 @@ empreinte altérée, une version contradictoire ou un verrou absent.
 une suite vide, un résultat JUnit ancien, un test ignoré, une erreur lint et
 un sous-ensemble de polices incomplet. Dans un journal Flutter, chaque début de
 cas doit avoir une seule fin, avant celle de la suite : un événement perdu ou
-répété fait échouer la validation. L'agrégateur exige au moins 4 003 tests Flutter,
-538 JVM et 238 Python (`SUITE_MINIMUMS` de `tools/validation_support.py`), les
-cas exécutés par la validation complète de 1.0.0+80000 : une suite réduite à
-un fichier ou à quelques tests ne passe pas. Les planchers JVM et Python ne
+répété fait échouer la validation. L'agrégateur exige un nombre minimal de tests
+Flutter, JVM et Python (`SUITE_MINIMUMS` de `tools/validation_support.py`), placé
+juste sous celui de la dernière validation complète et relevé à chaque version :
+une suite réduite ne passe pas. Les planchers JVM et Python ne
 dépassent pas le nombre de cas de leurs sources (contrôlé par `tools/tests`).
 Les sept cas de polices répètent des
 scénarios déjà présents dans la suite standard ; ils ne s'ajoutent pas au
@@ -891,10 +893,13 @@ incomplet fait échouer le mode hors ligne. Les journaux et comptes restent
 attachés à l'exécution, y compris lorsqu'elle échoue.
 
 Le workflow s'applique aux pushes main/master, aux PR internes et aux
-lancements manuels. Les PR issues d'un fork ne sont pas exécutées
-automatiquement sur ce runner autonome ; un mainteneur peut déclencher la
-validation d'une révision préalablement revue. La présence du workflow ne
-prouve pas qu'un runner a été configuré ou qu'une exécution distante a eu lieu.
+lancements manuels. Sa condition `if` évite seulement un lancement inutile
+pour une PR issue d'un fork : GitHub exécute le workflow contenu dans la PR,
+qui peut la retirer. La vraie barrière est le réglage du dépôt qui exige une
+approbation pour tout contributeur externe. Ne jamais approuver une exécution
+sans avoir lu la PR, d'abord `.github` et `tools` : ses scripts, ses fichiers
+Gradle et ses tests s'exécutent sur ce runner autonome. La présence du workflow
+ne prouve pas qu'un runner a été configuré ou qu'une exécution distante a eu lieu.
 
 ## Préparation reproductible de l'instrumentation isolée
 

@@ -26,11 +26,11 @@ class SubscriptionCard extends StatelessWidget {
   const SubscriptionCard({
     super.key,
     required this.controller,
-    this.appController,
+    required this.appController,
   });
 
   final BillingController controller;
-  final VpnAppController? appController;
+  final VpnAppController appController;
 
   @override
   Widget build(BuildContext context) => AnimatedBuilder(
@@ -108,15 +108,13 @@ class SubscriptionCard extends StatelessWidget {
                   key: const ValueKey('subscription-open'),
                   onPressed: controller.isBusy
                       ? null
-                      : () => appController == null
-                            ? _showSubscriptionSelection(context, controller)
-                            : Navigator.of(context).push<void>(
-                                MaterialPageRoute<void>(
-                                  builder: (_) => SubscriptionPaywallPage(
-                                    controller: appController!,
-                                  ),
-                                ),
-                              ),
+                      : () => Navigator.of(context).push<void>(
+                          MaterialPageRoute<void>(
+                            builder: (_) => SubscriptionPaywallPage(
+                              controller: appController,
+                            ),
+                          ),
+                        ),
                   icon: const Icon(Icons.workspace_premium_outlined),
                   label: Text(
                     context.copy('billing.subscribe'),
@@ -579,10 +577,6 @@ class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage>
   ];
 }
 
-// The paywall page and the selection sheet follow the same rules for the
-// selected offer, a refused purchase, Play management and leaving: these are
-// shared, the rest of each screen is its own.
-
 /// Leaving a screen that sells a plan, by Back or by its removal, gives up the
 /// purchase that Play does not show yet.
 mixin _PurchaseScreen<T extends StatefulWidget> on State<T> {
@@ -682,265 +676,6 @@ bool _isGooglePlay(BillingSubscription? subscription) =>
 // region (en-GB, fr-CA...) and spells out the month to avoid ambiguity.
 String _subscriptionDate(BuildContext context, DateTime date) =>
     AppFormats.longDate(context, date.toLocal());
-
-Future<void> _showSubscriptionSelection(
-  BuildContext context,
-  BillingController controller,
-) async {
-  controller.syncAccount();
-  final revision = controller.accountRevision;
-  unawaited(controller.loadPlans());
-  final content = _SubscriptionSelection(
-    controller: controller,
-    accountRevision: revision,
-  );
-  if (MediaQuery.sizeOf(context).width >= 600) {
-    await showDialog<void>(
-      context: context,
-      builder: (context) => Dialog(
-        clipBehavior: Clip.antiAlias,
-        insetPadding: const EdgeInsets.all(24),
-        child: ConstrainedBox(
-          constraints: BoxConstraints(
-            maxWidth: 560,
-            maxHeight: MediaQuery.sizeOf(context).height * .88,
-          ),
-          child: content,
-        ),
-      ),
-    );
-  } else {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      useSafeArea: true,
-      showDragHandle: true,
-      builder: (context) => ConstrainedBox(
-        constraints: BoxConstraints(
-          maxHeight: MediaQuery.sizeOf(context).height * .9,
-        ),
-        child: content,
-      ),
-    );
-  }
-}
-
-class _SubscriptionSelection extends StatefulWidget {
-  const _SubscriptionSelection({
-    required this.controller,
-    required this.accountRevision,
-  });
-
-  final BillingController controller;
-  final int accountRevision;
-
-  @override
-  State<_SubscriptionSelection> createState() => _SubscriptionSelectionState();
-}
-
-class _SubscriptionSelectionState extends State<_SubscriptionSelection>
-    with _PurchaseScreen<_SubscriptionSelection> {
-  PlaySubscriptionPlan? _selectedOffer;
-  bool _closing = false;
-
-  @override
-  BillingController get _billing => widget.controller;
-
-  bool get _currentAccount =>
-      widget.accountRevision == widget.controller.accountRevision;
-
-  @override
-  void initState() {
-    super.initState();
-    widget.controller.addListener(_onBillingChanged);
-  }
-
-  void _onBillingChanged() {
-    if (_offerWithdrawn(widget.controller, _selectedOffer)) {
-      _selectedOffer = null;
-    }
-    if (_currentAccount || _closing || !mounted) return;
-    _closing = true;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted) return;
-      final route = ModalRoute.of(context);
-      if (route != null && route.isActive) {
-        Navigator.of(context).removeRoute(route);
-      }
-    });
-  }
-
-  @override
-  void dispose() {
-    widget.controller.removeListener(_onBillingChanged);
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) =>
-      leavingCancelsPreparation(_selection(context));
-
-  Widget _selection(BuildContext context) => AnimatedBuilder(
-    animation: widget.controller,
-    builder: (context, _) {
-      final controller = widget.controller;
-      final hasAccess = controller.subscription?.hasAccess ?? false;
-      final plans = controller.plans;
-      final blockedReason = hasAccess || controller.isLoadingCatalog
-          ? null
-          : _blockedReason(context, controller);
-      final selected = _offeredPlan(controller, _selectedOffer);
-      final canPurchase =
-          _currentAccount &&
-          controller.purchaseAllowed &&
-          !controller.isBusy &&
-          !hasAccess &&
-          selected != null;
-      return SafeArea(
-        top: false,
-        child: SingleChildScrollView(
-          key: const ValueKey('subscription-selection'),
-          padding: const EdgeInsets.fromLTRB(20, 12, 20, 24),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: <Widget>[
-                  Expanded(
-                    child: Text(
-                      context.copy('billing.title'),
-                      style: Theme.of(context).textTheme.headlineSmall,
-                    ),
-                  ),
-                  IconButton(
-                    tooltip: context.copy('action.cancel'),
-                    onPressed: () => Navigator.of(context).pop(),
-                    icon: const Icon(Icons.close),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 12),
-              PremiumIntroduction(
-                hasTrial: selected != null
-                    ? selected.freeTrialDays != null
-                    : plans.any((plan) => plan.freeTrialDays != null),
-                active: hasAccess,
-                compact: true,
-              ),
-              const SizedBox(height: 20),
-              if (controller.isLoadingCatalog)
-                _BillingProgress(label: context.copy('billing.loadingPlans'))
-              else if (hasAccess)
-                BillingMessage(
-                  messageKey: BillingController.managementMessageKey(
-                    controller.subscription,
-                  ),
-                )
-              else if (plans.isNotEmpty)
-                PremiumPlanChoices(
-                  plans: plans,
-                  selected: selected,
-                  onSelected: controller.isBusy || !_currentAccount
-                      ? null
-                      : (plan) => setState(() => _selectedOffer = plan),
-                )
-              else if (controller.catalogLoaded &&
-                  controller.messageKey == null &&
-                  blockedReason == null)
-                const BillingMessage(messageKey: 'billing.unavailable'),
-              if (blockedReason != null) ...<Widget>[
-                const SizedBox(height: 8),
-                blockedReason,
-              ],
-              if (controller.messageKey != null) ...<Widget>[
-                const SizedBox(height: 8),
-                BillingMessage(messageKey: controller.messageKey!),
-              ],
-              if (!controller.isLoadingCatalog &&
-                  !hasAccess &&
-                  (plans.isEmpty
-                      ? controller.catalogLoaded ||
-                            controller.messageKey != null
-                      : _refusedByServer(controller)))
-                Padding(
-                  padding: const EdgeInsets.only(top: 12),
-                  child: OutlinedButton.icon(
-                    key: const ValueKey('subscription-retry-plans'),
-                    onPressed: controller.isBusy || !_currentAccount
-                        ? null
-                        : controller.loadPlans,
-                    icon: const Icon(Icons.refresh),
-                    label: Text(context.copy('action.retry')),
-                  ),
-                ),
-              if (controller.isBusy &&
-                  !controller.isLoadingCatalog) ...<Widget>[
-                const SizedBox(height: 16),
-                _BillingProgress(
-                  label: context.copy(
-                    controller.isRestoring
-                        ? 'billing.restoring'
-                        : controller.isCheckingAccess
-                        ? 'billing.checkingAccess'
-                        : 'billing.verifying',
-                  ),
-                ),
-              ],
-              if (!hasAccess && plans.isNotEmpty) ...<Widget>[
-                const SizedBox(height: 12),
-                PremiumCheckoutSummary(plan: selected),
-                const SizedBox(height: 16),
-                const PremiumLegalLinks(),
-                const SizedBox(height: 20),
-                FilledButton(
-                  key: const ValueKey('subscription-continue'),
-                  onPressed: canPurchase
-                      ? () {
-                          if (_currentAccount) controller.purchase(selected);
-                        }
-                      : null,
-                  child: Text(
-                    context.copy(
-                      selected?.freeTrialDays != null
-                          ? 'billing.trialStart'
-                          : 'billing.continue',
-                    ),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-              ],
-              const SizedBox(height: 8),
-              TextButton(
-                key: const ValueKey('subscription-selection-restore'),
-                onPressed: controller.isBusy || !_currentAccount
-                    ? null
-                    : controller.restorePurchases,
-                child: Text(
-                  context.copy('billing.restore'),
-                  textAlign: TextAlign.center,
-                ),
-              ),
-              if ((hasAccess && _isGooglePlay(controller.subscription)) ||
-                  controller.playCheckoutBlocked)
-                OutlinedButton(
-                  key: const ValueKey('subscription-selection-manage'),
-                  onPressed: controller.isBusy || !_currentAccount
-                      ? null
-                      : () => _manageSubscription(context, controller),
-                  child: Text(
-                    context.copy('billing.manage'),
-                    textAlign: TextAlign.center,
-                  ),
-                ),
-            ],
-          ),
-        ),
-      );
-    },
-  );
-}
 
 /// Sends the e-mail that confirms the address again, and says what became of
 /// it: that answer is otherwise only shown on the pages behind this one.

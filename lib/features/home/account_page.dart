@@ -308,11 +308,7 @@ class _AccountProfileCard extends StatelessWidget {
                 TextButton(
                   key: const ValueKey('guest-existing-subscriber-sign-in'),
                   style: TextButton.styleFrom(foregroundColor: foreground),
-                  onPressed:
-                      controller.isGuestActionBusy ||
-                          controller.isAuthenticating ||
-                          controller.isIdentityBusy ||
-                          controller.isConnecting
+                  onPressed: _accountAccessHeld(controller)
                       ? null
                       : () => _openGuestSignIn(context, controller),
                   child: Text(
@@ -325,12 +321,7 @@ class _AccountProfileCard extends StatelessWidget {
                 const SizedBox(height: 20),
                 FilledButton(
                   key: const ValueKey('redacted-sign-in'),
-                  // As above: that work would refuse the login.
-                  onPressed:
-                      controller.isGuestActionBusy ||
-                          controller.isAuthenticating ||
-                          controller.isIdentityBusy ||
-                          controller.isConnecting
+                  onPressed: _accountAccessHeld(controller)
                       ? null
                       : () => _openRedactedSignIn(context, controller),
                   child: Text(
@@ -396,6 +387,13 @@ void _openRedactedSignIn(BuildContext context, VpnAppController controller) =>
             AuthenticationPage(controller: controller, loginOnly: true),
       ),
     );
+
+/// Whether work in progress would refuse, for now, to open or create an account.
+bool _accountAccessHeld(VpnAppController controller) =>
+    controller.isGuestActionBusy ||
+    controller.isAuthenticating ||
+    controller.isIdentityBusy ||
+    controller.isConnecting;
 
 /// What gives a limited session its account: created for a guest who may,
 /// opened otherwise.
@@ -661,7 +659,6 @@ class _AppearanceCard extends StatelessWidget {
 Future<void> _showPreferenceSheet(
   BuildContext context, {
   required String title,
-  String? description,
   required List<Widget> children,
 }) => showModalBottomSheet<void>(
   context: context,
@@ -682,22 +679,15 @@ Future<void> _showPreferenceSheet(
           children: <Widget>[
             Padding(
               padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
-              child: Text(
-                title,
-                style: Theme.of(sheetContext).textTheme.headlineSmall,
+              child: Semantics(
+                header: true,
+                child: Text(
+                  title,
+                  style: Theme.of(sheetContext).textTheme.headlineSmall,
+                ),
               ),
             ),
             ...children,
-            if (description != null)
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Text(
-                  description,
-                  style: Theme.of(sheetContext).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
-                  ),
-                ),
-              ),
           ],
         ),
       ),

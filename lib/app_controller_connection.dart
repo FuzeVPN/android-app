@@ -113,8 +113,12 @@ extension _ConnectionAttempt on VpnAppController {
         titleKey: 'billing.title',
         messageKey: 'guest.premiumRequired',
       );
-    } else if (location == null ||
-        !location.supports(protocol) ||
+    } else if (location == null) {
+      // No server is known yet: the list is asked again, to be chosen from.
+      // Even over a request under way, whose failure may be a silent one.
+      unawaited(refreshLocations());
+      return false;
+    } else if (!location.supports(protocol) ||
         (protocol == VpnProtocol.amneziaWg &&
             !_amneziaProposableAt(location))) {
       notice = _controllerNotice('protocol_unavailable_at_location');
@@ -339,14 +343,7 @@ extension _ConnectionAttempt on VpnAppController {
         !locationPreparation.missingDevice;
     if (!keepsTunnel) await _stopActiveTunnelBeforeChange();
     start.check();
-    final bool permissionGranted = await ConnectionTiming.measure(
-      'permission.android',
-      _tunnel.requestVpnPermission,
-    );
-    start.check();
-    if (!permissionGranted) {
-      throw _ControllerFailure(await _vpnPermissionRefusal());
-    }
+    await _requireVpnPermission(start.check);
     return _activateWithRecovery(start, locationPreparation);
   }
 
@@ -450,8 +447,6 @@ extension _ConnectionAttempt on VpnAppController {
     }
   }
 
-  /// A failed API call can still start a cached WireGuard connection.
-  /// Only show the original failure if the fallback does not apply.
   Future<void> _reportConnectionFailure(
     _TunnelStart start,
     ApiFailure error,
@@ -466,24 +461,6 @@ extension _ConnectionAttempt on VpnAppController {
               'account_login_required',
             }.contains(error.code)) {
       _noticeAccountNeeded(error);
-      return;
-    }
-    try {
-      if (_preparedGateway == null &&
-          start.protocol == VpnProtocol.wireGuard &&
-          await _connectCachedWireGuard(
-            failure: error,
-            reachability: reachability,
-            accountId: start.profile.userId,
-            location: location,
-            check: start.check,
-          )) {
-        return;
-      }
-    } on SessionOperationCancelled {
-      rethrow;
-    } catch (failure) {
-      _handleStartFailure(start, failure, cached: true);
       return;
     }
     final bool suggestStealth =
@@ -512,13 +489,8 @@ extension _ConnectionAttempt on VpnAppController {
     return _refreshAfterCapacityFailure(error, location.id, check: start.check);
   }
 
-  /// Returns true for a silent native start. The cached fallback handles
-  /// stealth retries itself and never counts as a new silent device failure.
-  bool _handleStartFailure(
-    _TunnelStart start,
-    Object error, {
-    bool cached = false,
-  }) {
+  /// Returns true for a silent native start.
+  bool _handleStartFailure(_TunnelStart start, Object error) {
     start.check();
     switch (error) {
       case VpnDisclosureCancelled():
@@ -527,13 +499,6 @@ extension _ConnectionAttempt on VpnAppController {
       case _ControllerFailure():
         _publishStartFailure(error.code, _controllerFailureNotice(error));
       case NativeVpnException(:final code):
-        if (cached) {
-          _publishStartFailure(
-            code,
-            _nativeNotice(code, protocol: VpnProtocol.wireGuard),
-          );
-          return false;
-        }
         _publishStartFailure(code, _startFailureNotice(code, start.protocol));
         final silent = _noteSilentStart(code, start.location.id);
         if (code == 'stealth_handshake_timeout') _requestStealthAfterFailure();
@@ -569,11 +534,14 @@ extension _ConnectionAttempt on VpnAppController {
       if (messageCode == 'tunnel_stop_failed') return;
     }
     _connectionNotice = notice = shown;
+    final bool gone = VpnAppController._leavesNoTunnel(tunnelState);
     tunnelState = VpnRuntimeState(
       phase: VpnRuntimePhase.error,
+      // An OpenVPN engine that may remain is stopped before the next start.
+      protocol: gone ? null : tunnelState.protocol,
       messageCode: messageCode,
       systemProtection: tunnelState.systemProtection,
-      noTunnelLeft: VpnAppController._leavesNoTunnel(tunnelState),
+      noTunnelLeft: gone,
       hostWithoutTunnel: VpnAppController._keepsHostWithoutTunnel(tunnelState),
     );
     if (VpnAppController._unansweredStarts.contains(messageCode)) {

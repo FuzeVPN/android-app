@@ -38,6 +38,11 @@ class SharedVpnHostStopWiringTest {
         // A running host this app is not stopping is used as it is, without a main-thread hop.
         assertTrue(start, start.indexOf("if (current() != null && stopping.let { it == null || it.count == 0L }) return") in
             0 until start.indexOf("onMainThread(HOST_START_WAIT_MS)"))
+        // Audit of 24/12/2026 (D174): awaited before the engine, unless it already runs; the development AAR has none.
+        val awaited = block("    fun startAndAwait(context: Context, timeoutMillis: Long): Boolean {")
+        val steps = listOf("if (!BuildConfig.USE_PATCHED_WIREGUARD_AAR) return true", "start(context)",
+            "return running() || awaitRunning(timeoutMillis)").map(awaited::indexOf)
+        assertTrue(awaited, steps.first() >= 0 && steps == steps.sorted())
     }
 
     @Test fun aStopWaitsForTheEndOfOnDestroy() {

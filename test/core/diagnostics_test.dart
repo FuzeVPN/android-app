@@ -3,6 +3,8 @@ import 'dart:convert';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/core/api_client.dart';
+import 'package:fuzevpn_android/core/diagnostic_codes.dart';
+import 'package:fuzevpn_android/core/diagnostic_schema.dart';
 import 'package:fuzevpn_android/core/diagnostics.dart';
 
 class _Clock {
@@ -331,6 +333,22 @@ void main() {
       expect(service.lastReceipt, isNull);
     },
   );
+
+  test('a VPN service that never came up is reported automatically', () async {
+    final transport = _Transport();
+    final service = _service(transport, _Clock());
+    service.setAutomaticConsent(true);
+    service.recordError(
+      'vpn_host_unavailable',
+      operation: 'connect',
+      domain: 'tunnel',
+    );
+    await service.retryPending();
+    expect(transport.requests, hasLength(1));
+    final body =
+        jsonDecode(transport.requests.single.body!) as Map<String, dynamic>;
+    expect((body['error']! as Map)['code'], 'vpn_host_unavailable');
+  });
 
   test(
     'retry preserves exact frozen report and duplicate success validates both IDs',
@@ -900,6 +918,46 @@ void main() {
     expect(expired.eventCount, 0);
     expect(expired.toJson().containsKey('error'), isFalse);
     expect(expired.byteLength, lessThanOrEqualTo(524288));
+  });
+
+  // Nothing shortens a report: a schema that outgrows the limit must fail here.
+  test('the largest full report keeps every event within 512 KiB', () {
+    String longest(Iterable<String> values) =>
+        values.reduce((a, b) => b.length > a.length ? b : a);
+    final code = longest(diagnosticCodes);
+    final clock = _Clock()..milliseconds = 1;
+    final service = _service(_Transport(), clock);
+    clock.advance(const Duration(minutes: 10));
+    for (var i = 0; i < 1000; i++) {
+      service.recordEvent(
+        source: longest(diagnosticSources),
+        stage: longest(diagnosticStages),
+        event: longest(diagnosticEvents),
+        code: code,
+        httpStatus: 599,
+        durationMs: diagnosticDurationLimit,
+        spanId: i,
+        parentSpanId: 1000 + i,
+      );
+    }
+    final report = service.prepareFull(
+      snapshot: const {'always_on': false},
+      state: 'disconnecting',
+      protocol: 'wireguard',
+      checks: [
+        for (var i = 0; i < 64; i++)
+          {
+            'id': 'service_availability',
+            'result': 'skipped',
+            'code': code,
+            'duration_ms': diagnosticDurationLimit,
+            'age_ms': diagnosticDurationLimit,
+          },
+      ],
+    );
+    expect(report.eventCount, 1000);
+    expect(report.toJson()['dropped_events'], 0);
+    expect(report.byteLength, lessThanOrEqualTo(512 * 1024));
   });
 
   test('a session expired while queued cannot send via retry', () async {

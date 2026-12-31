@@ -208,17 +208,11 @@ internal class GoogleAuthBridge(
         if (Looper.myLooper() == Looper.getMainLooper()) block() else main.post(block)
     }
 
+    /** [GoogleAuthFlowGate] alone decides that it has ended: its result is answered once. */
     private class Operation(val ticket: GoogleAuthFlowGate.Ticket, private val result: MethodChannel.Result) {
         val signal = CancellationSignal()
-        private var completed = false
-        fun succeed(value: Any?) {
-            if (completed) return
-            completed = true
-            result.success(value)
-        }
+        fun succeed(value: Any?) = result.success(value)
         fun fail(code: String) {
-            if (completed) return
-            completed = true
             val safeCode = GoogleAuthPolicy.safeError(code)
             result.error(safeCode, safeCode, null)
         }

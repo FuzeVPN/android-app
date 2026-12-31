@@ -1199,7 +1199,7 @@ void _afterCrashTests() {
     });
 
     test(
-      'a native entry the channel client rejects is dropped on opening',
+      'a native entry the controller cannot decode is dropped on opening',
       () async {
         final slot = _NativeSlot()..value = '{"version":2}';
         final h = _H(pendingStore: slot.store);

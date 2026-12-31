@@ -339,16 +339,5 @@ class DiagnosticMetadata {
   };
 }
 
-/// Private construction by the service fixes content/identity before any send.
-/// JSON is the only retained payload; mutable caller maps are never retained.
-abstract interface class DiagnosticReportView {
-  String get reportId;
-  String get json;
-  int get byteLength;
-  int get eventCount;
-  DateTime get createdAt;
-  Map<String, Object?> toJson();
-}
-
 Map<String, Object?> diagnosticJsonCopy(String json) =>
     Map<String, Object?>.from(jsonDecode(json) as Map<String, dynamic>);

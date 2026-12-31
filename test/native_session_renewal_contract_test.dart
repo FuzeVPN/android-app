@@ -292,16 +292,14 @@ void main() {
   });
 
   test(
-    'a storage bridge without these methods reports itself unavailable',
+    'an absent native side reports the renewal calls as unavailable',
     () async {
-      final SessionRenewalStore unsupported = NativeSecureStore(
-        _PlainGateway(),
-      );
+      handler = (_) async => throw MissingPluginException();
       for (final Future<Object?> Function() call
           in <Future<Object?> Function()>[
-            () => unsupported.upgradeSession(userId: 'account-1'),
-            () => unsupported.ensureFreshSession(),
-            () => unsupported.logoutSession(),
+            () => store.upgradeSession(userId: 'account-1'),
+            () => store.ensureFreshSession(),
+            () => store.logoutSession(),
           ]) {
         await expectLater(
           call(),
@@ -317,5 +315,3 @@ void main() {
     },
   );
 }
-
-class _PlainGateway extends Fake implements NativeStorageGateway {}

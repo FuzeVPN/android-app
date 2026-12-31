@@ -64,6 +64,51 @@ void googleControllerTests() {
       expect(controller.googleAuth.state.messageKey, 'google.unavailable');
     });
   });
+  test('a Google sign-in drops the server list still loading before it', () async {
+    final api = _GoogleControllerApi()
+      ..locationsFailure = const ApiNetworkException();
+    final gateway = _GoogleControllerGateway();
+    final store = _FakeSessionStore()
+      ..readFailure = const NativeVpnException('secure_storage_read_failed');
+    final tunnel = _StealthTunnel();
+    final controller = VpnAppController(
+      api: api,
+      sessionStore: store,
+      preferences: _FakePreferences(),
+      tunnel: tunnel,
+      googleGateway: gateway,
+      googlePendingStore: gateway,
+    );
+    addTearDown(() async {
+      controller.dispose();
+      await tunnel.close();
+    });
+    await controller.initialize();
+    await pumpEventQueue();
+    // The storage reads again and holds no session. The list is slow to come.
+    store.readFailure = null;
+    api.locationsFailure = null;
+    final slow = Completer<void>();
+    api.hooks['locations'] = () => slow.future;
+    await controller.retryAccountRestoration();
+    await pumpEventQueue();
+    expect(controller.isLoadingLocations, isTrue);
+    api.profilesByToken['candidate-google-token'] = _googleRegisteredProfile(
+      'candidate-google-user',
+    );
+    api.verification = GoogleAuthenticatedResult(
+      session: _session('candidate-google-token'),
+    );
+    api.hooks.remove('locations');
+    await controller.googleAuth.begin(GoogleAuthPurpose.authenticate);
+    await pumpEventQueue();
+    expect(controller.isSignedIn, isTrue);
+    expect(controller.locations, isNotEmpty);
+    slow.complete();
+    await pumpEventQueue();
+    expect(controller.isLoadingLocations, isFalse);
+  });
+
   group('Google account admission preserves Fuze identity and VPN ownership', () {
     for (final protocol in VpnProtocol.values) {
       test(
@@ -263,6 +308,33 @@ void googleControllerTests() {
         expect(h.tunnel.disconnectCalls, 0);
       });
     }
+
+    test('a claim answers the notice that asked for an account', () async {
+      final (h, _, _) = await _renewableGoogleHarness();
+      await h.controller.requestUserDisconnect();
+      h.api
+        ..deviceListResult = const DeviceList(limit: 1, devices: <VpnDevice>[])
+        ..registerDeviceFailure = const ApiException(
+          statusCode: 409,
+          errorCode: 'account_login_required',
+        );
+      await h.controller.refreshDevices();
+      await h.controller.connect();
+      expect(h.controller.notice?.messageKey, 'guest.deviceBlocked');
+      expect(h.controller.noticeNeedsAccount, isTrue);
+
+      await h.controller.googleAuth.begin(GoogleAuthPurpose.claim);
+      await h.controller.googleAuth.completeProfile(
+        countryCode: 'BE',
+        termsAccepted: true,
+        privacyAccepted: true,
+      );
+      expect(h.controller.googleAuth.state.step, GoogleAuthStep.authenticated);
+      expect(h.controller.profile?.isGuest, isFalse);
+      expect(h.controller.notice?.messageKey, isNull);
+      expect(h.controller.guestMessageKey, 'guest.claimSuccess');
+      expect(h.store.guestClearCalls, 1);
+    });
 
     test(
       'a lost claim response is reconciled with the unchanged initiating bearer',

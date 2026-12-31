@@ -114,6 +114,42 @@ void main() {
         expect(f.api.current, same(current));
       },
     );
+
+    test(
+      'L global snapshot: recovered entitlement supersedes held read access=$currentAccess',
+      () async {
+        final f = _Fixture();
+        addTearDown(f.dispose);
+        await f.controller.loadPlans();
+        final old = currentAccess ? _inactive : _active;
+        final current = currentAccess ? _active : _inactive;
+        final oldRead = Completer<BillingSubscription>();
+        f.api.subscription = () => oldRead.future;
+        final readsBefore = f.api.reads;
+        final loading = f.controller.loadPlans();
+        await _until(() => f.api.reads == readsBefore + 1);
+        f.controller.acceptRecoveredSubscription(
+          recovered: current,
+          purchaseStatus: 'verified',
+          purchase: _purchase,
+        );
+        expect(f.controller.subscription, same(current));
+        oldRead.complete(old);
+        await loading;
+        await _until(() => !f.controller.isBusy);
+        expect(
+          f.controller.subscription,
+          same(current),
+          reason:
+              'An outstanding older read must not replace accepted server recovery.',
+        );
+        // A read sent after the recovery is newer than it.
+        f.api.subscription = null;
+        f.api.current = old;
+        await f.controller.loadPlans();
+        expect(f.controller.subscription, same(old));
+      },
+    );
   }
 
   test(
@@ -242,6 +278,7 @@ class _Fixture {
 
 class _Api implements BillingApiRepository {
   BillingSubscription current = _inactive;
+  Future<BillingSubscription> Function()? subscription;
   Future<BillingVerification> Function()? verification;
   Future<BillingVerification> Function(String)? byToken;
   int reads = 0;
@@ -249,7 +286,7 @@ class _Api implements BillingApiRepository {
   @override
   Future<BillingSubscription> getSubscription(String token) async {
     reads++;
-    return current;
+    return await subscription?.call() ?? current;
   }
 
   @override

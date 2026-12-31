@@ -28,10 +28,11 @@ dossier `caches/modules-2/files-2.1` de Gradle. Par défaut, le runner utilise
 `JAVA_HOME` (ou Java dans PATH), puis `GRADLE_USER_HOME` (ou le dossier `.gradle`
 standard du profil). Aucune dépendance manquante n'est ignorée ou téléchargée.
 
-Pour vérifier que les assertions rejettent un ancien bridge, utiliser
-`-BridgeSource <copie-source-avant-correction> -ExpectFailure` avec un autre dossier
-de sortie. Un succès du script signifie alors que JUnit a effectivement rejeté
-l'ancien code ; son code de retour brut reste dans `execution.json`.
+Pour vérifier que les assertions rejettent un défaut, annuler sa correction dans
+une copie du pont actuel et utiliser `-BridgeSource <copie> -ExpectFailure` avec un
+autre dossier de sortie. Un succès du script signifie alors que JUnit a
+effectivement rejeté ce code ; son code de retour brut reste dans `execution.json`.
+Un ancien pont, dont les blocs ont une autre forme, est refusé avant JUnit.
 
 Cas couverts : anciennes lectures et callbacks d'erreur, connexions anciennes
 réussies, deux protocoles, refus de reprise, duplicats avant déverrouillage et
@@ -67,7 +68,3 @@ L'attente d'un réseau ne lit le réseau qu'à un signal du rappel réseau
 (`PhysicalNetworkSignal`) : la fixture n'en émet aucun. Elle ne renouvelle aucun
 certificat OpenVPN, donc ne connaît aucun `Retry-After`
 (`renewalRetryAfterMillis`) : une reprise qui échoue suit la pause habituelle.
-
-Sur un pont antérieur à la garde d'autorité explicite, le runner ajoute deux
-fonctions vides (`admitExplicitCommand`, `closeTunnelHold`) pour que le contrôle
-négatif compile.

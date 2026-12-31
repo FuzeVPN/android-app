@@ -212,14 +212,14 @@ void auditRegressionTests() {
         );
         final events = <VpnRuntimeState>[];
         final subscription = bridge.states.listen(events.add);
-        source.add({'phase': 'connecting', 'protocol': 'wireguard'});
+        source.add({'status': 'connecting', 'protocol': 'wireguard'});
         source.addError(
           PlatformException(
             code: 'channel_disconnected',
             message: 'secret-payload',
           ),
         );
-        source.add({'phase': 'connected', 'protocol': 'wireguard'});
+        source.add({'status': 'connected', 'protocol': 'wireguard'});
         await source.close();
         await Future<void>.delayed(Duration.zero);
         expect(events.map((event) => event.phase), [

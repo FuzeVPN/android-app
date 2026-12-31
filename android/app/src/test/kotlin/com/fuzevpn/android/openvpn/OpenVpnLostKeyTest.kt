@@ -5,6 +5,7 @@ import android.content.ContextWrapper
 import android.content.SharedPreferences
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyPermanentlyInvalidatedException
+import com.fuzevpn.android.RelatedRecords
 import com.fuzevpn.android.SecureKeystoreStore
 import com.fuzevpn.android.StoragePatience
 import com.fuzevpn.android.TunnelNetworkSpec
@@ -159,12 +160,80 @@ class OpenVpnLostKeyTest {
 
     /** What Core reports of a session started with this identity, which this bench has no Core to start. */
     private fun coreReports(state: String, reason: String = "", notAfter: String = "2099-01-01T00:00:00Z") {
-        fun call(name: String, vararg arguments: Any) = OpenVpnController::class.java.declaredMethods
-            .single { it.name == name }.apply { isAccessible = true }.invoke(controller, *arguments)
-        val identity = call("identityForGeneration", "account", "device", IdentityGeneration.LEGACY)!!
         val network = TunnelNetworkSpec.ipv4("10.20.0.3/32", listOf("0.0.0.0/0"))
-        val callback = call("nativeCallback", controller.sessionGeneration, identity, network, Instant.parse(notAfter), OpenVpnPkiAnswers())
+        val callback = call("nativeCallback", controller.sessionGeneration, identity(), network, Instant.parse(notAfter), OpenVpnPkiAnswers())
         (callback as OpenVpnNative.Callback).onNativeState(state, reason)
+    }
+
+    private fun call(name: String, vararg arguments: Any) = OpenVpnController::class.java.declaredMethods
+        .single { it.name == name }.apply { isAccessible = true }.invoke(controller, *arguments)
+
+    private fun identity() = call("identityForGeneration", "account", "device", IdentityGeneration.LEGACY)!!
+
+    private fun field(name: String) = OpenVpnController::class.java.getDeclaredField(name).apply { isAccessible = true }
+
+    // Refused because a tunnel is up, a cleanup leaves that tunnel as it is: its connection is still proven.
+    @Test fun aCleanupRefusedByATunnelKeepsTheProofOfItsConnection() {
+        fun proof() = runCatching { controller.currentConnectionIdentityFingerprint("account", "device") }
+            .getOrElse { (it as VpnNativeException).code }
+        for ((case, cleanup) in mapOf<String, suspend () -> Unit>(
+            "another device" to { controller.clearIdentity("account", "other") },
+            "the account" to { controller.clearAccountIdentity("account") },
+        )) {
+            // As a start leaves them once Core has proven the connection.
+            field("activeSession").set(controller, identity())
+            field("nativeHandle").set(controller, 1L)
+            field("connectionIdentity").set(controller, CurrentOpenVpnConnectionIdentity("account", "device", ALIAS, "a",
+                controller.sessionGeneration, "proven", confirmed = true))
+            assertEquals(case, "proven", proof())
+            assertEquals(case, "openvpn_identity_in_use", codeOf(cleanup))
+            assertEquals(case, "proven", proof())
+            assertEquals(case, CSR, read("csr"))
+        }
+        // Accepted, it withdraws that proof with the identity.
+        field("nativeHandle").set(controller, 0L)
+        runBlocking { controller.clearIdentity("account", "device") }
+        assertNull(field("connectionIdentity").get(controller))
+        assertNull(read("csr"))
+    }
+
+    // Both are in the profile already: an activation stores them there alone, and erases the copies an earlier
+    // version made.
+    @Test fun anActivationKeepsNoSecondCopyOfItsAuthorityNorOfItsClientSecret() {
+        fun copies() = listOf(read("ca"), read("tls_crypt_v2"))
+        fun copiedByAnEarlierVersion() {
+            write("ca", "former-ca")
+            write("tls_crypt_v2", "former-secret")
+        }
+        val profile = activation("account", "device").toCanonicalProfile()
+        copiedByAnEarlierVersion()
+        call("persistActivation", identity(), profile, false, RelatedRecords())
+        assertEquals(listOf(null, null), copies())
+        assertEquals(profile.canonical, read("profile"))
+        assertTrue(profile.canonical.contains(CERTIFICATE) && profile.canonical.contains("client-secret"))
+        copiedByAnEarlierVersion()
+        runBlocking { controller.clearIdentity("account", "device") }
+        assertEquals(listOf(null, null), copies())
+    }
+
+    private fun activation(accountId: String, deviceId: String) = OpenVpnController.OpenVpnActivation.from(mapOf(
+        "device_id" to deviceId, "certificate_pem" to CERTIFICATE, "ca_certificate_pem" to CERTIFICATE,
+        "tls_crypt_v2_client_key" to "client-secret", "endpoint" to "198.51.100.1", "address" to "10.20.0.3/32",
+        "dns" to listOf("1.1.1.1"), "server_name" to "frankfurt-01.openvpn.fuzevpn.internal", "remote_cert_tls_server" to true,
+        "ciphers" to listOf("AES-256-GCM"), "not_after" to "2099-01-01T00:00:00Z"), accountId, deviceId)
+
+    // One rule for the identity that is stored and for the activation that fills it.
+    @Test fun anUnsafeIdentifierNamesNoIdentityAndActivatesNothing() {
+        for (unsafe in listOf("a\nb", "a\rb", "a\u0000b", " ", "", "a".repeat(129))) {
+            assertEquals("invalid_device_id", codeOf { controller.certificateStatus("account", unsafe) })
+            assertEquals("invalid_account_id", codeOf { activation(unsafe, "device") })
+        }
+        for (unsafe in listOf("a\nb", "a\rb", "a\u0000b")) {
+            assertEquals("invalid_device_id", codeOf { activation("account", unsafe) })
+        }
+        val longest = "a".repeat(128)
+        assertEquals("missing", runBlocking { controller.certificateStatus("account", longest) }.status)
+        assertEquals(CERTIFICATE, activation(longest, longest).certificatePem)
     }
 
     private fun prepareRenewal() {

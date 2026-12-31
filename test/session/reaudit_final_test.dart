@@ -467,6 +467,21 @@ void main() {
       expect(h.controller.notice, isNull, reason: observe(h));
     });
 
+    test('asks for that stop again after native code refused it', () async {
+      final h = await retained(VpnProtocol.openVpn);
+      addTearDown(h.close);
+      h.tunnel.stopRefusals = 1;
+      await h.controller.connect();
+      await pumpEventQueue();
+      expect(h.controller.isConnected, isFalse, reason: observe(h));
+      expect(h.tunnel.openVpnConnections, 0, reason: observe(h));
+
+      await h.controller.connect();
+      await pumpEventQueue();
+      expect(h.tunnel.disconnectCalls, 2, reason: observe(h));
+      expect(h.controller.isConnected, isTrue, reason: observe(h));
+    });
+
     test('control: a WireGuard error keeps the direct connection', () async {
       final h = await retained(VpnProtocol.wireGuard);
       addTearDown(h.close);

@@ -153,6 +153,44 @@ void main() {
     },
   );
 
+  test(
+    'has_access decides under a status this version does not know',
+    () async {
+      final transport = _Transport();
+      final api = ApiClient(transport: transport);
+      addTearDown(api.close);
+      for (final access in [true, false]) {
+        final subscription = {
+          'status': 'in_grace_period',
+          'has_access': access,
+          'provider': 'google_play',
+          'expires_at': '2099-01-01T00:00:00Z',
+        };
+        transport.response = subscription;
+        final read = await api.getSubscription('fixture-session');
+        expect(read.hasAccess, access);
+        expect(read.heldInPlay, isFalse);
+        transport.response = {
+          'purchase_status': 'verified',
+          'subscription': subscription,
+        };
+        final verification = await api.verifyPurchase(
+          token: 'fixture-session',
+          purchaseToken: 'fixture-purchase',
+        );
+        expect(verification.subscription.hasAccess, access);
+      }
+      for (final status in [null, 7, '', ' ']) {
+        transport.response = {...inactive, 'status': status};
+        await expectLater(
+          api.getSubscription('fixture-session'),
+          throwsA(isA<ApiProtocolException>()),
+          reason: '$status',
+        );
+      }
+    },
+  );
+
   for (final (httpStatus, purchaseStatus) in const <(int, String)>[
     (200, 'processing'),
     (202, 'pending'),

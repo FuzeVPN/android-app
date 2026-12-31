@@ -86,7 +86,7 @@ internal data class VpnState(
      * The recovery of the WireGuard tunnel the bridge holds (« Reconnexion… »), which its observer
      * follows. stealth_recovery_stalled is that of a tunnel of the Stealth preference that recovered a
      * whole window without proof and without any usable entry: the tunnel and its interface stay, and
-     * the state says why it does not come back (AndroidVpnBridge.restartStealthOutboundLocked).
+     * the state says why it does not come back (AndroidVpnBridge.refreshStealthOutboundLocked).
      */
     val isWireGuardRecovery: Boolean get() = protocol == VpnProtocol.WIREGUARD &&
         status == VpnStatus.CONNECTING && messageCode in WIREGUARD_RECOVERY_CODES

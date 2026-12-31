@@ -192,7 +192,12 @@ fond clair comme sur un fond sombre (`lib/widgets/remote_focus.dart`).
 Au démarrage, l'application demande ensemble le thème et la langue puis
 les affiche sans attendre l'API. Elle lit ensuite le protocole et la destination
 en parallèle. Un événement du tunnel reçu pendant la lecture de son état
-initial a priorité sur la réponse tardive. Si un VPN tourne déjà, elle montre son état et permet
+initial a priorité sur la réponse tardive. Le catalogue public, `GET /v1/me` et
+`GET /v1/devices` partent ensuite sans s'attendre. Sans compte, l'accueil
+s'affiche avant la réponse du catalogue. Avec un compte, il attend `/v1/me`, puis
+5 s au plus la liste des appareils et 5 s au plus le catalogue : un service muet
+sur l'une de ces listes ne retient pas un compte accepté, et la liste arrive
+ensuite sur l'accueil. Si un VPN tourne déjà, elle montre son état et permet
 de le couper pendant cette attente, comme la page de restauration du compte. Ce
 bouton ne prend jamais le focus de lui-même : un appui sur OK pendant
 l'ouverture ne coupe pas le VPN. Quand l'API ne dit rien et qu'un tunnel préparé
@@ -506,10 +511,10 @@ fournit pas d'IPv4 ; sinon, que le réglage n'a pas pu être chargé.
 | Profil du compte | `GET` et `PUT /v1/me` : `200`. L'absence de `email_verified` signifie inconnu, pas faux. |
 | Bloqueur de publicité | `GET` et `PUT /v1/me/dns-filter` : `200`, `no-store`. Le `PUT` envoie `ad_blocking`. Un `404` vaut service non proposé. Voir [Bloqueur de publicité](#bloqueur-de-publicité). |
 | SmartDNS | `GET /v1/me/smartdns`, `PUT` et `DELETE /v1/me/smartdns/ip`, `PUT /v1/me/smartdns/node` : `200`, `no-store`, chacun avec l'état complet. L'autorisation envoie `confirm: true`, sans adresse ; le choix du serveur envoie `node` (`default` ou un identifiant). Toujours en IPv4. Un `404` vaut service non proposé. Voir [SmartDNS](#smartdns). |
-| Catalogue | `GET /v1/locations` : `200`. `supported_protocols` détermine les protocoles proposés. `supported_ip_families` n'est qu'un indice : IPv6 n'est proposé que si la valeur est une liste qui contient à la fois `ipv4` et `ipv6` (comparaison exacte, casse comprise), quel que soit l'ordre ; ses autres éléments (doublons, familles inconnues ou futures, autre casse, valeurs non textuelles) sont ignorés. Une liste à laquelle manque l'une de ces deux valeurs, ou une forme inattendue (champ absent, texte, objet), laisse l'emplacement en IPv4. Aucune de ces formes n'invalide le catalogue ni la liste des appareils. Une ligne dont `display_name` est un texte que le natif refuserait (vide ou blanc, plus de 96 unités UTF-16, caractère de contrôle ISO) n'est pas proposée ; les autres lignes restent disponibles. Un `display_name` absent ou non textuel et des identifiants dupliqués refusent toujours tout le catalogue. `p2p_allowed` (choix du propriétaire du nœud) n'autorise le P2P que s'il vaut exactement `true` ; absent ou d'une autre forme, il vaut `false` sans invalider la ligne. |
+| Catalogue | `GET /v1/locations` : `200`. `supported_protocols` détermine les protocoles proposés. `supported_ip_families` n'est qu'un indice : IPv6 n'est proposé que si la valeur est une liste qui contient à la fois `ipv4` et `ipv6` (comparaison exacte, casse comprise), quel que soit l'ordre ; ses autres éléments (doublons, familles inconnues ou futures, autre casse, valeurs non textuelles) sont ignorés. Une liste à laquelle manque l'une de ces deux valeurs, ou une forme inattendue (champ absent, texte, objet), laisse l'emplacement en IPv4. Aucune de ces formes n'invalide le catalogue ni la liste des appareils. Une ligne dont `display_name` est un texte que le natif refuserait (vide ou blanc, plus de 96 unités UTF-16, caractère de contrôle ISO) n'est pas proposée ; les autres lignes restent disponibles. La ville et le pays (`country_code`) ne servent qu'à l'affichage : une ville invalide est remplacée par `display_name`, un pays qui n'est pas un code de deux lettres par `ZZ` (région indéterminée), et la ligne reste proposée ; il en va de même pour l'emplacement d'un appareil. Un `display_name` absent ou non textuel et des identifiants dupliqués refusent toujours tout le catalogue. `p2p_allowed` (choix du propriétaire du nœud) n'autorise le P2P que s'il vaut exactement `true` ; absent ou d'une autre forme, il vaut `false` sans invalider la ligne. |
 | Activation WireGuard | `POST /v1/devices` : `201`. Envoie nom, clé publique locale et `location_id`, puis importe l'activation dans le composant natif. |
 | AmneziaWG direct | Création par `POST /v1/devices`, rattachement, lecture ou retrait par `POST`, `GET` ou `DELETE /v1/devices/{id}/profiles/amneziawg`. Voir [AmneziaWG direct](#amneziawg-direct). |
-| Offre du mode furtif | `GET /v1/me/stealth` : `200`, `no-store`. `{"available": false}` seul, ou `available: true` avec `location_ids`, `transports` et `engine` (`name` `xray-core`, `min_version`). Un `404` vaut API antérieure au mode. Voir « Mode furtif et protocole Automatique ». |
+| Offre du mode furtif | `GET /v1/me/stealth` : `200`, `no-store`. `available: false`, quels que soient les autres champs, ou `available: true` avec `location_ids`, `transports` et `engine` (`name` `xray-core`, `min_version`). Un `404` vaut API antérieure au mode. Voir « Mode furtif et protocole Automatique ». |
 | Accès furtifs de l'appareil | `POST /v1/devices/{id}/stealth` : `200`, `no-store`. Envoie `transports` (`vless-reality-raw`, `vless-reality-xhttp`) et `engine_version` ; le `device_id` de la réponse doit être celui demandé. Le corps brut est remis au natif, qui le vérifie de nouveau et le garde chiffré. |
 | Liste et suppression d'appareils | `GET /v1/devices` : `200` ; `DELETE /v1/devices/{id}` : `204` |
 | Métadonnées des profils | `GET /v1/devices/{id}/profiles` : `200`, sans activation ni secrets |
@@ -1218,7 +1223,12 @@ sockets avant d'ajouter les pairs ; le détail des patches est dans
 `startForeground()`, un hôte arrêté entre les deux fait tuer l'application par
 Android 8 à 11, et un démarrage tombé au milieu de `onDestroy()` ne démarre rien.
 Un arrêt attend la fin de `onDestroy()` ; un passage au fil principal expiré est
-annulé, il ne démarre ni n'arrête plus rien ensuite.
+annulé, il ne démarre ni n'arrête plus rien ensuite. Le moteur WireGuard ne laisse
+que 2 s à un service qui se crée : le contrôleur le fait donc démarrer et l'attend
+juste avant lui, 5 s au plus, une fois passé tout ce qui peut encore refuser la
+connexion (identité, port local, moteur Furtif) : un tel refus ne laisse aucun
+service. Un service qui n'est toujours pas là donne `vpn_host_unavailable`, pas un
+échec du moteur (`wireguard_start_failed`).
 
 Le tunnel peut rester actif en arrière-plan. Le VPN permanent et le blocage
 des connexions sans VPN sont deux réglages Android distincts que l'utilisateur
@@ -1845,7 +1855,8 @@ de la session et celle de l'identité ne sont comparées qu'à la réservation :
 un état qui ne leur correspond plus affiche l'attente, puis est refusé au
 retour du réseau. Une fois l'état réservé, il le reste jusqu'à la preuve du
 tunnel : un démarrage resté sans réponse (réseau perdu après la réservation,
-pas de réponse du serveur, transport perdu pendant la négociation) est relancé
+pas de réponse du serveur, transport perdu pendant la négociation, service VPN
+d'Android en retard, en WireGuard et AmneziaWG seulement) est relancé
 après un changement de réseau ou une pause bornée (5 s, doublée jusqu'à une
 minute, qui repart de 5 s quand le réseau revient ou change), sans publier
 d'erreur pour cette tentative. Un stockage chiffré ou un Keystore qui échoue un
@@ -2553,7 +2564,10 @@ TCP brut (`vless-reality-raw`) puis XHTTP (`vless-reality-xhttp`) quand
 proposé. Pour chaque transport, IPv4 précède IPv6 si l’entrée dispose
 d’IPv6 et que le réseau physique a une route IPv6 par défaut. Les trois
 entrées possibles donnent au plus douze candidats. Si aucun port local
-n’est libre, Furtif échoue avec `stealth_engine_unavailable`.
+n’est libre, Furtif échoue avec `stealth_engine_unavailable`. En Automatique, un
+moteur Furtif qui ne démarre pas ou des accès expirés entre-temps laissent leur tour
+aux étapes qui restent ; sans autre étape, ou si aucune ne répond, ce code est celui
+de l’échec. Une reprise que ces étapes laissent sans réponse est réessayée.
 
 **Connexion et gel initial.** Chaque essai direct et chaque candidat
 furtif disposent d’environ 8 s après démarrage pour obtenir une poignée
@@ -2573,7 +2587,9 @@ l’essai comme bloqué et passe au prochain essai possible sur la même interfa
 repos sans envoi, un relevé de compteurs manquant ou un seul relevé sans
 réponse ne suffisent pas à conclure à un gel, et le temps de veille de
 l’appareil ne compte pas. Pendant une même séquence furtive, le pont poursuit
-au candidat suivant, dans le même tunnel. Un changement de réseau interrompt ce suivi initial.
+au candidat suivant, dans le même tunnel. Un changement de réseau interrompt ce suivi initial :
+le tunnel a de nouveau environ 15 s pour recevoir une réponse par le nouveau chemin. Une autre
+commande qui se prépare sans encore arrêter ce tunnel ne l’interrompt pas.
 Le tunnel n’est pas arrêté pour autant : il passe en « Reconnexion… », son
 interface retient le trafic, et la reprise du VPN permanent reste prête. La
 réponse à une poignée de main n’est pas une réponse aux envois : certains
@@ -2612,7 +2628,8 @@ SSID ni aucun rang de relais pour les prochains essais.
 furtive repart du premier candidat. Elle relit les accès conservés,
 y compris ceux renouvelés depuis le dernier démarrage. Sans preuve, elle
 essaie le candidat suivant après environ 8 s et applique une attente
-croissante après chaque tour complet, remise à zéro sur un autre réseau. Les sondes reprennent à l’ouverture de
+croissante après chaque tour complet, remise à zéro sur un autre réseau ; le temps
+de veille de l’appareil ne compte pas. Les sondes reprennent à l’ouverture de
 chaque candidat : sans elles, un téléphone au repos ne recevrait aucune donnée
 pendant sa fenêtre, même par un candidat qui passe. Sans accès utilisable sous Furtif,
 le tunnel existant reste en place (voir « Reprise Stealth sans accès
@@ -2622,8 +2639,10 @@ utilisable » dans les [corrections de reprise](#corrections-de-reprise-02774013
 Quand un réseau est présent et que le tunnel reste sans réponse pendant environ
 15 s, le pont fait donc passer ce même tunnel de l’un à l’autre : seule
 l’adresse du pair change, l’interface et ses routes ne bougent pas et rien ne
-sort du VPN. En Furtif, chaque candidat a d’abord sa fenêtre. Sans réponse, le
-tunnel revient au nœud et le pont recommence après une pause de 5 s, doublée
+sort du VPN. En Furtif, chaque candidat a d’abord sa fenêtre. Un changement de
+réseau pendant ce tour en fait recommencer le compte : le retour au nœud peut
+alors attendre un tour entier de plus. Sans réponse, le tunnel revient au nœud et
+le pont recommence après une pause de 5 s, doublée
 jusqu’à une minute, ou dès que les réseaux changent. Un protocole choisi à la
 main ne change jamais. L’état reste « Reconnexion… » d’un bout à l’autre,
 l’état de reprise système reste prêt, et « Annuler », la tuile, la fin de
@@ -2883,7 +2902,10 @@ montré connecté pendant ces attentes. « Se déconnecter » n'attend rien non 
 tunnel est en place : l'app lit juste avant la protection d'Android, et l'état de reprise n'y est
 alors lu qu'une fois ; un refus passager y laisse ce qui était affiché. Une connexion demandée par l'utilisateur dont la preuve ne peut
 toujours pas être enregistrée finit avec ce code. L'état lu sans tunnel est rendu quand
-même : seul le suivi d'une révocation OpenVPN y garde sa dernière valeur connue.
+même : seul le suivi d'une révocation OpenVPN y garde sa dernière valeur connue. Une
+marque de révocation illisible pour toujours ne cache pas non plus cet état et ne retient
+pas l'ouverture du compte au démarrage de l'app (`getOpenVpnRevocation` n'annonce alors
+aucune révocation) : elle refuse seulement OpenVPN sur cet appareil.
 
 Pour chaque compte, Android génère et chiffre localement deux clés privées
 X25519 distinctes, une pour WireGuard et une pour AmneziaWG, lors de la

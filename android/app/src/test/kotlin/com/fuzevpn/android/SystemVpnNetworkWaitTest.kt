@@ -183,12 +183,12 @@ class SystemVpnNetworkWaitTest {
     @Test fun onlyAPathToTheServerInDoubtIsTransientAndTheBackoffIsBounded() {
         for (code in listOf("network_unavailable", "openvpn_connection_timeout", "openvpn_reconnect_required",
             "wireguard_handshake_timeout", "openvpn_renewal_rate_limited", "stealth_handshake_timeout",
-            "secure_storage_read_failed", "secure_storage_write_failed",
+            "secure_storage_read_failed", "secure_storage_write_failed", "vpn_host_unavailable",
         )) assertTrue(code, startFailureIsTransient(code))
         for (code in listOf(null, "tls_certificate_revoked", "openvpn_auth_failed", "openvpn_profile_unavailable",
             "openvpn_renewal_required", "vpn_permission_required", "openvpn_stop_timeout",
             "wireguard_stop_timeout", "system_vpn_resume_identity_changed", "session_operation_cancelled",
-            "tun_establish_failed", "connection_failed", "stealth_entries_unavailable", "stealth_engine_unavailable",
+            "tun_establish_failed", "connection_failed", "wireguard_start_failed", "stealth_entries_unavailable", "stealth_engine_unavailable",
             "cached_profile_unavailable", "secure_storage_corrupt", "openvpn_identity_store_failed",
         )) assertFalse("$code", startFailureIsTransient(code))
         assertEquals(listOf(5_000L, 10_000L, 20_000L, 40_000L, 60_000L, 60_000L),

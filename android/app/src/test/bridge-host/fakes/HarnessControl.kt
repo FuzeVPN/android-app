@@ -289,6 +289,11 @@ internal object HarnessControl {
     @Volatile var orphanedHostNotification: String? = null
     /** SharedVpnHost.releaseOrphanedHost calls. */
     @Volatile var orphanReleases = 0
+    /** How long the next host takes to come up, as on a busy main thread, and when the one asked for does (0: none asked). */
+    @Volatile var hostDelayMillis = 0L
+    @Volatile var hostReadyAt = 0L
+    /** What the controller refuses before it asks for the VPN service: an identity, no local port, a Stealth engine. */
+    @Volatile var wireGuardRefusal: String? = null
     /** SharedVpnHost.awaitRunning answers false this many more times for a running host (not in the foreground yet). */
     @Volatile var hostLateChecks = 0
     /** The host the bridge started has answered awaitRunning: in the foreground (late ones are not, at first). */
@@ -347,7 +352,7 @@ internal object HarnessControl {
         failingRead.set(0); failingWrite.set(0); failingCaller = ""; openVpnStorageFailure = null
         corruptSlots.clear(); mainSystemFlagsGate = null; slotReadGate = null; slotWriteGate = null; openVpnRevocationMarker = null
         workerSystemFlagsGate = null; workerSystemFlagsReply = null; openVpnHoldsInterface = true
-        android.os.SystemClock.advancedMillis = 0L
+        android.os.SystemClock.advancedMillis = 0L; android.util.Log.infos.clear()
         wireGuardConnect = { true }; wireGuardConnectGate = null; networkMaybeCut = false; UpdateNotes.triedInVain = false
         wireGuardConnects = 0; wireGuardStops = 0; wireGuardUp = false
         wireGuardStopResult = true; errorNotificationFailure = null; connectedNotificationRefused = false
@@ -372,6 +377,7 @@ internal object HarnessControl {
         sessionRequests.clear(); sessionPhysical.clear(); sessionResponse = ::defaultSessionResponse; sessionHold = false
         sentinel.clear(); hostStarts = 0; hostStartFailure = null; hostStartGate = null
         hostRunning = false; hostStops = 0; orphanedHostNotification = null; orphanReleases = 0
+        hostDelayMillis = 0L; hostReadyAt = 0L; wireGuardRefusal = null
         hostLateChecks = 0; hostInForeground = true; sentinelRefusals = 0; tileBound = 0; networkCheckGate = null
         afterNetworkCheck = null; systemStarts.set(0); duringHostStop = null; afterHostStop = null; duringOrphanRelease = null
         flagsNeedAHost = false; onSentinelSync = null

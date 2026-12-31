@@ -9,10 +9,10 @@ import org.junit.Test
 
 /**
  * Final reaudit B13 and B18: OwnedNativeOperationsTest and BoundedNativeCallTest
- * prove the extracted parts only. The real controller needs Keystore and JNI and
- * has no JVM double, so its wiring is pinned in its source: callNative delegates
- * to callBoundedNative, and every native identity guard asks OwnedNativeOperations
- * whether a native session is still in use.
+ * prove the extracted parts only. OpenVpnLostKeyTest runs the real controller over
+ * a synthetic Keystore, but the JVM has no native Core, so its native wiring is
+ * pinned in its source: callNative delegates to callBoundedNative, and every native
+ * identity guard asks OwnedNativeOperations whether a native session is still in use.
  */
 class OpenVpnControllerWiringTest {
     private val source: String = listOf("src/main/kotlin", "android/app/src/main/kotlin")
@@ -85,7 +85,9 @@ class OpenVpnControllerWiringTest {
         val noted = start.indexOf("sessionNotAfter = notAfter")
         assertTrue(noted in 0 until start.indexOf("sessionEvents.begin()"))
         assertEquals("forgotten or written elsewhere", 1, Regex("""sessionNotAfter = """).findAll(source).count())
-        assertTrue(source.contains("startValidatedProfileLocked(identity, profile.canonical, profile.network, profile.notAfter,"))
+        // The end the certificate itself gives, in both starts: the API may add a fraction of a second, and a refusal
+        // noted with it would outlast that certificate accepted again.
+        assertTrue(source.contains("startValidatedProfileLocked(identity, profile.canonical, profile.network, certificateNotAfter,"))
         assertTrue(source.contains("startValidatedProfileLocked(identity, canonicalProfile, network, certificateNotAfter,"))
         // A key Android lost under the tunnel calls for the same renewal.
         assertTrue(Regex("""fun sessionCertificateDue\(\): Boolean = sessionPki\.keyLost \|\|\s+""" +

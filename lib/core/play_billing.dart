@@ -287,6 +287,8 @@ class BillingSubscription {
     this.expiresAt,
     this.cancelAtPeriodEnd,
   });
+
+  /// Can be a value this version does not know: [hasAccess] alone decides.
   final String status;
   final bool hasAccess;
   final String? provider;
@@ -310,15 +312,7 @@ class BillingSubscription {
     final provider = json['provider'];
     final expiry = json['expires_at'];
     final cancelled = json['cancel_at_period_end'];
-    if (!const [
-          'inactive',
-          'active',
-          'past_due',
-          'expired',
-          'canceled',
-          'withdrawn',
-        ].contains(status) ||
-        access is! bool ||
+    if (access is! bool ||
         (provider != null && provider is! String) ||
         (cancelled != null && cancelled is! bool) ||
         (expiry != null &&
