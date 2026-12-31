@@ -149,6 +149,7 @@ extension _DeviceMigration on VpnAppController {
   }
 
   Future<_LocationPreparation> _prepareLocationForConnection({
+    required Future<DeviceList> devices,
     required UserProfile activeProfile,
     required SessionIdentity session,
     required Location location,
@@ -163,10 +164,7 @@ extension _DeviceMigration on VpnAppController {
     }
     context.connectionOwner = _work.owner;
     try {
-      final DeviceList snapshot = await _refreshDevicesForConnection(
-        migrationContext: context,
-        networkAttempt: networkAttempt,
-      );
+      final DeviceList snapshot = await devices;
       context.check();
       if (context.deviceId == null) return const _LocationPreparation.ready();
       VpnDevice? device = _deviceFromSnapshot(snapshot, context.deviceId);

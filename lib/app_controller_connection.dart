@@ -320,10 +320,27 @@ extension _ConnectionAttempt on VpnAppController {
       networkAttempt.check();
     }
     if (amnezia && _preparedGateway != null) _checkAmneziaRetry(location.id);
-    await _refreshIpCapability(networkAttempt, location.id, amnezia: amnezia);
+    // Neither read needs the other's answer: after a change of location, the
+    // traffic waits for both. The servers' is still examined first.
+    final capability = _refreshIpCapability(
+      networkAttempt,
+      location.id,
+      amnezia: amnezia,
+    );
+    var devices = _refreshDevicesForConnection(networkAttempt: networkAttempt)
+      ..ignore();
+    if (!await capability) {
+      // Lost together, as the tunnel stopped or the API restarted: the list,
+      // which the connection needs, is asked for again once the wait is over.
+      devices = devices.onError<ApiFailure>((_, _) {
+        networkAttempt.check();
+        return _refreshDevicesForConnection(networkAttempt: networkAttempt);
+      })..ignore();
+    }
     networkAttempt.check();
     _checkProtocolOffered(location.id, start.protocol);
     final locationPreparation = await _prepareLocationForConnection(
+      devices: devices,
       activeProfile: start.profile,
       session: start.session,
       location: location,

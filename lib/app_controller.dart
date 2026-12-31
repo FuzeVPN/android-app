@@ -755,7 +755,8 @@ class VpnAppController extends ChangeNotifier {
     );
   }
 
-  Future<void> _refreshIpCapability(
+  /// Whether the servers were read: only AmneziaWG needs their answer.
+  Future<bool> _refreshIpCapability(
     IpActivationAttempt attempt,
     String locationId, {
     bool amnezia = false,
@@ -795,11 +796,13 @@ class VpnAppController extends ChangeNotifier {
       } else {
         attempt.requestIpv6 = offered?.supportsIpv6 ?? false;
       }
+      return true;
     } on ApiFailure {
       attempt.check();
       if (amnezia) rethrow;
       // Omission preserves an existing device's family choice on the server.
       attempt.requestIpv6 = false;
+      return false;
     } finally {
       if (read.finish()) notifyListeners();
     }

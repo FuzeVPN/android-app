@@ -1538,7 +1538,8 @@ void main() {
           // Refused as the app was settling, it is asked again a moment later.
           if (unseen && !repeated()) await app.settle();
           // Others may ask the same at the same time, refused or not, as the
-          // tap that takes over from the preparation the refusal delayed.
+          // tap that takes over from the preparation the refusal delayed, and
+          // the preparation after the connection, which reads both profiles.
           final delay = switch (kind) {
             _ when kind.contains('for 2 s') => const Duration(seconds: 2),
             _ when failure is String => StorageRetry.pauses.first,
@@ -1547,7 +1548,11 @@ void main() {
           final early =
               app.askedAgainWithin(delay, name, occurrence) -
                   whole.askedAgainWithin(delay, name, occurrence) >
-              (flow.takesOver ? 1 : 0);
+              switch (name) {
+                _ when !flow.takesOver => 0,
+                'phone:hasCachedProfile' => 1 + 2,
+                _ => 1,
+              };
           final extra = _extra(accepted, app.server.accepted);
           final said = _said(app).difference(message);
           final once = _gap(right, _end(app));

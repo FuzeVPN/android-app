@@ -1396,6 +1396,136 @@ void main() {
         });
       }
     }
+    group('the servers and the devices', () {
+      Future<(_SignedInHarness, Completer<void>)> connecting({
+        ApiFailure? devicesFailure,
+        List<Location> offered = const [dualLocation],
+        Completer<void>? list,
+      }) async {
+        final h = await _signedInHarness();
+        addTearDown(h.close);
+        h.api.locationsResult = [dualLocation];
+        await h.controller.refreshLocations(quiet: true);
+        await h.controller.selectProtocol(VpnProtocol.openVpn);
+        h.api
+          ..locationsResult = offered
+          ..listDevicesFailure = devicesFailure
+          ..listDeviceTokens.clear();
+        final asked = Completer<void>(), answer = Completer<void>();
+        h.api.hooks['locations'] = () {
+          asked.complete();
+          return answer.future;
+        };
+        if (list != null) h.api.hooks['listDevices'] = () => list.future;
+        unawaited(h.controller.connect());
+        await asked.future;
+        await pumpEventQueue();
+        return (h, answer);
+      }
+
+      Future<void> settled(_SignedInHarness h) async {
+        for (var i = 0; i < 50 && h.controller.isConnecting; i++) {
+          await pumpEventQueue();
+        }
+        expect(h.controller.isConnecting, isFalse);
+      }
+
+      test('are asked together before an OpenVPN connection', () async {
+        final (h, answer) = await connecting();
+        expect(h.api.listDeviceTokens, hasLength(1));
+        // Nothing starts before both answers are read.
+        expect(h.api.csrRequests, isEmpty);
+        expect(h.controller.isConnecting, isTrue);
+        answer.complete();
+        await settled(h);
+        expect(h.api.listDeviceTokens, hasLength(1));
+        expect(h.tunnel.openVpnConnections, hasLength(1));
+      });
+
+      test(
+        'a protocol no longer offered refuses before a failed list',
+        () async {
+          final (h, answer) = await connecting(
+            devicesFailure: const ApiNetworkException(),
+            offered: const [
+              Location(
+                id: 'frankfurt-01',
+                city: 'Frankfurt',
+                countryCode: 'DE',
+                displayName: 'Frankfurt 1',
+                supportedProtocols: {VpnProtocol.wireGuard},
+              ),
+            ],
+          );
+          answer.complete();
+          await settled(h);
+          expect(
+            h.controller.notice?.arguments['code'],
+            'protocol_unavailable_at_location',
+          );
+          expect(h.api.csrRequests, isEmpty);
+          expect(h.tunnel.openVpnConnections, isEmpty);
+        },
+      );
+
+      test('a list lost with the servers is asked again', () async {
+        final (h, answer) = await connecting(
+          devicesFailure: const ApiNetworkException(code: 'network_timeout'),
+        );
+        h.api
+          ..listDevicesFailure = null
+          ..locationsFailure = const ApiNetworkException(
+            code: 'network_timeout',
+          );
+        answer.complete();
+        await settled(h);
+        expect(h.api.listDeviceTokens, hasLength(2));
+        expect(h.tunnel.openVpnConnections, hasLength(1));
+      });
+
+      test('a cancelled connection asks for no list again', () async {
+        final first = Completer<void>(), second = Completer<void>();
+        final (h, answer) = await connecting(list: first);
+        h.api.locationsFailure = const ApiNetworkException(
+          code: 'network_timeout',
+        );
+        answer.complete();
+        await pumpEventQueue();
+        await h.controller.disconnect();
+        h.api.hooks['listDevices'] = () => second.future;
+        final refreshed = h.controller.refreshDevices();
+        await pumpEventQueue();
+        h.api.listDevicesFailure = const ApiException(
+          statusCode: 403,
+          errorCode: 'forbidden',
+        );
+        first.complete();
+        await pumpEventQueue();
+        // The refresh asked for since still owns the list.
+        h.api
+          ..listDevicesFailure = null
+          ..deviceListResult = const DeviceList(limit: 7, devices: []);
+        second.complete();
+        await refreshed;
+        expect(h.controller.deviceList.limit, 7);
+      });
+
+      test('a failed list still refuses once the servers answered', () async {
+        final (h, answer) = await connecting(
+          devicesFailure: const ApiException(
+            statusCode: 403,
+            errorCode: 'account_suspended',
+          ),
+        );
+        expect(h.controller.isConnecting, isTrue);
+        expect(h.controller.notice, isNull);
+        answer.complete();
+        await settled(h);
+        expect(h.controller.notice, isNotNull);
+        expect(h.api.csrRequests, isEmpty);
+        expect(h.tunnel.openVpnConnections, isEmpty);
+      });
+    });
     test(
       'late fallback response after changing location cannot start tunnel',
       () async {
