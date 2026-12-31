@@ -1092,7 +1092,8 @@ class ProtocolOptions extends StatelessWidget {
   /// The five choices, always listed in this order: the one that needs no
   /// decision, the two everyone knows, then the two that get through where
   /// those are blocked. One that the location or the account does not offer
-  /// is shown as unavailable rather than hidden.
+  /// is shown as unavailable rather than hidden. While no server is known,
+  /// nothing says so: they only wait.
   static const List<ProtocolPreference> order = <ProtocolPreference>[
     ProtocolPreference.automatic,
     ProtocolPreference.wireGuard,
@@ -1177,10 +1178,15 @@ class ProtocolOptions extends StatelessWidget {
         ? _amneziaAvailable
         : location != null &&
               _locationServesPreference(controller, location, preference);
+    // Before the servers are known, only a key to renew makes one unavailable.
+    final bool waiting =
+        location == null &&
+        !(preference == ProtocolPreference.amneziaWg &&
+            controller.amneziaRenewalRequired);
     final String label = _protocolPreferenceLabel(context, preference);
     return ProtocolOptionTile(
       key: ValueKey<String>('protocol-option-${preference.storageValue}'),
-      label: available
+      label: available || waiting
           ? label
           : context.copy(
               'connection.unavailable',

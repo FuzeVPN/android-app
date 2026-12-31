@@ -1220,6 +1220,20 @@ void offlineRestoreTests() {
       expect(h.controller.isInitializing, isFalse);
       expect(h.controller.locations, isEmpty);
       expect(find.textContaining('Stealth unavailable'), findsNothing);
+      // Nor do the five choices, which wait for a server to be selected.
+      final options = find.byKey(
+        const PageStorageKey<String>('connection-options'),
+      );
+      await tester.ensureVisible(options);
+      await tester.pump();
+      await tester.tap(options);
+      await wait(tester, 1);
+      final tiles = tester.widgetList<ProtocolOptionTile>(
+        find.byType(ProtocolOptionTile),
+      );
+      expect(tiles, hasLength(5));
+      expect(tiles.map((tile) => tile.onSelected), everyElement(isNull));
+      expect(find.textContaining('unavailable'), findsNothing);
       await tester.pumpWidget(const SizedBox.shrink());
       await close(tester, h);
     });

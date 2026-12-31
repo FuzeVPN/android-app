@@ -299,6 +299,12 @@ void amneziaInterfaceTests() {
       expect(h.controller.amneziaRenewalRequired, isTrue);
       await _showProtocolOptions(tester, h.controller);
       expect(tester.widget<FilledButton>(connect).onPressed, isNull);
+      expect(
+        _protocolTile(tester, 'amneziawg').label,
+        'AmneziaWG indisponible',
+      );
+      // The others only wait for the servers.
+      expect(_protocolTile(tester, 'wireguard').label, 'WireGuard');
     });
 
     testWidgets('the options fit large RTL text', (tester) async {
