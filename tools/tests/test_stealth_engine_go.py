@@ -21,8 +21,8 @@ with Xray's infra/conf needs modules that go.sum does not pin: it is behind
 the stealth_infraconf build tag and does not run here.
 
 GoBackendPeerUpdateTests check the endpoint and keepalive update of the running
-peer (GoBackend.updatePeerEndpoint) against wgSetConfig's filter and the pinned
-wireguard-go, from the same offline module source.
+peer (GoBackend.updatePeerEndpoint) and its replacement against wgSetConfig's
+filter and the pinned wireguard-go, from the same offline module source.
 
 TunDescriptorTests check that awgTurnOn and wgTurnOn (WireGuard and stealth) close the
 interface descriptor exactly once when a start fails, and never while a tunnel runs.
@@ -240,9 +240,11 @@ GO_BACKEND = REPOSITORY / ("android/third_party/wireguard-android/tunnel/src/mai
 PEER_UPDATE_TEST = r"""package peerupdate
 
 import (
+	"net"
 	"strings"
 	"sync/atomic"
 	"testing"
+	"time"
 
 	"golang.zx2c4.com/wireguard/conn"
 	"golang.zx2c4.com/wireguard/device"
@@ -334,6 +336,65 @@ func TestUpdateOnlyEndpointAndKeepaliveKeepTheSockets(t *testing.T) {
 		t.Error("an interval of 65536 was accepted")
 	}
 }
+
+// WireGuardController's PeerEndpoints.replace, while the tunnel has no session.
+func TestAReplacedPeerInitiatesAtOnceWithoutReopeningTheSockets(t *testing.T) {
+	path := func() (net.PacketConn, func(time.Duration) bool) {
+		socket, err := net.ListenPacket("udp4", "127.0.0.1:0")
+		if err != nil {
+			t.Fatal(err)
+		}
+		t.Cleanup(func() { socket.Close() })
+		return socket, func(within time.Duration) bool {
+			socket.SetReadDeadline(time.Now().Add(within))
+			n, _, err := socket.ReadFrom(make([]byte, 2048))
+			return err == nil && n == device.MessageInitiationSize
+		}
+	}
+	node, nodeAsked := path()
+	engine, engineAsked := path()
+	bind := &countingBind{Bind: conn.NewStdNetBind()}
+	dev := device.NewDevice(tuntest.NewChannelTUN().TUN(), bind, device.NewLogger(device.LogLevelSilent, ""))
+	defer dev.Close()
+	peer := "public_key=" + strings.Repeat("00", 31) + "09\n"
+	settings := func(endpoint net.PacketConn) string {
+		return "endpoint=" + endpoint.LocalAddr().String() + "\npersistent_keepalive_interval=25\n"
+	}
+	set := func(settings string) {
+		if !isPeerOnlyConfig(settings) {
+			t.Fatalf("wgSetConfig refuses %q", settings)
+		}
+		if err := dev.IpcSet(settings); err != nil {
+			t.Fatal(err)
+		}
+	}
+	if err := dev.IpcSet("private_key=" + strings.Repeat("11", 32) + "\nlisten_port=0\n"); err != nil {
+		t.Fatal(err)
+	}
+	if err := dev.Up(); err != nil {
+		t.Fatal(err)
+	}
+	set(peer + "allowed_ip=0.0.0.0/0\n" + settings(node))
+	if !nodeAsked(2 * time.Second) {
+		t.Fatal("no initiation to the node")
+	}
+	opens := bind.opens.Load()
+	set(peer + "update_only=true\n" + settings(engine))
+	if engineAsked(time.Second) {
+		t.Fatal("an updated peer initiates at once: replacing it is no longer needed")
+	}
+	set("replace_peers=true\n" + peer + "allowed_ip=0.0.0.0/0\n" + settings(engine))
+	if !engineAsked(2 * time.Second) {
+		t.Fatal("a replaced peer waits for its next initiation")
+	}
+	after, _ := dev.IpcGet()
+	if strings.Count(after, "public_key=") != 1 || value(after, "allowed_ip") != "0.0.0.0/0" {
+		t.Errorf("the peer set changed:\n%s", after)
+	}
+	if bind.opens.Load() != opens {
+		t.Error("the sockets were reopened")
+	}
+}
 """
 
 
@@ -384,6 +445,7 @@ class GoBackendPeerUpdateTests(unittest.TestCase):
         code, output = run("test", "-mod=readonly", "-count=1", "-v", ".")
         self.assertEqual(0, code, output)
         self.assertIn("--- PASS: TestUpdateOnlyEndpointAndKeepaliveKeepTheSockets", output)
+        self.assertIn("--- PASS: TestAReplacedPeerInitiatesAtOnceWithoutReopeningTheSockets", output)
         self.assertIn("--- PASS: TestWireGuardLogOnlyReportsFixedCategories", output)
 
 

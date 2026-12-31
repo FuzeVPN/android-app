@@ -38,6 +38,8 @@
     private static native void wgTurnOff(int);
     private static native int wgTurnOn(java.lang.String, int, java.lang.String);
     private static native int wgSetConfig(int, java.lang.String);
+    # Read with wgSetConfig by WireGuardController, to replace the peer.
+    private int currentTunnelHandle;
     private static native java.lang.String wgVersion();
     public static void setHostLifecycleListener(com.wireguard.android.backend.GoBackend$HostLifecycleListener);
     public static com.wireguard.android.backend.GoBackend$VpnService getActiveHost();

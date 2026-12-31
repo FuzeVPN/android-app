@@ -8,6 +8,7 @@ import com.wireguard.android.backend.Backend
 import com.wireguard.android.backend.Statistics
 import com.wireguard.android.backend.Tunnel
 import com.wireguard.config.Config
+import com.wireguard.config.Peer
 import com.wireguard.crypto.Key
 import java.io.File
 import java.time.Instant
@@ -44,7 +45,7 @@ class WireGuardStealthControllerTest {
 
     private fun controller(
         timeouts: WireGuardController.Timeouts = FAST,
-        endpoints: ((Backend) -> PeerEndpoints)? = { PeerEndpoints { _, endpoint, keepalive -> backend.moveTo(endpoint, keepalive) } },
+        endpoints: ((Backend) -> PeerEndpoints)? = { FakeEndpoints { endpoint, keepalive -> backend.moveTo(endpoint, keepalive) } },
         onDown: () -> Unit = {},
         ports: ListenPorts = ListenPorts({ LISTEN_PORT }, { true }),
         now: () -> Instant = Instant::now,
@@ -74,8 +75,9 @@ class WireGuardStealthControllerTest {
         assertTrue(controller.connect(request(WireGuardTransport.STEALTH), stealth = plan))
 
         // The safety net before the start, then the engine before the tunnel.
-        assertEquals(listOf("xray:stopAll", "xray:start $A_RAW", "wg:up", "xray:switch $A_XHTTP", "xray:switch $B_RAW"),
-            journal.toList())
+        // A tunnel without a session initiates at once through each candidate: its peer is replaced.
+        assertEquals(listOf("xray:stopAll", "xray:start $A_RAW", "wg:up", "xray:switch $A_XHTTP", "wg:replace",
+            "wg:endpoint $LOCAL_ENTRY", "xray:switch $B_RAW", "wg:replace", "wg:endpoint $LOCAL_ENTRY"), journal.toList())
         assertEquals(mapOf("wireguard_port" to LISTEN_PORT, "destination" to DESTINATION, "server" to server(A_RAW)),
             plain(engine.configs.single()))
         val configuration = backend.configurations.single()
@@ -118,8 +120,8 @@ class WireGuardStealthControllerTest {
         val controller = controller()
         winsThrough(A_XHTTP)
         assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan(body = body(keepalive = 15))))
-        assertEquals(listOf("wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:endpoint $LOCAL_ENTRY",
-            "xray:switch $A_XHTTP"), journal.toList())
+        assertEquals(listOf("wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:replace", "wg:endpoint $LOCAL_ENTRY",
+            "xray:switch $A_XHTTP", "wg:replace", "wg:endpoint $LOCAL_ENTRY"), journal.toList())
         // One tunnel, never torn down: its direct configuration already fixed the source Xray accepts.
         assertEquals(1, backend.ups.get())
         val configuration = backend.configurations.single()
@@ -127,7 +129,7 @@ class WireGuardStealthControllerTest {
         assertEquals(DESTINATION, configuration.peers.single().endpoint.get().toString())
         assertEquals(25, configuration.peers.single().persistentKeepalive.get())
         // The entries' keepalive from the move to the engine on (stealth-api.md: applied to the stealth profile).
-        assertEquals(listOf(15), backend.keepalives.toList())
+        assertEquals(listOf(15, 15), backend.keepalives.toList())
         assertTrue(controller.stealthAttempted())
         assertEquals(A_XHTTP, controller.stealthCandidate()?.let(::name))
         assertTrue(controller.disconnect())
@@ -231,43 +233,17 @@ class WireGuardStealthControllerTest {
         assertTrue(controller.isConnected())
     }
 
-    // The node's reply to the last direct initiation lands once the peer points at the engine:
-    // wireguard-go accepts it there, but the engine delivered nothing to WireGuard. The connection
-    // is direct: the peer goes back to the node and the engine stops, no candidate is retained
-    // (the bridge then names no stealth transport).
-    @Test fun automaticCreditsTheNodesReplyLandingAfterTheMoveToTheDirectPath() {
-        val replied = AtomicBoolean(false)
-        val controller = controller(endpoints = { PeerEndpoints { _, endpoint, keepalive ->
-            backend.moveTo(endpoint, keepalive)
-            if (endpoint == LOCAL_ENTRY) replied.set(true)
-        } })
-        backend.handshakes = { replied.get() }
-        engine.delivered = { 0L }
-        assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan(body = body(keepalive = 15))))
-        assertEquals(listOf("wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:endpoint $LOCAL_ENTRY",
-            "wg:endpoint $DESTINATION", "xray:stop"), journal.toList())
-        // The entries' keepalive through the engine, the direct one back at the node.
-        assertEquals(listOf(15, 25), backend.keepalives.toList())
-        assertEquals(DESTINATION, backend.endpoint)
-        assertNull(engine.alive)
-        assertFalse(controller.stealthAttempted())
-        assertNull(controller.stealthCandidate())
-        assertTrue(controller.isConnected())
-        assertEquals(1, backend.ups.get())
-        assertTrue(controller.disconnect())
-    }
-
     // The same handshake, with datagrams the engine delivered since its start: the candidate.
     @Test fun automaticCreditsAHandshakeTheEngineDeliveredToTheCurrentCandidate() {
         val replied = AtomicBoolean(false)
-        val controller = controller(endpoints = { PeerEndpoints { _, endpoint, keepalive ->
+        val controller = controller(endpoints = { FakeEndpoints { endpoint, keepalive ->
             backend.moveTo(endpoint, keepalive)
             if (endpoint == LOCAL_ENTRY) replied.set(true)
         } })
         backend.handshakes = { replied.get() }
         engine.delivered = { 1L }
         assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan()))
-        assertEquals(listOf("wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:endpoint $LOCAL_ENTRY"),
+        assertEquals(listOf("wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:replace", "wg:endpoint $LOCAL_ENTRY"),
             journal.toList())
         assertEquals(LOCAL_ENTRY, backend.endpoint)
         assertTrue(engine.alive != null)
@@ -283,8 +259,9 @@ class WireGuardStealthControllerTest {
         backend.handshakes = { backend.endpoint == LOCAL_ENTRY && engine.server != A_RAW }
         engine.delivered = { server -> if (server == B_RAW) 1L else 0L }
         assertTrue(controller.connect(request(WireGuardTransport.AUTO), stealth = plan()))
-        assertEquals(listOf("wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:endpoint $LOCAL_ENTRY",
-            "xray:switch $A_XHTTP", "xray:switch $B_RAW"), journal.toList())
+        assertEquals(listOf("wg:up", "xray:stopAll", "xray:start $A_RAW", "wg:replace", "wg:endpoint $LOCAL_ENTRY",
+            "xray:switch $A_XHTTP", "wg:replace", "wg:endpoint $LOCAL_ENTRY",
+            "xray:switch $B_RAW", "wg:replace", "wg:endpoint $LOCAL_ENTRY"), journal.toList())
         assertEquals(LOCAL_ENTRY, backend.endpoint)
         assertEquals(B_RAW, controller.stealthCandidate()?.let(::name))
     }
@@ -297,7 +274,7 @@ class WireGuardStealthControllerTest {
         engine.delivered = { 0L }
         assertFalse(controller.connect(request(WireGuardTransport.STEALTH), stealth = plan()))
         assertEquals(listOf(A_RAW, A_XHTTP, B_RAW), engine.servers)
-        assertFalse(journal.toString(), journal.any { it.startsWith("wg:endpoint") })
+        assertFalse(journal.toString(), journal.contains("wg:endpoint $DESTINATION"))
         assertNull(engine.alive)
 
         // Delivered halfway through the first window: that candidate, without a switch.
@@ -476,7 +453,7 @@ class WireGuardStealthControllerTest {
     @Test fun aMoveToTheEngineThatFailsLeavesTheTunnelOnItsNode() {
         var refused = true
         var clock = VALID_UNTIL
-        val controller = controller(now = { clock }, endpoints = { PeerEndpoints { _, endpoint, keepalive ->
+        val controller = controller(now = { clock }, endpoints = { FakeEndpoints { endpoint, keepalive ->
             if (refused) throw VpnNativeException(StealthEngine.UNAVAILABLE)
             backend.moveTo(endpoint, keepalive)
         } })
@@ -631,12 +608,44 @@ class WireGuardStealthControllerTest {
         assertEquals(StealthEngine.UNAVAILABLE, code { GoBackendPeerEndpoints(backend).update(tunnel, LOCAL_ENTRY, 15) })
     }
 
-    // R8 keeps both variants of the patched AAR's method: reflection finds them by name and descriptor.
-    @Test fun proguardKeepsBothVariantsOfUpdatePeerEndpoint() {
+    // The whole peer in one operation of GoBackend's own native entry, on the running tunnel only.
+    @Test fun thePeerIsReplacedThroughTheRunningBackend() {
+        val tunnel = object : Tunnel {
+            override fun getName() = "fuzevpn"
+            override fun onStateChange(newState: Tunnel.State) = Unit
+        }
+        val sent = CopyOnWriteArrayList<String>()
+        var code = 0
+        val running = object : StealthBackend(fixture.peer, journal) {
+            @Suppress("unused") private val currentTunnelHandle = 7
+            @Suppress("unused") private fun wgSetConfig(handle: Int, settings: String): Int {
+                sent += "$handle\n$settings"
+                return code
+            }
+        }
+        val peer = Peer.Builder().setPublicKey(fixture.peer).parseAllowedIPs("0.0.0.0/0").parseEndpoint(LOCAL_ENTRY)
+            .setPersistentKeepalive(15).build()
+        fun replace(backend: Backend) = code { GoBackendPeerEndpoints(backend).replace(tunnel, peer) }
+        assertEquals("a tunnel that stopped", StealthEngine.UNAVAILABLE, replace(running))
+        assertTrue(sent.isEmpty())
+        running.up = true
+        assertEquals("kotlin.Unit", replace(running))
+        assertEquals(listOf("7\nreplace_peers=true\npublic_key=${fixture.peer.toHex()}\nallowed_ip=0.0.0.0/0\n" +
+            "endpoint=$LOCAL_ENTRY\npersistent_keepalive_interval=15\n"), sent.toList())
+        code = -1
+        assertEquals("refused by wireguard-go", StealthEngine.UNAVAILABLE, replace(running))
+        backend.up = true
+        assertEquals("another AAR", StealthEngine.UNAVAILABLE, replace(backend))
+    }
+
+    // R8 keeps what reflection finds by name and descriptor in the patched AAR.
+    @Test fun proguardKeepsWhatMovesThePeer() {
         val rules = listOf("proguard-rules.pro", "android/app/proguard-rules.pro").map(::File).first { it.isFile }
             .readLines().map { it.trim() }
         assertTrue(rules.contains("public void updatePeerEndpoint(com.wireguard.android.backend.Tunnel, java.lang.String);"))
         assertTrue(rules.contains("public void updatePeerEndpoint(com.wireguard.android.backend.Tunnel, java.lang.String, int);"))
+        assertTrue(rules.contains("private static native int wgSetConfig(int, java.lang.String);"))
+        assertTrue(rules.contains("private int currentTunnelHandle;"))
     }
 
     @Test fun aTunnelThatFailsToStartStopsTheEngine() {
@@ -728,6 +737,7 @@ class WireGuardStealthControllerTest {
         assertEquals(A_XHTTP, controller.stealthCandidate()?.let(::name))
         val handle = engine.alive
         journal.clear()
+        backend.keepalives.clear()
 
         assertNull(controller.restartStealthOutbound(next = true, emptyList(), keepalive = 15, validUntil = VALID_UNTIL))
         assertNull(controller.restartStealthOutbound(next = false, emptyList(), keepalive = 15, validUntil = VALID_UNTIL))
@@ -764,7 +774,7 @@ class WireGuardStealthControllerTest {
     // starts from the entries' own keepalive, as its move to the engine set it.
     @Test fun aKeepaliveThePeerRefusedIsAppliedAgainByTheNextRestart() {
         val refusals = java.util.concurrent.atomic.AtomicInteger(0)
-        val controller = controller(endpoints = { PeerEndpoints { _, endpoint, keepalive ->
+        val controller = controller(endpoints = { FakeEndpoints { endpoint, keepalive ->
             if (keepalive == 10 && refusals.getAndIncrement() == 0) throw VpnNativeException("wireguard_configuration_invalid")
             backend.moveTo(endpoint, keepalive)
         } })
@@ -800,7 +810,7 @@ class WireGuardStealthControllerTest {
 
         assertTrue(controller.returnStealthTunnelToNode(DESTINATION))
         assertEquals(listOf("wg:endpoint $DESTINATION", "xray:stop"), journal.toList())
-        assertEquals(listOf(15, 25), backend.keepalives.toList())
+        assertEquals(listOf(15, 15, 25), backend.keepalives.toList())
         assertNull(engine.alive)
         assertNull(controller.stealthCandidate())
         assertTrue(controller.isConnected())
@@ -818,7 +828,7 @@ class WireGuardStealthControllerTest {
     // candidate, which the bridge checks at its next refresh; a later return finds nothing to do.
     @Test fun anExpiredReturnToTheNodeStillCompletesAndLeavesNoStealthCandidate() {
         val slow = AtomicBoolean(false)
-        val controller = controller(endpoints = { PeerEndpoints { _, endpoint, keepalive ->
+        val controller = controller(endpoints = { FakeEndpoints { endpoint, keepalive ->
             if (slow.get()) {
                 val end = System.nanoTime() + TimeUnit.MILLISECONDS.toNanos(FAST.stealthSwitchMillis + 500)
                 while (System.nanoTime() < end) java.util.concurrent.locks.LockSupport.parkNanos(10_000_000L)
@@ -973,6 +983,17 @@ class WireGuardStealthControllerTest {
             if (handle == alive) delivered(server) else StealthEngine.UNKNOWN_HANDLE.toLong()
 
         private fun name(server: Map<*, *>) = "${server["address"]}/${server["transport"]}"
+    }
+
+    /** Both ways of moving the peer end in [moved]; the journal tells a replaced one from an updated one. */
+    private inner class FakeEndpoints(private val moved: (endpoint: String, keepalive: Int) -> Unit) : PeerEndpoints {
+        override fun update(tunnel: Tunnel, endpoint: String, keepalive: Int) = moved(endpoint, keepalive)
+        override fun replace(tunnel: Tunnel, peer: Peer) {
+            journal += "wg:replace"
+            assertEquals(fixture.peer, peer.publicKey)
+            assertTrue(peer.allowedIps.isNotEmpty())
+            moved(peer.endpoint.get().toString(), peer.persistentKeepalive.get())
+        }
     }
 
     /** A fake GoBackend whose peer answers when [handshakes] says so; DOWN is reported to the tunnel. */
