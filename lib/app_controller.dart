@@ -997,12 +997,12 @@ class VpnAppController extends ChangeNotifier {
 
   // The catalogue is public. Its deadline survives a change of session,
   // including the admission that triggers a reload just after startup.
-  Duration? _catalogueRetryAt;
+  _ApiWait? _catalogueRetryAt;
 
   _CatalogueDeferred? get _catalogueDeferral {
     final until = _catalogueRetryAt;
     if (until == null) return null;
-    final left = until - _monotonicNow();
+    final left = until.left(_monotonicNow());
     return left > Duration.zero ? _CatalogueDeferred(left) : null;
   }
 
@@ -1017,10 +1017,10 @@ class VpnAppController extends ChangeNotifier {
       } on ApiException catch (error) {
         final seconds = error.retryAfterSeconds ?? 0;
         if (seconds > 0) {
-          final until = _monotonicNow() + Duration(seconds: seconds);
+          final asked = Duration(seconds: seconds);
           // A concurrent answer cannot shorten a delay already announced.
-          if (_catalogueRetryAt == null || until > _catalogueRetryAt!) {
-            _catalogueRetryAt = until;
+          if (asked > (_catalogueDeferral?.remaining ?? Duration.zero)) {
+            _catalogueRetryAt = _ApiWait(_monotonicNow(), asked);
           }
         }
         rethrow;
@@ -2092,7 +2092,7 @@ class VpnAppController extends ChangeNotifier {
   // Never apply its delay to a different account or to another resource.
   ({
     Object lineage,
-    Duration until,
+    _ApiWait until,
     Object reader,
     _RequestBudget budget,
   })? _deviceDelay;
@@ -2100,7 +2100,7 @@ class VpnAppController extends ChangeNotifier {
   _DeviceReadDeferred? get _deviceDeferral {
     final held = _deviceDelay;
     if (held == null || !_currentLineage(held.lineage)) return null;
-    final left = held.until - _monotonicNow();
+    final left = held.until.left(_monotonicNow());
     return left > Duration.zero ? _DeviceReadDeferred(left) : null;
   }
 
@@ -2149,11 +2149,11 @@ class VpnAppController extends ChangeNotifier {
               (error.statusCode == 429 ||
                   error.statusCode == 503 ||
                   error.code == 'account_changed_concurrently')) {
-            final until = _monotonicNow() + Duration(seconds: seconds);
-            if (_deviceDeferral == null || until > _deviceDelay!.until) {
+            final asked = Duration(seconds: seconds);
+            if (asked > (_deviceDeferral?.left ?? Duration.zero)) {
               _deviceDelay = (
                 lineage: lineage,
-                until: until,
+                until: _ApiWait(_monotonicNow(), asked),
                 reader: reader,
                 budget: requests,
               );
@@ -4304,15 +4304,31 @@ class VpnAppController extends ChangeNotifier {
   }
 }
 
+/// A delay asked by the API. The app's own clock stops while the phone sleeps
+/// and the phone's can be set back: the first to reach the end ends the delay.
+final class _ApiWait {
+  _ApiWait(Duration now, Duration asked)
+    : _until = now + asked,
+      _time = DateTime.now().add(asked);
+
+  final Duration _until;
+  final DateTime _time;
+
+  Duration left(Duration now) =>
+      _time.isAfter(DateTime.now()) ? _until - now : Duration.zero;
+}
+
 /// A locally held request never schedules a second retry loop.
 final class _DeviceReadDeferred extends ApiException {
-  _DeviceReadDeferred(Duration left)
+  _DeviceReadDeferred(this.left)
     : super(
         statusCode: null,
         errorCode: 'rate_limited',
         retryAfterSeconds:
             (left.inMicroseconds / Duration.microsecondsPerSecond).ceil(),
       );
+
+  final Duration left;
 
   AppNotice get notice => AppNotice(
     titleKey: 'notice.api.title',

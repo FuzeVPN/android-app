@@ -454,7 +454,7 @@ extension _AccountRestoration on VpnAppController {
         if (deferred != null &&
             !work.budget.exhausted &&
             identical(deferred.reader, _deviceDelay?.reader)) {
-          final left = deferred.until - _monotonicNow();
+          final left = deferred.until.left(_monotonicNow());
           if (left > Duration.zero && left <= const Duration(seconds: 5)) {
             await _migrationDelay(left);
             current();

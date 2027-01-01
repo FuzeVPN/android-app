@@ -1455,6 +1455,33 @@ void deviceListControllerTests() {
       });
     }
 
+    // The app's own clock stops while the phone sleeps: here it never moves.
+    test('a delay that ended during a sleep is over', () async {
+      final h = await _signedInHarness(clock: () => Duration.zero);
+      addTearDown(h.close);
+      const refused = ApiException(
+        statusCode: 429,
+        errorCode: 'rate_limited',
+        retryAfterSeconds: 6,
+      );
+      h.api
+        ..listDevicesFailure = refused
+        ..locationsFailure = refused;
+      await h.controller.refreshDevices();
+      await h.controller.refreshLocations();
+      h.api
+        ..listDevicesFailure = null
+        ..locationsFailure = null;
+      var devices = 0;
+      var locations = 0;
+      h.api.hooks['listDevices'] = () async => devices++;
+      h.api.hooks['locations'] = () async => locations++;
+      await Future<void>.delayed(const Duration(milliseconds: 6100));
+      await h.controller.refreshDevices();
+      await h.controller.refreshLocations();
+      expect((devices, locations), (1, 1));
+    });
+
     test(
       'a list missed at startup or by a connection is said to be old',
       () async {

@@ -858,8 +858,10 @@ terminée (`_resendPassingRefusal`) :
 
 Le catalogue suit cette règle au démarrage, à la demande de l’utilisateur,
 après un refus de place et pour savoir si l’API répond en IPv6. Une échéance
-monotone commune à ces lectures conserve le délai annoncé, même après la fin
-de la requête. Tant qu’il court, l’ouverture du compte et le retour dans
+commune à ces lectures conserve le délai annoncé, même après la fin
+de la requête. L’horloge monotone de l’app s’arrête pendant la veille : ce
+délai, comme celui de la liste des appareils, finit donc aussi à l’heure du
+téléphone. Tant qu’il court, l’ouverture du compte et le retour dans
 l’app ne déclenchent aucun envoi de rattrapage pour cette ressource. Seule
 l’échéance survit au changement de compte. L’attente locale indique le temps
 restant sans invalider la session ni bloquer le retrait d’un profil. Si un
