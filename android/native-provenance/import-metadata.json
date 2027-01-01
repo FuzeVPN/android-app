@@ -22,14 +22,27 @@
         "sha256": "ef746322c4b4663508150284c1e100b3284639ab6fc71140ecc539f680cb2c2d",
         "upstreamCommit": "32f53472bfd2750922b4707a69b7c5b353f10044",
         "origin": "upstream-backport"
+      },
+      {
+        "path": "patches/openvpn3/0004-crypto-Drop-data-channel-packets-that-fail-the-epoch.patch",
+        "sha256": "431fd149c98a3ca9dcf1d6170720e9f4a9fddadedc593a487ca2ec97e54432da",
+        "upstreamCommit": "1a3a49cfb81d40c6dc98c747d64722cb7324b5a9",
+        "origin": "upstream-backport"
       }
     ],
-    "patchedTree": "ad06ceab5d00ad3abafec223d53c66fb371d4cc7",
-    "upstreamFix": {
-      "advisory": "CVE-2026-106017",
-      "release": "release/3.11.8",
-      "fuzevpnAuthoredChanges": false
-    },
+    "patchedTree": "d806e2750e1a98273a3501ac2492173f5e9614a8",
+    "upstreamFixes": [
+      {
+        "advisory": "CVE-2026-106017",
+        "release": "release/3.11.8",
+        "fuzevpnAuthoredChanges": false
+      },
+      {
+        "advisory": "CVE-2026-126707, CVE-2026-126709",
+        "release": "release/3.11.9",
+        "fuzevpnAuthoredChanges": false
+      }
+    ],
     "externalPrivateKey": "upstream-openssl-xkey-ecdsa"
   },
   "openssl": {

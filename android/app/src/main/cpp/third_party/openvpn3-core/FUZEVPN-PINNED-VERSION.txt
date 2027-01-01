@@ -6,7 +6,8 @@ External private key path: OpenVPN 3 Core upstream OpenSSL XKey provider.
 ECDSA contract: XKey Sign supplies a digest with an empty hash name; XKey DigestSign supplies the message and SHA-256/384/512. Android Keystore performs the ECDSA signature without exporting the P-256 key.
 Application cryptographic patches: none authored by FuzeVPN.
 Upstream backport: CVE-2026-106017 (SSLConfigAPI::load() discarded remote-cert-tls), from release/3.11.8: 96feb82ce40f6bf17a4beec79aa92fedf73873c5 (ssl: Apply the OpenVPN 2.x key usage rules) and 32f53472bfd2750922b4707a69b7c5b353f10044 (ssl: Stop load() discarding remote-cert-tls), with their test fixtures d1afbf3f1ce711a74b092b1e20de2beb6cce96b1.
-Patch series: patches/openvpn3/series, applied in order to the commit above; resulting Git tree ad06ceab5d00ad3abafec223d53c66fb371d4cc7. Drop it when the pin moves to an upstream release that contains the fix.
+Upstream backport: CVE-2026-126707 and CVE-2026-126709 (epoch data format: rejected packets handed to the tun device, crash on a packet without a 32 bit op), from release/3.11.9: 1a3a49cfb81d40c6dc98c747d64722cb7324b5a9 (crypto: Drop data channel packets that fail the epoch decrypt).
+Patch series: patches/openvpn3/series, applied in order to the commit above; resulting Git tree d806e2750e1a98273a3501ac2492173f5e9614a8. Drop it when the pin moves to an upstream release that contains these fixes.
 OpenSSL source archive SHA-256: 603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a
 Dependencies manifest SHA-256: 315faa2ea0df0c40f6aed2ce10f8502dc8547a856ef53ee42f8a20d8e8cb9095
 Dependencies metadata SHA-256: a78b4fd2a224d253c969d9a943e0256d50cd739d11eb5a2b2a82add6852b06c2

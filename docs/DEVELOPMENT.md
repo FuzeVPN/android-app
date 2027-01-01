@@ -223,7 +223,9 @@ vérifie qu'il porte exactement ces usages. Ce serveur est accepté avec
 `remote-cert-tls server`, seul ou avec `verify-x509-name <nom> name`, et
 refusé sous un autre nom ou avec `remote-cert-ku a0 88` (la règle d'avant
 96feb82c) ; un serveur sans extension d'usage de clé ou sans serverAuth est
-refusé. Les archives
+refusé. Il vérifie aussi qu'au format « epoch » un paquet refusé ne laisse rien à
+transmettre et qu'un paquet `DATA_V1` ne fait pas planter le Core
+(CVE-2026-126707, CVE-2026-126709). Les archives
 OpenSSL Android ne s'exécutent pas sous Windows : ce programme se lie aux DLL
 OpenSSL 3 64 bits de Git pour Windows (`mingw64/bin`, ou `-OpenSslHostBin`),
 par des bibliothèques d'import générées depuis leurs exports, avec les

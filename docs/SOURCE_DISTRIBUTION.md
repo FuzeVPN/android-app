@@ -201,7 +201,7 @@ Les entrées natives actuellement revues sont :
 
 | Composant | Entrée de reconstruction |
 | --- | --- |
-| OpenVPN 3 Core | Arbre complet `28469efe3ae770268b2b5c6aa607ed1489e101f0` et la série amont ordonnée de `patches/openvpn3/series` (rétroportage de CVE-2026-106017 depuis `release/3.11.8` : `0001-test-Add-key-usage-certificate-fixtures.patch`, `0002-ssl-Apply-the-OpenVPN-2.x-key-usage-rules.patch`, `0003-ssl-Stop-load-discarding-remote-cert-tls.patch` ; arbre obtenu `ad06ceab5d00ad3abafec223d53c66fb371d4cc7`), option MPL-2.0, XKey amont |
+| OpenVPN 3 Core | Arbre complet `28469efe3ae770268b2b5c6aa607ed1489e101f0` et la série amont ordonnée de `patches/openvpn3/series` (rétroportage de CVE-2026-106017 depuis `release/3.11.8` : `0001-test-Add-key-usage-certificate-fixtures.patch`, `0002-ssl-Apply-the-OpenVPN-2.x-key-usage-rules.patch`, `0003-ssl-Stop-load-discarding-remote-cert-tls.patch` ; et de CVE-2026-126707 et CVE-2026-126709 depuis `release/3.11.9` : `0004-crypto-Drop-data-channel-packets-that-fail-the-epoch.patch` ; arbre obtenu `d806e2750e1a98273a3501ac2492173f5e9614a8`), option MPL-2.0, XKey amont |
 | OpenSSL | Archive officielle signée 3.5.9, commit `45e844fa2a14ec92d146bd8f5778ac130b6625fb`, SHA-256 `603f5602e2eef00d77fbd429d34dcd5822bb301757a1bc9cdb24c670f1eb859a` |
 | Asio / fmt / lz4 | Sources complètes aux commits des métadonnées du préfixe, patches Asio amont, en-têtes et archives importés |
 | WireGuard Android | Tag `1.0.20260102`, commit `09b75c2bd37f749e2a8c85876394854113c74be7`, cinq patches FuzeVPN dans l’ordre de `series` (`0001-go-backend-real-foreground-service.patch`, `0002-go-backend-protected-start.patch`, `0003-go-runtime-and-handshake-update.patch`, `0004-stealth-engine-xray-core.patch`, `0005-amneziawg.patch`) |

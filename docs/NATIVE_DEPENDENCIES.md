@@ -16,7 +16,7 @@ est l’inventaire historique du 14 octobre (ancien moteur WireGuard).
 | --- | --- |
 | `android/third_party/wireguard-android/` | Sources, sous-modules exportés, patches et AAR local approuvé |
 | `patches/wireguard-android/` | Patches de référence, comparés aux copies de l’arbre importé |
-| `patches/openvpn3/` | Série amont ordonnée appliquée au Core OpenVPN 3 à l’import (rétroportage de CVE-2026-106017) |
+| `patches/openvpn3/` | Série amont ordonnée appliquée au Core OpenVPN 3 à l’import (rétroportages de CVE-2026-106017, CVE-2026-126707 et CVE-2026-126709) |
 | `android/app/src/main/cpp/third_party/` | Core OpenVPN, en-têtes, archives statiques, source OpenSSL et notices |
 | `android/native-provenance/` | Inventaire indépendant et modèles d’import |
 | `android/buildSrc/src/` | Politiques de provenance, permissions et sélection de l’AAR |
@@ -492,12 +492,12 @@ préparés, écrivent sous `build/` et ne remplacent pas les essais sur appareil
 
 L’application active le Core dans `android/app/build.gradle.kts`. Elle utilise
 le backend OpenSSL et le fournisseur XKey amont ; aucun patch écrit par FuzeVPN
-n’est appliqué au Core ni à OpenSSL. Le Core reçoit seulement le rétroportage
-amont de CVE-2026-106017 décrit ci-dessous.
+n’est appliqué au Core ni à OpenSSL. Le Core reçoit seulement les rétroportages
+amont de CVE-2026-106017, CVE-2026-126707 et CVE-2026-126709 décrits ci-dessous.
 
 | Composant | Révision | Licence retenue |
 | --- | --- | --- |
-| OpenVPN 3 Core | `28469efe3ae770268b2b5c6aa607ed1489e101f0` et la série amont `patches/openvpn3` (arbre `ad06ceab5d00ad3abafec223d53c66fb371d4cc7`) | MPL-2.0 |
+| OpenVPN 3 Core | `28469efe3ae770268b2b5c6aa607ed1489e101f0` et la série amont `patches/openvpn3` (arbre `d806e2750e1a98273a3501ac2492173f5e9614a8`) | MPL-2.0 |
 | OpenSSL 3.5.9 | `45e844fa2a14ec92d146bd8f5778ac130b6625fb` | Apache-2.0 |
 | Asio 1.36.0 | `231cb29bab30f82712fcd54faaea42424cc6e710` | BSL-1.0 |
 | fmt 12.1.0 | `407c905e45ad75fc29bf0f9bb7c5c2fd3475976f` | MIT |
@@ -553,6 +553,18 @@ Core dont `load()` n’utilise pas `KUParse::remote_cert()`. Les programmes hôt
 et, avec OpenSSL, les contrôles sur les certificats de la série et des
 négociations TLS configurées par `load()`, dont une avec un serveur de la forme
 des nœuds (voir [DEVELOPMENT.md](DEVELOPMENT.md)).
+
+### Rétroportage amont du Core (CVE-2026-126707 et CVE-2026-126709)
+
+Le Core annonce le format de données « epoch » et l’emploie si le serveur pousse
+`protocol-flags aead-epoch`. Dans `28469efe`, un paquet refusé faute de clé pour
+son époque, ou trop court, restait dans le tampon et partait vers l’interface
+VPN sans avoir été authentifié ; un paquet `DATA_V1` faisait lire un pointeur nul
+et arrêtait le processus. OpenVPN a corrigé les deux défauts dans
+`release/3.11.9` (1a3a49cf), repris tel quel comme quatrième patch de la série.
+Il ne change rien à une session sans « epoch », hors le vidage du tampon, que
+les autres formats faisaient déjà sur chaque erreur. Le programme hôte
+`openvpn_remote_cert_host_test.cpp` vérifie ces refus avec le Core épinglé.
 
 ### Préparation des préfixes
 
@@ -614,7 +626,7 @@ de `28469efe`. L’import vérifie l’empreinte de chaque patch de
 `patches/openvpn3/series` contre `android/native-provenance/import-metadata.json`,
 les applique dans l’ordre à un index et un répertoire d’objets temporaires
 (le checkout et sa base d’objets ne changent pas), exige l’arbre revu
-`ad06ceab5d00ad3abafec223d53c66fb371d4cc7`, puis l’exporte par `git archive`
+`d806e2750e1a98273a3501ac2492173f5e9614a8`, puis l’exporte par `git archive`
 avec `core.autocrlf=true`, quel que soit le réglage du poste : le Core
 verrouillé vient d’un tel export, où les `*.hpp` et `*.cpp` restent en LF
 (`.gitattributes` amont) et les autres fichiers texte, y compris ceux de la

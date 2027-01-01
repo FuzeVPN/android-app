@@ -19,6 +19,10 @@
 //     The node shape is served by a certificate issued here, as
 //     gen-ku-certs.sh issues server-ds.crt, with an ephemeral P-256 key.
 //
+//  3. CVE-2026-126707 and CVE-2026-126709 (upstream 1a3a49cf): the epoch data
+//     format, which a server can turn on, hands nothing on when a packet fails
+//     to decrypt and survives a packet without a 32 bit op (DATA_V1).
+//
 // Offline: public upstream test identities, in-memory TLS, no network.
 #include <sstream>
 
@@ -32,6 +36,10 @@ inline std::ostringstream log;
 #include <openvpn/io/io.hpp>
 #include <openvpn/common/file.hpp>
 #include <openvpn/common/options.hpp>
+#include <openvpn/crypto/cryptoalgs.hpp>
+#include <openvpn/crypto/cryptodcsel.hpp>
+#include <openvpn/crypto/data_epoch.cpp>
+#include <openvpn/crypto/packet_id_data.hpp>
 #include <openvpn/init/initprocess.hpp>
 #include <openvpn/ssl/kuparse.hpp>
 #include <openvpn/ssl/sslchoose.hpp>
@@ -40,6 +48,7 @@ inline std::ostringstream log;
 #include <openssl/pem.h>
 #include <openssl/x509v3.h>
 
+#include <cstring>
 #include <exception>
 #include <iostream>
 #include <memory>
@@ -323,6 +332,53 @@ void Handshakes() {
         "explicit remote-cert-eku drops the key usage half: " + log);
 }
 
+// Whatever a failed decrypt leaves in the buffer goes to the tun device.
+void EpochPackets() {
+  CryptoAlgs::allow_default_dc_algs<SSLLib::CryptoAPI>(nullptr, true, false);
+  CryptoDCSettingsData settings;
+  settings.set_cipher(CryptoAlgs::AES_256_GCM);
+  settings.set_use_epoch_keys(true);
+  Frame::Ptr frame(new Frame(Frame::Context(128, 2048, 64, 0, 16, BufAllocFlags::NO_FLAGS)));
+  CryptoDCSelect<SSLLib::CryptoAPI> select(nullptr, frame, SessionStats::Ptr(new SessionStats), nullptr);
+  const CryptoDCInstance::Ptr crypto = select.new_obj(settings)->new_obj(0);
+  OpenVPNStaticKey key;  // same key both ways: the instance decrypts what it encrypts
+  std::memset(key.raw_alloc(), 0x5a, OpenVPNStaticKey::KEY_SIZE);
+  const unsigned int out = OpenVPNStaticKey::ENCRYPT | OpenVPNStaticKey::NORMAL;
+  const unsigned int in = OpenVPNStaticKey::DECRYPT | OpenVPNStaticKey::NORMAL;
+  crypto->init_hmac(key.slice(OpenVPNStaticKey::HMAC | out), key.slice(OpenVPNStaticKey::HMAC | in));
+  crypto->init_cipher(key.slice(OpenVPNStaticKey::CIPHER | out), key.slice(OpenVPNStaticKey::CIPHER | in));
+  const unsigned char op32[]{7, 0, 0, 23};
+  const std::string payload = "a payload from the server";
+  const auto packet = [&] {
+    BufferAllocated buf(2048, BufAllocFlags::NO_FLAGS);
+    buf.realign(128);
+    buf.write(payload.data(), payload.size());
+    crypto->encrypt(buf, op32);
+    return buf;
+  };
+
+  BufferAllocated good = packet();
+  Check(crypto->decrypt(good, 42, op32) == Error::SUCCESS && buf_to_string(good) == payload,
+        "a valid epoch packet is not decrypted");
+  BufferAllocated forged = packet();
+  forged[0] = 0x7f;  // high byte of the epoch: no key for it
+  Check(crypto->decrypt(forged, 42, op32) == Error::DECRYPT_ERROR && forged.empty(),
+        "a packet of an unknown epoch is handed on (CVE-2026-126707)");
+  for (const std::size_t size : {std::size_t{7}, PacketIDData::size(true) + 15}) {
+    BufferAllocated cut = packet();
+    cut.set_size(size);
+    bool dropped = false;
+    try {
+      dropped = crypto->decrypt(cut, 42, op32) == Error::DECRYPT_ERROR && cut.empty();
+    } catch (const std::exception&) {
+    }
+    Check(dropped, "a packet of " + std::to_string(size) + " bytes is not dropped (CVE-2026-126707)");
+  }
+  std::cout << "epoch packet without a 32 bit op (a crash here is CVE-2026-126709)" << std::endl;
+  BufferAllocated v1 = packet();
+  Check(crypto->decrypt(v1, 42, nullptr) == Error::DECRYPT_ERROR && v1.empty(), "a DATA_V1 epoch packet is handed on");
+}
+
 }  // namespace
 
 int main(int argc, char** argv) {
@@ -338,6 +394,7 @@ int main(int argc, char** argv) {
     Check(version >= 0x30000000UL && version < 0x40000000UL, "host OpenSSL is not 3.x");
     CertificateChecks();
     Handshakes();
+    EpochPackets();
   } catch (const std::exception& error) {
     Check(false, std::string("unexpected exception: ") + error.what());
   }

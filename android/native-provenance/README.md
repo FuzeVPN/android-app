@@ -7,8 +7,8 @@ Audit de qualification du 14 octobre 2026 : [Q004](../../docs/VALIDATION.md#q004
 `app/src/main/cpp/third_party` : sources Core, en-têtes, bibliothèques statiques,
 archive source OpenSSL, manifestes internes et métadonnées. Le Core est le
 commit amont `28469efe` auquel l’importateur applique la série amont ordonnée de
-`patches/openvpn3` (rétroportage de CVE-2026-106017, sans code écrit par
-FuzeVPN ; les deux patches adaptés à ce commit le signalent dans leur message).
+`patches/openvpn3` (rétroportages de CVE-2026-106017, CVE-2026-126707 et
+CVE-2026-126709, sans code écrit par FuzeVPN ; les deux patches adaptés à ce commit le signalent dans leur message).
 Le SHA-256 de
 cet inventaire est fixé dans `NativeBundlePolicy.java`, hors du bundle importé.
 Modifier un fichier et régénérer son manifeste interne ne l’approuve donc pas.

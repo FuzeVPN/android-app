@@ -3,8 +3,8 @@
 Strict offline importer for the OpenVPN 3 + OpenSSL Android native bundle.
 ECDSA is delegated to Android Keystore by OpenVPN 3's upstream OpenSSL XKey
 provider. The only change to the pinned Core is the ordered upstream series
-recorded in patches/openvpn3 (backport of CVE-2026-106017 from
-release/3.11.8); no FuzeVPN-authored patch is applied.
+recorded in patches/openvpn3 (backports of CVE-2026-106017 from
+release/3.11.8 and of CVE-2026-126707 and CVE-2026-126709 from release/3.11.9); no FuzeVPN-authored patch is applied.
 #>
 [CmdletBinding()]
 param(

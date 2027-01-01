@@ -38,7 +38,7 @@ relevé des composants d’un APK donné.
 | `github.com/amnezia-vpn/amneziawg-go/v3` | v3.1.20260814 (commit [`1b86b2ae0e493e7ea93f8c1a0f0cb6735b1551f1`](https://github.com/amnezia-vpn/amneziawg-go/tree/1b86b2ae0e493e7ea93f8c1a0f0cb6735b1551f1)) | MIT | Moteur AmneziaWG 3.1 en espace utilisateur, lié à `libwg-go.so` |
 | Xray-core | v1.260327.1-0.20261109052709-676eaf66f8f0 (commit `676eaf66f8f05d4d558ee7a74b4736623d3feeb9`, 26.11.9) | MPL-2.0, trois fichiers modifiés et publiés avec leur correctif | Mode furtif (VLESS + REALITY), lié à `libwg-go.so`. Voir « Moteur furtif » ci-dessous |
 | wireguard-tools | e2ecaaa739144997ccff89d6ad6ec81698ea6ced | GPL-2.0-only ; nombreux fichiers GPL-2.0-only OR MIT, netlink LGPL-2.1-or-later | Outils `libwg.so` / `libwg-quick.so` conservés dans l’AAR, exclus de l’APK et de l’AAB (`packaging.jniLibs.excludes`) : non livrés |
-| OpenVPN 3 Core | 28469efe3ae770268b2b5c6aa607ed1489e101f0, avec le rétroportage amont de CVE-2026-106017 (`patches/openvpn3`) | MPL-2.0, option retenue | Moteur JNI et XKey amont |
+| OpenVPN 3 Core | 28469efe3ae770268b2b5c6aa607ed1489e101f0, avec les rétroportages amont de CVE-2026-106017, CVE-2026-126707 et CVE-2026-126709 (`patches/openvpn3`) | MPL-2.0, option retenue | Moteur JNI et XKey amont |
 | OpenSSL | 3.5.9 | Apache-2.0 | TLS et cryptographie OpenVPN |
 | Asio | 1.36.0 | BSL-1.0 | E/S, avec les six patches maintenus par OpenVPN |
 | fmt | 12.1.0 | MIT | Formatage du Core |
@@ -272,10 +272,11 @@ de l'AAR officiel par `tools/build_wireguard_patched_aar.ps1`
 OpenVPN utilise l’option MPL-2.0 et le fournisseur XKey amont pour déléguer
 ECDSA à Android Keystore. Les sources importées, archives et métadonnées sont
 sous `android/app/src/main/cpp/third_party/`. Aucun patch écrit par FuzeVPN
-n’est appliqué au Core ou à OpenSSL. Le Core reçoit seulement trois patches
+n’est appliqué au Core ou à OpenSSL. Le Core reçoit seulement quatre patches
 amont, dans l’ordre de `patches/openvpn3/series` : les commits 96feb82c et
 32f53472 de `release/3.11.8`, qui corrigent CVE-2026-106017, et leurs
-certificats de test (d1afbf3f), sous la licence du Core. La licence OpenSSL
+certificats de test (d1afbf3f), puis 1a3a49cf de `release/3.11.9`, qui corrige
+CVE-2026-126707 et CVE-2026-126709, sous la licence du Core. La licence OpenSSL
 complète est également conservée dans `licenses/OPENSSL-APACHE-2.0.txt`.
 
 Les commandes, contrôles de provenance, choix de licences et contenu du paquet
