@@ -324,6 +324,44 @@ void main() {
     },
   );
 
+  // Android 8 to 10 give the height of the keyboard in one step.
+  for (final (size, key) in const [
+    (Size(360, 640), _passwordKey),
+    (Size(320, 568), _passwordKey),
+    (Size(320, 568), _emailKey),
+  ]) {
+    testWidgets('the field touched stays above the keyboard '
+        '(${key.value}, ${size.width.toInt()} dp)', (tester) async {
+      tester.view.physicalSize = size;
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      final controller = _SettingsLoginController();
+      addTearDown(controller.dispose);
+      await _openLogin(tester, controller);
+      await _revealDialog(tester, find.byKey(key));
+      await tester.tap(find.byKey(key));
+      await tester.pump(const Duration(milliseconds: 16));
+      tester.view.viewInsets = const FakeViewPadding(bottom: 270);
+      await tester.pump(const Duration(milliseconds: 16));
+      await tester.pumpAndSettle();
+      final field = tester.getRect(
+        find.descendant(
+          of: find.byKey(key),
+          matching: find.byType(EditableText),
+        ),
+      );
+      final form = tester.getRect(
+        find.descendant(
+          of: find.byKey(_dialogKey),
+          matching: find.byType(ListView),
+        ),
+      );
+      expect(form.bottom, lessThanOrEqualTo(size.height - 270));
+      expect(field.bottom, lessThanOrEqualTo(form.bottom));
+      expect(field.top, greaterThanOrEqualTo(form.top));
+    });
+  }
+
   for (final locale in [const Locale('fr'), const Locale('ar')]) {
     testWidgets(
       'guest login ${locale.languageCode} remains usable at 320dp and 200 percent with keyboard',

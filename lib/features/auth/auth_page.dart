@@ -90,6 +90,9 @@ class _AuthenticationDialogState extends State<AuthenticationDialog> {
         key: const ValueKey('guest-login-dialog'),
         clipBehavior: Clip.antiAlias,
         insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+        // Before Android 11 the keyboard opens in one step, and the field asks
+        // to stay visible at once: the dialog must already have its new size.
+        insetAnimationDuration: Duration.zero,
         child: ConstrainedBox(
           constraints: const BoxConstraints(maxWidth: 560),
           child: SizedBox(
