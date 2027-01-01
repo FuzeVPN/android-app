@@ -2184,6 +2184,7 @@ class VpnAppController extends ChangeNotifier {
   /// [quiet]: a read the user did not ask for, whose failure is not shown.
   Future<void> _refreshDevices({
     bool quiet = false,
+    bool again = false,
     bool onResume = false,
     Future<DeviceList> Function(ListRead read)? resume,
   }) async {
@@ -2239,7 +2240,7 @@ class VpnAppController extends ChangeNotifier {
         if (!read.current) return;
         deviceListMayBeOutdated = true;
         if (quiet) {
-          _schedulePreparationRetry(error);
+          _schedulePreparationRetry(error, listMissedAgain: again);
           return;
         }
         _setApiFailureNotice(error);
@@ -2266,7 +2267,7 @@ class VpnAppController extends ChangeNotifier {
       notifyListeners();
       return;
     }
-    if (location.id != selectedLocation?.id) _cancelProfilePreparation();
+    if (location.id != selectedLocation?.id) _leavePreparedLocation();
     _catalogue.choose(location);
     // Another location is another occasion to ask for stealth entries.
     _stealth?.unavailableDevices.clear();
@@ -4318,7 +4319,7 @@ final class _ApiWait {
       _time.isAfter(DateTime.now()) ? _until - now : Duration.zero;
 }
 
-/// A locally held request never schedules a second retry loop.
+/// A request held here, never sent, until the delay of the API ends.
 final class _DeviceReadDeferred extends ApiException {
   _DeviceReadDeferred(this.left)
     : super(

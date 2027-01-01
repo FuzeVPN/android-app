@@ -130,7 +130,7 @@ extension _UiPreferences on VpnAppController {
             locations.where((item) => item.id == value).firstOrNull ??
             _amneziaTiedLocation(value);
         if (chosen == null || chosen.id == selectedLocation?.id) return;
-        _cancelProfilePreparation();
+        _leavePreparedLocation();
         _catalogue.choose(chosen);
         _stealth?.unavailableDevices.clear();
         _prepareProfilesInBackground();

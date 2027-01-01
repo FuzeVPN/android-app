@@ -303,6 +303,15 @@ typedef _DeviceHarness = ({
   _FakeSessionStore store,
 });
 
+/// [sleep]: the phone sleeps, its clock moves on and its timers do not.
+typedef _MissedList =
+    Future<void> Function(
+      Future<void> Function(int second) at,
+      _DeviceHarness Function() harness,
+      int Function() reads,
+      void Function(int seconds) sleep,
+    );
+
 /// A device already prepared at [at], where the app starts.
 Future<_DeviceHarness> _deviceHarness({
   Set<VpnProtocol> profiles = const {
@@ -1452,6 +1461,158 @@ void deviceListControllerTests() {
         h.server.listDevicesFailure = null;
         await h.controller.refreshDevices();
         expect(h.controller.deviceListMayBeOutdated, isFalse);
+      });
+    }
+
+    for (final (name, failure) in const <(String, ApiFailure)>[
+      ('a lost network', ApiNetworkException(code: 'network_timeout')),
+      (
+        'a delay from the API',
+        ApiException(
+          statusCode: 503,
+          errorCode: 'server_busy',
+          retryAfterSeconds: 60,
+        ),
+      ),
+    ]) {
+      testWidgets('a list missed at startup comes back by itself after $name', (
+        tester,
+      ) async {
+        _DeviceHarness? opened;
+        var elapsed = 0;
+        unawaited(
+          _deviceHarness(
+            storageClock: () => Duration(seconds: elapsed),
+            prepare: (server, _) =>
+                server.hooks['listDevices'] = () async {
+                  await Future<void>.delayed(const Duration(seconds: 8));
+                  throw failure;
+                },
+          ).then((value) => opened = value),
+        );
+        Future<void> seconds(int count) async {
+          for (var second = 0; second < count; second++) {
+            elapsed++;
+            await tester.pump(const Duration(seconds: 1));
+          }
+          await tester.pump();
+        }
+
+        await seconds(20);
+        final h = opened!;
+        expect(h.controller.isSignedIn, isTrue);
+        expect(h.controller.deviceList.devices, isEmpty);
+        expect(h.controller.isLoadingDevices, isFalse);
+        h.server.hooks.remove('listDevices');
+        await seconds(90);
+        expect(h.controller.currentDevice?.deviceId, 'device-current');
+        expect(h.controller.deviceListMayBeOutdated, isFalse);
+        expect(h.controller.notice, isNull);
+        await seconds(120);
+      });
+    }
+
+    for (final (name, delay, run) in <(String, int?, _MissedList)>[
+      (
+        'read again at the end of a short delay',
+        3,
+        (at, h, reads, _) async {
+          await at(18);
+          expect(h().controller.currentDevice?.deviceId, 'device-current');
+        },
+      ),
+      (
+        'not asked for again and again',
+        1,
+        (at, h, reads, _) async {
+          await at(300);
+          // Three requests per read, a read every thirty seconds at most.
+          expect(reads(), inInclusiveRange(4, 33));
+        },
+      ),
+      (
+        'holds no preparation once read by hand',
+        3,
+        (at, h, reads, _) async {
+          await at(25);
+          h().server.hooks.remove('listDevices');
+          unawaited(h().controller.refreshDevices());
+          await at(28);
+          expect(h().tunnel.cachedKeys, hasLength(2));
+        },
+      ),
+      (
+        'holds no preparation after a sleep longer than the delay',
+        300,
+        (at, h, reads, sleep) async {
+          await at(20);
+          unawaited(h().controller.selectLocation(_frankfurt02));
+          unawaited(h().controller.selectLocation(_frankfurt));
+          // The read of the timer set then is held until the delay ends.
+          await at(60);
+          sleep(320);
+          h().server.hooks.remove('listDevices');
+          unawaited(h().controller.refreshDevices());
+          await at(383);
+          expect(h().tunnel.cachedKeys, hasLength(2));
+        },
+      ),
+      (
+        'still asked for once another location is chosen',
+        null,
+        (at, h, reads, _) async {
+          await at(12);
+          unawaited(h().controller.selectLocation(_frankfurt02));
+          await at(20);
+        },
+      ),
+    ]) {
+      testWidgets('a list missed at startup, $name', (tester) async {
+        _DeviceHarness? opened;
+        var elapsed = 0;
+        var reads = 0;
+        unawaited(
+          _deviceHarness(
+            profiles: {VpnProtocol.wireGuard},
+            storageClock: () => Duration(seconds: elapsed),
+            migrationDelay: Future<void>.delayed,
+            prepare: (server, _) => server.hooks['listDevices'] = () async {
+              reads++;
+              // Back after ten seconds, but for the outages that last.
+              if (name.startsWith('read again') && elapsed >= 10) return;
+              // The opening gives up on the first answers, never shown.
+              if (elapsed < 4) {
+                await Future<void>.delayed(const Duration(seconds: 2));
+              }
+              throw delay == null
+                  ? const ApiNetworkException(code: 'network_timeout')
+                  : ApiException(
+                      statusCode: 503,
+                      errorCode: 'server_busy',
+                      retryAfterSeconds: delay,
+                    );
+            },
+          ).then((value) => opened = value),
+        );
+        Future<void> at(int second) async {
+          while (elapsed < second) {
+            elapsed++;
+            await tester.pump(const Duration(seconds: 1));
+          }
+          await tester.pump();
+        }
+
+        await run(
+          at,
+          () => opened!,
+          () => reads,
+          (seconds) => elapsed += seconds,
+        );
+        final h = opened!;
+        h.server.hooks.remove('listDevices');
+        await at(elapsed + 60);
+        expect(h.controller.currentDevice?.deviceId, 'device-current');
+        await at(elapsed + 120);
       });
     }
 

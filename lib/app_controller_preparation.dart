@@ -415,25 +415,50 @@ extension _PreparedProfiles on VpnAppController {
     });
   }
 
-  void _schedulePreparationRetry(ApiFailure failure) {
+  /// Nothing prepared for the previous location serves the next one. A list
+  /// missed since the account opened is still asked for.
+  void _leavePreparedLocation() {
+    _cancelProfilePreparation();
+    if (!_inventory.known && deviceListMayBeOutdated && !isLoadingDevices) {
+      _schedulePreparationRetry(const ApiNetworkException());
+    }
+  }
+
+  /// A list missed again ([listMissedAgain]) is asked for every thirty seconds
+  /// at most. What this adds to the delay of the API holds nothing else, nor
+  /// does a read held here: its delay keeps counting while the phone sleeps.
+  void _schedulePreparationRetry(
+    ApiFailure failure, {
+    bool listMissedAgain = false,
+  }) {
     if (_preparedGateway == null ||
         _disposed ||
         !_sessionOperation.isCurrent ||
         (failure is! ApiNetworkException &&
+            failure is! _DeviceReadDeferred &&
             failure.code != 'account_changed_concurrently' &&
             failure.statusCode != 429 &&
             (failure.statusCode ?? 0) < 500)) {
       return;
     }
-    final mandatory =
-        failure.retryAfterSeconds != null || failure.statusCode == 429;
-    if (_preparationRetry?.mandatory == true && !mandatory) return;
+    final least = listMissedAgain ? 30 : 1;
     final seconds =
         failure.retryAfterSeconds ?? (failure.statusCode == 429 ? 60 : 30);
+    final mandatory =
+        failure is! _DeviceReadDeferred &&
+        (failure.retryAfterSeconds != null || failure.statusCode == 429) &&
+        !(listMissedAgain && seconds < least);
+    if (_preparationRetry?.mandatory == true && !mandatory) return;
     _preparationRetry?.timer.cancel();
-    final timer = Timer(Duration(seconds: max(1, seconds)), () {
+    final timer = Timer(Duration(seconds: max(least, seconds)), () {
       _preparationRetry = null;
-      if (!_monitor.hidden) _prepareProfilesInBackground();
+      if (_monitor.hidden) return;
+      // A list never read since the account opened prepares nothing.
+      if (!_inventory.known && !isLoadingDevices && !isIdentityBusy) {
+        unawaited(_refreshDevices(quiet: true, again: true));
+      } else {
+        _prepareProfilesInBackground();
+      }
     });
     _preparationRetry = (timer: timer, mandatory: mandatory);
   }

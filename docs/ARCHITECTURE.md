@@ -2566,6 +2566,14 @@ deux démarrages de suite sans réponse, les configurations WireGuard et
 AmneziaWG sont aussi redemandées, car le serveur a pu changer de clé ou
 d’adresse.
 
+Si la première lecture de la liste est encore en cours quand le compte s’ouvre,
+puis échoue, l’app la redemande en arrière-plan à la fin du délai imposé par
+l’API (30 s sans délai), puis au plus une fois toutes les 30 s. Un échec déjà
+connu à l’ouverture donne seulement un avis. Ces relectures s’arrêtent quand
+l’app est cachée, ou quand une connexion ou une relecture à la main est en cours
+à leur échéance : la liste est ensuite relue par une connexion, à la main, ou au
+retour au premier plan une fois le délai de l’API passé.
+
 Un appareil que l’API a créé pour une action annulée entre-temps occupe une
 place : son identifiant est gardé, sans démarrer de tunnel. Si la réponse à une
 création AmneziaWG est perdue et que la liste contient des appareils, l’app
