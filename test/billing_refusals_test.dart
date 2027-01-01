@@ -213,6 +213,7 @@ void main() {
       ('paypal', 'billing.webManaged'),
       ('nowpayments', 'billing.webManaged'),
       ('a_future_provider', 'billing.webManaged'),
+      ('app_store', 'billing.active'),
       ('admin', 'billing.active'),
       (null, 'billing.active'),
     ]) {

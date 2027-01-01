@@ -353,11 +353,11 @@ class BillingController extends ChangeNotifier {
 
   /// Where the subscription that gives the access is managed: in Google Play,
   /// or on the website for every other payment, whatever its provider. An
-  /// access that was offered is managed nowhere.
+  /// access that was offered, or paid on the App Store, is managed in neither.
   static String managementMessageKey(BillingSubscription? subscription) =>
       switch (subscription?.provider) {
         'google_play' => 'billing.playManaged',
-        null || 'admin' => 'billing.active',
+        null || 'admin' || 'app_store' => 'billing.active',
         _ => 'billing.webManaged',
       };
 
