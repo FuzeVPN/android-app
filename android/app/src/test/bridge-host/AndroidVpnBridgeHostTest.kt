@@ -4937,6 +4937,20 @@ class AndroidVpnBridgeHostTest {
         assertTrue(TileService.launches.isEmpty())
     }
 
+    @Test fun unlockingStillStopsARestoreThatShowsARefusedWrite() {
+        val unlock = lockedStopOfARestore()
+        HarnessControl.storageFault = { _, write -> if (write) "secure_storage_write_failed" else "secure_storage_read_failed" }
+        eventually("the error shown", seconds = 25) {
+            endRestorePause()
+            bridge.quickTileState().status == VpnStatus.ERROR
+        }
+        unlock()
+        HarnessControl.storageFault = null
+        settleSystemJob()
+        assertNotEquals(VpnStatus.CONNECTED, bridge.quickTileState().status)
+        assertFalse(settledEvents().toString(), settledEvents().contains(WIREGUARD_CONNECTED))
+    }
+
     private fun unlockOnceRestored(permanent: Boolean) {
         val unlock = lockedStopOfARestore()
         SharedVpnHost.flags = permanent to false

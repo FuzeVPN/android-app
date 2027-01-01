@@ -2918,8 +2918,9 @@ internal class AndroidVpnBridge private constructor(
     /** [asked]: the click this one is compared with, which says what is compared. */
     internal fun quickTileClick(asked: QuickTileClick? = null): QuickTileClick {
         val engine = activeProtocol
-        // A stop timeout leaves the engine in place even though its status is ERROR.
-        val stopping = engine != null || when (currentState.status) {
+        // A stop timeout leaves the engine in place even though its status is ERROR. So can a system start
+        // still going on when the storage refuses what it writes.
+        val stopping = engine != null || asked?.restoring == true && systemStartInFlight || when (currentState.status) {
             VpnStatus.IDLE, VpnStatus.ERROR -> false
             else -> true
         }
