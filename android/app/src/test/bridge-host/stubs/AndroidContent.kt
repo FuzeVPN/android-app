@@ -29,6 +29,7 @@ open class Context {
     open fun getString(id: Int, vararg formatArgs: Any?): String =
         when {
             id == com.fuzevpn.android.R.string.vpn_protocol_stealth -> "Stealth"
+            id == com.fuzevpn.android.R.string.vpn_protocol_automatic -> "Automatic"
             formatArgs.isEmpty() -> "string#$id"
             else -> "string#$id${formatArgs.toList()}"
         }

@@ -757,6 +757,55 @@ void main() {
   });
 
   for (final guest in [false, true]) {
+    for (final (status, code, message) in [
+      (410, 'google_context_expired', 'google.expired'),
+      (409, 'google_context_consumed', 'google.error'),
+    ]) {
+      test(
+        '$code ends a ${guest ? 'claim' : 'registration'} after a solved challenge',
+        () async {
+          final h = await _challengeHarness(guest: guest);
+          addTearDown(h.close);
+          Future<void> solve() => h.controller.solveSecurityChallenge(
+            title: 'Security',
+            cancelLabel: 'Cancel',
+          );
+          await solve();
+          expect(h.controller.state.challengeExpiresAt, isNotNull);
+          final refusal = ApiException(statusCode: status, errorCode: code);
+          h.api
+            ..registrationFailure = refusal
+            ..claimFailure = refusal;
+          await h.controller.completeProfile(
+            countryCode: 'FR',
+            termsAccepted: true,
+            privacyAccepted: true,
+          );
+          expect(h.api.challengeTokens, [null, 'security-proof-fixture']);
+          expect(h.controller.state.step, GoogleAuthStep.uncertain);
+          expect(h.controller.state.messageKey, message);
+          expect(h.controller.state.context, isNull);
+          expect(h.controller.state.block, isNull);
+          expect(h.controller.state.securityChallengeRequired, isFalse);
+          expect(h.controller.state.challengeExpiresAt, isNull);
+          expect(h.controller.canResume, isFalse);
+          await h.controller.resume();
+          await solve();
+          expect(h.api.contextReads, 1);
+          expect(h.securityGateway.requestIds, hasLength(1));
+          expect(h.controller.state.messageKey, message);
+          h.api.cancelFailure = refusal;
+          expect(await h.controller.cancel(), isTrue);
+          await h.controller.begin(
+            guest ? GoogleAuthPurpose.claim : GoogleAuthPurpose.authenticate,
+          );
+          expect(h.gateway.selections, 2);
+          expect(h.controller.canResume, isTrue);
+          expect(h.controller.state.block, isNull);
+        },
+      );
+    }
+
     test(
       'security proof for ${guest ? 'claim' : 'register'} needs a second manual submit',
       () async {
@@ -924,6 +973,92 @@ void main() {
       expect(h.api.challengeTokens, [null]);
     },
   );
+
+  test(
+    'a loaded form cannot open a challenge at the ticket deadline',
+    () async {
+      var now = _expiry.subtract(const Duration(seconds: 30));
+      final h = await _challengeHarness(now: () => now);
+      addTearDown(h.close);
+      expect(h.controller.state.context, isNotNull);
+      expect(h.controller.state.securityChallengeRequired, isTrue);
+      now = _expiry;
+      await h.controller.solveSecurityChallenge(
+        title: 'Security',
+        cancelLabel: 'Cancel',
+      );
+      expect(h.securityGateway.requestIds, isEmpty);
+      expect(h.controller.state.messageKey, 'google.expired');
+      expect(h.controller.state.block, isNull);
+      expect(h.controller.state.context, isNull);
+      expect(h.controller.state.securityChallengeRequired, isFalse);
+      expect(h.controller.canResume, isFalse);
+      expect(h.api.contextReads, 1);
+    },
+  );
+
+  test('a fresh proof cannot finalize an expired guest claim', () async {
+    var now = _expiry.subtract(const Duration(seconds: 30));
+    final h = await _challengeHarness(guest: true, now: () => now);
+    addTearDown(h.close);
+    await h.controller.solveSecurityChallenge(
+      title: 'Security',
+      cancelLabel: 'Cancel',
+    );
+    expect(h.controller.state.challengeExpiresAt!.isAfter(_expiry), isTrue);
+    now = _expiry;
+    await h.controller.completeProfile(
+      countryCode: 'FR',
+      termsAccepted: true,
+      privacyAccepted: true,
+    );
+    expect(h.api.challengeTokens, [null]);
+    expect(h.controller.state.messageKey, 'google.expired');
+    expect(h.controller.state.challengeExpiresAt, isNull);
+    expect(h.controller.state.securityChallengeRequired, isFalse);
+    expect(h.controller.state.context, isNull);
+    expect(h.controller.state.block, isNull);
+    expect(h.store.payload, isNotNull);
+    expect(await h.controller.cancel(), isTrue);
+    expect(h.store.payload, isNull);
+  });
+
+  for (final cancelled in [false, true]) {
+    test(
+      'expiry during a challenge ignores a late ${cancelled ? 'cancellation' : 'proof'}',
+      () async {
+        var now = _expiry.subtract(const Duration(seconds: 30));
+        final h = await _challengeHarness(now: () => now);
+        addTearDown(h.close);
+        final response = Completer<SecurityChallengeResult>();
+        h.securityGateway.action = (_) => response.future;
+        final solving = h.controller.solveSecurityChallenge(
+          title: 'Security',
+          cancelLabel: 'Cancel',
+        );
+        await _until(() => h.securityGateway.requestIds.isNotEmpty);
+        final id = h.securityGateway.requestIds.single;
+        now = _expiry;
+        h.controller.expireSecurityChallenge();
+        expect(h.securityGateway.cancelled, [id]);
+        if (cancelled) {
+          response.completeError(SecurityChallengeException('cancelled'));
+        } else {
+          response.complete(
+            SecurityChallengeResult(requestId: id, token: 'late-proof-fixture'),
+          );
+        }
+        await solving;
+        expect(h.controller.isBusy, isFalse);
+        expect(h.controller.state.messageKey, 'google.expired');
+        expect(h.controller.state.challengeExpiresAt, isNull);
+        expect(h.controller.state.securityChallengeRequired, isFalse);
+        expect(h.controller.state.block, isNull);
+        expect(h.api.challengeTokens, [null]);
+        expect(h.controller.canResume, isFalse);
+      },
+    );
+  }
 
   test('late security callback cannot authorize after cancellation', () async {
     final h = await _challengeHarness();

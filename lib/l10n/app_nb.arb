@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Venter på nettverk",
   "status_waitingNetworkDetail": "Ingen nettverk tilgjengelig. VPN kontrollerer tilkoblingen når nettverket kommer tilbake.",
   "locations_favoriteLoadFailed": "Favoritter kunne ikke lastes inn. Prøv igjen.",
-  "locations_favoritesLoading": "Laster inn favoritter…"
+  "locations_favoritesLoading": "Laster inn favoritter…",
+  "diagnostics_retryDisable": "Prøv å slå av deling igjen",
+  "locations_favoriteLimit": "Du har nådd grensen for antall favoritter. Fjern en favoritt for å legge til en ny.",
+  "locations_unavailableFavorites": "Utilgjengelige favoritter"
 }

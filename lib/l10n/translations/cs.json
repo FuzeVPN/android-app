@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Čekání na síť",
     "status_waitingNetworkDetail": "Žádná síť není dostupná. VPN ověří připojení po obnovení sítě.",
     "locations_favoriteLoadFailed": "Oblíbené se nepodařilo načíst. Zkuste to znovu.",
-    "locations_favoritesLoading": "Načítání oblíbených…"
+    "locations_favoritesLoading": "Načítání oblíbených…",
+    "diagnostics_retryDisable": "Zkusit znovu vypnout sdílení",
+    "locations_favoriteLimit": "Dosáhli jste limitu oblíbených lokalit. Chcete-li přidat další, jednu odeberte.",
+    "locations_unavailableFavorites": "Nedostupné oblíbené lokality"
   },
   "android": {
     "vpn_notification_channel": "Připojení VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Čekání na síť · %1$s",
     "vpn_tile_waiting_network": "Čekání na síť · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Aplikace se od své aktualizace nespojila s žádným serverem. Android jí někdy zablokuje přístup k síti. Restartujte zařízení."
+    "vpn_network_cut_by_update": "Aplikace se od své aktualizace nespojila s žádným serverem. Android jí někdy zablokuje přístup k síti. Restartujte zařízení.",
+    "vpn_protocol_automatic": "Automaticky"
   },
   "countries": {
     "AC": "Ostrov Ascension",

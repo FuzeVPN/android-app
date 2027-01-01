@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/core/device_inventory.dart';
+import 'package:fuzevpn_android/core/ip_activation_attempt.dart';
 import 'package:fuzevpn_android/core/list_refresh.dart';
 import 'package:fuzevpn_android/core/session_lifecycle.dart';
 
@@ -19,6 +20,46 @@ void main() {
     expect(devices.listReceived(devices.settleableDoubt), isTrue);
     expect(devices.confirmed, isTrue);
   });
+
+  for (final changedAgain in [false, true]) {
+    test('a connection joins only the background read of its own change '
+        '(changed again: $changedAgain)', () async {
+      final devices = DeviceInventory();
+      await devices.sendChange(() async {});
+      final original = devices.settleableDoubt;
+      final reply = Completer<void>();
+      devices.rereadInBackground(() async {
+        await reply.future;
+        devices.listReceived(original);
+      });
+      if (changedAgain) await devices.sendChange(() async {});
+
+      var reads = 0;
+      final settling = devices.settleForConnection(
+        IpActivationAttempt(
+          matches: (_) => true,
+          deviceId: 'device',
+          deviceEpoch: 0,
+        ),
+        usesCache: true,
+        joinBackground: true,
+        wait: const Duration(seconds: 5),
+        unauthorized: (_) => false,
+        refresh: () async {
+          reads++;
+          devices.listReceived(devices.settleableDoubt);
+        },
+      );
+      await pumpEventQueue();
+      expect(devices.awaitingAnswer, !changedAgain);
+      expect(reads, changedAgain ? 1 : 0);
+      reply.complete();
+      await settling;
+      await pumpEventQueue();
+      expect(devices.confirmed, isTrue);
+      expect(reads, changedAgain ? 1 : 0);
+    });
+  }
 
   test(
     'profile renewal cannot clear a later silent start on the same node',

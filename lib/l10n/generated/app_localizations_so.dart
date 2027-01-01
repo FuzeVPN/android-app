@@ -2661,4 +2661,16 @@ class AppLocalizationsSo extends AppLocalizations {
   @override
   String get locations_favoritesLoading =>
       'Kuwa la jecel yahay waa la soo rarayaa…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'Mar kale isku day inaad joojiso wadaagista';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Liiska kuwa la jecel yahay wuu buuxaa. Ka saar hal goob si aad mid kale ugu darto.';
+
+  @override
+  String get locations_unavailableFavorites =>
+      'Goobaha la jecel yahay ee aan la heli karin';
 }

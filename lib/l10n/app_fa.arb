@@ -831,5 +831,8 @@
   "status_waitingNetwork": "در انتظار شبکه",
   "status_waitingNetworkDetail": "شبکه‌ای در دسترس نیست. VPN پس از بازگشت شبکه اتصال را بررسی می‌کند.",
   "locations_favoriteLoadFailed": "موارد دلخواه بارگیری نشدند. دوباره تلاش کنید.",
-  "locations_favoritesLoading": "در حال بارگیری موارد دلخواه…"
+  "locations_favoritesLoading": "در حال بارگیری موارد دلخواه…",
+  "diagnostics_retryDisable": "تلاش دوباره برای غیرفعال کردن اشتراک‌گذاری",
+  "locations_favoriteLimit": "فهرست موردعلاقه‌ها پر است. برای افزودن مکان جدید، یک مکان را از فهرست حذف کنید.",
+  "locations_unavailableFavorites": "مکان‌های موردعلاقه‌ای که در دسترس نیستند"
 }

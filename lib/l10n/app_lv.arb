@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Gaida tīklu",
   "status_waitingNetworkDetail": "Tīkls nav pieejams. VPN pārbaudīs savienojumu, kad tīkls atgriezīsies.",
   "locations_favoriteLoadFailed": "Nevar ielādēt izlasi. Mēģiniet vēlreiz.",
-  "locations_favoritesLoading": "Ielādē izlasi…"
+  "locations_favoritesLoading": "Ielādē izlasi…",
+  "diagnostics_retryDisable": "Vēlreiz mēģināt izslēgt kopīgošanu",
+  "locations_favoriteLimit": "Izlase ir pilna. Noņemiet vienu vietu no izlases, lai pievienotu citu.",
+  "locations_unavailableFavorites": "Nepieejamās vietas izlasē"
 }

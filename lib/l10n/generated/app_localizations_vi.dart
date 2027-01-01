@@ -2596,4 +2596,14 @@ class AppLocalizationsVi extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Đang tải mục yêu thích…';
+
+  @override
+  String get diagnostics_retryDisable => 'Thử tắt tính năng chia sẻ lần nữa';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Đã đạt giới hạn mục yêu thích. Hãy xóa một mục yêu thích để thêm mục khác.';
+
+  @override
+  String get locations_unavailableFavorites => 'Mục yêu thích không khả dụng';
 }

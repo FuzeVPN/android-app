@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Väntar på nätverk",
     "status_waitingNetworkDetail": "Inget nätverk tillgängligt. VPN kontrollerar anslutningen när nätverket återkommer.",
     "locations_favoriteLoadFailed": "Favoriterna kunde inte läsas in. Försök igen.",
-    "locations_favoritesLoading": "Läser in favoriter…"
+    "locations_favoritesLoading": "Läser in favoriter…",
+    "diagnostics_retryDisable": "Försök stänga av delning igen",
+    "locations_favoriteLimit": "Du har nått gränsen för antalet favoriter. Ta bort en favorit för att lägga till en ny.",
+    "locations_unavailableFavorites": "Otillgängliga favoriter"
   },
   "android": {
     "vpn_notification_channel": "VPN-anslutning",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Väntar på nätverk · %1$s",
     "vpn_tile_waiting_network": "Väntar på nätverk · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Appen har inte nått någon server sedan den uppdaterades: Android blockerar ibland appens nätverk. Starta om enheten."
+    "vpn_network_cut_by_update": "Appen har inte nått någon server sedan den uppdaterades: Android blockerar ibland appens nätverk. Starta om enheten.",
+    "vpn_protocol_automatic": "Automatiskt"
   },
   "countries": {
     "AC": "Ascension",

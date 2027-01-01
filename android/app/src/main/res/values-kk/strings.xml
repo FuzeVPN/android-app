@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">Желіні күтуде · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">Қолданба жаңартылғаннан бері бірде-бір серверге қосыла алмады: Android кейде қолданбаның желісін бұғаттайды. Құрылғыны өшіріп қосыңыз.</string>
+    <string name="vpn_protocol_automatic">Автоматты</string>
 </resources>

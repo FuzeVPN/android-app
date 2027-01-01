@@ -109,12 +109,7 @@ class AccountPage extends StatelessWidget {
             else if (controller.deviceList.devices.isEmpty)
               EmptyDevicesCard(needsAccount: controller.deviceNeedsAccount)
             else
-              ...controller.deviceList.devices.map(
-                (VpnDevice device) => Padding(
-                  padding: const EdgeInsets.only(bottom: 8),
-                  child: DeviceRow(device: device, controller: controller),
-                ),
-              ),
+              ..._deviceRows(context, controller),
           ],
         ),
       ),
@@ -383,8 +378,7 @@ void _openGuestSignIn(BuildContext context, VpnAppController controller) =>
 void _openRedactedSignIn(BuildContext context, VpnAppController controller) =>
     Navigator.of(context).push<void>(
       MaterialPageRoute<void>(
-        builder: (_) =>
-            AuthenticationPage(controller: controller, loginOnly: true),
+        builder: (_) => AuthenticationPage(controller: controller),
       ),
     );
 
@@ -453,11 +447,68 @@ class EmptyDevicesCard extends StatelessWidget {
   );
 }
 
+/// Number namesakes in registration order. Identical or absent timestamps
+/// are resolved by ID, without showing IDs or depending on the API order.
+Iterable<Widget> _deviceRows(
+  BuildContext context,
+  VpnAppController controller,
+) {
+  final devices = controller.deviceList.devices;
+  final groups = <String, List<VpnDevice>>{};
+  for (final device in devices) {
+    final name = _deviceName(context, device.name).trim().toLowerCase();
+    (groups[name] ??= []).add(device);
+  }
+  final numbers = <String, int>{};
+  for (final group in groups.values) {
+    if (group.length == 1) continue;
+    group.sort((a, b) {
+      final time = (a.createdAt?.microsecondsSinceEpoch ?? 0).compareTo(
+        b.createdAt?.microsecondsSinceEpoch ?? 0,
+      );
+      return time != 0 ? time : a.deviceId.compareTo(b.deviceId);
+    });
+    for (final (index, device) in group.indexed) {
+      numbers[device.deviceId] = index + 1;
+    }
+  }
+  return devices.map(
+    (device) => Padding(
+      padding: const EdgeInsets.only(bottom: 8),
+      child: DeviceRow(
+        device: device,
+        controller: controller,
+        number: numbers[device.deviceId],
+      ),
+    ),
+  );
+}
+
 class DeviceRow extends StatelessWidget {
-  const DeviceRow({super.key, required this.device, required this.controller});
+  const DeviceRow({
+    super.key,
+    required this.device,
+    required this.controller,
+    this.number,
+  });
 
   final VpnDevice device;
   final VpnAppController controller;
+  final int? number;
+
+  String _reference(BuildContext context) {
+    final created = device.createdAt?.toLocal();
+    return [
+      if (number != null) '#$number',
+      if (created != null)
+        context.copy(
+          'devices.added',
+          arguments: {'date': _formatDate(context, created)},
+        ),
+      if (created != null && number != null)
+        TimeOfDay.fromDateTime(created).format(context),
+    ].join(' · ');
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -468,10 +519,9 @@ class DeviceRow extends StatelessWidget {
       icon: current ? Icons.phone_android : Icons.devices_other,
       size: 36,
     );
-    final Widget name = Text(
-      _deviceName(context, device.name),
-      style: theme.textTheme.titleMedium,
-    );
+    final deviceName = _deviceName(context, device.name);
+    final reference = _reference(context);
+    final Widget name = Text(deviceName, style: theme.textTheme.titleMedium);
     final Widget? currentLabel = current
         ? Container(
             padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
@@ -526,15 +576,10 @@ class DeviceRow extends StatelessWidget {
                   ),
                 ],
               ),
-            if (device.createdAt != null) ...<Widget>[
+            if (reference.isNotEmpty) ...<Widget>[
               const SizedBox(height: 10),
               Text(
-                context.copy(
-                  'devices.added',
-                  arguments: <String, Object?>{
-                    'date': _formatDate(context, device.createdAt!),
-                  },
-                ),
+                reference,
                 style: theme.textTheme.bodySmall?.copyWith(
                   color: theme.colorScheme.onSurfaceVariant,
                 ),
@@ -554,11 +599,22 @@ class DeviceRow extends StatelessWidget {
                     ),
                   ),
                   onPressed: controller.canRevokeDevice
-                      ? () => _confirmRevocation(context, controller, device)
+                      ? () => _confirmRevocation(
+                          context,
+                          controller,
+                          device,
+                          reference,
+                        )
                       : null,
                   icon: largeText ? null : const Icon(Icons.delete_outline),
                   label: Text(
                     context.copy('action.remove'),
+                    semanticsLabel: [
+                      context.copy('action.remove'),
+                      deviceName,
+                      if (current) context.copy('devices.thisDevice'),
+                      if (reference.isNotEmpty) reference,
+                    ].join(', '),
                     textAlign: TextAlign.center,
                   ),
                 ),

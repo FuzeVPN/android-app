@@ -831,5 +831,8 @@
   "status_waitingNetwork": "নেটওয়ার্কের অপেক্ষায়",
   "status_waitingNetworkDetail": "কোনো নেটওয়ার্ক উপলব্ধ নেই। নেটওয়ার্ক ফিরে এলে VPN সংযোগ যাচাই করবে।",
   "locations_favoriteLoadFailed": "প্রিয়গুলো লোড করা যায়নি। আবার চেষ্টা করুন।",
-  "locations_favoritesLoading": "প্রিয়গুলো লোড হচ্ছে…"
+  "locations_favoritesLoading": "প্রিয়গুলো লোড হচ্ছে…",
+  "diagnostics_retryDisable": "শেয়ার করা বন্ধ করতে আবার চেষ্টা করুন",
+  "locations_favoriteLimit": "প্রিয় তালিকা পূর্ণ। নতুন অবস্থান যোগ করতে একটি অবস্থান সরান।",
+  "locations_unavailableFavorites": "অনুপলব্ধ প্রিয় অবস্থানগুলো"
 }

@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Изчакване на мрежата",
   "status_waitingNetworkDetail": "Няма налична мрежа. VPN ще провери връзката, когато мрежата се възстанови.",
   "locations_favoriteLoadFailed": "Любимите не могат да се заредят. Опитайте отново.",
-  "locations_favoritesLoading": "Зареждане на любимите…"
+  "locations_favoritesLoading": "Зареждане на любимите…",
+  "diagnostics_retryDisable": "Опитайте отново да изключите споделянето",
+  "locations_favoriteLimit": "Достигнахте лимита за любими местоположения. Премахнете едно, за да добавите друго.",
+  "locations_unavailableFavorites": "Недостъпни любими местоположения"
 }

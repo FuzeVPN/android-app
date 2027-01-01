@@ -30,7 +30,7 @@ import xml.etree.ElementTree as ET
 
 
 ROOT_FILES = (
-    ".flutter-version", ".gitignore", ".gitattributes", "analysis_options.yaml", "l10n.yaml",
+    ".flutter-version", ".gitignore", ".gitattributes", "analysis_options.yaml", "l10n.yaml", "dart_test.yaml",
     "pubspec.yaml", "pubspec.lock", "README.md", "README.fr.md",
     "LICENSING.md", "CONTRIBUTING.md", "SECURITY.md", "THIRD_PARTY_NOTICES.md",
     "android/build.gradle.kts", "android/settings.gradle.kts",
@@ -46,7 +46,7 @@ APPLICATION_INPUTS = (
 )
 RELEASE_VALIDATION_INPUTS = (
     "tools/validate_project.ps1", "tools/prepare_isolated_instrumentation.ps1",
-    "tools/isolated_instrumentation.gradle", "tools/validation_support.py",
+    "tools/isolated_instrumentation.gradle", "tools/validation_support.py", "tools/flutter_cases.json",
     "tools/tests/test_validation_support.py", "tools/generate_release_sbom.py",
     "tools/tests/test_generate_release_sbom.py", "docs/SBOM.release.md",
     "docs/SBOM.release.sources.spdx.json",

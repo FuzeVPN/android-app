@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">نیٹ ورک کا انتظار · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">اپ ڈیٹ کے بعد سے ایپ کسی بھی سرور سے رابطہ نہیں کر سکی۔ Android کبھی کبھی ایپ کا نیٹ ورک بلاک کر دیتا ہے۔ ڈیوائس ری سٹارٹ کریں۔</string>
+    <string name="vpn_protocol_automatic">خودکار</string>
 </resources>

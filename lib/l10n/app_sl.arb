@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Čakanje na omrežje",
   "status_waitingNetworkDetail": "Omrežje ni na voljo. Povezava se bo preverila, ko bo omrežje spet na voljo.",
   "locations_favoriteLoadFailed": "Priljubljenih ni mogoče naložiti. Poskusite znova.",
-  "locations_favoritesLoading": "Nalaganje priljubljenih…"
+  "locations_favoritesLoading": "Nalaganje priljubljenih…",
+  "diagnostics_retryDisable": "Znova poskusi izklopiti deljenje",
+  "locations_favoriteLimit": "Doseženo je največje število priljubljenih lokacij. Odstranite eno, da dodate drugo.",
+  "locations_unavailableFavorites": "Nedostopne priljubljene lokacije"
 }

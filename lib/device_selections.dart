@@ -163,11 +163,18 @@ final class FavoriteSelection extends _StoredSelection {
 
   final FavoriteLocationStore? _store;
 
+  bool get atLimit => current.length >= FavoriteLocations.maximumCount;
+
   Future<void> load() =>
       _load(_store?.readFavoriteLocations, notifyLoading: true);
 
-  Future<void> toggle(String id) =>
-      _setMember(id, !current.contains(id), _store?.writeFavoriteLocations);
+  Future<void> toggle(String id) async {
+    if (current.contains(id)) return remove(id);
+    if (!atLimit) await _setMember(id, true, _store?.writeFavoriteLocations);
+  }
+
+  Future<void> remove(String id) =>
+      _setMember(id, false, _store?.writeFavoriteLocations);
 }
 
 /// The saved exclusions and the latest launcher inventory. A tunnel's

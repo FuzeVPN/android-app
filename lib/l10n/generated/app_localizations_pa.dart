@@ -2604,4 +2604,15 @@ class AppLocalizationsPa extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'ਮਨਪਸੰਦ ਲੋਡ ਹੋ ਰਹੇ ਹਨ…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'ਸਾਂਝਾ ਕਰਨਾ ਬੰਦ ਕਰਨ ਦੀ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ';
+
+  @override
+  String get locations_favoriteLimit =>
+      'ਮਨਪਸੰਦ ਟਿਕਾਣਿਆਂ ਦੀ ਹੱਦ ਪੂਰੀ ਹੋ ਗਈ ਹੈ। ਨਵਾਂ ਟਿਕਾਣਾ ਸ਼ਾਮਲ ਕਰਨ ਲਈ ਇੱਕ ਟਿਕਾਣਾ ਮਨਪਸੰਦ ਤੋਂ ਹਟਾਓ।';
+
+  @override
+  String get locations_unavailableFavorites => 'ਅਣਉਪਲਬਧ ਮਨਪਸੰਦ ਟਿਕਾਣੇ';
 }

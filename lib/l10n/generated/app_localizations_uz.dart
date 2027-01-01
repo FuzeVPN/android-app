@@ -2644,4 +2644,16 @@ class AppLocalizationsUz extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Sevimlilar yuklanmoqda…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'Hisobot yuborishni oʻchirishga qayta urinish';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Sevimlilar roʻyxati toʻldi. Yangi joylashuv qoʻshish uchun roʻyxatdan bittasini olib tashlang.';
+
+  @override
+  String get locations_unavailableFavorites =>
+      'Mavjud boʻlmagan sevimli joylashuvlar';
 }

@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Laukiama tinklo",
     "status_waitingNetworkDetail": "Nėra pasiekiamo tinklo. VPN patikrins ryšį, kai tinklas vėl bus pasiekiamas.",
     "locations_favoriteLoadFailed": "Mėgstamiausių vietų nepavyko įkelti. Bandykite dar kartą.",
-    "locations_favoritesLoading": "Įkeliamos mėgstamiausios vietos…"
+    "locations_favoritesLoading": "Įkeliamos mėgstamiausios vietos…",
+    "diagnostics_retryDisable": "Dar kartą bandyti išjungti bendrinimą",
+    "locations_favoriteLimit": "Pasiektas didžiausias mėgstamiausių vietų skaičius. Pašalinkite vieną vietą, kad galėtumėte pridėti kitą.",
+    "locations_unavailableFavorites": "Nepasiekiamos mėgstamiausios vietos"
   },
   "android": {
     "vpn_notification_channel": "VPN ryšys",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Laukiama tinklo · %1$s",
     "vpn_tile_waiting_network": "Laukiama tinklo · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Nuo atnaujinimo programa nepasiekė nė vieno serverio: Android kartais blokuoja jos tinklą. Paleiskite įrenginį iš naujo."
+    "vpn_network_cut_by_update": "Nuo atnaujinimo programa nepasiekė nė vieno serverio: Android kartais blokuoja jos tinklą. Paleiskite įrenginį iš naujo.",
+    "vpn_protocol_automatic": "Automatinis"
   },
   "countries": {
     "AC": "Dangun Žengimo Sala",

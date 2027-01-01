@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Menunggu jaringan",
   "status_waitingNetworkDetail": "Tidak ada jaringan tersedia. VPN akan memeriksa koneksi saat jaringan kembali.",
   "locations_favoriteLoadFailed": "Favorit tidak dapat dimuat. Coba lagi.",
-  "locations_favoritesLoading": "Memuat favorit…"
+  "locations_favoritesLoading": "Memuat favorit…",
+  "diagnostics_retryDisable": "Coba nonaktifkan berbagi lagi",
+  "locations_favoriteLimit": "Batas favorit tercapai. Hapus satu favorit untuk menambahkan yang lain.",
+  "locations_unavailableFavorites": "Favorit yang tidak tersedia"
 }

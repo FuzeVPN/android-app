@@ -2634,4 +2634,15 @@ class AppLocalizationsUk extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Завантаження обраного…';
+
+  @override
+  String get diagnostics_retryDisable => 'Повторити спробу вимкнення';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Досягнуто ліміту вибраного. Видаліть одне розташування з вибраного, щоб додати інше.';
+
+  @override
+  String get locations_unavailableFavorites =>
+      'Недоступні розташування у вибраному';
 }

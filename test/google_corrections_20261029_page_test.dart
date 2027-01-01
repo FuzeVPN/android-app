@@ -244,6 +244,82 @@ void _staleExitMessageTests() {
 
 /// What the page offers once an attempt is neither finished nor cancelled.
 void _unfinishedAttemptTests() {
+  for (final reload in [false, true]) {
+    testWidgets(
+      'after a refused cancellation the challenge expires with the form '
+      '${reload ? 'reloaded' : 'absent'} and offers a new choice',
+      (tester) async {
+        var now = DateTime.utc(2026, 10, 29, 12);
+        const remaining = Duration(seconds: 30);
+        final f = _Fixture(
+          status: 'guest_claim_required',
+          guest: true,
+          now: () => now,
+        );
+        addTearDown(f.app.dispose);
+        // The form's deadline can precede the ticket's. Losing the form
+        // during Back must not extend the lifetime of the attempt.
+        f.api.contextExpiry = now.add(remaining);
+        await f.open(tester, GoogleAuthPurpose.claim);
+        f.api.claimFailure = const ApiException(
+          statusCode: 403,
+          errorCode: 'turnstile_required',
+        );
+        await f.auth.completeProfile(
+          countryCode: 'FR',
+          termsAccepted: true,
+          privacyAccepted: true,
+        );
+        await tester.pumpAndSettle();
+        f.api.cancelFailure = _offline;
+        await tester.tap(find.byType(BackButton));
+        await tester.pumpAndSettle();
+        expect(find.text(_fr.google_cancelFailed), findsOneWidget);
+        expect(f.auth.state.context, isNull);
+        if (reload) {
+          // A later date in the new response cannot extend this attempt.
+          f.api.contextExpiry = _expiry;
+          await f.auth.resume();
+          await tester.pumpAndSettle();
+          expect(f.auth.state.context, isNotNull);
+        }
+        final solve = find.byKey(const ValueKey('google-solve-challenge'));
+        final restart = find.byKey(const ValueKey('google-restart'));
+        expect(solve, findsOneWidget);
+        expect(restart, findsNothing);
+        now = now.add(remaining);
+        await tester.pump(remaining);
+        await tester.pumpAndSettle();
+        expect(find.text(_fr.google_expired), findsOneWidget);
+        expect(
+          find.byKey(const ValueKey('google-selected-email')),
+          findsNothing,
+        );
+        expect(find.byKey(const ValueKey('google-resume')), findsNothing);
+        expect(solve, findsNothing);
+        expect(f.security.solves, 0);
+        expect(f.api.cancelledTickets, ['rotated-ticket-fixture']);
+        expect(f.store.payload, isNotNull);
+
+        f.api
+          ..contextExpiry = _expiry
+          ..cancelFailure = null
+          ..claimFailure = null;
+        await tester.ensureVisible(restart);
+        await tester.tap(restart);
+        await tester.pumpAndSettle();
+        expect(f.api.cancelledTickets, [
+          'rotated-ticket-fixture',
+          'rotated-ticket-fixture',
+        ]);
+        expect(f.gateway.selections, 2);
+        expect(f.auth.state.step, GoogleAuthStep.guestClaimRequired);
+        expect(find.text(_fr.google_expired), findsNothing);
+        expect(solve, findsNothing);
+      },
+    );
+  }
+
   testWidgets('a refused cancellation gives the requested email code field '
       'back', (tester) async {
     final f = _Fixture(status: 'link_required');
@@ -866,6 +942,7 @@ class _Security implements SecurityChallengeGateway {
 
 class _Api implements GoogleAuthApiRepository {
   String status = 'registration_required';
+  DateTime contextExpiry = _expiry;
   int linkCalls = 0, claims = 0;
   Object? cancelFailure, linkFailure, claimFailure, registrationFailure;
   Future<void> Function()? finalizeGate;
@@ -914,7 +991,7 @@ class _Api implements GoogleAuthApiRepository {
   }) async => GoogleAuthContext(
     status: status,
     purpose: _purpose,
-    expiresAt: _expiry,
+    expiresAt: contextExpiry,
     email: 'identity@example.test',
   );
   @override

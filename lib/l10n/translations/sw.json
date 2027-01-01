@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Inasubiri mtandao",
     "status_waitingNetworkDetail": "Hakuna mtandao unaopatikana. VPN itathibitisha muunganisho mtandao utakaporudi.",
     "locations_favoriteLoadFailed": "Vipendwa havikuweza kupakiwa. Jaribu tena.",
-    "locations_favoritesLoading": "Inapakia vipendwa…"
+    "locations_favoritesLoading": "Inapakia vipendwa…",
+    "diagnostics_retryDisable": "Jaribu tena kuzima ushiriki wa ripoti",
+    "locations_favoriteLimit": "Umefikia kikomo cha vipendwa. Ondoa kipendwa kimoja ili uongeze kingine.",
+    "locations_unavailableFavorites": "Vipendwa visivyopatikana"
   },
   "android": {
     "vpn_notification_channel": "Muunganisho wa VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Inasubiri mtandao · %1$s",
     "vpn_tile_waiting_network": "Inasubiri mtandao · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Programu haijafikia seva yoyote tangu iliposasishwa: mara nyingine Android huzuia mtandao wa programu. Zima kisha uwashe kifaa."
+    "vpn_network_cut_by_update": "Programu haijafikia seva yoyote tangu iliposasishwa: mara nyingine Android huzuia mtandao wa programu. Zima kisha uwashe kifaa.",
+    "vpn_protocol_automatic": "Kiotomatiki"
   },
   "countries": {
     "AC": "Kisiwa cha Ascension",

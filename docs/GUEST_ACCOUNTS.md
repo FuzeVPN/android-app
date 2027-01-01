@@ -43,9 +43,14 @@ conservées.
 - Le client recherche les achats existants ou en attente avant un nouveau
   paiement. Un reçu permet de retrouver son propriétaire invité via l’API ;
   il ne permet pas d’attribuer arbitrairement le même achat à un autre compte.
-- **Se connecter** ouvre l’identification FuzeVPN classique. Une connexion
+- **Se connecter** ouvre la connexion à un compte existant depuis l’accueil,
+  les offres, l’onglet Compte ou la conversion de l’invité. Une connexion
   séparée depuis un invité valide le compte cible avant de quitter la session
-  invitée ; elle ne fusionne aucun abonnement.
+  invitée. Elle ne fusionne aucun abonnement. Le formulaire autonome
+  d’inscription par e-mail (`AuthenticationPage.withRegistration`) reste
+  réservé aux tests. Pour créer un compte par e-mail dans l’application,
+  **Créer mon compte** convertit l’invité et conserve ainsi le propriétaire
+  de l’abonnement.
 - **Déjà acheté ?** recherche les reçus détenus par le compte Google Play du
   téléphone et demande leur restauration vérifiée au serveur.
 - Un paiement abandonné laisse connecté un invité technique, jamais activé. Si

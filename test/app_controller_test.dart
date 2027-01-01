@@ -381,9 +381,37 @@ void main() {
       },
     );
 
-    // Two taps before the first stop began: each tries the settings, the
-    // first one that finds them closed stops the tunnel, the other adds
-    // nothing to it.
+    test('two taps share one always-on read and one stop', () async {
+      final h = await _signedInHarness();
+      addTearDown(h.close);
+      h.tunnel.systemProtection = const SystemVpnProtection(alwaysOn: false);
+      h.tunnel.emitConnected(VpnProtocol.wireGuard);
+      await pumpEventQueue();
+      final release = Completer<void>();
+      var reads = 0;
+      h.tunnel.hooks['getSystemVpnProtection'] = () {
+        reads++;
+        return release.future;
+      };
+
+      final first = h.controller.requestUserDisconnect();
+      final second = h.controller.requestUserDisconnect();
+      expect(second, same(first));
+      expect(reads, 1);
+      expect(h.tunnel.disconnectByUserCalls, 0);
+      release.complete();
+      await Future.wait([first, second]);
+
+      expect(h.tunnel.openVpnSettingsCalls, 0);
+      expect(h.tunnel.disconnectByUserCalls, 1);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      h.tunnel.emitConnected(VpnProtocol.wireGuard);
+      await pumpEventQueue();
+      await h.controller.requestUserDisconnect();
+      expect(reads, 2);
+      expect(h.tunnel.disconnectByUserCalls, 2);
+    });
+
     test(
       'two taps whose Android settings cannot open stop the tunnel once',
       () async {
@@ -401,7 +429,7 @@ void main() {
           h.controller.requestUserDisconnect(),
         ]);
 
-        expect(h.tunnel.openVpnSettingsCalls, 2);
+        expect(h.tunnel.openVpnSettingsCalls, 1);
         expect(h.tunnel.disconnectByUserCalls, 1);
         expect(h.tunnel.disconnectCalls, 1);
         expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
@@ -3426,6 +3454,7 @@ void main() {
           preferences: _FakePreferences(),
           tunnel: tunnel,
           migrationDelay: (Duration wait) async => waits.add(wait),
+          migrationClock: () => DateTime.utc(2027),
         );
         addTearDown(() async {
           controller.dispose();
@@ -3583,6 +3612,365 @@ void main() {
         expect(h.controller.isConnected, isTrue);
       });
     }
+
+    for (final age in [170, 600]) {
+      test('migration restored after ${age}s honours only the remaining '
+          'part of its server delay', () async {
+        final received = DateTime.utc(2027);
+        final waits = <Duration>[];
+        final h = await _restoredHarness(
+          events: [],
+          migrationClock: () => received.add(Duration(seconds: age)),
+          migrationDelay: (wait) async => waits.add(wait),
+          prepare: (api, store, tunnel) {
+            final activating = _locationMigration(
+              status: LocationMigrationStatus.activating,
+            );
+            store.migrations['user-a/device-current'] = activating
+                .withRetryAfterSeconds(
+                  300,
+                  retryAt: received.add(const Duration(seconds: 300)),
+                );
+            api.migrationPollResults.add(
+              _locationMigration(status: LocationMigrationStatus.ready),
+            );
+            api.deviceListResult = _devices(
+              'device-current',
+              location: _frankfurt02,
+            );
+          },
+        );
+        addTearDown(h.close);
+        await pumpEventQueue();
+        expect(waits, [if (age < 300) Duration(seconds: 300 - age)]);
+        expect(h.api.migrationPollCalls, hasLength(1));
+        expect(h.controller.locationMigration, isNull);
+        expect(h.store.migrations, isEmpty);
+      });
+    }
+
+    test('identical migration replies renew the saved deadline and Resume '
+        'cannot poll early after cancellation', () async {
+      var now = DateTime.utc(2027);
+      final waits = <Duration>[];
+      final hold = Completer<void>();
+      final resumed = Completer<void>();
+      final h = await _restoredHarness(
+        events: [],
+        migrationClock: () => now,
+        migrationDelay: (wait) async {
+          waits.add(wait);
+          if (waits.length == 2) return hold.future;
+          if (waits.length == 3) await resumed.future;
+          now = now.add(wait);
+        },
+      );
+      addTearDown(h.close);
+      h.api.locationsResult = const [_frankfurt, _frankfurt02];
+      await h.controller.refreshLocations();
+      h.api.migrationStartResult = _locationMigration(
+        status: LocationMigrationStatus.draining,
+        retryAfterSeconds: 300,
+      );
+      await h.controller.selectLocation(_frankfurt02);
+      await h.controller.selectProtocol(VpnProtocol.openVpn);
+      final connecting = h.controller.connect();
+      await pumpEventQueue();
+      expect(waits, const [Duration(seconds: 300), Duration(seconds: 300)]);
+      expect(h.api.migrationPollCalls, hasLength(1));
+      expect(
+        h.store.migrations.values.single.retryAt,
+        DateTime.utc(2027, 1, 1, 0, 10),
+      );
+      await h.controller.cancelConnectionAttempt();
+      await connecting;
+      now = now.add(const Duration(seconds: 100));
+      h.api.migrationPollResults.add(
+        _locationMigration(status: LocationMigrationStatus.ready),
+      );
+      h.api.deviceListResult = _devices(
+        'device-current',
+        location: _frankfurt02,
+      );
+      final follow = h.controller.resumeLocationMigration();
+      await pumpEventQueue();
+      expect(waits.last, const Duration(seconds: 200));
+      expect(h.api.migrationPollCalls, hasLength(1));
+      resumed.complete();
+      await follow;
+      hold.complete();
+      await pumpEventQueue();
+      expect(h.api.migrationPollCalls, hasLength(2));
+      expect(h.controller.locationMigration, isNull);
+      expect(h.tunnel.openVpnConnections, isEmpty);
+    });
+
+    for (final status in [200, 429, 503]) {
+      test(
+        'a late migration GET $status after Cancel keeps only its delay',
+        () async {
+          final start = DateTime.utc(2027);
+          var now = start;
+          final entered = Completer<void>(), release = Completer<void>();
+          final h = await _blockedMigrationHarness(
+            migrationClock: () => now,
+            migrationDelay: (pause) async {
+              now = now.add(pause);
+            },
+          );
+          addTearDown(h.close);
+          h.api.hooks['getLocationMigration'] = () {
+            entered.complete();
+            return release.future;
+          };
+          if (status == 200) {
+            h.api.migrationPollResults.add(
+              _locationMigration(
+                status: LocationMigrationStatus.draining,
+                retryAfterSeconds: 90,
+              ),
+            );
+          } else {
+            h.api.getMigrationFailure = ApiException(
+              statusCode: status,
+              errorCode: status == 429 ? 'rate_limited' : 'target_unavailable',
+              retryAfterSeconds: 90,
+            );
+          }
+          final first = h.controller.resumeLocationMigration();
+          await entered.future;
+          await h.controller.cancelConnectionAttempt();
+          release.complete();
+          await first;
+          expect(h.api.migrationPollCalls, hasLength(1));
+          expect(h.controller.isConnecting, isFalse);
+          final saved = h.store.migrations.values.single;
+          expect(saved.status, LocationMigrationStatus.blocked);
+          expect(saved.retryAt, start.add(const Duration(seconds: 90)));
+          expect(h.controller.locationMigration?.retryAt, saved.retryAt);
+
+          now = start.add(const Duration(seconds: 30));
+          DateTime? nextGet;
+          h.api.hooks['getLocationMigration'] = () async {
+            nextGet = now;
+          };
+          h.api
+            ..getMigrationFailure = null
+            ..migrationPollResults.add(
+              _locationMigration(status: LocationMigrationStatus.ready),
+            )
+            ..deviceListResult = _devices(
+              'device-current',
+              location: _frankfurt02,
+            );
+          await h.controller.resumeLocationMigration();
+          expect(nextGet, saved.retryAt);
+          expect(h.api.migrationPollCalls, hasLength(2));
+          expect(h.controller.locationMigration, isNull);
+          expect(h.tunnel.openVpnConnections, isEmpty);
+        },
+      );
+    }
+
+    test(
+      'Resume waits for an outstanding migration GET and its delay',
+      () async {
+        final start = DateTime.utc(2027);
+        var now = start;
+        final entered = Completer<void>(), release = Completer<void>();
+        final sent = <DateTime>[];
+        final h = await _blockedMigrationHarness(
+          migrationClock: () => now,
+          migrationDelay: (pause) async {
+            now = now.add(pause);
+          },
+        );
+        addTearDown(h.close);
+        h.api.hooks['getLocationMigration'] = () async {
+          sent.add(now);
+          if (sent.length == 1) {
+            entered.complete();
+            await release.future;
+            throw const ApiException(
+              statusCode: 429,
+              errorCode: 'rate_limited',
+              retryAfterSeconds: 90,
+            );
+          }
+        };
+        h.api
+          ..migrationPollResults.add(
+            _locationMigration(status: LocationMigrationStatus.ready),
+          )
+          ..deviceListResult = _devices(
+            'device-current',
+            location: _frankfurt02,
+          );
+        final first = h.controller.resumeLocationMigration();
+        await entered.future;
+        await h.controller.cancelConnectionAttempt();
+        final resumed = h.controller.resumeLocationMigration();
+        await pumpEventQueue();
+        expect(sent, [start]);
+        now = start.add(const Duration(seconds: 30));
+        release.complete();
+        await first;
+        await resumed;
+        expect(sent, [start, start.add(const Duration(seconds: 120))]);
+        expect(h.controller.locationMigration, isNull);
+        expect(h.tunnel.openVpnConnections, isEmpty);
+      },
+    );
+
+    test('Cancel ignores a late delay naming another migration', () async {
+      final h = await _blockedMigrationHarness();
+      addTearDown(h.close);
+      final saved = h.controller.locationMigration!;
+      final entered = Completer<void>(), release = Completer<void>();
+      h.api.hooks['getLocationMigration'] = () {
+        entered.complete();
+        return release.future;
+      };
+      h.api.migrationPollResults.add(
+        DeviceLocationMigration(
+          migrationId: 'another-migration',
+          deviceId: saved.deviceId,
+          sourceLocationId: saved.sourceLocationId,
+          targetLocationId: saved.targetLocationId,
+          status: LocationMigrationStatus.activating,
+          retryAfterSeconds: 90,
+        ),
+      );
+      final first = h.controller.resumeLocationMigration();
+      await entered.future;
+      await h.controller.cancelConnectionAttempt();
+      release.complete();
+      await first;
+      expect(h.store.migrations.values.single, same(saved));
+      expect(h.controller.locationMigration, same(saved));
+      expect(h.tunnel.openVpnConnections, isEmpty);
+    });
+
+    test(
+      'a 503 on the migration GET preserves the accepted move across restart',
+      () async {
+        var now = DateTime.utc(2027);
+        final h = await _restoredHarness(
+          events: [],
+          migrationClock: () => now,
+          migrationDelay: (pause) async {
+            now = now.add(pause);
+          },
+          prepare: (api, store, tunnel) {
+            api
+              ..locationsResult = const [_frankfurt, _frankfurt02]
+              ..deviceListResult = _devices('device-current', openVpn: true)
+              ..migrationStartResult = _locationMigration(
+                status: LocationMigrationStatus.draining,
+                retryAfterSeconds: 1,
+              )
+              ..getMigrationFailure = const ApiException(
+                statusCode: 503,
+                errorCode: 'target_unavailable',
+                retryAfterSeconds: 90,
+              )
+              ..revokeOpenVpnProfileFailure = const ApiException(
+                statusCode: 409,
+                errorCode: 'location_migration_pending',
+              );
+          },
+        );
+        addTearDown(h.close);
+        await h.controller.refreshLocations();
+        await h.controller.selectLocation(_frankfurt02);
+        await h.controller.selectProtocol(VpnProtocol.openVpn);
+        await h.controller.connect();
+        expect(h.api.startMigrationCalls, hasLength(1));
+        expect(h.api.migrationPollCalls, hasLength(1));
+        expect(h.api.revokeOpenVpnProfileIds, isEmpty);
+        expect(h.controller.isLocationMigrationLocked, isTrue);
+        final saved = h.store.migrations.values.single;
+        expect(saved.retryAt, now.add(const Duration(seconds: 90)));
+
+        now = now.add(const Duration(seconds: 30));
+        final waits = <Duration>[];
+        final restarted = await _restoredHarness(
+          events: [],
+          migrationClock: () => now,
+          migrationDelay: (pause) async {
+            waits.add(pause);
+            now = now.add(pause);
+          },
+          prepare: (api, store, tunnel) {
+            store.migrations['user-a/device-current'] =
+                DeviceLocationMigration.fromJson(
+                  saved.toStorageJson(),
+                  expectedDeviceId: saved.deviceId,
+                  fromStorage: true,
+                );
+            api
+              ..migrationPollResults.add(
+                _locationMigration(status: LocationMigrationStatus.ready),
+              )
+              ..deviceListResult = _devices(
+                'device-current',
+                location: _frankfurt02,
+              );
+          },
+        );
+        addTearDown(restarted.close);
+        await pumpEventQueue();
+        expect(waits, const [Duration(seconds: 60)]);
+        expect(restarted.api.migrationPollCalls, hasLength(1));
+        expect(restarted.api.startMigrationCalls, isEmpty);
+        expect(restarted.api.revokeOpenVpnProfileIds, isEmpty);
+        expect(restarted.store.migrations, isEmpty);
+        expect(restarted.controller.isLocationMigrationLocked, isFalse);
+        expect(restarted.tunnel.openVpnConnections, isEmpty);
+      },
+    );
+
+    test('Resume waits after a refused migration poll', () async {
+      var now = DateTime.utc(2027);
+      final waits = <Duration>[];
+      final h = await _restoredHarness(
+        events: [],
+        migrationClock: () => now,
+        migrationDelay: (wait) async {
+          waits.add(wait);
+          now = now.add(wait);
+        },
+        prepare: (api, store, tunnel) {
+          store.migrations['user-a/device-current'] = _locationMigration(
+            status: LocationMigrationStatus.blocked,
+          );
+          api.getMigrationFailure = const ApiException(
+            statusCode: 429,
+            errorCode: 'rate_limited',
+            retryAfterSeconds: 90,
+          );
+        },
+      );
+      addTearDown(h.close);
+      await h.controller.resumeLocationMigration();
+      expect(h.api.migrationPollCalls, hasLength(1));
+      expect(waits, isEmpty);
+      expect(
+        h.store.migrations.values.single.retryAt,
+        now.add(const Duration(seconds: 90)),
+      );
+      now = now.add(const Duration(seconds: 30));
+      h.api
+        ..getMigrationFailure = null
+        ..migrationPollResults.add(
+          _locationMigration(status: LocationMigrationStatus.ready),
+        )
+        ..deviceListResult = _devices('device-current', location: _frankfurt02);
+      await h.controller.resumeLocationMigration();
+      expect(waits, const [Duration(seconds: 60)]);
+      expect(h.api.migrationPollCalls, hasLength(2));
+      expect(h.controller.locationMigration, isNull);
+    });
 
     test('reprend une migration mémorisée après redémarrage', () async {
       final _FakeApi api = _FakeApi()
@@ -4263,8 +4651,11 @@ void main() {
     });
 
     test('reprend sur demande sans recréer ni révoquer l appareil', () async {
+      final waits = <Duration>[];
       final _RestoredHarness harness = await _restoredHarness(
         events: <String>[],
+        migrationDelay: (wait) async => waits.add(wait),
+        migrationClock: () => DateTime.utc(2027),
       );
       addTearDown(harness.close);
       harness.store.migrations['user-a/device-current'] = _locationMigration(
@@ -4272,6 +4663,10 @@ void main() {
         retryAfterSeconds: 7,
       );
       await harness.controller.initialize();
+      expect(
+        harness.store.migrations.values.single.retryAt,
+        DateTime.utc(2027).add(const Duration(seconds: 7)),
+      );
       harness.api.migrationPollResults.add(
         _locationMigration(status: LocationMigrationStatus.ready),
       );
@@ -4282,6 +4677,7 @@ void main() {
 
       await harness.controller.resumeLocationMigration();
 
+      expect(waits, const [Duration(seconds: 7)]);
       expect(harness.api.migrationPollCalls, hasLength(1));
       expect(harness.api.startMigrationCalls, isEmpty);
       expect(harness.api.registerDeviceCalls, isEmpty);
@@ -5271,6 +5667,20 @@ void main() {
           lastRequestAt: DateTime.now().toUtc().subtract(ago),
         ).encode();
 
+    test('idle before a stop timeout does not prompt for a review', () async {
+      final (h, tunnel) = await harness();
+      await succeed(tunnel, 5);
+      tunnel.hooks['disconnect'] = () async {
+        tunnel.emitState(idle);
+        await pumpEventQueue();
+        throw TimeoutException('stop');
+      };
+      await stop(h);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      expect(tunnel.reviewRequests, 0);
+      expect(ReviewPromptState.decode(tunnel.reviewRecord).requests, 0);
+    });
+
     test('asks once five connections succeeded and the user stopped', () async {
       final (h, tunnel) = await harness();
       await succeed(tunnel, 4);
@@ -5403,6 +5813,169 @@ void main() {
       await stop(h);
       expect(h.controller.tunnelState.phase, VpnRuntimePhase.error);
       expect(tunnel.reviewRequests, 0);
+    });
+
+    test('the date is reserved before Play and survives a stale read', () async {
+      final (h, tunnel) = await harness();
+      await succeed(tunnel, 5);
+      final before = tunnel.reviewRecord;
+      await stop(h);
+      expect(tunnel.reviewRequests, 1);
+      final reserved = ReviewPromptState.decode(tunnel.recordAtRequest);
+      expect(reserved.requests, 1);
+      expect(reserved.lastRequestAt, isNotNull);
+
+      tunnel.reviewRecord = before;
+      await succeed(tunnel, 1);
+      await stop(h);
+      expect(tunnel.reviewRequests, 1);
+      final saved = ReviewPromptState.decode(tunnel.reviewRecord);
+      expect(saved.connections, 6);
+      expect(saved.requests, 1);
+      expect(saved.lastRequestAt, reserved.lastRequestAt);
+    });
+
+    test('a failed reservation skips Play until a later stop', () async {
+      final (h, tunnel) = await harness();
+      await succeed(tunnel, 5);
+      tunnel.reviewStoreFails = true;
+      await stop(h);
+      expect(tunnel.reviewRequests, 0);
+      expect(ReviewPromptState.decode(tunnel.reviewRecord).requests, 0);
+      tunnel.reviewStoreFails = false;
+      await succeed(tunnel, 1);
+      await stop(h);
+      expect(tunnel.reviewRequests, 1);
+    });
+
+    test('a reservation published before a failed commit costs no request', () async {
+      final tunnel = _ReviewDiskTunnel()..systemProtection = permanentOff;
+      final h = await _signedInHarness(
+        withTunnel: tunnel,
+        delay: (_) async {},
+      );
+      addTearDown(h.close);
+      await succeed(tunnel, 5);
+      tunnel.diskFull = true;
+      await stop(h);
+      expect(tunnel.failedCommits, 4);
+      expect(tunnel.reviewRequests, 0);
+      expect(ReviewPromptState.decode(tunnel.saved).requests, 0);
+
+      tunnel.diskFull = false;
+      await succeed(tunnel, 1);
+      final saved = ReviewPromptState.decode(tunnel.saved);
+      expect(saved.connections, 6);
+      expect(saved.requests, 0);
+      await stop(h);
+      expect(tunnel.reviewRequests, 1);
+      expect(ReviewPromptState.decode(tunnel.saved).requests, 1);
+    });
+
+    test('a failed release after Play declined preserves the last chance', () async {
+      final (h, tunnel) = await harness();
+      tunnel.reviewRecord = record(8, 2, const Duration(days: 91));
+      final before = ReviewPromptState.decode(tunnel.reviewRecord);
+      tunnel.reviewLaunched = false;
+      tunnel.hooks['requestInAppReview'] = () async {
+        tunnel.reviewStoreFails = true;
+      };
+      await succeed(tunnel, 1);
+      await stop(h);
+      expect(tunnel.reviewRequests, 1);
+      expect(ReviewPromptState.decode(tunnel.reviewRecord).requests, 2);
+      expect(tunnel.recordAtRequest, isNull);
+
+      tunnel.hooks.remove('requestInAppReview');
+      tunnel.reviewStoreFails = false;
+      tunnel.reviewLaunched = true;
+      await succeed(tunnel, 1);
+      final saved = ReviewPromptState.decode(tunnel.reviewRecord);
+      expect(saved.connections, 10);
+      expect(saved.requests, 2);
+      expect(saved.lastRequestAt, before.lastRequestAt);
+      await stop(h);
+      expect(tunnel.reviewRequests, 2);
+      expect(ReviewPromptState.decode(tunnel.recordAtRequest).requests, 3);
+    });
+
+    test('a refusal survives a storage outage and a process restart', () async {
+      final original = record(8, 2, const Duration(days: 91));
+      final first = _ReviewDiskTunnel()
+        ..systemProtection = permanentOff
+        ..reviewRecord = original
+        ..reviewLaunched = false;
+      final h = await _signedInHarness(withTunnel: first);
+      await succeed(first, 1);
+      final saved = first.saved;
+      expect(ReviewPromptState.decode(saved).connections, 9);
+      first.hooks['requestInAppReview'] = () async {
+        first.diskFull = true;
+      };
+      await stop(h);
+      expect(first.reviewRequests, 1);
+      expect(first.saved, saved);
+      expect(first.failedCommits, 0);
+      await h.close();
+
+      // No controller memory or volatile preferences survive process death.
+      final next = _ReviewDiskTunnel()
+        ..systemProtection = permanentOff
+        ..reviewRecord = first.saved;
+      final restarted = await _signedInHarness(withTunnel: next);
+      addTearDown(restarted.close);
+      await succeed(next, 1);
+      await stop(restarted);
+      expect(next.reviewRequests, 1);
+      expect(ReviewPromptState.decode(next.saved).requests, 3);
+    });
+
+    test(
+      'a lost review reply stays reserved after a process restart',
+      () async {
+        final first = _ReviewDiskTunnel()..systemProtection = permanentOff;
+        final h = await _signedInHarness(withTunnel: first);
+        first.hooks['requestInAppReview'] = () async {
+          throw StateError('lost Play reply');
+        };
+        await succeed(first, 5);
+        await stop(h);
+        expect(first.reviewRequests, 1);
+        final saved = ReviewPromptState.decode(first.saved);
+        expect(saved.requests, 1);
+        await h.close();
+
+        final next = _ReviewDiskTunnel()
+          ..systemProtection = permanentOff
+          ..reviewRecord = first.saved;
+        final restarted = await _signedInHarness(withTunnel: next);
+        addTearDown(restarted.close);
+        await succeed(next, 1);
+        await stop(restarted);
+        expect(next.reviewRequests, 0);
+        final stored = ReviewPromptState.decode(next.saved);
+        expect(stored.lastRequestAt, saved.lastRequestAt);
+      },
+    );
+
+    test('an uncertain reply from Play keeps the request reserved', () async {
+      final (h, tunnel) = await harness();
+      tunnel.hooks['requestInAppReview'] = () async {
+        throw StateError('lost Play reply');
+      };
+      await succeed(tunnel, 5);
+      await stop(h);
+      final reserved = ReviewPromptState.decode(tunnel.recordAtRequest);
+      expect(reserved.requests, 1);
+      expect(tunnel.reviewRecord, tunnel.recordAtRequest);
+
+      tunnel.hooks.remove('requestInAppReview');
+      await succeed(tunnel, 1);
+      await stop(h);
+      expect(tunnel.reviewRequests, 1);
+      final saved = ReviewPromptState.decode(tunnel.reviewRecord);
+      expect(saved.requests, 1);
+      expect(saved.lastRequestAt, reserved.lastRequestAt);
     });
 
     test('a flow Play does not launch is asked for again at the next stop', () async {
@@ -6276,20 +6849,60 @@ class _ForeignVpnTunnel extends _FakeTunnel implements ForeignVpnProbe {
 
 class _ReviewTunnel extends _FakeTunnel implements InAppReviewGateway {
   String? reviewRecord;
+  String? recordAtRequest;
   int reviewRequests = 0;
   bool reviewLaunched = true;
+  bool reviewStoreFails = false;
 
   @override
   Future<String?> readReviewPromptState() async => reviewRecord;
 
   @override
-  Future<void> writeReviewPromptState(String value) async =>
-      reviewRecord = value;
+  Future<void> writeReviewPromptState(String value) async {
+    if (reviewStoreFails) throw StateError('storage unavailable');
+    reviewRecord = value;
+  }
 
   @override
-  Future<bool> requestInAppReview() async {
-    reviewRequests += 1;
-    return reviewLaunched;
+  Future<bool> requestInAppReview({required String reservation}) async {
+    if (!reviewLaunched) {
+      reviewRequests++;
+      await hooks['requestInAppReview']?.call();
+      return false;
+    }
+    final before = reviewRecord;
+    // The native gateway retries the write only, restoring any uncommitted
+    // value before it allows a later read. Play is never launched twice.
+    for (var attempt = 1; ; attempt++) {
+      try {
+        await writeReviewPromptState(reservation);
+        break;
+      } catch (_) {
+        reviewRecord = before;
+        if (attempt == 4) return false;
+      }
+    }
+    recordAtRequest = reviewRecord;
+    reviewRequests++;
+    await hooks['requestInAppReview']?.call();
+    return true;
+  }
+}
+
+// SharedPreferences can publish a replacement before the disk commit fails.
+class _ReviewDiskTunnel extends _ReviewTunnel {
+  String? saved;
+  bool diskFull = false;
+  int failedCommits = 0;
+
+  @override
+  Future<void> writeReviewPromptState(String value) async {
+    await super.writeReviewPromptState(value);
+    if (diskFull) {
+      failedCommits++;
+      throw const NativeVpnException('secure_storage_write_failed');
+    }
+    saved = value;
   }
 }
 
@@ -6299,6 +6912,7 @@ VpnAppController _controller({
   required _FakePreferences preferences,
   required _FakeTunnel tunnel,
   Future<void> Function(Duration)? migrationDelay,
+  DateTime Function() migrationClock = DateTime.now,
   Duration Function()? storageClock,
   Future<void> Function(Duration)? stealthDelay,
 }) => VpnAppController(
@@ -6307,6 +6921,7 @@ VpnAppController _controller({
   preferences: preferences,
   tunnel: tunnel,
   migrationDelay: migrationDelay,
+  migrationClock: migrationClock,
   storageClock: storageClock,
   stealthDelay: stealthDelay,
 );
@@ -6361,6 +6976,7 @@ Future<_RestoredHarness> _restoredHarness({
   required List<String> events,
   void Function(_FakeApi, _FakeSessionStore, _FakeTunnel)? prepare,
   Future<void> Function(Duration)? migrationDelay,
+  DateTime Function() migrationClock = DateTime.now,
   _FakePreferences? preferences,
   _FakeTunnel? withTunnel,
   _FakeSessionStore? withStore,
@@ -6381,6 +6997,7 @@ Future<_RestoredHarness> _restoredHarness({
     preferences: preferences ?? _FakePreferences(),
     tunnel: tunnel,
     migrationDelay: migrationDelay,
+    migrationClock: migrationClock,
   );
   final _RestoredHarness harness = _RestoredHarness(
     api: api,
@@ -6395,9 +7012,11 @@ Future<_RestoredHarness> _restoredHarness({
 
 Future<_RestoredHarness> _blockedMigrationHarness({
   Future<void> Function(Duration)? migrationDelay,
+  DateTime Function() migrationClock = DateTime.now,
 }) => _restoredHarness(
   events: [],
   migrationDelay: migrationDelay,
+  migrationClock: migrationClock,
   prepare: (api, store, tunnel) {
     store.migrations['user-a/device-current'] = _locationMigration(
       status: LocationMigrationStatus.blocked,

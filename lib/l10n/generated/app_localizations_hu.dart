@@ -2630,4 +2630,15 @@ class AppLocalizationsHu extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Kedvencek betöltése…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'Megosztás kikapcsolásának újrapróbálása';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Megtelt a kedvencek listája. Új hely hozzáadásához távolítson el egy kedvencet.';
+
+  @override
+  String get locations_unavailableFavorites => 'Nem elérhető kedvencek';
 }

@@ -2628,4 +2628,15 @@ class AppLocalizationsSw extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Inapakia vipendwa…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'Jaribu tena kuzima ushiriki wa ripoti';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Umefikia kikomo cha vipendwa. Ondoa kipendwa kimoja ili uongeze kingine.';
+
+  @override
+  String get locations_unavailableFavorites => 'Vipendwa visivyopatikana';
 }

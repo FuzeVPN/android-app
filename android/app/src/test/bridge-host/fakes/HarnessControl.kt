@@ -277,6 +277,9 @@ internal object HarnessControl {
     @Volatile var hostStartFailure: String? = null
     /** The service runs, but the worker that requested its start has not resumed yet. */
     @Volatile var hostStartGate: Gate? = null
+    /** A tunnel worker is awaiting service readiness, before it can order the native engine to start. */
+    @Volatile var serviceReadyGate: Gate? = null
+    fun awaitServiceReady() { serviceReadyGate?.let { serviceReadyGate = null; it.hold() } }
     /** The host the bridge itself started runs (until stopIfNotPermanent or the process death). */
     @Volatile var hostRunning = false
     /** Stops of that host (SharedVpnHost.stopIfNotPermanent while it ran). */
@@ -320,9 +323,12 @@ internal object HarnessControl {
     @Volatile var flagsNeedAHost = false
     /** Runs inside the next SystemVpnResumeSentinel.sync made off the main thread; true: consumed. */
     @Volatile var onSentinelSync: (() -> Boolean)? = null
-    /** Google Play review flows launched, and whether the next one reports launched. */
+    /** Preparing a review token does not launch a card. */
+    @Volatile var reviewPreparations = 0
+    @Volatile var reviewTokenAvailable = true
     @Volatile var reviewLaunches = 0
-    @Volatile var reviewLaunched = true
+    @Volatile var onReviewFlow: () -> Unit = {}
+    @Volatile var reviewMarkerUnavailable = false
     /** Packages InstalledApps reports installed and launchable (split tunneling). */
     val installedApps: MutableSet<String> = Collections.synchronizedSet(linkedSetOf())
     /** Runs before each InstalledApps.isInstalled answers; it may throw, as PackageManager can. */
@@ -375,13 +381,14 @@ internal object HarnessControl {
         renewalRequests.clear(); renewalCsrs.clear(); renewalResponse = { renewedActivation(it) }; renewalHold = false
         renewalRetryAfter = null
         sessionRequests.clear(); sessionPhysical.clear(); sessionResponse = ::defaultSessionResponse; sessionHold = false
-        sentinel.clear(); hostStarts = 0; hostStartFailure = null; hostStartGate = null
+        sentinel.clear(); hostStarts = 0; hostStartFailure = null; hostStartGate = null; serviceReadyGate = null
         hostRunning = false; hostStops = 0; orphanedHostNotification = null; orphanReleases = 0
         hostDelayMillis = 0L; hostReadyAt = 0L; wireGuardRefusal = null
         hostLateChecks = 0; hostInForeground = true; sentinelRefusals = 0; tileBound = 0; networkCheckGate = null
         afterNetworkCheck = null; systemStarts.set(0); duringHostStop = null; afterHostStop = null; duringOrphanRelease = null
         flagsNeedAHost = false; onSentinelSync = null
-        reviewLaunches = 0; reviewLaunched = true
+        reviewPreparations = 0; reviewTokenAvailable = true
+        reviewLaunches = 0; onReviewFlow = {}; reviewMarkerUnavailable = false
         installedApps.clear(); onInstalledCheck = null; wireGuardExclusions.clear(); openVpnExclusions.clear(); appsGoneAtEstablish.clear()
         networkReport = null
         BuildConfig.STEALTH_ENGINE_VERSION = "26.11.9"

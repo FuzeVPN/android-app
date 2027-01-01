@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Se așteaptă rețeaua",
   "status_waitingNetworkDetail": "Nicio rețea disponibilă. VPN va verifica conexiunea când revine rețeaua.",
   "locations_favoriteLoadFailed": "Favoritele nu au putut fi încărcate. Încearcă din nou.",
-  "locations_favoritesLoading": "Se încarcă favoritele…"
+  "locations_favoritesLoading": "Se încarcă favoritele…",
+  "diagnostics_retryDisable": "Încearcă din nou să oprești partajarea",
+  "locations_favoriteLimit": "Ai atins limita de locații preferate. Elimină una pentru a adăuga alta.",
+  "locations_unavailableFavorites": "Locații preferate indisponibile"
 }

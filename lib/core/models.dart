@@ -434,6 +434,7 @@ class DeviceLocationMigration {
     required this.targetLocationId,
     required this.status,
     this.retryAfterSeconds,
+    this.retryAt,
   });
 
   final String migrationId;
@@ -443,12 +444,16 @@ class DeviceLocationMigration {
   final LocationMigrationStatus status;
   final int? retryAfterSeconds;
 
+  /// Local deadline for the next poll. Only the encrypted record supplies it.
+  final DateTime? retryAt;
+
   /// Longest polling delay honoured for a migration.
   static const int maximumRetryAfterSeconds = _maximumRetryAfterSeconds;
 
   factory DeviceLocationMigration.fromJson(
     Map<String, dynamic> json, {
     required String expectedDeviceId,
+    bool fromStorage = false,
   }) {
     final String deviceId = _requiredIdentifier(json, 'device_id');
     if (deviceId != expectedDeviceId) {
@@ -457,6 +462,7 @@ class DeviceLocationMigration {
     final int? retryAfter = _optionalBoundedRetryAfter(
       json['retry_after_seconds'],
     );
+    final deadline = fromStorage ? json['retry_at'] : null;
     return DeviceLocationMigration(
       migrationId: _requiredIdentifier(json, 'migration_id'),
       deviceId: deviceId,
@@ -464,10 +470,16 @@ class DeviceLocationMigration {
       targetLocationId: _requiredIdentifier(json, 'target_location_id'),
       status: LocationMigrationStatus.fromApi(_requiredText(json, 'status')),
       retryAfterSeconds: retryAfter,
+      retryAt: deadline is String && retryAfter != null
+          ? tryParseApiDate(deadline)
+          : null,
     );
   }
 
-  DeviceLocationMigration withRetryAfterSeconds(int? value) {
+  DeviceLocationMigration withRetryAfterSeconds(
+    int? value, {
+    DateTime? retryAt,
+  }) {
     if (value != null && (value < 0 || value > _maximumRetryAfterSeconds)) {
       throw const FormatException('Migration d’emplacement invalide.');
     }
@@ -478,6 +490,7 @@ class DeviceLocationMigration {
       targetLocationId: targetLocationId,
       status: status,
       retryAfterSeconds: value,
+      retryAt: retryAt,
     );
   }
 
@@ -488,6 +501,7 @@ class DeviceLocationMigration {
     'target_location_id': targetLocationId,
     'status': status.name,
     if (retryAfterSeconds != null) 'retry_after_seconds': retryAfterSeconds,
+    if (retryAt != null) 'retry_at': retryAt!.toUtc().toIso8601String(),
   };
 
   @override

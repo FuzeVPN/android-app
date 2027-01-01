@@ -17,6 +17,7 @@ open class Activity : Context() {
         startedActivities += intent
     }
     @Volatile var isFinishing = false
+    @Volatile var isDestroyed = false
     companion object { const val RESULT_OK = -1; const val RESULT_CANCELED = 0 }
 }
 

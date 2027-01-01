@@ -833,7 +833,10 @@
     "status_waitingNetwork": "ನೆಟ್‌ವರ್ಕ್ ನಿರೀಕ್ಷೆ",
     "status_waitingNetworkDetail": "ನೆಟ್‌ವರ್ಕ್ ಲಭ್ಯವಿಲ್ಲ. ನೆಟ್‌ವರ್ಕ್ ಮರಳಿದಾಗ VPN ಸಂಪರ್ಕವನ್ನು ಪರಿಶೀಲಿಸುತ್ತದೆ.",
     "locations_favoriteLoadFailed": "ಮೆಚ್ಚಿನವುಗಳನ್ನು ಲೋಡ್ ಮಾಡಲು ಸಾಧ್ಯವಾಗಲಿಲ್ಲ. ಮತ್ತೆ ಪ್ರಯತ್ನಿಸಿ.",
-    "locations_favoritesLoading": "ಮೆಚ್ಚಿನವುಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…"
+    "locations_favoritesLoading": "ಮೆಚ್ಚಿನವುಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…",
+    "diagnostics_retryDisable": "ಹಂಚಿಕೆಯನ್ನು ನಿಲ್ಲಿಸಲು ಮರುಪ್ರಯತ್ನಿಸಿ",
+    "locations_favoriteLimit": "ಮೆಚ್ಚಿನವುಗಳ ಮಿತಿ ತಲುಪಿದೆ. ಇನ್ನೊಂದನ್ನು ಸೇರಿಸಲು ಮೆಚ್ಚಿನವುಗಳಿಂದ ಒಂದನ್ನು ತೆಗೆದುಹಾಕಿ.",
+    "locations_unavailableFavorites": "ಲಭ್ಯವಿಲ್ಲದ ಮೆಚ್ಚಿನವುಗಳು"
   },
   "android": {
     "vpn_notification_channel": "VPN ಸಂಪರ್ಕ",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "ನೆಟ್‌ವರ್ಕ್‌ಗಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ · %1$s",
     "vpn_tile_waiting_network": "ನೆಟ್‌ವರ್ಕ್‌ಗಾಗಿ ಕಾಯಲಾಗುತ್ತಿದೆ · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "ಅಪ್‌ಡೇಟ್ ಆದ ನಂತರ ಆ್ಯಪ್‌ಗೆ ಯಾವುದೇ ಸರ್ವರ್ ಅನ್ನು ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾಗಿಲ್ಲ: Android ಕೆಲವೊಮ್ಮೆ ಆ್ಯಪ್‌ನ ನೆಟ್‌ವರ್ಕ್ ಅನ್ನು ನಿರ್ಬಂಧಿಸುತ್ತದೆ. ಸಾಧನವನ್ನು ಮರುಪ್ರಾರಂಭಿಸಿ."
+    "vpn_network_cut_by_update": "ಅಪ್‌ಡೇಟ್ ಆದ ನಂತರ ಆ್ಯಪ್‌ಗೆ ಯಾವುದೇ ಸರ್ವರ್ ಅನ್ನು ಸಂಪರ್ಕಿಸಲು ಸಾಧ್ಯವಾಗಿಲ್ಲ: Android ಕೆಲವೊಮ್ಮೆ ಆ್ಯಪ್‌ನ ನೆಟ್‌ವರ್ಕ್ ಅನ್ನು ನಿರ್ಬಂಧಿಸುತ್ತದೆ. ಸಾಧನವನ್ನು ಮರುಪ್ರಾರಂಭಿಸಿ.",
+    "vpn_protocol_automatic": "ಸ್ವಯಂಚಾಲಿತ"
   },
   "countries": {
     "AC": "ಅಸೆನ್ಶನ್ ದ್ವೀಪ",

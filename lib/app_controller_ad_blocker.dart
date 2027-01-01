@@ -38,10 +38,7 @@ extension VpnAdBlocker on VpnAppController {
       adBlocking == true &&
       adBlockerAvailable;
 
-  bool get adBlockerBusy {
-    final _AdBlockerState? state = _adBlocker;
-    return state != null && (state.loading || state.pending != null);
-  }
+  bool get adBlockerBusy => _adBlocker?.busy ?? false;
 
   bool get adBlockerLoadFailed => _adBlocker?.loadFailed ?? false;
   bool get adBlockerSaveFailed => _adBlocker?.unsaved != null;
@@ -51,10 +48,17 @@ extension VpnAdBlocker on VpnAppController {
 
   /// Reads the choice again once it was read for this session: the account
   /// screen is shown again, or the app returns to the foreground on it. A
-  /// change made on another device, or by the service, then shows here.
+  /// read already under way may predate a change made on another device.
+  /// Coalesce returns during that read into one follow-up for this session.
   Future<void> refreshAdBlocker() async {
-    if (!supportsAdBlocker || _adBlocker == null) return;
-    await loadAdBlocker();
+    final _AdBlockerState? state = _adBlocker;
+    if (!supportsAdBlocker || state == null || state.refreshPending) return;
+    state.refreshPending = true;
+    while (state.reading != null) {
+      await state.reading!.future;
+    }
+    state.refreshPending = false;
+    if (identical(state, _adBlocker) && !state.absent) await loadAdBlocker();
   }
 
   Future<void> _readPrivateDns() async {
@@ -82,8 +86,8 @@ extension VpnAdBlocker on VpnAppController {
     unawaited(_readPrivateDns());
     final _AdBlockerState state =
         _adBlocker ?? (_adBlockerState = _AdBlockerState(operation.lineage));
-    if (state.absent || state.loading || state.pending != null) return;
-    state.loading = true;
+    if (state.absent || state.busy) return;
+    state.reading = Completer<void>();
     state.loadFailed = false;
     notifyListeners();
     try {
@@ -99,7 +103,7 @@ extension VpnAdBlocker on VpnAppController {
         state.loadFailed = true;
       }
     } finally {
-      state.loading = false;
+      state.finishRequest();
       if (!_disposed) notifyListeners();
     }
   }
@@ -117,8 +121,7 @@ extension VpnAdBlocker on VpnAppController {
         api == null ||
         state == null ||
         saved == null ||
-        state.loading ||
-        state.pending != null ||
+        state.busy ||
         saved.adBlocking == enabled) {
       return;
     }
@@ -140,12 +143,13 @@ extension VpnAdBlocker on VpnAppController {
       } else if (answer.absent) {
         state.absent = true;
       } else if (answer.unconfirmed) {
+        state.reading = Completer<void>();
         await _readAfterUnconfirmedSave(state, api, enabled);
       } else {
         state.unsaved = enabled;
       }
     } finally {
-      state.pending = null;
+      state.finishRequest();
       if (!_disposed) notifyListeners();
     }
   }
@@ -190,8 +194,20 @@ class _AdBlockerState {
 
   /// The choice being saved.
   bool? pending;
-  bool loading = false;
+
+  /// A regular read or the one that follows a lost save response.
+  Completer<void>? reading;
+  bool get busy => reading != null || pending != null;
+  bool refreshPending = false;
   bool loadFailed = false;
+
+  /// A queued refresh can only start once the save has released the switch.
+  void finishRequest() {
+    pending = null;
+    final completed = reading;
+    reading = null;
+    completed?.complete();
+  }
 
   /// The last choice, when the account did not keep it.
   bool? unsaved;

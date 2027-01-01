@@ -262,7 +262,6 @@ class _GuestClaimPageState extends State<GuestClaimPage> {
                                 MaterialPageRoute<void>(
                                   builder: (_) => AuthenticationPage(
                                     controller: widget.controller,
-                                    loginOnly: true,
                                   ),
                                 ),
                               ),

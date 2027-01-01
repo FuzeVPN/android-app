@@ -2658,4 +2658,14 @@ class AppLocalizationsMg extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Mampidina ny ankafiziana…';
+
+  @override
+  String get diagnostics_retryDisable => 'Andramo ajanona indray ny fizarana';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Feno ny lisitry ny ankafiziana. Esory ny iray mba hanampiana hafa.';
+
+  @override
+  String get locations_unavailableFavorites => 'Ankafiziana tsy misy';
 }

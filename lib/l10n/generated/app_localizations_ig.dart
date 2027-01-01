@@ -2563,4 +2563,14 @@ class AppLocalizationsIg extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Na-ebudata ndị kacha amasị…';
+
+  @override
+  String get diagnostics_retryDisable => 'Nwaa ọzọ ịkwụsị ikesa';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Ndepụta ndị kacha amasị ejula. Wepụ otu ka ị nwee ike itinye nke ọzọ.';
+
+  @override
+  String get locations_unavailableFavorites => 'Ndị kacha amasị na-adịghị adị';
 }

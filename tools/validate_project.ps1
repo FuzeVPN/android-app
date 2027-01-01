@@ -87,8 +87,13 @@ function Invoke-ValidationStep {
     $started = [DateTime]::UtcNow
     $clock = [Diagnostics.Stopwatch]::StartNew()
     Write-Output "START $Name"
+    $jsonTests = $Name -in @('flutter-test', 'flutter-fonts')
+    $previousEncoding = [Console]::OutputEncoding
     Push-Location $WorkingDirectory
     try {
+        # PowerShell decodes native output before merging stderr. The JSON
+        # reporter always writes UTF-8, including on an OEM Windows console.
+        if ($jsonTests) { [Console]::OutputEncoding = [Text.UTF8Encoding]::new($false) }
         $ErrorActionPreference = 'Continue'
         & $Executable @Arguments *> $log
         $succeeded = $?
@@ -97,6 +102,7 @@ function Invoke-ValidationStep {
     } finally {
         $ErrorActionPreference = 'Stop'
         Pop-Location
+        if ($jsonTests) { [Console]::OutputEncoding = $previousEncoding }
     }
     $clock.Stop()
     $steps.Add([pscustomobject]@{name=$Name; executable=$Executable; arguments=$Arguments; startedAt=$started.ToString('o');

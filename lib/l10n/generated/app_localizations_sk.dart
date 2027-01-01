@@ -2625,4 +2625,14 @@ class AppLocalizationsSk extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Načítavanie obľúbených položiek…';
+
+  @override
+  String get diagnostics_retryDisable => 'Skúsiť znova vypnúť zdieľanie';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Dosiahli ste limit obľúbených lokalít. Ak chcete pridať ďalšiu, jednu odstráňte.';
+
+  @override
+  String get locations_unavailableFavorites => 'Nedostupné obľúbené lokality';
 }

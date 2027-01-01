@@ -899,6 +899,8 @@ void offlineRestoreTests() {
       bool catalogueSilent = false,
       Completer<void>? catalogue,
       bool devicesNeedTunnel = false,
+      Future<void> Function()? onDeviceSend,
+      ApiFailure? deviceFailure,
       bool shown = false,
       ProtocolPreference? preference,
       _FakePreferences? preferences,
@@ -922,6 +924,10 @@ void offlineRestoreTests() {
             h.api.hooks['locations'] = () =>
                 silence(catalogueSilent ? Completer<void>() : catalogue);
             h.api.locationsFailure = null;
+            h.api.listDevicesFailure = deviceFailure;
+            if (onDeviceSend != null) {
+              h.api.hooks['listDevices'] = onDeviceSend;
+            }
             if (devicesNeedTunnel) {
               h.api.hooks['listDevices'] = () async {
                 if (!h.controller.isConnected) await Completer<void>().future;
@@ -1010,15 +1016,25 @@ void offlineRestoreTests() {
       await close(tester, h);
     });
 
-    testWidgets('a late answer opens the account by itself', (tester) async {
+    testWidgets('a late answer keeps the devices read before the offer', (
+      tester,
+    ) async {
       final tunnel = _OfflineTunnel();
       final (h, answer) = await launch(tester, tunnel);
       await wait(tester, 6);
       expect(h.controller.offlinePreparedTarget, isNotNull);
+      expect(h.api.listDeviceTokens, ['session-a']);
+      var readAgain = false;
+      h.api.hooks['listDevices'] = () {
+        readAgain = true;
+        return Completer<void>().future;
+      };
       answer.complete();
       await wait(tester, 1);
+      expect(readAgain, isFalse);
       expect(h.controller.isSignedIn, isTrue);
       expect(h.controller.isInitializing, isFalse);
+      expect(h.controller.currentDevice?.deviceId, device);
       expect(h.controller.offlinePreparedTarget, isNull);
       await h.controller.connectOfflinePrepared();
       expect(tunnel.starts, isEmpty);
@@ -1046,6 +1062,8 @@ void offlineRestoreTests() {
       expect(h.controller.isConnecting, isFalse);
       expect(h.controller.isSignedIn, isTrue);
       expect(h.api.meTokens, ['session-a']);
+      expect(h.api.listDeviceTokens, ['session-a']);
+      expect(h.controller.currentDevice?.deviceId, device);
       expect(h.controller.notice, isNull);
       expect(tunnel.disconnectCalls, 0);
       await close(tester, h);
@@ -1063,12 +1081,147 @@ void offlineRestoreTests() {
       final connect = find.byKey(const ValueKey('restoration-connect-vpn'));
       await wait(tester, 6);
       expect(connect, findsOneWidget);
+      var readAgain = false;
+      h.api.hooks['listDevices'] = () async {
+        readAgain = true;
+      };
       answer.complete();
       await wait(tester, 1);
+      expect(readAgain, isFalse);
       expect(h.controller.offlinePreparedTarget, isNull);
       expect(connect, findsNothing);
       await close(tester, h);
     });
+
+    for (final cancelled in [false, true]) {
+      testWidgets('a later offline start reads its own device list when '
+          'the first start stopped after /me failed (cancel: $cancelled)', (
+        tester,
+      ) async {
+        final tunnel = _OfflineTunnel();
+        final (h, answer) = await launch(
+          tester,
+          tunnel,
+          deviceFailure: cancelled
+              ? const ApiException(statusCode: 403, errorCode: 'forbidden')
+              : null,
+        );
+        await wait(tester, 6);
+        expect(h.api.listDeviceTokens, ['session-a']);
+        final permission = Completer<void>();
+        tunnel.hooks['requestVpnPermission'] = () => permission.future;
+        tunnel.permissionGranted = cancelled;
+        unawaited(h.controller.connectOfflinePrepared());
+        await wait(tester, 1);
+        expect(h.controller.isConnecting, isTrue);
+        answers(h);
+        answer.completeError(const ApiNetworkException(stage: 'http'));
+        await wait(tester, 1);
+        expect(h.controller.isRestoringAccount, isFalse);
+        expect(h.controller.isConnecting, isTrue);
+        if (cancelled) {
+          await h.controller.cancelConnectionAttempt();
+        } else {
+          permission.complete();
+        }
+        await wait(tester, 2);
+        expect(h.controller.offlinePreparedTarget, isNotNull);
+        tunnel.hooks.remove('requestVpnPermission');
+        tunnel.permissionGranted = true;
+        h.api
+          ..listDevicesFailure = null
+          ..deviceListResult = _devices(device, location: _frankfurt02);
+        unawaited(h.controller.connectOfflinePrepared());
+        await wait(tester, 1);
+        if (cancelled) permission.complete();
+        await wait(tester, 1);
+        expect(h.controller.isConnected, isTrue);
+        expect(h.controller.isSignedIn, isTrue);
+        expect(h.api.listDeviceTokens, ['session-a', 'session-a']);
+        expect(h.controller.currentDevice?.location?.id, _frankfurt02.id);
+        await close(tester, h);
+      });
+    }
+
+    for (final loseBeforeStorage in [false, true]) {
+      testWidgets('a device GET lost after five seconds is recovered '
+          '(lost before migration read completed: $loseBeforeStorage)', (
+        tester,
+      ) async {
+        final pending = Completer<void>();
+        final storage = Completer<void>();
+        var sends = 0;
+        var reading = false;
+        final (h, answer) = await launch(
+          tester,
+          _OfflineTunnel(),
+          onDeviceSend: () async {
+            if (++sends == 1) await pending.future;
+          },
+        );
+        h.store.hooks['readLocationMigration'] = () {
+          reading = true;
+          return storage.future;
+        };
+        Future<void> loseFirstRead() async {
+          pending.completeError(const ApiNetworkException(stage: 'http'));
+          await tester.pump();
+        }
+
+        answer.complete();
+        await wait(tester, 5);
+        expect(sends, 1);
+        expect(reading, isTrue);
+        expect(h.controller.isSignedIn, isFalse);
+        if (loseBeforeStorage) await loseFirstRead();
+        storage.complete();
+        await tester.pump();
+        if (!loseBeforeStorage) await loseFirstRead();
+        await wait(tester, 1);
+        expect(h.controller.isSignedIn, isTrue);
+        expect(sends, 2);
+        expect(h.controller.currentDevice?.deviceId, device);
+        expect(h.controller.notice, isNull);
+        await close(tester, h);
+      });
+    }
+
+    for (final limited in [false, true]) {
+      testWidgets('the automatic retry of /me through the new tunnel '
+          'keeps the first device reply (limited: $limited)', (tester) async {
+        final (h, _) = await launch(
+          tester,
+          _OfflineTunnel(),
+          deviceFailure: limited
+              ? const ApiException(
+                  statusCode: 429,
+                  errorCode: 'rate_limited',
+                  retryAfterSeconds: 90,
+                )
+              : null,
+        );
+        await wait(tester, 6);
+        expect(h.api.listDeviceTokens, ['session-a']);
+        unawaited(h.controller.connectOfflinePrepared());
+        await wait(tester, 1);
+        expect(h.controller.isConnected, isTrue);
+        expect(h.controller.isSignedIn, isFalse);
+        answers(h);
+        var rereads = 0;
+        h.api.hooks['listDevices'] = () {
+          rereads++;
+          return Completer<void>().future;
+        };
+        // At t=20 the first /me times out. Its retry succeeds immediately.
+        await wait(tester, 14);
+        expect(h.api.meTokens, ['session-a']);
+        expect(rereads, 0);
+        expect(h.controller.isSignedIn, isTrue);
+        expect(h.controller.currentDevice?.deviceId, limited ? null : device);
+        expect(h.controller.deviceListMayBeOutdated, limited);
+        await close(tester, h);
+      });
+    }
 
     testWidgets('a silent device list holds the account back 5 s at most, and '
         'is asked again', (tester) async {
@@ -1083,6 +1236,177 @@ void offlineRestoreTests() {
       expect(h.controller.isSignedIn, isTrue);
       expect(h.controller.notice, isNull);
       expect(h.controller.currentDevice?.deviceId, device);
+      await close(tester, h);
+    });
+
+    for (final succeeds in [true, false]) {
+      testWidgets('the device retry at six seconds keeps its budget after '
+          'admission (success: $succeeds)', (tester) async {
+        final (h, answer) = await launch(
+          tester,
+          _OfflineTunnel(),
+          deviceFailure: const ApiException(
+            statusCode: 429,
+            errorCode: 'rate_limited',
+            retryAfterSeconds: 3,
+          ),
+        );
+        answer.complete();
+        await wait(tester, 2);
+        expect(h.api.listDeviceTokens, hasLength(1));
+        await wait(tester, 3);
+        expect(h.controller.isSignedIn, isTrue);
+        expect(h.api.listDeviceTokens, hasLength(2));
+        if (succeeds) h.api.listDevicesFailure = null;
+        await wait(tester, 1);
+        expect(h.api.listDeviceTokens, hasLength(3));
+        expect(h.controller.currentDevice?.deviceId, succeeds ? device : null);
+        await wait(tester, 7);
+        expect(h.api.listDeviceTokens, hasLength(3));
+        expect(h.controller.notice, isNull);
+        await close(tester, h);
+      });
+    }
+
+    for (final longFirst in [true, false]) {
+      testWidgets('overlapping device reads keep the longer delay '
+          '(long reply first: $longFirst)', (tester) async {
+        final first = Completer<void>();
+        final replacement = Completer<void>();
+        var sends = 0;
+        final (h, answer) = await launch(
+          tester,
+          _OfflineTunnel(),
+          onDeviceSend: () async {
+            sends++;
+            if (sends == 1) await first.future;
+            if (sends == 2) await replacement.future;
+          },
+        );
+        answer.complete();
+        await wait(tester, 5);
+        expect(sends, 2);
+        expect(h.controller.isSignedIn, isTrue);
+        Future<void> refuse(Completer<void> read, int seconds) async {
+          read.completeError(
+            ApiException(
+              statusCode: 429,
+              errorCode: 'rate_limited',
+              retryAfterSeconds: seconds,
+            ),
+          );
+          await tester.pump();
+        }
+
+        if (longFirst) await refuse(first, 90);
+        await refuse(replacement, 3);
+        if (!longFirst) await refuse(first, 90);
+        await wait(tester, 4);
+        expect(sends, 2);
+        await h.controller.refreshDevices();
+        expect(sends, 2);
+        expect(h.controller.deviceListMayBeOutdated, isTrue);
+        await close(tester, h);
+      });
+    }
+
+    testWidgets('Connect without a cache leaves the scheduled device GET '
+        'in place during admission', (tester) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(
+        tester,
+        tunnel,
+        preference: ProtocolPreference.openVpn,
+        deviceFailure: const ApiException(
+          statusCode: 429,
+          errorCode: 'rate_limited',
+          retryAfterSeconds: 3,
+        ),
+      );
+      answer.complete();
+      await wait(tester, 5);
+      expect(h.controller.isSignedIn, isTrue);
+      expect(h.controller.isLoadingDevices, isTrue);
+      expect(h.api.listDeviceTokens, hasLength(2));
+      h.api.listDevicesFailure = null;
+      unawaited(h.controller.connect());
+      await tester.pump();
+      expect(h.api.listDeviceTokens, hasLength(2));
+      expect(h.controller.isLoadingDevices, isTrue);
+      await wait(tester, 1);
+      expect(h.api.listDeviceTokens, hasLength(3));
+      expect(h.controller.currentDevice?.deviceId, device);
+      expect(h.controller.isLoadingDevices, isFalse);
+      expect(tunnel.openVpnConnections, isEmpty);
+      await close(tester, h);
+    });
+
+    testWidgets('resume at five seconds joins the scheduled device retry', (
+      tester,
+    ) async {
+      final times = <int>[];
+      var second = 0;
+      final (h, answer) = await launch(
+        tester,
+        _OfflineTunnel(),
+        onDeviceSend: () async => times.add(second),
+        deviceFailure: const ApiException(
+          statusCode: 429,
+          errorCode: 'rate_limited',
+          retryAfterSeconds: 3,
+        ),
+      );
+      answer.complete();
+      await tester.pump();
+      for (second = 1; second <= 12; second++) {
+        await wait(tester, 1);
+        if (second == 5) {
+          expect(times, [0, 3]);
+          expect(h.controller.isSignedIn, isTrue);
+          expect(h.controller.isLoadingDevices, isTrue);
+          h.controller.onAppPaused();
+          unawaited(h.controller.onAppResumed());
+          await tester.pump();
+        }
+      }
+      expect(times, [0, 3, 6]);
+      expect(h.controller.isLoadingDevices, isFalse);
+      await close(tester, h);
+    });
+
+    testWidgets('admission keeps a silent final device read and its answer', (
+      tester,
+    ) async {
+      final (h, answer) = await launch(
+        tester,
+        _OfflineTunnel(),
+        deviceFailure: const ApiException(
+          statusCode: 429,
+          errorCode: 'rate_limited',
+          retryAfterSeconds: 2,
+        ),
+      );
+      answer.complete();
+      await wait(tester, 3);
+      expect(h.api.listDeviceTokens, hasLength(2));
+      final last = Completer<void>();
+      var sends = 0;
+      h.api.listDevicesFailure = null;
+      h.api.hooks['listDevices'] = () {
+        sends++;
+        return last.future;
+      };
+      await wait(tester, 3);
+      expect(h.controller.isSignedIn, isTrue);
+      expect(sends, 1);
+      h.controller.onAppPaused();
+      unawaited(h.controller.onAppResumed());
+      await wait(tester, 1);
+      expect(sends, 1);
+      last.complete();
+      await wait(tester, 1);
+      expect(h.controller.currentDevice?.deviceId, device);
+      expect(h.api.listDeviceTokens, hasLength(3));
       await close(tester, h);
     });
 
@@ -1147,6 +1471,70 @@ void offlineRestoreTests() {
       await close(tester, h);
     });
 
+    testWidgets('Connect retries the slow catalogue once and reports an '
+        'empty answer without starting the VPN', (tester) async {
+      final tunnel = _OfflineTunnel();
+      final (h, answer) = await launch(
+        tester,
+        tunnel,
+        catalogueSilent: true,
+        shown: true,
+      );
+      answer.complete();
+      await wait(tester, 7);
+      expect(h.controller.isLoadingLocations, isTrue);
+      final action = find.byType(PrimaryVpnAction);
+      FilledButton button() => tester.widget<FilledButton>(
+        find.descendant(
+          of: action,
+          matching: find.byWidgetPredicate((widget) => widget is FilledButton),
+        ),
+      );
+      final reply = Completer<void>();
+      var requests = 0;
+      h.api
+        ..locationsResult = const []
+        ..hooks['locations'] = () {
+          requests++;
+          return reply.future;
+        };
+      final press = button().onPressed!;
+      press();
+      press();
+      await wait(tester, 1);
+      expect(requests, 1);
+      expect(button().onPressed, isNull);
+      expect(
+        find.descendant(of: action, matching: find.text('Refresh')),
+        findsOneWidget,
+      );
+      unawaited(h.controller.connect());
+      await wait(tester, 1);
+      expect(requests, 1);
+
+      reply.complete();
+      await wait(tester, 1);
+      expect(button().onPressed, isNotNull);
+      expect(
+        find.descendant(
+          of: find.byKey(const ValueKey('connection-error-notice')),
+          matching: find.text('No locations available'),
+        ),
+        findsOneWidget,
+      );
+      expect(h.controller.selectedLocation, isNull);
+      h.api.locationsResult = const [_frankfurt];
+      button().onPressed!();
+      await wait(tester, 1);
+      expect(requests, 2);
+      expect(h.controller.selectedLocation?.id, _frankfurt.id);
+      expect(h.controller.notice, isNull);
+      expect(tunnel.permissionCalls, 0);
+      expect(tunnel.starts, isEmpty);
+      await tester.pumpWidget(const SizedBox.shrink());
+      await close(tester, h);
+    });
+
     testWidgets('Connect keeps the server list already on its way', (
       tester,
     ) async {
@@ -1197,11 +1585,18 @@ void offlineRestoreTests() {
       answer.complete();
       await wait(tester, 7);
       expect(h.controller.isInitializing, isFalse);
-      h.api.hooks['locations'] = () => Completer<void>().future;
+      final retry = Completer<void>();
+      h.api.hooks['locations'] = () => retry.future;
       unawaited(h.controller.connect());
       catalogue.complete();
       await wait(tester, 1);
       expect(h.controller.selectedLocation, isNotNull);
+      expect(h.controller.isFindingLocation, isFalse);
+      h.api.locationsResult = const [];
+      retry.complete();
+      await wait(tester, 1);
+      expect(h.controller.selectedLocation?.id, _frankfurt.id);
+      expect(h.controller.notice, isNull);
       await close(tester, h);
     });
 
@@ -1237,6 +1632,41 @@ void offlineRestoreTests() {
       await tester.pumpWidget(const SizedBox.shrink());
       await close(tester, h);
     });
+
+    for (final (failure, retry) in <(ApiFailure, bool)>[
+      (const ApiNetworkException(), true),
+      (const ApiNetworkException(stage: 'client'), false),
+      (
+        const ApiException(
+          statusCode: 429,
+          errorCode: 'rate_limited',
+          retryAfterSeconds: 90,
+        ),
+        false,
+      ),
+    ]) {
+      testWidgets('a prepared tunnel retries only a lost device request '
+          '($failure)', (tester) async {
+        final tunnel = _OfflineTunnel();
+        final (h, answer) = await launch(
+          tester,
+          tunnel,
+          deviceFailure: failure,
+        );
+        await wait(tester, 6);
+        expect(h.api.listDeviceTokens, ['session-a']);
+        h.api.listDevicesFailure = null;
+        unawaited(h.controller.connectOfflinePrepared());
+        await wait(tester, 1);
+        expect(h.controller.isConnected, isTrue);
+        answer.complete();
+        await wait(tester, 1);
+        expect(h.controller.isSignedIn, isTrue);
+        expect(h.api.listDeviceTokens, hasLength(retry ? 2 : 1));
+        expect(h.controller.currentDevice?.deviceId, retry ? device : null);
+        await close(tester, h);
+      });
+    }
 
     testWidgets('a device list lost to that start is asked again through it', (
       tester,

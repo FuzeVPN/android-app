@@ -191,11 +191,13 @@ internal class StealthOutboundRecovery(
     private var networkGeneration: Long? = null
     private var restartOnRecovery = true
     private var lastActionAt: Long? = null
-    private var switchesThisRound = 0
+    private var openedThisRound = 0
     private var rounds = 0
+    private var missingWindows = 0
+    private var replacingList = false
 
     /** Every candidate had its window without proof on this network, since the last RESTART or [follow]. */
-    val triedEveryCandidate get() = rounds > 0
+    val triedEveryCandidate get() = !replacingList && rounds > 0
 
     fun start(outageGeneration: Long) {
         this.outageGeneration = outageGeneration
@@ -211,6 +213,7 @@ internal class StealthOutboundRecovery(
     fun follow(outageGeneration: Long, waitedMillis: Long = 0L) {
         start(outageGeneration)
         restartOnRecovery = false
+        openedThisRound = 1
         lastActionAt = nowMillis() - waitedMillis
     }
 
@@ -220,10 +223,10 @@ internal class StealthOutboundRecovery(
     }
 
     /**
-     * What to do now: [state] is the tunnel's recovery state, [candidates] how many the tunnel can try,
-     * [networks] the generation of the physical networks.
+     * Reserve a time for the attempt, even if the stored entries cannot be read. A refused
+     * read leaves the same action due after the pause, without counting another candidate.
      */
-    fun next(state: WireGuardRecoveryPolicy.State, outage: Long, candidates: Int, networks: Long = 0L): Action {
+    fun next(state: WireGuardRecoveryPolicy.State, outage: Long, networks: Long = 0L): Action {
         val known = outageGeneration ?: return Action.NONE
         val now = nowMillis()
         if (outage != known) {
@@ -235,9 +238,12 @@ internal class StealthOutboundRecovery(
             // A completed round on another network cannot authorize leaving stealth here.
             // Restart a growing pause at the plain window. Flapping networks must never
             // keep pushing a plain window forward, or NEXT would never run.
-            if (triedEveryCandidate) lastActionAt = now
-            switchesThisRound = 0
+            if (rounds > 0 || missingWindows > 0) lastActionAt = now
+            // Only the candidate in place can have a window on this network.
+            openedThisRound = if (restartOnRecovery || missingWindows > 0) 0 else 1
+            replacingList = false
             rounds = 0
+            missingWindows = 0
         }
         // A fresh proof cancels any deferred restart. Never touch a working outbound or
         // open a candidate offline. A future recovery begins at the first candidate.
@@ -248,25 +254,60 @@ internal class StealthOutboundRecovery(
         val since = lastActionAt?.let { now - it }
         if (restartOnRecovery) {
             if (since != null && since < debounceMillis) return Action.NONE
-            restartOnRecovery = false
             lastActionAt = now
             return Action.RESTART
         }
         if (since == null) return Action.NONE
-        val pause = candidateMillis + if (rounds == 0) 0L else reconnectBackoffMillis(rounds - 1)
+        val pauses = maxOf(rounds, missingWindows)
+        val pause = candidateMillis + if (pauses == 0) 0L else reconnectBackoffMillis(pauses - 1)
         if (since < pause) return Action.NONE
         lastActionAt = now
-        if (++switchesThisRound >= candidates.coerceAtLeast(1)) {
-            switchesThisRound = 0
+        return Action.NEXT
+    }
+
+    /**
+     * After a successful read, before asking the worker to open anything. A NEXT on the same
+     * list ends the last candidate's window even if the first one cannot be reopened.
+     * Automatique can leave here. A new list or a RESTART needs its own full round.
+     */
+    fun entriesReady(continued: Boolean, candidates: Int) {
+        // A refused replacement leaves the engine's list in place. If it becomes the usable
+        // list again, its candidates keep the windows they already had.
+        replacingList = !continued
+        if (continued && openedThisRound >= candidates) {
+            openedThisRound = 0
             rounds++
         }
-        return Action.NEXT
+    }
+
+    /** A switch can itself take seconds. Only an actual opening starts another window. */
+    fun opened() {
+        lastActionAt = nowMillis()
+        restartOnRecovery = false
+        // A list may still expire on the worker after a successful read.
+        missingWindows = 0
+        if (replacingList) {
+            openedThisRound = 1
+            rounds = 0
+            replacingList = false
+        } else openedThisRound++
+    }
+
+    /** Give the existing outbound one window, then space out reads without inventing a round. */
+    fun unavailable() {
+        if (!restartOnRecovery) missingWindows++
+        restartOnRecovery = false
+        replacingList = false
+        openedThisRound = 0
+        rounds = 0
     }
 
     private fun awaitRestart() {
         restartOnRecovery = true
-        switchesThisRound = 0
+        replacingList = false
+        openedThisRound = 0
         rounds = 0
+        missingWindows = 0
     }
 
     private companion object {

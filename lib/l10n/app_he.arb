@@ -831,5 +831,8 @@
   "status_waitingNetwork": "ממתין לרשת",
   "status_waitingNetworkDetail": "אין רשת זמינה. ה-VPN יבדוק את החיבור כשהרשת תחזור.",
   "locations_favoriteLoadFailed": "לא ניתן לטעון את המועדפים. נסה שוב.",
-  "locations_favoritesLoading": "טוען מועדפים…"
+  "locations_favoritesLoading": "טוען מועדפים…",
+  "diagnostics_retryDisable": "נסה שוב להפסיק את השיתוף",
+  "locations_favoriteLimit": "הגעת למספר המרבי של מועדפים. הסר מועדף כדי להוסיף מועדף אחר.",
+  "locations_unavailableFavorites": "מועדפים לא זמינים"
 }

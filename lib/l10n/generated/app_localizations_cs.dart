@@ -2607,4 +2607,14 @@ class AppLocalizationsCs extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Načítání oblíbených…';
+
+  @override
+  String get diagnostics_retryDisable => 'Zkusit znovu vypnout sdílení';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Dosáhli jste limitu oblíbených lokalit. Chcete-li přidat další, jednu odeberte.';
+
+  @override
+  String get locations_unavailableFavorites => 'Nedostupné oblíbené lokality';
 }

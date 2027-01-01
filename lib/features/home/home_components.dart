@@ -322,6 +322,7 @@ Future<void> _confirmRevocation(
   BuildContext context,
   VpnAppController controller,
   VpnDevice device,
+  String reference,
 ) async {
   // Removed, this device may be one the server registers no more for a session
   // without an account: said before, with the account that avoids it.
@@ -354,6 +355,10 @@ Future<void> _confirmRevocation(
                     ),
             ),
           ),
+          if (reference.isNotEmpty) ...<Widget>[
+            const SizedBox(height: 8),
+            Text(reference),
+          ],
           if (account != null) ...<Widget>[
             const SizedBox(height: 12),
             WholeWords(child: Text(context.copy('guest.removeDevice'))),

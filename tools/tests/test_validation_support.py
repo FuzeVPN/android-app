@@ -23,19 +23,33 @@ class ExecutedEvidenceTests(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory()
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+        tests = self.root / "test"
+        (tests / "widget").mkdir(parents=True)
+        (tests / "widget/app_ui_test.dart").touch()
+        (self.root / "tools").mkdir()
+        self.manifest = self.root / "tools/flutter_cases.json"
+        patch = mock.patch.object(support, "FLUTTER_TEST_ROOT", tests)
+        patch.start()
+        self.addCleanup(patch.stop)
 
     def flutter(self, *events):
         path = self.root / "flutter.log"
+        count = sum(event.get("type") == "testDone" and not event.get("hidden") for event in events)
+        events = ({"type": "allSuites", "count": 1},
+                  {"type": "suite", "suite": {"id": 0, "path": "test/widget/app_ui_test.dart"}},
+                  {"type": "group", "group": {"suiteID": 0, "parentID": None, "testCount": count}},
+                  *events)
         path.write_text("\n".join(json.dumps(event) for event in events), encoding="utf-8")
         return path
 
     @staticmethod
     def case(number, **done):
         """The two events of one case, as Flutter's JSON reporter writes them."""
-        return ({"type": "testStart", "test": {"id": number, "name": f"case {number}"}},
+        return ({"type": "testStart", "test": {"id": number, "name": f"case {number}", "suiteID": 0}},
                 {"type": "testDone", "testID": number, "hidden": False, "result": "success", "skipped": False, **done})
 
     def test_loader_events_are_excluded_from_executed_count(self):
+        self.manifest.write_text('{"test/widget/app_ui_test.dart": ["case 2"]}', encoding="utf-8")
         path = self.flutter(*self.case(1, hidden=True), *self.case(2), {"type": "done", "success": True})
         self.assertEqual(1, support.flutter_counts(path)["passed"])
 
@@ -49,6 +63,7 @@ class ExecutedEvidenceTests(unittest.TestCase):
             support.flutter_counts(self.flutter(*self.case(1)))
 
     def test_flutter_start_and_end_of_each_case_are_paired_once(self):
+        self.manifest.write_text('{"test/widget/app_ui_test.dart": ["case 2", "case 3"]}', encoding="utf-8")
         (start1, end1), (start2, end2), (start3, end3) = self.case(1, hidden=True), self.case(2), self.case(3)
         done = {"type": "done", "success": True}
         # Flutter interleaves the cases of the files it runs together.
@@ -78,6 +93,42 @@ class ExecutedEvidenceTests(unittest.TestCase):
         path = self.flutter(*self.case(1), {"type": "done", "success": True})
         with self.assertRaisesRegex(support.ValidationError, "seven bundled-font"):
             support.flutter_counts(path, font_subset=True)
+
+    def test_flutter_suite_identity_normalizes_the_runner_paths(self):
+        for value in [r"C:\work\test\widget\app_ui_test.dart", "C:/work/test/widget/app_ui_test.dart",
+                      "file:///C:/other%20checkout/test/widget/app%5Fui_test.dart",
+                      "/work/test/widget/app_ui_test.dart", "test/widget/app_ui_test.dart"]:
+            with self.subTest(path=value):
+                self.assertEqual("test/widget/app_ui_test.dart", support.flutter_suite_path(value))
+        for value in ["widget/app_ui_test.dart", "test/widget/../app_ui_test.dart", None]:
+            with self.subTest(path=value), self.assertRaises(support.ValidationError):
+                support.flutter_suite_path(value)
+
+    def test_flutter_rejects_an_orphan_case_or_a_dropped_pair(self):
+        path = self.flutter(*self.case(1), *self.case(2), {"type": "done", "success": True})
+        events = list(map(json.loads, path.read_text().splitlines()))
+        path.write_text("\n".join(map(json.dumps, events[:-3] + events[-1:])))
+        with self.assertRaisesRegex(support.ValidationError, "incomplete Flutter suite"):
+            support.flutter_counts(path)
+        events[-3]["test"]["suiteID"] = 1
+        path.write_text("\n".join(map(json.dumps, events)))
+        with self.assertRaisesRegex(support.ValidationError, "Unknown Flutter suite"):
+            support.flutter_counts(path)
+
+    def test_flutter_case_inventory_must_come_from_the_checkout_and_be_well_formed(self):
+        path = self.flutter(*self.case(1), {"type": "done", "success": True})
+        valid = '{"test/widget/app_ui_test.dart": ["case 1"]}'
+        (path.parent / "flutter_cases.json").write_text(valid, encoding="utf-8")
+        for contents in [None, "bad JSON", "[]", "{}", '{"test/widget/app_ui_test.dart": []}',
+                         '{"test/widget/app_ui_test.dart": [1]}', '{"test/widget/app_ui_test.dart": "case 1"}',
+                         '{"test/widget/app_ui_test.dart": ["case 1 [FUZEVPN_REVIEW_FONTS=true]"]}',
+                         '{"test/widget/app_ui_test.dart": ["omit"],' + valid[1:]]:
+            if contents is not None:
+                self.manifest.write_text(contents, encoding="utf-8")
+            with self.subTest(contents=contents), self.assertRaises(support.ValidationError):
+                support.flutter_counts(path)
+        self.manifest.write_text(valid, encoding="utf-8")
+        self.assertEqual(1, support.flutter_counts(path)["passed"])
 
     def junit(self, extra="", *, tests=1, skipped=0):
         path = self.root / "TEST-fixture.xml"
@@ -513,6 +564,9 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
         self.fixture.setUp()
         self.addCleanup(self.fixture.doCleanups)
         self.directory, _ = self.fixture.canonical_fixture()
+        patch = mock.patch.object(support, "FLUTTER_TEST_ROOT", self.fixture.root / "test")
+        patch.start()
+        self.addCleanup(patch.stop)
         self.steps_path = self.directory/'steps.json'
         self.steps = json.loads(self.steps_path.read_text())
 
@@ -573,8 +627,9 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
     def test_flutter_jvm_or_python_run_below_its_floor_is_refused(self):
         floors = support.SUITE_MINIMUMS
         def flutter(count):
-            cases = (event for number in range(count) for event in ExecutedEvidenceTests.case(number))
-            return '\n'.join(map(json.dumps, [*cases, {'type': 'done', 'success': True}]))
+            names = [f'case {index}' for index in range(count)]
+            self.fixture.approve_flutter_cases(names)
+            return self.fixture.flutter_log(names)
 
         def jvm(count):
             cases = ''.join(f'<testcase classname="fixture" name="case{index}"/>' for index in range(count))
@@ -587,13 +642,76 @@ class MandatoryHostBoundaryTests(unittest.TestCase):
                                   ('python', 'python-tests.log', python)]:
             path = self.directory/path
             original = path.read_text(encoding='utf-8')
-            for count in (1, floors[name] - 1):
+            for count in (len(self.fixture.flutter_suites) if name == 'flutter' else 1, floors[name] - 1):
                 path.write_text(write(count), encoding='utf-8')
                 with self.subTest(suite=name, count=count), self.assertRaisesRegex(support.ValidationError, f'The {name} suite executed'):
                     support.summarize(self.directory)
             path.write_text(write(floors[name] + 1), encoding='utf-8')
             self.assertEqual(floors[name] + 1, support.summarize(self.directory)['checks'][name]['passed'])
             path.write_text(original, encoding='utf-8')
+            if name == 'flutter':
+                self.fixture.approve_flutter_cases(self.fixture.standard_names)
+
+    def test_missing_or_duplicate_flutter_suite_above_the_floor_is_rejected(self):
+        path = self.directory/'flutter-test.log'
+        count = support.SUITE_MINIMUMS['flutter'] + 2
+        # New tests elsewhere hide the loss even with the declared suite total adjusted.
+        original = self.fixture.flutter_suites
+        for paths in (original[:-1], [*original[:-1], original[0]], [*original, original[0]]):
+            self.fixture.flutter_suites = paths
+            path.write_text(self.fixture.flutter_log(['case'] * count), encoding='utf-8')
+            with self.subTest(suites=len(paths)), self.assertRaisesRegex(support.ValidationError, 'Flutter suites'):
+                support.summarize(self.directory)
+
+    def test_duplicate_font_variant_cannot_replace_the_missing_case(self):
+        path = self.directory/'flutter-fonts.log'
+        text = path.read_text(encoding='utf-8')
+        self.assertIn('800-dark', text)
+        path.write_text(text.replace('800-dark', '320-light'), encoding='utf-8')
+        with self.assertRaisesRegex(support.ValidationError, 'seven bundled-font'):
+            support.summarize(self.directory)
+
+    def test_case_identity_per_suite_even_with_adjusted_totals_above_the_floor(self):
+        path = self.directory/'flutter-test.log'
+        names = self.fixture.standard_names + ['another case', 'last case']
+        self.fixture.approve_flutter_cases(names)
+        path.write_text(self.fixture.flutter_log(names), encoding='utf-8')
+        self.assertEqual(len(names), support.summarize(self.directory)['checks']['flutter']['passed'])
+        # Recompute every group count; counts and suite paths alone still agree.
+        for label, changed in [('omitted', names[:-1]), ('duplicate', names[:-1] + [names[-3]]),
+                               ('moved to another suite', names[:-2] + names[-2:][::-1]),
+                               ('unapproved extra', names + ['unapproved case'])]:
+            path.write_text(self.fixture.flutter_log(changed), encoding='utf-8')
+            with self.subTest(label=label), self.assertRaisesRegex(support.ValidationError, 'case inventory mismatch'):
+                support.summarize(self.directory)
+
+    def test_font_run_requires_mode_from_the_running_tests_as_well_as_the_command(self):
+        path = self.directory/'flutter-fonts.log'
+        text = path.read_text(encoding='utf-8')
+        suffix = ' [FUZEVPN_REVIEW_FONTS=true]'
+        self.assertEqual(7, text.count(suffix))
+        for occurrences in (1, 7):
+            path.write_text(text.replace(suffix, '', occurrences), encoding='utf-8')
+            with self.subTest(unmarked=occurrences), self.assertRaisesRegex(support.ValidationError, 'seven bundled-font'):
+                support.summarize(self.directory)
+        path.write_text(text, encoding='utf-8')
+        define = '--dart-define=FUZEVPN_REVIEW_FONTS=true'
+        for name, args in [('flutter-fonts', ['test']), ('flutter-fonts', ['test', define, define]),
+                           ('flutter-fonts', ['test', define, define.replace('true', 'false')]),
+                           ('flutter-test', ['test', define])]:
+            steps = [{**step, 'arguments': args} if step['name'] == name else step for step in self.steps]
+            self.steps_path.write_text(json.dumps(steps), encoding='utf-8')
+            with self.subTest(name=name, args=args), self.assertRaisesRegex(support.ValidationError, 'FUZEVPN_REVIEW_FONTS'):
+                support.summarize(self.directory)
+
+    def test_hidden_font_case_cannot_cover_an_unrelated_visible_one(self):
+        path = self.directory/'flutter-fonts.log'
+        events = list(map(json.loads, path.read_text(encoding='utf-8').splitlines()))
+        events[-2]['hidden'] = True
+        events[-1:-1] = ExecutedEvidenceTests.case(100)
+        path.write_text('\n'.join(map(json.dumps, events)), encoding='utf-8')
+        with self.assertRaisesRegex(support.ValidationError, 'seven bundled-font'):
+            support.flutter_counts(path, font_subset=True)
 
     def test_jvm_and_python_floors_do_not_exceed_their_versioned_cases(self):
         root = Path(__file__).resolve().parents[2]

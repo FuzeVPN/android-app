@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">Väntar på nätverk · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">Appen har inte nått någon server sedan den uppdaterades: Android blockerar ibland appens nätverk. Starta om enheten.</string>
+    <string name="vpn_protocol_automatic">Automatiskt</string>
 </resources>

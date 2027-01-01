@@ -2588,4 +2588,14 @@ class AppLocalizationsTh extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'กำลังโหลดรายการโปรด…';
+
+  @override
+  String get diagnostics_retryDisable => 'ลองปิดการแชร์อีกครั้ง';
+
+  @override
+  String get locations_favoriteLimit =>
+      'รายการโปรดเต็มแล้ว นำรายการโปรดออกหนึ่งรายการเพื่อเพิ่มรายการใหม่';
+
+  @override
+  String get locations_unavailableFavorites => 'รายการโปรดที่ไม่พร้อมใช้งาน';
 }

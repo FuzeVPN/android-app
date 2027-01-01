@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Чека се мрежа",
     "status_waitingNetworkDetail": "Мрежа није доступна. VPN ће проверити везу када се мрежа поново успостави.",
     "locations_favoriteLoadFailed": "Омиљене није могуће учитати. Покушајте поново.",
-    "locations_favoritesLoading": "Учитавање омиљених…"
+    "locations_favoritesLoading": "Учитавање омиљених…",
+    "diagnostics_retryDisable": "Покушај поново да искључиш дељење",
+    "locations_favoriteLimit": "Достигнут је максималан број омиљених локација. Уклоните једну да бисте додали другу.",
+    "locations_unavailableFavorites": "Недоступне омиљене локације"
   },
   "android": {
     "vpn_notification_channel": "VPN веза",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Чека се мрежа · %1$s",
     "vpn_tile_waiting_network": "Чека се мрежа · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Апликација од ажурирања није успела да се повеже ни са једним сервером: Android јој понекад блокира приступ мрежи. Рестартујте уређај."
+    "vpn_network_cut_by_update": "Апликација од ажурирања није успела да се повеже ни са једним сервером: Android јој понекад блокира приступ мрежи. Рестартујте уређај.",
+    "vpn_protocol_automatic": "Аутоматски"
   },
   "countries": {
     "AC": "Острво Асенсион",

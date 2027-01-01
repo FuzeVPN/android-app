@@ -77,6 +77,7 @@ class WholeApp {
   bool _started = false;
 
   final asked = <String>[];
+  final deviceReadStatuses = <int>[];
   final _askedAt = <DateTime>[];
   final _refusals = <Refusal>[];
   final _seen = <String, int>{};
@@ -85,6 +86,7 @@ class WholeApp {
   /// [another] request.
   void refuse(Refusal? refusal, [Refusal? another]) {
     asked.clear();
+    deviceReadStatuses.clear();
     _askedAt.clear();
     _seen.clear();
     _refusals
@@ -477,6 +479,7 @@ class Phone {
       case 'anotherVpnActive' || 'privateDnsProviderOnVpn':
         return false;
       case 'requestInAppReview':
+        choices['ReviewPrompt'] = a['reservation'] as String;
         return true;
       case 'listLaunchableApps':
         return [
@@ -1004,7 +1007,12 @@ class Server extends ApiHttpTransport {
     if (failure != null && failure is! LostAnswer) {
       // A refusal takes as long as an answer.
       if (latency[route] case final wait?) await Future<void>.delayed(wait);
-      if (failure is ApiHttpResponse) return failure;
+      if (failure is ApiHttpResponse) {
+        if (route == 'GET v1/devices') {
+          app.deviceReadStatuses.add(failure.statusCode);
+        }
+        return failure;
+      }
       throw failure;
     }
     onArrival[route]?.call();
@@ -1012,6 +1020,7 @@ class Server extends ApiHttpTransport {
     if (latency[route] case final wait?) await Future<void>.delayed(wait);
     if (refusing[route] case final code?) return refusal(409, code);
     final done = _handle(route, request);
+    if (route == 'GET v1/devices') app.deviceReadStatuses.add(done.statusCode);
     if (done.statusCode < 300 && request.method != 'GET') accepted.add(route);
     if (failure == null && !losing.contains(route)) return done;
     throw const ApiNetworkException(stage: 'http');

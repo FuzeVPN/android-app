@@ -69,6 +69,23 @@ class MaintainedReleaseTest(unittest.TestCase):
         return ('JUnit version 4.13.2\n'+'.'*count+'\nTime: 0.01\n\nOK ('+str(count)+' tests)\n\n'
                 f'Host cases: run={count} failed=0 ignored=0 assumption-unmet=0\n')
 
+    def flutter_log(self, names, *, fonts=False):
+        paths = ['test/widget/app_ui_test.dart'] if fonts else self.flutter_suites
+        events = [{'type': 'allSuites', 'count': len(paths)}]
+        for index, path in enumerate(paths):
+            events += [{'type': 'suite', 'suite': {'id': index, 'path': path}},
+                       {'type': 'group', 'group': {'suiteID': index, 'parentID': None,
+                                                  'testCount': len(names[index::len(paths)])}}]
+        for number, name in enumerate(names):
+            events += [{'type': 'testStart', 'test': {'id': number, 'name': name, 'suiteID': number % len(paths)}},
+                       {'type': 'testDone', 'testID': number, 'hidden': False, 'result': 'success', 'skipped': False}]
+        return '\n'.join(map(json.dumps, [*events, {'type': 'done', 'success': True}]))
+
+    def approve_flutter_cases(self, names):
+        manifest = {path: sorted(names[index::len(self.flutter_suites)])
+                    for index, path in enumerate(self.flutter_suites)}
+        (self.root/'tools/flutter_cases.json').write_text(json.dumps(manifest), encoding='utf-8')
+
     def canonical_fixture(self):
         (self.root/'tools').mkdir(exist_ok=True)
         shutil.copyfile(TOOLS/'validation_support.py', self.root/'tools/validation_support.py')
@@ -85,19 +102,29 @@ class MaintainedReleaseTest(unittest.TestCase):
             log.write_text('synthetic boundary', encoding='utf-8')
             steps.append({'name': name, 'exitCode': 0, 'log': str(log),
                 'startedAt': (now-timedelta(seconds=4)).isoformat(), 'finishedAt': (now-timedelta(seconds=1)).isoformat()})
+            if name in ('flutter-test', 'flutter-fonts'):
+                steps[-1]['arguments'] = ['test', '--no-pub', '--reporter=json']
+                if name == 'flutter-fonts':
+                    steps[-1]['arguments'].append('--dart-define=FUZEVPN_REVIEW_FONTS=true')
         (directory/'steps.json').write_text(json.dumps(steps), encoding='utf-8')
         # Each suite at its floor (validation_support.SUITE_MINIMUMS).
         helper = load('validation_support')
         floors = helper.SUITE_MINIMUMS
-        def flutter_log(names):
-            events = []
-            for number, name in enumerate(names):
-                events += [{'type': 'testStart', 'test': {'id': number, 'name': name}},
-                           {'type': 'testDone', 'testID': number, 'hidden': False, 'result': 'success', 'skipped': False}]
-            return '\n'.join(map(json.dumps, [*events, {'type': 'done', 'success': True}]))
-        (directory/'flutter-test.log').write_text(flutter_log(['case']*floors['flutter']), encoding='utf-8')
-        font_names = ['APP10 recovery controls remain reachable'] + [f'disconnected status keeps its word {i}' for i in range(6)]
-        (directory/'flutter-fonts.log').write_text(flutter_log(font_names), encoding='utf-8')
+        # The release recount imports its own copy of the checker in the synthetic checkout.
+        helper.FLUTTER_TEST_ROOT = self.root/'test'
+        self.flutter_suites = ['test/example_test.dart', 'test/widget/app_ui_test.dart']
+        for path in self.flutter_suites:
+            (self.root/path).parent.mkdir(parents=True, exist_ok=True)
+            (self.root/path).touch()
+        font_names = ['APP10 recovery controls remain reachable at 320dp and 200 percent'] + [
+            f'parcours widgets Android en français disconnected status keeps its word {size}-{theme} at linear 200%'
+            for size in (320, 360, 800) for theme in ('light', 'dark')]
+        self.standard_names = [f'case {i}' for i in range(floors['flutter'])]
+        self.standard_names[1:15:2] = font_names
+        self.approve_flutter_cases(self.standard_names)
+        (directory/'flutter-test.log').write_text(self.flutter_log(self.standard_names), encoding='utf-8')
+        font_names = [name + ' [FUZEVPN_REVIEW_FONTS=true]' for name in font_names]
+        (directory/'flutter-fonts.log').write_text(self.flutter_log(font_names, fonts=True), encoding='utf-8')
         (directory/'python-tests.log').write_text(f"Ran {floors['python']} tests in 0.01s\n\nOK\n", encoding='utf-8')
         (directory/'buildsrc.log').write_text(
             'AndroidManifestPolicy: 43 checks passed.\nDebugApiBaseUrl: 28 checks passed\n'
@@ -148,7 +175,10 @@ class MaintainedReleaseTest(unittest.TestCase):
         log.write_text('synthetic canonical validation', encoding='utf-8')
         (self.module.REPORT/'project-validation.result.json').write_text(json.dumps({
             'name': 'project-validation', 'exit_code': 0, 'log': log.name, 'log_sha256': self.module.sha(log),
-            'started_utc': (now-timedelta(seconds=5)).isoformat(), 'finished_utc': (now+timedelta(seconds=5)).isoformat()}), encoding='utf-8')
+            # The summary has just been generated. Its fixture can take more
+            # than five seconds on a busy runner; close the run after it exists.
+            'started_utc': (now-timedelta(seconds=5)).isoformat(),
+            'finished_utc': datetime.now(timezone.utc).isoformat()}), encoding='utf-8')
         return directory, junit
 
     def build_receipts(self, mode, abis=()):
@@ -189,7 +219,10 @@ class MaintainedReleaseTest(unittest.TestCase):
         run.assert_called_once()
         return run.call_args.args[1]
 
-    def release_fixture(self):
+    def copy_universal(self):
+        shutil.copyfile(self.module.TESTED_APK, self.module.DELIVERY/'FuzeVPN-Android-v123-universal.apk')
+
+    def release_fixture(self, *, extra_apk_entry=False):
         prefix = 'FuzeVPN-Android-v123-'
         for name in self.module.delivery_names():
             content = b'synthetic mapping' if name.endswith('mapping.txt') else ('synthetic '+name).encode()
@@ -199,6 +232,9 @@ class MaintainedReleaseTest(unittest.TestCase):
         with zipfile.ZipFile(self.module.DELIVERY/signed, 'w') as bundle, zipfile.ZipFile(self.module.TESTED_APK, 'w') as tested:
             bundle.writestr('base/lib/arm64-v8a/fixture.so', b'synthetic')
             tested.writestr('lib/arm64-v8a/fixture.so', b'synthetic')
+            if extra_apk_entry:
+                tested.writestr('assets/flutter_assets/extra', b'extra')
+        self.copy_universal()
         hashes = {name: self.module.sha(self.module.DELIVERY/name) for name in self.module.delivery_names()}
         manifest = self.module.DELIVERY/'SHA256SUMS'
         manifest.write_text(''.join(f'{hashes[name]}  {name}\n' for name in sorted(hashes)), encoding='ascii')
@@ -299,7 +335,8 @@ class MaintainedReleaseTest(unittest.TestCase):
                 raise listing
             return listing
         validation = {'scope': 'synthetic', 'checks': {'fixture': True}}
-        evidence = {'tree': 'c'*40, 'signed_aab_sha256': 'e'*64, 'comparison': {'identical_entries': 1},
+        evidence = {'tree': 'c'*40, 'signed_aab_sha256': 'e'*64,
+                    'comparison': {'identical_entries': 1, 'tested_apk_sha256': 'd'*64},
                     'qualification': {'checks': [{'status': 'PASS'}], 'certificate_sha256': 'f'*64, 'limitations': []}}
         for path in self.module.REPORT.iterdir():
             path.unlink()
@@ -475,7 +512,8 @@ class MaintainedReleaseTest(unittest.TestCase):
 
     def test_finalize_accepts_lightweight_tag_on_pinned_commit(self):
         self.finalize_with_tag_listing('a'*40+'\trefs/tags/v1.2.3')
-        self.assertEqual('PASS', json.loads((self.module.REPORT/'release-validation.json').read_text(encoding='utf-8'))['status'])
+        record = json.loads((self.module.REPORT/'release-validation.json').read_text(encoding='utf-8'))
+        self.assertEqual(('PASS', 'd'*64), (record['status'], record['tested_apk_sha256']))
         self.assertEqual(1, len(self.ls_remote))
 
     def test_run_uses_configured_repository_and_refuses_existing_log(self):
@@ -560,6 +598,7 @@ class MaintainedReleaseTest(unittest.TestCase):
         self.module.TESTED_APK = self.root/'tested.apk'
         with zipfile.ZipFile(self.module.TESTED_APK, 'w') as archive:
             archive.writestr('classes.dex', b'tested')
+        self.copy_universal()
         bundle = self.module.DELIVERY/'FuzeVPN-Android-v123-release-upload-signed.aab'
         with zipfile.ZipFile(bundle, 'w') as archive:
             archive.writestr('base/dex/classes.dex', b'different')
@@ -583,17 +622,20 @@ class MaintainedReleaseTest(unittest.TestCase):
                         for name, value in entries.items():
                             tested.writestr(name, value)
                         tested.writestr(extra, b'extra')
+                    self.copy_universal()
                     with self.assertRaisesRegex(RuntimeError, 'entries differ'):
                         self.module.compare()
                     self.assertFalse(receipt.exists())
             with zipfile.ZipFile(self.module.TESTED_APK, 'w') as tested:
                 tested.writestr('classes.dex', b'dex')
+            self.copy_universal()
             with self.assertRaisesRegex(RuntimeError, 'entries differ'):
                 self.module.compare()
             with zipfile.ZipFile(self.module.TESTED_APK, 'a') as tested:
                 tested.writestr('AndroidManifest.xml', b'APK format')
                 tested.writestr('assets/flutter_assets/a', b'asset')
                 tested.writestr('lib/arm64-v8a/libapp.so', b'native')
+            self.copy_universal()
             self.module.compare()
         data = json.loads(receipt.read_text(encoding='utf-8'))
         self.assertEqual((3, 1), (data['identical_entries'], data['native_identical']))
@@ -605,6 +647,7 @@ class MaintainedReleaseTest(unittest.TestCase):
         receipt = self.module.REPORT/'payload-comparison-vs-tested-apk.json'
         with zipfile.ZipFile(self.module.TESTED_APK, 'w') as tested:
             tested.writestr('classes.dex', b'dex')
+        self.copy_universal()
         with mock.patch.object(self.module, 'source_guard'):
             for extra in ('feature/dex/classes.dex', 'feature/lib/arm64-v8a/libextra.so',
                           'feature/assets/flutter_assets/extra', 'assets/flutter_assets/extra', None):
@@ -623,20 +666,43 @@ class MaintainedReleaseTest(unittest.TestCase):
                         self.module.compare()
                         self.assertEqual(1, json.loads(receipt.read_text(encoding='utf-8'))['identical_entries'])
 
-    def test_finalization_rechecks_legacy_comparisons_against_both_archives(self):
-        documents, _ = self.release_fixture()
-        with zipfile.ZipFile(self.module.TESTED_APK, 'a') as tested:
-            tested.writestr('assets/flutter_assets/extra', b'extra')
+    def test_compare_and_finalize_refuse_another_apk_even_with_matching_payload_and_updated_receipt(self):
         name = 'payload-comparison-vs-tested-apk.json'
-        self.replace_document(name, {**documents[name], 'tested_apk_sha256': self.module.sha(self.module.TESTED_APK)})
+        receipt = self.module.REPORT/name
+        for entry in ('resources.arsc', 'AndroidManifest.xml', 'META-INF/CERT.RSA'):
+            with self.subTest(entry=entry), mock.patch.object(self.module, 'source_guard'):
+                documents, _ = self.release_fixture()
+                receipt.unlink()
+                with zipfile.ZipFile(self.module.TESTED_APK, 'a') as tested:
+                    tested.writestr(entry, b'other APK')
+                with self.assertRaisesRegex(RuntimeError, 'campaign universal APK'):
+                    self.module.compare()
+                self.assertFalse(receipt.exists())
+                self.replace_document(name, {**documents[name], 'tested_apk_sha256': self.module.sha(self.module.TESTED_APK)})
+                with self.assertRaisesRegex(RuntimeError, 'campaign universal APK'):
+                    self.check_release()
+
+    def test_finalization_rechecks_legacy_comparisons_against_both_archives(self):
+        self.release_fixture(extra_apk_entry=True)
         with self.assertRaisesRegex(RuntimeError, 'entries differ'):
             self.check_release()
+
+    def test_bundle_signing_refuses_an_existing_public_version_on_another_commit(self):
+        self.built_bundle()
+        self.validate_campaign()
+        with (mock.patch.object(self.module, 'source_guard'), mock.patch.object(self.module, 'git', return_value='c'*40),
+              mock.patch.object(self.module, 'git_network', return_value='b'*40+'\trefs/tags/v1.2.3'),
+              mock.patch.object(self.module, 'run') as signer):
+            with self.assertRaisesRegex(RuntimeError, 'another commit'):
+                self.module.qualify()
+            signer.assert_not_called()
 
     def test_bundle_signing_requires_verified_validation_and_the_exact_build(self):
         unsigned = self.built_bundle()
         expected = self.module.sha(unsigned)
         report = self.module.REPORT
         with (mock.patch.object(self.module, 'source_guard'), mock.patch.object(self.module, 'git', return_value='c'*40),
+              mock.patch.object(self.module, 'git_network', return_value=''),
               mock.patch.object(self.module, 'run', side_effect=InterruptedError('synthetic signer')) as signer):
             with self.assertRaisesRegex(RuntimeError, 'coverage is missing'):
                 self.module.qualify()
@@ -699,6 +765,17 @@ class MaintainedReleaseTest(unittest.TestCase):
         with self.assertRaises(ValueError):
             self.module.local_validation()
         self.assertFalse((self.module.REPORT/'release-validation.json').exists())
+
+    def test_summary_after_the_run_is_still_refused(self):
+        directory, _ = self.canonical_fixture()
+        receipt = json.loads((self.module.REPORT/'project-validation.result.json').read_text(encoding='utf-8'))
+        end = datetime.fromisoformat(receipt['finished_utc'])
+        path = directory/'summary.json'
+        summary = json.loads(path.read_text(encoding='utf-8'))
+        summary['generatedAt'] = (end + timedelta(seconds=1)).isoformat()
+        self.replace_document('local-validation/summary.json', summary)
+        with self.assertRaisesRegex(RuntimeError, 'Canonical summary is outside this validation run'):
+            self.module.local_validation()
 
     def test_missing_font_result_cannot_reuse_summary_pass(self):
         directory, _ = self.canonical_fixture()
@@ -1009,11 +1086,18 @@ class GitHubApkReleaseTest(unittest.TestCase):
         self.fixture.validate_campaign()
         return apks
 
-    def sign(self):
+    def sign(self, listing='a'*40+'\trefs/tags/v1.2.3'):
         with (mock.patch.object(self.module, 'source_guard'), mock.patch.object(self.module, 'git', return_value='c'*40),
+              mock.patch.object(self.module, 'git_network', return_value=listing),
               mock.patch.object(self.module, 'run', side_effect=self.fake_run),
               contextlib.redirect_stdout(io.StringIO())):
             self.module.apk_sign()
+
+    def test_apk_sign_refuses_an_annotated_tag_collision_before_the_first_abi(self):
+        self.validated_build()
+        with self.assertRaisesRegex(RuntimeError, 'another commit'):
+            self.sign('d'*40+'\trefs/tags/v1.2.3\n'+'b'*40+'\trefs/tags/v1.2.3^{}')
+        self.assertEqual([], self.commands)
 
     def test_apk_build_runs_one_release_build_per_abi_from_the_pinned_source(self):
         shutil.rmtree(self.module.REPORT)

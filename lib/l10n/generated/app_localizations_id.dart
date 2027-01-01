@@ -2613,4 +2613,14 @@ class AppLocalizationsId extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Memuat favorit…';
+
+  @override
+  String get diagnostics_retryDisable => 'Coba nonaktifkan berbagi lagi';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Batas favorit tercapai. Hapus satu favorit untuk menambahkan yang lain.';
+
+  @override
+  String get locations_unavailableFavorites => 'Favorit yang tidak tersedia';
 }

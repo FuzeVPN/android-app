@@ -63,7 +63,7 @@ void main() {
       _app(
         controller,
         const TextScaler.linear(2),
-        home: AuthenticationPage(controller: controller),
+        home: AuthenticationPage.withRegistration(controller: controller),
       ),
     );
     Future<void> reveal(Finder finder) async {
@@ -146,8 +146,7 @@ void main() {
       unawaited(
         navigator.currentState!.push<void>(
           MaterialPageRoute<void>(
-            builder: (_) =>
-                AuthenticationPage(controller: controller, loginOnly: true),
+            builder: (_) => AuthenticationPage(controller: controller),
           ),
         ),
       );
@@ -242,7 +241,7 @@ void main() {
           _app(
             controller,
             TextScaler.noScaling,
-            home: AuthenticationPage(controller: controller),
+            home: AuthenticationPage.withRegistration(controller: controller),
           ),
         );
         final copy = AppLocalizations.of(
@@ -378,7 +377,7 @@ void main() {
           _app(
             controller,
             TextScaler.noScaling,
-            home: AuthenticationPage(controller: controller),
+            home: AuthenticationPage.withRegistration(controller: controller),
           ),
         );
         final copy = AppLocalizations.of(
@@ -465,8 +464,7 @@ void main() {
     unawaited(
       navigator.currentState!.push<void>(
         MaterialPageRoute<void>(
-          builder: (_) =>
-              AuthenticationPage(controller: controller, loginOnly: true),
+          builder: (_) => AuthenticationPage(controller: controller),
         ),
       ),
     );
@@ -600,7 +598,7 @@ Widget _app(
     data: MediaQuery.of(context).copyWith(textScaler: scaler),
     child: child!,
   ),
-  home: home ?? AuthenticationPage(controller: controller, loginOnly: true),
+  home: home ?? AuthenticationPage(controller: controller),
 );
 
 class _UiController extends ChangeNotifier implements VpnAppController {

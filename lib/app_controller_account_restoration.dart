@@ -1,5 +1,22 @@
 part of 'app_controller.dart';
 
+/// The device GET can outlive both the first /me request and admission.
+final class _RestoringDevices {
+  _RestoringDevices(this.deviceEpoch, this.doubt, _RequestBudget? previous)
+    : budget = previous ?? _RequestBudget();
+
+  final int deviceEpoch;
+  final DeviceDoubt? doubt;
+  final _RequestBudget budget;
+  late ListRead read;
+  late void Function() check;
+  late Future<DeviceList> result;
+  int generation = 0;
+  // A non-null value marks a request still waiting for a reply or lost
+  // in transport. Even a refusal from the service counts as a reply.
+  int? unansweredOn;
+}
+
 /// Reading storage can lead to restoring an account. Publication releases
 /// both owners together. A failed restoration releases only its own claim,
 /// so a retry still reading storage remains visible to the user.
@@ -7,6 +24,9 @@ final class _AccountLoad {
   Object? _reader;
   Object? _owner;
   bool get busy => _reader != null || _owner != null;
+
+  // Only while a refused account is being replaced by its guest.
+  _RequestBudget? guestDevices;
 
   // A transient read failure preserves any known access for native logout.
   ({AuthSession? session, bool retry})? _saved;
@@ -376,21 +396,85 @@ extension _AccountRestoration on VpnAppController {
           return save();
         });
 
-    Future<DeviceList> readDevices() => _resendPassingRefusal(
-      () => _authorized(_api.listDevices, check: check),
-      check: check,
-      harmless: true,
-    );
-
     final offline = _restoration.offline;
-    final devicesRead = _devices.begin(operation);
-    final doubt = _inventory.settleableDoubt;
+    final held = offline?.devices;
+    offline?.devices = null;
+    // A refused /me can replace a guest while its device GET waits. The
+    // old authorization ends, but the replacement owes the same short wait
+    // and has only the remaining sends of that list.
+    final previous = _deviceDelay;
+    final deferred =
+        expectedUserId != null &&
+            _guestResuming &&
+            previous != null &&
+            _currentLineage(previous.lineage) &&
+            identical(previous.budget, _restoration.guestDevices)
+        ? previous
+        : null;
+    final work =
+        held != null && held.deviceEpoch == deviceEpoch && held.read.current
+        ? held
+        : _RestoringDevices(
+            deviceEpoch,
+            _inventory.settleableDoubt,
+            deferred?.budget,
+          );
+    final devicesRead = work.read = _devices.begin(operation);
+    work.check = check;
+
+    Future<DeviceList> readDevices() {
+      final request = ++work.generation;
+      void current() {
+        if (request != work.generation) throw const SessionOperationCancelled();
+        work.check();
+      }
+
+      Future<DeviceList> send(String token) async {
+        work.unansweredOn = offline?.handshakes ?? 0;
+        try {
+          final list = await _api.listDevices(token);
+          if (request == work.generation) work.unansweredOn = null;
+          return list;
+        } catch (error) {
+          if (request == work.generation &&
+              (error is! ApiNetworkException || error.clientDefect)) {
+            work.unansweredOn = null;
+          }
+          rethrow;
+        }
+      }
+
+      Future<DeviceList> start() => _readDeviceList(
+        check: current,
+        send: send,
+        budget: work.budget,
+      );
+
+      Future<DeviceList> resumeGuestRead() async {
+        if (deferred != null &&
+            !work.budget.exhausted &&
+            identical(deferred.reader, _deviceDelay?.reader)) {
+          final left = deferred.until - _monotonicNow();
+          if (left > Duration.zero && left <= const Duration(seconds: 5)) {
+            await _migrationDelay(left);
+            current();
+            if (identical(deferred.reader, _deviceDelay?.reader)) {
+              _deviceDelay = null;
+            }
+          }
+        }
+        return start();
+      }
+
+      return work.result = deferred == null ? start() : resumeGuestRead();
+    }
+
     bool published = false;
     try {
       // The devices are asked right behind the profile: the account opens after
       // the longer of the two requests, not their sum.
       final askedProfile = _restoreProfileOrFindTunnel(check);
-      final askedDevices = readDevices()..ignore();
+      if (!identical(work, held)) readDevices().ignore();
       final restoredProfile = await askedProfile;
       check();
       final userId = restoredProfile.userId;
@@ -469,16 +553,17 @@ extension _AccountRestoration on VpnAppController {
       DeviceList restoredDevices = const DeviceList(limit: 2, devices: []);
       var listed = false;
       var silent = false;
+      final displaced =
+          work.unansweredOn != null &&
+          work.unansweredOn != (offline?.handshakes ?? 0) &&
+          !work.budget.exhausted;
+      final reading = displaced ? readDevices() : work.result;
       try {
-        // A prepared tunnel offered meanwhile may have taken away the network
-        // that carried the first request.
-        restoredDevices =
-            await (offline?.account == null ? askedDevices : readDevices())
-                .timeout(VpnDeviceDoubt._doubtWait);
+        restoredDevices = await reading.timeout(VpnDeviceDoubt._doubtWait);
         check();
         listed = true;
       } on TimeoutException {
-        // Asked again below, once the account is shown.
+        // Continued below, once the account is shown.
         check();
         silent = true;
       } on ApiFailure catch (error) {
@@ -501,14 +586,13 @@ extension _AccountRestoration on VpnAppController {
         );
 
         try {
-          migration = await _sessionStore.readLocationMigration(
+          migration = await _loadStoredMigration(
             userId: userId,
             deviceId: restoredDevice,
+            session: operation,
+            check: check,
           );
           check();
-          if (migration != null && migration.deviceId != restoredDevice) {
-            throw const CorruptLocationMigration();
-          }
           // A ready POST may have been stored just before process death.
           // The device list just read can complete its final check even if
           // the selected protocol is no longer offered at the destination.
@@ -546,7 +630,7 @@ extension _AccountRestoration on VpnAppController {
       currentDeviceId = restoredDevice;
       if (devicesRead.current) {
         if (listed) {
-          _publishDevices(restoredDevices, doubt);
+          _publishDevices(restoredDevices, work.doubt);
         } else {
           deviceList = restoredDevices;
           _inventory.restoreFailed();
@@ -576,7 +660,22 @@ extension _AccountRestoration on VpnAppController {
       }
       _noticeClockAhead(session);
       _tellDeviceRemoved();
-      if (silent) unawaited(_refreshDevices(quiet: true));
+      if (silent && devicesRead.current) {
+        // The five-second limit releases the UI, not the retry budget. Keep
+        // a scheduled retry or the last send. A transport loss during the
+        // storage reads above needs the same retry as one just afterwards.
+        unawaited(
+          _refreshDevices(
+            quiet: true,
+            resume: (read) {
+              work.check = read.check;
+              return work.unansweredOn != null && !work.budget.exhausted
+                  ? readDevices()
+                  : reading;
+            },
+          ),
+        );
+      }
       // Every account publication ends here: a catalogue missed before it
       // (offline start, failed reload) is loaded now, in the background.
       _reloadCatalogueIfMissing();
@@ -586,6 +685,24 @@ extension _AccountRestoration on VpnAppController {
       return true;
     } on ApiFailure catch (error) {
       check();
+      // A prepared start can outlast the first /me. Only its automatic
+      // retry may take over this same read, with its answer or pending wait.
+      if (offline != null &&
+          _ownsOfflineStart(offline) &&
+          (offline.retryOwed || (offline.attempt != null && isConnecting)) &&
+          devicesRead.current &&
+          error is ApiNetworkException &&
+          !error.clientDefect) {
+        offline.devices = work;
+        work.check = () {
+          devicesRead.check();
+          if (!_ownsOfflineStart(offline) ||
+              !identical(offline.devices, work) ||
+              _deviceEpoch != deviceEpoch) {
+            throw const SessionOperationCancelled();
+          }
+        };
+      }
       if (_isUnauthorized(error) && expectedUserId == null) {
         final refused = _session!;
         if (identical(refused, _registeredSession)) {
@@ -604,7 +721,14 @@ extension _AccountRestoration on VpnAppController {
             operation.check();
             // The guest may reenter restoration with the same device binding.
             _restoration.release(owner);
-            return await _settleExpiredSession(refused, operation);
+            _restoration.guestDevices = work.budget;
+            try {
+              return await _settleExpiredSession(refused, operation);
+            } finally {
+              if (identical(_restoration.guestDevices, work.budget)) {
+                _restoration.guestDevices = null;
+              }
+            }
           }
         }
       }

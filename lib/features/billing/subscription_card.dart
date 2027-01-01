@@ -291,8 +291,7 @@ class _SubscriptionPaywallPageState extends State<SubscriptionPaywallPage>
 
   void _signIn() => Navigator.of(context).push<void>(
     MaterialPageRoute<void>(
-      builder: (_) =>
-          AuthenticationPage(controller: widget.controller, loginOnly: true),
+      builder: (_) => AuthenticationPage(controller: widget.controller),
     ),
   );
 

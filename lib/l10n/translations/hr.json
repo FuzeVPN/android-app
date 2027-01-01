@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Čeka se mreža",
     "status_waitingNetworkDetail": "Mreža nije dostupna. VPN će provjeriti vezu kad mreža ponovno bude dostupna.",
     "locations_favoriteLoadFailed": "Favorite nije bilo moguće učitati. Pokušajte ponovo.",
-    "locations_favoritesLoading": "Učitavanje favorita…"
+    "locations_favoritesLoading": "Učitavanje favorita…",
+    "diagnostics_retryDisable": "Pokušaj ponovo isključiti dijeljenje",
+    "locations_favoriteLimit": "Dosegnuli ste ograničenje broja favorita. Uklonite jedan favorit da biste dodali drugi.",
+    "locations_unavailableFavorites": "Nedostupni favoriti"
   },
   "android": {
     "vpn_notification_channel": "VPN veza",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Čeka se mreža · %1$s",
     "vpn_tile_waiting_network": "Čeka se mreža · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Aplikacija se od ažuriranja nije uspjela povezati ni s jednim poslužiteljem: Android joj ponekad blokira pristup mreži. Ponovo pokrenite uređaj."
+    "vpn_network_cut_by_update": "Aplikacija se od ažuriranja nije uspjela povezati ni s jednim poslužiteljem: Android joj ponekad blokira pristup mreži. Ponovo pokrenite uređaj.",
+    "vpn_protocol_automatic": "Automatski"
   },
   "countries": {
     "AC": "Otok Ascension",

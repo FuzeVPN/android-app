@@ -364,14 +364,20 @@ Le champ facultatif `acknowledgement_status: "processing"` d’une réponse
 
 Le passage en arrière-plan suspend les relances. Au retour, un achat déjà
 en cours de traitement conserve son budget de reprises et attend le délai
-prévu ; les callbacks SDK répétés ne contournent pas cette limite. Un achat
-encore `processing` une fois ce budget épuisé est rapproché au retour suivant
-au premier plan, comme tout achat non réglé : sa vérification reprend avec un
-nouveau budget. Une déconnexion ou un
-changement de compte invalide les opérations, les timers et les réponses en
+prévu. Les callbacks SDK répétés ne contournent pas cette limite. Si le statut
+reste `processing` après la dernière tentative, l’application propose
+« Restaurer les achats » et empêche un second achat. Au retour suivant au
+premier plan, la vérification reprend avec un nouveau budget. Une déconnexion
+ou un changement de compte invalide les opérations, les timers et les réponses en
 cours. Une reprise manuelle via « Restaurer les achats » permet de relire les
 achats détenus et de les soumettre à nouveau à l’API. Le client ne maintient pas
 une boucle sans limite et ne transmet pas un résultat tardif au nouveau compte.
+
+Si plusieurs reçus restent à vérifier, le message de l’invité et le motif
+de blocage de l’achat donnent la priorité au paiement en attente, puis à une
+vérification qui dispose encore de tentatives. Une fois les tentatives épuisées,
+ils proposent de restaurer les achats. La vérification d’un autre reçu sans
+accès ne masque pas cette indication. Chaque reçu conserve son propre délai.
 
 Android rapproche les achats après l’établissement d’une session, lors du
 retour au premier plan et à la demande de restauration. Si une opération est

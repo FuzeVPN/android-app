@@ -156,6 +156,42 @@ void main() {
     );
 
     _locationsTest(
+      'incompatible P2P groups keep their badge and stay unselectable',
+      (tester, h) async {
+        h.controller.protocolPreference = ProtocolPreference.openVpn;
+        await h.mount(tester, searchAll: false);
+        await _tap(tester, 'locations-filter-p2p');
+        await tester.pumpAndSettle();
+        for (final id in ['country-BR', 'city-BR-sao paulo']) {
+          expect(badge(id), findsOneWidget);
+          expect(
+            tester.widget<InkWell>(find.byKey(ValueKey('select-$id'))).onTap,
+            isNull,
+          );
+          expect(
+            find.text('Aucun serveur compatible disponible.'),
+            findsOneWidget,
+          );
+          await _tap(tester, 'browse-$id');
+          await tester.pumpAndSettle();
+        }
+        expect(badge('location-sao-paulo-01'), findsOneWidget);
+        expect(h.tunnel.actions, isEmpty);
+      },
+      setup: (h) => h.api.catalog = const [
+        _paris,
+        Location(
+          id: 'sao-paulo-01',
+          city: 'São Paulo',
+          countryCode: 'BR',
+          displayName: 'São Paulo',
+          supportedProtocols: {VpnProtocol.wireGuard},
+          p2pAllowed: true,
+        ),
+      ],
+    );
+
+    _locationsTest(
       'in All, a group shows the badge only when the server it selects allows P2P',
       (tester, h) async {
         await h.mount(tester, searchAll: false);
@@ -1100,6 +1136,96 @@ void main() {
   );
 
   _locationsTest(
+    '500 missing favorites allow one explicit removal before adding another',
+    (tester, h) async {
+      await h.mount(tester);
+      final add = find.byKey(const ValueKey('favorite-location-paris-01'));
+      expect(find.textContaining('500 / 500'), findsOneWidget);
+      expect(tester.widget<IconButton>(add).onPressed, isNull);
+      await h.controller.toggleFavoriteLocation(_paris);
+      expect(h.controller.favoritesSaveFailed, isFalse);
+      expect(h.preferences.favorites, hasLength(500));
+
+      await _tap(tester, 'locations-unavailable-favorites');
+      await tester.pumpAndSettle();
+      expect(find.text('gone-0'), findsOneWidget);
+      expect(find.text('gone-99'), findsNothing); // Built as the list scrolls.
+      await _tap(tester, 'remove-unavailable-favorite-gone-0');
+      await tester.pumpAndSettle();
+      expect(h.preferences.favorites, hasLength(499));
+      expect(h.preferences.favorites, isNot(contains('gone-0')));
+      expect(find.textContaining('500 / 500'), findsNothing);
+      await _tap(tester, 'favorite-location-paris-01');
+      await tester.pumpAndSettle();
+      expect(h.preferences.favorites, hasLength(500));
+      expect(h.preferences.favorites, contains(_paris.id));
+      expect(tester.widget<IconButton>(add).onPressed, isNotNull);
+      expect(h.tunnel.actions, isEmpty);
+      expect(h.preferences.selectedWrites, isEmpty);
+    },
+    setup: (h) =>
+        h.preferences.favorites = {for (var i = 0; i < 500; ++i) 'gone-$i'},
+  );
+
+  _locationsTest(
+    'a filter hides available favorites without making them removable as absent',
+    (tester, h) async {
+      await h.mount(tester, searchAll: false);
+      await _tap(tester, 'locations-filter-favorites');
+      await tester.enterText(
+        find.byKey(const ValueKey('locations-search')),
+        'Allemagne',
+      );
+      await tester.pumpAndSettle();
+      await _tap(tester, 'locations-unavailable-favorites');
+      await tester.pumpAndSettle();
+      expect(find.text(_paris.id), findsOneWidget);
+      expect(find.text(_saoPaulo.id), findsNothing);
+
+      // The listed server comes back before the user presses the star.
+      h.api.catalog = _catalog;
+      await h.controller.refreshLocations();
+      await tester.pumpAndSettle();
+      await _tap(tester, 'remove-unavailable-favorite-paris-01');
+      await tester.pumpAndSettle();
+      expect(h.preferences.favorites, {_paris.id, _saoPaulo.id});
+      expect(h.controller.unavailableFavoriteIds, isEmpty);
+      expect(
+        find.byKey(const ValueKey('locations-unavailable-favorites')),
+        findsNothing,
+      );
+    },
+    setup: (h) {
+      h.preferences.favorites = {_paris.id, _saoPaulo.id};
+      h.api.catalog = [_saoPaulo, _frankfurt];
+    },
+  );
+
+  _locationsTest(
+    'a failed removal of an unavailable favorite restores its identifier',
+    (tester, h) async {
+      await h.mount(tester, searchAll: false);
+      await _tap(tester, 'locations-filter-favorites');
+      await tester.pumpAndSettle();
+      expect(find.text('Vos favoris, à portée de main'), findsNothing);
+      await _tap(tester, 'locations-unavailable-favorites');
+      await tester.pumpAndSettle();
+      await _tap(tester, 'remove-unavailable-favorite-gone');
+      await tester.pumpAndSettle();
+      expect(h.controller.unavailableFavoriteIds, ['gone']);
+      expect(h.preferences.favorites, {'gone'});
+      expect(
+        find.byKey(const ValueKey('locations-favorite-error')),
+        findsOneWidget,
+      );
+    },
+    setup: (h) {
+      h.preferences.favorites = {'gone'};
+      h.preferences.failWrite = true;
+    },
+  );
+
+  _locationsTest(
     'favorites filter adds removes and explains the empty state without selecting',
     (tester, h) async {
       await h.mount(tester);
@@ -1468,14 +1594,11 @@ void main() {
             await choosing;
             h.preferences.failSelectedWrite = false;
           }
-          expect(
-            h.controller.notice?.messageKey,
-            switch (unsaved) {
-              'unread' => 'notice.choicesUnread.message',
-              'not written' => 'notice.preferenceSave.message',
-              _ => null,
-            },
-          );
+          expect(h.controller.notice?.messageKey, switch (unsaved) {
+            'unread' => 'notice.choicesUnread.message',
+            'not written' => 'notice.preferenceSave.message',
+            _ => null,
+          });
           h.preferences
             ..selectedReadFailure = null
             ..selectedWrites.clear();
@@ -1715,6 +1838,39 @@ void main() {
       ),
       findsNothing,
     );
+  });
+
+  _locationsTest('an unconfirmed stop needs consent before moving', (
+    tester,
+    h,
+  ) async {
+    await h.mount(tester);
+    await _tap(tester, 'select-location-sao-paulo-01');
+    await tester.pumpAndSettle();
+    expect(
+      find.text('Le VPN va tenter une connexion à São Paulo.'),
+      findsOneWidget,
+    );
+    h.tunnel.observed = VpnRuntimeState.fromWire(const {
+      'status': 'error',
+      'protocol': 'wireguard',
+      'location_id': 'paris-01',
+      'message_code': 'wireguard_stop_timeout',
+    });
+    h.tunnel.events.add(h.tunnel.observed);
+    await tester.pumpAndSettle();
+    await _tap(tester, 'location-change-confirm');
+    await tester.pumpAndSettle();
+    expect(h.tunnel.actions, isEmpty);
+    expect(
+      find.text(
+        'Le VPN va se déconnecter, puis tenter une connexion à São Paulo.',
+      ),
+      findsOneWidget,
+    );
+    await _tap(tester, 'location-change-cancel');
+    await tester.pumpAndSettle();
+    expect(h.tunnel.actions, isEmpty);
   });
 
   // The tile, Android or another screen acted while the question was open:
@@ -2012,6 +2168,40 @@ void main() {
   );
 
   _locationsTest(
+    'recovery samples reuse hidden search results until the catalogue changes',
+    (tester, h) async {
+      await h.mount(tester);
+      final search = find.byKey(const ValueKey('locations-search'));
+      await tester.enterText(search, 'frankfurt');
+      h.tunnel.observed = const VpnRuntimeState(
+        phase: VpnRuntimePhase.connecting,
+        protocol: VpnProtocol.wireGuard,
+        messageCode: 'wireguard_recovering',
+        locationId: 'paris-01',
+      );
+      h.tunnel.events.add(h.tunnel.observed);
+      await tester.pumpAndSettle();
+      await h.mount(tester, isActive: false);
+      final first = find.byKey(const ValueKey('location-frankfurt-01'));
+      final row = tester.widget<LocationRow>(first);
+      for (var i = 0; i < 3; i++) {
+        h.tunnel.events.add(h.tunnel.observed);
+        await tester.pumpAndSettle();
+        expect(tester.widget<LocationRow>(first), same(row));
+      }
+      h.api.catalog = [_paris, _frankfurtTwo];
+      await h.controller.refreshLocations();
+      await h.mount(tester);
+      expect(tester.widget<TextField>(search).controller!.text, 'frankfurt');
+      expect(first, findsNothing);
+      expect(
+        find.byKey(const ValueKey('location-frankfurt-02')),
+        findsOneWidget,
+      );
+    },
+  );
+
+  _locationsTest(
     'search and filter survive controller updates and the page rebuild',
     (tester, h) async {
       await h.controller.toggleFavoriteLocation(_saoPaulo);
@@ -2179,12 +2369,12 @@ void main() {
     expect(find.text('Actualiser'), findsOneWidget);
   }, setup: (h) => h.api.catalog = []);
 
-  _locationsTest('a phone pulls the page instead of a refresh button', (
+  _locationsTest('a phone can still pull the page to refresh', (
     tester,
     h,
   ) async {
     await h.mount(tester, searchAll: false);
-    expect(find.byKey(const ValueKey('locations-refresh')), findsNothing);
+    expect(find.byKey(const ValueKey('locations-refresh')), findsOneWidget);
     final int before = h.api.reads;
     await tester.fling(
       find.byKey(const ValueKey('locations-filter-all')),
@@ -2194,6 +2384,41 @@ void main() {
     await tester.pumpAndSettle();
     expect(h.api.reads, before + 1);
   });
+
+  for (final width in [412.0, 900.0]) {
+    _locationsTest(
+      'Tab and Enter refresh a loaded catalogue at ${width}dp and leave '
+      'the filter checked',
+      (tester, h) async {
+        tester.view.physicalSize = Size(width, 915);
+        await h.mount(tester, searchAll: false);
+        final filter = find.byKey(const ValueKey('locations-filter-p2p'));
+        final refresh = find.byKey(const ValueKey('locations-refresh'));
+        await _tap(tester, 'locations-filter-p2p');
+        await tester.pumpAndSettle();
+        Focus.of(
+          tester.element(
+            find.descendant(of: filter, matching: find.byType(Text)),
+          ),
+        ).requestFocus();
+        await tester.pump();
+        await tester.sendKeyEvent(LogicalKeyboardKey.tab);
+        await tester.pumpAndSettle();
+        expect(focusIsIn(refresh), isTrue);
+        final chip = tester.widget<ChoiceChip>(filter);
+        expect(chip.selected, isTrue);
+        expect(chip.showCheckmark, isTrue);
+        expect(chip.avatar, isNull);
+        final before = h.api.reads;
+        await tester.sendKeyEvent(LogicalKeyboardKey.enter);
+        await tester.pumpAndSettle();
+        expect(h.api.reads, before + 1);
+        expect(focusIsIn(refresh), isTrue);
+        expect(tester.widget<ChoiceChip>(filter).selected, isTrue);
+      },
+      setup: (h) => h.api.catalog = _p2pCatalog,
+    );
+  }
 
   _locationsTest(
     'an empty catalogue can retry and loading never displays a false empty state',

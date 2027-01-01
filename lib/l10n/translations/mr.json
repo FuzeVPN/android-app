@@ -833,7 +833,10 @@
     "status_waitingNetwork": "नेटवर्कची प्रतीक्षा करत आहे",
     "status_waitingNetworkDetail": "कोणतेही नेटवर्क उपलब्ध नाही. नेटवर्क परत आल्यावर VPN कनेक्शनची पडताळणी करेल.",
     "locations_favoriteLoadFailed": "आवडती स्थाने लोड करता आली नाहीत. पुन्हा प्रयत्न करा.",
-    "locations_favoritesLoading": "आवडती स्थाने लोड होत आहेत…"
+    "locations_favoritesLoading": "आवडती स्थाने लोड होत आहेत…",
+    "diagnostics_retryDisable": "शेअर करणे बंद करण्यासाठी पुन्हा प्रयत्न करा",
+    "locations_favoriteLimit": "आवडत्या स्थानांची यादी भरली आहे. दुसरे स्थान जोडण्यासाठी एक स्थान काढा.",
+    "locations_unavailableFavorites": "उपलब्ध नसलेली आवडती स्थाने"
   },
   "android": {
     "vpn_notification_channel": "VPN कनेक्शन",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "नेटवर्कची प्रतीक्षा करत आहे · %1$s",
     "vpn_tile_waiting_network": "नेटवर्कची प्रतीक्षा करत आहे · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "अपडेट झाल्यापासून ॲपचा कोणत्याही सर्व्हरशी संपर्क झालेला नाही. Android कधीकधी ॲपचे नेटवर्क ब्लॉक करते. डिव्हाइस रीस्टार्ट करा."
+    "vpn_network_cut_by_update": "अपडेट झाल्यापासून ॲपचा कोणत्याही सर्व्हरशी संपर्क झालेला नाही. Android कधीकधी ॲपचे नेटवर्क ब्लॉक करते. डिव्हाइस रीस्टार्ट करा.",
+    "vpn_protocol_automatic": "स्वयंचलित"
   },
   "countries": {
     "AC": "अ‍ॅसेन्शियन बेट",

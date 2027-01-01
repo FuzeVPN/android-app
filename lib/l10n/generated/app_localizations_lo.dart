@@ -2582,4 +2582,14 @@ class AppLocalizationsLo extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'ກຳລັງໂຫຼດລາຍການທີ່ມັກ…';
+
+  @override
+  String get diagnostics_retryDisable => 'ລອງປິດການແບ່ງປັນອີກຄັ້ງ';
+
+  @override
+  String get locations_favoriteLimit =>
+      'ລາຍການທີ່ມັກເຕັມແລ້ວ. ລຶບໜຶ່ງລາຍການເພື່ອເພີ່ມລາຍການໃໝ່.';
+
+  @override
+  String get locations_unavailableFavorites => 'ລາຍການທີ່ມັກທີ່ບໍ່ພ້ອມໃຊ້';
 }

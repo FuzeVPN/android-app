@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">ממתין לרשת · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">האפליקציה לא הצליחה להתחבר לאף שרת מאז שעודכנה: לפעמים Android חוסם את הגישה שלה לרשת. הפעל מחדש את המכשיר.</string>
+    <string name="vpn_protocol_automatic">אוטומטי</string>
 </resources>

@@ -116,10 +116,18 @@ message devenu caduc disparaît (l’écran rappelle alors la vérification si e
 est exigée) ; un nouveau refus sans délai, ou avec un délai nul, reste expliqué
 sans bloquer. Quand l’échec d’annulation a fait perdre le contexte du
 formulaire, le bouton « Résoudre la vérification » ou la reprise le recharge
-avant d’ouvrir le défi ; si le ticket a expiré entre-temps, l’écran l’indique
-sans appel serveur. Ces gardes appartiennent à l’intention : une annulation
-confirmée, une conversion reconnue ou une nouvelle intention les efface, et
-elles ne survivent pas à l’arrêt du processus.
+avant d’ouvrir le défi.
+
+L’écran garde la première échéance entre celle du ticket et celle du
+formulaire, même après une annulation refusée. Si la tentative expire pendant
+une vérification Turnstile, il retire le défi, écarte toute preuve tardive
+et propose « Continuer avec Google » sans attendre une nouvelle action.
+Le redémarrage vérifie d’abord si la conversion de l’invité a abouti et
+annule la tentative précédente avant tout nouveau choix. L’expiration de la
+seule preuve permet de refaire le défi tant que la tentative reste valable.
+Le délai imposé par le serveur et l’exigence d’une preuve appartiennent à cette tentative.
+Une annulation confirmée, une conversion reconnue ou un nouveau départ les
+efface. Ils ne survivent pas à l’arrêt du processus.
 
 Ces réponses sont exigées par le client Android. Le contrat et la
 configuration du serveur doivent être contrôlés dans son propre projet ;
@@ -153,10 +161,10 @@ dit la connexion Google indisponible, ou ce que montre le réseau du téléphone
 | `google_auth_disabled`, `google_unavailable` (**503**) | Connexion Google indisponible | Vérifier la tentative |
 | `unauthorized` (**401**), **408**, autre **5xx**, réseau | Résultat inconnu | Vérifier la tentative |
 
-« Recommencer » est « Continuer avec Google » : un refus définitif n’est plus
-proposé à la vérification, qui ne montrerait que le même refus. Le ticket est
-quand même annulé côté API, sauf s’il est déjà expiré, consommé ou inconnu
-(`google_invalid_identity`).
+Après un refus définitif, l’écran propose « Continuer avec Google » pour
+recommencer. Même si la tentative exigeait une vérification Turnstile,
+le contrôleur oublie sa preuve et retire le bouton de vérification. Il
+conserve le ticket pour l’annulation qui précède le nouveau choix.
 
 Un `429` ou un `503` dont le `Retry-After` ne dépasse pas cinq secondes est
 d’abord renvoyé, deux fois au plus, avant d’afficher ce tableau ; pas une demande
@@ -186,10 +194,14 @@ encore la décrire : étape de continuation, échéance non atteinte, même sess
 et aucun refus définitif déjà reçu (voir [Refus du serveur](#refus-du-serveur)).
 Sinon (aucun compte Google à sélectionner, réponse de vérification perdue,
 tentative expirée ou refusée), l’écran propose « Continuer avec Google », qui
-annule d’abord l’intention côté API puis
-relance un choix. Une demande de code par e-mail reste liée à l’intention : si
-l’annulation est refusée, la reprise rouvre le champ du code avec le délai de
-renvoi en cours. Les refus `google_context_expired`, `google_context_consumed`
+annule d’abord l’intention côté API puis relance un choix.
+
+Dès la demande de code par e-mail, un indicateur d’attente remplace le
+formulaire. Retour et Annuler restent disponibles. Si le serveur envoie
+le code mais refuse l’annulation, la reprise rouvre le champ du code avec
+le délai de renvoi en cours.
+
+Les refus `google_context_expired`, `google_context_consumed`
 (contexte déjà consommé par une finalisation dont la réponse a été perdue) et
 `google_invalid_identity` (le serveur efface une tentative 24 h après son
 échéance et ne connaît plus son ticket : l’app fermée pendant une connexion

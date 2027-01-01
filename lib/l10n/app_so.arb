@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Shabakad ayaa la sugayaa",
   "status_waitingNetworkDetail": "Shabakad ma jirto. VPN-ku wuu hubin doonaa xidhiidhka marka shabakaddu dib u soo noqoto.",
   "locations_favoriteLoadFailed": "Kuwa la jecel yahay lama soo rari karin. Isku day mar kale.",
-  "locations_favoritesLoading": "Kuwa la jecel yahay waa la soo rarayaa…"
+  "locations_favoritesLoading": "Kuwa la jecel yahay waa la soo rarayaa…",
+  "diagnostics_retryDisable": "Mar kale isku day inaad joojiso wadaagista",
+  "locations_favoriteLimit": "Liiska kuwa la jecel yahay wuu buuxaa. Ka saar hal goob si aad mid kale ugu darto.",
+  "locations_unavailableFavorites": "Goobaha la jecel yahay ee aan la heli karin"
 }

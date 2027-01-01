@@ -2563,4 +2563,14 @@ class AppLocalizationsAr extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'جارٍ تحميل المفضلة…';
+
+  @override
+  String get diagnostics_retryDisable => 'إعادة محاولة إيقاف المشاركة';
+
+  @override
+  String get locations_favoriteLimit =>
+      'بلغت الحد الأقصى للمواقع المفضلة. أزِل موقعًا من المفضلة لإضافة موقع آخر.';
+
+  @override
+  String get locations_unavailableFavorites => 'المواقع المفضلة غير المتاحة';
 }

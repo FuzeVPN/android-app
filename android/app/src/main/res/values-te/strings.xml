@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">నెట్‌వర్క్ కోసం వేచి ఉంది · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">అప్‌డేట్ అయినప్పటి నుండి యాప్ ఏ సర్వర్‌కూ కనెక్ట్ కాలేదు. Android కొన్నిసార్లు యాప్ నెట్‌వర్క్‌ను బ్లాక్ చేస్తుంది. పరికరాన్ని రీస్టార్ట్ చేయండి.</string>
+    <string name="vpn_protocol_automatic">స్వయంచాలక</string>
 </resources>

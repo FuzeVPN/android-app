@@ -2625,4 +2625,15 @@ class AppLocalizationsOr extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'ମନପସନ୍ଦ ଅବସ୍ଥାନ ଲୋଡ୍ ହେଉଛି…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'ସେୟାର କରିବା ବନ୍ଦ କରିବାକୁ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ';
+
+  @override
+  String get locations_favoriteLimit =>
+      'ମନପସନ୍ଦ ଅବସ୍ଥାନର ସୀମା ପୂର୍ଣ୍ଣ ହୋଇଛି। ଆଉ ଗୋଟିଏ ଯୋଡ଼ିବାକୁ ମନପସନ୍ଦରୁ ଗୋଟିଏ ହଟାନ୍ତୁ।';
+
+  @override
+  String get locations_unavailableFavorites => 'ଉପଲବ୍ଧ ନଥିବା ମନପସନ୍ଦ ଅବସ୍ଥାନ';
 }

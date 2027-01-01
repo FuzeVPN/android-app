@@ -9,6 +9,7 @@ import '../../app_theme.dart';
 import '../../core/device_profile.dart';
 import '../../core/diagnostics.dart';
 import '../../core/excluded_apps.dart';
+import '../../core/favorite_locations.dart';
 import '../../core/location_grouping.dart';
 import '../../core/location_presentation.dart';
 import '../../core/models.dart';

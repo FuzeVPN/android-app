@@ -3,6 +3,11 @@ package com.fuzevpn.android
 import android.content.Context
 import android.util.Log
 import io.flutter.plugin.common.MethodCall
+import java.util.UUID
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.sync.Mutex
+import kotlinx.coroutines.sync.withLock
+import org.json.JSONObject
 
 // Keep both parts of the same start together. The launcher can change while this tunnel runs.
 internal data class TunnelExclusions(val applied: List<String>, val skipped: List<String>) {
@@ -24,10 +29,11 @@ internal class BridgePreferences(
     private val sessionLifecycle: SessionLifecycle,
 ) {
     private val installedApps = InstalledApps(appContext)
+    val reviews = ReviewPromptStorage(store)
     // The saved list is read and rewritten by a tunnel start, and written by Flutter.
     private val excludedAppsLock = Any()
 
-    private fun readString(key: SecureAppPreference) = BridgeOperation { readPreference(key) }
+    private fun readString(key: SecureAppPreference) = storageReadOperation { readPreference(key) }
     private fun MethodCall.writeString(key: SecureAppPreference) = writeArgs { args ->
         writePreference(key, args.requiredString(VALUE))
     }
@@ -35,9 +41,9 @@ internal class BridgePreferences(
     fun operation(call: MethodCall, sessionTicket: Long): BridgeOperation? = when (call.method) {
         "storageReadThemeMode" -> readString(SecureAppPreference.THEME_MODE)
         "storageWriteThemeMode" -> call.writeString(SecureAppPreference.THEME_MODE)
-        "storageReadReviewPrompt" -> readString(SecureAppPreference.REVIEW_PROMPT)
-        "storageWriteReviewPrompt" -> call.writeString(SecureAppPreference.REVIEW_PROMPT)
-        "storageReadLocale" -> BridgeOperation {
+        "storageReadReviewPrompt" -> BridgeOperation { reviews.read() }
+        "storageWriteReviewPrompt" -> call.writeArgs { reviews.write(it.requiredString(VALUE)) }
+        "storageReadLocale" -> storageReadOperation {
             NativeLocalePolicy.canonicalTag(readPreference(SecureAppPreference.LOCALE))
         }
         "storageWriteLocale" -> call.writeArgs { writeStoredLocale(it[VALUE]) }
@@ -45,7 +51,7 @@ internal class BridgePreferences(
         "storageWriteProtocol" -> call.writeString(SecureAppPreference.SELECTED_PROTOCOL)
         "storageReadLocation" -> readString(SecureAppPreference.SELECTED_LOCATION)
         "storageWriteLocation" -> call.writeString(SecureAppPreference.SELECTED_LOCATION)
-        "storageReadFavoriteLocations" -> BridgeOperation {
+        "storageReadFavoriteLocations" -> storageReadOperation {
             FavoriteLocations.decode(readPreference(SecureAppPreference.FAVORITE_LOCATIONS))
         }
         "storageWriteFavoriteLocations" -> call.writeArgs { args ->
@@ -54,7 +60,7 @@ internal class BridgePreferences(
         }
         // Split tunneling: the saved list applies from the next connection; the apps offered are those
         // with an icon in the launcher.
-        "storageReadExcludedApps" -> BridgeOperation {
+        "storageReadExcludedApps" -> storageReadOperation {
             SplitTunnelPolicy.decode(readPreference(SecureAppPreference.EXCLUDED_APPS), appContext.packageName)
         }
         "storageWriteExcludedApps" -> call.writeArgs { args ->
@@ -69,7 +75,7 @@ internal class BridgePreferences(
             val size = args["size"] as? Int ?: throw VpnNativeException("invalid_arguments")
             installedApps.icon(args.requiredString("package"), size)
         }
-        "storageReadAutomaticDiagnostics" -> BridgeOperation {
+        "storageReadAutomaticDiagnostics" -> storageReadOperation {
             val accountId = call.requireAccountId()
             store.readStrict(SecureStorageKeyPolicy.activeUser()) == accountId &&
                 store.readAutomaticDiagnosticsConsent(accountId)
@@ -169,5 +175,85 @@ internal class BridgePreferences(
 
     private companion object {
         const val LOG_TAG = "FuzeVpnBridge"
+    }
+}
+
+/**
+ * Flutter owns the opaque review schedule. The bridge owns the interval between a
+ * confirmed reservation and launching Play. No other review write may intervene.
+ */
+internal class ReviewPromptStorage(private val store: SecureKeystoreStore) {
+    private val lock = Mutex()
+    private val prompt = SecureStorageKeyPolicy.preference(SecureAppPreference.REVIEW_PROMPT)
+    private val previous = SecureStorageKeyPolicy.preference(SecureAppPreference.REVIEW_PREVIOUS)
+
+    suspend fun read(): String? = lock.withLock { sessionRead { current() } }
+
+    private fun current(): String? {
+        val saved = store.readStrict(prompt) ?: return null
+        val abandoned = store.abandonedReviewId() ?: return saved
+        val undo = store.readStrict(previous)?.let { JSONObject(it) } ?: return saved
+        if (undo.getString("id") != abandoned || undo.getString("reservation") != saved) return saved
+        return if (undo.has("before")) undo.getString("before") else null
+    }
+
+    suspend fun write(value: String) = lock.withLock { replace(value) }
+
+    private fun replace(value: String?) {
+        if (value == null) store.updateSlotsAtomically(emptyMap(), setOf(prompt, previous))
+        else store.updateSlotsAtomically(mapOf(prompt to value), setOf(previous))
+        runCatching { store.forgetAbandonedReview() }
+    }
+
+    private class Reservation(val id: String, val before: String?)
+
+    private fun reserve(value: String, active: () -> Boolean): Reservation? =
+        store.together(StoragePatience.Access.WRITE) {
+            if (!active()) return@together null
+            val attempt = Reservation(UUID.randomUUID().toString(), current())
+            val undo = JSONObject().put("id", attempt.id).put("reservation", value)
+            attempt.before?.let { undo.put("before", it) }
+            if (!active()) return@together null
+            store.updateSlotsAtomically(mapOf(prompt to value, previous to undo.toString()))
+            attempt
+        }
+
+    // Both commits are independent. If the main file refuses the rollback, the
+    // ID lets the next process recover the exact prior state until its next write.
+    private fun abandon(attempt: Reservation) {
+        val marked = try {
+            store.markAbandonedReview(attempt.id)
+            true
+        } catch (_: Exception) {
+            false
+        }
+        try {
+            replace(attempt.before)
+        } catch (error: Exception) {
+            if (!marked) throw error
+        }
+    }
+
+    /** A null return from [start] means the activity was lost before Play was invoked.
+     * An exception once launch is possible leaves the reservation intact. */
+    suspend fun launch(
+        reservation: String?,
+        active: () -> Boolean,
+        start: suspend () -> Deferred<Unit>?,
+    ): Boolean {
+        val done = lock.withLock {
+            val attempt = if (reservation == null) null else try {
+                reserve(reservation, active) ?: return false
+            } catch (_: SecureStorageException) {
+                return false
+            }
+            start() ?: run {
+                if (attempt != null) abandon(attempt)
+                return false
+            }
+        }
+        // Never hold the write lock while the Play card is on screen.
+        done.await()
+        return true
     }
 }

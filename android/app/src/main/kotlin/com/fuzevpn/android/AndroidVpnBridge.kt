@@ -65,7 +65,11 @@ internal class AndroidVpnBridge private constructor(
     private val observerScope = CoroutineScope(SupervisorJob() + Dispatchers.IO + lastResortHandler)
     private val tunnelOperationMutex = Mutex()
     private val store = SecureKeystoreStore(appContext)
-    private val quickTileProfiles = QuickTileProfileStore(store) { VpnQuickTileService.requestUpdate(appContext) }
+    private val tileProfileRevision = AtomicLong()
+    private val quickTileProfiles = QuickTileProfileStore(store) {
+        tileProfileRevision.incrementAndGet()
+        VpnQuickTileService.requestUpdate(appContext)
+    }
     private val sessionLifecycle = SessionLifecycle()
     private val resume: ResumeDisplay = ResumeDisplay(::syncProcessRestart)
     private val sessionStorage = SessionStorage(store, sessionLifecycle, resume)
@@ -141,7 +145,7 @@ internal class AndroidVpnBridge private constructor(
     private val wireGuardAmnezia get() = wireGuardStage == AutomaticStage.AMNEZIAWG
     private val wireGuardStealth get() = wireGuardStage == AutomaticStage.STEALTH
     private val stealthOutbound = StealthOutboundRecovery(android.os.SystemClock::uptimeMillis)
-    private var stealthCandidateCount = 0
+    private var lateStealthSwitch: AtomicReference<Boolean?>? = null
     // Under the tunnel mutex: a tunnel of the Stealth preference recovered a whole window without
     // proof and without any usable entry (refreshStealthOutboundLocked). It keeps its interface and
     // says so (stealth_recovery_stalled) until it is proven again or its entries are usable again.
@@ -208,8 +212,15 @@ internal class AndroidVpnBridge private constructor(
     private var tunnelExclusions: TunnelExclusions? = null
     private val preferences = BridgePreferences(appContext, store, sessionLifecycle)
 
-    @Volatile
-    private var connectedAtMillis: Long? = null
+    // Publish and clear both readings together. A clock correction changes neither the age
+    // of the proven session nor the original timestamp Flutter displays.
+    private class ConnectionStart {
+        val wallMillis = System.currentTimeMillis()
+        private val elapsedMillis = SystemClock.elapsedRealtime()
+        fun ageMillis() = SystemClock.elapsedRealtime() - elapsedMillis
+    }
+
+    @Volatile private var connectionStart: ConnectionStart? = null
     @Volatile private var provenConnectionProfile: QuickTileProfile? = null
 
     private val activityRequests = VpnActivityRequests(appContext, operationScope, sessionLifecycle, ::currentActivity, ::messageCode)
@@ -321,9 +332,23 @@ internal class AndroidVpnBridge private constructor(
         return accepted
     }
 
-    /** Without the callback, followed only once a tunnel stops answering: a network, unless none is known. */
-    private fun recoveryNetworksLocked(): PhysicalNetworkSnapshot = physicalNetworks.reconcile().let {
-        if (physicalCallbackRegistered) it else it.copy(available = physicalNetworks.present())
+    // Independent of the next statistics read: frequent getState calls must not indefinitely postpone
+    // the repair of a missed callback. The first watch, a change and a pending proof still check eagerly.
+    private var nextInventoryAt = 0L
+
+    private fun recoveryNetworksLocked(): PhysicalNetworkSnapshot {
+        // Without the callback, followed only once a tunnel stops answering: assume a network unless none is known.
+        if (!physicalCallbackRegistered) return physicalNetworks.reconcile().copy(available = physicalNetworks.present())
+        val now = SystemClock.elapsedRealtime()
+        if (initialConnection == null && now < nextInventoryAt) {
+            val latest = physicalNetworks.snapshot()
+            if (wireGuardRecovery.stableOn(latest)) return latest
+        }
+        // A missed loss can hide behind a transient Android failure. Share the short retry
+        // deadline as well, so repeated getState calls cannot turn a refusal into a busy loop.
+        val interval = if (physicalNetworks.refreshInventory()) STABLE_INVENTORY_MS else INVENTORY_RETRY_MS
+        nextInventoryAt = SystemClock.elapsedRealtime() + interval
+        return physicalNetworks.snapshot()
     }
 
     // Only observed for the first seconds of an established tunnel, never a permanent idle timer.
@@ -456,7 +481,7 @@ internal class AndroidVpnBridge private constructor(
     /** A call that expired may still complete on the engine worker: see reconcileStealthPathLocked. */
     private fun moveToStealthLocked(request: WireGuardRequest, plan: StealthPlan): Boolean {
         val moved = try { wireGuard.moveToStealth(plan, request.endpoint) } catch (_: Exception) { false }
-        if (moved) followStealthTunnelLocked(plan.candidates.size)
+        if (moved) followStealthTunnelLocked()
         return moved
     }
 
@@ -466,6 +491,7 @@ internal class AndroidVpnBridge private constructor(
         wireGuardRecoveryJob?.cancel()
         wireGuardRecoveryJob = null
         wireGuardRecovery.stop()
+        lateStealthSwitch = null
         stealthOutbound.stop()
     }
 
@@ -477,32 +503,51 @@ internal class AndroidVpnBridge private constructor(
      * a stall. A refused read leaves the current outbound alone in either mode.
      */
     private fun refreshStealthOutboundLocked(physical: PhysicalNetworkSnapshot): Boolean {
-        val next = when (stealthOutbound.next(wireGuardRecovery.state, physical.outageGeneration,
-            stealthCandidateCount, physical.generation)) {
+        // A timed-out switch may still be running. Do not queue another behind it: the new
+        // candidate gets its whole window from the first observation of the completed switch.
+        lateStealthSwitch?.let { late ->
+            val opened = late.get() ?: return false
+            lateStealthSwitch = null
+            if (opened && wireGuardRecovery.state == WireGuardRecoveryPolicy.State.RECOVERING) {
+                wireGuardRecovery.awaitProof()
+                stealthOutbound.opened()
+            }
+        }
+        val next = when (stealthOutbound.next(wireGuardRecovery.state, physical.outageGeneration, physical.generation)) {
             StealthOutboundRecovery.Action.NONE -> return false
             StealthOutboundRecovery.Action.RESTART -> false
             StealthOutboundRecovery.Action.NEXT -> true
         }
         val request = tunnelRound?.request ?: return false
         val usable = usableStealthEntries(request) ?: return false
-        stealthCandidateCount = usable.candidates.size
         if (usable.candidates.isNotEmpty()) {
             val wasStalled = stealthStalled
             stealthStalled = false
+            val continued = next && wireGuard.stealthCandidates() == usable.candidates
+            stealthOutbound.entriesReady(continued, usable.candidates.size)
+            // tryOtherPathLocked owns the return to the node. Never reopen the first candidate
+            // just to leave it, or a refused switch could strand Automatique on this path.
+            if (request.transport == WireGuardTransport.AUTO && stealthOutbound.triedEveryCandidate) return false
+            val attempt = AtomicReference<Boolean?>()
             // Its window is short: probed from its start, or a device at rest would receive no data in it. Even
             // when the call below fails: the engine worker may still open the candidate.
             wireGuardRecovery.awaitProof()
             try {
-                wireGuard.restartStealthOutbound(next, usable.candidates, usable.keepalive, usable.validUntil)
+                wireGuard.restartStealthOutbound(next, usable.candidates, usable.keepalive, usable.validUntil, attempt::set)
                 return false
             } catch (error: Exception) {
-                // A busy or uncertain engine worker, or a keepalive not applied: the next refresh decides again.
+                if (error is java.util.concurrent.TimeoutException) lateStealthSwitch = attempt
                 if (error !is VpnNativeException || error.code != STEALTH_ENTRIES_UNAVAILABLE) return false
                 // Expired on the worker since the read: follow the same policy as an empty list.
-                stealthCandidateCount = 0
                 stealthStalled = wasStalled
+            } finally {
+                if (attempt.get() == true) {
+                    lateStealthSwitch = null
+                    stealthOutbound.opened()
+                }
             }
         }
+        stealthOutbound.unavailable()
         if (!next || wireGuardRecovery.state != WireGuardRecoveryPolicy.State.RECOVERING) return false
         if (request.transport == WireGuardTransport.AUTO) return returnToNodeLocked(request)
         stealthStalled = true
@@ -514,11 +559,10 @@ internal class AndroidVpnBridge private constructor(
      * Follow the live tunnel either way. A lost interface belongs to its down report.
      */
     private fun reconcileStealthPathLocked(): Boolean {
-        val request = tunnelRound?.request ?: return false
-        if (request.transport != WireGuardTransport.AUTO) return false
+        if (tunnelRound?.request?.transport != WireGuardTransport.AUTO) return false
         val joined = wireGuard.stealthCandidate() != null
         if (joined == wireGuardStealth) return false
-        if (joined) followStealthTunnelLocked(usableStealthEntries(request)?.candidates?.size ?: 0)
+        if (joined) followStealthTunnelLocked()
         else if (wireGuard.isConnected()) followDirectTunnelLocked()
         else return false
         return true
@@ -538,15 +582,14 @@ internal class AndroidVpnBridge private constructor(
     /** From here the tunnel reaches its node directly, and has a whole window to prove it. */
     private fun followDirectTunnelLocked() {
         wireGuardStage = AutomaticStage.WIREGUARD
-        stealthCandidateCount = 0
+        lateStealthSwitch = null
         stealthOutbound.stop()
         wireGuardRecovery.awaitProof()
     }
 
     /** From here the tunnel goes through the stealth engine, whose first candidate has just been opened. */
-    private fun followStealthTunnelLocked(candidates: Int) {
+    private fun followStealthTunnelLocked() {
         wireGuardStage = AutomaticStage.STEALTH
-        stealthCandidateCount = candidates
         stealthStalled = false
         stealthOutbound.follow(physicalNetworks.snapshot().outageGeneration)
         wireGuardRecovery.awaitProof()
@@ -868,7 +911,8 @@ internal class AndroidVpnBridge private constructor(
             // Stealth entries are imported by the app only: the user has to open it.
             WireGuardForegroundNotifier.startProtocol(appContext, activeProtocol ?: profile?.protocol,
                 VpnStatus.ERROR, requiresAction = trafficUnprotectedAfter(code),
-                openApp = code == STEALTH_ENTRIES_UNAVAILABLE, amnezia = amnezia)
+                openApp = code == STEALTH_ENTRIES_UNAVAILABLE, amnezia = shown?.amnezia ?: amnezia,
+                stealth = shown?.stealth == true)
             return shown
         }
 
@@ -1360,7 +1404,7 @@ internal class AndroidVpnBridge private constructor(
             release()
         }
         cancelRecovery()
-        connectedAtMillis = null
+        connectionStart = null
         if (protocol == VpnProtocol.OPENVPN) openVpn.permissionRevoked()
         if (!stoppedInSettings) emitState(VpnStatus.ERROR, protocol, cause)
         operationScope.launch { withTunnelOperation {
@@ -1370,11 +1414,12 @@ internal class AndroidVpnBridge private constructor(
             if (replaced) return@withTunnelOperation
             if (stoppedInSettings) return@withTunnelOperation endStopMadeInSettings(protocol, cause)
             val amnezia = wireGuardAmnezia
+            val stealth = wireGuardStealth
             var failure = cause
             try { disconnectLocked() }
             catch (error: Exception) { failure = messageCode(error, cause) }
             failure = blockResume(failure)
-            emitState(VpnStatus.ERROR, protocol, failure, amnezia = amnezia)
+            emitState(VpnStatus.ERROR, protocol, failure, amnezia = amnezia, stealth = stealth)
         } }.invokeOnCompletion { handled() }
     }
 
@@ -1387,7 +1432,16 @@ internal class AndroidVpnBridge private constructor(
             systemStartReadyWait != null))
     }
 
+    // A pause invalidates a prepared Play flow even if the same activity
+    // resumes before a pending storage attempt finishes.
+    @Volatile private var reviewVisit: Any? = null
+
+    internal fun onActivityPaused(host: Activity) {
+        if (currentActivity() === host) reviewVisit = null
+    }
+
     internal fun onActivityResumed() {
+        reviewVisit = Any()
         VpnQuickTileService.onSystemUiInUse(appContext)
         val visit = settingsVisit.get() ?: return
         if (hostLossInFlight.get() != visit.instance) settingsVisit.compareAndSet(visit, null)
@@ -1437,11 +1491,12 @@ internal class AndroidVpnBridge private constructor(
      */
     private suspend fun endStopMadeInSettings(protocol: VpnProtocol?, cause: String) {
         val amnezia = wireGuardAmnezia
+        val stealth = wireGuardStealth
         try {
             stopThenEndResume { disconnectLocked() }?.let { throw it }
             synchronized(systemStartLock) { republishIdleAfterHostStop() }
         } catch (error: Exception) {
-            emitState(VpnStatus.ERROR, protocol, blockResume(messageCode(error, cause)), amnezia = amnezia)
+            emitState(VpnStatus.ERROR, protocol, blockResume(messageCode(error, cause)), amnezia = amnezia, stealth = stealth)
         }
     }
 
@@ -1618,12 +1673,7 @@ internal class AndroidVpnBridge private constructor(
                 }
             }
             "networkReachability" -> launchResult(result) { networkReachability() }
-            "requestInAppReview" -> {
-                // Main thread: Google Play's review flow needs the activity on screen.
-                val host = currentActivity()
-                if (host == null || host.isFinishing) result.success(false)
-                else InAppReviewLauncher.launch(host, result::success)
-            }
+            "requestInAppReview" -> requestReview(call, result)
             // Flutter asks after Android refused the VPN permission: another app's VPN that
             // carries this app (its permanent VPN, for instance) explains the refusal.
             "anotherVpnActive" -> result.success(androidVpn.anotherVpnActive(systemStartInFlight))
@@ -1854,6 +1904,7 @@ internal class AndroidVpnBridge private constructor(
      */
     fun detachFromActivity(leavingActivity: Activity) {
         if (currentActivity() !== leavingActivity) return
+        reviewVisit = null
         setAppRequest(false)
         channels?.close()
         channels = null
@@ -1875,6 +1926,7 @@ internal class AndroidVpnBridge private constructor(
     private fun attach(newActivity: Activity, messenger: BinaryMessenger) {
         // The replacement can arrive before its predecessor detaches.
         if (currentActivity() !== newActivity) activityRequests.abandonActivityRequests()
+        reviewVisit = null
         setAppRequest(false)
         channels?.close()
         channels = VpnChannels(newActivity, messenger, this, ::initialEvent)
@@ -1964,7 +2016,8 @@ internal class AndroidVpnBridge private constructor(
             profileUpdate, physicalNetworks::defaultNetwork)
     }
 
-    private fun WireGuardRound.currentCommand() = commandCurrent(ticket, epoch)
+    private fun WireGuardRound.currentCommand(tileStart: TileStart?) =
+        commandCurrent(ticket, epoch) && tileStart?.current() != false
 
     /**
      * The backend owns the entire furtive sequence, switching only the outbound between attempts.
@@ -1972,11 +2025,12 @@ internal class AndroidVpnBridge private constructor(
      * A change of profile requires a confirmed DOWN, even after an unsuccessful handshake.
      */
     private fun tryWireGuardStages(round: WireGuardRound, excludedApps: List<String>,
-        timing: NativeConnectionTiming.TraceContext?): Boolean {
+        timing: NativeConnectionTiming.TraceContext?, tileStart: TileStart?): Boolean {
         val request = round.request
         while (round.stages.isNotEmpty()) {
             val attempt = round.attempt()
             checkRequest(round.epoch)
+            tileStart?.check()
             sessionLifecycle.check(round.ticket)
             wireGuardStage = if (attempt.amnezia != null) AutomaticStage.AMNEZIAWG else AutomaticStage.WIREGUARD
             wireGuardIpFamilies = attempt.network.ipFamilies
@@ -1984,34 +2038,46 @@ internal class AndroidVpnBridge private constructor(
                 WireGuardForegroundNotifier.start(appContext, VpnStatus.CONNECTING, amnezia = wireGuardAmnezia)
             }
             round.connecting = emitState(VpnStatus.CONNECTING, VpnProtocol.WIREGUARD, null)
+            var terminalRefusal: VpnNativeException? = null
             val connected = try {
                 val answered = wireGuard.connect(attempt, excludedApps,
                     requireExistingIdentity = round.existingOnly || wireGuardAmnezia, timing = timing,
-                    isCurrent = { round.currentCommand() }, stealth = round.attemptStealth, stealthReady = round.stealthReady) {
+                    isCurrent = { round.currentCommand(tileStart) }, stealth = round.attemptStealth, stealthReady = round.stealthReady) {
                     // The engine gives a late service two seconds only, and reports it as a failure of its own.
                     val hosted = NativeConnectionTiming.span(timing, "vpn_service_await") {
                         SharedVpnHost.startAndAwait(appContext, VPN_SERVICE_START_TIMEOUT_MS)
                     }
                     // A command cancelled meanwhile is refused as such by the controller.
-                    if (!hosted && round.currentCommand()) throw VpnNativeException("vpn_host_unavailable")
+                    if (!hosted && round.currentCommand(tileStart)) throw VpnNativeException("vpn_host_unavailable")
                 }
                 if (!answered && wireGuard.stealthAttempted()) round.stealthFailure = "stealth_handshake_timeout"
                 answered
             } catch (error: VpnNativeException) {
-                // Stealth alone failed: Automatique goes on with the stages it has left, as without an answer.
-                if (!round.stagesLeftAfterStealth || error.code != "stealth_engine_unavailable" &&
-                    error.code != STEALTH_ENTRIES_UNAVAILABLE) throw error
-                round.stealthFailure = error.code
+                if (error.code != "stealth_engine_unavailable" && error.code != STEALTH_ENTRIES_UNAVAILABLE) throw error
+                if (round.stagesLeftAfterStealth) {
+                    // Stealth alone failed. Automatique can still try its remaining stages.
+                    round.stealthFailure = error.code
+                } else {
+                    // The last call may also have tried direct on the previous network. Only
+                    // an engine refusal in Automatique can yield to a handover here.
+                    if (request.transport != WireGuardTransport.AUTO || round.attemptStealth == null ||
+                        error.code != "stealth_engine_unavailable") throw error
+                    terminalRefusal = error
+                }
                 false
             }
-            if (!round.currentCommand()) return false
+            if (!round.currentCommand(tileStart)) return false
             val after = physicalNetworks.reconcile()
             if (connected) {
                 val passed = if (round.combined && wireGuard.stealthCandidate() != null) AutomaticStage.STEALTH else round.stage
                 round.connected(passed, after)
                 return true
             }
-            round.attemptFailed(after) { stealthPlanFor(request) }
+            if (terminalRefusal == null) {
+                round.attemptFailed(after) { stealthPlanFor(request) }
+            } else if (!round.retryOnHandover(after) { stealthPlanFor(request) }) {
+                throw terminalRefusal
+            }
             if (round.stages.isEmpty() || !physicalNetworks.present()) return false
             if (!wireGuard.disconnect(timing)) throw VpnNativeException("wireguard_stop_timeout")
         }
@@ -2046,11 +2112,12 @@ internal class AndroidVpnBridge private constructor(
     private suspend fun connectWireGuard(request: WireGuardRequest, ticket: Long,
         requestEpoch: Long = tunnelRequestEpoch.get(), restore: RestoreAccess? = null,
         localOnly: Boolean = false, timing: NativeConnectionTiming.TraceContext? = null,
-        expectedSystemStartEpoch: Long? = null,
+        expectedSystemStartEpoch: Long? = null, tileStart: TileStart? = null,
         prepared: Boolean = false, automaticAmnezia: Boolean = false): Boolean = withTunnelOperation(timing) {
         val exclusions = preferences.exclusionsBeforeStop()
         val connectionSession = NativeConnectionTiming.span(timing, "session_validation") {
             checkLocalStart(requestEpoch, expectedSystemStartEpoch, restore)
+            tileStart?.check()
             sessionLifecycle.check(ticket)
             sessionStorage.localSession(request.accountId, request.deviceId)
         }
@@ -2091,14 +2158,17 @@ internal class AndroidVpnBridge private constructor(
         ensureNoCrossAccountTunnel(request.accountId)
         // The tile checks permission once, here under the mutex after the local checks. A refusal
         // opens the app without a global error and without admitting an explicit connection.
+        tileStart?.check()
         ensureVpnAuthorized()
+        tileStart?.check()
         if (!restoring) beginExplicitConnection()
         stopForReplacementLocked(restoring, timing)
-        startWireGuardLocked(round, connectionSession, restoring, timing, exclusions)
+        if (tileStart != null) sessionLifecycle.current(ticket) { tileStart.admit() }
+        startWireGuardLocked(round, connectionSession, restoring, timing, exclusions, tileStart)
     }
 
     private fun startWireGuardLocked(round: WireGuardRound, connectionSession: String, restoring: Boolean,
-        timing: NativeConnectionTiming.TraceContext?, exclusions: List<String>?): Boolean {
+        timing: NativeConnectionTiming.TraceContext?, exclusions: List<String>?, tileStart: TileStart?): Boolean {
         val request = round.request
         val ticket = round.ticket
         val requestEpoch = round.epoch
@@ -2111,16 +2181,21 @@ internal class AndroidVpnBridge private constructor(
             restoreEpoch = requestEpoch.takeIf { restoring },
         )
         val excludedApps = beginTunnelExclusions(startedByAndroid = restoring, before = exclusions)
+        if (tileStart?.current() == false) {
+            clearActiveMetadata()
+            return false
+        }
         val preparing = emitState(VpnStatus.PREPARING, VpnProtocol.WIREGUARD, null)
         // A timed-out backend call can still own a TUN. Retain the active marker until DOWN is certain.
         activeProtocol = VpnProtocol.WIREGUARD
         fun stopFailedStart(cause: Exception? = null, afterProof: Boolean = false) {
             if (!stopWireGuardLocked(timing)) {
                 // Publication may have reached CONNECTED. An uncertain stop must not overwrite it.
-                if (!afterProof) emitState(VpnStatus.ERROR, VpnProtocol.WIREGUARD, "wireguard_stop_timeout")
+                if (tileStart?.current() == false) showUnconfirmedStopLocked(VpnProtocol.WIREGUARD)
+                else if (!afterProof) emitState(VpnStatus.ERROR, VpnProtocol.WIREGUARD, "wireguard_stop_timeout")
                 throw VpnNativeException("wireguard_stop_timeout", cause)
             }
-            if (round.currentCommand()) return
+            if (round.currentCommand(tileStart)) return
             // A superseded handshake can either return false or throw (A08-03). Both may withdraw
             // their own state, never another operation's publication (A2/B11).
             val own = round.connecting ?: preparing
@@ -2131,12 +2206,11 @@ internal class AndroidVpnBridge private constructor(
         }
 
         val connected = try {
-            tryWireGuardStages(round, excludedApps, timing)
+            tryWireGuardStages(round, excludedApps, timing, tileStart)
         } catch (error: Exception) {
             stopFailedStart(error)
             throw if (error is VpnNativeException) error else VpnNativeException("wireguard_start_failed", error)
         }
-        val stealthPlan = round.stealth
         if (!connected) {
             val amnezia = wireGuardAmnezia
             stopFailedStart()
@@ -2163,15 +2237,14 @@ internal class AndroidVpnBridge private constructor(
                     request.deviceId, request.locationId, request.locationName, wireGuardRequest = request,
                     automaticAmnezia = round.profileUpdate == WireGuardRound.ProfileUpdate.AMNEZIA_ONLY), ticket, restoring,
                     if (restoring) null else connectionSession,
-                    replacePrimary = round.profileUpdate == WireGuardRound.ProfileUpdate.REPLACE_PRIMARY) {
-                    stealthCandidateCount = stealthPlan?.candidates?.size ?: 0
+                    replacePrimary = round.profileUpdate == WireGuardRound.ProfileUpdate.REPLACE_PRIMARY, tileStart = tileStart) {
                     // A new tunnel may start waiting for a network: never with the stall of the one before.
                     stealthStalled = false
                     if (candidate != null) wireGuardStage = AutomaticStage.STEALTH
                     tunnelRound = round
                     sessionLifecycle.publish(ticket) {
                         checkRequest(requestEpoch)
-                        connectedAtMillis = System.currentTimeMillis()
+                        connectionStart = ConnectionStart()
                         emitState(VpnStatus.CONNECTED, VpnProtocol.WIREGUARD, null)
                         // « Stealth » as the state's transport says it, never the preference.
                         WireGuardForegroundNotifier.update(appContext, VpnStatus.CONNECTED, isStealth = candidate != null)
@@ -2372,6 +2445,7 @@ internal class AndroidVpnBridge private constructor(
             sessionLifecycle.check(ticket)
             val stopping = activeProtocol
             val amnezia = wireGuardAmnezia
+            val stealth = wireGuardStealth
             val stop: suspend () -> Boolean = {
                 NativeConnectionTiming.spanSuspend(timing, "stop_worker") { disconnectLocked(timing) }
             }
@@ -2386,9 +2460,9 @@ internal class AndroidVpnBridge private constructor(
             synchronized(systemStartLock) { republishIdleAfterHostStop() }
             if (refused != null) {
                 val code = messageCode(refused, "system_vpn_resume_storage_failed")
-                emitState(VpnStatus.ERROR, stopping, code, amnezia = amnezia)
+                emitState(VpnStatus.ERROR, stopping, code, amnezia = amnezia, stealth = stealth)
                 WireGuardForegroundNotifier.startProtocol(appContext, stopping, VpnStatus.ERROR,
-                    requiresAction = trafficUnprotectedAfter(code), amnezia = amnezia)
+                    requiresAction = trafficUnprotectedAfter(code), amnezia = amnezia, stealth = stealth)
                 throw refused
             }
             true
@@ -2633,7 +2707,7 @@ internal class AndroidVpnBridge private constructor(
                     revocationState = state
                     // Preserve a WireGuard tunnel or an unrelated device's metadata.
                     val running = runningOpenVpn(target.accountId, target.deviceId)
-                    if (running && !finishEngineStopLocked(VpnProtocol.OPENVPN, state.tunnelStopped)) connectedAtMillis = null
+                    if (running && !finishEngineStopLocked(VpnProtocol.OPENVPN, state.tunnelStopped)) connectionStart = null
                     if (activeProtocol == null || running) {
                         emitState(if (state.inProgress) VpnStatus.DISCONNECTING else VpnStatus.ERROR,
                             VpnProtocol.OPENVPN, shownCode(state))
@@ -2672,11 +2746,16 @@ internal class AndroidVpnBridge private constructor(
      * click as a stop of what it read (a connected tunnel, a tunnel recovery): it
      * never connects, also once that tunnel ended for good in between.
      */
-    internal fun toggleFromQuickTile(stopRestore: Boolean = false, stopping: Boolean = false, onComplete: (String?) -> Unit) {
+    internal fun toggleFromQuickTile(stopRestore: Boolean = false, stopping: Boolean = false,
+        stillCurrent: () -> Boolean, onComplete: (String?) -> Unit) {
         // Preserve the user's action before cancelling a pending connection:
         // its cleanup may clear activeProtocol before this worker can run.
         val action = if (stopRestore && userStopEndsSystemRestore()) QuickTileAction.DISCONNECT
             else quickTileAction(activeProtocol, userStopPermanentVpn())
+        if (!stillCurrent()) {
+            onComplete(null)
+            return
+        }
         if (action == QuickTileAction.OPEN_SETTINGS) {
             // Only the tile service may launch with startActivityAndCollapse:
             // a bridge start is blocked in the background on Android 14+ (C2-03).
@@ -2695,14 +2774,25 @@ internal class AndroidVpnBridge private constructor(
             onComplete(QUICK_TILE_SESSION_REQUIRED)
             return
         }
+        // Capture the revision before the last click comparison. Claiming the command below
+        // changes its request epoch, so stillCurrent() cannot be used by the worker.
+        val tileStart = if (action == QuickTileAction.CONNECT) TileStart() else null
         val release = holdProcessRestart()
-        cancelSystemStart()
+        // A restore can start another tunnel even while Android answers the always-on check.
+        // Check the click and claim the request together with setActiveMetadata.
+        val requestEpoch = synchronized(systemStartLock) {
+            if (stillCurrent()) cancelSystemStart() else null
+        } ?: run {
+            release()
+            onComplete(null)
+            return
+        }
         cancelRecovery()
         val ticket = sessionLifecycle.ticket()
-        val requestEpoch = tunnelRequestEpoch.get()
         val publicationEpoch = systemStartPublicationEpoch.get()
         val publications = publicationSequence.get()
-        fun currentClick() = commandCurrent(ticket, requestEpoch) && systemStartAllows(publicationEpoch)
+        fun currentClick() = commandCurrent(ticket, requestEpoch) && systemStartAllows(publicationEpoch) &&
+            tileStart?.current() != false
         if (activeProtocol == VpnProtocol.OPENVPN) openVpn.cancelPendingConnection()
         operationScope.launch {
             var failureCode: String? = null
@@ -2716,7 +2806,9 @@ internal class AndroidVpnBridge private constructor(
                     val profile = quickTileProfiles.read()
                         ?: throw VpnNativeException("quick_tile_profile_unavailable")
                     selectedProfile = profile
+                    tileStart?.check()
                     checkQuickTileProfile(profile)
+                    tileStart?.check()
                     checkRequest(requestEpoch)
                     sessionLifecycle.check(ticket)
                     // Each engine checks permission under the tunnel mutex, only after its own
@@ -2728,10 +2820,10 @@ internal class AndroidVpnBridge private constructor(
                             ticket,
                             requestEpoch = requestEpoch,
                             localOnly = true, automaticAmnezia = profile.automaticAmnezia,
-                            expectedSystemStartEpoch = publicationEpoch,
+                            expectedSystemStartEpoch = publicationEpoch, tileStart = tileStart,
                         )
                         VpnProtocol.OPENVPN -> reconnectOpenVpn(profile, ticket, requestEpoch = requestEpoch,
-                            expectedSystemStartEpoch = publicationEpoch)
+                            expectedSystemStartEpoch = publicationEpoch, tileStart = tileStart)
                     }
                 }
             } catch (error: Throwable) {
@@ -2751,9 +2843,10 @@ internal class AndroidVpnBridge private constructor(
                             val terminal = shown?.takeIf { protocol == VpnProtocol.WIREGUARD && it.protocol == protocol }
                             val amnezia = terminal?.amnezia ?:
                                 if (activeProtocol == null) selectedProfile?.amnezia == true else wireGuardAmnezia
-                            if (terminal == null) emitState(VpnStatus.ERROR, protocol, code, amnezia = amnezia)
+                            val published = terminal ?: emitState(VpnStatus.ERROR, protocol, code, amnezia = amnezia)
                             WireGuardForegroundNotifier.startProtocol(appContext, protocol, VpnStatus.ERROR,
-                                requiresAction = trafficUnprotectedAfter(code), amnezia = amnezia)
+                                requiresAction = trafficUnprotectedAfter(code), amnezia = published?.amnezia ?: amnezia,
+                                stealth = published?.stealth == true)
                         }
                     }
                 }
@@ -2769,7 +2862,64 @@ internal class AndroidVpnBridge private constructor(
         }.invokeOnCompletion { release() }
     }
 
+    /** Under the tunnel mutex a certificate renewal may update this same profile.
+     * A withdrawal can still overtake the service wait or handshake, until proof is committed. */
+    private inner class TileStart {
+        @Volatile private var revision = tileProfileRevision.get()
+        @Volatile private var admitted = false
+        @Volatile private var proven = false
+
+        fun current() = proven || (tileProfileRevision.get() == revision && (admitted || !appRequest.get()))
+
+        fun check() {
+            if (!current()) throw VpnNativeException("session_operation_cancelled")
+        }
+
+        // Serialized with the device's migration and profile commits by SessionLifecycle.current.
+        fun admit() {
+            check()
+            admitted = true
+        }
+
+        // A renewal updates the same tile before the handshake. No withdrawal can intervene
+        // between this check, the identity + tile write and adoption of that exact revision.
+        fun renew(write: () -> Unit) {
+            check()
+            write()
+            revision = tileProfileRevision.get()
+        }
+
+        // Under the same commit lock, immediately before saving the proof. Once connected,
+        // a future profile change must not silence the running engine's down callback.
+        fun commitProof() {
+            check()
+            proven = true
+        }
+    }
+
     internal fun quickTileState(): VpnState = currentState
+
+    /** A click names one tunnel or one idle profile. Statistics, locale and tile redraws do not replace either. */
+    internal data class QuickTileClick(
+        val stopping: Boolean,
+        private val session: Long,
+        private val request: Long,
+        private val instance: Long,
+        private val restore: Long,
+        private val profile: Long?,
+        private val engine: VpnProtocol?,
+    )
+
+    internal fun quickTileClick(): QuickTileClick {
+        val engine = activeProtocol
+        // A stop timeout leaves the engine in place even though its status is ERROR.
+        val stopping = engine != null || when (currentState.status) {
+            VpnStatus.IDLE, VpnStatus.ERROR -> false
+            else -> true
+        }
+        return QuickTileClick(stopping, sessionLifecycle.ticket(), tunnelRequestEpoch.get(), tunnelInstanceEpoch.get(),
+            systemStartPublicationEpoch.get(), if (stopping) null else tileProfileRevision.get(), engine)
+    }
 
     /**
      * Refuses what a click on the idle tile could not start, with the code that click ends in. Asked by
@@ -2829,9 +2979,11 @@ internal class AndroidVpnBridge private constructor(
 
     private suspend fun reconnectOpenVpn(profile: QuickTileProfile, ticket: Long,
         requestEpoch: Long = tunnelRequestEpoch.get(), restore: RestoreAccess? = null,
-        recoveryConsumed: Boolean = false, expectedSystemStartEpoch: Long? = null): Boolean = withTunnelOperation {
+        recoveryConsumed: Boolean = false, expectedSystemStartEpoch: Long? = null,
+        tileStart: TileStart? = null): Boolean = withTunnelOperation {
         val exclusions = preferences.exclusionsBeforeStop()
         checkLocalStart(requestEpoch, expectedSystemStartEpoch, restore)
+        tileStart?.check()
         sessionLifecycle.check(ticket)
         val connectionSession = localSession(profile)
         requireOpenVpnIdentityAvailable(profile.accountId, profile.deviceId)
@@ -2862,31 +3014,47 @@ internal class AndroidVpnBridge private constructor(
         // A blocked, mandatory renewal must fail before asking Android to take another app's VPN.
         val certificate = openVpn.certificateStatus(profile.accountId, profile.deviceId)
         if (certificate.renewalRequired) openVpnRenewal.requireAllowed(profile.accountId, profile.deviceId)
+        tileStart?.check()
         ensureVpnAuthorized()
+        tileStart?.check()
         if (!restoring) beginExplicitConnection()
         stopForReplacementLocked(restoring)
+        if (tileStart != null) sessionLifecycle.current(ticket) { tileStart.admit() }
         val target = setActiveMetadata(profile.accountId, profile.deviceId, profile.locationId, profile.locationName,
             restoreEpoch = requestEpoch.takeIf { restoring })
-        prepareOpenVpnServiceLocked(exclusions, restoring, reportFailure = false)
-        val isCurrent = { commandCurrent(ticket, requestEpoch) }
-        val start = try {
-            openVpnRenewal.start(openVpn, target, ticket, certificate,
-                network = renewedBefore?.network ?: profile.openVpnNetwork, mayRetry = restoring, previous = renewedBefore,
-                activating = { restore?.renewal = it }, isCurrent = isCurrent)
-        } catch (error: Throwable) {
-            val stopped = tryStopOpenVpnLocked()
-            throw if (stopped) error else VpnNativeException("openvpn_stop_timeout", error)
-        }
-        if (!start.result.isConnected()) {
-            val stopped = tryStopOpenVpnLocked()
-            throw if (stopped) VpnNativeException(start.result.messageCode())
-            else VpnNativeException("openvpn_stop_timeout")
-        }
-        finishOpenVpnStartLocked(requestEpoch, restoring) {
-            val network = start.renewedNetwork ?: renewedBefore?.network
-            val proven = network?.let { profile.copy(openVpnNetwork = it) } ?: profile
-            publishOpenVpnConnection(proven, restoring, if (restoring) null else start.session ?: connectionSession,
-                renewedRecoveryConsumed = if (restoring && network != null) recoveryConsumed else null)
+        try {
+            prepareOpenVpnServiceLocked(exclusions, restoring, reportFailure = false)
+            val isCurrent = { commandCurrent(ticket, requestEpoch) && tileStart?.current() != false }
+            val start = try {
+                tileStart?.check()
+                openVpnRenewal.start(openVpn, target, ticket, certificate,
+                    network = renewedBefore?.network ?: profile.openVpnNetwork, mayRetry = restoring, previous = renewedBefore,
+                    activating = { restore?.renewal = it }, isCurrent = isCurrent,
+                    commitActivation = { write ->
+                        if (tileStart == null) write()
+                        else sessionLifecycle.current(ticket) { tileStart.renew(write) }
+                    })
+            } catch (error: Throwable) {
+                val stopped = tryStopOpenVpnLocked()
+                throw if (stopped) error else VpnNativeException("openvpn_stop_timeout", error)
+            }
+            if (!start.result.isConnected()) {
+                val stopped = tryStopOpenVpnLocked()
+                throw if (stopped) VpnNativeException(start.result.messageCode())
+                else VpnNativeException("openvpn_stop_timeout")
+            }
+            finishOpenVpnStartLocked(requestEpoch, restoring) {
+                val network = start.renewedNetwork ?: renewedBefore?.network
+                val proven = network?.let { profile.copy(openVpnNetwork = it) } ?: profile
+                publishOpenVpnConnection(proven, restoring, if (restoring) null else start.session ?: connectionSession,
+                    renewedRecoveryConsumed = if (restoring && network != null) recoveryConsumed else null, tileStart = tileStart)
+            }
+        } finally {
+            // A withdrawn tile reports no error. Retire only the state of this cancelled start.
+            if (tileStart?.current() == false && commandCurrent(ticket, requestEpoch)) {
+                if (activeProtocol == null) showIdleWithoutTunnelLocked()
+                else showUnconfirmedStopLocked(VpnProtocol.OPENVPN)
+            }
         }
     }
 
@@ -3096,13 +3264,14 @@ internal class AndroidVpnBridge private constructor(
         blockResume(cause)
         // The down callback does not prove that the engine released its descriptor.
         val amnezia = wireGuardAmnezia
+        val stealth = wireGuardStealth
         if (!stopWireGuardLocked()) {
             showUnconfirmedStopLocked(protocol)
             return@withTunnelOperation
         }
-        emitState(VpnStatus.ERROR, protocol, cause, amnezia = amnezia)
+        emitState(VpnStatus.ERROR, protocol, cause, amnezia = amnezia, stealth = stealth)
         WireGuardForegroundNotifier.startProtocol(appContext, protocol, VpnStatus.ERROR,
-            requiresAction = trafficUnprotected(), amnezia = amnezia)
+            requiresAction = trafficUnprotected(), amnezia = amnezia, stealth = stealth)
     }
 
     // Check at receipt and again under recoveryLock. A queued failure can outlive its engine.
@@ -3207,8 +3376,8 @@ internal class AndroidVpnBridge private constructor(
         // Sample the session length before clearing its start. A recovery resumed after a refused
         // connection uses the usual settling delay, even if the original interruption was repeated.
         val firstPause = if (action == RecoveryAction.REPEATED)
-            OpenVpnRecoveryAttempt.repeatedPause(connectedAtMillis?.let { System.currentTimeMillis() - it }) else null
-        connectedAtMillis = null
+            OpenVpnRecoveryAttempt.repeatedPause(connectionStart?.ageMillis()) else null
+        connectionStart = null
         recoveryIssue = null
         val failure = if (code == "openvpn_reconnect_required") "openvpn_recovery_exhausted" else code
         startOpenVpnRecovery(target, failure, firstPause)
@@ -3495,11 +3664,12 @@ internal class AndroidVpnBridge private constructor(
      */
     private inline fun publishProvenTunnel(profile: QuickTileProfile, ticket: Long, restoring: Boolean,
         sessionPayload: String?, renewedRecoveryConsumed: Boolean? = null, replacePrimary: Boolean = false,
-        publish: () -> Unit) {
+        tileStart: TileStart? = null, publish: () -> Unit) {
         // Any other connection ended the record before its engine started: nothing to go back to.
         val before = if (restoring || renewedRecoveryConsumed != null) resumeRegistry.snapshot() else null
         val shown = resume.current
         sessionLifecycle.current(ticket) {
+            tileStart?.commitProof()
             recordProvenConnection(profile, restoring, sessionPayload, renewedRecoveryConsumed, replacePrimary)
         }
         try {
@@ -3528,14 +3698,14 @@ internal class AndroidVpnBridge private constructor(
     private fun showOpenVpnConnected() = requireOpenVpnProof {
         sessionLifecycle.publish(activeSessionEpoch) {
             recoveryPolicy.connected(openVpn.sessionGeneration)
-            connectedAtMillis = System.currentTimeMillis()
+            connectionStart = ConnectionStart()
             emitState(VpnStatus.CONNECTED, VpnProtocol.OPENVPN, null)
             OpenVpnService.update(appContext, VpnStatus.CONNECTED)
         }
     }
 
     private fun publishOpenVpnConnection(profile: QuickTileProfile? = null, restoring: Boolean = false, sessionPayload: String? = null,
-        renewedRecoveryConsumed: Boolean? = null) {
+        renewedRecoveryConsumed: Boolean? = null, tileStart: TileStart? = null) {
         sessionLifecycle.check(activeSessionEpoch)
         // Written outside the engine's callback lock. The main thread takes that lock when Android destroys
         // the VPN host, and a lost network is reported under the lock every stop takes, waiting for it too.
@@ -3544,7 +3714,7 @@ internal class AndroidVpnBridge private constructor(
             // Proven before anything is written, then again to be shown.
             requireOpenVpnProof { }
             try {
-                publishProvenTunnel(profile, activeSessionEpoch, restoring, sessionPayload, renewedRecoveryConsumed) {
+                publishProvenTunnel(profile, activeSessionEpoch, restoring, sessionPayload, renewedRecoveryConsumed, tileStart = tileStart) {
                     showOpenVpnConnected()
                 }
             } catch (error: VpnNativeException) {
@@ -3561,15 +3731,16 @@ internal class AndroidVpnBridge private constructor(
      * publishes its own state without a tunnel of this app (RestoreView.SHOWN).
      */
     private fun emitState(status: VpnStatus, protocol: VpnProtocol?, messageCode: String?, replacing: VpnState? = null,
-        restore: Boolean = false, amnezia: Boolean = replacing?.amnezia ?: wireGuardAmnezia): VpnState? {
+        restore: Boolean = false, amnezia: Boolean = replacing?.amnezia ?: wireGuardAmnezia,
+        stealth: Boolean = replacing?.stealth ?: (activeProtocol == protocol && wireGuardStealth)): VpnState? {
         // Return this exact publication. A callback can have replaced it before we return.
-        fun publish() = publishState(status, protocol, messageCode, replacing, restore, amnezia)
+        fun publish() = publishState(status, protocol, messageCode, replacing, restore, amnezia, stealth)
         return if (status == VpnStatus.CONNECTED) sessionLifecycle.publishIfCurrent(activeSessionEpoch, ::publish)
             else publish()
     }
 
     private fun publishState(status: VpnStatus, protocol: VpnProtocol?, messageCode: String?, replacing: VpnState?,
-        restore: Boolean, amnezia: Boolean): VpnState? {
+        restore: Boolean, amnezia: Boolean, stealth: Boolean): VpnState? {
         val previous = replacing ?: currentState
         // Android has established this tunnel's VPN once it is CONNECTED: its answers stand from here.
         // Never by a republication ([replacing]): the CONNECTED it annotates marked it already, and
@@ -3588,6 +3759,12 @@ internal class AndroidVpnBridge private constructor(
         val exclusions = tunnelExclusions.takeIf { connected && active }
             ?.let { if (protocol == VpnProtocol.OPENVPN) it.asEstablished(OpenVpnService.establishedExclusions()) else it }
         val target = activeTarget.takeIf { active }
+        // A foreground notification can fail just after CONNECTED. Its cleanup has already
+        // cleared the engine by the time the command publishes ERROR. Keep the proven path.
+        val interrupted = previous.takeIf {
+            status == VpnStatus.ERROR && activeProtocol == null && protocol == VpnProtocol.WIREGUARD &&
+                it.status == VpnStatus.CONNECTED && it.protocol == protocol
+        }
         val state = VpnState(
             restoreView = view,
             systemProtection = systemProtectionSnapshot(restoreShown = restoreShown),
@@ -3596,7 +3773,7 @@ internal class AndroidVpnBridge private constructor(
             status = status,
             protocol = protocol,
             messageCode = messageCode,
-            connectedAtMillis = connectedAtMillis.takeIf { active },
+            connectedAtMillis = connectionStart?.wallMillis.takeIf { active },
             locationId = target?.locationId,
             locationName = target?.locationName,
             receivedBytes = counters?.receivedBytes,
@@ -3608,8 +3785,8 @@ internal class AndroidVpnBridge private constructor(
             excludedApps = exclusions?.applied,
             skippedExclusions = exclusions?.skipped.orEmpty(),
             hostWithoutTunnel = status == VpnStatus.ERROR && hostStopOffered(restoreShown),
-            amnezia = protocol == VpnProtocol.WIREGUARD && amnezia,
-            stealth = active && protocol == VpnProtocol.WIREGUARD && !amnezia && wireGuardStealth,
+            amnezia = interrupted?.amnezia ?: (protocol == VpnProtocol.WIREGUARD && amnezia),
+            stealth = interrupted?.stealth ?: (protocol == VpnProtocol.WIREGUARD && !amnezia && stealth),
             ipFamilies = when (protocol.takeIf { connected }) {
                 VpnProtocol.WIREGUARD -> wireGuardIpFamilies
                 VpnProtocol.OPENVPN -> openVpn.provenNetworkFamilies
@@ -3774,7 +3951,7 @@ internal class AndroidVpnBridge private constructor(
         }
         val target = TunnelTarget(accountId, deviceId, locationId, locationName)
         activeTarget = target
-        connectedAtMillis = null
+        connectionStart = null
         wireGuardStage = if (amnezia) AutomaticStage.AMNEZIAWG else AutomaticStage.WIREGUARD
         initialConnection = null
         tunnelRound = null
@@ -3791,10 +3968,34 @@ internal class AndroidVpnBridge private constructor(
         tunnelExclusions = null
         provenConnectionProfile = null
         activeTarget = null
-        connectedAtMillis = null
+        connectionStart = null
     }
 
     private fun currentActivity(): Activity? = channels?.activity
+
+    private fun requestReview(call: MethodCall, result: MethodChannel.Result) {
+        val host = currentActivity()
+        val visit = reviewVisit
+        if (host == null || visit == null) {
+            result.success(false)
+            return
+        }
+        fun active() = reviewVisit === visit
+        fun onScreen() = active() && currentActivity() === host && !host.isFinishing && !host.isDestroyed
+        launchResult(result) {
+            val args = call.arguments?.let { call.requireMap() }
+            val reservation = args?.takeIf { "reservation" in it }?.requiredString("reservation")
+            // Preparation alone cannot display a card. Do not write anything if
+            // Play declines it or if the original activity has already left.
+            val start = withContext(Dispatchers.Main) {
+                if (!onScreen()) return@withContext null
+                InAppReviewLauncher.prepare(host)?.takeIf { onScreen() }
+            } ?: return@launchResult false
+            preferences.reviews.launch(reservation, ::active) {
+                withContext(Dispatchers.Main) { if (onScreen()) start() else null }
+            }
+        }
+    }
 
     private fun launchResult(
         result: MethodChannel.Result,
@@ -3838,9 +4039,10 @@ internal class AndroidVpnBridge private constructor(
                         it !== before && it.protocol == protocol && it.status == VpnStatus.ERROR && it.messageCode == failure
                     }
                     val showAmnezia = terminal?.amnezia ?: if (activeProtocol == null) amnezia else wireGuardAmnezia
-                    if (terminal == null) emitState(VpnStatus.ERROR, activeProtocol ?: protocol, failure, amnezia = showAmnezia)
+                    val published = terminal ?: emitState(VpnStatus.ERROR, activeProtocol ?: protocol, failure, amnezia = showAmnezia)
                     WireGuardForegroundNotifier.startProtocol(appContext, activeProtocol ?: protocol,
-                        VpnStatus.ERROR, requiresAction = trafficUnprotectedAfter(failure), amnezia = showAmnezia)
+                        VpnStatus.ERROR, requiresAction = trafficUnprotectedAfter(failure), amnezia = published?.amnezia ?: showAmnezia,
+                        stealth = published?.stealth == true)
                 }
                 throw error
             }
@@ -3884,6 +4086,8 @@ internal class AndroidVpnBridge private constructor(
     }
 
     companion object {
+        private const val STABLE_INVENTORY_MS = 60_000L
+        private const val INVENTORY_RETRY_MS = 5_000L
         private const val VPN_SERVICE_START_TIMEOUT_MS = 5_000L
         private const val TUNNEL_HOLD_WAIT_MS = 1_000L
         private const val SETTINGS_VISIT_MS = 5 * 60_000L

@@ -831,5 +831,8 @@
   "status_waitingNetwork": "بانتظار الشبكة",
   "status_waitingNetworkDetail": "لا توجد شبكة متاحة. سيتحقق VPN من الاتصال عند عودة الشبكة.",
   "locations_favoriteLoadFailed": "تعذر تحميل المفضلة. حاول مجددًا.",
-  "locations_favoritesLoading": "جارٍ تحميل المفضلة…"
+  "locations_favoritesLoading": "جارٍ تحميل المفضلة…",
+  "diagnostics_retryDisable": "إعادة محاولة إيقاف المشاركة",
+  "locations_favoriteLimit": "بلغت الحد الأقصى للمواقع المفضلة. أزِل موقعًا من المفضلة لإضافة موقع آخر.",
+  "locations_unavailableFavorites": "المواقع المفضلة غير المتاحة"
 }

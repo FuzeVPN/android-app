@@ -20,11 +20,11 @@ internal object WireGuardForegroundNotifier {
     fun startProtocol(context: Context, selected: VpnProtocol?, newStatus: VpnStatus,
                       isReconnecting: Boolean = false, requiresAction: Boolean = false,
                       isWaitingForNetwork: Boolean = false, openApp: Boolean = false,
-                      amnezia: Boolean = false) {
+                      amnezia: Boolean = false, stealth: Boolean = false) {
         HarnessControl.notifications += "startProtocol($selected,$newStatus,reconnecting=$isReconnecting,action=$requiresAction)"
         if (newStatus == VpnStatus.ERROR) HarnessControl.errorNotificationFailure?.let { throw VpnNativeException(it) }
         show(context, Content(newStatus, selected, isReconnecting, requiresAction, isWaitingForNetwork,
-            openApp = openApp, amnezia = amnezia))
+            stealth = stealth, openApp = openApp, amnezia = amnezia))
     }
     fun start(context: Context, initialStatus: VpnStatus, amnezia: Boolean = false) {
         HarnessControl.notifications += "start($initialStatus)"
@@ -112,8 +112,10 @@ internal object SharedVpnHost {
         if (left > 0L) Thread.sleep(minOf(left, timeoutMillis))
         return left <= timeoutMillis
     }
-    fun startAndAwait(context: Context, timeoutMillis: Long): Boolean =
-        tunnelHost(timeoutMillis).also { if (it) HarnessControl.hostRunning = true }
+    fun startAndAwait(context: Context, timeoutMillis: Long): Boolean {
+        HarnessControl.awaitServiceReady()
+        return tunnelHost(timeoutMillis).also { if (it) HarnessControl.hostRunning = true }
+    }
     fun start(context: Context) {
         // As GoBackend.startHost: a running host needs no start.
         if (HarnessControl.hostRunning) return
@@ -201,7 +203,10 @@ internal object OpenVpnService {
         HarnessControl.onOpenVpnServiceUpdate?.let { HarnessControl.onOpenVpnServiceUpdate = null; it() }
     }
     internal fun stop(context: Context) { HarnessControl.openVpnService += "stop" }
-    internal fun awaitReady(timeoutMillis: Long): Boolean = true
+    internal fun awaitReady(timeoutMillis: Long): Boolean {
+        HarnessControl.awaitServiceReady()
+        return true
+    }
     /** A start here keeps its copy of the interface for a recovery, unless a test makes that duplicate fail. */
     internal fun holdsInterface(): Boolean = HarnessControl.openVpnHoldsInterface
 }

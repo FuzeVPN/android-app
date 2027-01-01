@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Şəbəkə gözlənilir",
   "status_waitingNetworkDetail": "Şəbəkə əlçatan deyil. Şəbəkə bərpa olunduqda VPN bağlantını yoxlayacaq.",
   "locations_favoriteLoadFailed": "Sevimlilər yüklənə bilmədi. Yenidən cəhd edin.",
-  "locations_favoritesLoading": "Sevimlilər yüklənir…"
+  "locations_favoritesLoading": "Sevimlilər yüklənir…",
+  "diagnostics_retryDisable": "Paylaşımı söndürməyə yenidən cəhd edin",
+  "locations_favoriteLimit": "Sevimlilər limiti dolub. Başqa məkan əlavə etmək üçün birini sevimlilərdən çıxarın.",
+  "locations_unavailableFavorites": "Əlçatan olmayan sevimlilər"
 }

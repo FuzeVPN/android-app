@@ -30,6 +30,7 @@ final class _PlayReviews {
   final bool Function() _canShow;
   final Future<void> Function(ReviewPromptState) _save;
   Future<void> _writes = Future<void>.value();
+  ReviewPromptState? _lastRequest;
   Object? _settingsStop;
 
   /// The recovery or restore of a connection already counted does not
@@ -42,7 +43,7 @@ final class _PlayReviews {
         previous.messageCode == 'system_vpn_restoring') {
       return;
     }
-    _updateReviewPrompt((current) async => current.withConnection());
+    _updateReviewPrompt((current) => _save(current.withConnection()));
   }
 
   /// A failed launch can withdraw only its own pending visit.
@@ -66,23 +67,31 @@ final class _PlayReviews {
     }
     _updateReviewPrompt((current) async {
       final now = DateTime.now();
-      if (!_canShow() || !current.isDue(now)) return null;
-      return await _gateway.requestInAppReview()
-          ? current.requested(now)
-          : null;
+      if (!_canShow() || !current.isDue(now)) return;
+      // Preparing the card can fail. Native code commits the reservation only
+      // when it is ready to launch. Losing the reply still counts as a launch.
+      final previous = _lastRequest;
+      final reserved = current.requested(now);
+      _lastRequest = reserved;
+      if (!await _gateway.requestInAppReview(reservation: reserved.encode())) {
+        _lastRequest = previous;
+      }
     });
   }
 
   void _updateReviewPrompt(
-    Future<ReviewPromptState?> Function(ReviewPromptState current) change,
+    Future<void> Function(ReviewPromptState current) change,
   ) {
     _writes = _writes.then((_) async {
       try {
-        final current = ReviewPromptState.decode(
+        final stored = ReviewPromptState.decode(
           await _gateway.readReviewPromptState(),
         );
-        final next = await change(current);
-        if (next != null) await _save(next);
+        // A stale read must not undo a request when counting a connection.
+        final last = _lastRequest;
+        await change(
+          last != null && stored.requests < last.requests ? last : stored,
+        );
       } catch (_) {
         // Optional: a lasting storage or Play failure is never shown.
       }

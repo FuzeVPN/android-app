@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Naghihintay ng network",
     "status_waitingNetworkDetail": "Walang available na network. Susuriin ng VPN ang koneksyon kapag bumalik ang network.",
     "locations_favoriteLoadFailed": "Hindi ma-load ang mga paborito. Subukan muli.",
-    "locations_favoritesLoading": "Nilo-load ang mga paborito…"
+    "locations_favoritesLoading": "Nilo-load ang mga paborito…",
+    "diagnostics_retryDisable": "Subukang i-off muli ang pagbabahagi",
+    "locations_favoriteLimit": "Naabot mo na ang limitasyon sa mga paborito. Mag-alis ng isa para makapagdagdag ng iba.",
+    "locations_unavailableFavorites": "Mga paboritong hindi available"
   },
   "android": {
     "vpn_notification_channel": "Koneksyon ng VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Naghihintay ng network · %1$s",
     "vpn_tile_waiting_network": "Naghihintay ng network · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Wala pang naaabot na server ang app mula nang ma-update ito. Minsan, bina-block ng Android ang network ng app. I-restart ang device."
+    "vpn_network_cut_by_update": "Wala pang naaabot na server ang app mula nang ma-update ito. Minsan, bina-block ng Android ang network ng app. I-restart ang device.",
+    "vpn_protocol_automatic": "Awtomatiko"
   },
   "countries": {
     "AC": "Pulo ng Ascension",

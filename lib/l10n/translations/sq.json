@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Në pritje të rrjetit",
     "status_waitingNetworkDetail": "Nuk ka rrjet të disponueshëm. VPN-ja do të verifikojë lidhjen kur të kthehet rrjeti.",
     "locations_favoriteLoadFailed": "Të preferuarat nuk mund të ngarkoheshin. Provoni përsëri.",
-    "locations_favoritesLoading": "Duke ngarkuar të preferuarat…"
+    "locations_favoritesLoading": "Duke ngarkuar të preferuarat…",
+    "diagnostics_retryDisable": "Provo përsëri të çaktivizosh ndarjen",
+    "locations_favoriteLimit": "Është arritur kufiri i të preferuarave. Hiqni një vendndodhje nga të preferuarat për të shtuar një tjetër.",
+    "locations_unavailableFavorites": "Të preferuarat e padisponueshme"
   },
   "android": {
     "vpn_notification_channel": "Lidhja VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Në pritje të rrjetit · %1$s",
     "vpn_tile_waiting_network": "Në pritje të rrjetit · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Aplikacioni nuk është lidhur me asnjë server që nga përditësimi i tij. Ndonjëherë, Android ia bllokon rrjetin. Riniseni pajisjen."
+    "vpn_network_cut_by_update": "Aplikacioni nuk është lidhur me asnjë server që nga përditësimi i tij. Ndonjëherë, Android ia bllokon rrjetin. Riniseni pajisjen.",
+    "vpn_protocol_automatic": "Automatik"
   },
   "countries": {
     "AC": "Ishulli Asenshion",

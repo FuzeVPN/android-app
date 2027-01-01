@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Wachten op netwerk",
     "status_waitingNetworkDetail": "Geen netwerk beschikbaar. De VPN controleert de verbinding zodra het netwerk terug is.",
     "locations_favoriteLoadFailed": "Favorieten konden niet worden geladen. Probeer opnieuw.",
-    "locations_favoritesLoading": "Favorieten laden…"
+    "locations_favoritesLoading": "Favorieten laden…",
+    "diagnostics_retryDisable": "Opnieuw proberen delen uit te schakelen",
+    "locations_favoriteLimit": "Je favorietenlijst is vol. Verwijder een favoriet om een andere toe te voegen.",
+    "locations_unavailableFavorites": "Niet-beschikbare favorieten"
   },
   "android": {
     "vpn_notification_channel": "VPN-verbinding",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Wachten op netwerk · %1$s",
     "vpn_tile_waiting_network": "Wachten op netwerk · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "De app heeft sinds de update geen enkele server bereikt: Android blokkeert soms het netwerk van de app. Start het apparaat opnieuw op."
+    "vpn_network_cut_by_update": "De app heeft sinds de update geen enkele server bereikt: Android blokkeert soms het netwerk van de app. Start het apparaat opnieuw op.",
+    "vpn_protocol_automatic": "Automatisch"
   },
   "countries": {
     "AC": "Ascension",

@@ -831,5 +831,8 @@
   "status_waitingNetwork": "In attesa della rete",
   "status_waitingNetworkDetail": "Nessuna rete disponibile. La VPN verificherà la connessione al ritorno della rete.",
   "locations_favoriteLoadFailed": "Impossibile caricare i preferiti. Riprova.",
-  "locations_favoritesLoading": "Caricamento dei preferiti…"
+  "locations_favoritesLoading": "Caricamento dei preferiti…",
+  "diagnostics_retryDisable": "Riprova a disattivare la condivisione",
+  "locations_favoriteLimit": "Hai raggiunto il limite di posizioni preferite. Rimuovine una per aggiungerne un’altra.",
+  "locations_unavailableFavorites": "Preferite non disponibili"
 }

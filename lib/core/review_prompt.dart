@@ -2,8 +2,8 @@ import 'dart:convert';
 
 /// When the app asks Google Play for its own review card (In-App Review API),
 /// and the state that spaces these requests. Play alone decides whether the
-/// card is shown and never tells the answer, so a request counts once Play
-/// has launched its flow.
+/// card is shown and never tells the answer. Android reserves a request once
+/// Play has prepared the flow and before asking it to display the card.
 ///
 /// - First request: after a disconnection the user asked for, once
 ///   [minimumConnections] successful connections have been seen.

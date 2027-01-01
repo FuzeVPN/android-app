@@ -831,5 +831,8 @@
   "status_waitingNetwork": "等待网络",
   "status_waitingNetworkDetail": "没有可用网络。网络恢复后，VPN 将验证连接。",
   "locations_favoriteLoadFailed": "无法加载收藏。请重试。",
-  "locations_favoritesLoading": "正在加载收藏…"
+  "locations_favoritesLoading": "正在加载收藏…",
+  "diagnostics_retryDisable": "重新尝试关闭共享",
+  "locations_favoriteLimit": "收藏数量已达上限。请先移除一个收藏，再添加新的收藏。",
+  "locations_unavailableFavorites": "不可用的收藏"
 }

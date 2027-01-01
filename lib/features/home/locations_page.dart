@@ -24,6 +24,9 @@ class _LocationsPageState extends State<LocationsPage> {
   final _search = TextEditingController();
   final _searchFocus = FocusNode();
   final _scroll = ScrollController();
+  LocationSearchIndex? _searchIndex;
+  Record? _pageInputs;
+  late Widget _page;
   _LocationFilter _filter = _LocationFilter.all;
   bool _confirmingChange = false;
   // The confirmation is open. The rows stay enabled meanwhile: disabling the
@@ -46,6 +49,7 @@ class _LocationsPageState extends State<LocationsPage> {
       oldWidget.controller.removeListener(_catalogueChanged);
       widget.controller.addListener(_catalogueChanged);
       _browsing = null;
+      _searchIndex = null;
     }
   }
 
@@ -72,6 +76,8 @@ class _LocationsPageState extends State<LocationsPage> {
   }
 
   void _catalogueChanged() {
+    if (identical(_searchIndex?.catalogue, widget.controller.locations)) return;
+    _searchIndex = null;
     final browsing = _browsing;
     if (browsing == null) return;
     // Validate the path even while search or favorites hide it. Only the
@@ -108,6 +114,58 @@ class _LocationsPageState extends State<LocationsPage> {
   }
 
   void _clearSearch() => setState(_search.clear);
+
+  Future<void> _manageUnavailableFavorites(List<String> ids) async {
+    final controller = widget.controller;
+    void close(BuildContext context, [String? id]) {
+      if (ModalRoute.isCurrentOf(context) == true) {
+        Navigator.of(context).pop(id);
+      }
+    }
+
+    final selected = await showModalBottomSheet<String>(
+      context: context,
+      showDragHandle: true,
+      useSafeArea: true,
+      builder: (context) => SafeArea(
+        top: false,
+        child: ListView.builder(
+          shrinkWrap: true,
+          itemCount: ids.length + 1,
+          itemBuilder: (context, index) {
+            if (index == 0) {
+              return ListTile(
+                title: Text(context.copy('locations.unavailableFavorites')),
+                trailing: IconButton(
+                  tooltip: context.copy('action.close'),
+                  icon: const Icon(Icons.close),
+                  onPressed: () => close(context),
+                ),
+              );
+            }
+            final id = ids[index - 1];
+            return ListTile(
+              title: Text(id, textDirection: TextDirection.ltr),
+              trailing: IconButton(
+                key: ValueKey('remove-unavailable-favorite-$id'),
+                tooltip: context.copy(
+                  'locations.removeFavorite',
+                  arguments: {'name': id},
+                ),
+                icon: const Icon(Icons.star_rounded),
+                onPressed: () => close(context, id),
+              ),
+            );
+          },
+        ),
+      ),
+    );
+    if (selected != null &&
+        mounted &&
+        identical(widget.controller, controller)) {
+      await controller.removeUnavailableFavorite(selected);
+    }
+  }
 
   void _navigate(VoidCallback change) {
     FocusScope.of(context).unfocus();
@@ -146,16 +204,15 @@ class _LocationsPageState extends State<LocationsPage> {
 
   /// The tunnel a confirmation is given for, which it says it will stop.
   ({bool active, String? location, VpnProtocol? protocol, DateTime? since})
-  _confirmedTunnel(VpnAppController controller) => (
-    active: controller.isTunnelActive,
-    location: _currentLocationId(controller),
-    protocol: controller.isTunnelActive
-        ? controller.tunnelState.protocol
-        : null,
-    since: controller.isTunnelActive
-        ? controller.tunnelState.connectedAt
-        : null,
-  );
+  _confirmedTunnel(VpnAppController controller) {
+    final active = controller.isTunnelActive || controller.errorMayHaveTunnel;
+    return (
+      active: active,
+      location: _currentLocationId(controller),
+      protocol: active ? controller.tunnelState.protocol : null,
+      since: active ? controller.tunnelState.connectedAt : null,
+    );
+  }
 
   /// Null when the dialog was dismissed.
   Future<bool?> _askLocationChange(
@@ -240,6 +297,7 @@ class _LocationsPageState extends State<LocationsPage> {
     // or ended it), or the P2P this server was shown with.
     var tunnel = _confirmedTunnel(controller);
     var p2pWithdrawn = false;
+    late final Location confirmedTarget;
     _askingChange = true;
     try {
       while (true) {
@@ -267,13 +325,16 @@ class _LocationsPageState extends State<LocationsPage> {
         if (offered == null) return;
         final running = _confirmedTunnel(controller);
         final lostP2p = location.p2pAllowed && !offered.p2pAllowed;
-        if (running == tunnel && (p2pWithdrawn || !lostP2p)) break;
+        if (running == tunnel && (p2pWithdrawn || !lostP2p)) {
+          confirmedTarget = offered;
+          break;
+        }
         tunnel = running;
         p2pWithdrawn = lostP2p;
       }
       setState(() => _confirmingChange = true);
       widget.onLocationSelected();
-      await controller.changeLocationAndConnect(location);
+      await controller.changeLocationAndConnect(confirmedTarget);
     } finally {
       _askingChange = false;
       if (mounted) setState(() => _confirmingChange = false);
@@ -284,14 +345,59 @@ class _LocationsPageState extends State<LocationsPage> {
   Widget build(BuildContext context) => AnimatedBuilder(
     animation: widget.controller,
     builder: (context, _) {
+      // The app shell also rebuilds on tunnel samples. Keep the same subtree
+      // while the list's inputs are unchanged, including on an inactive tab.
+      // Its own Builder still observes theme, locale and layout changes.
+      final controller = widget.controller;
+      final preference = controller.effectiveProtocolPreference;
+      final inputs = (
+        controller,
+        widget.isActive,
+        _browsing,
+        _filter,
+        _search.text,
+        _confirmingChange,
+        controller.notice,
+        controller.locations,
+        controller.isLoadingLocations,
+        controller.canChangeLocation,
+        controller.amneziaRenewalRequired,
+        controller.isLocationPreferenceUnsaved,
+        controller.isTunnelActive,
+        _currentLocationId(controller),
+        controller.selectedLocation?.id,
+        preference,
+        preference == ProtocolPreference.stealth
+            ? controller.stealthLocationOffer
+            : null,
+        controller.favoriteLocationIds,
+        controller.canChangeFavorites,
+        controller.favoritesLoading,
+        controller.favoritesLoadFailed,
+        controller.favoritesSaving,
+        controller.favoritesSaveFailed,
+      );
+      if (inputs != _pageInputs) {
+        _pageInputs = inputs;
+        _page = _buildPage();
+      }
+      return _page;
+    },
+  );
+
+  Widget _buildPage() => Builder(
+    builder: (context) {
       final controller = widget.controller;
       final language = Localizations.localeOf(context).toLanguageTag();
       final query = _search.text.trim();
-      final catalogue = _catalogue(controller);
+      if (_searchIndex?.languageCode != language ||
+          !identical(_searchIndex?.catalogue, controller.locations)) {
+        _searchIndex = LocationSearchIndex(controller.locations, language);
+      }
       final flat = _favoritesOnly || query.isNotEmpty;
       final groups = flat
           ? const <LocationCountryGroup>[]
-          : groupLocations(catalogue, languageCode: language);
+          : groupLocations(_catalogue(controller), languageCode: language);
       final browsing = _browsing;
       final country = groups
           .where((group) => group.countryCode == browsing?.countryCode)
@@ -302,11 +408,10 @@ class _LocationsPageState extends State<LocationsPage> {
       final hasBack = flat || country != null || _p2pOnly;
       final servers = flat
           ? [
-              for (final location in catalogue)
-                if ((!_favoritesOnly ||
-                        controller.isFavoriteLocation(location.id)) &&
-                    (query.isEmpty ||
-                        locationMatchesQuery(location, query, language)))
+              for (final location in _searchIndex!.search(query))
+                if ((!_p2pOnly || location.p2pAllowed) &&
+                    (!_favoritesOnly ||
+                        controller.isFavoriteLocation(location.id)))
                   location,
             ]
           : city?.servers;
@@ -319,6 +424,9 @@ class _LocationsPageState extends State<LocationsPage> {
           _favoritesOnly &&
           controller.locations.isNotEmpty &&
           (controller.favoritesLoading || controller.favoritesLoadFailed);
+      final unavailableFavorites = _favoritesOnly || controller.favoritesAtLimit
+          ? controller.unavailableFavoriteIds
+          : const <String>[];
       final countKey = servers != null
           ? 'locations.serverCount'
           : country != null
@@ -354,6 +462,14 @@ class _LocationsPageState extends State<LocationsPage> {
               _PageError(
                 key: const ValueKey('locations-favorite-error'),
                 text: context.copy('locations.favoriteSaveFailed'),
+              ),
+            if (controller.favoritesAtLimit)
+              _PageError(
+                key: const ValueKey('locations-favorite-limit'),
+                text:
+                    '${controller.favoriteLocationIds.length} / '
+                    '${FavoriteLocations.maximumCount} · '
+                    '${context.copy('locations.favoriteLimit')}',
               ),
           ],
           children: [
@@ -396,8 +512,10 @@ class _LocationsPageState extends State<LocationsPage> {
                   selected: _filter == _LocationFilter.all,
                   onSelected: (_) => _setFilter(_LocationFilter.all),
                   materialTapTargetSize: MaterialTapTargetSize.padded,
-                  showCheckmark: false,
-                  avatar: const Icon(Icons.public_rounded, size: 17),
+                  showCheckmark: true,
+                  avatar: _filter == _LocationFilter.all
+                      ? null
+                      : const Icon(Icons.public_rounded, size: 17),
                 ),
                 ChoiceChip(
                   key: const ValueKey('locations-filter-favorites'),
@@ -405,8 +523,10 @@ class _LocationsPageState extends State<LocationsPage> {
                   selected: _favoritesOnly,
                   onSelected: (_) => _setFilter(_LocationFilter.favorites),
                   materialTapTargetSize: MaterialTapTargetSize.padded,
-                  showCheckmark: false,
-                  avatar: const Icon(Icons.star_rounded, size: 17),
+                  showCheckmark: true,
+                  avatar: _favoritesOnly
+                      ? null
+                      : const Icon(Icons.star_rounded, size: 17),
                 ),
                 ChoiceChip(
                   key: const ValueKey('locations-filter-p2p'),
@@ -414,13 +534,14 @@ class _LocationsPageState extends State<LocationsPage> {
                   selected: _p2pOnly,
                   onSelected: (_) => _setFilter(_LocationFilter.p2p),
                   materialTapTargetSize: MaterialTapTargetSize.padded,
-                  showCheckmark: false,
-                  avatar: const Icon(Icons.swap_horiz_rounded, size: 17),
+                  showCheckmark: true,
+                  avatar: _p2pOnly
+                      ? null
+                      : const Icon(Icons.swap_horiz_rounded, size: 17),
                 ),
-                // A remote cannot pull the page: this button is on the way of
-                // its arrows. An empty catalogue has its own action below.
-                if (DeviceProfile.of(context).television &&
-                    controller.locations.isNotEmpty)
+                // Keyboards and remotes cannot pull the page. An empty
+                // catalogue has its own action below.
+                if (controller.locations.isNotEmpty)
                   IconButton(
                     key: const ValueKey('locations-refresh'),
                     tooltip: context.copy('action.refresh'),
@@ -539,6 +660,23 @@ class _LocationsPageState extends State<LocationsPage> {
               ),
               const SizedBox(height: 12),
             ],
+            if (unavailableFavorites.isNotEmpty) ...[
+              Align(
+                alignment: AlignmentDirectional.centerStart,
+                child: TextButton.icon(
+                  key: const ValueKey('locations-unavailable-favorites'),
+                  onPressed: controller.favoritesSaving
+                      ? null
+                      : () => _manageUnavailableFavorites(unavailableFavorites),
+                  icon: const Icon(Icons.star_outline_rounded),
+                  label: Text(
+                    '${context.copy('locations.unavailableFavorites')} '
+                    '(${unavailableFavorites.length})',
+                  ),
+                ),
+              ),
+              const SizedBox(height: 12),
+            ],
             if (!controller.canChangeLocation) ...[
               LockedLocationBanner(controller: controller),
               const SizedBox(height: 16),
@@ -583,7 +721,11 @@ class _LocationsPageState extends State<LocationsPage> {
                     selectionEnabled: !_confirmingChange,
                   ),
                 ),
-            ] else if (!controller.isLoadingLocations && !favoritesUnknown)
+            ] else if (!controller.isLoadingLocations &&
+                !favoritesUnknown &&
+                !(_favoritesOnly &&
+                    query.isEmpty &&
+                    unavailableFavorites.isNotEmpty))
               _LocationsEmptyState(
                 isCatalogEmpty: controller.locations.isEmpty,
                 isFavoritesOnly: _favoritesOnly,
@@ -639,8 +781,9 @@ class _LocationsPageState extends State<LocationsPage> {
       // The server the tunnel runs on needs no other to be compatible.
       compatible:
           target != null || (selected && widget.controller.isTunnelActive),
-      // The server this row selects (the selected one when it is here).
-      p2pAllowed: target?.p2pAllowed ?? false,
+      // Every server in the P2P filter allows P2P, even if none supports
+      // the saved protocol. Elsewhere only advertise the actual shortcut.
+      p2pAllowed: _p2pOnly || (target?.p2pAllowed ?? false),
       onSelected:
           target == null ||
               _confirmingChange ||
@@ -1081,6 +1224,7 @@ class LocationRow extends StatelessWidget {
         !selectionEnabled || !controller.canChangeLocation || !compatible;
     final choosable = !locked && !_nothingToChoose(controller, location);
     final favorite = controller.isFavoriteLocation(location.id);
+    final full = !favorite && controller.favoritesAtLimit;
     final country = locationCountryName(
       location,
       Localizations.localeOf(context).toLanguageTag(),
@@ -1188,14 +1332,18 @@ class LocationRow extends StatelessWidget {
               toggled: favorite,
               child: IconButton(
                 key: ValueKey('favorite-location-${location.id}'),
-                tooltip: context.copy(
-                  favorite
-                      ? 'locations.removeFavorite'
-                      : 'locations.addFavorite',
-                  arguments: {'name': location.displayName},
-                ),
+                tooltip: full
+                    ? context.copy('locations.favoriteLimit')
+                    : context.copy(
+                        favorite
+                            ? 'locations.removeFavorite'
+                            : 'locations.addFavorite',
+                        arguments: {'name': location.displayName},
+                      ),
                 onPressed:
-                    controller.favoritesSaving || !controller.canChangeFavorites
+                    full ||
+                        controller.favoritesSaving ||
+                        !controller.canChangeFavorites
                     ? null
                     : () => controller.toggleFavoriteLocation(location),
                 constraints: const BoxConstraints(minWidth: 48, minHeight: 48),

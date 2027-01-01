@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Wachten op netwerk",
   "status_waitingNetworkDetail": "Geen netwerk beschikbaar. De VPN controleert de verbinding zodra het netwerk terug is.",
   "locations_favoriteLoadFailed": "Favorieten konden niet worden geladen. Probeer opnieuw.",
-  "locations_favoritesLoading": "Favorieten laden…"
+  "locations_favoritesLoading": "Favorieten laden…",
+  "diagnostics_retryDisable": "Opnieuw proberen delen uit te schakelen",
+  "locations_favoriteLimit": "Je favorietenlijst is vol. Verwijder een favoriet om een andere toe te voegen.",
+  "locations_unavailableFavorites": "Niet-beschikbare favorieten"
 }

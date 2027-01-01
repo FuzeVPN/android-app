@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Na-echere netwọkụ",
     "status_waitingNetworkDetail": "Enweghị netwọkụ dị. VPN ga-enyocha njikọ mgbe netwọkụ laghachiri.",
     "locations_favoriteLoadFailed": "Enweghị ike ibudata ndị kacha amasị. Nwaa ọzọ.",
-    "locations_favoritesLoading": "Na-ebudata ndị kacha amasị…"
+    "locations_favoritesLoading": "Na-ebudata ndị kacha amasị…",
+    "diagnostics_retryDisable": "Nwaa ọzọ ịkwụsị ikesa",
+    "locations_favoriteLimit": "Ndepụta ndị kacha amasị ejula. Wepụ otu ka ị nwee ike itinye nke ọzọ.",
+    "locations_unavailableFavorites": "Ndị kacha amasị na-adịghị adị"
   },
   "android": {
     "vpn_notification_channel": "Njikọ VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Na-echere netwọkụ · %1$s",
     "vpn_tile_waiting_network": "Na-echere netwọkụ · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Ngwa a enwebeghị ike ijikọ na sava ọ bụla kemgbe e melitere ya. Mgbe ụfọdụ, Android na-egbochi netwọkụ ya. Malitegharịa ngwaọrụ a."
+    "vpn_network_cut_by_update": "Ngwa a enwebeghị ike ijikọ na sava ọ bụla kemgbe e melitere ya. Mgbe ụfọdụ, Android na-egbochi netwọkụ ya. Malitegharịa ngwaọrụ a.",
+    "vpn_protocol_automatic": "Akpaaka"
   },
   "countries": {
     "AC": "Ascension Island",

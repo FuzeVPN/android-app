@@ -2623,4 +2623,14 @@ class AppLocalizationsHr extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Učitavanje favorita…';
+
+  @override
+  String get diagnostics_retryDisable => 'Pokušaj ponovo isključiti dijeljenje';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Dosegnuli ste ograničenje broja favorita. Uklonite jedan favorit da biste dodali drugi.';
+
+  @override
+  String get locations_unavailableFavorites => 'Nedostupni favoriti';
 }

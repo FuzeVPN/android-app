@@ -75,6 +75,7 @@ class MainActivity : FlutterActivity() {
     }
 
     override fun onPause() {
+        vpnBridge?.onActivityPaused(this)
         turnstileBridge?.onActivityPaused()
         googleAuthBridge?.onActivityPaused()
         billingBridge?.onActivityPaused()

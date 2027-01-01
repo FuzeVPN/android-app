@@ -831,5 +831,8 @@
   "status_waitingNetwork": "د شبکې په تمه",
   "status_waitingNetworkDetail": "هېڅ شبکه شتون نلري. کله چې شبکه بېرته راشي، VPN به اتصال تایید کړي.",
   "locations_favoriteLoadFailed": "خوښې بار نشوې. بیا هڅه وکړئ.",
-  "locations_favoritesLoading": "خوښې بارول کېږي…"
+  "locations_favoritesLoading": "خوښې بارول کېږي…",
+  "diagnostics_retryDisable": "د شریکولو د بندولو لپاره بیا هڅه وکړئ",
+  "locations_favoriteLimit": "د خوښو شمېر خپل حد ته رسېدلی دی. د بل ځای د اضافه کولو لپاره یو ځای له خوښو لرې کړئ.",
+  "locations_unavailableFavorites": "هغه خوښې چې شتون نه لري"
 }

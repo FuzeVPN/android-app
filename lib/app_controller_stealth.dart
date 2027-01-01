@@ -101,24 +101,35 @@ extension VpnStealth on VpnAppController {
         !engine.isAtLeast(minimum);
   }
 
+  /// Inputs to the catalogue's compatibility check. The list is immutable
+  /// and the cached entry can expire between two controller notifications.
+  ({bool refused, List<String>? allowed, String? active, String? cached})
+  get stealthLocationOffer {
+    final state = _stealth;
+    return (
+      refused: _stealthOffer == _StealthOffer.refused,
+      allowed: state != null && state.availabilityAnswered
+          ? state.availability?.locationIds ?? const <String>[]
+          : null,
+      active: activeDeviceLocation?.id,
+      cached: state != null && _stealthCacheValid(state, currentDeviceId)
+          ? state.cache?.locationId
+          : null,
+    );
+  }
+
   /// A location Stealth may serve (contract §3.2): it offers WireGuard and is
   /// open to a new enrolment with an entry, or it is the device's current
   /// location, or the one its cached entries serve. The entries request
   /// decides, and an offer not read yet refuses no location: the choice stays
   /// open to the user unless it is known to be refused.
   bool isStealthLocation(Location location) {
-    if (!location.supports(VpnProtocol.wireGuard) ||
-        _stealthOffer == _StealthOffer.refused) {
-      return false;
-    }
-    final _StealthState? state = _stealth;
-    if (state == null || !state.availabilityAnswered) return true;
-    final _StealthCache? cache = state.cache;
-    return (state.availability?.locationIds.contains(location.id) ?? false) ||
-        activeDeviceLocation?.id == location.id ||
-        (cache != null &&
-            _stealthCacheValid(state, currentDeviceId) &&
-            cache.locationId == location.id);
+    if (!location.supports(VpnProtocol.wireGuard)) return false;
+    final offer = stealthLocationOffer;
+    return !offer.refused &&
+        ((offer.allowed?.contains(location.id) ?? true) ||
+            offer.active == location.id ||
+            offer.cached == location.id);
   }
 
   /// The engine of this build (a build constant), read once; null without
@@ -595,9 +606,25 @@ extension VpnStealth on VpnAppController {
     );
   }
 
-  /// The mode is offered from the entries this device keeps, read again
-  /// from native code: the path of a connection without the API.
-  Future<bool> _stealthCacheProposable() async {
+  /// Admission and the prepared start must agree on the destination. Keep
+  /// a known endpoint for this location even if the cached one differs.
+  _StealthTarget? _preparedStealthTarget(
+    _StealthState state,
+    String device,
+    String locationId,
+  ) {
+    final target = state.target;
+    if (target != null &&
+        target.locationId == locationId &&
+        target.deviceId == device) {
+      return target;
+    }
+    return _cachedStealthTarget(state.accountId, device, locationId);
+  }
+
+  /// Read native entries again. Before stopping a tunnel, require entries
+  /// that can serve the proposed location without the API.
+  Future<bool> _stealthCacheProposable({String? locationId}) async {
     final String? account = profile?.userId;
     final String? device = currentDeviceId;
     if (_stealthGateway == null || account == null || device == null) {
@@ -607,7 +634,14 @@ extension VpnStealth on VpnAppController {
     final _StealthState? state = _stealthStateForSession();
     if (state == null) return false;
     await _readStealthCache(state, account, device);
-    return stealthProposable && _stealthCacheValid(state, device);
+    if (!identical(_stealth, state) ||
+        currentDeviceId != device ||
+        !stealthProposable) {
+      return false;
+    }
+    if (locationId == null) return _stealthCacheValid(state, device);
+    final target = _preparedStealthTarget(state, device, locationId);
+    return target != null && _stealthCacheServes(state, target);
   }
 
   /// An admitted session (startup included), a return to the foreground, a

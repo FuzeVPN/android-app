@@ -831,5 +831,8 @@
   "status_waitingNetwork": "ネットワークを待機中",
   "status_waitingNetworkDetail": "利用可能なネットワークがありません。復帰後にVPN接続を確認します。",
   "locations_favoriteLoadFailed": "お気に入りを読み込めませんでした。再試行してください。",
-  "locations_favoritesLoading": "お気に入りを読み込み中…"
+  "locations_favoritesLoading": "お気に入りを読み込み中…",
+  "diagnostics_retryDisable": "共有の停止を再試行",
+  "locations_favoriteLimit": "お気に入りが上限に達しました。新しく追加するには、お気に入りを1件削除してください。",
+  "locations_unavailableFavorites": "利用できないお気に入り"
 }

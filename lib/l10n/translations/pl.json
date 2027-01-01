@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Oczekiwanie na sieć",
     "status_waitingNetworkDetail": "Brak dostępnej sieci. VPN sprawdzi połączenie po przywróceniu sieci.",
     "locations_favoriteLoadFailed": "Nie udało się wczytać ulubionych. Spróbuj ponownie.",
-    "locations_favoritesLoading": "Wczytywanie ulubionych…"
+    "locations_favoritesLoading": "Wczytywanie ulubionych…",
+    "diagnostics_retryDisable": "Spróbuj ponownie wyłączyć udostępnianie",
+    "locations_favoriteLimit": "Osiągnięto limit ulubionych lokalizacji. Usuń jedną, aby dodać inną.",
+    "locations_unavailableFavorites": "Niedostępne ulubione lokalizacje"
   },
   "android": {
     "vpn_notification_channel": "Połączenie VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Oczekiwanie na sieć · %1$s",
     "vpn_tile_waiting_network": "Oczekiwanie na sieć · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Od czasu aktualizacji aplikacja nie połączyła się z żadnym serwerem: Android czasami blokuje jej sieć. Uruchom ponownie urządzenie."
+    "vpn_network_cut_by_update": "Od czasu aktualizacji aplikacja nie połączyła się z żadnym serwerem: Android czasami blokuje jej sieć. Uruchom ponownie urządzenie.",
+    "vpn_protocol_automatic": "Automatyczny"
   },
   "countries": {
     "AC": "Wyspa Wniebowstąpienia",

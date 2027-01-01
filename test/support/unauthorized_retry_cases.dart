@@ -170,6 +170,32 @@ void unauthorizedRetryTests() {
     });
   });
 
+  for (final refusedAt in [1, 3]) {
+    test('a 401 on device GET $refusedAt shares the three sends with '
+        'temporary refusals and keeps the renewed account', () async {
+      final (h, store) = await open();
+      await h.controller.selectProtocol(VpnProtocol.openVpn);
+      h.api.listDeviceTokens.clear();
+      var calls = 0;
+      h.api.hooks['listDevices'] = () async {
+        h.api.listDevicesFailure = ++calls == refusedAt
+            ? refusal
+            : const ApiException(
+                statusCode: 429,
+                errorCode: 'rate_limited',
+                retryAfterSeconds: 1,
+              );
+      };
+      store.release.complete();
+      await h.controller.connect();
+      final access = refusedAt == 1 ? 'rotated' : 'session-a';
+      expect(h.api.listDeviceTokens, ['session-a', access, access]);
+      expect(h.controller.token, 'rotated');
+      expect(h.controller.isSignedIn, isTrue);
+      expect(h.tunnel.openVpnConnections, isEmpty);
+    });
+  }
+
   test('nothing is sent again once the account has signed out', () async {
     final (h, store) = await open();
     h.api.listDevicesFailure = refusal;

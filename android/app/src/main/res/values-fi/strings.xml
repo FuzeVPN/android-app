@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">Odotetaan verkkoyhteyttä · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">Sovellus ei ole saanut yhteyttä mihinkään palvelimeen päivityksen jälkeen: Android estää joskus sovelluksen verkkoyhteyden. Käynnistä laite uudelleen.</string>
+    <string name="vpn_protocol_automatic">Automaattinen</string>
 </resources>

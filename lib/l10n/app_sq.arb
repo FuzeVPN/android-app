@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Në pritje të rrjetit",
   "status_waitingNetworkDetail": "Nuk ka rrjet të disponueshëm. VPN-ja do të verifikojë lidhjen kur të kthehet rrjeti.",
   "locations_favoriteLoadFailed": "Të preferuarat nuk mund të ngarkoheshin. Provoni përsëri.",
-  "locations_favoritesLoading": "Duke ngarkuar të preferuarat…"
+  "locations_favoritesLoading": "Duke ngarkuar të preferuarat…",
+  "diagnostics_retryDisable": "Provo përsëri të çaktivizosh ndarjen",
+  "locations_favoriteLimit": "Është arritur kufiri i të preferuarave. Hiqni një vendndodhje nga të preferuarat për të shtuar një tjetër.",
+  "locations_unavailableFavorites": "Të preferuarat e padisponueshme"
 }

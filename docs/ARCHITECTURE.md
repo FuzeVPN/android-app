@@ -205,6 +205,17 @@ peut partir sans elle, la page de restauration la remplace au bout de 5 s
 (`isStartupHeld`) : voir
 [Mode furtif et protocole Automatique](#mode-furtif-et-protocole-automatique).
 
+L'affichage de cette offre ne déclenche aucune relecture des appareils. Après
+le démarrage effectif du tunnel préparé, le client conserve la réponse déjà
+reçue. Il peut relire la liste à travers ce tunnel si la requête initiale n'a
+pas abouti. Après les 5 s d’attente de la liste des appareils, l’accueil
+s’ouvre sans réinitialiser le budget de trois envois. Une pause demandée par
+le serveur ou une dernière requête en cours se poursuit en arrière-plan,
+y compris au retour dans l’application. Si la requête est perdue pendant
+la lecture locale de migration, la relance reste possible dans ce budget.
+La reprise automatique de `/me` à travers le tunnel préparé conserve la
+lecture des appareils de cette restauration tant qu’elle reste applicable.
+
 Sur un téléviseur, les licences des composants s'ouvrent sur leur propre page
 (`_showLicenses`) : à cette largeur, la page de Flutter les afficherait à côté de
 la liste, où la télécommande ne peut ni les atteindre ni les faire défiler.
@@ -317,16 +328,25 @@ demande :
 - **« Reconnecter » pour les apps hors VPN** : l'arrêt vient en dernier, voir
   [Apps hors VPN](#apps-hors-vpn-split-tunneling).
 
-Si le tunnel est arrêté ailleurs pendant ces vérifications (tuile, notification,
-réglages Android), rien n'est relancé.
+Dès la confirmation, un arrêt reçu de la tuile, d'une notification ou des
+réglages Android annule le changement, y compris pendant la relecture des
+préférences ou le renouvellement de l'accès invité. L'arrêt demandé par le
+changement lui-même permet de poursuivre. Juste avant cet arrêt, l'app vérifie
+de nouveau le serveur par son identifiant dans le dernier catalogue publié.
+Si le serveur a perdu le protocole demandé ou le P2P confirmé, le tunnel reste
+en place et l'app en donne la raison. L'omission temporaire d'un serveur déjà
+admis ne suffit pas à retirer une capacité.
 
-La page se tire vers le bas pour relire le catalogue. Sur un téléviseur, le
-bouton « Actualiser », à la suite des filtres, fait la même chose à la
-télécommande.
+La page se tire vers le bas pour relire le catalogue. Le bouton « Actualiser »,
+à la suite des filtres, permet aussi la relecture au clavier et à la
+télécommande. Une coche indique le filtre sélectionné lorsque le focus se déplace.
 
 La recherche locale ignore la casse, les accents latins et les séparateurs.
-Elle compare ville, nom de serveur, code pays et noms de pays des soixante-dix langues
-embarquées. Les villes et serveurs restent ceux du catalogue reçu. Recherche
+Elle compare ville, nom de serveur, code pays et noms de pays des langues
+embarquées. La première recherche indexe les libellés du catalogue dans la
+langue affichée. Un changement de catalogue ou de langue invalide cet index.
+Les échantillons identiques d’une reprise du tunnel ne relancent pas la
+recherche, même si l’onglet reste monté en arrière-plan. Recherche
 et favoris affichent directement les serveurs ; quitter ces modes retrouve la
 navigation hiérarchique. Les serveurs incompatibles avec le protocole enregistré,
 celui que suivra le changement, ne sont pas sélectionnables, quel que soit le
@@ -339,13 +359,20 @@ serveur, limitée aux serveurs dont `p2p_allowed` vaut `true`. Un badge doré
 - d'un pays ou d'une ville dont le serveur qu'ils sélectionnent (le serveur
   choisi quand il s'y trouve, sinon le choix automatique) l'autorise.
 
-Dans le filtre « P2P », chaque ligne porte donc le badge. Revenir depuis ses pays
+Dans le filtre « P2P », chaque ligne porte le badge, y compris les pays et les
+villes sans serveur compatible avec le protocole enregistré. Ces groupes restent
+consultables et leur sélection est désactivée. Revenir depuis les pays du filtre
 réaffiche tous les emplacements.
 
 Les favoris sont des identifiants d'emplacement stockés dans une préférence
 Android chiffrée, locale au téléphone et indépendante du compte, avec une limite
 de 500. Ils survivent à la déconnexion et à l'absence temporaire d'un serveur
-du catalogue. Les écritures sont ordonnées ; un échec rétablit les étoiles dans
+du catalogue. Le filtre « Favoris » permet de retirer individuellement les
+identifiants absents du catalogue complet. À la limite, la page indique le
+plafond et propose aussi ce retrait hors du filtre. La suppression est ignorée
+si le serveur est revenu entre-temps. Un catalogue vide ne suffit jamais à
+déclarer tous les favoris indisponibles.
+Les écritures sont ordonnées ; un échec rétablit les étoiles dans
 leur dernier état sauvegardé, aussi dans la mémoire du stockage chiffré : une
 écriture suivante (le thème, par exemple) ne fait pas revenir la liste refusée.
 Les autres préférences d'interface prennent effet dans la session même si leur
@@ -379,6 +406,12 @@ localement la destination et provoque une seule actualisation du catalogue.
 L'erreur initiale reste visible si cette actualisation échoue. Une actualisation
 ultérieure réussie peut réadmettre la destination. Le client ne choisit pas
 automatiquement un autre serveur pour relancer la connexion.
+
+Sans destination connue, « Se connecter » demande une fois la liste, même si
+la lecture initiale tarde. Le bouton indique l'actualisation et les appuis
+suivants attendent son résultat. Une liste vide donne lieu à un avis. Dès
+qu'une destination apparaît, y compris grâce à la première lecture, un
+nouvel appui permet d'établir le tunnel.
 
 Si l'emplacement choisi n'est plus dans le catalogue, le premier de la liste est
 sélectionné. Exception : l'emplacement auquel un profil AmneziaWG lie l'appareil
@@ -432,12 +465,36 @@ a bien été arrêté. Quand ces réglages ne s'ouvrent pas (appareil qui n'en a
 pas), l'arrêt se fait dans l'app et la demande suit la règle d'un arrêt dans
 l'app : rien n'attend un retour des réglages.
 
-**Une demande ne compte que si Play a lancé son flux.** L'état (connexions,
-demandes, date de la dernière en UTC) est une préférence opaque du stockage
-natif chiffré (`fuzevpn.preference.review.prompt`), indépendante du compte. Un
-enregistrement illisible ne fait plus jamais demander. Une horloge reculée fait
-attendre la demande suivante. Rien de tout cela n'apparaît à l'écran et ne
-touche au VPN.
+Une seule commande `requestInAppReview` transmet au pont le prochain numéro et
+sa date UTC. Android demande d'abord à Play de préparer la carte. Cette étape
+ne l'affiche pas. Si Play refuse ou si l'activité a déjà quitté le premier
+plan, aucun crédit n'est consommé. Aucune écriture d'annulation n'est donc
+nécessaire pour un refus de Play, même si le processus s'arrête aussitôt.
+
+Après la préparation, Android enregistre la réservation et l'état antérieur
+ensemble dans le stockage chiffré. Seule l'écriture peut être réessayée,
+hors du fil d'interface, quatre fois au maximum. Le pont appelle
+`launchReviewFlow` une seule fois après confirmation, sur la même activité
+restée au premier plan. Une pause suivie d'un retour invalide aussi l'essai.
+
+Si l'activité quitte le premier plan pendant l'écriture, Android enregistre
+un identifiant aléatoire d'annulation dans `fuzevpn.privacy.v1` et rétablit
+le compteur. Cet identifiant seul ne contient ni date, ni compteur, ni
+donnée de compte. Si la restauration du compteur échoue, le prochain
+processus lit l'ancien état chiffré uniquement si l'identifiant et la
+réservation correspondent. La prochaine écriture remplace cet état.
+
+Si aucun des deux stockages ne peut enregistrer cette annulation ou si la
+réponse après lancement est incertaine, le pont ne confirme pas de refus.
+L'application conserve alors la réservation pour éviter une nouvelle demande
+immédiate. Elle garde aussi en mémoire la dernière demande pour qu'une
+lecture périmée ne la fasse pas oublier.
+
+L'état (connexions, demandes, date de la dernière en UTC) est une préférence
+opaque du stockage natif chiffré (`fuzevpn.preference.review.prompt`),
+indépendante du compte. Un enregistrement illisible ne fait plus jamais
+demander. Une horloge reculée fait attendre la demande suivante. Rien de
+tout cela n'apparaît à l'écran et ne touche au VPN.
 
 ## Compte invité et connexion depuis Réglages
 
@@ -546,7 +603,10 @@ appareil existant, quelle que soit sa longueur, est ramené à une forme accept�
 par le natif (contrôles remplacés, 96 unités au plus, identifiant de
 l'emplacement s'il est vide ou blanc) sans écarter l'appareil. Un nom d'appareil
 absent ou vide reste vide dans le modèle ; l'interface affiche alors un libellé
-traduit.
+traduit. Pour les homonymes, elle affiche aussi l'heure locale d'ajout si elle
+est connue et un numéro dans la liste actuelle. Ce numéro suit l'ordre d'ajout,
+l'identifiant départageant les dates égales ou manquantes sans être affiché.
+Le bouton de retrait annonce le même repère que la ligne et la confirmation.
 
 ### Bloqueur de publicité
 
@@ -554,7 +614,10 @@ Dans Compte > Protection, un interrupteur garde un seul choix pour tous les
 appareils du compte, invités compris. Le résolveur des serveurs VPN l'applique :
 rien n'est stocké sur l'appareil ni transmis au natif, et le tunnel ne se
 reconnecte pas. Le choix est lu une première fois dans la session, puis à
-chaque retour sur l'écran Compte.
+chaque retour sur l'écran Compte. Les retours pendant une lecture déclenchent
+une seule relecture à sa fin, si la même session est encore ouverte et que le
+service propose toujours ce réglage. Cette règle vaut aussi pendant la lecture
+qui suit la perte de la réponse à un enregistrement.
 
 L'interrupteur montre aussitôt le nouveau choix ; un refus rétablit celui du
 compte et le dit. Si la réponse se perd, le serveur a peut-être enregistré la
@@ -620,7 +683,7 @@ Comme pour le bloqueur de publicité, une réponse perdue conduit à une relectu
 | `smartdns_ip_unverified`, autre `429` | Invite à réessayer plus tard. |
 | `smartdns_node_unavailable` | Relit les serveurs proposés et le dit sous leur liste. |
 | `subscription_required`, `smartdns_unavailable` | Affiche l'absence d'abonnement actif ou l'arrêt du service ; l'état reste lisible. |
-| `account_login_required`, `404` | SmartDNS n'est plus proposé pendant cette session. |
+| `account_login_required`, `404` | La session reste ouverte. SmartDNS disparaît du compte. L'app efface la fiche en mémoire, ferme la confirmation de retrait éventuelle et signale l'indisponibilité sur la page déjà ouverte. |
 
 Un refus disparaît à la modification suivante, à la prochaine lecture réussie ou
 quand la page est rouverte.
@@ -754,9 +817,17 @@ alors cette lecture une fois si elle l’avait lancée dans les cinq secondes
 suivant l’arrêt du tunnel et si l’opération et son accès sont inchangés.
 Un envoi différé par le serveur est daté à nouveau. Une lecture réémise
 après un renouvellement sur `401` et les écritures, y compris le démarrage
-de la migration, ne bénéficient pas de cette reprise tardive. La limite
-reste de deux renvois sur échec de transport. Un délai dépassé ou une
-annulation arrête la tentative.
+de la migration, ne bénéficient pas de cette reprise tardive. Les pertes de
+transport et les refus temporaires de l’API partagent un budget de deux
+renvois par requête. Si le catalogue échoue aussi, seule une perte de
+transport de la liste des appareils dans les cinq secondes suivant cette
+réponse ou avant elle peut déclencher une relecture dans ce même budget.
+Une erreur interne du client ou une annulation interdit cette relecture.
+Pour la liste des appareils, le décompte inclut aussi le renvoi avec un
+nouvel accès après un `401`. L’échéance `Retry-After` reste propre à la
+liste de cette session et survit à la rotation de l’accès. Avant de couper
+le tunnel pour un déplacement qui exige la liste, l’application vérifie
+que ce délai est écoulé.
 
 L’API refuse certaines requêtes pour un moment seulement, celles-ci comme celles
 des comptes, des achats, des réglages et de Google. Le client renvoie alors la
@@ -767,8 +838,10 @@ terminée (`_resendPassingRefusal`) :
   ses appareils : après 0,4 s puis 1,2 s ;
 - `409 openvpn_operation_pending`, le nœud n’a pas encore confirmé le profil,
   que la même CSR obtient ensuite, et `503 target_unavailable`, l’un des deux
-  nœuds d’une migration n’a pas encore confirmé sa liste : après deux
-  secondes ;
+  nœuds d’une migration n’a pas encore confirmé sa liste. La pause par
+  défaut est de deux secondes. Pour un renouvellement OpenVPN, le client
+  redemande le certificat uniquement si le serveur indique un délai de
+  cinq secondes au plus. Il conserve le même CSR.
 - tout `429` ou `503` qui donne un `Retry-After` ;
 - tout `429` ou `5xx` sans délai, mais seulement pour une demande qui donne deux
   fois le même résultat et ne compte dans aucune limite horaire : une lecture
@@ -783,8 +856,16 @@ terminée (`_resendPassingRefusal`) :
   `503 capacity_unavailable` reste un refus : le client relit alors le
   catalogue.
 
-Le catalogue suit cette règle partout où il est lu : au démarrage, à la demande
-de l’utilisateur, après un refus de place et pour savoir si l’API répond en IPv6.
+Le catalogue suit cette règle au démarrage, à la demande de l’utilisateur,
+après un refus de place et pour savoir si l’API répond en IPv6. Une échéance
+monotone commune à ces lectures conserve le délai annoncé, même après la fin
+de la requête. Tant qu’il court, l’ouverture du compte et le retour dans
+l’app ne déclenchent aucun envoi de rattrapage pour cette ressource. Seule
+l’échéance survit au changement de compte. L’attente locale indique le temps
+restant sans invalider la session ni bloquer le retrait d’un profil. Si un
+changement de serveur AmneziaWG exige une nouvelle lecture, l’app conserve
+le tunnel et la sélection en cours. Un profil prêt à destination reste
+utilisable. WireGuard et OpenVPN peuvent omettre la lecture des capacités IP.
 
 `Retry-After` prime sur ces pauses. Au-delà de cinq secondes, le client
 n’attend pas : il affiche le refus. Une connexion Automatique n’attend pas non
@@ -858,8 +939,18 @@ HTTP-date, mesurée depuis l'en-tête `Date` de la réponse) prime sur
 `retry_after_seconds` ; sans valeur lisible, l'attente est de 0,5 s, puis 1 s,
 puis deux secondes, et l'écran n'affiche pas de délai. Un
 délai supérieur à 300 s est ramené à 300 s et un délai illisible est ignoré : il
-ne fait jamais perdre une migration acceptée. Le nombre de vérifications est
-borné. L'état `ready` est enregistré avant sa vérification : une lecture des
+ne fait jamais perdre une migration acceptée. Chaque réponse assortie d'un
+délai fixe une nouvelle échéance UTC chiffrée avec la migration, même si
+l'état et le délai se répètent. Cela inclut les refus `429` et `503` de la
+lecture de l'état. Si « Annuler » précède la réponse à cette lecture,
+le client garde uniquement son délai pour la même migration du même appareil
+et du même compte. La connexion annulée reste arrêtée. Une reprise demandée
+entre-temps attend cette réponse avant de calculer la prochaine lecture.
+Toute reprise, automatique ou demandée,
+attend seulement le temps restant, au plus le délai initial si l'horloge
+recule. Pour une ancienne fiche sans échéance, le délai court à partir de
+la lecture. Le nombre de vérifications est borné. L'état `ready` est
+enregistré avant sa vérification : une lecture des
 appareils doit ensuite confirmer la destination avant de préparer le tunnel.
 Quand cette lecture échoue, la reprise la refait seule, sans relire la migration,
 que l'API a pu effacer entre-temps, ni arrêter un tunnel.
@@ -927,15 +1018,20 @@ départ est choisi :
   le donne sans OpenVPN. Un nœud en panne ou en maintenance en sort en quelques
   secondes. Un nœud complet en sort aussi : le départ coûte alors un nouveau
   certificat, sans autre effet ;
-- après un `503 target_unavailable` qui dure malgré les deux renvois ;
+- après un `503 target_unavailable` qui persiste sur le POST initial ;
 - après un `409 target_ca_mismatch` ;
 - après un `409 location_migration_blocked`, si le certificat local manque,
   est expiré ou expire dans l'heure : l'API refuse la migration d'un certificat
   qui a moins de cinq minutes à vivre. Avec un certificat encore valable, c'est
   le serveur qui a bloqué la migration, et le message le dit.
 
-Il exige que la destination figure au catalogue et que la liste des appareils
-montre un profil WireGuard actif, sans lequel l'API créerait un second appareil.
+Ces refus concernent la demande initiale de migration. Une fois la migration
+acceptée, un `503` lors du suivi ou de la vérification des appareils conserve
+la fiche et ne déclenche aucune révocation.
+
+Le départ exige que la destination figure au catalogue et que la liste des
+appareils montre un profil WireGuard actif, sans lequel l'API créerait un
+second appareil.
 Sinon le refus est affiché et rien n'est révoqué. Une étape qui échoue ou
 « Annuler » laissent le même appareil, sans profil OpenVPN au plus : la
 connexion suivante reprend le départ, ou recrée le profil là où est l'appareil.
@@ -1160,7 +1256,7 @@ lieu confirmé, même si la préférence mémorisée désigne un autre lieu.
 | `503 openvpn_signer_invalid_response`, ou `404` à un renouvellement OpenVPN | Si la liste des appareils ne montre plus de profil OpenVPN, les clés locales sont celles d'un profil révoqué : elles sont effacées et un profil est créé une fois avec des clés neuves. Sinon, affiche le refus. |
 | `429 rate_limited` sur une création ou un renouvellement OpenVPN | Affiche le délai de `Retry-After` (« Réessayez dans X minutes ») ; le pont garde l'échéance de l'appareil et rien n'est envoyé avant, par l'app ou sans elle. |
 | `429 rate_limited` sans `Retry-After` | Le serveur limite un appareil ou un changement de serveur pour une minute : « Réessayez dans quelques instants ». Il limite aussi pour une minute la vérification d'un reçu Google Play sans compte, par une restauration ou au début d'un achat : l'app dit le service temporairement indisponible. Il limite la connexion à un compte, l'inscription, la réinitialisation, l'e-mail à confirmer et la création d'un invité ou de son compte de 15 minutes à une heure : l'app annonce alors une attente qui peut durer une heure. |
-| `openvpn_operation_pending` | Renvoie la même demande, deux fois au plus, après le délai donné ou deux secondes, puis l'affiche. Un renouvellement fait par le pont garde aussi le même CSR et redemande deux fois au plus, si l'API donne un `Retry-After`. |
+| `openvpn_operation_pending` | Au renouvellement, Flutter et le pont gardent le même CSR et renvoient la demande deux fois au plus si l’API indique un délai de cinq secondes au plus. Sans délai, ils s’arrêtent dès le premier refus. Au-delà de cinq secondes, le pont conserve l’échéance de l’appareil. Les autres opérations gardent une pause par défaut de deux secondes. |
 | `account_changed_concurrently` | Renvoie la même demande, deux fois au plus, puis invite à réessayer. La préparation en arrière-plan est replanifiée. |
 | `location_migration_pending` | Garde une attente contrôlée et l'opération en cours, sans multiplier les activations. Pour un renouvellement fait par le pont, c'est un refus définitif (`openvpn_renewal_required`). |
 | `location_migration_blocked`, `target_ca_mismatch` | Départ sans migration si le certificat local est inutilisable ou si l'autorité diffère ; sinon conserve l'état et indique l'intervention nécessaire. |
@@ -1262,9 +1358,10 @@ l'état publié dit alors le VPN permanent « inconnu » sur Android 12 et plus 
 l'app, qui lisait cet « inconnu », envoyait l'arrêt dans les réglages d'Android
 même sans VPN permanent, au lieu de réessayer l'arrêt (septième relecture,
 27/11/2026). Android répond « inactif » : le pont arrête, ou réessaie l'arrêt,
-dans l'app ; « actif », ou rien (Android 8 et 9) : les réglages. Un arrêt déjà
-en cours n'en reçoit pas un second : un second appui parti de l'image encore à
-l'écran, avant que le bouton soit désactivé, ne fait rien.
+dans l'app ; « actif », ou rien (Android 8 et 9) : les réglages. Dès le premier
+appui, les appuis suivants partagent la lecture du VPN permanent et la commande
+d'arrêt, y compris si les réglages ne peuvent pas s'ouvrir. Après la réponse,
+l'utilisateur peut renouveler un arrêt qui a échoué.
 
 Certains appareils n'ont pas ces réglages (Google TV 16, par exemple) : leur
 ouverture échoue. Sur Android 8 et 9, où l'arrêt d'un tunnel connecté passe
@@ -1351,8 +1448,10 @@ arrête donc le VPN, mais la tuile peut n'en montrer le résultat qu'environ 30 
 un second appui, entre-temps, arrête le VPN qu'elle dit encore « Prêt » à connecter. Avec le
 VPN permanent, elle peut dire « Prêt » pendant l'attente alors que le VPN est connecté ;
 depuis Android 14, une tuile abandonnée n'ouvre ni l'app ni les réglages, et sans erreur.
-Écran verrouillé, un appui passe toujours par `unlockAndRun` et peut encore se perdre
-pendant ce court moment. La notification, elle, est toujours à
+Écran verrouillé, la tuile retient dès l’appui l’action et l’identité de la connexion.
+Elle attend ensuite `unlockAndRun`, qui peut encore perdre l’appui pendant ce court moment.
+Si le tunnel a disparu ou a été remplacé, la tuile abandonne l’arrêt. Si une reprise
+a connecté le VPN, elle abandonne le démarrage. La notification, elle, est toujours à
 jour. Ce délai est du temps d'éveil : si l'appareil dort entre-temps, la tuile se
 met à jour plus tard.
 
@@ -1569,8 +1668,16 @@ envoyé sur Android 8 et 9, comme sur un téléphone, et se fait dans l'app quan
 le téléviseur n'a pas ces réglages ; audit du 9/12/2026, B10, et campagne VM du
 11/12/2026) ;
 il garde le message général si Android bloque les connexions sans VPN, ou si un
-arrêt non confirmé (du pont ou de l'app) a pu laisser le moteur actif. Une
-erreur construite par l'app garde la dernière protection connue. La
+arrêt non confirmé (du pont ou de l'app) a pu laisser le moteur actif. Si
+le pont ne confirme pas la libération du tunnel, l’accueil et la restauration
+conservent « Se déconnecter ». Après expiration du délai, l’arrêt reste indiqué
+comme non confirmé même si l’avis est fermé. Seule la confirmation de la fin
+du tunnel rend de nouveau disponible la commande de connexion. Si le pont
+publie la fin avant de terminer le traitement de l’arrêt utilisateur, le délai
+de réponse de 15 secondes ne rétablit pas un arrêt incertain. Un changement
+de serveur attend en revanche la réussite de sa propre commande. Sans compte,
+un arrêt incertain peut aussi être réessayé depuis la page de bienvenue.
+Une erreur construite par l'app garde la dernière protection connue. La
 notification d'une erreur dit « non connecté · trafic non protégé », dans les
 mêmes cas seulement, et jamais tant qu'un tunnel ou son interface retenue reste
 en place (une connexion refusée avant d'arrêter le tunnel précédent, faute de
@@ -1948,8 +2055,9 @@ Core, 40 s. La perte d'un autre n'interrompt rien : l'app coupait et refaisait l
 chaque fois qu'une autre app allumait puis rendait les données mobiles à côté du Wi-Fi
 (VM Android 15 du 27/12/2026). Une interruption
 suivante d'une session prouvée depuis moins de cinq minutes attend 30 s, ou un
-changement de réseau,
-avant son redémarrage ; après une session plus longue, 2 s. Un redémarrage que
+changement de réseau, avant son redémarrage. Dès cinq minutes, elle attend 2 s.
+Le pont mesure la durée depuis chaque preuve avec `SystemClock.elapsedRealtime()`,
+veille comprise. Il réserve l'heure civile à l'affichage de `connected_at`. Un redémarrage que
 le serveur annonce à ses clients (`RESTART`, à l'arrêt propre d'un nœud) est une
 interruption comme les autres ; seul celui qui suit une option refusée est
 définitif (`openvpn_client_restart`). Un échec que Core
@@ -2619,8 +2727,14 @@ essayé et pourrait geler à son tour. Un changement de réseau physique Android
 écoulées depuis le premier blocage rétablissent l’ordre initial. Un
 redémarrage du processus efface aussi cette mémoire. Les échecs hors
 réseau ou pendant un changement de réseau ne marquent aucune étape. Un essai pendant lequel le
-réseau par défaut a changé est refait une fois depuis la première étape ; des données mobiles
-venues ou parties à côté du même Wi-Fi ne font rien refaire. Une sélection manuelle ignore ces blocages.
+réseau par défaut a changé est refait une fois depuis la première étape, même si
+la liste des réseaux est restée identique. En Automatique, cette règle couvre
+aussi le refus du moteur Furtif lors du dernier essai, y compris si celui-ci
+partage un appel avec WireGuard direct. Une erreur de configuration ou des
+accès expirés en fin de séquence ne déclenchent aucune relance. Quand les deux lectures identifient
+le même réseau par défaut, des données mobiles venues ou parties à côté du
+Wi-Fi ne font rien refaire. Si l’une des lectures est inconnue, la génération
+de l’inventaire physique sert de repère. Une sélection manuelle ignore ces blocages.
 Le pont ne conserve aucun
 SSID ni aucun rang de relais pour les prochains essais.
 
@@ -2629,20 +2743,29 @@ furtive repart du premier candidat. Elle relit les accès conservés,
 y compris ceux renouvelés depuis le dernier démarrage. Sans preuve, elle
 essaie le candidat suivant après environ 8 s et applique une attente
 croissante après chaque tour complet, remise à zéro sur un autre réseau ; le temps
-de veille de l’appareil ne compte pas. Les sondes reprennent à l’ouverture de
-chaque candidat : sans elles, un téléphone au repos ne recevrait aucune donnée
-pendant sa fenêtre, même par un candidat qui passe. Sans accès utilisable sous Furtif,
-le tunnel existant reste en place (voir « Reprise Stealth sans accès
-utilisable » dans les [corrections de reprise](#corrections-de-reprise-02774013)).
+de veille de l’appareil ne compte pas. Un refus de lecture reporte la tentative
+sans avancer dans le tour. Le pont commence la fenêtre d’observation dès qu’il
+constate l’ouverture du candidat. Si le moteur termine après l’expiration de
+l’appel, le pont attend son résultat avant de demander une autre bascule.
+Si la liste change, le tour reprend au premier candidat de cette liste.
+Les sondes reprennent à l’ouverture de chaque candidat. Sans elles, un téléphone
+au repos ne recevrait aucune donnée pendant sa fenêtre, même par un candidat
+qui passe. En mode Furtif manuel, si aucun accès n’est utilisable, le tunnel
+existant reste en place. Après la première fenêtre de 8 s, chaque nouvelle
+lecture sans accès utilisable ajoute aux 8 s une pause de 5 s, puis 10 s,
+20 s, 40 s et enfin 60 s. Une ouverture réussie ou un changement de réseau
+réinitialise cette attente (voir « Reprise Stealth sans accès utilisable »
+dans les [corrections de reprise](#corrections-de-reprise-02774013)).
 
 **Reprise en Automatique.** WireGuard direct et Furtif partagent un seul moteur.
 Quand un réseau est présent et que le tunnel reste sans réponse pendant environ
 15 s, le pont fait donc passer ce même tunnel de l’un à l’autre : seule
 l’adresse du pair change, l’interface et ses routes ne bougent pas et rien ne
 sort du VPN. En Furtif, chaque candidat a d’abord sa fenêtre. Un changement de
-réseau pendant ce tour en fait recommencer le compte : le retour au nœud peut
-alors attendre un tour entier de plus. Sans réponse, le tunnel revient au nœud et
-le pont recommence après une pause de 5 s, doublée
+réseau pendant ce tour en fait recommencer le compte. Le retour au nœud peut
+alors attendre un tour entier de plus. Si la liste relue reste la même et que
+la dernière fenêtre se termine sans réponse, le pont revient au nœud sans
+rouvrir le premier candidat. Il recommence après une pause de 5 s, doublée
 jusqu’à une minute, ou dès que les réseaux changent. Un protocole choisi à la
 main ne change jamais. L’état reste « Reconnexion… » d’un bout à l’autre,
 l’état de reprise système reste prêt, et « Annuler », la tuile, la fin de
@@ -2690,11 +2813,21 @@ garde qu’en mémoire, et ne l’oublie qu’une fois rendu : un retrait ou un 
 que le stockage refuse peut être redemandé. Le même retrait redemandé plus de
 cinq secondes après son refus est tenu pour une autre demande : la première a pu
 partir depuis et déplacer l’appareil, et rien n’est rendu.
-Sans tunnel, la tuile nomme le mode que son profil demande : « Prêt ·
-Furtif · … » pour un profil Furtif, comme ce que lance son clic ;
-« WireGuard » pour un profil Automatique, dont l’issue n’est connue
-qu’à la connexion, ou direct ; AmneziaWG garde son nom. Un état qui
-porte un protocole (connecté, en connexion, interrompu) nomme le sien.
+
+Chaque retrait du profil, y compris dans l’écriture d’une migration, invalide
+un appui en attente. Le pont vérifie la révision du profil au déverrouillage,
+après les lectures locales et avant d’admettre le démarrage du moteur.
+Pendant l’attente du service et la connexion, tout retrait annule encore
+l’appui. Le pont arrête un moteur déjà lancé sans réinscrire l’ancien profil.
+La commande peut renouveler le certificat OpenVPN au même emplacement.
+
+La tuile prête nomme le mode demandé par son profil. Elle affiche
+« Automatique » même si seul AmneziaWG était prêt à la dernière connexion.
+Une fois le tunnel établi, elle indique le transport utilisé. En cas
+d’interruption, la tuile conserve ce transport et précise séparément
+« Automatique » quand un appui relancera ce mode. Si Android refuse la
+notification juste après l’état connecté, la tuile et la notification d’erreur
+gardent le nom du transport qui avait établi le tunnel.
 
 **Connexion sans API.** Depuis l’app, `connectPreparedProfile` peut
 démarrer un profil préparé avec une session locale utilisable et une
@@ -2846,7 +2979,8 @@ de session les efface également, tout comme un démarrage sans compte connecté
 Android garde en mémoire une écriture que le disque a refusée. Pour ce qui ne sert
 qu'une fois enregistré, le stockage revient donc à la dernière valeur enregistrée :
 clés privées WireGuard et AmneziaWG, demande de signature OpenVPN, demande de
-renouvellement de session, identifiant secret d'un invité, apps exclues et favoris.
+renouvellement de session, identifiant secret d'un invité, apps exclues, favoris
+et compteur des demandes d'avis Play.
 Sans cela, l'essai suivant enverrait au serveur une valeur que le téléphone perdrait
 avec le processus : un appareil fantôme, ou une session fermée. Une réponse déjà reçue
 du serveur et un choix d'interface restent au contraire appliqués, et une écriture
@@ -2970,8 +3104,10 @@ purge de session efface aussi ce réglage.
 Un refus coupe les envois automatiques dès l'appui. Le stockage tente à la
 fois de poser un marqueur de refus indépendant et de supprimer l'accord
 chiffré. Si les deux écritures échouent lors d'un refus manuel, l'écran
-signale l'échec. Le même compte peut alors retrouver son ancien choix après
-redémarrage. Un autre compte ne peut pas utiliser cet accord.
+propose de réessayer la désactivation, même en session limitée. L'interrupteur
+reste désactivé pendant ce temps. Jusqu'à l'enregistrement du refus, le même
+compte peut retrouver son ancien choix après redémarrage. Un autre compte ne
+peut pas utiliser cet accord.
 
 Le diagnostic manuel et sa case d'envoi sont indépendants. Un utilisateur
 déconnecté peut préparer et exporter un rapport, mais ne peut pas l'envoyer.
@@ -3105,11 +3241,19 @@ lecture synchrone dans le callback. Le filtre conserve INTERNET, NOT_VPN,
 TRUSTED et NOT_RESTRICTED.
 
 Un observateur natif continue chaque seconde pendant toute la durée du tunnel
-WireGuard établi. Il recoupe le cache des événements avec l’inventaire local
-Android sur un worker IO ; une génération empêche ce recoupement d’écraser un
-callback plus récent. Une lecture d’inventaire échouée conserve le cache. Cette
-mesure couvre aussi les événements manqués et Android 8–11, où l’inclusion des
-autres UID n’est pas disponible.
+WireGuard ou AmneziaWG établi. Après le suivi initial, sur un tunnel stable,
+l’observateur et les lectures de l’application partagent le cache des événements.
+Un recoupement avec l’inventaire Android toutes les 60 s détecte les changements
+manqués, y compris si l’application consulte les statistiques chaque seconde.
+Le délai inclut la veille, avec vérification au premier passage après l’échéance.
+Les changements signalés, les périodes sans réseau et les attentes de preuve
+conservent leurs contrôles immédiats. La lecture a lieu sur un worker IO et une
+génération empêche ce recoupement d’écraser un callback plus récent. Une lecture
+d’inventaire échouée conserve le cache. Si Android refuse la lecture ou qu’un
+événement plus récent en invalide le résultat, le prochain contrôle sur tunnel
+stable a lieu après 5 s. Seul un inventaire accepté rétablit le délai de 60 s.
+Le recoupement couvre aussi Android 8–11,
+où l’inclusion des autres UID n’est pas disponible.
 
 Un tunnel connecté doit aussi se prouver quand les réseaux changent sans
 coupure, par exemple quand le Wi-Fi disparaît alors que les données mobiles sont

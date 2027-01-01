@@ -833,7 +833,10 @@
     "status_waitingNetwork": "ກຳລັງລໍຖ້າເຄືອຂ່າຍ",
     "status_waitingNetworkDetail": "ບໍ່ມີເຄືອຂ່າຍໃຫ້ໃຊ້ງານ. VPN ຈະກວດສອບການເຊື່ອມຕໍ່ເມື່ອເຄືອຂ່າຍກັບມາ.",
     "locations_favoriteLoadFailed": "ບໍ່ສາມາດໂຫຼດລາຍການທີ່ມັກໄດ້. ກະລຸນາລອງໃໝ່.",
-    "locations_favoritesLoading": "ກຳລັງໂຫຼດລາຍການທີ່ມັກ…"
+    "locations_favoritesLoading": "ກຳລັງໂຫຼດລາຍການທີ່ມັກ…",
+    "diagnostics_retryDisable": "ລອງປິດການແບ່ງປັນອີກຄັ້ງ",
+    "locations_favoriteLimit": "ລາຍການທີ່ມັກເຕັມແລ້ວ. ລຶບໜຶ່ງລາຍການເພື່ອເພີ່ມລາຍການໃໝ່.",
+    "locations_unavailableFavorites": "ລາຍການທີ່ມັກທີ່ບໍ່ພ້ອມໃຊ້"
   },
   "android": {
     "vpn_notification_channel": "ການເຊື່ອມຕໍ່ VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "ກຳລັງລໍຖ້າເຄືອຂ່າຍ · %1$s",
     "vpn_tile_waiting_network": "ກຳລັງລໍຖ້າເຄືອຂ່າຍ · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "ແອັບຍັງບໍ່ສາມາດເຊື່ອມຕໍ່ກັບເຊີບເວີໃດໄດ້ ນັບຕັ້ງແຕ່ອັບເດດ. ບາງຄັ້ງ Android ຈະບລັອກເຄືອຂ່າຍຂອງແອັບ. ກະລຸນາຣີສະຕາດອຸປະກອນ."
+    "vpn_network_cut_by_update": "ແອັບຍັງບໍ່ສາມາດເຊື່ອມຕໍ່ກັບເຊີບເວີໃດໄດ້ ນັບຕັ້ງແຕ່ອັບເດດ. ບາງຄັ້ງ Android ຈະບລັອກເຄືອຂ່າຍຂອງແອັບ. ກະລຸນາຣີສະຕາດອຸປະກອນ.",
+    "vpn_protocol_automatic": "ອັດຕະໂນມັດ"
   },
   "countries": {
     "AC": "ເກາະອາເຊນຊັນ",

@@ -141,7 +141,7 @@ void _reconnectTwiceTests() {
     for (final String language in const ['fr', 'en']) {
       _pageTest(
         'the reconnection pressed twice at the same place chooses no app: '
-            '$screen, $language',
+        '$screen, $language',
         screen,
         1,
         language,
@@ -1181,7 +1181,9 @@ _Case _refusedSignIn({bool loginOnly = false}) => _Case(
   open: (tester, h) async {
     await _show(
       tester,
-      AuthenticationPage(controller: h.controller, loginOnly: loginOnly),
+      loginOnly
+          ? AuthenticationPage(controller: h.controller)
+          : AuthenticationPage.withRegistration(controller: h.controller),
     );
     await _fill(tester, _credentials);
     return find.byKey(const ValueKey('auth-login-submit'));

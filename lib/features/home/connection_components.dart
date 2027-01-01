@@ -149,6 +149,14 @@ class _TunnelHeroState extends State<TunnelHero> {
             failure?.arguments['code'] == controller.tunnelState.messageCode
         ? null
         : failure;
+    // A dismissed or superseded notice must not hide an unconfirmed stop.
+    final stop = phase == VpnRuntimePhase.error
+        ? controller.unconfirmedStop
+        : null;
+    final String status =
+        stop != null && reason?.arguments['code'] != stop.arguments['code']
+        ? context.copy(stop.titleKey, arguments: stop.arguments)
+        : presentation.label;
     // At rest the reason replaces the advice to connect. What an error or a
     // running tunnel leaves protected stays said.
     final bool showsDetail =
@@ -225,7 +233,7 @@ class _TunnelHeroState extends State<TunnelHero> {
                     child: Column(
                       children: <Widget>[
                         FuzeAdaptiveText(
-                          presentation.label,
+                          status,
                           key: const ValueKey('tunnel-status'),
                           minimumFontSize: 14,
                           textAlign: TextAlign.center,
@@ -1376,16 +1384,22 @@ enum _PrimaryVpnMode {
   /// Other connection work is under way: disabled.
   connecting,
 
+  /// Connect is waiting for a list of destinations, without a tunnel start.
+  refreshingLocations,
+
   /// Nothing is under way: a connection can be started.
   connect,
 }
 
 _PrimaryVpnMode _primaryVpnMode(VpnAppController controller) {
   final VpnRuntimePhase phase = controller.tunnelState.phase;
-  if (controller.canCancelConnectionAttempt && !controller.isConnected) {
+  if (controller.canCancelConnectionAttempt &&
+      !controller.isConnected &&
+      !controller.errorMayHaveTunnel) {
     return _PrimaryVpnMode.cancel;
   }
   if (controller.isConnected ||
+      controller.errorMayHaveTunnel ||
       controller.isDisconnecting ||
       phase == VpnRuntimePhase.disconnecting) {
     return controller.isDisconnecting || phase == VpnRuntimePhase.disconnecting
@@ -1402,7 +1416,10 @@ _PrimaryVpnMode _primaryVpnMode(VpnAppController controller) {
       phase == VpnRuntimePhase.authorizing ||
       phase == VpnRuntimePhase.preparing ||
       phase == VpnRuntimePhase.connecting;
-  return busy ? _PrimaryVpnMode.connecting : _PrimaryVpnMode.connect;
+  if (busy) return _PrimaryVpnMode.connecting;
+  return controller.isFindingLocation
+      ? _PrimaryVpnMode.refreshingLocations
+      : _PrimaryVpnMode.connect;
 }
 
 class PrimaryVpnAction extends StatelessWidget {
@@ -1504,8 +1521,17 @@ class PrimaryVpnAction extends StatelessWidget {
         );
       case _PrimaryVpnMode.changingLocation:
       case _PrimaryVpnMode.connecting:
+      case _PrimaryVpnMode.refreshingLocations:
       case _PrimaryVpnMode.connect:
         final bool busy = mode != _PrimaryVpnMode.connect;
+        final label = switch (mode) {
+          _PrimaryVpnMode.changingLocation => context.copy(
+            'connection.locationChange',
+          ),
+          _PrimaryVpnMode.refreshingLocations => context.copy('action.refresh'),
+          _PrimaryVpnMode.connecting => context.copy('connection.connecting'),
+          _ => context.copy('connection.connect'),
+        };
         final Widget connect = FilledButton.icon(
           style: actionStyle,
           focusNode: focus,
@@ -1528,19 +1554,13 @@ class PrimaryVpnAction extends StatelessWidget {
                   ),
                 )
               : const Icon(Icons.power_settings_new, size: 26),
-          label: Text(
-            mode == _PrimaryVpnMode.changingLocation
-                ? context.copy('connection.locationChange')
-                : busy
-                ? context.copy('connection.connecting')
-                : context.copy('connection.connect'),
-            textAlign: TextAlign.center,
-          ),
+          label: Text(label, textAlign: TextAlign.center),
         );
         // An error that keeps a VPN host of this app without a tunnel (the
         // permanent VPN's host after a restore without a ready state): that
         // host can be stopped too, as native code decides.
-        if (mode != _PrimaryVpnMode.connect ||
+        if ((mode != _PrimaryVpnMode.connect &&
+                mode != _PrimaryVpnMode.refreshingLocations) ||
             !controller.canStopHostWithoutTunnel) {
           return connect;
         }

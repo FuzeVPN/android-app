@@ -2675,4 +2675,16 @@ class AppLocalizationsEl extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Φόρτωση αγαπημένων…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'Νέα προσπάθεια απενεργοποίησης της κοινής χρήσης';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Φτάσατε το όριο των αγαπημένων τοποθεσιών. Αφαιρέστε μία για να προσθέσετε άλλη.';
+
+  @override
+  String get locations_unavailableFavorites =>
+      'Μη διαθέσιμες αγαπημένες τοποθεσίες';
 }

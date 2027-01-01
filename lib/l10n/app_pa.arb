@@ -831,5 +831,8 @@
   "status_waitingNetwork": "ਨੈੱਟਵਰਕ ਦੀ ਉਡੀਕ ਹੈ",
   "status_waitingNetworkDetail": "ਕੋਈ ਨੈੱਟਵਰਕ ਉਪਲਬਧ ਨਹੀਂ ਹੈ। ਨੈੱਟਵਰਕ ਵਾਪਸ ਆਉਣ ’ਤੇ VPN ਕਨੈਕਸ਼ਨ ਦੀ ਜਾਂਚ ਕਰੇਗਾ।",
   "locations_favoriteLoadFailed": "ਮਨਪਸੰਦ ਲੋਡ ਨਹੀਂ ਹੋ ਸਕੇ। ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ।",
-  "locations_favoritesLoading": "ਮਨਪਸੰਦ ਲੋਡ ਹੋ ਰਹੇ ਹਨ…"
+  "locations_favoritesLoading": "ਮਨਪਸੰਦ ਲੋਡ ਹੋ ਰਹੇ ਹਨ…",
+  "diagnostics_retryDisable": "ਸਾਂਝਾ ਕਰਨਾ ਬੰਦ ਕਰਨ ਦੀ ਮੁੜ ਕੋਸ਼ਿਸ਼ ਕਰੋ",
+  "locations_favoriteLimit": "ਮਨਪਸੰਦ ਟਿਕਾਣਿਆਂ ਦੀ ਹੱਦ ਪੂਰੀ ਹੋ ਗਈ ਹੈ। ਨਵਾਂ ਟਿਕਾਣਾ ਸ਼ਾਮਲ ਕਰਨ ਲਈ ਇੱਕ ਟਿਕਾਣਾ ਮਨਪਸੰਦ ਤੋਂ ਹਟਾਓ।",
+  "locations_unavailableFavorites": "ਅਣਉਪਲਬਧ ਮਨਪਸੰਦ ਟਿਕਾਣੇ"
 }

@@ -2604,4 +2604,15 @@ class AppLocalizationsNe extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'मनपर्ने सूची लोड हुँदैछ…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'साझा गर्ने सुविधा बन्द गर्न फेरि प्रयास गर्नुहोस्';
+
+  @override
+  String get locations_favoriteLimit =>
+      'मनपर्ने सूची भरिएको छ। अर्को स्थान थप्न एउटा स्थान हटाउनुहोस्।';
+
+  @override
+  String get locations_unavailableFavorites => 'उपलब्ध नभएका मनपर्ने स्थानहरू';
 }

@@ -30,9 +30,11 @@ internal class WireGuardRound(
         private set
     var physical = physical
         private set
+    // The active VPN can hide the system default from the app's activeNetwork.
+    private val network = if (request.transport == WireGuardTransport.AUTO)
+        defaultNetwork().also(routes::observeDefault) else null
     var stages = plannedStages(stealth?.candidates?.isNotEmpty() == true)
         private set
-    private val network = defaultNetwork()
     private var retriedNetwork = false
     private val failed = mutableSetOf<AutomaticStage>()
 
@@ -80,24 +82,34 @@ internal class WireGuardRound(
         physical = after
     }
 
+    /** A default can change within one inventory. Fall back to the generation only if a reading is unknown. */
+    private fun handover(after: PhysicalNetworkSnapshot): Boolean {
+        val current = defaultNetwork()
+        routes.observeDefault(current)
+        return if (network != null && current != null) network != current else after.generation != physical.generation
+    }
+
     /** At most one restart on handover. A second network beside the same Wi-Fi is not a handover. */
+    fun retryOnHandover(after: PhysicalNetworkSnapshot, refreshStealth: () -> StealthPlan?): Boolean {
+        if (retriedNetwork || request.transport != WireGuardTransport.AUTO || !after.available || !handover(after)) {
+            return false
+        }
+        retriedNetwork = true
+        failed.clear()
+        physical = after
+        stealth = refreshStealth()
+        stages = plannedStages(stealth != null)
+        return true
+    }
+
     fun attemptFailed(
         after: PhysicalNetworkSnapshot,
         refreshStealth: () -> StealthPlan?,
     ) {
-        if (!retriedNetwork && request.transport == WireGuardTransport.AUTO &&
-            after.available && after.generation != physical.generation &&
-            (network == null || defaultNetwork() != network)) {
-            retriedNetwork = true
-            failed.clear()
-            physical = after
-            stealth = refreshStealth()
-            stages = plannedStages(stealth != null)
-        } else {
-            val count = attemptStages
-            failed += stages.take(count)
-            stages = stages.drop(count)
-        }
+        if (retryOnHandover(after, refreshStealth)) return
+        val count = attemptStages
+        failed += stages.take(count)
+        stages = stages.drop(count)
         if (stages.isEmpty()) routes.allFailed(request, physical, after)
     }
 

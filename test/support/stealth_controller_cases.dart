@@ -672,6 +672,62 @@ void stealthControllerTests() {
   });
 
   group('stealth: Stealth chosen', () {
+    test('a device delay requires Stealth entries for the destination '
+        'before stopping', () async {
+      const device = 'device-current';
+      final h = await _deviceHarness(
+        preference: ProtocolPreference.stealth,
+        at: _frankfurt02,
+        selected: _frankfurt,
+        stealth: true,
+        storageClock: () => Duration.zero,
+        prepare: (server, tunnel) {
+          server.availabilityAnswer = _stealthOffered(
+            locations: [_frankfurt.id, _frankfurt02.id],
+          );
+          tunnel.keepEntries(device, locationId: _frankfurt.id);
+        },
+      );
+      h.controller.tunnelState = h.tunnel.state = VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: VpnProtocol.wireGuard,
+        locationId: _frankfurt.id,
+      );
+      final target = h.server.locationsResult.last;
+      h.server.listDeviceTokens.clear();
+      h.server.listDevicesFailure = const ApiException(
+        statusCode: 429,
+        errorCode: 'rate_limited',
+        retryAfterSeconds: 90,
+      );
+      await h.controller.refreshDevices();
+      h.server.listDevicesFailure = null;
+      expect(h.controller.stealthProposable, isTrue);
+      await h.controller.changeLocationAndConnect(target);
+      await pumpEventQueue();
+      expect(h.tunnel.disconnectCalls, 0);
+      expect(h.tunnel.starts, isEmpty);
+      expect(h.controller.isConnected, isTrue);
+      expect(h.controller.selectedLocation?.id, _frankfurt.id);
+      expect(h.controller.connectionFailure?.arguments['seconds'], 90);
+      expect(h.server.listDeviceTokens, hasLength(1));
+
+      // The same move can proceed during the delay with matching entries.
+      h.tunnel.keepEntries(device, locationId: target.id);
+      await h.controller.changeLocationAndConnect(target);
+      await pumpEventQueue();
+      expect(h.server.listDeviceTokens, hasLength(1));
+      expect(h.tunnel.disconnectCalls, 1);
+      expect(h.tunnel.starts.single, (
+        'user-a',
+        device,
+        target.id,
+        ProtocolPreference.stealth,
+      ));
+      expect(h.controller.isConnected, isTrue);
+      expect(h.controller.tunnelState.locationId, target.id);
+    });
+
     test('the entries are asked once, then the cache serves', () async {
       final h = await _stealthHarness(preference: 'stealth');
       addTearDown(h.close);

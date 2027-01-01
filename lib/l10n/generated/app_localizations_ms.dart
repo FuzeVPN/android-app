@@ -2620,4 +2620,14 @@ class AppLocalizationsMs extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Memuatkan kegemaran…';
+
+  @override
+  String get diagnostics_retryDisable => 'Cuba matikan perkongsian sekali lagi';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Had kegemaran telah dicapai. Alih keluar satu kegemaran untuk menambah yang lain.';
+
+  @override
+  String get locations_unavailableFavorites => 'Kegemaran yang tidak tersedia';
 }

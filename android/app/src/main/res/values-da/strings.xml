@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">Venter på netværk · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">Appen har ikke haft kontakt med nogen server siden opdateringen: Android blokerer nogle gange appens netværksadgang. Genstart enheden.</string>
+    <string name="vpn_protocol_automatic">Automatisk</string>
 </resources>

@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">等待网络 · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">应用更新后一直未能连接到任何服务器：Android 有时会阻止其访问网络。请重启设备。</string>
+    <string name="vpn_protocol_automatic">自动</string>
 </resources>

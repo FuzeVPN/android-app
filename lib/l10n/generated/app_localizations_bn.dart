@@ -2623,4 +2623,15 @@ class AppLocalizationsBn extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'প্রিয়গুলো লোড হচ্ছে…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'শেয়ার করা বন্ধ করতে আবার চেষ্টা করুন';
+
+  @override
+  String get locations_favoriteLimit =>
+      'প্রিয় তালিকা পূর্ণ। নতুন অবস্থান যোগ করতে একটি অবস্থান সরান।';
+
+  @override
+  String get locations_unavailableFavorites => 'অনুপলব্ধ প্রিয় অবস্থানগুলো';
 }

@@ -2580,4 +2580,16 @@ class AppLocalizationsFa extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'در حال بارگیری موارد دلخواه…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'تلاش دوباره برای غیرفعال کردن اشتراک‌گذاری';
+
+  @override
+  String get locations_favoriteLimit =>
+      'فهرست موردعلاقه‌ها پر است. برای افزودن مکان جدید، یک مکان را از فهرست حذف کنید.';
+
+  @override
+  String get locations_unavailableFavorites =>
+      'مکان‌های موردعلاقه‌ای که در دسترس نیستند';
 }

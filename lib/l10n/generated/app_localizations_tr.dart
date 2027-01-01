@@ -2613,4 +2613,14 @@ class AppLocalizationsTr extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Favoriler yükleniyor…';
+
+  @override
+  String get diagnostics_retryDisable => 'Paylaşımı kapatmayı yeniden dene';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Favori sınırına ulaştınız. Yeni bir favori eklemek için birini kaldırın.';
+
+  @override
+  String get locations_unavailableFavorites => 'Kullanılamayan favoriler';
 }

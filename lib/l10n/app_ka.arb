@@ -831,5 +831,8 @@
   "status_waitingNetwork": "ქსელის მოლოდინში",
   "status_waitingNetworkDetail": "ქსელი ხელმისაწვდომი არ არის. ქსელის დაბრუნებისას VPN კავშირს შეამოწმებს.",
   "locations_favoriteLoadFailed": "რჩეულების ჩატვირთვა ვერ მოხერხდა. სცადეთ ხელახლა.",
-  "locations_favoritesLoading": "რჩეულები იტვირთება…"
+  "locations_favoritesLoading": "რჩეულები იტვირთება…",
+  "diagnostics_retryDisable": "ხელახლა სცადეთ გაზიარების გამორთვა",
+  "locations_favoriteLimit": "რჩეულების ლიმიტი ამოწურულია. ახლის დასამატებლად წაშალეთ ერთი რჩეული.",
+  "locations_unavailableFavorites": "მიუწვდომელი რჩეულები"
 }

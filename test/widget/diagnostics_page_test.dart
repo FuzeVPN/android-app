@@ -15,6 +15,8 @@ import 'package:fuzevpn_android/l10n/generated/app_localizations.dart';
 import 'package:fuzevpn_android/native_vpn_bridge.dart';
 import 'package:fuzevpn_android/widgets/country_flag.dart';
 
+import '../support/language_picker.dart';
+
 void main() {
   _diagnosticsTest(
     'manual diagnostics are local by default even when automatic sharing is enabled',
@@ -401,9 +403,50 @@ void main() {
         find.text('Ce réglage n’a pas pu être enregistré. Réessayez.'),
         findsOneWidget,
       );
+      expect(find.text('Réessayer la désactivation'), findsNothing);
       expect(h.transport.requests, isEmpty);
     },
   );
+
+  for (final (name, profile) in [
+    ('an account', null),
+    ('a limited session', _claimedElsewhere),
+  ]) {
+    _diagnosticsTest(
+      '$name can retry a failed withdrawal without a new opt-in',
+      (tester, h) async {
+        await h.controller.setAutomaticDiagnostics(true);
+        await h.mountSettings(tester);
+        h.preferences.writes.clear();
+        h.preferences.failWrite = true;
+        const toggle = 'automatic-diagnostics-toggle';
+        await _tapDiagnostic(tester, toggle);
+        await tester.pump();
+        await tester.pump(const Duration(seconds: 2));
+        await tester.pumpAndSettle();
+        expect(h.controller.automaticDiagnostics, isFalse);
+        expect(h.preferences.automatic, isTrue);
+        expect(
+          tester
+              .widget<SwitchListTile>(find.byKey(const ValueKey(toggle)))
+              .onChanged,
+          isNull,
+        );
+        expect(find.text('Réessayer la désactivation'), findsOneWidget);
+
+        h.preferences.failWrite = false;
+        await _tapDiagnostic(tester, 'retry-disable-automatic-diagnostics');
+        await tester.pumpAndSettle();
+        expect(h.preferences.writes, everyElement(isNull));
+        expect(h.preferences.automatic, isFalse);
+        expect(h.controller.automaticDiagnostics, isFalse);
+        expect(h.controller.diagnosticsPreferenceFailed, isFalse);
+        expect(find.text('Réessayer la désactivation'), findsNothing);
+        expect(h.transport.requests, isEmpty);
+      },
+      profile: profile,
+    );
+  }
 
   _diagnosticsTest('device management appears before personalization', (
     tester,
@@ -547,16 +590,16 @@ void main() {
               ),
             )
             .map((flag) => flag.countryCode)
-            .toSet();
+            .toList();
+        expect(flags, isNotEmpty);
+        expect(flags.length, lessThan(AppLanguages.all.length));
         expect(
           flags,
-          AppLanguages.all.map((language) => language.flag).toSet(),
+          AppLanguages.sorted
+              .take(flags.length)
+              .map((language) => language.flag),
         );
-        final german = find.byKey(const ValueKey('language-de'));
-        await tester.ensureVisible(german);
-        await tester.pumpAndSettle();
-        await tester.tap(german);
-        await tester.pumpAndSettle();
+        await tapLanguage(tester, 'de');
         expect(h.controller.locale, const Locale('de'));
         expect(find.byType(BottomSheet), findsNothing);
         await _tapDiagnostic(tester, 'appearance-settings');
@@ -841,6 +884,7 @@ class _DiagnosticStore implements SecureSessionStore {
 class _DiagnosticPreferences
     implements AppPreferenceStore, DiagnosticPreferenceStore {
   String? owner;
+  final writes = <String?>[];
   bool get automatic => owner != null;
   bool failWrite = false;
   @override
@@ -848,6 +892,7 @@ class _DiagnosticPreferences
       userId == owner;
   @override
   Future<void> writeAutomaticDiagnostics(String? userId) async {
+    writes.add(userId);
     if (failWrite) {
       throw const NativeVpnException('secure_storage_write_failed');
     }

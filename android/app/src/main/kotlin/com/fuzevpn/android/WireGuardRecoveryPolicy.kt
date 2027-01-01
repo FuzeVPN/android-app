@@ -185,6 +185,9 @@ internal class WireGuardRecoveryPolicy(
     /** A connected tunnel is read while a proof is awaited, and now and then otherwise. */
     val readDue: Boolean get() = state == State.CONNECTED && (awaited != null || awakeMillis() >= nextReadAt)
 
+    fun stableOn(physical: PhysicalNetworkSnapshot) = state == State.CONNECTED &&
+        awaited == null && network.generation == physical.generation
+
     /** Whether a probe has to be sent now: at once, then with the growing pauses of a recovery. */
     fun probeDue(): Boolean {
         val proof = awaited ?: return false

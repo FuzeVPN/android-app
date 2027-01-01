@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">Na-echere netwọkụ · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">Ngwa a enwebeghị ike ijikọ na sava ọ bụla kemgbe e melitere ya. Mgbe ụfọdụ, Android na-egbochi netwọkụ ya. Malitegharịa ngwaọrụ a.</string>
+    <string name="vpn_protocol_automatic">Akpaaka</string>
 </resources>

@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Čakanie na sieť",
     "status_waitingNetworkDetail": "Žiadna sieť nie je k dispozícii. Keď sa sieť obnoví, VPN overí pripojenie.",
     "locations_favoriteLoadFailed": "Obľúbené položky sa nepodarilo načítať. Skúste to znova.",
-    "locations_favoritesLoading": "Načítavanie obľúbených položiek…"
+    "locations_favoritesLoading": "Načítavanie obľúbených položiek…",
+    "diagnostics_retryDisable": "Skúsiť znova vypnúť zdieľanie",
+    "locations_favoriteLimit": "Dosiahli ste limit obľúbených lokalít. Ak chcete pridať ďalšiu, jednu odstráňte.",
+    "locations_unavailableFavorites": "Nedostupné obľúbené lokality"
   },
   "android": {
     "vpn_notification_channel": "VPN pripojenie",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Čaká sa na sieť · %1$s",
     "vpn_tile_waiting_network": "Čaká sa na sieť · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Od aktualizácie sa aplikácia nedokázala spojiť so žiadnym serverom: Android jej niekedy blokuje prístup k sieti. Reštartujte zariadenie."
+    "vpn_network_cut_by_update": "Od aktualizácie sa aplikácia nedokázala spojiť so žiadnym serverom: Android jej niekedy blokuje prístup k sieti. Reštartujte zariadenie.",
+    "vpn_protocol_automatic": "Automaticky"
   },
   "countries": {
     "AC": "Ascension",

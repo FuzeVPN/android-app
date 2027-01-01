@@ -2639,4 +2639,15 @@ class AppLocalizationsRu extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Загрузка избранного…';
+
+  @override
+  String get diagnostics_retryDisable => 'Повторить попытку отключения';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Достигнут лимит избранного. Удалите одну локацию из избранного, чтобы добавить другую.';
+
+  @override
+  String get locations_unavailableFavorites =>
+      'Недоступные локации в избранном';
 }

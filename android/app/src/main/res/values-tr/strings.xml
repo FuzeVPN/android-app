@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">Ağ bekleniyor · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">Uygulama, güncellendiğinden beri hiçbir sunucuya ulaşamadı: Android bazen uygulamanın ağ erişimini engeller. Cihazı yeniden başlatın.</string>
+    <string name="vpn_protocol_automatic">Otomatik</string>
 </resources>

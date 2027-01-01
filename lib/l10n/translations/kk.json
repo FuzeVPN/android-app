@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Желіні күтуде",
     "status_waitingNetworkDetail": "Желі қолжетімсіз. Желі қайтып келгенде VPN қосылымды тексереді.",
     "locations_favoriteLoadFailed": "Таңдаулыларды жүктеу мүмкін болмады. Қайталап көріңіз.",
-    "locations_favoritesLoading": "Таңдаулылар жүктелуде…"
+    "locations_favoritesLoading": "Таңдаулылар жүктелуде…",
+    "diagnostics_retryDisable": "Дерек жіберуді өшіруге қайта әрекет ету",
+    "locations_favoriteLimit": "Таңдаулылар саны шегіне жетті. Басқасын қосу үшін таңдаулылардан біреуін алып тастаңыз.",
+    "locations_unavailableFavorites": "Қолжетімсіз таңдаулылар"
   },
   "android": {
     "vpn_notification_channel": "VPN қосылымы",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Желіні күтуде · %1$s",
     "vpn_tile_waiting_network": "Желіні күтуде · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Қолданба жаңартылғаннан бері бірде-бір серверге қосыла алмады: Android кейде қолданбаның желісін бұғаттайды. Құрылғыны өшіріп қосыңыз."
+    "vpn_network_cut_by_update": "Қолданба жаңартылғаннан бері бірде-бір серверге қосыла алмады: Android кейде қолданбаның желісін бұғаттайды. Құрылғыны өшіріп қосыңыз.",
+    "vpn_protocol_automatic": "Автоматты"
   },
   "countries": {
     "AC": "Аскенсьон аралы",

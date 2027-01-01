@@ -501,6 +501,7 @@ internal class OpenVpnController(context: Context, private val patience: Storage
         activation: Map<String, Any?>,
         timing: NativeConnectionTiming.TraceContext? = null,
         replacing: (String) -> RelatedRecords = { RelatedRecords() },
+        commitActivation: (() -> Unit) -> Unit = { it() },
         isCurrent: () -> Boolean = { true },
     ): OpenVpnStartResult = operationMutex.withLock {
         val cancellation = cancellationEpoch.get()
@@ -593,7 +594,9 @@ internal class OpenVpnController(context: Context, private val patience: Storage
                 networkFingerprint = validatedProfile.network.encode(),
             )
             NativeConnectionTiming.span(timing, "openvpn_identity_profile_persist") {
-                persistActivation(identity, validatedProfile, renewal, replacing(connection.fingerprint))
+                commitActivation {
+                    persistActivation(identity, validatedProfile, renewal, replacing(connection.fingerprint))
+                }
             }
         } catch (error: Exception) {
             return@withLock failed(storageFailure(error, "openvpn_identity_store_failed").code)

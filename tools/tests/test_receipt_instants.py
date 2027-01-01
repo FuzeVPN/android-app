@@ -112,13 +112,20 @@ class PowerShellReceiptInstantTests(unittest.TestCase):
     def test_summarize_and_release_recount_accept_powershell_receipts_on_python_310(self):
         directory, _ = self.fixture.canonical_fixture()
         self.powershell_receipts(directory)
-        with mock.patch.object(self.support, "datetime", Python310DateTime):
+        with mock.patch.object(self.support, "datetime", Python310DateTime), \
+                mock.patch.object(self.support, "FLUTTER_TEST_ROOT", self.fixture.root / "test"):
             data = self.support.summarize(directory)
         self.assertEqual("passed", data["status"])
         self.assertEqual(44, data["checks"]["turnstile-bridge"]["junit"]["passed"])
         self.assertEqual(self.support.HOST_JUNIT_MINIMUMS["bridge-host"], data["checks"]["bridge-host"]["junit"]["passed"])
         (directory / "summary.json").write_text(json.dumps(data), encoding="utf-8")
         release = self.fixture.module
+        # This test generated a second summary using the PowerShell steps.
+        # Finish its simulated command after this new summary was written.
+        receipt = release.REPORT / "project-validation.result.json"
+        command = json.loads(receipt.read_text(encoding="utf-8"))
+        command["finished_utc"] = datetime.now(timezone.utc).isoformat()
+        receipt.write_text(json.dumps(command), encoding="utf-8")
         # local_validation() loads its own copy of validation_support.py: patch the
         # class it imports so that copy also runs with the Python 3.10 grammar.
         with mock.patch("datetime.datetime", Python310DateTime), \

@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">네트워크 대기 중 · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">업데이트 이후 앱이 어떤 서버에도 연결하지 못했습니다. Android가 앱 네트워크를 차단하기도 합니다. 기기를 다시 시작하세요.</string>
+    <string name="vpn_protocol_automatic">자동</string>
 </resources>

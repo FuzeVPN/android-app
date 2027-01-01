@@ -507,10 +507,14 @@ class WireGuardStealthControllerTest {
 
     @Test fun aRequestNoLongerCurrentEndsTheRoundBetweenTwoCandidates() {
         val controller = controller()
-        backend.handshakes = { false }
         val current = AtomicBoolean(true)
-        engine.onStart = { Thread({ Thread.sleep(FAST.stealthWindowMillis / 2); current.set(false) }).start() }
+        // Supersede the request during the first candidate's handshake poll, before the worker can switch.
+        backend.handshakes = {
+            current.set(false)
+            false
+        }
         assertFalse(controller.connect(request(WireGuardTransport.STEALTH), isCurrent = current::get, stealth = plan()))
+        assertFalse("the first candidate was polled", current.get())
         assertEquals(listOf(A_RAW), engine.servers)
         assertNull(engine.alive)
     }

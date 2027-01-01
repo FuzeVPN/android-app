@@ -2642,4 +2642,15 @@ class AppLocalizationsSq extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Duke ngarkuar të preferuarat…';
+
+  @override
+  String get diagnostics_retryDisable => 'Provo përsëri të çaktivizosh ndarjen';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Është arritur kufiri i të preferuarave. Hiqni një vendndodhje nga të preferuarat për të shtuar një tjetër.';
+
+  @override
+  String get locations_unavailableFavorites =>
+      'Të preferuarat e padisponueshme';
 }

@@ -96,7 +96,7 @@ void main() {
   group('a network that Android keeps from the app since its update', () {
     const String advice = 'network.cutByUpdate';
     VpnRuntimeState failed(String code) =>
-        VpnRuntimeState(phase: VpnRuntimePhase.error, messageCode: code);
+        VpnRuntimeState.fromWire({'status': 'error', 'message_code': code});
 
     _reasonTest('is told whatever the failure it causes', phone, 1, none, (
       tester,
@@ -1208,7 +1208,10 @@ class _ReasonTunnel
       throw const NativeVpnException('session_operation_cancelled');
     }
     if (!permission) {
-      emit(VpnRuntimeState(phase: VpnRuntimePhase.error, messageCode: refusal));
+      // A refused start with no previous tunnel carries no native location.
+      emit(
+        VpnRuntimeState.fromWire({'status': 'error', 'message_code': refusal}),
+      );
     }
     return permission;
   }

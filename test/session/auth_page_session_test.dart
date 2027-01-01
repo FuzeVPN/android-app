@@ -218,7 +218,7 @@ void main() {
         localeListResolutionCallback: AppLanguages.resolve,
         localizationsDelegates: AppLocalizationDelegates.all,
         theme: FuzeVpnTheme.light(),
-        home: AuthenticationPage(controller: h.controller, loginOnly: true),
+        home: AuthenticationPage(controller: h.controller),
       ),
     );
     h.api.loginFailure = const ApiException(
@@ -280,9 +280,7 @@ void main() {
     // H-RA-A06-01-02: no Google start (and no Back race) during guest work.
     expect(
       tester
-          .widget<GoogleSignInButton>(
-            find.byKey(const ValueKey('auth-google')),
-          )
+          .widget<GoogleSignInButton>(find.byKey(const ValueKey('auth-google')))
           .onPressed,
       isNull,
     );
@@ -309,7 +307,7 @@ void main() {
         localeListResolutionCallback: AppLanguages.resolve,
         localizationsDelegates: AppLocalizationDelegates.all,
         theme: FuzeVpnTheme.light(),
-        home: AuthenticationPage(controller: h.controller, loginOnly: true),
+        home: AuthenticationPage(controller: h.controller),
       ),
     );
     final created = Completer<void>();
@@ -374,7 +372,11 @@ void main() {
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
       tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
       await tester.pumpAndSettle();
-      expect(h.controller.hasPendingAccountRestoration, isTrue, reason: observe(h));
+      expect(
+        h.controller.hasPendingAccountRestoration,
+        isTrue,
+        reason: observe(h),
+      );
       expect(find.byType(AuthenticationPage), findsNothing);
       final retry = find.byKey(const ValueKey('retry-account-restoration'));
       expect(retry.hitTestable(), findsOneWidget);

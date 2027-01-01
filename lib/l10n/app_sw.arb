@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Inasubiri mtandao",
   "status_waitingNetworkDetail": "Hakuna mtandao unaopatikana. VPN itathibitisha muunganisho mtandao utakaporudi.",
   "locations_favoriteLoadFailed": "Vipendwa havikuweza kupakiwa. Jaribu tena.",
-  "locations_favoritesLoading": "Inapakia vipendwa…"
+  "locations_favoritesLoading": "Inapakia vipendwa…",
+  "diagnostics_retryDisable": "Jaribu tena kuzima ushiriki wa ripoti",
+  "locations_favoriteLimit": "Umefikia kikomo cha vipendwa. Ondoa kipendwa kimoja ili uongeze kingine.",
+  "locations_unavailableFavorites": "Vipendwa visivyopatikana"
 }

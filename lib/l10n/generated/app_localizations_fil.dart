@@ -2673,4 +2673,14 @@ class AppLocalizationsFil extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Nilo-load ang mga paborito…';
+
+  @override
+  String get diagnostics_retryDisable => 'Subukang i-off muli ang pagbabahagi';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Naabot mo na ang limitasyon sa mga paborito. Mag-alis ng isa para makapagdagdag ng iba.';
+
+  @override
+  String get locations_unavailableFavorites => 'Mga paboritong hindi available';
 }

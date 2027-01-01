@@ -2618,4 +2618,14 @@ class AppLocalizationsNb extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Laster inn favoritter…';
+
+  @override
+  String get diagnostics_retryDisable => 'Prøv å slå av deling igjen';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Du har nådd grensen for antall favoritter. Fjern en favoritt for å legge til en ny.';
+
+  @override
+  String get locations_unavailableFavorites => 'Utilgjengelige favoritter';
 }

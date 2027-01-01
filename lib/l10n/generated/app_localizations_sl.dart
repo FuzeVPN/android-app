@@ -2635,4 +2635,15 @@ class AppLocalizationsSl extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Nalaganje priljubljenih…';
+
+  @override
+  String get diagnostics_retryDisable => 'Znova poskusi izklopiti deljenje';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Doseženo je največje število priljubljenih lokacij. Odstranite eno, da dodate drugo.';
+
+  @override
+  String get locations_unavailableFavorites =>
+      'Nedostopne priljubljene lokacije';
 }

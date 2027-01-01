@@ -146,39 +146,55 @@ class _SmartDnsPageState extends State<SmartDnsPage> {
 
   Future<void> _remove() async {
     // No other change starts while one is saved: nothing to confirm then.
-    if (widget.controller.smartDnsSaving) return;
+    final VpnAppController controller = widget.controller;
+    if (controller.smartDnsSaving || !controller.supportsSmartDns) return;
     final bool? confirm = await showDialog<bool>(
       context: context,
-      builder: (BuildContext context) => AlertDialog(
-        key: const ValueKey('smart-dns-remove-dialog'),
-        scrollable: true,
-        icon: Icon(
-          Icons.dns_outlined,
-          color: Theme.of(context).colorScheme.error,
-        ),
-        title: WholeWords(child: Text(context.copy('smartDns.title'))),
-        content: WholeWords(
-          child: Text(context.copy('smartDns.removeConfirm')),
-        ),
-        actions: <Widget>[
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: WholeWords(child: Text(context.copy('action.cancel'))),
+      builder: (BuildContext context) => ListenableBuilder(
+        listenable: controller,
+        builder: (BuildContext context, Widget? dialog) {
+          if (controller.supportsSmartDns) return dialog!;
+          // A refresh behind the question withdrew the service. Dismiss
+          // just this dialog, even if a different route is now on top.
+          final ModalRoute<Object?>? route = ModalRoute.of(context);
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (route != null && route.isActive) {
+              route.navigator?.removeRoute(route);
+            }
+          });
+          return const SizedBox.shrink();
+        },
+        child: AlertDialog(
+          key: const ValueKey('smart-dns-remove-dialog'),
+          scrollable: true,
+          icon: Icon(
+            Icons.dns_outlined,
+            color: Theme.of(context).colorScheme.error,
           ),
-          FilledButton(
-            key: const ValueKey('smart-dns-remove-confirm'),
-            style: FilledButton.styleFrom(
-              backgroundColor: Theme.of(context).colorScheme.error,
-              foregroundColor: Theme.of(context).colorScheme.onError,
+          title: WholeWords(child: Text(context.copy('smartDns.title'))),
+          content: WholeWords(
+            child: Text(context.copy('smartDns.removeConfirm')),
+          ),
+          actions: <Widget>[
+            TextButton(
+              onPressed: () => Navigator.of(context).pop(false),
+              child: WholeWords(child: Text(context.copy('action.cancel'))),
             ),
-            onPressed: () => Navigator.of(context).pop(true),
-            child: WholeWords(child: Text(context.copy('action.remove'))),
-          ),
-        ],
+            FilledButton(
+              key: const ValueKey('smart-dns-remove-confirm'),
+              style: FilledButton.styleFrom(
+                backgroundColor: Theme.of(context).colorScheme.error,
+                foregroundColor: Theme.of(context).colorScheme.onError,
+              ),
+              onPressed: () => Navigator.of(context).pop(true),
+              child: WholeWords(child: Text(context.copy('action.remove'))),
+            ),
+          ],
+        ),
       ),
     );
-    if (confirm != true || !mounted) return;
-    await widget.controller.removeSmartDnsIp();
+    if (confirm != true || !mounted || !controller.supportsSmartDns) return;
+    await controller.removeSmartDnsIp();
   }
 
   String? _failure(
@@ -258,7 +274,16 @@ class _SmartDnsPageState extends State<SmartDnsPage> {
                 ),
                 const SizedBox(height: 16),
               ],
-              if (state == null) ...<Widget>[
+              if (!controller.supportsSmartDns)
+                _SmartDnsNote(
+                  key: const ValueKey('smart-dns-unavailable'),
+                  icon: Icons.info_outline,
+                  text: context.copy(
+                    'connection.unavailable',
+                    arguments: {'protocol': context.copy('smartDns.title')},
+                  ),
+                )
+              else if (state == null) ...<Widget>[
                 if (controller.smartDnsBusy)
                   const Padding(
                     padding: EdgeInsets.all(24),

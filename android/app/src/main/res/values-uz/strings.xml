@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">Tarmoq kutilmoqda · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">Ilova yangilanganidan beri hech bir server bilan bogʻlana olmadi: Android baʼzan ilovaning tarmogʻini bloklaydi. Qurilmani qayta ishga tushiring.</string>
+    <string name="vpn_protocol_automatic">Avtomatik</string>
 </resources>

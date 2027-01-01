@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Очікування мережі",
   "status_waitingNetworkDetail": "Немає доступної мережі. VPN перевірить з’єднання після відновлення мережі.",
   "locations_favoriteLoadFailed": "Не вдалося завантажити обране. Спробуйте ще раз.",
-  "locations_favoritesLoading": "Завантаження обраного…"
+  "locations_favoritesLoading": "Завантаження обраного…",
+  "diagnostics_retryDisable": "Повторити спробу вимкнення",
+  "locations_favoriteLimit": "Досягнуто ліміту вибраного. Видаліть одне розташування з вибраного, щоб додати інше.",
+  "locations_unavailableFavorites": "Недоступні розташування у вибраному"
 }

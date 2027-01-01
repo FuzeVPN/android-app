@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Սպասում է ցանցին",
     "status_waitingNetworkDetail": "Ցանց հասանելի չէ։ VPN-ը կստուգի կապը, երբ ցանցը վերադառնա։",
     "locations_favoriteLoadFailed": "Ընտրյալները չհաջողվեց բեռնել։ Նորից փորձեք։",
-    "locations_favoritesLoading": "Ընտրյալները բեռնվում են…"
+    "locations_favoritesLoading": "Ընտրյալները բեռնվում են…",
+    "diagnostics_retryDisable": "Նորից փորձել անջատել տվյալների ուղարկումը",
+    "locations_favoriteLimit": "Ընտրյալների թիվը հասել է սահմանաչափին։ Հեռացրեք մեկ ընտրյալ՝ մյուսն ավելացնելու համար։",
+    "locations_unavailableFavorites": "Անհասանելի ընտրյալներ"
   },
   "android": {
     "vpn_notification_channel": "VPN կապ",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Սպասում է ցանցին · %1$s",
     "vpn_tile_waiting_network": "Սպասում է ցանցին · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Թարմացումից հետո հավելվածը ոչ մի սերվերի հետ կապ չի հաստատել։ Android-ը երբեմն արգելափակում է հավելվածի ցանցային կապը։ Վերագործարկեք սարքը։"
+    "vpn_network_cut_by_update": "Թարմացումից հետո հավելվածը ոչ մի սերվերի հետ կապ չի հաստատել։ Android-ը երբեմն արգելափակում է հավելվածի ցանցային կապը։ Վերագործարկեք սարքը։",
+    "vpn_protocol_automatic": "Ավտոմատ"
   },
   "countries": {
     "AC": "Համբարձման կղզի",

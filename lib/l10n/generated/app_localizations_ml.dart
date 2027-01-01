@@ -2632,4 +2632,14 @@ class AppLocalizationsMl extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'പ്രിയപ്പെട്ടവ ലോഡ് ചെയ്യുന്നു…';
+
+  @override
+  String get diagnostics_retryDisable => 'പങ്കിടൽ നിർത്താൻ വീണ്ടും ശ്രമിക്കുക';
+
+  @override
+  String get locations_favoriteLimit =>
+      'പ്രിയപ്പെട്ടവയുടെ പരിധിയിലെത്തി. മറ്റൊന്ന് ചേർക്കാൻ പ്രിയപ്പെട്ടവയിൽ നിന്ന് ഒന്ന് നീക്കം ചെയ്യുക.';
+
+  @override
+  String get locations_unavailableFavorites => 'ലഭ്യമല്ലാത്ത പ്രിയപ്പെട്ടവ';
 }

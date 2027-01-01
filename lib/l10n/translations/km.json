@@ -833,7 +833,10 @@
     "status_waitingNetwork": "កំពុងរង់ចាំបណ្តាញ",
     "status_waitingNetworkDetail": "គ្មានបណ្តាញទេ។ VPN នឹងផ្ទៀងផ្ទាត់ការតភ្ជាប់នៅពេលបណ្តាញត្រឡប់មកវិញ។",
     "locations_favoriteLoadFailed": "មិនអាចផ្ទុកចំណូលចិត្តបានទេ។ សូមព្យាយាមម្តងទៀត។",
-    "locations_favoritesLoading": "កំពុងផ្ទុកចំណូលចិត្ត…"
+    "locations_favoritesLoading": "កំពុងផ្ទុកចំណូលចិត្ត…",
+    "diagnostics_retryDisable": "ព្យាយាមបិទការចែករំលែកម្តងទៀត",
+    "locations_favoriteLimit": "បញ្ជីចំណូលចិត្តពេញហើយ។ ដកចំណូលចិត្តមួយចេញ ដើម្បីបន្ថែមមួយទៀត។",
+    "locations_unavailableFavorites": "ចំណូលចិត្តដែលមិនអាចប្រើបាន"
   },
   "android": {
     "vpn_notification_channel": "ការតភ្ជាប់ VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "កំពុងរង់ចាំបណ្តាញ · %1$s",
     "vpn_tile_waiting_network": "កំពុងរង់ចាំបណ្តាញ · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "ចាប់តាំងពីពេលអាប់ដេតមក កម្មវិធីមិនទាន់បានតភ្ជាប់ទៅម៉ាស៊ីនមេណាមួយទេ។ ជួនកាល Android ទប់ស្កាត់បណ្តាញរបស់កម្មវិធី។ សូមចាប់ផ្តើមឧបករណ៍ឡើងវិញ។"
+    "vpn_network_cut_by_update": "ចាប់តាំងពីពេលអាប់ដេតមក កម្មវិធីមិនទាន់បានតភ្ជាប់ទៅម៉ាស៊ីនមេណាមួយទេ។ ជួនកាល Android ទប់ស្កាត់បណ្តាញរបស់កម្មវិធី។ សូមចាប់ផ្តើមឧបករណ៍ឡើងវិញ។",
+    "vpn_protocol_automatic": "ស្វ័យប្រវត្តិ"
   },
   "countries": {
     "AC": "កោះ​អាសេនសិន",

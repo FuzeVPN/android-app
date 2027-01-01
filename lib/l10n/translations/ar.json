@@ -833,7 +833,10 @@
     "status_waitingNetwork": "بانتظار الشبكة",
     "status_waitingNetworkDetail": "لا توجد شبكة متاحة. سيتحقق VPN من الاتصال عند عودة الشبكة.",
     "locations_favoriteLoadFailed": "تعذر تحميل المفضلة. حاول مجددًا.",
-    "locations_favoritesLoading": "جارٍ تحميل المفضلة…"
+    "locations_favoritesLoading": "جارٍ تحميل المفضلة…",
+    "diagnostics_retryDisable": "إعادة محاولة إيقاف المشاركة",
+    "locations_favoriteLimit": "بلغت الحد الأقصى للمواقع المفضلة. أزِل موقعًا من المفضلة لإضافة موقع آخر.",
+    "locations_unavailableFavorites": "المواقع المفضلة غير المتاحة"
   },
   "android": {
     "vpn_notification_channel": "اتصال VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "بانتظار الشبكة · %1$s",
     "vpn_tile_waiting_network": "بانتظار الشبكة · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "لم يتمكن التطبيق من الوصول إلى أي خادم منذ تحديثه. يمنعه Android أحيانًا من استخدام الشبكة. أعد تشغيل الجهاز."
+    "vpn_network_cut_by_update": "لم يتمكن التطبيق من الوصول إلى أي خادم منذ تحديثه. يمنعه Android أحيانًا من استخدام الشبكة. أعد تشغيل الجهاز.",
+    "vpn_protocol_automatic": "تلقائي"
   },
   "countries": {
     "AC": "جزيرة أسينشين",

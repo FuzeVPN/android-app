@@ -2614,4 +2614,15 @@ class AppLocalizationsEt extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Lemmikute laadimine…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'Proovi jagamine uuesti välja lülitada';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Lemmikute loend on täis. Uue lemmiku lisamiseks eemalda mõni olemasolev.';
+
+  @override
+  String get locations_unavailableFavorites => 'Kättesaamatud lemmikud';
 }

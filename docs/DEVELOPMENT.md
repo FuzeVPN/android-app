@@ -280,7 +280,9 @@ commit (voir [RELEASE_EVIDENCE.md](RELEASE_EVIDENCE.md)).
 <cible> --android-project-arg=fuzevpn.usePatchedWireGuardAar=true` pour
 `android-arm64`, `android-arm` puis `android-x64`, recontrôle la source après
 chaque compilation et garde dans le rapport privé chaque APK non signé et son
-mapping R8. `apk-sign` fait signer chaque APK par le signataire du kit
+mapping R8. Avant toute signature, `apk-sign` et `qualify` vérifient que le
+tag public `v<version>`, s'il existe, désigne bien le commit épinglé.
+`apk-sign` fait signer chaque APK par le signataire du kit
 (`--kind apk`, schémas v2 et v3 ; v1 inutile avec minSdk 26 ; v4 désactivé),
 qui n'écrit dans la livraison que l'APK signé : un `.idsig` ou tout autre
 fichier y arrête `apk-sign` juste après la signature (contrat dans
@@ -373,7 +375,7 @@ Lors d'une modification visuelle voulue, examiner les différences avant de
 régénérer les références :
 
 ```powershell
-flutter test --no-pub --update-goldens --tags golden test/widget/app_ui_test.dart test/widget/account_restoration_test.dart
+flutter test --no-pub --update-goldens --tags golden test/widget/app_ui_test.dart test/widget/account_restoration_test.dart test/widget/device_row_test.dart
 ```
 
 Le test APP10 de reprise après indisponibilité vérifie ses assertions
@@ -382,21 +384,24 @@ polices embarquées sont activées séparément par `FUZEVPN_REVIEW_FONTS=true`.
 Vérifier les références existantes, sans les régénérer :
 
 ```powershell
-flutter test --no-pub --dart-define=FUZEVPN_REVIEW_FONTS=true --plain-name "APP10 recovery controls remain reachable at 320dp and 200 percent" test/widget/app_ui_test.dart
+flutter test --no-pub --dart-define=FUZEVPN_REVIEW_FONTS=true --tags app10-golden test/widget/app_ui_test.dart
 ```
 
 Les trois références `helper-app10-*.png` restent dans
 `test/widget/goldens/`, distinctes des captures de revue ci-dessous. Les autres
 références utilisant la police Ahem restent vérifiées par `flutter test` normal.
 
-Les captures de revue avec les polices embarquées utilisent un emplacement
-séparé, `build/reports/ui-previews/` :
+Avec les polices embarquées, le marqueur `ui-preview` enregistre les captures
+dans `build/reports/ui-previews/`. Il inclut les deux vues de suppression du
+compte et exclut le test `app10-golden`.
 
 ```powershell
-flutter test --no-pub --update-goldens --dart-define=FUZEVPN_REVIEW_FONTS=true --tags golden test/widget/app_ui_test.dart test/widget/account_restoration_test.dart
+flutter test --no-pub --update-goldens --dart-define=FUZEVPN_REVIEW_FONTS=true --tags ui-preview test/widget/app_ui_test.dart test/widget/account_restoration_test.dart test/widget/device_row_test.dart
 ```
 
-Ces captures chargent Archivo, IBM Plex Mono et Noto Sans Arabic. Elles
+Vérifier la présence de `account_legal.png` et `account_legal_link_failure.png`
+dans ce répertoire et l’absence de modifications des références suivies.
+Ces captures utilisent notamment Archivo, IBM Plex Mono et Noto Sans Arabic. Elles
 couvrent connexion, authentification, inscription, réinitialisation, catalogue,
 compte, diagnostics, fermeture de session, restauration, tablette et arabe à
 200 %. Les vues utilisent des données synthétiques. Examiner les thèmes clair et
@@ -860,12 +865,34 @@ empreinte altérée, une version contradictoire ou un verrou absent.
 
 `summary.json` rapporte les nombres réellement exécutés. L'agrégateur refuse
 une suite vide, un résultat JUnit ancien, un test ignoré, une erreur lint et
-un sous-ensemble de polices incomplet. Dans un journal Flutter, chaque début de
-cas doit avoir une seule fin, avant celle de la suite : un événement perdu ou
-répété fait échouer la validation. L'agrégateur exige un nombre minimal de tests
-Flutter, JVM et Python (`SUITE_MINIMUMS` de `tools/validation_support.py`), placé
-juste sous celui de la dernière validation complète et relevé à chaque version :
-une suite réduite ne passe pas. Les planchers JVM et Python ne
+un sous-ensemble de polices incomplet. Pour Flutter, l’agrégateur compare les
+chemins du journal aux fichiers `test/**/*_test.dart` de la copie des sources
+contrôlée, après normalisation des chemins Windows et des URI `file:`. Chaque
+suite doit apparaître une fois et exécuter le nombre de cas annoncé par son
+groupe racine. Chaque début de cas doit avoir une seule fin avant celle du
+lancement.
+
+Le fichier versionné `tools/flutter_cases.json` contient, pour chaque chemin
+de suite, la liste triée des noms complets, groupes inclus. Le contrôle
+compare aussi le nombre d'occurrences de chaque nom. L'ordre d'exécution
+est libre. Un cas manquant, dupliqué, renommé, ajouté ou déplacé sans mise
+à jour du fichier fait échouer le contrôle, même avec des totaux cohérents.
+Après une modification intentionnelle des tests, mettre à jour les seules
+entrées concernées, vérifier leur diff et relancer la validation. Le lanceur
+ne reconstruit jamais le fichier à partir du journal qu'il contrôle.
+
+Le second lancement exécute le scénario APP10 et les six variantes du statut
+déconnecté (320, 360 et 800 dp en clair et en sombre, texte à 200 %) dans
+`test/widget/app_ui_test.dart`. La commande consignée doit contenir exactement
+une fois `--dart-define=FUZEVPN_REVIEW_FONTS=true`. La condition qui charge
+les polices ajoute le suffixe ` [FUZEVPN_REVIEW_FONTS=true]` aux sept noms.
+Le lancement standard ne doit contenir ni ce paramètre ni ce suffixe.
+Les deux journaux Flutter sont lus en UTF-8, y compris sous Windows.
+
+Seuls les cas visibles et réussis comptent. L’agrégateur exige en complément
+un nombre minimal de tests
+Flutter, JVM et Python (`SUITE_MINIMUMS` de `tools/validation_support.py`).
+Ces seuils sont relevés à chaque version. Les planchers JVM et Python ne
 dépassent pas le nombre de cas de leurs sources (contrôlé par `tools/tests`).
 Les sept cas de polices répètent des
 scénarios déjà présents dans la suite standard ; ils ne s'ajoutent pas au

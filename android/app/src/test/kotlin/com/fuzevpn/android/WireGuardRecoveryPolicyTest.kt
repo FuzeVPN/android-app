@@ -34,6 +34,24 @@ class WireGuardRecoveryPolicyTest {
         assertEquals(WireGuardRecoveryPolicy.State.CONNECTED, policy.state)
     }
 
+    @Test fun onlyAProvenUnchangedPathCanReuseTheCachedInventory() {
+        start()
+        assertTrue(policy.stableOn(networks.snapshot()))
+        networks.update("cellular", true)
+        assertFalse("a queued callback", policy.stableOn(networks.snapshot()))
+        policy.updateNetwork(networks.snapshot())
+        assertFalse("still connected, waiting for proof", policy.stableOn(networks.snapshot()))
+        sample(rx = 20)
+        assertFalse(policy.stableOn(networks.snapshot()))
+        sample(rx = 30)
+        assertTrue(policy.stableOn(networks.snapshot()))
+        networks.update("cellular", false)
+        outage()
+        assertFalse(policy.stableOn(networks.snapshot()))
+        restore()
+        assertFalse(policy.stableOn(networks.snapshot()))
+    }
+
     /** Wi-Fi lost while cellular was already there: the tunnel stays, on a path nothing has proven yet. */
     private fun leaveWifiForCellular() {
         start(); networks.update("cellular", true); policy.updateNetwork(networks.snapshot()); outage()

@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">Menunggu rangkaian · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">Aplikasi belum dapat mencapai mana-mana pelayan sejak dikemas kini: Android kadangkala menyekat rangkaian aplikasi. Mulakan semula peranti.</string>
+    <string name="vpn_protocol_automatic">Automatik</string>
 </resources>

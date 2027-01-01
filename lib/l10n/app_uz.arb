@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Tarmoq kutilmoqda",
   "status_waitingNetworkDetail": "Tarmoq mavjud emas. Tarmoq qaytgach, VPN ulanishni tekshiradi.",
   "locations_favoriteLoadFailed": "Sevimlilarni yuklab boʻlmadi. Qayta urinib koʻring.",
-  "locations_favoritesLoading": "Sevimlilar yuklanmoqda…"
+  "locations_favoritesLoading": "Sevimlilar yuklanmoqda…",
+  "diagnostics_retryDisable": "Hisobot yuborishni oʻchirishga qayta urinish",
+  "locations_favoriteLimit": "Sevimlilar roʻyxati toʻldi. Yangi joylashuv qoʻshish uchun roʻyxatdan bittasini olib tashlang.",
+  "locations_unavailableFavorites": "Mavjud boʻlmagan sevimli joylashuvlar"
 }

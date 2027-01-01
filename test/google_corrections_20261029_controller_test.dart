@@ -838,6 +838,9 @@ void _reviewFollowUpTests() {
         expect(h.security.solves, 0);
         expect(h.api.inspectedTickets, hasLength(inspected));
         expect(h.c.state.messageKey, 'google.expired');
+        expect(h.c.state.securityChallengeRequired, isFalse);
+        expect(h.c.state.block, isNull);
+        expect(h.c.canResume, isFalse);
         expect(h.api.registrations, 1);
       },
     );
@@ -1090,7 +1093,12 @@ void _reviewRound2Tests() {
       expect(h.api.inspectedTickets, hasLength(inspected));
       expect(h.c.state.messageKey, 'google.expired');
       expect(h.c.state.step, GoogleAuthStep.uncertain);
-      expect(h.c.state.securityChallengeRequired, isTrue);
+      expect(h.c.state.securityChallengeRequired, isFalse);
+      expect(h.c.state.block, isNull);
+      expect(h.c.state.context, isNull);
+      expect(h.c.canResume, isFalse);
+      await h.c.solveSecurityChallenge(title: 'title', cancelLabel: 'cancel');
+      expect(h.api.inspectedTickets, hasLength(inspected));
       expect(h.security.solves, 0);
       expect(h.api.registrations, 1);
       // Leaving still cancels that exact intent.

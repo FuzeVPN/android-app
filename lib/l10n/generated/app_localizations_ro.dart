@@ -2651,4 +2651,16 @@ class AppLocalizationsRo extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Se încarcă favoritele…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'Încearcă din nou să oprești partajarea';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Ai atins limita de locații preferate. Elimină una pentru a adăuga alta.';
+
+  @override
+  String get locations_unavailableFavorites =>
+      'Locații preferate indisponibile';
 }

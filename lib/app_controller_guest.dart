@@ -191,16 +191,26 @@ final class _GuestMessages {
     _ => null,
   };
 
-  /// Once Play has settled, remove only relays whose cause is over.
-  bool retireBillingRelay(BillingController billing) {
+  static const _unsettledMessages = {
+    'billing.pending',
+    'billing.verifying',
+    'billing.verificationError',
+  };
+
+  /// The welcome page only sees the relay. Keep a purchase's next step
+  /// current until it settles, without replacing an unrelated guest message.
+  bool syncBillingRelay(BillingController billing) {
+    if (!billing.isBusy && _unsettledMessages.contains(message)) {
+      final next = billing.unsettledMessageKey;
+      if (next == message) return false;
+      message = next;
+      return true;
+    }
     final hasAccess = billing.subscription?.hasAccess == true;
     final relayOver =
         billing.hasRecoveredFrom(message) ||
         !billing.isBusy &&
             switch (message) {
-              'billing.pending' ||
-              'billing.verifying' ||
-              'billing.verificationError' => !billing.hasUnsettledPurchase,
               BillingController.playPaymentIssueMessageKey ||
               BillingController.playExistingReceiptMessageKey =>
                 message != billing.playCheckoutBlockedMessageKey,
@@ -691,7 +701,7 @@ extension GuestAccountsController on VpnAppController {
     }
     await refreshGuestAccount();
     if (!_guestCurrent(owner, operation)) return false;
-    _guestMessages.message = _billing.messageKey;
+    _guestMessages.message = _billing.messageKey ?? _billing.unsettledMessageKey;
     return profile?.canUseVpn == true &&
         _billing.subscription?.hasAccess == true;
   }
@@ -1327,14 +1337,14 @@ extension GuestAccountsController on VpnAppController {
 
   void _guestBillingChanged() {
     if (_disposed) return;
-    final relayOver = _guestMessages.retireBillingRelay(_billing);
+    final relayChanged = _guestMessages.syncBillingRelay(_billing);
     // Paid for since: a connection now waits for the profile that says so
     // ([_readAwaitedProfile]), and no longer asks to subscribe.
     final refusalOver =
         _billing.subscription?.hasAccess == true &&
         connectionFailure?.messageKey == 'guest.premiumRequired';
     if (refusalOver) notice = null;
-    if (_syncGuestHomeAdmission() || relayOver || refusalOver) {
+    if (_syncGuestHomeAdmission() || relayChanged || refusalOver) {
       scheduleMicrotask(notifyListeners);
     }
     final value = profile;

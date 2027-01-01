@@ -2638,4 +2638,14 @@ class AppLocalizationsPt extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Carregando favoritos…';
+
+  @override
+  String get diagnostics_retryDisable => 'Tentar desativar novamente';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Você atingiu o limite de favoritas. Remova uma para adicionar outra.';
+
+  @override
+  String get locations_unavailableFavorites => 'Favoritas indisponíveis';
 }

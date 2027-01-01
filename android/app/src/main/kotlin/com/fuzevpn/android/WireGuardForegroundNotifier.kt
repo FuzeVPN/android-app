@@ -46,9 +46,9 @@ internal object WireGuardForegroundNotifier {
     fun startProtocol(context: Context, selected: VpnProtocol?, newStatus: VpnStatus,
                       isReconnecting: Boolean = false, requiresAction: Boolean = false,
                       isWaitingForNetwork: Boolean = false, openApp: Boolean = false,
-                      amnezia: Boolean = false) {
+                      amnezia: Boolean = false, stealth: Boolean = false) {
         content.set(Content(newStatus, selected, isReconnecting, requiresAction, isWaitingForNetwork,
-            openApp = openApp, amnezia = amnezia))
+            stealth = stealth, openApp = openApp, amnezia = amnezia))
         if (BuildConfig.USE_PATCHED_WIREGUARD_AAR) {
             installPatchedApi()
             refreshPatchedNotification()

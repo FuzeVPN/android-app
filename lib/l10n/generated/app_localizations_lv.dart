@@ -2623,4 +2623,14 @@ class AppLocalizationsLv extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Ielādē izlasi…';
+
+  @override
+  String get diagnostics_retryDisable => 'Vēlreiz mēģināt izslēgt kopīgošanu';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Izlase ir pilna. Noņemiet vienu vietu no izlases, lai pievienotu citu.';
+
+  @override
+  String get locations_unavailableFavorites => 'Nepieejamās vietas izlasē';
 }

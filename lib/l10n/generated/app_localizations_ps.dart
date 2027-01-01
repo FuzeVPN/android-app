@@ -2564,4 +2564,15 @@ class AppLocalizationsPs extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'خوښې بارول کېږي…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'د شریکولو د بندولو لپاره بیا هڅه وکړئ';
+
+  @override
+  String get locations_favoriteLimit =>
+      'د خوښو شمېر خپل حد ته رسېدلی دی. د بل ځای د اضافه کولو لپاره یو ځای له خوښو لرې کړئ.';
+
+  @override
+  String get locations_unavailableFavorites => 'هغه خوښې چې شتون نه لري';
 }

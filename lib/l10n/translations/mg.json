@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Miandry tambajotra",
     "status_waitingNetworkDetail": "Tsy misy tambajotra azo ampiasaina. Hamarinin’ny VPN ny fifandraisana rehefa miverina ny tambajotra.",
     "locations_favoriteLoadFailed": "Tsy afaka nampidina ny ankafiziana. Andramo indray.",
-    "locations_favoritesLoading": "Mampidina ny ankafiziana…"
+    "locations_favoritesLoading": "Mampidina ny ankafiziana…",
+    "diagnostics_retryDisable": "Andramo ajanona indray ny fizarana",
+    "locations_favoriteLimit": "Feno ny lisitry ny ankafiziana. Esory ny iray mba hanampiana hafa.",
+    "locations_unavailableFavorites": "Ankafiziana tsy misy"
   },
   "android": {
     "vpn_notification_channel": "Fifandraisana VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Miandry ny tambajotra · %1$s",
     "vpn_tile_waiting_network": "Miandry ny tambajotra · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Mbola tsy nifandray tamin’ny mpizara na iray aza ny fampiharana taorian’ny fanavaozana azy. Indraindray, sakanan’ny Android ny tambajotrany. Vonoy ary alefaso indray ny fitaovana."
+    "vpn_network_cut_by_update": "Mbola tsy nifandray tamin’ny mpizara na iray aza ny fampiharana taorian’ny fanavaozana azy. Indraindray, sakanan’ny Android ny tambajotrany. Vonoy ary alefaso indray ny fitaovana.",
+    "vpn_protocol_automatic": "Ho azy"
   },
   "countries": {
     "AC": "Nosy Ascension",

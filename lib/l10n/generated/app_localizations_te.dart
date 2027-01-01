@@ -2629,4 +2629,16 @@ class AppLocalizationsTe extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'ఇష్టమైనవి లోడ్ అవుతున్నాయి…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'పంచుకోవడం ఆపడానికి మళ్లీ ప్రయత్నించండి';
+
+  @override
+  String get locations_favoriteLimit =>
+      'ఇష్టమైన స్థానాల జాబితా నిండింది. మరో స్థానాన్ని జోడించడానికి ఒక స్థానాన్ని తీసివేయండి.';
+
+  @override
+  String get locations_unavailableFavorites =>
+      'అందుబాటులో లేని ఇష్టమైన స్థానాలు';
 }

@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">Inasubiri mtandao · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">Programu haijafikia seva yoyote tangu iliposasishwa: mara nyingine Android huzuia mtandao wa programu. Zima kisha uwashe kifaa.</string>
+    <string name="vpn_protocol_automatic">Kiotomatiki</string>
 </resources>

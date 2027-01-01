@@ -2624,4 +2624,16 @@ class AppLocalizationsFi extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Ladataan suosikkeja…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'Yritä poistaa jakaminen käytöstä uudelleen';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Suosikkilista on täynnä. Poista yksi suosikki, jotta voit lisätä uuden.';
+
+  @override
+  String get locations_unavailableFavorites =>
+      'Suosikit, jotka eivät ole käytettävissä';
 }

@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">Menunggu jaringan · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">Aplikasi belum berhasil menjangkau server mana pun sejak diperbarui. Android terkadang memblokir jaringan aplikasi. Mulai ulang perangkat.</string>
+    <string name="vpn_protocol_automatic">Otomatis</string>
 </resources>

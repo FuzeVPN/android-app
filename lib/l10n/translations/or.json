@@ -833,7 +833,10 @@
     "status_waitingNetwork": "ନେଟୱର୍କ ପାଇଁ ଅପେକ୍ଷା କରୁଛି",
     "status_waitingNetworkDetail": "କୌଣସି ନେଟୱର୍କ ଉପଲବ୍ଧ ନାହିଁ। ନେଟୱର୍କ ଫେରିଲେ VPN ସଂଯୋଗ ଯାଞ୍ଚ କରିବ।",
     "locations_favoriteLoadFailed": "ମନପସନ୍ଦ ଅବସ୍ଥାନ ଲୋଡ୍ କରାଯାଇପାରିଲା ନାହିଁ। ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ।",
-    "locations_favoritesLoading": "ମନପସନ୍ଦ ଅବସ୍ଥାନ ଲୋଡ୍ ହେଉଛି…"
+    "locations_favoritesLoading": "ମନପସନ୍ଦ ଅବସ୍ଥାନ ଲୋଡ୍ ହେଉଛି…",
+    "diagnostics_retryDisable": "ସେୟାର କରିବା ବନ୍ଦ କରିବାକୁ ପୁଣି ଚେଷ୍ଟା କରନ୍ତୁ",
+    "locations_favoriteLimit": "ମନପସନ୍ଦ ଅବସ୍ଥାନର ସୀମା ପୂର୍ଣ୍ଣ ହୋଇଛି। ଆଉ ଗୋଟିଏ ଯୋଡ଼ିବାକୁ ମନପସନ୍ଦରୁ ଗୋଟିଏ ହଟାନ୍ତୁ।",
+    "locations_unavailableFavorites": "ଉପଲବ୍ଧ ନଥିବା ମନପସନ୍ଦ ଅବସ୍ଥାନ"
   },
   "android": {
     "vpn_notification_channel": "VPN ସଂଯୋଗ",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "ନେଟୱର୍କ ପାଇଁ ଅପେକ୍ଷା କରୁଛି · %1$s",
     "vpn_tile_waiting_network": "ନେଟୱର୍କ ପାଇଁ ଅପେକ୍ଷା କରୁଛି · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "ଅପଡେଟ୍ ପରଠାରୁ ଆପ୍ କୌଣସି ସର୍ଭର ସହ ସଂଯୋଗ କରିପାରିନାହିଁ। Android ବେଳେବେଳେ ଆପ୍‌ର ନେଟୱର୍କକୁ ଅବରୋଧ କରେ। ଡିଭାଇସ୍ ରିଷ୍ଟାର୍ଟ କରନ୍ତୁ।"
+    "vpn_network_cut_by_update": "ଅପଡେଟ୍ ପରଠାରୁ ଆପ୍ କୌଣସି ସର୍ଭର ସହ ସଂଯୋଗ କରିପାରିନାହିଁ। Android ବେଳେବେଳେ ଆପ୍‌ର ନେଟୱର୍କକୁ ଅବରୋଧ କରେ। ଡିଭାଇସ୍ ରିଷ୍ଟାର୍ଟ କରନ୍ତୁ।",
+    "vpn_protocol_automatic": "ସ୍ୱୟଂଚାଳିତ"
   },
   "countries": {
     "AC": "ଆସେନସିଅନ୍‌ ଦ୍ୱୀପ",

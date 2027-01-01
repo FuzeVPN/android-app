@@ -83,6 +83,27 @@ void main() {
       expect(h.tunnel.connections, [frankfurt.id]);
     });
 
+    test('a guest renewal does not restart the device read budget', () async {
+      final h = await _signedInGuest();
+      addTearDown(h.close);
+      h.api.deviceTokens.clear();
+      h.api.onDevices = (token) async {
+        if (token == 'guest-token') throw unauthorized;
+        throw const ApiException(
+          statusCode: 429,
+          errorCode: 'rate_limited',
+          retryAfterSeconds: 0,
+        );
+      };
+      await h.controller.connect();
+      await pumpEventQueue();
+      expect(h.api.deviceTokens, ['guest-token', 'token-a1', 'token-a1']);
+      expect(h.controller.token, 'token-a1');
+      expect(h.controller.isSignedIn, isTrue);
+      expect(h.tunnel.connections, isEmpty);
+      expect(h.store.clears, isEmpty);
+    });
+
     test('a location change keeps its destination across the renewal', () async {
       final h = await _signedInGuest(tunnel: connectedAt(frankfurt));
       addTearDown(h.close);
@@ -218,7 +239,55 @@ void main() {
   );
 
   group('A13-dart-vpn-01 guest near expiry during a location change', () {
-    test('a stop during guest renewal cancels the destination too', () async {
+    for (final (external, unconfirmed) in [
+      (false, false),
+      (true, false),
+      (true, true),
+    ]) {
+      test('a stop during guest renewal cancels the destination too '
+          '(external: $external, unconfirmed: $unconfirmed)', () async {
+        final h = await _signedInGuest(
+          remaining: const Duration(seconds: 90),
+          tunnel: unconfirmed
+              ? VpnRuntimeState.fromWire(<Object?, Object?>{
+                  'status': 'error',
+                  'protocol': 'wireguard',
+                  'message_code': 'wireguard_stop_timeout',
+                  'location_id': frankfurt.id,
+                })
+              : connectedAt(frankfurt),
+        );
+        addTearDown(h.close);
+        final entered = Completer<void>();
+        final release = Completer<void>();
+        h.api.onCreate = () {
+          entered.complete();
+          return release.future;
+        };
+        final before = h.preferences.location;
+        final change = h.controller.changeLocationAndConnect(paris);
+        await entered.future;
+        expect(h.controller.isChangingLocation, isTrue);
+        if (external) {
+          h.tunnel.emit(_idle);
+          await pumpEventQueue();
+        } else {
+          await h.controller.requestUserDisconnect();
+        }
+        expect(h.controller.isChangingLocation, isFalse);
+        release.complete();
+        await change;
+        expect(h.controller.token, 'token-a1');
+        expect(h.controller.isConnecting, isFalse);
+        expect(h.controller.selectedLocation?.id, frankfurt.id);
+        expect(h.preferences.location, before);
+        expect(h.tunnel.disconnectCalls, external ? 0 : 1);
+        expect(h.api.registered, isEmpty);
+        expect(h.tunnel.connections, isEmpty);
+      });
+    }
+
+    test('a protocol withdrawn during renewal leaves the tunnel up', () async {
       final h = await _signedInGuest(
         remaining: const Duration(seconds: 90),
         tunnel: connectedAt(frankfurt),
@@ -232,12 +301,29 @@ void main() {
       };
       final change = h.controller.changeLocationAndConnect(paris);
       await entered.future;
-      await h.controller.requestUserDisconnect();
+      h.api.catalogue = const [
+        frankfurt,
+        Location(
+          id: 'paris-01',
+          city: 'Paris',
+          countryCode: 'FR',
+          displayName: 'Paris 1',
+          supportedProtocols: {VpnProtocol.openVpn},
+        ),
+      ];
+      await h.controller.refreshLocations();
       release.complete();
       await change;
+      expect(h.controller.token, 'token-a1');
+      expect(h.controller.isConnected, isTrue);
+      expect(h.controller.selectedLocation?.id, frankfurt.id);
+      expect(
+        h.controller.connectionFailure?.arguments['code'],
+        'protocol_unavailable_at_location',
+      );
       expect(h.controller.isChangingLocation, isFalse);
       expect(h.controller.isConnecting, isFalse);
-      expect(h.tunnel.disconnectCalls, 1);
+      expect(h.tunnel.disconnectCalls, 0);
       expect(h.api.registered, isEmpty);
       expect(h.tunnel.connections, isEmpty);
     });
@@ -410,6 +496,56 @@ void main() {
       expect(h.tunnel.disconnectCalls, 0);
     });
   });
+
+  for (final refusals in [1, 2, 3]) {
+    testWidgets('a guest restored after /me refused the old access keeps '
+        'the device wait and budget ($refusals temporary refusals)', (
+      tester,
+    ) async {
+      final then = tester.binding.clock.now();
+      Duration clock() => tester.binding.clock.now().difference(then);
+      final h = SessionHarness(storageClock: clock);
+      addTearDown(h.close);
+      h.store
+        ..activeUser = 'guest-a'
+        ..accountSessions['guest-a'] = session('token-a0')
+        ..credential = guestCredential
+        ..autoResume = true
+        ..deviceIds['guest-a'] = 'device-a';
+      h.api.meScript['token-a0'] = <Object>[unauthorized];
+      final calls = <(String, int)>[];
+      h.api.onDevices = (token) async {
+        calls.add((token, clock().inMilliseconds));
+        if (calls.length <= refusals) {
+          throw const ApiException(
+            statusCode: 429,
+            errorCode: 'rate_limited',
+            retryAfterSeconds: 2,
+          );
+        }
+        return storedDeviceListed(token);
+      };
+      final opening = h.controller.initialize();
+      await tester.pump();
+      for (var second = 0; second < 8; second++) {
+        await tester.pump(const Duration(seconds: 1));
+      }
+      await opening;
+      expect(calls, [
+        ('token-a0', 0),
+        ('token-a1', 2000),
+        if (refusals > 1) ('token-a1', 4000),
+      ]);
+      expect(h.controller.isSignedIn, isTrue, reason: observe(h));
+      expect(
+        h.controller.currentDevice?.deviceId,
+        refusals < 3 ? 'device-a' : null,
+      );
+      expect(h.controller.deviceListMayBeOutdated, refusals == 3);
+      if (refusals < 3) expect(h.controller.notice, isNull);
+      await h.close();
+    });
+  }
 
   group('A02-guest-05 restoration retry and a 503 Retry-After', () {
     testWidgets('no new guest session before the delay ends', (tester) async {

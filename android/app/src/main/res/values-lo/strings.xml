@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">ກຳລັງລໍຖ້າເຄືອຂ່າຍ · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">ແອັບຍັງບໍ່ສາມາດເຊື່ອມຕໍ່ກັບເຊີບເວີໃດໄດ້ ນັບຕັ້ງແຕ່ອັບເດດ. ບາງຄັ້ງ Android ຈະບລັອກເຄືອຂ່າຍຂອງແອັບ. ກະລຸນາຣີສະຕາດອຸປະກອນ.</string>
+    <string name="vpn_protocol_automatic">ອັດຕະໂນມັດ</string>
 </resources>

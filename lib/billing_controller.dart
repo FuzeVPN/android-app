@@ -76,6 +76,10 @@ class PurchaseBlock {
     'billing.pending',
     PurchaseRemedy.restore,
   );
+  static const processing = PurchaseBlock(
+    'billing.verifying',
+    PurchaseRemedy.restore,
+  );
   static const unverified = PurchaseBlock(
     'billing.verificationError',
     PurchaseRemedy.restore,
@@ -184,7 +188,13 @@ enum PlayCheckoutBlock {
 }
 
 /// The server entitlement observed together with a Play receipt read.
-typedef _EntitlementBasis = (String, bool, String?, DateTime?);
+typedef _EntitlementBasis = ({
+  String status,
+  bool hasAccess,
+  String? provider,
+  DateTime? expiresAt,
+  bool heldInPlay,
+});
 
 /// What the latest read of the device's Play receipts found for this scope.
 sealed class _PlayReceipts {
@@ -417,6 +427,9 @@ class BillingController extends ChangeNotifier {
   /// processing or not verified yet): no other purchase is offered meanwhile.
   bool get hasUnsettledPurchase => _account != null && _unsettledPurchase;
 
+  /// The guest page relays this even after a refresh clears [messageKey].
+  String? get unsettledMessageKey => _unsettledBlock?.messageKey;
+
   bool get _purchaseAllowedByServer =>
       supportsPlay &&
       !_unsettledPurchase &&
@@ -433,17 +446,27 @@ class BillingController extends ChangeNotifier {
 
   String? get purchaseBlockedMessageKey => purchaseBlock?.messageKey;
 
-  /// The purchase that waits for its confirmation, or the receipt that blocks
-  /// a new checkout.
-  PurchaseBlock? get _receiptBlock => _unsettledPurchase
-      ? _unsettledTokens.containsValue(PurchaseBlock.paymentPending)
-            ? PurchaseBlock.paymentPending
-            : _unsettledTokens.values.first
-      : switch (playCheckoutBlock) {
-          PlayCheckoutBlock.none => null,
-          PlayCheckoutBlock.paymentIssue => PurchaseBlock.paymentIssue,
-          PlayCheckoutBlock.existingReceipt => PurchaseBlock.existingReceipt,
-        };
+  /// A pending payment takes precedence, then a verification with retries
+  /// left. Once neither remains, the user can restart verification manually.
+  /// A different receipt's last response cannot settle any of these.
+  PurchaseBlock? get _unsettledBlock {
+    if (!hasUnsettledPurchase) return null;
+    if (_unsettledTokens.containsValue(PurchaseBlock.paymentPending)) {
+      return PurchaseBlock.paymentPending;
+    }
+    if (_unsettledTokens.containsValue(PurchaseBlock.processing)) {
+      return PurchaseBlock.processing;
+    }
+    return PurchaseBlock.unverified;
+  }
+
+  PurchaseBlock? get _receiptBlock =>
+      _unsettledBlock ??
+      switch (playCheckoutBlock) {
+        PlayCheckoutBlock.none => null,
+        PlayCheckoutBlock.paymentIssue => PurchaseBlock.paymentIssue,
+        PlayCheckoutBlock.existingReceipt => PurchaseBlock.existingReceipt,
+      };
 
   /// Why the last answer of the server allows no purchase. It only sends its
   /// refusal: the profile tells the reason this account can settle by itself.
@@ -678,7 +701,13 @@ class BillingController extends ChangeNotifier {
   static _EntitlementBasis? _basisOf(BillingSubscription? value) =>
       value == null
       ? null
-      : (value.status, value.hasAccess, value.provider, value.expiresAt);
+      : (
+          status: value.status,
+          hasAccess: value.hasAccess,
+          provider: value.provider,
+          expiresAt: value.expiresAt,
+          heldInPlay: value.heldInPlay,
+        );
 
   /// Remembers a receipt of this account with the entitlement now applied.
   void _rememberLinkedReceipt({
@@ -1351,9 +1380,10 @@ class BillingController extends ChangeNotifier {
           _unsettledTokens.remove(purchase.purchaseToken);
           if (latestResult) {
             final outcome = !result.subscription.hasAccess
-                ? purchase.suspended
-                      ? playPaymentIssueMessageKey
-                      : inactiveMessage
+                ? unsettledMessageKey ??
+                      (purchase.suspended
+                          ? playPaymentIssueMessageKey
+                          : inactiveMessage)
                 : _checkoutOpened
                 ? 'billing.success'
                 : accessMessage;
@@ -1364,8 +1394,8 @@ class BillingController extends ChangeNotifier {
             }
           }
         } else {
-          _unsettledTokens[purchase.purchaseToken] =
-              PurchaseBlock.paymentPending;
+          var block = PurchaseBlock.paymentPending;
+          _ProcessingPurchase? retry;
           if (result.purchaseStatus == 'processing') {
             final delay = result.retryAfter;
             final processing =
@@ -1381,15 +1411,20 @@ class BillingController extends ChangeNotifier {
                           delay <= const Duration(seconds: 60)
                       ? delay
                       : null;
-            _scheduleProcessingRetry(processing, revision);
+            if (_hasRetriesLeft(processing)) {
+              block = PurchaseBlock.processing;
+              retry = processing;
+            } else {
+              // Keep the receipt and explain how to restart verification,
+              // including after a refresh clears the current message.
+              block = PurchaseBlock.unverified;
+            }
           } else {
             _settleProcessing(purchase.purchaseToken);
           }
-          if (latestResult) {
-            messageKey = result.purchaseStatus == 'pending'
-                ? 'billing.pending'
-                : 'billing.verifying';
-          }
+          _unsettledTokens[purchase.purchaseToken] = block;
+          if (retry != null) _scheduleProcessingRetry(retry, revision);
+          if (latestResult) messageKey = unsettledMessageKey;
         }
       } catch (error) {
         if (_current(revision)) {
@@ -1415,13 +1450,11 @@ class BillingController extends ChangeNotifier {
             }
             final outcome = named == PurchaseBlock.sessionExpired
                 ? PurchaseBlock.sessionExpired.messageKey
-                : !refused
-                ? 'billing.verificationError'
                 // As for the receipt of another owner: with an access of its
                 // own, this account has nothing to manage in Play.
-                : subscription?.hasAccess == true
+                : refused && subscription?.hasAccess == true
                 ? uselessMessage
-                : playExistingReceiptMessageKey;
+                : unsettledMessageKey ?? playExistingReceiptMessageKey;
             if (outcome != null) messageKey = outcome;
           }
         }

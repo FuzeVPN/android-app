@@ -4,7 +4,8 @@
 //
 // - Refused by the storage, or by the API with a name or a delay that says it
 //   passes, once or twice in a row, the same request is made again after the
-//   delay asked for: the user sees nothing of it.
+//   delay asked for: the user sees nothing of it unless rotating access
+//   and two refusals exhaust the three sends of a single device read.
 // - Refused otherwise, or lost, the user is told, and doing the same thing once
 //   more ends as if nothing had happened.
 //
@@ -1556,6 +1557,30 @@ void main() {
           final extra = _extra(accepted, app.server.accepted);
           final said = _said(app).difference(message);
           final once = _gap(right, _end(app));
+          // The control read rotated access and then succeeded. With two
+          // extra refusals, success would now require a fourth automatic GET.
+          // Require the three exact replies, a visible stop and recovery by
+          // a new action. Other reads still have to complete transparently.
+          final exhausted =
+              name == 'api:GET v1/devices' &&
+              times == 2 &&
+              flow.act == _connect &&
+              occurrence <= 2 &&
+              whole.deviceReadStatuses.length >= 2 &&
+              whole.deviceReadStatuses.first == 401 &&
+              whole.deviceReadStatuses[1] == 200;
+          if (exhausted) {
+            final status = (failure as ApiHttpResponse).statusCode;
+            final expected = <int>[401]..insertAll(occurrence - 1, [
+              status,
+              status,
+            ]);
+            expect(app.deviceReadStatuses, expected, reason: flow.name);
+            expect(app.asked.where((other) => other == name), hasLength(3));
+            expect(said, isNotEmpty);
+            expect(_connected(app), isFalse);
+            expect(early, isFalse);
+          }
           // The same key gives back the same device: a tap that takes over from
           // the preparation the refusal delayed, or a change whose answer was
           // lost, asks for it once more.
@@ -1593,11 +1618,13 @@ void main() {
           void tell(String what) =>
               wrong.add('$kind, $name #$occurrence: $what');
           if (extra.isNotEmpty) tell('asked too often $extra');
-          if (unseen && !flow.without.contains(name)) {
+          if (exhausted) {
+            if (!flow.reaches(app)) tell('manual retry failed');
+          } else if (unseen && !flow.without.contains(name)) {
             if (!repeated()) tell('not asked again');
             if (early) tell('asked again too early');
           }
-          if (unseen && (once.isNotEmpty || said.isNotEmpty)) {
+          if (unseen && !exhausted && (once.isNotEmpty || said.isNotEmpty)) {
             tell('seen: $said $once');
           } else if (said.isEmpty &&
               !flow.quiet &&

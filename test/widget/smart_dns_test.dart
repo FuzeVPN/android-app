@@ -801,6 +801,56 @@ void main() {
       expect(_addressFailure, findsNothing);
     });
 
+    testWidgets('service retiré pendant la confirmation de retrait', (
+      tester,
+    ) async {
+      final h = await _account(authorized: _home);
+      await _openFromHome(tester, h);
+      await tester.tap(_remove);
+      await tester.pumpAndSettle();
+      final dialog = find.byKey(const ValueKey('smart-dns-remove-dialog'));
+      expect(dialog, findsOneWidget);
+
+      final int before = _requests(h).length;
+      h.api.onSmartDns = (_) async =>
+          throw const ApiException(statusCode: 404, errorCode: 'not_found');
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.inactive);
+      tester.binding.handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pumpAndSettle();
+      expect(_requests(h).skip(before), <String>['GET']);
+      expect(dialog, findsNothing);
+      expect(_page, findsOneWidget);
+      expect(find.text('SmartDNS indisponible'), findsOneWidget);
+      expect(find.text(_home), findsNothing);
+      expect(_remove, findsNothing);
+      expect(_authorize, findsNothing);
+      expect(find.byKey(const ValueKey('smart-dns-servers')), findsNothing);
+      expect(find.byKey(const ValueKey('smart-dns-nodes')), findsNothing);
+      expect(h.controller.isSignedIn, isTrue);
+      await _leavePage(tester);
+      expect(_card, findsNothing);
+    });
+
+    testWidgets('service retiré lors de la modification', (tester) async {
+      final h = await _account(authorized: _home);
+      await _showPage(tester, h);
+      h.api.onRemoveSmartDnsIp = (_) async => throw const ApiException(
+        statusCode: 409,
+        errorCode: 'account_login_required',
+      );
+      await tester.tap(_remove);
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(const ValueKey('smart-dns-remove-confirm')));
+      await tester.pumpAndSettle();
+      expect(_requests(h), <String>['GET', 'DELETE']);
+      expect(find.text('SmartDNS indisponible'), findsOneWidget);
+      expect(_authorizedIp, findsNothing);
+      expect(_remove, findsNothing);
+      expect(_authorize, findsNothing);
+      expect(_addressFailure, findsNothing);
+      expect(h.controller.isSignedIn, isTrue);
+    });
+
     testWidgets('retrait confirmé pendant une relecture : il la suit', (
       tester,
     ) async {

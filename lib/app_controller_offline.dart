@@ -34,8 +34,14 @@ class _OfflineStart {
   /// The service accepted or refused the account: it is not out of reach.
   bool answered = false;
 
+  /// Only a successful start can displace an outstanding device request.
+  int handshakes = 0;
+
   /// The tunnel came up while a request sent outside it was still unanswered.
   bool retryOwed = false;
+
+  /// A list already requested beside /me when the tunnel took over.
+  _RestoringDevices? devices;
 }
 
 extension OfflineTunnel on VpnAppController {
@@ -313,7 +319,12 @@ extension OfflineTunnel on VpnAppController {
       if (start == null || target == null || gateway == null) return;
 
       final ended = Completer<void>();
+      // A cancelled attempt can still be waiting for Android's reply.
+      // Its pending list belongs only to that attempt.
+      start.devices = null;
+      start.retryOwed = false;
       start.attempt = ended.future;
+      final before = start.handshakes;
       final owner = _beginConnectionWork();
       _clearNoticeForAttempt();
       notifyListeners();
@@ -345,6 +356,7 @@ extension OfflineTunnel on VpnAppController {
           preference: start.preference,
         );
         if (!current()) return;
+        start.handshakes++;
       } on VpnDisclosureCancelled {
         return;
       } on SessionOperationCancelled {
@@ -372,7 +384,10 @@ extension OfflineTunnel on VpnAppController {
           notifyListeners();
         }
         // Given up, it may end after the start asked next has begun.
-        if (identical(start.attempt, ended.future)) start.attempt = null;
+        if (identical(start.attempt, ended.future)) {
+          start.attempt = null;
+          if (start.handshakes == before) start.devices = null;
+        }
         ended.complete();
       }
       // A successful RPC means the expected peer completed a handshake.
@@ -380,7 +395,7 @@ extension OfflineTunnel on VpnAppController {
       if (isInitializing || isRestoringAccount) {
         start.retryOwed = true;
       } else {
-        await retryAccountRestoration();
+        await _retryAccountRestoration(throughTunnel: true);
       }
     },
   );
@@ -391,6 +406,10 @@ extension OfflineTunnel on VpnAppController {
     final start = _restoration.offline;
     if (start == null || !start.retryOwed || !_ownsOfflineStart(start)) return;
     start.retryOwed = false;
-    if (isConnected) unawaited(retryAccountRestoration());
+    if (isConnected) {
+      unawaited(_retryAccountRestoration(throughTunnel: true));
+    } else {
+      start.devices = null;
+    }
   }
 }

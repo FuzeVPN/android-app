@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">നെറ്റ്‌വർക്കിനായി കാത്തിരിക്കുന്നു · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">അപ്ഡേറ്റിന് ശേഷം ആപ്പിന് ഒരു സെർവറുമായും ബന്ധപ്പെടാനായിട്ടില്ല. Android ചിലപ്പോൾ ആപ്പിന്റെ നെറ്റ്‌വർക്ക് തടയാറുണ്ട്. ഉപകരണം റീസ്റ്റാർട്ട് ചെയ്യുക.</string>
+    <string name="vpn_protocol_automatic">സ്വയമേവ</string>
 </resources>

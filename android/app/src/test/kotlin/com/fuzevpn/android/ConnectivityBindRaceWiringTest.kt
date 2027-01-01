@@ -74,8 +74,10 @@ class ConnectivityBindRaceWiringTest {
         val suspected = block(bridge, "private fun continueFrozenConnectionLocked(")
         assertTrue(suspected, suspected.contains("val networks = recoveryNetworksLocked()"))
         assertEquals(suspected, 1, count(suspected, "wireGuardRecovery.start(instance, networks, statistics)"))
-        assertTrue(block(bridge, "private fun recoveryNetworksLocked()").contains(
-            "if (physicalCallbackRegistered) it else it.copy(available = physicalNetworks.present())"))
+        val recoveryNetworks = block(bridge, "private fun recoveryNetworksLocked()")
+        val withoutCallback = recoveryNetworks.indexOf(
+            "if (!physicalCallbackRegistered) return physicalNetworks.reconcile().copy(available = physicalNetworks.present())")
+        assertTrue(recoveryNetworks, withoutCallback >= 0 && withoutCallback < recoveryNetworks.indexOf("physicalNetworks.snapshot()"))
         assertTrue(bridge.contains("fun PhysicalNetworkSnapshot.canProbe() = available || !physicalCallbackRegistered && physicalNetworks.present()"))
         assertTrue(postProof.contains("if (round.physical.canProbe())"))
         assertTrue(block(bridge, "private fun checkInitialConnectionLocked(").contains("!physical.canProbe()"))

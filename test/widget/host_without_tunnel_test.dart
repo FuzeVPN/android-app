@@ -18,27 +18,25 @@ import 'package:fuzevpn_android/native_vpn_bridge.dart';
 // Une erreur qui ne garde aucun service de l'app garde son seul « Se
 // connecter ». Sans compte, la page d'accueil offre ce même arrêt.
 void main() {
-  VpnRuntimeState keptHostError() => VpnRuntimeState.fromWire(
-    const <Object?, Object?>{
-      'status': 'error',
-      'message_code': 'system_vpn_resume_unavailable',
-      'host_without_tunnel': true,
-      'system_protection': <Object?, Object?>{
-        'always_on': null,
-        'lockdown': true,
-        'resume_state': 'blocked',
-        'resume_error': 'system_vpn_resume_unavailable',
-      },
-    },
-  );
+  VpnRuntimeState keptHostError() =>
+      VpnRuntimeState.fromWire(const <Object?, Object?>{
+        'status': 'error',
+        'message_code': 'system_vpn_resume_unavailable',
+        'host_without_tunnel': true,
+        'system_protection': <Object?, Object?>{
+          'always_on': null,
+          'lockdown': true,
+          'resume_state': 'blocked',
+          'resume_error': 'system_vpn_resume_unavailable',
+        },
+      });
 
-  VpnRuntimeState ordinaryError() => VpnRuntimeState.fromWire(
-    const <Object?, Object?>{
-      'status': 'error',
-      'protocol': 'wireguard',
-      'message_code': 'wireguard_identity_invalid',
-    },
-  );
+  VpnRuntimeState ordinaryError() =>
+      VpnRuntimeState.fromWire(const <Object?, Object?>{
+        'status': 'error',
+        'protocol': 'wireguard',
+        'message_code': 'wireguard_identity_invalid',
+      });
 
   final Finder hostStop = find.byKey(
     const ValueKey('host-without-tunnel-disconnect'),
@@ -153,23 +151,23 @@ void main() {
     const ValueKey('restoration-disconnect-vpn'),
   );
 
-  _hostTest(
-    'the offline restoration page offers the stop of a kept VPN host',
-    (tester, h) async {
-      h.tunnel.state = keptHostError();
-      await _pumpApp(tester, h);
-      expect(h.controller.hasPendingAccountRestoration, isTrue);
-      expect(restorationStop, findsOneWidget);
-      await _tapVisible(tester, restorationStop);
-      await tester.pumpAndSettle();
-      expect(h.tunnel.userStops, 1);
-      expect(h.tunnel.nativeSettings, 0);
-      expect(h.tunnel.dartSettings, 0);
-      expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
-      expect(restorationStop, findsNothing);
-      expect(tester.takeException(), isNull);
-    },
-  );
+  _hostTest('the offline restoration page offers the stop of a kept VPN host', (
+    tester,
+    h,
+  ) async {
+    h.tunnel.state = keptHostError();
+    await _pumpApp(tester, h);
+    expect(h.controller.hasPendingAccountRestoration, isTrue);
+    expect(restorationStop, findsOneWidget);
+    await _tapVisible(tester, restorationStop);
+    await tester.pumpAndSettle();
+    expect(h.tunnel.userStops, 1);
+    expect(h.tunnel.nativeSettings, 0);
+    expect(h.tunnel.dartSettings, 0);
+    expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+    expect(restorationStop, findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   _hostTest(
     'the offline restoration page offers no stop for an ordinary error',
@@ -183,23 +181,85 @@ void main() {
     },
   );
 
-  _hostTest(
-    'the offline restoration page keeps the stop of an error that may hold '
-    'its tunnel',
-    (tester, h) async {
-      h.tunnel.state = VpnRuntimeState.fromWire(const <Object?, Object?>{
-        'status': 'error',
-        'protocol': 'openvpn',
-        'message_code': 'openvpn_stop_timeout',
-        'location_id': 'test-location',
-        'location_name': 'Paris',
-      });
+  for (final (protocol, label) in [
+    ('openvpn', 'OpenVPN'),
+    ('wireguard', 'WireGuard'),
+  ]) {
+    _hostTest('a late $label stop reply cannot undo a confirmed idle', (
+      tester,
+      h,
+    ) async {
+      h.api.failure = null;
+      h.tunnel.stopReplyDelay = const Duration(seconds: 16);
       await _pumpApp(tester, h);
-      expect(h.controller.hasPendingAccountRestoration, isTrue);
-      expect(restorationStop, findsOneWidget);
+      h.tunnel.emit(
+        VpnRuntimeState.fromWire({
+          'status': 'connected',
+          'protocol': protocol,
+          'location_id': 'test-location',
+          'location_name': 'Paris',
+          'system_protection': {'always_on': false, 'lockdown': false},
+        }),
+      );
+      await tester.pumpAndSettle();
+      expect(h.controller.isConnected, isTrue);
+      final previous = h.tunnel.userStops;
+      final stop = find.text('Se déconnecter');
+      expect(stop, findsOneWidget);
+      await _tapVisible(tester, stop);
+      await tester.pump();
+      expect(h.tunnel.userStops, previous + 1);
+      expect(h.controller.isDisconnecting, isTrue);
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+
+      // Flutter times out at 15 s. At 16 s the native call returns normally.
+      await tester.pump(const Duration(seconds: 17));
+      await tester.pumpAndSettle();
+      expect(h.controller.isDisconnecting, isFalse);
+      expect(h.tunnel.state.phase, VpnRuntimePhase.idle);
+      expect(h.tunnel.userStops, previous + 1);
       expect(tester.takeException(), isNull);
-    },
-  );
+      expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+      expect(h.controller.unconfirmedStop, isNull);
+      expect(stop, findsNothing);
+      expect(find.text('Se connecter'), findsOneWidget);
+    });
+
+    for (final restoring in [false, true]) {
+      _hostTest(
+        '${restoring ? "restoration" : "home"} retries an unconfirmed $label stop',
+        (tester, h) async {
+          if (!restoring) h.api.failure = null;
+          h.tunnel.state = VpnRuntimeState.fromWire(<Object?, Object?>{
+            'status': 'error',
+            'protocol': protocol,
+            'message_code': '${protocol}_stop_timeout',
+            'location_id': 'test-location',
+            'location_name': 'Paris',
+            'host_without_tunnel': false,
+          });
+          await _pumpApp(tester, h);
+          expect(h.controller.hasPendingAccountRestoration, restoring);
+          h.controller.clearNotice();
+          await tester.pumpAndSettle();
+          expect(find.text('Arrêt $label non confirmé'), findsOneWidget);
+          expect(find.text('Se connecter'), findsNothing);
+          final stop = restoring
+              ? restorationStop
+              : find.text('Se déconnecter');
+          expect(stop, findsOneWidget);
+          await _tapVisible(tester, stop);
+          await tester.pumpAndSettle();
+          expect(h.tunnel.userStops, 1);
+          expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+          expect(stop, findsNothing);
+          expect(find.text('Arrêt $label non confirmé'), findsNothing);
+          if (!restoring) expect(find.text('Se connecter'), findsOneWidget);
+          expect(tester.takeException(), isNull);
+        },
+      );
+    }
+  }
 
   final Finder welcomeStop = find.byKey(
     const ValueKey('welcome-host-without-tunnel-disconnect'),
@@ -286,6 +346,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(welcomeStop, findsOneWidget);
     expect(tester.takeException(), isNull);
+  });
+
+  _hostTest('the welcome page can retry a stop without an account', (
+    tester,
+    h,
+  ) async {
+    h.store.session = null;
+    h.tunnel.state = VpnRuntimeState.fromWire(const {
+      'status': 'error',
+      'protocol': 'wireguard',
+      'message_code': 'wireguard_stop_timeout',
+      'location_id': 'test-location',
+    });
+    await _pumpApp(tester, h);
+    expect(welcomeStop, findsOneWidget);
+    await _tapVisible(tester, welcomeStop);
+    await tester.pumpAndSettle();
+    expect(h.tunnel.userStops, 1);
+    expect(h.controller.tunnelState.phase, VpnRuntimePhase.idle);
+    expect(welcomeStop, findsNothing);
   });
 
   _hostTest('the welcome page offers no stop for an ordinary error', (
@@ -410,6 +490,7 @@ class _HostStore implements SecureSessionStore {
       sessionExpired: expired,
     );
   }
+
   @override
   Future<void> writeSession(AuthSession value, {String? userId}) async =>
       session = value;
@@ -443,10 +524,12 @@ class _HostTunnel implements VpnTunnelGateway, VpnSystemProtectionGateway {
   final events = StreamController<VpnRuntimeState>.broadcast();
   VpnRuntimeState state = const VpnRuntimeState(phase: VpnRuntimePhase.idle);
   bool stopOpensSettings = false;
+  Duration? stopReplyDelay;
   NativeVpnException? prepareFailure;
   int preparedRequests = 0;
   int userStops = 0;
   int plainStops = 0;
+
   /// Android's VPN settings opened by native code's decision, or by Dart.
   int nativeSettings = 0;
   int dartSettings = 0;
@@ -473,6 +556,7 @@ class _HostTunnel implements VpnTunnelGateway, VpnSystemProtectionGateway {
     }
     plainStops++;
     emit(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
+    if (stopReplyDelay case final delay?) await Future<void>.delayed(delay);
   }
 
   @override
