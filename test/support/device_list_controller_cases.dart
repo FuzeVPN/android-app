@@ -1455,6 +1455,38 @@ void deviceListControllerTests() {
       });
     }
 
+    test('the short rest of a delay is waited for by a connection', () async {
+      var now = Duration.zero;
+      final waits = <Completer<void>>[];
+      final h = await _signedInHarness(
+        clock: () => now,
+        delay: (_) {
+          waits.add(Completer<void>());
+          return waits.last.future;
+        },
+      );
+      addTearDown(h.close);
+      await h.controller.selectProtocol(VpnProtocol.openVpn);
+      h.api.listDevicesFailure = const ApiException(
+        statusCode: 503,
+        errorCode: 'node_unavailable',
+        retryAfterSeconds: 60,
+      );
+      await h.controller.refreshDevices();
+      h.api.listDevicesFailure = null;
+      now = const Duration(seconds: 56);
+      final connection = h.controller.connect();
+      await pumpEventQueue();
+      expect(h.controller.isConnecting, isTrue);
+      expect(waits, hasLength(1));
+      // A timer can end a moment before the clock says so.
+      now = const Duration(milliseconds: 59999);
+      waits.single.complete();
+      await connection;
+      expect(h.tunnel.openVpnConnections, hasLength(1));
+      expect(h.controller.notice, isNull);
+    });
+
     // The app's own clock stops while the phone sleeps: here it never moves.
     test('a delay that ended during a sleep is over', () async {
       final h = await _signedInHarness(clock: () => Duration.zero);

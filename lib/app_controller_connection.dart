@@ -351,10 +351,22 @@ extension _ConnectionAttempt on VpnAppController {
       location.id,
       amnezia: amnezia,
     );
-    Future<DeviceList> readDevices() => _refreshDevicesForConnection(
-      networkAttempt: networkAttempt,
-      budget: budget,
-    );
+    Future<DeviceList> readDevices() async {
+      // Another read may be waiting for a short delay, as this one would.
+      final until = _deviceDelay?.until;
+      final left = _deviceDeferral?.left;
+      if (left != null && left <= const Duration(seconds: 5)) {
+        await _migrationDelay(left);
+        networkAttempt.check();
+        // Waited for: a timer can end a moment before the clock says so.
+        if (identical(until, _deviceDelay?.until)) _deviceDelay = null;
+      }
+      return _refreshDevicesForConnection(
+        networkAttempt: networkAttempt,
+        budget: budget,
+      );
+    }
+
     var devices = readDevices()..ignore();
     if (!await capability) {
       // Lost together, as the tunnel stopped or the API restarted: the list,
