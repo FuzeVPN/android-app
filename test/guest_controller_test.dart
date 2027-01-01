@@ -805,6 +805,65 @@ void main() {
     });
   }
 
+  for (final buys in <bool>[false, true]) {
+    test('a guest no longer reads that its '
+        '${buys ? 'purchase' : 'restoration'} failed once access is back',
+        () async {
+      final h = _Harness();
+      addTearDown(h.close);
+      h.store.storedSession = _session('guest-token');
+      h.store.credential = _credential;
+      h.api.onMe = (_) async => throw const ApiNetworkException();
+      await h.controller.initialize();
+      await pumpEventQueue();
+      expect(h.controller.isSignedIn, isFalse);
+      h.gateway.owned = <PlayPurchase>[_purchase];
+      h.api
+        ..onRestore = ((_, _) async => throw const ApiNetworkException())
+        ..onCreate = ((_) async => throw const ApiNetworkException());
+      if (buys) {
+        await h.controller.beginGuestPurchase(_monthly);
+      } else {
+        await h.controller.restoreGuestPurchases();
+      }
+      expect(
+        h.controller.guestMessageKey,
+        buys ? 'billing.purchaseError' : 'guest.restoreError',
+      );
+      h.api
+        ..onMe = null
+        ..onRestore = null
+        ..onCreate = null
+        ..subscription = _active;
+      await h.controller.retryAccountRestoration();
+      await pumpEventQueue();
+      await h.controller.billing.onAppResumed();
+      await pumpEventQueue();
+      expect(h.controller.billing.subscription?.hasAccess, isTrue);
+      expect(h.controller.guestMessageKey, isNull);
+    });
+  }
+
+  test('a guest with an access still reads that its account was not created',
+      () async {
+    final h = await _signedInGuest();
+    addTearDown(h.close);
+    h.api.subscription = _active;
+    await h.controller.billing.onAppResumed();
+    h.api.onClaim = (_, _, _) async => throw const ApiException(
+      statusCode: 503,
+      errorCode: 'server_busy',
+    );
+    await h.controller.claimGuestAccount(
+      email: 'new@example.test',
+      password: 'fixture-password',
+    );
+    await h.controller.billing.onAppResumed();
+    await pumpEventQueue();
+    expect(h.controller.billing.subscription?.hasAccess, isTrue);
+    expect(h.controller.guestMessageKey, 'guest.serviceUnavailable');
+  });
+
   test('a guest no longer reads that there is nothing to restore once access '
       'is back, nor that it was restored once it has ended', () async {
     final h = _Harness();

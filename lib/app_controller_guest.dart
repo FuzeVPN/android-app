@@ -223,6 +223,8 @@ final class _GuestMessages {
               'billing.inactive' ||
               'billing.restoreEmpty' ||
               'billing.restoreError' ||
+              'guest.restoreError' ||
+              'billing.purchaseError' ||
               'billing.storeUnavailable' ||
               'billing.offerChanged' => hasAccess,
               'billing.restored' => !hasAccess,
