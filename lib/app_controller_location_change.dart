@@ -117,7 +117,8 @@ extension VpnLocationChange on VpnAppController {
   }
 
   /// Stealth cannot have entries for [target]: the mode was read for this
-  /// session, and the account, this engine or this device is refused. While
+  /// session, and the account, this engine or this device is refused, or the
+  /// API asked to wait before the next request (Retry-After). While
   /// it was not read, or for a location alone, the entries request of the
   /// connection decides; entries still valid for [target] need none.
   bool _stealthRefusalKnown(Location target) {
@@ -131,10 +132,12 @@ extension VpnLocationChange on VpnAppController {
       return false;
     }
     return state.loginRequired ||
+        (state.notBefore?.isAfter(DateTime.now()) ?? false) ||
         (state.availabilityAnswered &&
             !(state.availability?.acceptsEngine(engine) ?? false)) ||
         (device != null &&
             (state.refusedDevices.contains(device) ||
+                state.rejectedRequests.contains('$device/$engine') ||
                 state.outdatedEngines[device] == engine));
   }
 

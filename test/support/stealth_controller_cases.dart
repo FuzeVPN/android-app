@@ -1456,6 +1456,58 @@ void stealthControllerTests() {
     });
   });
 
+  group('stealth: a refusal already received keeps the tunnel', () {
+    for (final (name, refusal) in const <(String, ApiException)>[
+      (
+        'a delay to wait for',
+        ApiException(
+          statusCode: 429,
+          errorCode: 'rate_limited',
+          retryAfterSeconds: 30,
+        ),
+      ),
+      (
+        'a request never sent again',
+        ApiException(statusCode: 400, errorCode: 'invalid_stealth_request'),
+      ),
+    ]) {
+      test('a change of location after $name', () async {
+        final h = await _twoStealthLocations();
+        addTearDown(h.close);
+        h.tunnel.stateDuringStart = const VpnRuntimeState(
+          phase: VpnRuntimePhase.connected,
+          protocol: VpnProtocol.wireGuard,
+          transport: VpnTransport.stealth,
+          locationId: 'frankfurt-01',
+        );
+        await h.controller.connect();
+        await pumpEventQueue();
+        h.tunnel.keepEntries(
+          'device-current',
+          refreshAfter: DateTime.now().toUtc().subtract(
+            const Duration(minutes: 1),
+          ),
+        );
+        h.api.entriesAnswers.add(refusal);
+        h.controller.onAppPaused();
+        await h.controller.onAppResumed();
+        await pumpEventQueue();
+        expect(h.api.entriesRequests, hasLength(2));
+        expect(h.controller.isConnected, isTrue);
+
+        await h.controller.changeLocationAndConnect(_frankfurt02);
+        await pumpEventQueue();
+        expect(h.tunnel.disconnectCalls, 0);
+        expect(h.controller.isConnected, isTrue);
+        expect(h.controller.tunnelState.locationId, 'frankfurt-01');
+        expect(
+          h.controller.notice?.arguments['code'],
+          'stealth_entries_unavailable',
+        );
+      });
+    }
+  });
+
   group('stealth: occasions to read the mode and renew the entries', () {
     test(
       'direct WireGuard replaces the previous target for background imports',
