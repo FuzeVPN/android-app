@@ -4908,6 +4908,67 @@ class AndroidVpnBridgeHostTest {
         assertTrue(TileService.launches.isEmpty())
     }
 
+    // The permanent VPN's restore failed its first attempt and waits for the next one.
+    private fun lockedStopOfARestore(): () -> Unit {
+        signIn()
+        storeTileProfile()
+        armResume()
+        SharedVpnHost.flags = true to false
+        HarnessControl.wireGuardConnect = { HarnessControl.wireGuardConnects > 1 }
+        systemStart()
+        eventually("the first attempt failed") {
+            HarnessControl.wireGuardConnects == 1 && published() == "connecting/wireguard/system_vpn_restoring"
+        }
+        awaitRecoveryPause()
+        return lockedClick(listeningTile("2:string#6[WireGuard]"))
+    }
+
+    @Test fun unlockingStillStopsARestoreThatMovedToItsNextAttempt() {
+        val unlock = lockedStopOfARestore()
+        val attempt = Gate("next attempt").also { HarnessControl.wireGuardConnectGate = it }
+        try {
+            endPause()
+            attempt.awaitReached()
+            unlock()
+        } finally { attempt.open() }
+        settleSystemJob()
+        eventually("the stop was kept") { published() == "idle/null/null" }
+        assertFalse(settledEvents().toString(), settledEvents().contains(WIREGUARD_CONNECTED))
+        assertTrue(TileService.launches.isEmpty())
+    }
+
+    private fun unlockOnceRestored(permanent: Boolean) {
+        val unlock = lockedStopOfARestore()
+        SharedVpnHost.flags = permanent to false
+        endPause()
+        eventually("restored") { bridge.quickTileState().status == VpnStatus.CONNECTED }
+        unlock()
+    }
+
+    @Test fun unlockingStillStopsTheTunnelItsRestoreBroughtUp() {
+        unlockOnceRestored(permanent = false)
+        eventually("the stop was kept") { bridge.quickTileState().status == VpnStatus.IDLE }
+        assertTrue(TileService.launches.isEmpty())
+    }
+
+    @Test fun unlockingOpensTheSettingsOfThePermanentVpnItsRestoreBroughtUp() {
+        unlockOnceRestored(permanent = true)
+        eventually("settings") { TileService.launches.any { it.contains("VPN_SETTINGS") } }
+        assertEquals(VpnStatus.CONNECTED, bridge.quickTileState().status)
+    }
+
+    @Test fun unlockingDoesNotStopTheConnectionThatReplacedARestore() {
+        val unlock = lockedStopOfARestore()
+        assertNull(call("connectWireGuard", wireGuardArguments()).await().error)
+        val stops = HarnessControl.wireGuardStops
+        val replacement = bridge.quickTileClick()
+        unlock()
+        assertEquals("no request claimed", replacement, bridge.quickTileClick())
+        assertEquals(stops, HarnessControl.wireGuardStops)
+        assertEquals(VpnStatus.CONNECTED, bridge.quickTileState().status)
+        assertTrue(TileService.launches.isEmpty())
+    }
+
     @Test fun unlockingDoesNotStopANewTunnelAtTheSamePlace() {
         signIn()
         assertNull(call("connectWireGuard", wireGuardArguments()).await().error)

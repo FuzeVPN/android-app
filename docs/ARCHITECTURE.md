@@ -1450,7 +1450,9 @@ VPN permanent, elle peut dire « Prêt » pendant l'attente alors que le VPN est
 depuis Android 14, une tuile abandonnée n'ouvre ni l'app ni les réglages, et sans erreur.
 Écran verrouillé, la tuile retient dès l’appui l’action et l’identité de la connexion.
 Elle attend ensuite `unlockAndRun`, qui peut encore perdre l’appui pendant ce court moment.
-Si le tunnel a disparu ou a été remplacé, la tuile abandonne l’arrêt. Si une reprise
+Si le tunnel a disparu ou a été remplacé, la tuile abandonne l’arrêt. Une reprise du VPN
+par Android garde l’arrêt demandé jusqu’au bout, même si elle passe à un autre essai ou
+aboutit entre-temps ; une commande de l’app, elle, l’annule. Si une reprise
 a connecté le VPN, elle abandonne le démarrage. La notification, elle, est toujours à
 jour. Ce délai est du temps d'éveil : si l'appareil dort entre-temps, la tuile se
 met à jour plus tard.

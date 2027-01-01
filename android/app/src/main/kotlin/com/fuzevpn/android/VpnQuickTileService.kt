@@ -197,7 +197,7 @@ class VpnQuickTileService : TileService() {
     private fun runClick(runtime: AndroidVpnBridge, click: AndroidVpnBridge.QuickTileClick) {
         if (destroyed) return
         // Never reinterpret a delayed click against the tunnel or profile now in its place.
-        fun stillCurrent() = click == runtime.quickTileClick()
+        fun stillCurrent() = click == runtime.quickTileClick(click)
         if (!stillCurrent()) {
             requestUpdate(applicationContext)
             return

@@ -2899,9 +2899,14 @@ internal class AndroidVpnBridge private constructor(
 
     internal fun quickTileState(): VpnState = currentState
 
-    /** A click names one tunnel or one idle profile. Statistics, locale and tile redraws do not replace either. */
+    /**
+     * A click names one tunnel or one idle profile. Statistics, locale and tile redraws do not replace either.
+     * [restoring]: it stops a system start, the same one through its waits, its attempts and the tunnel it
+     * brings up, until a command takes over.
+     */
     internal data class QuickTileClick(
         val stopping: Boolean,
+        val restoring: Boolean,
         private val session: Long,
         private val request: Long,
         private val instance: Long,
@@ -2910,15 +2915,19 @@ internal class AndroidVpnBridge private constructor(
         private val engine: VpnProtocol?,
     )
 
-    internal fun quickTileClick(): QuickTileClick {
+    /** [asked]: the click this one is compared with, which says what is compared. */
+    internal fun quickTileClick(asked: QuickTileClick? = null): QuickTileClick {
         val engine = activeProtocol
         // A stop timeout leaves the engine in place even though its status is ERROR.
         val stopping = engine != null || when (currentState.status) {
             VpnStatus.IDLE, VpnStatus.ERROR -> false
             else -> true
         }
-        return QuickTileClick(stopping, sessionLifecycle.ticket(), tunnelRequestEpoch.get(), tunnelInstanceEpoch.get(),
-            systemStartPublicationEpoch.get(), if (stopping) null else tileProfileRevision.get(), engine)
+        val restoring = asked?.restoring ?: (stopping && userStopEndsSystemRestore())
+        return QuickTileClick(stopping, restoring, sessionLifecycle.ticket(), tunnelRequestEpoch.get(),
+            if (restoring) 0 else tunnelInstanceEpoch.get(),
+            if (restoring) explicitAdmissionEpoch.get() else systemStartPublicationEpoch.get(),
+            if (stopping) null else tileProfileRevision.get(), if (restoring) null else engine)
     }
 
     /**

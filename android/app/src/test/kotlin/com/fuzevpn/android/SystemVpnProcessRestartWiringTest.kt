@@ -711,7 +711,7 @@ class SystemVpnProcessRestartWiringTest {
         assertInOrder(block(service, "override fun onClick()"),
             "val click = runtime.quickTileClick()", "unlockAndRun { runClick(runtime, click) }")
         val click = block(service, "private fun runClick(")
-        assertInOrder(click, "click == runtime.quickTileClick()", "if (!stillCurrent())", "val stopping = click.stopping")
+        assertInOrder(click, "click == runtime.quickTileClick(click)", "if (!stillCurrent())", "val stopping = click.stopping")
         val ends = click.indexOf("val stopsRestore = stopping && runtime.userStopEndsSystemRestore()")
         assertTrue(click, ends >= 0 && click.indexOf("if (stopping && !stopsRestore && runtime.userStopOpensSettings()) {") > ends)
         assertTrue(click, click.contains("runtime.toggleFromQuickTile(stopRestore = stopsRestore, stopping = stopping, stillCurrent = ::stillCurrent)"))
