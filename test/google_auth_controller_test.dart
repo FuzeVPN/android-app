@@ -974,6 +974,32 @@ void main() {
     },
   );
 
+  for (final guest in [false, true]) {
+    test('a phone whose clock is ahead still passes the challenge '
+        '(${guest ? 'guest' : 'registration'})', () async {
+      // The server set the deadline a quarter of an hour from its own clock.
+      final h = await _challengeHarness(
+        guest: guest,
+        now: () => _expiry.add(const Duration(minutes: 5)),
+      );
+      addTearDown(h.close);
+      expect(h.controller.state.messageKey, 'google.challengeRequired');
+      expect(h.controller.state.block, GoogleAuthBlock.securityChallenge);
+      await h.controller.solveSecurityChallenge(
+        title: 'Security',
+        cancelLabel: 'Cancel',
+      );
+      expect(h.controller.state.messageKey, 'google.challengeReady');
+      if (guest) h.claimed = true;
+      await h.controller.completeProfile(
+        countryCode: 'FR',
+        termsAccepted: true,
+        privacyAccepted: true,
+      );
+      expect(h.controller.state.step, GoogleAuthStep.authenticated);
+    });
+  }
+
   test(
     'a loaded form cannot open a challenge at the ticket deadline',
     () async {

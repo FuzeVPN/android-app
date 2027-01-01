@@ -1201,9 +1201,13 @@ class GoogleAuthController extends ChangeNotifier {
   // Reloading the form after Back cannot extend an existing deadline.
   void _rememberChallengeDeadline(GoogleAuthContext context) {
     final limit = _challengeContextExpiresAt ?? _pending!.expiresAt;
-    _challengeContextExpiresAt = context.expiresAt.isBefore(limit)
-        ? context.expiresAt
-        : limit;
+    final end = context.expiresAt.isBefore(limit) ? context.expiresAt : limit;
+    // The server asks for the challenge before it reads this deadline: already
+    // over here, it may be the clock of the phone that is ahead. Only the next
+    // answer of the server tells.
+    _challengeContextExpiresAt = end.isAfter(now)
+        ? end
+        : _challengeContextExpiresAt ?? now.add(const Duration(minutes: 15));
   }
 
   // Keep the ticket for reconciliation and cancellation before another choice.

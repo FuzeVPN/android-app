@@ -119,7 +119,10 @@ formulaire, le bouton « Résoudre la vérification » ou la reprise le recharge
 avant d’ouvrir le défi.
 
 L’écran garde la première échéance entre celle du ticket et celle du
-formulaire, même après une annulation refusée. Si la tentative expire pendant
+formulaire, même après une annulation refusée. Si cette échéance est déjà
+passée quand le serveur demande la vérification, l’horloge du téléphone est
+peut-être en avance : l’écran laisse alors quinze minutes, une seule fois, et
+le serveur dit ensuite si la tentative a expiré. Si la tentative expire pendant
 une vérification Turnstile, il retire le défi, écarte toute preuve tardive
 et propose « Continuer avec Google » sans attendre une nouvelle action.
 Le redémarrage vérifie d’abord si la conversion de l’invité a abouti et
