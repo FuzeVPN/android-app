@@ -150,6 +150,14 @@ def verify_build_inputs(mode, tree, *, legacy_aab=False):
             'Build inputs belong to another source or campaign')
     return hashlib.sha256(raw).hexdigest()
 
+def tested_apk_identity(universal_sha256):
+    """The tested file may be a copy, but it must be this campaign's exact universal APK."""
+    require(TESTED_APK is not None, '--tested-apk is required for payload comparison and final provenance')
+    reject_links(TESTED_APK)
+    digest = sha(TESTED_APK)
+    require(digest == universal_sha256, 'Tested APK differs from the campaign universal APK')
+    return digest
+
 def release_evidence():
     """Bind all final receipts to this commit and these exact delivery bytes."""
     hashes = delivery_inventory()
@@ -184,9 +192,8 @@ def release_evidence():
                 'Qualified artifact differs from the current delivery')
         seen.add(name)
     comparison = json.loads(child(REPORT, 'payload-comparison-vs-tested-apk.json').read_text(encoding='utf-8'))
-    require(TESTED_APK is not None, '--tested-apk is required for final provenance')
-    reject_links(TESTED_APK)
-    require(comparison['aab_sha256'] == hashes[signed] and comparison['tested_apk_sha256'] == sha(TESTED_APK),
+    tested_sha256 = tested_apk_identity(hashes[apk])
+    require(comparison['aab_sha256'] == hashes[signed] and comparison['tested_apk_sha256'] == tested_sha256,
             'Payload comparison identifies another binary')
     # Recheck both archives, including an older receipt produced by the one-way comparison.
     # A missing entry cannot be detected from the recorded counts alone.
@@ -275,8 +282,8 @@ def source_guard():
     require(CONFIG['source_commit'] == PIN, 'Select the intended release in config-build.json first')
     require(re.search('^version:\\s*' + re.escape(VERSION_NAME) + '\\+' + str(VERSION_CODE) + '\\s*$', (REPO / 'pubspec.yaml').read_text(), re.M) is not None, 'Source version changed')
 
-def public_tag_guard():
-    """Read-only and anonymous: the repository the app links must already publish tag v<version> on PIN.
+def public_tag_guard(*, allow_unpublished=False):
+    """The app's public tag must point to PIN. It may still be absent before signing.
 
     Never creates or pushes a tag; the owner publishes it. Annotated tags are compared by their peeled commit.
     """
@@ -307,6 +314,8 @@ def public_tag_guard():
         require(re.fullmatch('[0-9a-f]{40}', commit) is not None and name in {tag, tag + '^{}'} and name not in refs,
                 'Unexpected public tag listing')
         refs[name] = commit
+    if allow_unpublished and not refs:
+        return
     require(tag in refs, f'Public source tag v{VERSION_NAME} is not published; the owner must publish it on {PIN}')
     require(refs.get(tag + '^{}', refs[tag]) == PIN, f'Public source tag v{VERSION_NAME} points to another commit; a published version cannot be reused')
 
@@ -510,6 +519,7 @@ def qualify():
     source_guard()
     output_guard()
     _, _, built = validated_campaign('aab', signing=True)
+    public_tag_guard(allow_unpublished=True)
     prefix = f'FuzeVPN-Android-v{VERSION_CODE}-'
     original = child(DELIVERY, prefix + 'release-unsigned.aab')
     signed = child(DELIVERY, prefix + 'release-upload-signed.aab')
@@ -587,6 +597,7 @@ def finalize():
         'validation_scope': validation['scope'], 'validation_checks': validation['checks'],
         'validation_proof': proof, 'qualification_checks_passed': len(qualification['checks']),
         'compared_payload_entries_identical': comparison['identical_entries'],
+        'tested_apk_sha256': comparison['tested_apk_sha256'],
         'certificate_sha256': qualification['certificate_sha256'], 'signed_aab_sha256': evidence['signed_aab_sha256'],
         'delivery': str(DELIVERY), 'checks': checks, 'finished_utc': datetime.now(timezone.utc).isoformat(),
         'play_upload': False, 'backend_changes': False, 'vms_started': 0, 'limitations': qualification['limitations']}
@@ -644,10 +655,12 @@ def compare_payload(signed, tested_apk):
 
 def compare():
     source_guard()
-    require(TESTED_APK is not None, '--tested-apk is required for payload comparison')
-    signed = DELIVERY / f'FuzeVPN-Android-v{VERSION_CODE}-release-upload-signed.aab'
+    output_guard()
+    prefix = f'FuzeVPN-Android-v{VERSION_CODE}-'
+    signed = child(DELIVERY, prefix + 'release-upload-signed.aab')
+    tested_sha256 = tested_apk_identity(sha(child(DELIVERY, prefix + 'universal.apk')))
     payload = compare_payload(signed, TESTED_APK)
-    save('payload-comparison-vs-tested-apk.json', {'tested_apk_sha256': sha(TESTED_APK),
+    save('payload-comparison-vs-tested-apk.json', {'tested_apk_sha256': tested_sha256,
                                                    'aab_sha256': sha(signed), **payload})
 
 # GitHub release APKs: one release build per ABI keeps the versionCode of pubspec.yaml.
@@ -749,6 +762,7 @@ def apk_sign():
     output_guard()
     certificate = apk_certificate()
     _, _, built = validated_campaign('apk', signing=True)
+    public_tag_guard(allow_unpublished=True)
     # Preflight the complete set before asking for even the first signature. A bad last ABI
     # must leave all three unsigned. Each signer also receives its recorded build hash.
     require(set(built['apks']) == {abi for _, abi in APK_ABIS}, 'APK build output is incomplete')

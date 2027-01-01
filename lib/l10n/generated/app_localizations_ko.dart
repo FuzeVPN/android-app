@@ -2431,4 +2431,14 @@ class AppLocalizationsKo extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => '즐겨찾기 불러오는 중…';
+
+  @override
+  String get diagnostics_retryDisable => '공유 끄기 다시 시도';
+
+  @override
+  String get locations_favoriteLimit =>
+      '즐겨찾기 한도에 도달했습니다. 새 항목을 추가하려면 즐겨찾기에서 하나를 삭제하세요.';
+
+  @override
+  String get locations_unavailableFavorites => '사용할 수 없는 즐겨찾기';
 }

@@ -1504,13 +1504,29 @@ void main() {
       for (var index = 0; index < delays.length; index++) {
         await tester.pump(delays[index] - const Duration(milliseconds: 1));
         expect(fixture.api.verifications, hasLength(index + 1));
+        expect(fixture.controller.messageKey, 'billing.verifying');
         await tester.pump(const Duration(milliseconds: 1));
         expect(fixture.api.verifications, hasLength(index + 2));
       }
+      expect(fixture.controller.isBusy, isFalse);
+      expect(fixture.controller.messageKey, 'billing.verificationError');
+      expect(fixture.controller.purchaseBlock, PurchaseBlock.unverified);
+      expect(fixture.controller.purchaseBlock?.remedy, PurchaseRemedy.restore);
       await tester.pump(const Duration(minutes: 2));
       expect(fixture.api.verifications, hasLength(6));
       expect(fixture.controller.subscription?.hasAccess, isFalse);
       expect(fixture.controller.purchaseAllowed, isFalse);
+
+      await fixture.controller.loadPlans();
+      expect(fixture.controller.purchaseBlock, PurchaseBlock.unverified);
+      fixture.api.verification = BillingVerification(
+        purchaseStatus: 'verified',
+        subscription: _active(),
+      );
+      await fixture.controller.restorePurchases();
+      expect(fixture.api.verifications, hasLength(7));
+      expect(fixture.controller.messageKey, 'billing.restored');
+      expect(fixture.controller.hasUnsettledPurchase, isFalse);
       fixture.dispose();
     },
   );

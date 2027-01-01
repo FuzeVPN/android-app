@@ -116,7 +116,7 @@ internal class DeviceProfiles(
     ) {
         val former = tile.slotOfAnotherPlace(accountId, deviceId, locationId)
         try { write(setOfNotNull(former)) }
-        finally { if (former != null) updateTile() }
+        finally { if (former != null) tile.withdrawnByCommit() }
     }
 
     private fun storeLocationMigration(args: Map<String, Any?>) {

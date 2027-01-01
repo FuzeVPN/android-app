@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Se așteaptă rețeaua",
     "status_waitingNetworkDetail": "Nicio rețea disponibilă. VPN va verifica conexiunea când revine rețeaua.",
     "locations_favoriteLoadFailed": "Favoritele nu au putut fi încărcate. Încearcă din nou.",
-    "locations_favoritesLoading": "Se încarcă favoritele…"
+    "locations_favoritesLoading": "Se încarcă favoritele…",
+    "diagnostics_retryDisable": "Încearcă din nou să oprești partajarea",
+    "locations_favoriteLimit": "Ai atins limita de locații preferate. Elimină una pentru a adăuga alta.",
+    "locations_unavailableFavorites": "Locații preferate indisponibile"
   },
   "android": {
     "vpn_notification_channel": "Conexiune VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Se așteaptă rețeaua · %1$s",
     "vpn_tile_waiting_network": "Se așteaptă rețeaua · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "De la actualizare, aplicația nu a reușit să contacteze niciun server: Android îi blochează uneori accesul la rețea. Repornește dispozitivul."
+    "vpn_network_cut_by_update": "De la actualizare, aplicația nu a reușit să contacteze niciun server: Android îi blochează uneori accesul la rețea. Repornește dispozitivul.",
+    "vpn_protocol_automatic": "Automat"
   },
   "countries": {
     "AC": "Insula Ascension",

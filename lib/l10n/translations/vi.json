@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Đang chờ mạng",
     "status_waitingNetworkDetail": "Không có mạng khả dụng. VPN sẽ kiểm tra kết nối khi mạng trở lại.",
     "locations_favoriteLoadFailed": "Không thể tải mục yêu thích. Hãy thử lại.",
-    "locations_favoritesLoading": "Đang tải mục yêu thích…"
+    "locations_favoritesLoading": "Đang tải mục yêu thích…",
+    "diagnostics_retryDisable": "Thử tắt tính năng chia sẻ lần nữa",
+    "locations_favoriteLimit": "Đã đạt giới hạn mục yêu thích. Hãy xóa một mục yêu thích để thêm mục khác.",
+    "locations_unavailableFavorites": "Mục yêu thích không khả dụng"
   },
   "android": {
     "vpn_notification_channel": "Kết nối VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Đang chờ mạng · %1$s",
     "vpn_tile_waiting_network": "Đang chờ mạng · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Ứng dụng chưa kết nối được với máy chủ nào từ khi cập nhật: đôi khi Android chặn mạng của ứng dụng. Hãy khởi động lại thiết bị."
+    "vpn_network_cut_by_update": "Ứng dụng chưa kết nối được với máy chủ nào từ khi cập nhật: đôi khi Android chặn mạng của ứng dụng. Hãy khởi động lại thiết bị.",
+    "vpn_protocol_automatic": "Tự động"
   },
   "countries": {
     "AC": "Đảo Ascension",

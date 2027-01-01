@@ -900,6 +900,68 @@ void locationChangeControllerTests() {
       },
     );
 
+    for (final lostP2p in [false, true]) {
+      test('a change losing ${lostP2p ? 'P2P' : 'OpenVPN'} during the '
+          'certificate read keeps the current tunnel', () async {
+        final h = await _switchHarness(active: VpnProtocol.openVpn);
+        addTearDown(h.close);
+        h.controller.currentDeviceId = 'device-android';
+        h.api.deviceListResult = _devices('device-android');
+        await h.controller.refreshDevices();
+        const target = Location(
+          id: 'frankfurt-02',
+          city: 'Frankfurt',
+          countryCode: 'DE',
+          displayName: 'Frankfurt 2',
+          supportedProtocols: {VpnProtocol.wireGuard, VpnProtocol.openVpn},
+          p2pAllowed: true,
+        );
+        h.api.locationsResult = const [_frankfurt, target];
+        await h.controller.refreshLocations();
+        final entered = Completer<void>();
+        final release = Completer<void>();
+        h.tunnel.hooks['getOpenVpnCertificateStatus'] = () {
+          entered.complete();
+          return release.future;
+        };
+        final changing = h.controller.changeLocationAndConnect(target);
+        await entered.future;
+        h.api.locationsResult = [
+          _frankfurt,
+          Location(
+            id: target.id,
+            city: target.city,
+            countryCode: target.countryCode,
+            displayName: target.displayName,
+            supportedProtocols: {
+              VpnProtocol.wireGuard,
+              if (lostP2p) VpnProtocol.openVpn,
+            },
+            p2pAllowed: !lostP2p,
+          ),
+        ];
+        await h.controller.refreshLocations();
+        release.complete();
+        await changing;
+        expect(h.tunnel.disconnectCalls, 0);
+        expect(h.controller.isConnected, isTrue);
+        expect(h.controller.isChangingLocation, isFalse);
+        expect(h.controller.selectedLocation?.id, _frankfurt.id);
+        expect(h.api.registerDeviceCalls, isEmpty);
+        expect(h.api.startMigrationCalls, isEmpty);
+        final refusal = h.controller.connectionFailure;
+        if (lostP2p) {
+          expect(refusal?.messageKey, 'locations.p2pWithdrawn');
+          expect(refusal?.arguments['name'], target.displayName);
+        } else {
+          expect(
+            refusal?.arguments['code'],
+            'protocol_unavailable_at_location',
+          );
+        }
+      });
+    }
+
     // What this device already knows refuses the new connection: stopping the
     // tunnel for it would only expose the traffic.
     for (final refusal in [
@@ -1051,6 +1113,29 @@ void locationChangeControllerTests() {
       expect(h.controller.selectedLocation?.id, _frankfurt.id);
       expect(h.api.registerDeviceCalls, isEmpty);
       expect(h.tunnel.wireGuardConnections, isEmpty);
+    });
+
+    testWidgets('idle before a stop timeout cancels only the move', (
+      tester,
+    ) async {
+      final h = await _switchHarness(active: VpnProtocol.wireGuard);
+      addTearDown(h.close);
+      final stop = Completer<void>();
+      h.tunnel.hooks['disconnect'] = () => stop.future;
+      final changing = h.controller.changeLocationAndConnect(_frankfurt02);
+      await tester.pump();
+      expect(h.tunnel.disconnectCalls, 1);
+      h.tunnel.emitState(const VpnRuntimeState(phase: VpnRuntimePhase.idle));
+      await tester.pump();
+      await tester.pump(const Duration(seconds: 16));
+      await changing;
+      expect(h.controller.notice?.arguments['code'], 'tunnel_stop_failed');
+      expect(h.controller.tunnelState.noTunnelLeft, isTrue);
+      stop.complete();
+      await tester.pump();
+      expect(h.tunnel.wireGuardConnections, isEmpty);
+      expect(h.api.registerDeviceCalls, isEmpty);
+      expect(h.controller.selectedLocation?.id, _frankfurt.id);
     });
 
     testWidgets('timed out stop cannot restart after late completion', (

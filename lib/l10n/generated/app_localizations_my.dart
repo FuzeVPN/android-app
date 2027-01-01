@@ -2633,4 +2633,14 @@ class AppLocalizationsMy extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'အကြိုက်ဆုံးများကို တင်နေသည်…';
+
+  @override
+  String get diagnostics_retryDisable => 'မျှဝေမှုကို ပိတ်ရန် ထပ်ကြိုးစားရန်';
+
+  @override
+  String get locations_favoriteLimit =>
+      'အကြိုက်ဆုံးစာရင်း ပြည့်နေပါပြီ။ အသစ်တစ်ခု ထည့်ရန် အကြိုက်ဆုံးတစ်ခုကို ဖယ်ရှားပါ။';
+
+  @override
+  String get locations_unavailableFavorites => 'မရနိုင်သော အကြိုက်ဆုံးများ';
 }

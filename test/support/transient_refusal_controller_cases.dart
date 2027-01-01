@@ -199,6 +199,102 @@ void transientRefusalControllerTests() {
   }
 
   group('A refusal that holds for a moment', () {
+    test('a device Retry-After survives resume and protects the active tunnel '
+        'until the deadline', () async {
+      var now = Duration.zero;
+      final h = await _signedInHarness(clock: () => now);
+      addTearDown(h.close);
+      h.api.locationsResult = [_frankfurt, _frankfurt02];
+      await h.controller.refreshLocations();
+      await h.controller.selectProtocol(ovpn);
+      h.controller.tunnelState = h.tunnel.state = VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: ovpn,
+        locationId: _frankfurt.id,
+      );
+      h.api.listDeviceTokens.clear();
+      h.api.listDevicesFailure = const ApiException(
+        statusCode: 503,
+        errorCode: 'target_unavailable',
+        retryAfterSeconds: 90,
+      );
+      await h.controller.refreshDevices();
+      expect(h.api.listDeviceTokens, hasLength(1));
+      h.api.listDevicesFailure = null;
+      now = const Duration(seconds: 89);
+      await h.controller.onAppResumed();
+      await h.controller.changeLocationAndConnect(_frankfurt02);
+      expect(h.tunnel.disconnectCalls, 0);
+      expect(h.controller.isConnected, isTrue);
+      expect(h.controller.selectedLocation?.id, _frankfurt.id);
+      expect(h.controller.notice?.arguments['seconds'], 1);
+      await h.controller.refreshDevices();
+      expect(h.api.listDeviceTokens, hasLength(1));
+      now = const Duration(seconds: 90);
+      await h.controller.refreshDevices();
+      expect(h.api.listDeviceTokens, hasLength(2));
+      expect(h.controller.deviceListMayBeOutdated, isFalse);
+    });
+
+    test('a new session is independent of the previous device delay', () async {
+      final h = await _signedInHarness(clock: () => Duration.zero);
+      addTearDown(h.close);
+      h.api.listDevicesFailure = const ApiException(
+        statusCode: 429,
+        errorCode: 'rate_limited',
+        retryAfterSeconds: 90,
+      );
+      await h.controller.refreshDevices();
+      await h.controller.signOut();
+      h.api.listDeviceTokens.clear();
+      h.api
+        ..loginResult = _session('session-b')
+        ..profilesByToken['session-b'] = _profile('user-b')
+        ..listDevicesFailure = null;
+      expect(
+        await h.controller.signIn(email: 'b@example.test', password: 'secret'),
+        isTrue,
+      );
+      expect(h.api.listDeviceTokens, ['session-b']);
+      expect(h.controller.deviceListMayBeOutdated, isFalse);
+    });
+
+    for (final (name, first, times) in const [
+      ('a 429 with a one-second delay', null, [0, 1, 2]),
+      ('a transport loss then a 429', dropped, [0, 0, 1]),
+      ('a client defect', ApiNetworkException(stage: 'client'), [0]),
+    ]) {
+      test(
+        'a failed catalogue cannot reset the device budget after $name',
+        () async {
+          var now = Duration.zero;
+          final h = await _signedInHarness(
+            clock: () => now,
+            delay: (pause) async => now += pause,
+          );
+          addTearDown(h.close);
+          await h.controller.selectProtocol(ovpn);
+          final sent = <Duration>[];
+          h.api
+            ..locationsFailure = dropped
+            ..hooks['listDevices'] = () async {
+              sent.add(now);
+              if (sent.length == 1 && first != null) throw first;
+              throw const ApiException(
+                statusCode: 429,
+                errorCode: 'rate_limited',
+                retryAfterSeconds: 1,
+              );
+            };
+          await h.controller.connect();
+          expect(sent, [
+            for (final seconds in times) Duration(seconds: seconds),
+          ]);
+          expect(h.tunnel.openVpnConnections, isEmpty);
+        },
+      );
+    }
+
     for (final MapEntry(key: request, value: scenario) in requests.entries) {
       for (final refusal in scenario.refusals) {
         test('$request: ${refusal.code} is asked again', () async {
@@ -399,6 +495,38 @@ void transientRefusalControllerTests() {
       });
     }
 
+    for (final seconds in <int?>[null, 3, 6]) {
+      test('a pending renewal with Retry-After $seconds', () async {
+        const request = 'OpenVPN profile renewal';
+        final pauses = <Duration>[];
+        final h = await harness(request, pauses);
+        pauses.clear();
+        final sent = await connectWith(h, request, [
+          ApiException(
+            statusCode: 409,
+            errorCode: 'openvpn_operation_pending',
+            retryAfterSeconds: seconds,
+          ),
+        ]);
+        if (seconds == 3) {
+          expect(sent, 2);
+          expect(pauses, const [Duration(seconds: 3)]);
+          expectStarted(h, request);
+        } else {
+          expect(sent, 1);
+          expect(pauses, isEmpty);
+          expect(h.tunnel.openVpnConnections, isEmpty);
+          expect(
+            h.controller.notice?.arguments['code'],
+            'openvpn_operation_pending',
+          );
+        }
+        expect(h.tunnel.deferredOpenVpnRequests, [
+          if (seconds == 6) 'user-a/$device 6',
+        ]);
+      });
+    }
+
     test('a certificate request repeated for its node keeps its CSR', () async {
       for (final request in [
         'OpenVPN profile creation',
@@ -481,6 +609,29 @@ void transientRefusalControllerTests() {
   });
 
   group('The first request after a tunnel stopped', () {
+    test('a refusal and a transport loss share the same two retries', () async {
+      const request = 'OpenVPN migration';
+      final pauses = <Duration>[];
+      final h = await harness(request, pauses);
+      pauses.clear();
+      h.controller.tunnelState = h.tunnel.state = const VpnRuntimeState(
+        phase: VpnRuntimePhase.connected,
+        protocol: ovpn,
+        locationId: 'frankfurt-01',
+      );
+      final sent = await connectWith(h, request, [
+        accountBusy,
+        dropped,
+        accountBusy,
+      ]);
+      expect(sent, 3);
+      expect(pauses, const [
+        Duration(milliseconds: 400),
+        Duration(milliseconds: 1200),
+      ]);
+      expect(h.tunnel.openVpnConnections, isEmpty);
+    });
+
     Future<_RestoredHarness> connectedHarness(
       VpnProtocol protocol,
       List<Duration> pauses,

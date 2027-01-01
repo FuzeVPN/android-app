@@ -53,6 +53,27 @@ class PinnedSupplyChainDocumentTests(unittest.TestCase):
         for patch in self.pins["series"]:
             self.assertIn(patch, self.texts["docs/SOURCE_DISTRIBUTION.md"])
 
+    def test_play_components_table_matches_release_runtime_and_embedded_notices(self):
+        lock = ROOT / "android/gradle/dependency-locks/app-patched.lockfile"
+        expected = [line.partition("=")[0] for line in lock.read_text(encoding="utf-8").splitlines()
+                    if line.startswith("com.google.android.play:")
+                    and "releaseRuntimeClasspath" in line.partition("=")[2].split(",")]
+        self.assertTrue(expected)
+        section = self.texts["THIRD_PARTY_NOTICES.md"].split("## Composants de l’application", 1)[1]
+        rows = section.strip().split("\n\n", 1)[0].splitlines()
+        published = []
+        for row in rows:
+            if "com.google.android.play:" in row:
+                _, component, version, terms, usage, _ = (cell.strip() for cell in row.split("|"))
+                coordinate = re.search(r"`(com\.google\.android\.play:[\w.-]+)`", component)
+                self.assertIsNotNone(coordinate, row)
+                self.assertIn("(https://developer.android.com/guide/playcore/license)", terms)
+                self.assertTrue(usage, row)
+                published.append(f"{coordinate[1]}:{version}")
+        self.assertCountEqual(expected, published)
+        embedded = (ROOT / "lib/widgets/google_sdk_notices.dart").read_text(encoding="utf-8")
+        self.assertCountEqual(expected, re.findall(r"^//   (com\.google\.android\.play:\S+)$", embedded, re.M))
+
     def test_amnezia_android_and_go_notices_match_the_approved_aar(self):
         metadata = json.loads((WIREGUARD / "dist/tunnel-1.0.20260102-fuzevpn-fgs.metadata.json").read_text(encoding="utf-8"))
         record = metadata["amneziaWg"]

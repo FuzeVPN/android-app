@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Waiting for network",
     "status_waitingNetworkDetail": "No network is available. The VPN will verify the connection when the network returns.",
     "locations_favoriteLoadFailed": "Favorites could not be loaded. Try again.",
-    "locations_favoritesLoading": "Loading favorites…"
+    "locations_favoritesLoading": "Loading favorites…",
+    "diagnostics_retryDisable": "Retry turning off sharing",
+    "locations_favoriteLimit": "Favorites limit reached. Remove a favorite to add another.",
+    "locations_unavailableFavorites": "Unavailable favorites"
   },
   "android": {
     "vpn_notification_channel": "VPN connection",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Waiting for network · %1$s",
     "vpn_tile_waiting_network": "Waiting for network · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "The app has not reached any server since its update: Android sometimes blocks its network. Restart the device."
+    "vpn_network_cut_by_update": "The app has not reached any server since its update: Android sometimes blocks its network. Restart the device.",
+    "vpn_protocol_automatic": "Automatic"
   },
   "countries": {
     "AC": "Ascension Island",

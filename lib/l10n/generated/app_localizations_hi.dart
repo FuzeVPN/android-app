@@ -2613,4 +2613,15 @@ class AppLocalizationsHi extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'पसंदीदा लोड हो रहे हैं…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'शेयर करना बंद करने का फिर प्रयास करें';
+
+  @override
+  String get locations_favoriteLimit =>
+      'पसंदीदा स्थानों की सीमा पूरी हो गई है। नया स्थान जोड़ने के लिए किसी एक को पसंदीदा से हटाएं।';
+
+  @override
+  String get locations_unavailableFavorites => 'अनुपलब्ध पसंदीदा स्थान';
 }

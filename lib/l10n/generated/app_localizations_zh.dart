@@ -2296,6 +2296,15 @@ class AppLocalizationsZh extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => '正在加载收藏…';
+
+  @override
+  String get diagnostics_retryDisable => '重新尝试关闭共享';
+
+  @override
+  String get locations_favoriteLimit => '收藏数量已达上限。请先移除一个收藏，再添加新的收藏。';
+
+  @override
+  String get locations_unavailableFavorites => '不可用的收藏';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hans`).
@@ -4590,6 +4599,15 @@ class AppLocalizationsZhHans extends AppLocalizationsZh {
 
   @override
   String get locations_favoritesLoading => '正在加载收藏…';
+
+  @override
+  String get diagnostics_retryDisable => '重新尝试关闭共享';
+
+  @override
+  String get locations_favoriteLimit => '收藏数量已达上限。请先移除一个收藏，再添加新的收藏。';
+
+  @override
+  String get locations_unavailableFavorites => '不可用的收藏';
 }
 
 /// The translations for Chinese, using the Han script (`zh_Hant`).
@@ -6892,4 +6910,13 @@ class AppLocalizationsZhHant extends AppLocalizationsZh {
 
   @override
   String get locations_favoritesLoading => '正在載入收藏…';
+
+  @override
+  String get diagnostics_retryDisable => '重新嘗試關閉分享';
+
+  @override
+  String get locations_favoriteLimit => '我的最愛已達數量上限。請先移除一個項目，再新增其他項目。';
+
+  @override
+  String get locations_unavailableFavorites => '我的最愛中無法使用的項目';
 }

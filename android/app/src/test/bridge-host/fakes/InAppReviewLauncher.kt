@@ -1,11 +1,21 @@
 package com.fuzevpn.android
 
 import android.app.Activity
+import kotlinx.coroutines.CompletableDeferred
+import kotlinx.coroutines.Deferred
+import kotlinx.coroutines.android.HarnessMain
 
-/** Google Play's review flow double: records each launch; the answer comes from HarnessControl. */
+/** Distinguish requesting the Play token from actually starting the review flow. */
 internal object InAppReviewLauncher {
-    fun launch(@Suppress("UNUSED_PARAMETER") activity: Activity, onDone: (launched: Boolean) -> Unit) {
-        HarnessControl.reviewLaunches++
-        onDone(HarnessControl.reviewLaunched)
+    suspend fun prepare(@Suppress("UNUSED_PARAMETER") activity: Activity): (() -> Deferred<Unit>)? {
+        check(HarnessMain.isCurrent)
+        HarnessControl.reviewPreparations++
+        if (!HarnessControl.reviewTokenAvailable) return null
+        return {
+            check(HarnessMain.isCurrent)
+            HarnessControl.reviewLaunches++
+            HarnessControl.onReviewFlow()
+            CompletableDeferred(Unit)
+        }
     }
 }

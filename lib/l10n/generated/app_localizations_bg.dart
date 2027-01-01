@@ -2641,4 +2641,16 @@ class AppLocalizationsBg extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Зареждане на любимите…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'Опитайте отново да изключите споделянето';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Достигнахте лимита за любими местоположения. Премахнете едно, за да добавите друго.';
+
+  @override
+  String get locations_unavailableFavorites =>
+      'Недостъпни любими местоположения';
 }

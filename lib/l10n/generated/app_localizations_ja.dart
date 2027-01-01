@@ -2422,4 +2422,14 @@ class AppLocalizationsJa extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'お気に入りを読み込み中…';
+
+  @override
+  String get diagnostics_retryDisable => '共有の停止を再試行';
+
+  @override
+  String get locations_favoriteLimit =>
+      'お気に入りが上限に達しました。新しく追加するには、お気に入りを1件削除してください。';
+
+  @override
+  String get locations_unavailableFavorites => '利用できないお気に入り';
 }

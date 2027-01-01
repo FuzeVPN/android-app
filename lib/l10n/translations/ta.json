@@ -833,7 +833,10 @@
     "status_waitingNetwork": "நெட்வொர்க் காத்திருப்பு",
     "status_waitingNetworkDetail": "நெட்வொர்க் எதுவும் கிடைக்கவில்லை. நெட்வொர்க் திரும்பியதும் VPN இணைப்பைச் சரிபார்க்கும்.",
     "locations_favoriteLoadFailed": "பிடித்தவற்றை ஏற்ற முடியவில்லை. மீண்டும் முயற்சிக்கவும்.",
-    "locations_favoritesLoading": "பிடித்தவை ஏற்றப்படுகின்றன…"
+    "locations_favoritesLoading": "பிடித்தவை ஏற்றப்படுகின்றன…",
+    "diagnostics_retryDisable": "பகிர்வை முடக்க மீண்டும் முயற்சிக்கவும்",
+    "locations_favoriteLimit": "பிடித்தவை பட்டியல் நிரம்பிவிட்டது. மற்றோர் இடத்தைச் சேர்க்க ஓர் இடத்தை அகற்றவும்.",
+    "locations_unavailableFavorites": "கிடைக்காத பிடித்த இடங்கள்"
   },
   "android": {
     "vpn_notification_channel": "VPN இணைப்பு",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "நெட்வொர்க்கிற்காகக் காத்திருக்கிறது · %1$s",
     "vpn_tile_waiting_network": "நெட்வொர்க்கிற்காகக் காத்திருக்கிறது · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "புதுப்பிக்கப்பட்டதிலிருந்து இந்தப் பயன்பாட்டால் எந்தச் சர்வரையும் அணுக முடியவில்லை. இதன் நெட்வொர்க்கை Android சில சமயங்களில் தடுக்கும். சாதனத்தை மறுதொடக்கம் செய்யவும்."
+    "vpn_network_cut_by_update": "புதுப்பிக்கப்பட்டதிலிருந்து இந்தப் பயன்பாட்டால் எந்தச் சர்வரையும் அணுக முடியவில்லை. இதன் நெட்வொர்க்கை Android சில சமயங்களில் தடுக்கும். சாதனத்தை மறுதொடக்கம் செய்யவும்.",
+    "vpn_protocol_automatic": "தானியங்கி"
   },
   "countries": {
     "AC": "அஷன்ஷியன் தீவு",

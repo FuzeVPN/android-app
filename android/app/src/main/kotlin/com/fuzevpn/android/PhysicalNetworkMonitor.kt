@@ -126,12 +126,16 @@ internal class PhysicalNetworkMonitor(private val connectivity: ConnectivityMana
     fun activeNetwork() = read { connectivity.activeNetwork?.takeIf { physical(it) != null } }
     fun snapshot() = tracker.snapshot()
 
-    /** IO worker only. Ignore a stale inventory when a newer callback won the race. */
+    /** IO worker only. A failed read or one overtaken by a callback cannot confirm the cached inventory. */
     @Suppress("DEPRECATION")
-    fun reconcile(): PhysicalNetworkSnapshot {
+    fun refreshInventory(): Boolean {
         val generation = tracker.snapshot().generation
-        read { connectivity.allNetworks.filterTo(mutableSetOf()) { physical(it) != null } }
-            ?.let { tracker.reconcile(generation, it) }
+        val networks = read { connectivity.allNetworks.filterTo(mutableSetOf()) { physical(it) != null } } ?: return false
+        return tracker.reconcile(generation, networks)
+    }
+
+    fun reconcile(): PhysicalNetworkSnapshot {
+        refreshInventory()
         return tracker.snapshot()
     }
 

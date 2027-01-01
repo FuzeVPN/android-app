@@ -831,5 +831,8 @@
   "status_waitingNetwork": "ກຳລັງລໍຖ້າເຄືອຂ່າຍ",
   "status_waitingNetworkDetail": "ບໍ່ມີເຄືອຂ່າຍໃຫ້ໃຊ້ງານ. VPN ຈະກວດສອບການເຊື່ອມຕໍ່ເມື່ອເຄືອຂ່າຍກັບມາ.",
   "locations_favoriteLoadFailed": "ບໍ່ສາມາດໂຫຼດລາຍການທີ່ມັກໄດ້. ກະລຸນາລອງໃໝ່.",
-  "locations_favoritesLoading": "ກຳລັງໂຫຼດລາຍການທີ່ມັກ…"
+  "locations_favoritesLoading": "ກຳລັງໂຫຼດລາຍການທີ່ມັກ…",
+  "diagnostics_retryDisable": "ລອງປິດການແບ່ງປັນອີກຄັ້ງ",
+  "locations_favoriteLimit": "ລາຍການທີ່ມັກເຕັມແລ້ວ. ລຶບໜຶ່ງລາຍການເພື່ອເພີ່ມລາຍການໃໝ່.",
+  "locations_unavailableFavorites": "ລາຍການທີ່ມັກທີ່ບໍ່ພ້ອມໃຊ້"
 }

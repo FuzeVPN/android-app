@@ -2614,4 +2614,14 @@ class AppLocalizationsUr extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'پسندیدہ مقامات لوڈ ہو رہے ہیں…';
+
+  @override
+  String get diagnostics_retryDisable => 'شیئرنگ بند کرنے کی دوبارہ کوشش کریں';
+
+  @override
+  String get locations_favoriteLimit =>
+      'پسندیدہ مقامات کی حد پوری ہو گئی ہے۔ نیا مقام شامل کرنے کے لیے کوئی ایک مقام پسندیدہ سے ہٹائیں۔';
+
+  @override
+  String get locations_unavailableFavorites => 'غیر دستیاب پسندیدہ مقامات';
 }

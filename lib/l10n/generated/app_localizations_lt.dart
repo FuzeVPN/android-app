@@ -2614,4 +2614,16 @@ class AppLocalizationsLt extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Įkeliamos mėgstamiausios vietos…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'Dar kartą bandyti išjungti bendrinimą';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Pasiektas didžiausias mėgstamiausių vietų skaičius. Pašalinkite vieną vietą, kad galėtumėte pridėti kitą.';
+
+  @override
+  String get locations_unavailableFavorites =>
+      'Nepasiekiamos mėgstamiausios vietos';
 }

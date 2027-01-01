@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Várakozás a hálózatra",
     "status_waitingNetworkDetail": "Nincs elérhető hálózat. A hálózat újbóli elérhetővé válásakor a VPN ellenőrzi a kapcsolatot.",
     "locations_favoriteLoadFailed": "A kedvenceket nem sikerült betölteni. Próbálja újra.",
-    "locations_favoritesLoading": "Kedvencek betöltése…"
+    "locations_favoritesLoading": "Kedvencek betöltése…",
+    "diagnostics_retryDisable": "Megosztás kikapcsolásának újrapróbálása",
+    "locations_favoriteLimit": "Megtelt a kedvencek listája. Új hely hozzáadásához távolítson el egy kedvencet.",
+    "locations_unavailableFavorites": "Nem elérhető kedvencek"
   },
   "android": {
     "vpn_notification_channel": "VPN-kapcsolat",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Várakozás a hálózatra · %1$s",
     "vpn_tile_waiting_network": "Várakozás a hálózatra · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Az alkalmazás a frissítése óta egyetlen szervert sem ért el: az Android néha blokkolja az alkalmazás hálózatát. Indítsa újra az eszközt."
+    "vpn_network_cut_by_update": "Az alkalmazás a frissítése óta egyetlen szervert sem ért el: az Android néha blokkolja az alkalmazás hálózatát. Indítsa újra az eszközt.",
+    "vpn_protocol_automatic": "Automatikus"
   },
   "countries": {
     "AC": "Ascension-sziget",

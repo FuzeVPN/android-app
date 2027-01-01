@@ -2614,4 +2614,15 @@ class AppLocalizationsHy extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Ընտրյալները բեռնվում են…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'Նորից փորձել անջատել տվյալների ուղարկումը';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Ընտրյալների թիվը հասել է սահմանաչափին։ Հեռացրեք մեկ ընտրյալ՝ մյուսն ավելացնելու համար։';
+
+  @override
+  String get locations_unavailableFavorites => 'Անհասանելի ընտրյալներ';
 }

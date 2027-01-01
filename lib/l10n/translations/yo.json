@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Ń dúró de nẹ́tíwọ́ọ̀kì",
     "status_waitingNetworkDetail": "Kò sí nẹ́tíwọ́ọ̀kì. VPN yóò ṣàyẹ̀wò àsopọ̀ nígbà tí nẹ́tíwọ́ọ̀kì bá padà wá.",
     "locations_favoriteLoadFailed": "A kò lè gbé àwọn àyànfẹ́ wá. Ẹ tún gbìyànjú.",
-    "locations_favoritesLoading": "Ń gbé àwọn àyànfẹ́ wá…"
+    "locations_favoritesLoading": "Ń gbé àwọn àyànfẹ́ wá…",
+    "diagnostics_retryDisable": "Tún gbìyànjú láti dá pínpín dúró",
+    "locations_favoriteLimit": "Àtòjọ àwọn àyànfẹ́ ti kún. Ẹ yọ ọ̀kan kúrò kí ẹ lè fi òmíràn kún un.",
+    "locations_unavailableFavorites": "Àwọn àyànfẹ́ tí kò sí lárọ̀ọ́wọ́tó"
   },
   "android": {
     "vpn_notification_channel": "Àsopọ̀ VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Ń dúró de nẹ́tíwọ́ọ̀kì · %1$s",
     "vpn_tile_waiting_network": "Ń dúró de nẹ́tíwọ́ọ̀kì · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Ohun èlò náà kò tíì sopọ̀ mọ́ olùpín kankan láti ìgbà ìmúdójúìwọ̀n rẹ̀. Nígbà míì, Android máa ń dènà nẹ́tíwọ́ọ̀kì rẹ̀. Ẹ pa ẹ̀rọ yìí, kí ẹ sì tún tàn án."
+    "vpn_network_cut_by_update": "Ohun èlò náà kò tíì sopọ̀ mọ́ olùpín kankan láti ìgbà ìmúdójúìwọ̀n rẹ̀. Nígbà míì, Android máa ń dènà nẹ́tíwọ́ọ̀kì rẹ̀. Ẹ pa ẹ̀rọ yìí, kí ẹ sì tún tàn án.",
+    "vpn_protocol_automatic": "Aládàáṣe"
   },
   "countries": {
     "AC": "Erékùsù Ascension",

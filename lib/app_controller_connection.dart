@@ -41,8 +41,8 @@ extension _ConnectionAttempt on VpnAppController {
   );
 
   /// Unread choices keep the displayed defaults and their existing notice.
-  Future<bool> _rereadChoicesForConnection() =>
-      _readForConnection(null, (owner) => _rereadUiPreferences(owner: owner));
+  Future<bool> _rereadChoicesForConnection([_LocationChangeOperation? change]) =>
+      _readForConnection(change, (owner) => _rereadUiPreferences(owner: owner));
 
   /// Cancelled or superseded reads never advance this connection. Only a
   /// still-current answer may be inspected by [accept].
@@ -116,7 +116,7 @@ extension _ConnectionAttempt on VpnAppController {
     } else if (location == null) {
       // No server is known yet: the list is asked again, to be chosen from.
       // Even over a request under way, whose failure may be a silent one.
-      unawaited(refreshLocations());
+      unawaited(refreshLocations(forConnection: true));
       return false;
     } else if (!location.supports(protocol) ||
         (protocol == VpnProtocol.amneziaWg &&
@@ -183,9 +183,29 @@ extension _ConnectionAttempt on VpnAppController {
     );
   }
 
+  /// Only a guest renewal that interrupts the device read carries that
+  /// read's spent sends into the next attempt.
+  Future<void> _connectWithGuestRetry({
+    _LocationChangeOperation? change,
+  }) async {
+    final devices = _RequestBudget();
+    if (await _explained(
+      () => _connect(locationChange: change, deviceBudget: devices),
+    )) {
+      await _explained(
+        () => _connect(
+          locationChange: change,
+          deviceBudget: devices,
+          afterGuestRenewal: true,
+        ),
+      );
+    }
+  }
+
   /// Returns true when a guest token rejected during this attempt was renewed
   /// by the attempt itself: the caller may then retry once with the new token.
   Future<bool> _connect({
+    required _RequestBudget deviceBudget,
     _LocationChangeOperation? locationChange,
     bool afterGuestRenewal = false,
   }) => ConnectionTiming.run('connection', () async {
@@ -226,11 +246,14 @@ extension _ConnectionAttempt on VpnAppController {
       _noticeUnreadChoices(again: true);
       notifyListeners();
       try {
-        await _startTunnel(start, locationChange);
+        await _startTunnel(start, locationChange, deviceBudget);
       } on _OpenVpnRevocationHandled {
         // Cleanup owns its message; the next connection requires a new user action.
       } on SessionOperationCancelled {
         rethrow;
+      } on _CatalogueDeferred catch (held) {
+        start.check();
+        notice = held.notice;
       } on ApiFailure catch (error) {
         start.check();
         guestRenewed = await _handleSessionFailure(
@@ -287,6 +310,7 @@ extension _ConnectionAttempt on VpnAppController {
   Future<void> _startTunnel(
     _TunnelStart start,
     _LocationChangeOperation? locationChange,
+    _RequestBudget budget,
   ) async {
     final location = start.location;
     final networkAttempt = start.network;
@@ -327,28 +351,25 @@ extension _ConnectionAttempt on VpnAppController {
       location.id,
       amnezia: amnezia,
     );
-    var devices = _refreshDevicesForConnection(networkAttempt: networkAttempt)
-      ..ignore();
+    Future<DeviceList> readDevices() => _refreshDevicesForConnection(
+      networkAttempt: networkAttempt,
+      budget: budget,
+    );
+    var devices = readDevices()..ignore();
     if (!await capability) {
       // Lost together, as the tunnel stopped or the API restarted: the list,
       // which the connection needs, is asked for again once the wait is over.
       // Refused, or lost long after the servers, it had its chance.
       final Duration since = _monotonicNow();
-      devices = devices.onError<ApiFailure>(
+      devices = devices.onError<ApiNetworkException>(
         (_, _) {
           networkAttempt.check();
-          return _refreshDevicesForConnection(networkAttempt: networkAttempt);
+          return readDevices();
         },
         test: (lost) =>
-            _monotonicNow() - since <= const Duration(seconds: 5) &&
-            (lost is ApiNetworkException ||
-                lost is ApiException &&
-                    VpnAppController._passingRefusalPause(
-                          lost,
-                          0,
-                          harmless: true,
-                        ) !=
-                        null),
+            !budget.exhausted &&
+            !lost.clientDefect &&
+            _monotonicNow() - since <= const Duration(seconds: 5),
       )..ignore();
     }
     networkAttempt.check();

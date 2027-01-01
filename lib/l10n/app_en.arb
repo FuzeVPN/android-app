@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Waiting for network",
   "status_waitingNetworkDetail": "No network is available. The VPN will verify the connection when the network returns.",
   "locations_favoriteLoadFailed": "Favorites could not be loaded. Try again.",
-  "locations_favoritesLoading": "Loading favorites…"
+  "locations_favoritesLoading": "Loading favorites…",
+  "diagnostics_retryDisable": "Retry turning off sharing",
+  "locations_favoriteLimit": "Favorites limit reached. Remove a favorite to add another.",
+  "locations_unavailableFavorites": "Unavailable favorites"
 }

@@ -1,11 +1,16 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:fuzevpn_android/l10n/app_copy.dart';
 import 'package:fuzevpn_android/l10n/app_formats.dart';
 import 'package:fuzevpn_android/l10n/app_languages.dart';
 import 'package:fuzevpn_android/l10n/app_localization_delegates.dart';
 import 'package:fuzevpn_android/l10n/generated/app_localizations.dart';
+import 'package:fuzevpn_android/widgets/country_flag.dart';
 import 'package:fuzevpn_android/widgets/language_settings.dart';
+import 'package:fuzevpn_android/widgets/television_remote.dart';
+
+import '../support/television_reading.dart';
 
 void main() {
   test('formatting retains regions without adding translation choices', () {
@@ -234,6 +239,66 @@ void main() {
       );
     }
   });
+
+  testWidgets(
+    'language picker builds a window of flags and a TV remote reaches every choice',
+    (tester) async {
+      tester.view.physicalSize = const Size(1920, 1080);
+      tester.view.devicePixelRatio = 2;
+      addTearDown(tester.view.reset);
+      Locale? selected;
+      await tester.pumpWidget(
+        MaterialApp(
+          locale: const Locale('fr'),
+          supportedLocales: AppLanguages.supportedLocales,
+          localizationsDelegates: AppLocalizationDelegates.all,
+          builder: (_, child) => TelevisionRemote(child: child!),
+          home: Scaffold(
+            body: LanguageSettings(
+              locale: null,
+              onChanged: (locale) => selected = locale,
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      final remote = RemoteReader(tester, []);
+      await remote.press(LogicalKeyboardKey.tab);
+      await remote.press(LogicalKeyboardKey.enter);
+
+      // Count all mounted children, including the offscreen scroll cache.
+      int mountedInSheet(Type type) => find
+          .descendant(
+            of: find.byType(BottomSheet),
+            matching: find.byType(type, skipOffstage: false),
+            skipOffstage: false,
+          )
+          .evaluate()
+          .length;
+      final initialRows = mountedInSheet(ListTile);
+      expect(initialRows, inInclusiveRange(2, 20));
+      expect(mountedInSheet(CountryFlag), initialRows - 1);
+      final system = find.byKey(const ValueKey('language-system'));
+      await remote.pressTo(system, limit: 3);
+      expect(tester.widget<ListTile>(system).selected, isTrue);
+      for (final language in AppLanguages.sorted) {
+        await remote.press(LogicalKeyboardKey.arrowDown);
+        final row = find.byKey(ValueKey('language-${language.tag}'));
+        expect(focusIsIn(row), isTrue, reason: language.tag);
+        expect(focusIsHidden(tester), isFalse, reason: language.tag);
+        final flag = find.descendant(
+          of: row,
+          matching: find.byType(CountryFlag),
+        );
+        expect(tester.widget<CountryFlag>(flag).countryCode, language.flag);
+      }
+      expect(mountedInSheet(ListTile), lessThan(AppLanguages.all.length));
+      await remote.press(LogicalKeyboardKey.select);
+      expect(selected, AppLanguages.sorted.last.locale);
+      expect(find.byType(BottomSheet), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   for (final language in ['fr', 'ar', 'fa', 'ur']) {
     testWidgets('$language language chevron is mirrored only by Flutter', (

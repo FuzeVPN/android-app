@@ -67,7 +67,7 @@ final class DeviceInventory {
   // change can require a foreground read sooner, even during a background one.
   static const _rereadPause = Duration(seconds: 30);
   Stopwatch? _sinceRead;
-  bool _reading = false;
+  ({DeviceDoubt doubt, Future<void> done})? _reading;
   bool get _recentlyReread =>
       _sinceRead != null && _sinceRead!.elapsed < _rereadPause;
 
@@ -78,10 +78,12 @@ final class DeviceInventory {
   void _startRead() => _sinceRead = Stopwatch()..start();
 
   void rereadInBackground(Future<void> Function() refresh) {
-    if (_reading || _recentlyReread || settleableDoubt == null) return;
-    _reading = true;
+    final doubt = settleableDoubt;
+    if (_reading != null || _recentlyReread || doubt == null) return;
     _startRead();
-    unawaited(refresh().whenComplete(() => _reading = false));
+    final done = refresh().whenComplete(() => _reading = null);
+    _reading = (doubt: doubt, done: done);
+    unawaited(done);
   }
 
   IpActivationAttempt? _waiting;
@@ -98,6 +100,7 @@ final class DeviceInventory {
   Future<void> settleForConnection(
     IpActivationAttempt attempt, {
     required bool usesCache,
+    required bool joinBackground,
     required Duration wait,
     required Future<void> Function() refresh,
     required bool Function(ApiFailure) unauthorized,
@@ -109,6 +112,16 @@ final class DeviceInventory {
     Future<void> waitForChange() async {
       await doubt._answered;
       if (!reread || !identical(_waiting, attempt) || !inDoubt) return;
+      // A lost change may already have prompted a background read. Join it
+      // within the same timeout, including its Retry-After, instead of racing
+      // two reads of that change. A different change needs its own answer.
+      final reading = _reading;
+      if (joinBackground &&
+          reading != null &&
+          identical(reading.doubt, _doubt)) {
+        await reading.done;
+        if (!identical(_waiting, attempt) || !inDoubt) return;
+      }
       attempt.check();
       _startRead();
       await refresh();

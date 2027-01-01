@@ -833,7 +833,10 @@
     "status_waitingNetwork": "In attesa della rete",
     "status_waitingNetworkDetail": "Nessuna rete disponibile. La VPN verificherà la connessione al ritorno della rete.",
     "locations_favoriteLoadFailed": "Impossibile caricare i preferiti. Riprova.",
-    "locations_favoritesLoading": "Caricamento dei preferiti…"
+    "locations_favoritesLoading": "Caricamento dei preferiti…",
+    "diagnostics_retryDisable": "Riprova a disattivare la condivisione",
+    "locations_favoriteLimit": "Hai raggiunto il limite di posizioni preferite. Rimuovine una per aggiungerne un’altra.",
+    "locations_unavailableFavorites": "Preferite non disponibili"
   },
   "android": {
     "vpn_notification_channel": "Connessione VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "In attesa della rete · %1$s",
     "vpn_tile_waiting_network": "In attesa della rete · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "L’app non ha raggiunto nessun server da quando è stata aggiornata: a volte Android ne blocca la rete. Riavvia il dispositivo."
+    "vpn_network_cut_by_update": "L’app non ha raggiunto nessun server da quando è stata aggiornata: a volte Android ne blocca la rete. Riavvia il dispositivo.",
+    "vpn_protocol_automatic": "Automatico"
   },
   "countries": {
     "AC": "Isola di Ascensione",

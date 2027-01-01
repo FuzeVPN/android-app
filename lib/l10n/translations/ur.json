@@ -833,7 +833,10 @@
     "status_waitingNetwork": "نیٹ ورک کا انتظار",
     "status_waitingNetworkDetail": "کوئی نیٹ ورک دستیاب نہیں۔ نیٹ ورک واپس آنے پر VPN کنکشن کی جانچ کرے گا۔",
     "locations_favoriteLoadFailed": "پسندیدہ مقامات لوڈ نہیں ہو سکے۔ دوبارہ کوشش کریں۔",
-    "locations_favoritesLoading": "پسندیدہ مقامات لوڈ ہو رہے ہیں…"
+    "locations_favoritesLoading": "پسندیدہ مقامات لوڈ ہو رہے ہیں…",
+    "diagnostics_retryDisable": "شیئرنگ بند کرنے کی دوبارہ کوشش کریں",
+    "locations_favoriteLimit": "پسندیدہ مقامات کی حد پوری ہو گئی ہے۔ نیا مقام شامل کرنے کے لیے کوئی ایک مقام پسندیدہ سے ہٹائیں۔",
+    "locations_unavailableFavorites": "غیر دستیاب پسندیدہ مقامات"
   },
   "android": {
     "vpn_notification_channel": "VPN کنکشن",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "نیٹ ورک کا انتظار · %1$s",
     "vpn_tile_waiting_network": "نیٹ ورک کا انتظار · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "اپ ڈیٹ کے بعد سے ایپ کسی بھی سرور سے رابطہ نہیں کر سکی۔ Android کبھی کبھی ایپ کا نیٹ ورک بلاک کر دیتا ہے۔ ڈیوائس ری سٹارٹ کریں۔"
+    "vpn_network_cut_by_update": "اپ ڈیٹ کے بعد سے ایپ کسی بھی سرور سے رابطہ نہیں کر سکی۔ Android کبھی کبھی ایپ کا نیٹ ورک بلاک کر دیتا ہے۔ ڈیوائس ری سٹارٹ کریں۔",
+    "vpn_protocol_automatic": "خودکار"
   },
   "countries": {
     "AC": "جزیرہ اسینشن",

@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">Čaká sa na sieť · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">Od aktualizácie sa aplikácia nedokázala spojiť so žiadnym serverom: Android jej niekedy blokuje prístup k sieti. Reštartujte zariadenie.</string>
+    <string name="vpn_protocol_automatic">Automaticky</string>
 </resources>

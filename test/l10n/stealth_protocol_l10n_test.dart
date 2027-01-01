@@ -83,6 +83,11 @@ void main() {
           AppCopy.resolve(l, 'connection.protocolStealth'),
           reason: language.tag,
         );
+        expect(
+          android['vpn_protocol_automatic'],
+          AppCopy.resolve(l, 'connection.protocolAutomatic'),
+          reason: language.tag,
+        );
       }
     },
   );

@@ -2613,4 +2613,15 @@ class AppLocalizationsHa extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Ana ɗora waɗanda aka fi so…';
+
+  @override
+  String get diagnostics_retryDisable => 'Sake gwada kashe raba rahotanni';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Kun kai iyakar wuraren da aka fi so. Ku cire ɗaya don ƙara wani.';
+
+  @override
+  String get locations_unavailableFavorites =>
+      'Wuraren da aka fi so da ba a samu ba';
 }

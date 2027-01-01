@@ -2647,4 +2647,15 @@ class AppLocalizationsNl extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Favorieten laden…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'Opnieuw proberen delen uit te schakelen';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Je favorietenlijst is vol. Verwijder een favoriet om een andere toe te voegen.';
+
+  @override
+  String get locations_unavailableFavorites => 'Niet-beschikbare favorieten';
 }

@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">Warten auf Netzwerk · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">Die App hat seit dem Update keinen Server erreicht: Android blockiert manchmal das Netzwerk der App. Starten Sie das Gerät neu.</string>
+    <string name="vpn_protocol_automatic">Automatisch</string>
 </resources>

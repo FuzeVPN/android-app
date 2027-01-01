@@ -4,6 +4,7 @@
 from __future__ import annotations
 
 import argparse
+from collections import Counter
 from datetime import datetime, timedelta, timezone
 import hashlib
 import json
@@ -15,6 +16,7 @@ import shutil
 import subprocess
 import sys
 import unicodedata
+from urllib.parse import unquote, urlsplit
 import xml.etree.ElementTree as ET
 
 
@@ -181,10 +183,10 @@ def suite_timestamp(value: str, label: str, *, naive_offset: str | None, earlies
     raise ValidationError(f"{label} is outside the supplied instrumentation run window")
 
 
-def pair_flutter_cases(events: list, name: str) -> None:
+def pair_flutter_cases(events: list, name: str) -> dict[int, dict]:
     """A lost or repeated end changes the count while the run still reports success: each start,
     hidden cases included, has exactly one end, after it and before the end of the run."""
-    started, running, over = set(), set(), False
+    started, running, over = {}, set(), False
     for event in events:
         kind = event.get("type")
         if kind == "testStart":
@@ -199,10 +201,122 @@ def pair_flutter_cases(events: list, name: str) -> None:
             continue
         if not paired:
             raise ValidationError(f"Flutter case start and end events do not match in {name}: {kind} {number!r}")
-        started.add(number)
+        if kind == "testStart":
+            started[number] = test
         running ^= {number}
     if running:
         raise ValidationError(f"Flutter case start and end events do not match in {name}: no end for {sorted(running)[:5]}")
+    return started
+
+
+FLUTTER_TEST_ROOT = Path(__file__).resolve().parents[1] / "test"
+FONT_SUITE = "test/widget/app_ui_test.dart"
+FONT_MODE = "FUZEVPN_REVIEW_FONTS=true"
+FONT_SUFFIX = f" [{FONT_MODE}]"
+FONT_CASES = {"APP10 recovery controls remain reachable at 320dp and 200 percent"} | {
+    f"parcours widgets Android en français disconnected status keeps its word {width}-{theme} at linear 200%"
+    for width in (320, 360, 800) for theme in ("light", "dark")
+}
+
+
+def approved_flutter_cases(suites: set[str]) -> dict[str, list[str]]:
+    """Use the independently reviewed inventory in the checkout, never one in the run directory."""
+    manifest = FLUTTER_TEST_ROOT.parent / "tools/flutter_cases.json"
+
+    def unique_suites(items: list) -> dict:
+        result = dict(items)
+        if len(result) != len(items):
+            raise ValidationError("Duplicate Flutter suite in flutter_cases.json")
+        return result
+
+    try:
+        approved = json.loads(manifest.read_text(encoding="utf-8-sig"), object_pairs_hook=unique_suites)
+    except (OSError, UnicodeError, json.JSONDecodeError) as error:
+        raise ValidationError(f"Missing or unreadable Flutter case inventory: {manifest}") from error
+    if type(approved) is not dict or approved.keys() != suites:
+        raise ValidationError("Flutter suites in flutter_cases.json disagree with the checkout")
+    for path, names in approved.items():
+        if type(names) is not list or not names or any(
+            not isinstance(name, str) or not name.strip() or name.endswith(FONT_SUFFIX) for name in names
+        ):
+            raise ValidationError(f"Invalid standard Flutter cases in flutter_cases.json for {path}")
+    return approved
+
+
+def verify_flutter_modes(steps: dict) -> None:
+    """Require the mode in both the recorded command and the executed case identities."""
+    for step, defines in (("flutter-test", []), ("flutter-fonts", ["--dart-define=" + FONT_MODE])):
+        args = steps[step].get("arguments")
+        if (type(args) is not list or args[:1] != ["test"] or any(type(arg) is not str for arg in args)
+                or [arg for arg in args if "FUZEVPN_REVIEW_FONTS" in arg] != defines):
+            raise ValidationError(f"Unexpected or missing FUZEVPN_REVIEW_FONTS mode for {step}")
+
+
+def flutter_suite_path(raw: str) -> str:
+    """Keep the test-relative identity when replaying logs from another checkout."""
+    if not isinstance(raw, str):
+        raise ValidationError("Missing Flutter suite path")
+    if raw.lower().startswith("file:"):
+        raw = unquote(urlsplit(raw).path, errors="strict")
+    path = raw.replace("\\", "/")
+    _, marker, relative = ("/" + path).rpartition("/test/")
+    if not marker or not relative.endswith("_test.dart") or ".." in path.split("/"):
+        raise ValidationError(f"Invalid Flutter suite path: {raw!r}")
+    return "test/" + relative
+
+
+def verify_flutter_suites(events: list, executed: list[dict], *, font_subset: bool) -> None:
+    expected = {FONT_SUITE} if font_subset else {
+        path.relative_to(FLUTTER_TEST_ROOT.parent).as_posix()
+        for path in FLUTTER_TEST_ROOT.rglob("*_test.dart") if path.is_file()
+    }
+    suites, declared = {}, {}
+    for event in events:
+        if event.get("type") == "suite":
+            suite = event.get("suite")
+            number = suite.get("id") if type(suite) is dict else None
+            if type(number) is not int or number in suites:
+                raise ValidationError(f"Invalid or duplicate Flutter suite identifier: {number!r}")
+            suites[number] = flutter_suite_path(suite.get("path"))
+        elif event.get("type") == "group":
+            group = event.get("group")
+            if type(group) is not dict:
+                raise ValidationError("Invalid Flutter group")
+            if group.get("parentID") is None:
+                number = group.get("suiteID")
+                if type(number) is not int or number in declared or type(group.get("testCount")) is not int:
+                    raise ValidationError(f"Invalid Flutter root group: {number!r}")
+                declared[number] = group["testCount"]
+    actual = set(suites.values())
+    if actual != expected or len(suites) != len(actual):
+        raise ValidationError(f"Missing, unexpected or duplicate Flutter suites: missing {sorted(expected - actual)}, "
+                              f"unexpected {sorted(actual - expected)}, duplicates {len(suites) - len(actual)}")
+    totals = [event.get("count") for event in events if event.get("type") == "allSuites"]
+    if totals != [len(expected)] or type(totals[0]) is not int:
+        raise ValidationError("Flutter suite count disagrees with the checkout")
+    cases = {number: [] for number in suites}
+    for test in executed:
+        number = test.get("suiteID")
+        if type(number) is not int or number not in suites:
+            raise ValidationError(f"Unknown Flutter suite identifier: {number!r}")
+        name = test.get("name")
+        if type(name) is not str or not name.strip():
+            raise ValidationError(f"Missing Flutter case name: {suites[number]}")
+        cases[number].append(name)
+    if any(not names for names in cases.values()) or {key: len(names) for key, names in cases.items()} != declared:
+        raise ValidationError("Missing or incomplete Flutter suite results")
+    if font_subset:
+        names = next(iter(cases.values()))
+        if len(names) != len(FONT_CASES) or set(names) != {case + FONT_SUFFIX for case in FONT_CASES}:
+            raise ValidationError("The mandatory seven bundled-font regressions did not all execute in font mode")
+        return
+    approved = approved_flutter_cases(expected)
+    for number, path in suites.items():
+        wanted, observed = Counter(approved[path]), Counter(cases[number])
+        if observed != wanted:
+            raise ValidationError(f"Flutter case inventory mismatch in {path}: "
+                                  f"missing {list((wanted - observed).items())[:3]}, "
+                                  f"unexpected {list((observed - wanted).items())[:3]}")
 
 
 def flutter_counts(path: Path, *, font_subset: bool = False) -> dict:
@@ -216,7 +330,7 @@ def flutter_counts(path: Path, *, font_subset: bool = False) -> dict:
     done = [event for event in events if event.get("type") == "done"]
     if len(done) != 1 or done[0].get("success") is not True:
         raise ValidationError(f"Flutter run incomplete or failed: {path.name}")
-    pair_flutter_cases(events, path.name)
+    started = pair_flutter_cases(events, path.name)
     tests = [event for event in events if event.get("type") == "testDone" and not event.get("hidden")]
     counts = {"total": len(tests), "passed": 0, "failed": 0, "skipped": 0}
     for test in tests:
@@ -228,12 +342,8 @@ def flutter_counts(path: Path, *, font_subset: bool = False) -> dict:
             counts["failed"] += 1
     if not tests or counts["failed"] or counts["skipped"]:
         raise ValidationError(f"Flutter has no executed cases, failures or skips: {counts}")
-    if font_subset:
-        names = [event.get("test", {}).get("name", "") for event in events if event.get("type") == "testStart"]
-        if sum("APP10 recovery controls remain reachable" in name for name in names) != 1 or sum(
-            "disconnected status keeps its word" in name for name in names
-        ) != 6 or counts["passed"] != 7:
-            raise ValidationError("The mandatory seven bundled-font regressions did not all execute")
+    executed = [started[test["testID"]] for test in tests]
+    verify_flutter_suites(events, executed, font_subset=font_subset)
     return counts
 
 
@@ -382,7 +492,7 @@ HOST_BOUNDARY_FILES = {
 # guest renewal, system resume and stealth recovery, and on 13/12 for prepared
 # profiles and automatic selection, and on 25/12 for the audit of 24/12 (1.4.3).
 # tools/tests pins each floor to its @Test count.
-HOST_JUNIT_MINIMUMS = {"turnstile-bridge": 44, "command-epochs": 31, "bridge-host": 830}
+HOST_JUNIT_MINIMUMS = {"turnstile-bridge": 44, "command-epochs": 31, "bridge-host": 873}
 TURNSTILE_JAVASCRIPT_MINIMUM = 20
 # Just under the 7134 Flutter, 971 Gradle JVM and 362 Python cases the complete local
 # validation of 30/12/2026 executed: a run with fewer has lost tests or ran a subset. The
@@ -592,6 +702,7 @@ def summarize(directory: Path) -> dict:
                 "turnstile-bridge", "command-epochs", "bridge-host"}
     if len(by_name) != len(steps) or required - by_name.keys() or any(step["exitCode"] != 0 for step in steps):
         raise ValidationError("Validation is incomplete or a command failed")
+    verify_flutter_modes(by_name)
     started = iso_instant(by_name["android-test-lint"]["startedAt"], "android-test-lint startedAt")
     checks = {
         "flutter": flutter_counts(directory / "flutter-test.log"),

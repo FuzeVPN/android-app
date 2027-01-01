@@ -833,7 +833,10 @@
     "status_waitingNetwork": "ကွန်ရက်ကို စောင့်နေသည်",
     "status_waitingNetworkDetail": "ကွန်ရက် မရနိုင်ပါ။ ကွန်ရက် ပြန်ရလာသည့်အခါ VPN က ချိတ်ဆက်မှုကို စစ်ဆေးပါမည်။",
     "locations_favoriteLoadFailed": "အကြိုက်ဆုံးများကို တင်၍ မရပါ။ ထပ်ကြိုးစားပါ။",
-    "locations_favoritesLoading": "အကြိုက်ဆုံးများကို တင်နေသည်…"
+    "locations_favoritesLoading": "အကြိုက်ဆုံးများကို တင်နေသည်…",
+    "diagnostics_retryDisable": "မျှဝေမှုကို ပိတ်ရန် ထပ်ကြိုးစားရန်",
+    "locations_favoriteLimit": "အကြိုက်ဆုံးစာရင်း ပြည့်နေပါပြီ။ အသစ်တစ်ခု ထည့်ရန် အကြိုက်ဆုံးတစ်ခုကို ဖယ်ရှားပါ။",
+    "locations_unavailableFavorites": "မရနိုင်သော အကြိုက်ဆုံးများ"
   },
   "android": {
     "vpn_notification_channel": "VPN ချိတ်ဆက်မှု",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "ကွန်ရက်ကို စောင့်နေသည် · %1$s",
     "vpn_tile_waiting_network": "ကွန်ရက်ကို စောင့်နေသည် · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "အပ်ဒိတ်ပြီးကတည်းက အက်ပ်သည် မည်သည့်ဆာဗာနှင့်မျှ မချိတ်ဆက်ရသေးပါ။ Android က အက်ပ်၏ ကွန်ရက်ကို တစ်ခါတစ်ရံ ပိတ်ဆို့တတ်ပါသည်။ စက်ပစ္စည်းကို ပြန်စပါ။"
+    "vpn_network_cut_by_update": "အပ်ဒိတ်ပြီးကတည်းက အက်ပ်သည် မည်သည့်ဆာဗာနှင့်မျှ မချိတ်ဆက်ရသေးပါ။ Android က အက်ပ်၏ ကွန်ရက်ကို တစ်ခါတစ်ရံ ပိတ်ဆို့တတ်ပါသည်။ စက်ပစ္စည်းကို ပြန်စပါ။",
+    "vpn_protocol_automatic": "အလိုအလျောက်"
   },
   "countries": {
     "AC": "အဆန်းရှင်းကျွန်း",

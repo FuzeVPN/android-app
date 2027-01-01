@@ -833,7 +833,10 @@
     "status_waitingNetwork": "ქსელის მოლოდინში",
     "status_waitingNetworkDetail": "ქსელი ხელმისაწვდომი არ არის. ქსელის დაბრუნებისას VPN კავშირს შეამოწმებს.",
     "locations_favoriteLoadFailed": "რჩეულების ჩატვირთვა ვერ მოხერხდა. სცადეთ ხელახლა.",
-    "locations_favoritesLoading": "რჩეულები იტვირთება…"
+    "locations_favoritesLoading": "რჩეულები იტვირთება…",
+    "diagnostics_retryDisable": "ხელახლა სცადეთ გაზიარების გამორთვა",
+    "locations_favoriteLimit": "რჩეულების ლიმიტი ამოწურულია. ახლის დასამატებლად წაშალეთ ერთი რჩეული.",
+    "locations_unavailableFavorites": "მიუწვდომელი რჩეულები"
   },
   "android": {
     "vpn_notification_channel": "VPN კავშირი",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "ქსელის მოლოდინში · %1$s",
     "vpn_tile_waiting_network": "ქსელის მოლოდინში · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "განახლების შემდეგ აპი ვერცერთ სერვერს ვერ დაუკავშირდა. Android ზოგჯერ ბლოკავს აპის ქსელს. გადატვირთეთ მოწყობილობა."
+    "vpn_network_cut_by_update": "განახლების შემდეგ აპი ვერცერთ სერვერს ვერ დაუკავშირდა. Android ზოგჯერ ბლოკავს აპის ქსელს. გადატვირთეთ მოწყობილობა.",
+    "vpn_protocol_automatic": "ავტომატური"
   },
   "countries": {
     "AC": "ამაღლების კუნძული",

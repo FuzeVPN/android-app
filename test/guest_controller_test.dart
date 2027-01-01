@@ -578,6 +578,152 @@ void main() {
     },
   );
 
+  testWidgets('the guest relay asks to restore once processing retries end', (
+    tester,
+  ) async {
+    final h = await _signedInGuest(
+      tunnelState: const VpnRuntimeState(phase: VpnRuntimePhase.idle),
+    );
+    addTearDown(h.close);
+    await tester.pump();
+    h.api.subscription = _inactive;
+    h.api.verificationStatus = 'processing';
+    h.gateway.owned = [_purchase];
+    await h.controller.restoreGuestPurchases();
+    expect(h.controller.guestMessageKey, 'billing.verifying');
+    for (final seconds in [2, 4, 8, 12, 16]) {
+      await tester.pump(Duration(seconds: seconds));
+    }
+    expect(h.api.verifiedTokens, hasLength(6));
+    expect(h.controller.guestMessageKey, 'billing.verificationError');
+    expect(h.controller.billing.hasUnsettledPurchase, isTrue);
+    await h.close();
+  });
+
+  for (final pending in [true, false]) {
+    for (final remainingFirst in [true, false]) {
+      testWidgets(
+        'the guest still sees the ${pending ? 'pending' : 'unverified'} '
+        'receipt when another settles (remainingFirst=$remainingFirst)',
+        (tester) async {
+          final h = await _signedInGuest(
+            tunnelState: const VpnRuntimeState(phase: VpnRuntimePhase.idle),
+          );
+          addTearDown(h.close);
+          await tester.pump();
+          h.api.subscription = _inactive;
+          final remaining = PlayPurchase(
+            productId: 'premium',
+            purchaseToken: 'remaining',
+            state: pending ? 'pending' : 'purchased',
+            obfuscatedAccountId: 'owner-fixture',
+            acknowledged: false,
+          );
+          h.gateway.owned = remainingFirst
+              ? [remaining, _purchase]
+              : [_purchase, remaining];
+          int checks(String token) =>
+              h.api.verifiedTokens.where((id) => id == token).length;
+          h.api.verificationFor = (token) {
+            final isRemaining = token == remaining.purchaseToken;
+            if (isRemaining && pending) {
+              return const BillingVerification(
+                purchaseStatus: 'pending',
+                subscription: _inactive,
+              );
+            }
+            if (!isRemaining && checks(token) == 4) {
+              return const BillingVerification(
+                purchaseStatus: 'verified',
+                subscription: _inactive,
+              );
+            }
+            return BillingVerification(
+              purchaseStatus: 'processing',
+              subscription: _inactive,
+              retryAfter: Duration(seconds: isRemaining ? 1 : 3),
+            );
+          };
+
+          final billing = h.controller.billing;
+          await h.controller.restoreGuestPurchases();
+          // At 5 s the remaining receipt has spent its retries, unless pending.
+          // The other still has a verification due at 9 s.
+          for (final seconds in [0, 3, 2, 1]) {
+            await tester.pump(Duration(seconds: seconds));
+            expect(
+              h.controller.guestMessageKey,
+              pending ? 'billing.pending' : 'billing.verifying',
+            );
+          }
+          final block = pending
+              ? PurchaseBlock.paymentPending
+              : PurchaseBlock.unverified;
+          for (final seconds in [3, 171]) {
+            await tester.pump(Duration(seconds: seconds));
+            expect(checks(remaining.purchaseToken), pending ? 1 : 6);
+            expect(checks(_purchase.purchaseToken), 4);
+            expect(billing.isBusy, isFalse);
+            expect(billing.purchaseAllowed, isFalse);
+            expect(billing.purchaseBlock, block);
+            expect(billing.messageKey, block.messageKey);
+            expect(h.controller.guestMessageKey, block.messageKey);
+          }
+
+          await billing.loadPlans();
+          expect(billing.messageKey, isNull);
+          expect(h.controller.guestMessageKey, block.messageKey);
+          h.gateway.owned = const [];
+          await billing.restorePurchases();
+          expect(h.controller.guestMessageKey, isNull);
+          expect(billing.hasUnsettledPurchase, isFalse);
+          await h.close();
+        },
+      );
+    }
+  }
+
+  test('a failed verification of another receipt keeps the pending payment '
+      'visible after a guest restore', () async {
+    final h = await _signedInGuest();
+    addTearDown(h.close);
+    h.api.subscription = _inactive;
+    const pending = PlayPurchase(
+      productId: 'premium',
+      purchaseToken: 'pending',
+      state: 'pending',
+      obfuscatedAccountId: 'owner-fixture',
+      acknowledged: false,
+    );
+    h.gateway.owned = const [pending, _purchase];
+    h.api.verificationFor = (token) {
+      if (token == _purchase.purchaseToken) throw const ApiNetworkException();
+      return const BillingVerification(
+        purchaseStatus: 'pending',
+        subscription: _inactive,
+      );
+    };
+
+    final billing = h.controller.billing;
+    await h.controller.restoreGuestPurchases();
+    expect(
+      h.api.verifiedTokens,
+      containsAllInOrder([pending.purchaseToken, _purchase.purchaseToken]),
+    );
+    expect(billing.purchaseBlock, PurchaseBlock.paymentPending);
+    expect(billing.messageKey, 'billing.pending');
+    expect(h.controller.guestMessageKey, 'billing.pending');
+    expect(billing.purchaseAllowed, isFalse);
+
+    // The failed verification still needs a restore once the payment leaves.
+    h.gateway.owned = const [_purchase];
+    await h.controller.restoreGuestPurchases();
+    expect(billing.purchaseBlock, PurchaseBlock.unverified);
+    expect(billing.messageKey, 'billing.verificationError');
+    expect(h.controller.guestMessageKey, 'billing.verificationError');
+    expect(billing.purchaseAllowed, isFalse);
+  });
+
   for (final (String relayed, bool suspended, String? refusal)
       in const <(String, bool, String?)>[
         ('billing.playOnHold', true, null),
@@ -3319,6 +3465,7 @@ class _Api extends Fake
   Future<DeviceConfiguration> Function(String, String)? onRegister;
   Future<AuthSession> Function(String, String)? onLogin;
   Future<void> Function()? onVerify;
+  BillingVerification Function(String token)? verificationFor;
   Object? verifyFailure;
   String verificationStatus = 'verified';
 
@@ -3471,6 +3618,7 @@ class _Api extends Fake
     verifiedTokens.add(purchaseToken);
     if (onVerify != null) await onVerify!();
     if (verifyFailure != null) throw verifyFailure!;
+    if (verificationFor case final verify?) return verify(purchaseToken);
     return BillingVerification(
       purchaseStatus: verificationStatus,
       subscription: subscription,

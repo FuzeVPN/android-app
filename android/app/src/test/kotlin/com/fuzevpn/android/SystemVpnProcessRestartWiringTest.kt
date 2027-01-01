@@ -707,10 +707,15 @@ class SystemVpnProcessRestartWiringTest {
         // that ended for good while the tile read the permanent VPN (review of E1-E3, 28/11).
         val guard = tile.indexOf("if (action == QuickTileAction.CONNECT && (stopRestore || stopping || appRequest.get())) {")
         assertTrue(tile, guard >= 0 && tile.indexOf("onComplete(null)", guard) in guard until tile.indexOf("operationScope.launch"))
-        val click = block(kotlin("VpnQuickTileService.kt"), "private fun runClick()")
+        val service = kotlin("VpnQuickTileService.kt")
+        assertInOrder(block(service, "override fun onClick()"),
+            "val click = runtime.quickTileClick()", "unlockAndRun { runClick(runtime, click) }")
+        val click = block(service, "private fun runClick(")
+        assertInOrder(click, "click == runtime.quickTileClick()", "if (!stillCurrent())", "val stopping = click.stopping")
         val ends = click.indexOf("val stopsRestore = stopping && runtime.userStopEndsSystemRestore()")
         assertTrue(click, ends >= 0 && click.indexOf("if (stopping && !stopsRestore && runtime.userStopOpensSettings()) {") > ends)
-        assertTrue(click, click.contains("runtime.toggleFromQuickTile(stopRestore = stopsRestore, stopping = stopping)"))
+        assertTrue(click, click.contains("runtime.toggleFromQuickTile(stopRestore = stopsRestore, stopping = stopping, stillCurrent = ::stillCurrent)"))
+        assertInOrder(tile, "val requestEpoch = synchronized(systemStartLock)", "if (stillCurrent()) cancelSystemStart()")
     }
 
     // VM campaign of 28/11 (D1 and D2 fixes), E1 and E2. The bridge-host suite fakes the notification service,
@@ -733,7 +738,7 @@ class SystemVpnProcessRestartWiringTest {
         val notifier = kotlin("WireGuardForegroundNotifier.kt")
         val start = block(notifier, "fun startProtocol(")
         assertTrue(start, start.contains("content.set(Content(newStatus, selected, isReconnecting, requiresAction, isWaitingForNetwork,") &&
-            start.contains("openApp = openApp, amnezia = amnezia))"))
+            start.contains("stealth = stealth, openApp = openApp, amnezia = amnezia))"))
         assertTrue(notifier, notifier.contains("shown.actionRequired, shown.waitingForNetwork, shown.stealth, shown.stealthStalled, shown.openApp, shown.amnezia)"))
         // Â« Stealth Â» reaches the patched AAR's notification and the companion service alike. A stalled
         // stealth recovery is said by each update and reaches the patched AAR's notification only: the
@@ -786,7 +791,7 @@ class SystemVpnProcessRestartWiringTest {
         assertTrue(refresh, outbound >= 0 && cleared > outbound && stalled > cleared)
         assertTrue(refresh, refresh.contains("val code = if (stalled) STEALTH_RECOVERY_STALLED else state.messageCode") &&
             refresh.contains("isStealth = wireGuardStealth, isStealthStalled = stalled)"))
-        val connect = bridge.indexOf("stealthCandidateCount = stealthPlan?.candidates?.size ?: 0")
+        val connect = bridge.indexOf("val candidate = wireGuard.stealthCandidate()")
         assertTrue(connect >= 0 && bridge.indexOf("stealthStalled = false", connect) in
             connect until bridge.indexOf("if (candidate != null) wireGuardStage = AutomaticStage.STEALTH", connect))
         assertEquals(2, bridge.split("tunnelEndedUnexpectedly(").size - 1) // callback and declaration

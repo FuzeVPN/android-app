@@ -2,6 +2,53 @@ part of 'app_controller.dart';
 
 /// Device registration and migration before a connection to another location.
 extension _DeviceMigration on VpnAppController {
+  /// Anchor the delay when a response arrives, before writing it. A legacy
+  /// record without a date starts its last known delay once, when read.
+  DeviceLocationMigration _scheduleMigration(DeviceLocationMigration value) {
+    final seconds = value.retryAfterSeconds;
+    if (seconds == null ||
+        seconds == 0 ||
+        value.retryAt != null ||
+        value.status == LocationMigrationStatus.ready) {
+      return value;
+    }
+    return value.withRetryAfterSeconds(
+      seconds,
+      retryAt: _migrationClock().add(Duration(seconds: seconds)),
+    );
+  }
+
+  Future<DeviceLocationMigration?> _loadStoredMigration({
+    required String userId,
+    required String deviceId,
+    required SessionOperation session,
+    required void Function() check,
+  }) async {
+    final saved = await _sessionStore.readLocationMigration(
+      userId: userId,
+      deviceId: deviceId,
+    );
+    check();
+    if (saved == null) return null;
+    if (saved.deviceId != deviceId) throw const CorruptLocationMigration();
+    final dated = _scheduleMigration(saved);
+    if (!identical(dated, saved)) {
+      // Upgrade a legacy record even when a tunnel defers the first poll.
+      // A failed write must not discard the known migration or deny sign-in.
+      await _safe<void>(
+        _sessionWrite(session, () {
+          check();
+          return _sessionStore.writeLocationMigration(
+            userId: userId,
+            migration: dated,
+          );
+        }),
+      );
+      check();
+    }
+    return dated;
+  }
+
   Future<DeviceLocationMigration?> _readLocationMigration(
     _MigrationContext context,
   ) async {
@@ -9,13 +56,12 @@ extension _DeviceMigration on VpnAppController {
     final String? deviceId = context.deviceId;
     if (deviceId == null) return null;
     try {
-      final DeviceLocationMigration? saved = await _sessionStore
-          .readLocationMigration(userId: context.userId, deviceId: deviceId);
-      context.check();
-      if (saved != null && saved.deviceId != deviceId) {
-        throw const CorruptLocationMigration();
-      }
-      return saved;
+      return await _loadStoredMigration(
+        userId: context.userId,
+        deviceId: deviceId,
+        session: context.session,
+        check: context.check,
+      );
     } on CorruptLocationMigration {
       context.check();
       await _clearStoredMigration(context);
@@ -268,18 +314,16 @@ extension _DeviceMigration on VpnAppController {
       if (!mayReregister ||
           (_servesMigrations(device.location!.id) &&
               _servesMigrations(location.id))) {
+        await _stopActiveTunnelBeforeChange();
+        context.check();
+        // Only a completed move to another place can remain here.
+        if (saved != null) await _clearStoredMigration(context);
+        DeviceLocationMigration? accepted;
         try {
-          final bool ready = await _migrateCurrentDeviceTo(
+          accepted = await _startLocationMigration(
             context,
             location,
-            saved,
             networkAttempt,
-          );
-          context.check();
-          return _LocationPreparation(
-            ready: ready,
-            migrated: ready,
-            context: ready ? context : null,
           );
         } on ApiFailure catch (error) {
           context.check();
@@ -288,6 +332,21 @@ extension _DeviceMigration on VpnAppController {
             rethrow;
           }
           context.check();
+        }
+        // Only a refusal of the POST permits moving by revocation. A failed
+        // poll or device check leaves the accepted migration resumable.
+        if (accepted != null) {
+          final ready = await _waitForLocationMigration(
+            context,
+            accepted,
+            recordStored: true,
+          );
+          context.check();
+          return _LocationPreparation(
+            ready: ready,
+            migrated: ready,
+            context: ready ? context : null,
+          );
         }
       }
       await _reregisterDeviceAt(
@@ -405,13 +464,9 @@ extension _DeviceMigration on VpnAppController {
     _MigrationContext? migrationContext,
     _IdentityOperation? identityContext,
     IpActivationAttempt? networkAttempt,
+    _RequestBudget? budget,
   }) async {
     final SessionOperation operation = _sessionOperation;
-    operation.check();
-    migrationContext?.check();
-    final read = _devices.begin(operation);
-    notifyListeners();
-    final doubt = _inventory.settleableDoubt;
     void check() {
       operation.check();
       migrationContext?.check();
@@ -419,15 +474,24 @@ extension _DeviceMigration on VpnAppController {
       networkAttempt?.check();
     }
 
+    check();
+    // A locally blocked GET must leave an existing read and its retry intact.
+    if (_deviceDeferral case final held?) throw held;
+    final read = _devices.begin(operation);
+    notifyListeners();
+    final doubt = _inventory.settleableDoubt;
     try {
-      final DeviceList received = await _resendAfterTunnelStop(
-        () => _authorized(_api.listDevices, check: check),
+      final DeviceList received = await _readDeviceList(
         check: check,
-        directRead: true,
+        afterStop: true,
+        budget: budget,
       );
       operation.check();
       migrationContext?.check();
       if (read.current) _publishDevices(received, doubt);
+      // A guest renewal during this GET carries its budget across attempts.
+      // A later refusal of enrolment requires a new read of the binding.
+      if (budget != null) budget.sent = 0;
       // Connection admission uses its own checked snapshot; a newer UI refresh
       // may own publication without changing this operation's input mid-flight.
       return received;
@@ -452,75 +516,50 @@ extension _DeviceMigration on VpnAppController {
       _deviceFromSnapshot(snapshot, record.deviceId)?.location?.id ==
       record.targetLocationId;
 
-  Future<bool> _migrateCurrentDeviceTo(
+  Future<DeviceLocationMigration> _startLocationMigration(
     _MigrationContext context,
     Location location,
-    DeviceLocationMigration? saved,
     IpActivationAttempt networkAttempt,
   ) async {
-    context.check();
-    final String? deviceId = context.deviceId;
-    if (deviceId == null) return true;
-    await _stopActiveTunnelBeforeChange();
-    context.check();
-    if (saved != null && saved.targetLocationId != location.id) {
-      if (saved.status != LocationMigrationStatus.ready) {
-        throw _ControllerFailure(
-          'location_migration_pending',
-          arguments: <String, Object?>{'target': _migrationTargetLabel()},
-        );
-      }
-      await _clearStoredMigration(context);
+    void check() {
       context.check();
+      networkAttempt.check();
     }
-    final DeviceLocationMigration migration;
-    bool recordStored = false;
-    if (saved != null && saved.targetLocationId == location.id) {
-      migration = saved;
-    } else {
-      void check() {
-        context.check();
-        networkAttempt.check();
-      }
 
-      // The first request after the stop of a tunnel. Asked again, a move
-      // already accepted is given back as it is.
-      migration = await _resendAfterTunnelStop(() async {
-        // The POST can be accepted after the local connection is cancelled.
-        // Keep its account/device ownership separate from the continuation.
-        _migrationStartRequest = context;
-        notifyListeners();
-        try {
-          final DeviceLocationMigration accepted = await _authorized(
-            (access) => _sendDeviceMove(
-              location,
-              () => _api.startLocationMigration(
-                token: access,
-                deviceId: deviceId,
-                locationId: location.id,
-              ),
-              check: context.check,
+    check();
+    final deviceId = context.deviceId!;
+    // The first request after the stop of a tunnel. Asked again, a move
+    // already accepted is given back as it is.
+    final migration = await _resendAfterTunnelStop(() async {
+      // The POST can be accepted after the local connection is cancelled.
+      // Keep its account/device ownership separate from the continuation.
+      _migrationStartRequest = context;
+      notifyListeners();
+      try {
+        final accepted = await _authorized(
+          (access) => _sendDeviceMove(
+            location,
+            () => _api.startLocationMigration(
+              token: access,
+              deviceId: deviceId,
+              locationId: location.id,
             ),
             check: context.check,
-          );
-          await _retainAcceptedMigration(context, accepted, location.id);
-          return accepted;
-        } finally {
-          if (identical(_migrationStartRequest, context)) {
-            _migrationStartRequest = null;
-            notifyListeners();
-          }
+          ),
+          check: context.check,
+        );
+        final scheduled = _scheduleMigration(accepted);
+        await _retainAcceptedMigration(context, scheduled, location.id);
+        return scheduled;
+      } finally {
+        if (identical(_migrationStartRequest, context)) {
+          _migrationStartRequest = null;
+          notifyListeners();
         }
-      }, check: check);
-      recordStored = true;
-    }
-    context.check();
+      }
+    }, check: check);
     _validateMigration(context, migration, targetLocationId: location.id);
-    return _waitForLocationMigration(
-      context,
-      migration,
-      recordStored: recordStored,
-    );
+    return migration;
   }
 
   /// Executes the documented transition for a logical device whose OpenVPN
@@ -630,21 +669,75 @@ extension _DeviceMigration on VpnAppController {
 
   Future<DeviceLocationMigration> _pollLocationMigration(
     _MigrationContext context,
-    DeviceLocationMigration previous,
-  ) async {
+    DeviceLocationMigration previous, {
+    Duration fallback = Duration.zero,
+  }) async {
     _validateMigration(context, previous);
+    // Cancel releases the UI immediately. Resume must still let a GET that
+    // already left announce its deadline before sending another one.
+    final pending = context.pollInFlight;
+    if (pending != null) {
+      await context.wait(pending);
+      context.check();
+      context.pollInFlight = null;
+      final saved = context.value;
+      if (saved == null) throw const SessionOperationCancelled();
+      _validateMigration(context, saved, expected: previous);
+      previous = saved;
+    }
+
+    // Every GET, including an explicit resume or a follow held by a tunnel,
+    // honours the last server hint. A clock rollback cannot extend the wait
+    // beyond the original bounded delay.
+    final remaining = previous.retryAt?.difference(_migrationClock());
+    final hint = previous.retryAfterSeconds;
+    final limit = hint == null ? fallback : Duration(seconds: hint);
+    final wait = remaining == null || remaining > limit ? limit : remaining;
+    if (wait > Duration.zero) {
+      await ConnectionTiming.measure(
+        'migration.retry_wait',
+        () => context.wait(_migrationDelay(wait)),
+      );
+      context.check();
+    }
+
+    Future<DeviceLocationMigration> read(String access) async {
+      final done = Completer<void>();
+      context.pollInFlight = done.future;
+      try {
+        final response = await _api.getLocationMigration(
+          token: access,
+          deviceId: previous.deviceId,
+          migrationId: previous.migrationId,
+        );
+        if (!context.isCurrent) {
+          _validateMigration(
+            context,
+            response,
+            expected: previous,
+            checkContinuation: false,
+          );
+          await _retainPollDelay(context, response.retryAfterSeconds);
+          throw const SessionOperationCancelled();
+        }
+        return response;
+      } on ApiException catch (error) {
+        if (error.statusCode == 429 || error.statusCode == 503) {
+          await _retainPollDelay(context, error.retryAfterSeconds);
+          context.check();
+        }
+        rethrow;
+      } finally {
+        context.pollInFlight = null;
+        done.complete();
+      }
+    }
+
     final DeviceLocationMigration received;
     try {
       // It can be the first request after the stop of a tunnel.
       received = await _resendAfterTunnelStop(
-        () => _authorized(
-          (access) => _api.getLocationMigration(
-            token: access,
-            deviceId: previous.deviceId,
-            migrationId: previous.migrationId,
-          ),
-          check: context.check,
-        ),
+        () => _authorized(read, check: context.check),
         check: context.check,
         directRead: true,
       );
@@ -655,7 +748,27 @@ extension _DeviceMigration on VpnAppController {
     }
     context.check();
     _validateMigration(context, received, expected: previous);
-    return received;
+    return _scheduleMigration(received);
+  }
+
+  /// Carry only the delay across Cancel. Its replacement keeps the exact
+  /// record, whereas a different account, device or migration owns another.
+  Future<void> _retainPollDelay(_MigrationContext from, int? seconds) async {
+    if (seconds == null || seconds <= 0 || !from.isAccountCurrent) return;
+    final current = _migrationContext;
+    final saved = from.value;
+    if (current == null ||
+        !current.isCurrent ||
+        saved == null ||
+        !identical(current.value, saved)) {
+      return;
+    }
+    final deferred = saved.withRetryAfterSeconds(
+      min(seconds, DeviceLocationMigration.maximumRetryAfterSeconds),
+    );
+    await _safe<void>(
+      _storeLocationMigration(current, _scheduleMigration(deferred)),
+    );
   }
 
   /// The API no longer knows [previous]: asking again gets the same answer,
@@ -712,11 +825,6 @@ extension _DeviceMigration on VpnAppController {
   }) => ConnectionTiming.measure('migration.total', () async {
     _validateMigration(context, migration);
     DeviceLocationMigration current = migration;
-    // The record this loop knows to be stored. A poll that repeats it is not
-    // written again: each write is an encrypted record and a full-file commit.
-    Map<String, Object?>? written = recordStored
-        ? migration.toStorageJson()
-        : null;
     int unhintedWaits = 0;
     for (int attempt = 0; ; attempt++) {
       context.check();
@@ -771,33 +879,34 @@ extension _DeviceMigration on VpnAppController {
         return true;
       }
       if (attempt >= _migrationMaxPollAttempts) break;
-      final Map<String, Object?> record = current.toStorageJson();
-      if (written != null && mapEquals(written, record)) {
+      // Skip identical encrypted writes. A renewed deadline changes the record
+      // even if the status and the number of seconds stayed the same. A
+      // refusal before a retry may have changed the stored record as well.
+      if (recordStored &&
+          mapEquals(context.value?.toStorageJson(), current.toStorageJson())) {
         _validateMigration(context, current);
         context.value = current;
       } else {
         await _storeLocationMigration(context, current);
-        written = record;
+        recordStored = true;
       }
       context.check();
       notifyListeners();
       // A server hint is always honoured. Without one, check again after
       // 0.5 s and 1 s before settling on 2 s, so a migration that finishes
       // quickly does not hold the change for whole periods.
-      final int? hint = current.retryAfterSeconds;
-      final Duration wait = hint != null
-          ? Duration(seconds: hint)
+      final Duration fallback = current.retryAfterSeconds != null
+          ? Duration.zero
           : switch (unhintedWaits++) {
               0 => const Duration(milliseconds: 500),
               1 => const Duration(seconds: 1),
               _ => const Duration(seconds: 2),
             };
-      await ConnectionTiming.measure(
-        'migration.retry_wait',
-        () => context.wait(_migrationDelay(wait)),
+      current = await _pollLocationMigration(
+        context,
+        current,
+        fallback: fallback,
       );
-      context.check();
-      current = await _pollLocationMigration(context, current);
       context.check();
     }
     await _storeLocationMigration(context, current);
@@ -817,15 +926,21 @@ extension _DeviceMigration on VpnAppController {
     DeviceLocationMigration migration,
   ) async {
     _validateMigration(context, migration);
+    // Even when a write fails, Resume must observe this response's deadline.
+    context.value = migration;
     await _sessionWrite(context.session, () {
-      _validateMigration(context, migration);
+      // A cancellation while queued may have handed this very record to a
+      // new owner. A replacement device or a newer answer invalidates it.
+      context.checkAccount();
+      if (!identical(locationMigration, migration)) {
+        throw const SessionOperationCancelled();
+      }
       return _sessionStore.writeLocationMigration(
         userId: context.userId,
         migration: migration,
       );
     });
     context.check();
-    context.value = migration;
   }
 }
 
@@ -852,7 +967,7 @@ class _LocationPreparation {
   final _MigrationContext? context;
 }
 
-/// Ephemeral ownership only; the encrypted migration wire format is unchanged.
+/// Ephemeral ownership only. The migration record survives the operation.
 class _MigrationContext extends SessionOperation {
   _MigrationContext({
     required this.session,
@@ -870,6 +985,7 @@ class _MigrationContext extends SessionOperation {
   final bool Function() matchesAccount;
   final bool Function() matches;
   DeviceLocationMigration? value;
+  Future<void>? pollInFlight;
   Object? connectionOwner;
 
   bool get isAccountCurrent => session.isCurrent && matchesAccount();

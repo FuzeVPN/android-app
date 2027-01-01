@@ -189,11 +189,17 @@ class _AuthenticationDialogState extends State<AuthenticationDialog> {
 }
 
 class AuthenticationPage extends StatefulWidget {
-  const AuthenticationPage({
+  /// All app routes sign into an existing account. Guest registration must
+  /// use GuestClaimPage to preserve the owner of the subscription.
+  const AuthenticationPage({super.key, required this.controller})
+    : loginOnly = true;
+
+  /// Exercise standalone registration without exposing another route.
+  @visibleForTesting
+  const AuthenticationPage.withRegistration({
     super.key,
     required this.controller,
-    this.loginOnly = false,
-  });
+  }) : loginOnly = false;
 
   final VpnAppController controller;
   final bool loginOnly;

@@ -2499,4 +2499,14 @@ class AppLocalizationsAm extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'ተወዳጆችን በመጫን ላይ…';
+
+  @override
+  String get diagnostics_retryDisable => 'ማጋራትን ለማጥፋት እንደገና ይሞክሩ';
+
+  @override
+  String get locations_favoriteLimit =>
+      'የተወዳጆች ዝርዝር ሞልቷል። ሌላ ለመጨመር አንድ ተወዳጅ ያስወግዱ።';
+
+  @override
+  String get locations_unavailableFavorites => 'የማይገኙ ተወዳጆች';
 }

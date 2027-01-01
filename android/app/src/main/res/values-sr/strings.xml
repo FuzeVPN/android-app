@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">Чека се мрежа · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">Апликација од ажурирања није успела да се повеже ни са једним сервером: Android јој понекад блокира приступ мрежи. Рестартујте уређај.</string>
+    <string name="vpn_protocol_automatic">Аутоматски</string>
 </resources>

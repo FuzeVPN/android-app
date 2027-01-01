@@ -833,7 +833,10 @@
     "status_waitingNetwork": "አውታረ መረብን በመጠበቅ ላይ",
     "status_waitingNetworkDetail": "ምንም አውታረ መረብ የለም። አውታረ መረቡ ሲመለስ VPN ግንኙነቱን ያረጋግጣል።",
     "locations_favoriteLoadFailed": "ተወዳጆችን መጫን አልተቻለም። እንደገና ይሞክሩ።",
-    "locations_favoritesLoading": "ተወዳጆችን በመጫን ላይ…"
+    "locations_favoritesLoading": "ተወዳጆችን በመጫን ላይ…",
+    "diagnostics_retryDisable": "ማጋራትን ለማጥፋት እንደገና ይሞክሩ",
+    "locations_favoriteLimit": "የተወዳጆች ዝርዝር ሞልቷል። ሌላ ለመጨመር አንድ ተወዳጅ ያስወግዱ።",
+    "locations_unavailableFavorites": "የማይገኙ ተወዳጆች"
   },
   "android": {
     "vpn_notification_channel": "የVPN ግንኙነት",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "አውታረ መረብን በመጠበቅ ላይ · %1$s",
     "vpn_tile_waiting_network": "አውታረ መረብን በመጠበቅ ላይ · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "መተግበሪያው ከተዘመነ ወዲህ ከየትኛውም አገልጋይ ጋር አልተገናኘም፦ Android አንዳንድ ጊዜ የመተግበሪያውን የአውታረ መረብ ግንኙነት ያግዳል። መሣሪያውን ዳግም ያስነሱ።"
+    "vpn_network_cut_by_update": "መተግበሪያው ከተዘመነ ወዲህ ከየትኛውም አገልጋይ ጋር አልተገናኘም፦ Android አንዳንድ ጊዜ የመተግበሪያውን የአውታረ መረብ ግንኙነት ያግዳል። መሣሪያውን ዳግም ያስነሱ።",
+    "vpn_protocol_automatic": "ራስ-ሰር"
   },
   "countries": {
     "AC": "አሴንሽን ደሴት",

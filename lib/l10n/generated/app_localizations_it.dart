@@ -2641,4 +2641,15 @@ class AppLocalizationsIt extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Caricamento dei preferiti…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'Riprova a disattivare la condivisione';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Hai raggiunto il limite di posizioni preferite. Rimuovine una per aggiungerne un’altra.';
+
+  @override
+  String get locations_unavailableFavorites => 'Preferite non disponibili';
 }

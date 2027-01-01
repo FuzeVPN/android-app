@@ -3617,6 +3617,24 @@ abstract class AppLocalizations {
   /// In fr, this message translates to:
   /// **'Chargement des favoris…'**
   String get locations_favoritesLoading;
+
+  /// No description provided for @diagnostics_retryDisable.
+  ///
+  /// In fr, this message translates to:
+  /// **'Réessayer la désactivation'**
+  String get diagnostics_retryDisable;
+
+  /// No description provided for @locations_favoriteLimit.
+  ///
+  /// In fr, this message translates to:
+  /// **'Limite de favoris atteinte. Retirez un favori pour en ajouter un autre.'**
+  String get locations_favoriteLimit;
+
+  /// No description provided for @locations_unavailableFavorites.
+  ///
+  /// In fr, this message translates to:
+  /// **'Favoris indisponibles'**
+  String get locations_unavailableFavorites;
 }
 
 class _AppLocalizationsDelegate

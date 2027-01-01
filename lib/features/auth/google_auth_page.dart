@@ -184,6 +184,7 @@ class _GoogleAuthenticationPageState extends State<GoogleAuthenticationPage> {
         [
               retryAfter,
               _auth.state.emailRetryAfter,
+              _auth.challengeContextExpiresAt,
               _auth.state.challengeExpiresAt,
               countdownTick,
             ]

@@ -59,6 +59,7 @@ internal class OpenVpnRenewal(
         engine: OpenVpnController, target: TunnelTarget, ticket: Long, certificate: OpenVpnCertificateStatus,
         network: TunnelNetworkSpec? = null, mayRetry: Boolean, previous: Activation?,
         activating: (Activation) -> Unit, isCurrent: () -> Boolean,
+        commitActivation: (() -> Unit) -> Unit = { it() },
     ): Start {
         val accountId = target.accountId
         val deviceId = target.deviceId
@@ -86,7 +87,7 @@ internal class OpenVpnRenewal(
                 activated = candidate
                 activating(candidate)
                 records
-            }, isCurrent = isCurrent)
+            }, commitActivation = commitActivation, isCurrent = isCurrent)
             activated?.completed(result)
             return Start(result, renewed, session)
         } catch (error: Exception) {

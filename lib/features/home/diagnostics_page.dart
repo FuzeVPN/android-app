@@ -54,11 +54,19 @@ class _DiagnosticsSettingsCardState extends State<_DiagnosticsSettingsCard> {
             // be withdrawn.
             onChanged:
                 _saving ||
+                    widget.controller.diagnosticsWithdrawalFailed ||
                     !(widget.controller.canSendDiagnostics ||
                         widget.controller.automaticDiagnostics)
                 ? null
                 : _setAutomatic,
           ),
+          if (widget.controller.diagnosticsWithdrawalFailed)
+            OutlinedButton.icon(
+              key: const ValueKey('retry-disable-automatic-diagnostics'),
+              onPressed: _saving ? null : () => _setAutomatic(false),
+              icon: const Icon(Icons.refresh),
+              label: Text(context.copy('diagnostics.retryDisable')),
+            ),
           if (!widget.controller.canSendDiagnostics)
             Text(context.copy('diagnostics.signedOut')),
           const SizedBox(height: 8),

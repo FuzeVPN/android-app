@@ -16,6 +16,29 @@ import '../support/television_reading.dart';
 import '../support/welcome_ui_fixture.dart';
 
 void main() {
+  testWidgets('a signed-out user can retry an unconfirmed VPN stop', (
+    tester,
+  ) async {
+    final controller = WelcomeUiController()..errorMayHaveTunnel = true;
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      welcomeUiTestApp(controller, WelcomePage(controller: controller)),
+    );
+    await tester.pumpAndSettle();
+    expect(controller.isSignedIn, isFalse);
+    expect(controller.canStopHostWithoutTunnel, isFalse);
+    final stop = find.byKey(
+      const ValueKey('welcome-host-without-tunnel-disconnect'),
+    );
+    expect(stop.hitTestable(), findsOneWidget);
+    await tester.tap(stop);
+    await tester.pumpAndSettle();
+    expect(controller.userStops, 1);
+    expect(stop, findsNothing);
+    expect(find.byType(WelcomePage), findsOneWidget);
+    expect(tester.takeException(), isNull);
+  });
+
   testWidgets('Fire TV directs subscribers to sign in without a Play action', (
     tester,
   ) async {

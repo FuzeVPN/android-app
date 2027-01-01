@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Aguardando rede",
     "status_waitingNetworkDetail": "Nenhuma rede disponível. A VPN verificará a conexão quando a rede voltar.",
     "locations_favoriteLoadFailed": "Não foi possível carregar os favoritos. Tente novamente.",
-    "locations_favoritesLoading": "Carregando favoritos…"
+    "locations_favoritesLoading": "Carregando favoritos…",
+    "diagnostics_retryDisable": "Tentar desativar novamente",
+    "locations_favoriteLimit": "Você atingiu o limite de favoritas. Remova uma para adicionar outra.",
+    "locations_unavailableFavorites": "Favoritas indisponíveis"
   },
   "android": {
     "vpn_notification_channel": "Conexão VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Aguardando rede · %1$s",
     "vpn_tile_waiting_network": "Aguardando rede · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "O app não se conectou a nenhum servidor desde a atualização: às vezes, o Android bloqueia a rede do app. Reinicie o dispositivo."
+    "vpn_network_cut_by_update": "O app não se conectou a nenhum servidor desde a atualização: às vezes, o Android bloqueia a rede do app. Reinicie o dispositivo.",
+    "vpn_protocol_automatic": "Automático"
   },
   "countries": {
     "AC": "Ilha de Ascensão",

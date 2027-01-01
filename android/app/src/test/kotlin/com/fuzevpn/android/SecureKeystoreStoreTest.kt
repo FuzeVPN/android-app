@@ -483,6 +483,52 @@ class SecureKeystoreStoreTest {
         assertEquals("saved", reopened.read(scope, "another.preference"))
     }
 
+    @Test fun anUncommittedReviewReservationCannotBeSavedByAnUnrelatedWrite() {
+        val fixture = Fixture()
+        val slot = SecureStorageKeyPolicy.preference(SecureAppPreference.REVIEW_PROMPT)
+        val other = SecureKeystoreStore(fixture.encrypted, fixture.privacy, fixture.keys::get)
+        fixture.store.write(slot.scope, slot.key, "before")
+        fixture.encrypted.full = true
+        // Even the rollback fails before it can restore SharedPreferences memory.
+        fixture.encrypted.throwBeforeCommit = fixture.encrypted.commits + 2
+        assertCode("secure_storage_write_failed") { fixture.store.write(slot.scope, slot.key, "reserved") }
+        assertEquals("before", other.read(slot.scope, slot.key))
+        fixture.encrypted.full = false
+        other.write(scope, "another.preference", "saved")
+        assertEquals("before", fixture.reopen().read(slot.scope, slot.key))
+        fixture.store.write(slot.scope, slot.key, "reserved")
+        assertEquals("reserved", fixture.reopen().read(slot.scope, slot.key))
+    }
+
+    @Test fun anAbandonedReviewSurvivesFailedRollbackAndRecreationWithoutCancellingAnotherAttempt() = runBlocking {
+        val fixture = Fixture()
+        val reviews = ReviewPromptStorage(fixture.store)
+        val slot = SecureStorageKeyPolicy.preference(SecureAppPreference.REVIEW_PROMPT)
+        reviews.write("previous schedule")
+        val launched = reviews.launch("reserved schedule", { true }) {
+            // The token was ready but the activity left during the commit.
+            fixture.encrypted.full = true
+            null
+        }
+        assertFalse(launched)
+        val reopened = fixture.reopen()
+        assertEquals("reserved schedule", reopened.read(slot.scope, slot.key))
+        val marker = requireNotNull(reopened.abandonedReviewId())
+        assertEquals(marker, java.util.UUID.fromString(marker).toString())
+        assertFalse(fixture.privacy.reopen().getAll().toString().contains("schedule"))
+        val recovered = ReviewPromptStorage(reopened)
+        assertEquals("previous schedule", recovered.read())
+
+        // Even a new reservation with identical bytes gets its own ID.
+        assertTrue(recovered.launch("reserved schedule", { true }) { kotlinx.coroutines.CompletableDeferred(Unit) })
+        assertEquals("reserved schedule", ReviewPromptStorage(fixture.reopen()).read())
+        recovered.write("next count")
+        assertEquals("next count", ReviewPromptStorage(fixture.reopen()).read())
+        assertNull(fixture.reopen().abandonedReviewId())
+        val undo = SecureStorageKeyPolicy.preference(SecureAppPreference.REVIEW_PREVIOUS)
+        assertNull(fixture.reopen().read(undo.scope, undo.key))
+    }
+
     // The app keeps such a choice applied and says it is not saved yet, unlike the favorites and exclusions
     // it takes back: a later write may then save it.
     @Test fun aRefusedChoiceTheAppKeepsApplyingIsSavedByTheNextWrite() {

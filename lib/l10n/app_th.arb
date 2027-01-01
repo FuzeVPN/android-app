@@ -831,5 +831,8 @@
   "status_waitingNetwork": "กำลังรอเครือข่าย",
   "status_waitingNetworkDetail": "ไม่มีเครือข่ายที่พร้อมใช้งาน VPN จะตรวจสอบการเชื่อมต่อเมื่อเครือข่ายกลับมา",
   "locations_favoriteLoadFailed": "โหลดรายการโปรดไม่ได้ โปรดลองอีกครั้ง",
-  "locations_favoritesLoading": "กำลังโหลดรายการโปรด…"
+  "locations_favoritesLoading": "กำลังโหลดรายการโปรด…",
+  "diagnostics_retryDisable": "ลองปิดการแชร์อีกครั้ง",
+  "locations_favoriteLimit": "รายการโปรดเต็มแล้ว นำรายการโปรดออกหนึ่งรายการเพื่อเพิ่มรายการใหม่",
+  "locations_unavailableFavorites": "รายการโปรดที่ไม่พร้อมใช้งาน"
 }

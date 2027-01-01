@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Esperando la red",
   "status_waitingNetworkDetail": "No hay ninguna red disponible. La VPN comprobará la conexión cuando vuelva la red.",
   "locations_favoriteLoadFailed": "No se pudieron cargar los favoritos. Inténtalo de nuevo.",
-  "locations_favoritesLoading": "Cargando favoritos…"
+  "locations_favoritesLoading": "Cargando favoritos…",
+  "diagnostics_retryDisable": "Reintentar la desactivación",
+  "locations_favoriteLimit": "Has alcanzado el límite de favoritos. Quita uno para añadir otro.",
+  "locations_unavailableFavorites": "Favoritos no disponibles"
 }

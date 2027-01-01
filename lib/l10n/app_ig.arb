@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Na-echere netwọkụ",
   "status_waitingNetworkDetail": "Enweghị netwọkụ dị. VPN ga-enyocha njikọ mgbe netwọkụ laghachiri.",
   "locations_favoriteLoadFailed": "Enweghị ike ibudata ndị kacha amasị. Nwaa ọzọ.",
-  "locations_favoritesLoading": "Na-ebudata ndị kacha amasị…"
+  "locations_favoritesLoading": "Na-ebudata ndị kacha amasị…",
+  "diagnostics_retryDisable": "Nwaa ọzọ ịkwụsị ikesa",
+  "locations_favoriteLimit": "Ndepụta ndị kacha amasị ejula. Wepụ otu ka ị nwee ike itinye nke ọzọ.",
+  "locations_unavailableFavorites": "Ndị kacha amasị na-adịghị adị"
 }

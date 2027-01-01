@@ -79,9 +79,9 @@ abstract interface class InAppReviewGateway {
   Future<String?> readReviewPromptState();
   Future<void> writeReviewPromptState(String value);
 
-  /// Whether Play launched its review flow. Play alone decides whether the
-  /// card is shown, and never says what the user did.
-  Future<bool> requestInAppReview();
+  /// Native code prepares Play first and saves [reservation] before launch.
+  /// Only a definite refusal returns false. Never retry an uncertain launch.
+  Future<bool> requestInAppReview({required String reservation});
 }
 
 /// Whether another app's VPN carries this app now: for SmartDNS, the address
@@ -1303,8 +1303,15 @@ class NativeVpnBridge
   );
 
   @override
-  Future<bool> requestInAppReview() async =>
-      await _invoke<bool>('requestInAppReview') ?? false;
+  Future<bool> requestInAppReview({required String reservation}) async {
+    final launched = await _invoke<bool>('requestInAppReview', <String, Object>{
+      'reservation': reservation,
+    });
+    if (launched == null) {
+      throw const NativeVpnException('native_operation_failed');
+    }
+    return launched;
+  }
 
   @override
   Future<bool> anotherVpnActive() async =>
@@ -1703,6 +1710,7 @@ class NativeSecureStore
       return DeviceLocationMigration.fromJson(
         decoded,
         expectedDeviceId: deviceId,
+        fromStorage: true,
       );
     } on FormatException {
       throw const CorruptLocationMigration();

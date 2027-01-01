@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Oczekiwanie na sieć",
   "status_waitingNetworkDetail": "Brak dostępnej sieci. VPN sprawdzi połączenie po przywróceniu sieci.",
   "locations_favoriteLoadFailed": "Nie udało się wczytać ulubionych. Spróbuj ponownie.",
-  "locations_favoritesLoading": "Wczytywanie ulubionych…"
+  "locations_favoritesLoading": "Wczytywanie ulubionych…",
+  "diagnostics_retryDisable": "Spróbuj ponownie wyłączyć udostępnianie",
+  "locations_favoriteLimit": "Osiągnięto limit ulubionych lokalizacji. Usuń jedną, aby dodać inną.",
+  "locations_unavailableFavorites": "Niedostępne ulubione lokalizacje"
 }

@@ -45,8 +45,8 @@ internal data class QuickTileSnapshot(
  * The protocol the tile names: the state's, else the profile's; the localized stealth mode name while the state's
  * WireGuard tunnel goes through the stealth engine, as the notification and the application say, and, while the
  * state has no protocol, for a profile that asks for the stealth engine ([profileStealth]), which the tile's click
- * starts (campaign 15/12: after a stealth session, the idle tile said « WireGuard »). An automatic profile stays
- * « WireGuard »: which transport it ends with is not known before it connects.
+ * starts (campaign 15/12: after a stealth session, the idle tile said « WireGuard »). The ready tile uses
+ * the automatic mode's own name when the next transport is not known until it connects.
  * The state's AmneziaWG flag takes precedence over any older saved profile, and AmneziaWG over stealth.
  * Null without a protocol.
  */
@@ -187,22 +187,23 @@ class VpnQuickTileService : TileService() {
             return
         }
         onSystemUiInUse(applicationContext)
+        val runtime = AndroidVpnBridge.obtain(applicationContext)
+        val click = runtime.quickTileClick()
         // unlockAndRun goes through the tile this instance was first bound to: one left behind while the
         // device started answers nothing, and the click would be lost. Unlocked, nothing is to be asked.
-        if (isLocked) unlockAndRun(::runClick) else runClick()
+        if (isLocked) unlockAndRun { runClick(runtime, click) } else runClick(runtime, click)
     }
 
-    private fun runClick() {
+    private fun runClick(runtime: AndroidVpnBridge, click: AndroidVpnBridge.QuickTileClick) {
         if (destroyed) return
-        val runtime = AndroidVpnBridge.obtain(applicationContext)
+        // Never reinterpret a delayed click against the tunnel or profile now in its place.
+        fun stillCurrent() = click == runtime.quickTileClick()
+        if (!stillCurrent()) {
+            requestUpdate(applicationContext)
+            return
+        }
         val state = runtime.quickTileState()
-        val stopping = state.status in setOf(
-            VpnStatus.CONNECTED,
-            VpnStatus.AUTHORIZING,
-            VpnStatus.PREPARING,
-            VpnStatus.CONNECTING,
-            VpnStatus.DISCONNECTING,
-        )
+        val stopping = click.stopping
         // What a system start without a tunnel shows (its wait, its attempts, until the state
         // that replaces it, also once its waiting host is gone) has nothing the settings could
         // stop: the click ends that start in the app, as the app's own stop does.
@@ -218,7 +219,7 @@ class VpnQuickTileService : TileService() {
         // connection through Android's own VPN settings. An OpenVPN recovery with no VPN
         // established reads the permanent VPN as the app knows it (userStopPermanentVpn).
         if (stopping && !stopsRestore && runtime.userStopOpensSettings()) {
-            openVpnSettings(runtime)
+            if (stillCurrent()) openVpnSettings(runtime) else requestUpdate(applicationContext)
             return
         }
         val transitional = state.status in setOf(
@@ -239,7 +240,7 @@ class VpnQuickTileService : TileService() {
         // A stop stays a stop: what it was to stop (a connected tunnel, a
         // tunnel recovery) may end for good while this click reads the
         // permanent VPN, and the bridge then connects nothing (review of E1-E3).
-        runtime.toggleFromQuickTile(stopRestore = stopsRestore, stopping = stopping) { failureCode ->
+        runtime.toggleFromQuickTile(stopRestore = stopsRestore, stopping = stopping, stillCurrent = ::stillCurrent) { failureCode ->
             if (!destroyed) when {
                 failureCode == QUICK_TILE_OPEN_SETTINGS -> openVpnSettings(runtime)
                 // Published as an error too: the app says until when the API holds that renewal.
@@ -305,6 +306,10 @@ class VpnQuickTileService : TileService() {
         val profile = snapshot.profile
         val localized = VpnForegroundService.localizedContext(this)
         val location = state.locationName ?: profile?.locationName
+        val automatic = profile?.automaticAmnezia == true || profile?.wireGuardRequest?.transport == WireGuardTransport.AUTO
+        // An unconfirmed stop still names its live target. The click retries that stop.
+        val nextMode = if (automatic && snapshot.canConnect && state.locationId == null)
+            localized.getString(R.string.vpn_protocol_automatic) else null
         val protocolLabel = quickTileProtocolLabel(
             state, profile?.protocol, profile?.amnezia == true,
             profileStealth = profile?.wireGuardRequest?.transport == WireGuardTransport.STEALTH,
@@ -328,14 +333,15 @@ class VpnQuickTileService : TileService() {
             VpnStatus.ERROR -> if (profile == null && !snapshot.unreadable) {
                 localized.getString(R.string.vpn_tile_setup_required)
             } else {
-                localized.getString(R.string.vpn_tile_interrupted, protocolLabel)
+                val interrupted = localized.getString(R.string.vpn_tile_interrupted, protocolLabel)
+                if (nextMode == null) interrupted else "$interrupted · $nextMode"
             }
             VpnStatus.IDLE -> if (profile == null || !snapshot.canConnect) {
                 localized.getString(R.string.vpn_tile_setup_required)
             } else {
                 localized.getString(
                     R.string.vpn_tile_ready,
-                    protocolLabel,
+                    nextMode ?: protocolLabel,
                     location.orEmpty(),
                 )
             }

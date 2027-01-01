@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">नेटवर्कची प्रतीक्षा करत आहे · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">अपडेट झाल्यापासून ॲपचा कोणत्याही सर्व्हरशी संपर्क झालेला नाही. Android कधीकधी ॲपचे नेटवर्क ब्लॉक करते. डिव्हाइस रीस्टार्ट करा.</string>
+    <string name="vpn_protocol_automatic">स्वयंचलित</string>
 </resources>

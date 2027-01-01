@@ -2605,4 +2605,14 @@ class AppLocalizationsKm extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'កំពុងផ្ទុកចំណូលចិត្ត…';
+
+  @override
+  String get diagnostics_retryDisable => 'ព្យាយាមបិទការចែករំលែកម្តងទៀត';
+
+  @override
+  String get locations_favoriteLimit =>
+      'បញ្ជីចំណូលចិត្តពេញហើយ។ ដកចំណូលចិត្តមួយចេញ ដើម្បីបន្ថែមមួយទៀត។';
+
+  @override
+  String get locations_unavailableFavorites => 'ចំណូលចិត្តដែលមិនអាចប្រើបាន';
 }

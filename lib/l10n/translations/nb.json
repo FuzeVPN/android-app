@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Venter på nettverk",
     "status_waitingNetworkDetail": "Ingen nettverk tilgjengelig. VPN kontrollerer tilkoblingen når nettverket kommer tilbake.",
     "locations_favoriteLoadFailed": "Favoritter kunne ikke lastes inn. Prøv igjen.",
-    "locations_favoritesLoading": "Laster inn favoritter…"
+    "locations_favoritesLoading": "Laster inn favoritter…",
+    "diagnostics_retryDisable": "Prøv å slå av deling igjen",
+    "locations_favoriteLimit": "Du har nådd grensen for antall favoritter. Fjern en favoritt for å legge til en ny.",
+    "locations_unavailableFavorites": "Utilgjengelige favoritter"
   },
   "android": {
     "vpn_notification_channel": "VPN-tilkobling",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Venter på nettverk · %1$s",
     "vpn_tile_waiting_network": "Venter på nettverk · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Appen har ikke fått kontakt med noen server siden oppdateringen: Android blokkerer noen ganger appens nettverkstilgang. Start enheten på nytt."
+    "vpn_network_cut_by_update": "Appen har ikke fått kontakt med noen server siden oppdateringen: Android blokkerer noen ganger appens nettverkstilgang. Start enheten på nytt.",
+    "vpn_protocol_automatic": "Automatisk"
   },
   "countries": {
     "AC": "Ascensionøya",

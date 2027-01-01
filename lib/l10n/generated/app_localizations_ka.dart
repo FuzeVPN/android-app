@@ -2623,4 +2623,14 @@ class AppLocalizationsKa extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'რჩეულები იტვირთება…';
+
+  @override
+  String get diagnostics_retryDisable => 'ხელახლა სცადეთ გაზიარების გამორთვა';
+
+  @override
+  String get locations_favoriteLimit =>
+      'რჩეულების ლიმიტი ამოწურულია. ახლის დასამატებლად წაშალეთ ერთი რჩეული.';
+
+  @override
+  String get locations_unavailableFavorites => 'მიუწვდომელი რჩეულები';
 }

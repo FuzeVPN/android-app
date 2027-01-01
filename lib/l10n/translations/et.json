@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Võrgu ootamine",
     "status_waitingNetworkDetail": "Võrku pole saadaval. VPN kontrollib ühendust, kui võrk taastub.",
     "locations_favoriteLoadFailed": "Lemmikute laadimine ebaõnnestus. Proovi uuesti.",
-    "locations_favoritesLoading": "Lemmikute laadimine…"
+    "locations_favoritesLoading": "Lemmikute laadimine…",
+    "diagnostics_retryDisable": "Proovi jagamine uuesti välja lülitada",
+    "locations_favoriteLimit": "Lemmikute loend on täis. Uue lemmiku lisamiseks eemalda mõni olemasolev.",
+    "locations_unavailableFavorites": "Kättesaamatud lemmikud"
   },
   "android": {
     "vpn_notification_channel": "VPN-ühendus",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Võrgu ootamine · %1$s",
     "vpn_tile_waiting_network": "Võrgu ootamine · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Rakendus pole pärast uuendust ühegi serveriga ühendust saanud: Android blokeerib mõnikord rakenduse võrguühenduse. Taaskäivita seade."
+    "vpn_network_cut_by_update": "Rakendus pole pärast uuendust ühegi serveriga ühendust saanud: Android blokeerib mõnikord rakenduse võrguühenduse. Taaskäivita seade.",
+    "vpn_protocol_automatic": "Automaatne"
   },
   "countries": {
     "AC": "Ascensioni saar",

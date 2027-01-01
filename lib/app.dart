@@ -392,8 +392,7 @@ bool _hasVpnToStop(VpnAppController controller) =>
     switch (controller.presentedTunnelPhase) {
       VpnRuntimePhase.idle => false,
       VpnRuntimePhase.error =>
-        !controller.tunnelState.noTunnelLeft ||
-            controller.canStopHostWithoutTunnel,
+        controller.errorMayHaveTunnel || controller.canStopHostWithoutTunnel,
       _ => true,
     };
 
@@ -418,16 +417,19 @@ class _VpnStatusPanel extends StatelessWidget {
         ),
         const SizedBox(width: 12),
         Expanded(
-          child: Text(
-            context.copy(switch (controller.presentedTunnelPhase) {
+          child: Text(switch (controller.unconfirmedStop) {
+            final stop? => context.copy(
+              stop.titleKey,
+              arguments: stop.arguments,
+            ),
+            null => context.copy(switch (controller.presentedTunnelPhase) {
               VpnRuntimePhase.connected => 'status.connected',
               VpnRuntimePhase.idle => 'status.idle',
               VpnRuntimePhase.disconnecting => 'status.disconnecting',
               VpnRuntimePhase.error => 'status.error',
               _ => 'status.connecting',
             }),
-            key: textKey,
-          ),
+          }, key: textKey),
         ),
       ],
     ),

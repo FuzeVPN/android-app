@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Ağ bekleniyor",
   "status_waitingNetworkDetail": "Kullanılabilir ağ yok. Ağ geri geldiğinde VPN bağlantıyı doğrulayacak.",
   "locations_favoriteLoadFailed": "Favoriler yüklenemedi. Tekrar deneyin.",
-  "locations_favoritesLoading": "Favoriler yükleniyor…"
+  "locations_favoritesLoading": "Favoriler yükleniyor…",
+  "diagnostics_retryDisable": "Paylaşımı kapatmayı yeniden dene",
+  "locations_favoriteLimit": "Favori sınırına ulaştınız. Yeni bir favori eklemek için birini kaldırın.",
+  "locations_unavailableFavorites": "Kullanılamayan favoriler"
 }

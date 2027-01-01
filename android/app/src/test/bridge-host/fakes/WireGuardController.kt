@@ -159,8 +159,12 @@ internal class WireGuardController(
     @Volatile private var stealthCandidates: List<StealthCandidate> = emptyList()
     fun stealthAttempted(): Boolean = stealthAttempted
     fun stealthCandidate(): StealthCandidate? = stealthCandidate.takeIf { HarnessControl.wireGuardUp }
+    fun stealthCandidates(): List<StealthCandidate>? = stealthCandidates.takeIf { stealthCandidate() != null }
     @Volatile var workerNow: () -> Instant = Instant::now
     @Volatile var beforeStealthSwitch: () -> Unit = {}
+    @Volatile var refuseStealthSwitch = false
+    @Volatile var beforeStealthReturn: () -> Unit = {}
+    @Volatile var deferStealthSwitch: ((() -> Unit) -> Unit)? = null
     private var outboundGeneration = 0L
     /**
      * As the engine: RESTART goes back to the first candidate, NEXT to the one after, in a loop; a
@@ -168,7 +172,7 @@ internal class WireGuardController(
      * With [HarnessControl.stealthRestartsExpire], the change completes but the call expires.
      */
     fun restartStealthOutbound(next: Boolean, candidates: List<StealthCandidate>, keepalive: Int,
-                               validUntil: Instant): StealthCandidate? {
+                               validUntil: Instant, completed: (Boolean) -> Unit): StealthCandidate? {
         if (candidates.isEmpty()) return null
         if (!workerNow().isBefore(validUntil)) throw VpnNativeException("stealth_entries_unavailable")
         HarnessControl.stealthRestarts += if (next) "next" else "restart"
@@ -178,9 +182,21 @@ internal class WireGuardController(
         val renewed = candidates != stealthCandidates
         val index = if (next && !renewed) (stealthCandidates.indexOf(current) + 1) % candidates.size else 0
         beforeStealthSwitch()
-        outboundGeneration++
-        stealthCandidates = candidates
-        stealthCandidate = candidates[index]
+        if (refuseStealthSwitch) {
+            completed(false)
+            return null
+        }
+        fun install() {
+            outboundGeneration++
+            stealthCandidates = candidates
+            stealthCandidate = candidates[index]
+            completed(true)
+        }
+        deferStealthSwitch?.let {
+            it(::install)
+            throw java.util.concurrent.TimeoutException("stealth switch still running")
+        }
+        install()
         if (HarnessControl.stealthRestartsExpire) throw java.util.concurrent.TimeoutException("stealth switch expired")
         return candidates[index]
     }
@@ -210,6 +226,7 @@ internal class WireGuardController(
      */
     fun returnStealthTunnelToNode(endpoint: String): Boolean {
         if (stealthCandidate == null || !HarnessControl.wireGuardUp) return false
+        beforeStealthReturn()
         HarnessControl.stealthReturnsToNode += endpoint
         outboundGeneration++
         stealthCandidate = null

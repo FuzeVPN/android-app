@@ -107,6 +107,55 @@ void main() {
     expect(_requests(h), <String>['GET']);
   });
 
+  for (final refusal in [
+    _refusal(404, 'not_found'),
+    _refusal(409, 'account_login_required'),
+  ]) {
+    test('a refresh withdrawing SmartDNS drops the state and queued change '
+        '(${refusal.code})', () async {
+      final h = await _loaded();
+      addTearDown(h.close);
+      final release = Completer<void>();
+      h.api.onSmartDns = (_) async {
+        await release.future;
+        throw refusal;
+      };
+      final read = h.controller.refreshSmartDns();
+      final save = h.controller.chooseSmartDnsNode('london-01');
+      expect(h.controller.smartDnsChoice, 'london-01');
+      release.complete();
+      await Future.wait([read, save]);
+      expect(h.controller.isSignedIn, isTrue);
+      expect(h.controller.supportsSmartDns, isFalse);
+      expect(h.controller.smartDns, isNull);
+      expect(h.controller.smartDnsCurrentIp, isNull);
+      expect(h.controller.smartDnsChoice, isNull);
+      expect(h.controller.smartDnsFailure, isNull);
+      expect(h.controller.smartDnsBusy, isFalse);
+      await h.controller.refreshSmartDns();
+      expect(_requests(h), <String>['GET', 'GET']);
+    });
+
+    test('SmartDNS withdrawn while saving clears the loaded state '
+        '(${refusal.code})', () async {
+      final h = await _loaded();
+      addTearDown(h.close);
+      h.api.onRemoveSmartDnsIp = (_) async => throw refusal;
+      await h.controller.removeSmartDnsIp();
+      expect(h.controller.isSignedIn, isTrue);
+      expect(h.controller.supportsSmartDns, isFalse);
+      expect(h.controller.smartDns, isNull);
+      expect(h.controller.smartDnsChoice, isNull);
+      expect(h.controller.smartDnsCurrentIp, isNull);
+      expect(h.controller.smartDnsFailure, isNull);
+      expect(h.controller.smartDnsLoadFailed, isFalse);
+      await h.controller.authorizeSmartDnsIp();
+      await h.controller.chooseSmartDnsNode('london-01');
+      await h.controller.removeSmartDnsIp();
+      expect(_requests(h), <String>['GET', 'DELETE']);
+    });
+  }
+
   test('a refused access ends the session like any account request', () async {
     final h = await _signedInAccount();
     addTearDown(h.close);

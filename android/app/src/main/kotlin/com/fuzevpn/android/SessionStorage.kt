@@ -11,13 +11,15 @@ internal fun SecureKeystoreStore.readSlot(slot: SecureStorageSlot) = read(slot.s
 internal fun SecureKeystoreStore.writeSlot(slot: SecureStorageSlot, value: String) = write(slot.scope, slot.key, value)
 internal fun SecureKeystoreStore.deleteSlot(slot: SecureStorageSlot) = delete(slot.scope, slot.key)
 
-// A missing Keystore key makes an existing session or guest credential permanently unreadable.
-// A temporarily unavailable Keystore must still be retried.
+// The channel carries an error code only. A missing key makes an encrypted value
+// permanently unreadable, while a temporarily unavailable Keystore can be retried.
 internal inline fun <T> sessionRead(read: () -> T): T = try {
     read()
 } catch (error: SecureStorageException) {
     throw if (error.keyMissing) SecureStorageException("secure_storage_corrupt", error) else error
 }
+
+internal fun storageReadOperation(read: () -> Any?) = BridgeOperation { sessionRead(read) }
 
 /**
  * One per process. Session access, the renewal pair and the resume record must
@@ -47,17 +49,16 @@ internal class SessionStorage(
 
     // Account replacement and sign-out also own the tunnel. Only local operations belong here.
     fun operation(call: MethodCall, ticket: Long): BridgeOperation? {
-        fun read(action: () -> Any?) = BridgeOperation { sessionRead(action) }
         fun write(action: () -> Unit) = writeOperation { sessionLifecycle.mutate(ticket, action = action) }
 
         return when (call.method) {
-            "storageReadSession" -> read(::readStoredSession)
-            "storageReadSessionBinding" -> read(::readStoredSessionBinding)
-            "storageReadCurrentDevice" -> read { store.readSlot(SecureStorageKeyPolicy.currentDevice(call.requireAccountId())) }
+            "storageReadSession" -> storageReadOperation(::readStoredSession)
+            "storageReadSessionBinding" -> storageReadOperation(::readStoredSessionBinding)
+            "storageReadCurrentDevice" -> storageReadOperation { store.readSlot(SecureStorageKeyPolicy.currentDevice(call.requireAccountId())) }
             "storageWritePendingSession" -> write {
                 store.writeSlot(SecureStorageKeyPolicy.pendingSession(), call.requireMap().requiredString(PAYLOAD))
             }
-            "storageReadGuestCredential", "storageReadPendingGuestCredential" -> read {
+            "storageReadGuestCredential", "storageReadPendingGuestCredential" -> storageReadOperation {
                 guestCredentials.readCredential(pending = call.method == "storageReadPendingGuestCredential")
             }
             "storageWriteGuestCredential", "storageWritePendingGuestCredential" -> write {
@@ -65,15 +66,15 @@ internal class SessionStorage(
                     pending = call.method == "storageWritePendingGuestCredential")
             }
             "storageClearGuestCredentials" -> write { guestCredentials.clear() }
-            "storageReadGuestAutoResume" -> read { guestCredentials.readAutoResume() }
+            "storageReadGuestAutoResume" -> storageReadOperation { guestCredentials.readAutoResume() }
             "storageWriteGuestAutoResume" -> writeOperation {
                 val enabled = call.requireMap()["enabled"] as? Boolean ?: throw VpnNativeException("invalid_arguments")
                 sessionLifecycle.mutate(ticket) { guestCredentials.writeAutoResume(enabled) }
             }
-            "storageReadGuestOnboardingCompleted" -> BridgeOperation { guestOnboarding.readCompleted(call.requireAccountId()) }
+            "storageReadGuestOnboardingCompleted" -> storageReadOperation { guestOnboarding.readCompleted(call.requireAccountId()) }
             "storageWriteGuestOnboardingCompleted" -> write { guestOnboarding.complete(call.requireAccountId()) }
             // Only the possible migration of a former flag needs the session fence.
-            "storageReadVerificationNeeded" -> BridgeOperation {
+            "storageReadVerificationNeeded" -> storageReadOperation {
                 verification.read(call.requireAccountId()) { move -> sessionLifecycle.mutate(ticket) { move() } }
             }
             "storageWriteVerificationNeeded" -> write {

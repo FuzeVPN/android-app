@@ -290,7 +290,7 @@ extension VpnSmartDns on VpnAppController {
       if (answer.value case final SmartDnsStatus status) {
         if (!applied(status)) state.failure = otherwise(status);
       } else if (answer.smartDnsAbsent) {
-        state.absent = true;
+        _withdrawSmartDns(state);
       } else if (answer.unconfirmed) {
         await _readSmartDns(
           state,
@@ -391,12 +391,20 @@ extension VpnSmartDns on VpnAppController {
     state.withoutIpv4 = withoutIpv4;
     if (answer.value != null) return true;
     if (answer.smartDnsAbsent) {
-      state.absent = true;
+      _withdrawSmartDns(state);
     } else {
       if (!keepOnFailure) state.status = null;
       state.loadFailed = true;
     }
     return false;
+  }
+
+  /// Keep only the absence for this session. A pending change waiting for a
+  /// read to finish still refers to the previous state and cannot proceed.
+  void _withdrawSmartDns(_SmartDnsState state) {
+    if (identical(state, _smartDns)) {
+      _smartDnsState = _SmartDnsState(state.lineage, absent: true);
+    }
   }
 
   /// Sends [request] and keeps the state it answers in [state], with the VPNs
@@ -456,7 +464,7 @@ extension on _AccountSettingAnswer<SmartDnsStatus> {
 
 /// What this app knows of SmartDNS during one account session.
 class _SmartDnsState {
-  _SmartDnsState(this.lineage, {this.access});
+  _SmartDnsState(this.lineage, {this.access, this.absent = false});
 
   final Object lineage;
 
@@ -491,7 +499,7 @@ class _SmartDnsState {
   bool serverChange = false;
 
   /// The server does not offer it to this session.
-  bool absent = false;
+  final bool absent;
 
   bool get saving => pendingChoice != null || authorizingIp || removingIp;
 

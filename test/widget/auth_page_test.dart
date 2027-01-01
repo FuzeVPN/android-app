@@ -597,7 +597,7 @@ Widget _testApp(
   localeListResolutionCallback: AppLanguages.resolve,
   localizationsDelegates: AppLocalizationDelegates.all,
   theme: FuzeVpnTheme.light(),
-  home: AuthenticationPage(controller: controller),
+  home: AuthenticationPage.withRegistration(controller: controller),
 );
 
 VpnAppController _controller({VpnApiRepository? api}) => VpnAppController(

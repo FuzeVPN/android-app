@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Čekání na síť",
   "status_waitingNetworkDetail": "Žádná síť není dostupná. VPN ověří připojení po obnovení sítě.",
   "locations_favoriteLoadFailed": "Oblíbené se nepodařilo načíst. Zkuste to znovu.",
-  "locations_favoritesLoading": "Načítání oblíbených…"
+  "locations_favoritesLoading": "Načítání oblíbených…",
+  "diagnostics_retryDisable": "Zkusit znovu vypnout sdílení",
+  "locations_favoriteLimit": "Dosáhli jste limitu oblíbených lokalit. Chcete-li přidat další, jednu odeberte.",
+  "locations_unavailableFavorites": "Nedostupné oblíbené lokality"
 }

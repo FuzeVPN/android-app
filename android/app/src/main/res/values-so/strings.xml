@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">Shabakad ayaa la sugayaa · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">Barnaamijku ma gaadhin wax server ah tan iyo cusboonaysiintii: Android mararka qaarkood wuxuu xannibaa shabakadda barnaamijka. Dib u bilow aaladda.</string>
+    <string name="vpn_protocol_automatic">Toos ah</string>
 </resources>

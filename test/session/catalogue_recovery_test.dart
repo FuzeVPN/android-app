@@ -441,6 +441,40 @@ void main() {
   });
 
   group('D1 phase 1a the startup catalogue beside the restoration', () {
+    test('Retry-After outlives startup and holds only the catalogue', () async {
+      var now = Duration.zero;
+      final h = SessionHarness(storageClock: () => now);
+      addTearDown(h.close);
+      h.store.activeUser = accountB.userId;
+      h.store.accountSessions[accountB.userId] = session('token-b');
+      h.api.locationsFailure = const ApiException(
+        statusCode: 429,
+        errorCode: 'rate_limited',
+        retryAfterSeconds: 90,
+      );
+      await h.controller.initialize();
+      await pumpEventQueue();
+      expect(h.controller.isSignedIn, isTrue);
+      expect(h.api.deviceTokens, isNotEmpty);
+      expect(h.api.locationCalls, 1);
+
+      h.api.locationsFailure = null;
+      now = const Duration(milliseconds: 89999);
+      await h.controller.onAppResumed();
+      await pumpEventQueue();
+      await h.controller.refreshLocations();
+      expect(h.api.locationCalls, 1);
+      expect(h.controller.notice?.arguments['seconds'], 1);
+      expect(h.controller.locations, isEmpty);
+
+      now = const Duration(seconds: 90);
+      await h.controller.onAppResumed();
+      await pumpEventQueue();
+      expect(h.api.locationCalls, 2);
+      expect(h.controller.locations, isNotEmpty);
+      expect(h.controller.notice, isNull);
+    });
+
     test('a catalogue failure arriving after a completed orphan cleanup '
         'does not restore a notice', () async {
       final h = SessionHarness();

@@ -14,11 +14,13 @@ import 'package:fuzevpn_android/features/home/home_shell.dart';
 import 'package:fuzevpn_android/l10n/generated/app_localizations.dart';
 import 'package:fuzevpn_android/native_vpn_bridge.dart';
 
+import '../support/language_picker.dart';
 import '../support/television_reading.dart';
+import '../support/ui_capture.dart';
 
 void main() {
   setUpAll(() async {
-    if (!const bool.fromEnvironment('FUZEVPN_REVIEW_FONTS')) return;
+    if (!useReviewFonts) return;
     TestWidgetsFlutterBinding.ensureInitialized();
     await (FontLoader(
       'Archivo',
@@ -85,7 +87,7 @@ void main() {
         expect(tester.takeException(), isNull);
         await expectLater(
           find.byType(Scaffold),
-          matchesGoldenFile(_goldenPath(image)),
+          matchesGoldenFile(uiCapture.path(image)),
         );
         await _tapVisible(
           tester,
@@ -98,7 +100,7 @@ void main() {
         expect(h.store.session, isNotNull);
         expect(tester.takeException(), isNull);
       },
-      tags: 'golden',
+      tags: uiCapture.tag,
     );
   }
 
@@ -116,11 +118,7 @@ void main() {
       find.byKey(const ValueKey('restoration-language-settings')),
     );
     await tester.pumpAndSettle();
-    final english = find.byKey(const ValueKey('language-en'));
-    await tester.ensureVisible(english);
-    await tester.pumpAndSettle();
-    await tester.tap(english);
-    await tester.pumpAndSettle();
+    await tapLanguage(tester, 'en');
     expect(h.preferences.language, 'en');
     expect(h.controller.locale, const Locale('en'));
     expect(h.controller.hasPendingAccountRestoration, isTrue);
@@ -700,11 +698,6 @@ void _restorationTest(
     }
   }, tags: tags);
 }
-
-String _goldenPath(String file) =>
-    const bool.fromEnvironment('FUZEVPN_REVIEW_FONTS')
-    ? '../../build/reports/ui-previews/$file'
-    : 'goldens/$file';
 
 Future<void> _settleRestorationImages(WidgetTester tester) async {
   final images = tester.widgetList<Image>(find.byType(Image)).toList();

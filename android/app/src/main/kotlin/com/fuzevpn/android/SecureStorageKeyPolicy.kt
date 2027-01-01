@@ -23,6 +23,7 @@ internal enum class SecureAppPreference(internal val storageKey: String) {
     VPN_DISCLOSURE_VERSION("fuzevpn.preference.vpn.disclosure_version"),
     // Successful connections and Google Play review requests, written by Flutter (opaque here).
     REVIEW_PROMPT("fuzevpn.preference.review.prompt"),
+    REVIEW_PREVIOUS("fuzevpn.preference.review.previous"),
     // Apps kept out of the VPN (split tunneling): a JSON list of package names, see SplitTunnelPolicy.
     EXCLUDED_APPS("fuzevpn.preference.vpn.excluded_apps"),
 }
@@ -62,7 +63,8 @@ internal object SecureStorageKeyPolicy {
     private const val OPENVPN_CSR_SUFFIX = ".csr"
     private val CONFIRMED = setOf(WIREGUARD_PRIVATE, AMNEZIA_PRIVATE, SESSION_RENEWAL_PENDING,
         GUEST_CREDENTIAL, GUEST_PENDING_CREDENTIAL,
-        SecureAppPreference.EXCLUDED_APPS.storageKey, SecureAppPreference.FAVORITE_LOCATIONS.storageKey)
+        SecureAppPreference.EXCLUDED_APPS.storageKey, SecureAppPreference.FAVORITE_LOCATIONS.storageKey,
+        SecureAppPreference.REVIEW_PROMPT.storageKey)
     private val safeIdentifier = Regex("[A-Za-z0-9._-]{1,160}")
     private val accountScopePattern = Regex("account_[a-f0-9]{48}")
     private val globalSessionKeys = setOf(
@@ -132,7 +134,8 @@ internal object SecureStorageKeyPolicy {
      * They leave this device after their write (the private keys and OpenVPN requests whose public half is enrolled,
      * a renewal request, a guest credential), and the server remembers what it received: a value kept in memory
      * alone would be sent by the next try, then lost with the process. The app also takes the excluded apps and the
-     * favorite locations back to their last saved list.
+     * favorite locations back to their last saved list. A review reservation must reach disk before Play is
+     * called. A refused reservation cannot be counted by a later write.
      *
      * Every other refused write keeps applying, and a later commit saves it: an answer of the server replaces a
      * value that is dead there (a renewed session, a device id), and the app says that a refused choice (theme,

@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">Սպասում է ցանցին · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">Թարմացումից հետո հավելվածը ոչ մի սերվերի հետ կապ չի հաստատել։ Android-ը երբեմն արգելափակում է հավելվածի ցանցային կապը։ Վերագործարկեք սարքը։</string>
+    <string name="vpn_protocol_automatic">Ավտոմատ</string>
 </resources>

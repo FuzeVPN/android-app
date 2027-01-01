@@ -268,6 +268,12 @@ internal class QuickTileProfileStore(
         }
     }
 
+    /** A device commit removed this slot outside this store. */
+    fun withdrawnByCommit() {
+        left = null
+        onChanged()
+    }
+
     /**
      * This slot, when it holds a profile of the same device for another place than [locationId]. A device has one
      * place on the server: once it is moved to [locationId], the node of the former no longer knows it.

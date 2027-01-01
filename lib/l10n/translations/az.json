@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Şəbəkə gözlənilir",
     "status_waitingNetworkDetail": "Şəbəkə əlçatan deyil. Şəbəkə bərpa olunduqda VPN bağlantını yoxlayacaq.",
     "locations_favoriteLoadFailed": "Sevimlilər yüklənə bilmədi. Yenidən cəhd edin.",
-    "locations_favoritesLoading": "Sevimlilər yüklənir…"
+    "locations_favoritesLoading": "Sevimlilər yüklənir…",
+    "diagnostics_retryDisable": "Paylaşımı söndürməyə yenidən cəhd edin",
+    "locations_favoriteLimit": "Sevimlilər limiti dolub. Başqa məkan əlavə etmək üçün birini sevimlilərdən çıxarın.",
+    "locations_unavailableFavorites": "Əlçatan olmayan sevimlilər"
   },
   "android": {
     "vpn_notification_channel": "VPN bağlantısı",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Şəbəkə gözlənilir · %1$s",
     "vpn_tile_waiting_network": "Şəbəkə gözlənilir · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Tətbiq yeniləndikdən sonra heç bir serverə qoşula bilməyib: Android bəzən onun şəbəkəyə çıxışını bloklayır. Cihazı yenidən başladın."
+    "vpn_network_cut_by_update": "Tətbiq yeniləndikdən sonra heç bir serverə qoşula bilməyib: Android bəzən onun şəbəkəyə çıxışını bloklayır. Cihazı yenidən başladın.",
+    "vpn_protocol_automatic": "Avtomatik"
   },
   "countries": {
     "AC": "Askenson adası",

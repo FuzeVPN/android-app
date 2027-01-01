@@ -43,7 +43,7 @@ class VpnNotificationTextTest {
 
     // Campaign 15/12: after a stealth session ended by a disconnection, the idle tile said « Prêt · WireGuard »
     // while its click started stealth again. The idle tile names the transport its profile asks for: stealth
-    // for a stealth profile, « WireGuard » for an automatic or direct one; a state with a protocol says its own.
+    // for a stealth profile and « WireGuard » for a direct one. Automatic is rendered separately by the tile.
     @Test fun theIdleTileNamesTheStealthTransportItsProfileAsksFor() {
         val idle = VpnState(VpnStatus.IDLE)
         assertEquals("Stealth", quickTileProtocolLabel(idle, VpnProtocol.WIREGUARD, profileStealth = true))

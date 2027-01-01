@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Очікування мережі",
     "status_waitingNetworkDetail": "Немає доступної мережі. VPN перевірить з’єднання після відновлення мережі.",
     "locations_favoriteLoadFailed": "Не вдалося завантажити обране. Спробуйте ще раз.",
-    "locations_favoritesLoading": "Завантаження обраного…"
+    "locations_favoritesLoading": "Завантаження обраного…",
+    "diagnostics_retryDisable": "Повторити спробу вимкнення",
+    "locations_favoriteLimit": "Досягнуто ліміту вибраного. Видаліть одне розташування з вибраного, щоб додати інше.",
+    "locations_unavailableFavorites": "Недоступні розташування у вибраному"
   },
   "android": {
     "vpn_notification_channel": "VPN-з’єднання",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Очікування мережі · %1$s",
     "vpn_tile_waiting_network": "Очікування мережі · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "З моменту оновлення застосунок не зв’язався з жодним сервером. Android іноді блокує йому доступ до мережі. Перезавантажте пристрій."
+    "vpn_network_cut_by_update": "З моменту оновлення застосунок не зв’язався з жодним сервером. Android іноді блокує йому доступ до мережі. Перезавантажте пристрій.",
+    "vpn_protocol_automatic": "Автоматично"
   },
   "countries": {
     "AC": "Острів Вознесіння",

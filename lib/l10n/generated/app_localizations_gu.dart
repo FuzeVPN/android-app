@@ -2594,4 +2594,16 @@ class AppLocalizationsGu extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'મનપસંદ લોડ થઈ રહ્યાં છે…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'શેર કરવાનું બંધ કરવા માટે ફરી પ્રયાસ કરો';
+
+  @override
+  String get locations_favoriteLimit =>
+      'મનપસંદ સ્થાનોની સૂચિ ભરાઈ ગઈ છે. બીજું સ્થાન ઉમેરવા માટે એક સ્થાન દૂર કરો.';
+
+  @override
+  String get locations_unavailableFavorites =>
+      'ઉપલબ્ધ ન હોય તેવાં મનપસંદ સ્થાનો';
 }

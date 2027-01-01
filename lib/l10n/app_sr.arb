@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Чека се мрежа",
   "status_waitingNetworkDetail": "Мрежа није доступна. VPN ће проверити везу када се мрежа поново успостави.",
   "locations_favoriteLoadFailed": "Омиљене није могуће учитати. Покушајте поново.",
-  "locations_favoritesLoading": "Учитавање омиљених…"
+  "locations_favoritesLoading": "Учитавање омиљених…",
+  "diagnostics_retryDisable": "Покушај поново да искључиш дељење",
+  "locations_favoriteLimit": "Достигнут је максималан број омиљених локација. Уклоните једну да бисте додали другу.",
+  "locations_unavailableFavorites": "Недоступне омиљене локације"
 }

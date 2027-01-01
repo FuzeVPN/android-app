@@ -833,7 +833,10 @@
     "status_waitingNetwork": "等待網路",
     "status_waitingNetworkDetail": "沒有可用網路。網路恢復後，VPN 將驗證連線。",
     "locations_favoriteLoadFailed": "無法載入收藏。請重試。",
-    "locations_favoritesLoading": "正在載入收藏…"
+    "locations_favoritesLoading": "正在載入收藏…",
+    "diagnostics_retryDisable": "重新嘗試關閉分享",
+    "locations_favoriteLimit": "我的最愛已達數量上限。請先移除一個項目，再新增其他項目。",
+    "locations_unavailableFavorites": "我的最愛中無法使用的項目"
   },
   "android": {
     "vpn_notification_channel": "VPN 連線",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "等待網路 · %1$s",
     "vpn_tile_waiting_network": "等待網路 · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "應用程式自更新以來，尚未連上任何伺服器：Android 有時會封鎖其網路。請重新啟動裝置。"
+    "vpn_network_cut_by_update": "應用程式自更新以來，尚未連上任何伺服器：Android 有時會封鎖其網路。請重新啟動裝置。",
+    "vpn_protocol_automatic": "自動"
   },
   "countries": {
     "AC": "阿森松島",

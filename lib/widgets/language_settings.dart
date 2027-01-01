@@ -20,6 +20,10 @@ class LanguageSettings extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final language = AppLanguages.find(
+      locale ?? (compact ? Localizations.localeOf(context) : null),
+    );
+    final label = Text(language?.name ?? context.copy('language.system'));
     if (compact) {
       return TextButton.icon(
         style: TextButton.styleFrom(
@@ -28,16 +32,14 @@ class LanguageSettings extends StatelessWidget {
         ),
         onPressed: () => _showPicker(context),
         icon: const Icon(Icons.language),
-        label: Text(
-          _languageLabel(context, locale ?? Localizations.localeOf(context)),
-        ),
+        label: label,
       );
     }
     return ListTile(
       minVerticalPadding: 16,
-      leading: _LanguageFlag(locale: locale),
+      leading: _LanguageFlag(country: language?.flag),
       title: Text(context.copy('settings.language')),
-      subtitle: Text(_languageLabel(context, locale)),
+      subtitle: label,
       trailing: const Icon(Icons.chevron_right),
       onTap: () => _showPicker(context),
     );
@@ -54,48 +56,33 @@ class LanguageSettings extends StatelessWidget {
         constraints: BoxConstraints(
           maxHeight: MediaQuery.sizeOf(sheetContext).height * .8,
         ),
-        child: SingleChildScrollView(
-          padding: const EdgeInsets.fromLTRB(12, 0, 12, 20),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: <Widget>[
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 16),
-                child: FuzePageHeader(
-                  title: sheetContext.copy('settings.language'),
-                  compact: true,
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 12),
+          child: CustomScrollView(
+            slivers: [
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(horizontal: 16),
+                  child: FuzePageHeader(
+                    title: sheetContext.copy('settings.language'),
+                    compact: true,
+                  ),
                 ),
               ),
-              for (final choice in <Locale?>[
-                null,
-                ...AppLanguages.sorted.map((language) => language.locale),
-              ])
-                ListTile(
-                  key: ValueKey(
-                    'language-${choice?.toLanguageTag() ?? 'system'}',
-                  ),
-                  minVerticalPadding: 14,
-                  shape: RoundedRectangleBorder(
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  leading: _LanguageFlag(locale: choice),
-                  title: Text(_languageLabel(sheetContext, choice)),
-                  trailing: locale == choice
-                      ? const Icon(Icons.check_circle)
-                      : null,
-                  selected: locale == choice,
-                  onTap: () {
-                    Navigator.of(sheetContext).pop();
-                    onChanged(choice);
-                  },
-                ),
-              Padding(
-                padding: const EdgeInsets.fromLTRB(16, 16, 16, 0),
-                child: Text(
-                  sheetContext.copy('settings.languageDescription'),
-                  style: Theme.of(sheetContext).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(sheetContext).colorScheme.onSurfaceVariant,
+              SliverList.builder(
+                itemCount: AppLanguages.sorted.length + 1,
+                itemBuilder: _buildChoice,
+              ),
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.fromLTRB(16, 16, 16, 20),
+                  child: Text(
+                    sheetContext.copy('settings.languageDescription'),
+                    style: Theme.of(sheetContext).textTheme.bodySmall?.copyWith(
+                      color: Theme.of(
+                        sheetContext,
+                      ).colorScheme.onSurfaceVariant,
+                    ),
                   ),
                 ),
               ),
@@ -105,23 +92,38 @@ class LanguageSettings extends StatelessWidget {
       ),
     ),
   );
+
+  Widget _buildChoice(BuildContext context, int index) {
+    final language = index == 0 ? null : AppLanguages.sorted[index - 1];
+    final selected = locale == language?.locale;
+    return ListTile(
+      key: ValueKey('language-${language?.tag ?? 'system'}'),
+      minVerticalPadding: 14,
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
+      leading: _LanguageFlag(country: language?.flag),
+      title: Text(language?.name ?? context.copy('language.system')),
+      trailing: selected ? const Icon(Icons.check_circle) : null,
+      selected: selected,
+      onTap: () {
+        Navigator.of(context).pop();
+        onChanged(language?.locale);
+      },
+    );
+  }
 }
 
-String _languageLabel(BuildContext context, Locale? locale) =>
-    AppLanguages.find(locale)?.name ?? context.copy('language.system');
-
 class _LanguageFlag extends StatelessWidget {
-  const _LanguageFlag({required this.locale});
-  final Locale? locale;
+  const _LanguageFlag({required this.country});
+  final String? country;
 
   @override
   Widget build(BuildContext context) {
-    final country = AppLanguages.find(locale)?.flag;
+    final code = country;
     return SizedBox(
       width: 28,
-      child: country == null
+      child: code == null
           ? const Icon(Icons.language)
-          : CountryFlag(countryCode: country, width: 28, height: 21),
+          : CountryFlag(countryCode: code, width: 28, height: 21),
     );
   }
 }

@@ -831,5 +831,8 @@
   "status_waitingNetwork": "नेटवर्कची प्रतीक्षा करत आहे",
   "status_waitingNetworkDetail": "कोणतेही नेटवर्क उपलब्ध नाही. नेटवर्क परत आल्यावर VPN कनेक्शनची पडताळणी करेल.",
   "locations_favoriteLoadFailed": "आवडती स्थाने लोड करता आली नाहीत. पुन्हा प्रयत्न करा.",
-  "locations_favoritesLoading": "आवडती स्थाने लोड होत आहेत…"
+  "locations_favoritesLoading": "आवडती स्थाने लोड होत आहेत…",
+  "diagnostics_retryDisable": "शेअर करणे बंद करण्यासाठी पुन्हा प्रयत्न करा",
+  "locations_favoriteLimit": "आवडत्या स्थानांची यादी भरली आहे. दुसरे स्थान जोडण्यासाठी एक स्थान काढा.",
+  "locations_unavailableFavorites": "उपलब्ध नसलेली आवडती स्थाने"
 }

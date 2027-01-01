@@ -2612,4 +2612,14 @@ class AppLocalizationsKn extends AppLocalizations {
   @override
   String get locations_favoritesLoading =>
       'ಮೆಚ್ಚಿನವುಗಳನ್ನು ಲೋಡ್ ಮಾಡಲಾಗುತ್ತಿದೆ…';
+
+  @override
+  String get diagnostics_retryDisable => 'ಹಂಚಿಕೆಯನ್ನು ನಿಲ್ಲಿಸಲು ಮರುಪ್ರಯತ್ನಿಸಿ';
+
+  @override
+  String get locations_favoriteLimit =>
+      'ಮೆಚ್ಚಿನವುಗಳ ಮಿತಿ ತಲುಪಿದೆ. ಇನ್ನೊಂದನ್ನು ಸೇರಿಸಲು ಮೆಚ್ಚಿನವುಗಳಿಂದ ಒಂದನ್ನು ತೆಗೆದುಹಾಕಿ.';
+
+  @override
+  String get locations_unavailableFavorites => 'ಲಭ್ಯವಿಲ್ಲದ ಮೆಚ್ಚಿನವುಗಳು';
 }

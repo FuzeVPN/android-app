@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Warten auf Netzwerk",
   "status_waitingNetworkDetail": "Kein Netzwerk verfügbar. Das VPN prüft die Verbindung, sobald das Netzwerk zurückkehrt.",
   "locations_favoriteLoadFailed": "Favoriten konnten nicht geladen werden. Erneut versuchen.",
-  "locations_favoritesLoading": "Favoriten werden geladen…"
+  "locations_favoritesLoading": "Favoriten werden geladen…",
+  "diagnostics_retryDisable": "Deaktivierung erneut versuchen",
+  "locations_favoriteLimit": "Die Favoritenliste ist voll. Entfernen Sie einen Favoriten, um einen anderen hinzuzufügen.",
+  "locations_unavailableFavorites": "Nicht verfügbare Favoriten"
 }

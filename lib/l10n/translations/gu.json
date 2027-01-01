@@ -833,7 +833,10 @@
     "status_waitingNetwork": "નેટવર્કની રાહ જોવાઈ રહી છે",
     "status_waitingNetworkDetail": "કોઈ નેટવર્ક ઉપલબ્ધ નથી. નેટવર્ક પાછું આવશે ત્યારે VPN કનેક્શન ચકાસશે.",
     "locations_favoriteLoadFailed": "મનપસંદ લોડ કરી શકાયાં નથી. ફરી પ્રયાસ કરો.",
-    "locations_favoritesLoading": "મનપસંદ લોડ થઈ રહ્યાં છે…"
+    "locations_favoritesLoading": "મનપસંદ લોડ થઈ રહ્યાં છે…",
+    "diagnostics_retryDisable": "શેર કરવાનું બંધ કરવા માટે ફરી પ્રયાસ કરો",
+    "locations_favoriteLimit": "મનપસંદ સ્થાનોની સૂચિ ભરાઈ ગઈ છે. બીજું સ્થાન ઉમેરવા માટે એક સ્થાન દૂર કરો.",
+    "locations_unavailableFavorites": "ઉપલબ્ધ ન હોય તેવાં મનપસંદ સ્થાનો"
   },
   "android": {
     "vpn_notification_channel": "VPN કનેક્શન",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "નેટવર્કની રાહ જોવાઈ રહી છે · %1$s",
     "vpn_tile_waiting_network": "નેટવર્કની રાહ જોવાઈ રહી છે · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "અપડેટ થયા પછી ઍપ કોઈ પણ સર્વર સુધી પહોંચી શકી નથી. Android ક્યારેક ઍપનું નેટવર્ક બ્લૉક કરે છે. ડિવાઇસ ફરી શરૂ કરો."
+    "vpn_network_cut_by_update": "અપડેટ થયા પછી ઍપ કોઈ પણ સર્વર સુધી પહોંચી શકી નથી. Android ક્યારેક ઍપનું નેટવર્ક બ્લૉક કરે છે. ડિવાઇસ ફરી શરૂ કરો.",
+    "vpn_protocol_automatic": "સ્વચાલિત"
   },
   "countries": {
     "AC": "એસેન્શન આઇલેન્ડ",

@@ -2614,4 +2614,14 @@ class AppLocalizationsSr extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Учитавање омиљених…';
+
+  @override
+  String get diagnostics_retryDisable => 'Покушај поново да искључиш дељење';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Достигнут је максималан број омиљених локација. Уклоните једну да бисте додали другу.';
+
+  @override
+  String get locations_unavailableFavorites => 'Недоступне омиљене локације';
 }

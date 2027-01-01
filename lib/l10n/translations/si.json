@@ -833,7 +833,10 @@
     "status_waitingNetwork": "ජාලය සඳහා බලා සිටිමින්",
     "status_waitingNetworkDetail": "ජාලයක් ලබා ගත නොහැක. ජාලය නැවත ලැබුණු විට VPN මගින් සම්බන්ධතාව පරීක්ෂා කරයි.",
     "locations_favoriteLoadFailed": "ප්‍රියතම පූරණය කළ නොහැකි විය. නැවත උත්සාහ කරන්න.",
-    "locations_favoritesLoading": "ප්‍රියතම පූරණය වෙමින්…"
+    "locations_favoritesLoading": "ප්‍රියතම පූරණය වෙමින්…",
+    "diagnostics_retryDisable": "බෙදා ගැනීම අක්‍රිය කිරීමට නැවත උත්සාහ කරන්න",
+    "locations_favoriteLimit": "ප්‍රියතම ලැයිස්තුව පිරී ඇත. තවත් ස්ථානයක් එක් කිරීමට එක් ස්ථානයක් ඉවත් කරන්න.",
+    "locations_unavailableFavorites": "ලබා ගත නොහැකි ප්‍රියතම ස්ථාන"
   },
   "android": {
     "vpn_notification_channel": "VPN සම්බන්ධතාව",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "ජාලය සඳහා බලා සිටිමින් · %1$s",
     "vpn_tile_waiting_network": "ජාලය සඳහා බලා සිටිමින් · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "යාවත්කාලීන වූ පසු යෙදුමට කිසිදු සේවාදායකයකට සම්බන්ධ වීමට නොහැකි වී ඇත. Android ඇතැම් විට යෙදුමේ ජාලය අවහිර කරයි. උපාංගය යළි අරඹන්න."
+    "vpn_network_cut_by_update": "යාවත්කාලීන වූ පසු යෙදුමට කිසිදු සේවාදායකයකට සම්බන්ධ වීමට නොහැකි වී ඇත. Android ඇතැම් විට යෙදුමේ ජාලය අවහිර කරයි. උපාංගය යළි අරඹන්න.",
+    "vpn_protocol_automatic": "ස්වයංක්‍රීය"
   },
   "countries": {
     "AC": "ඇසෙන්ෂන් දිවයින",

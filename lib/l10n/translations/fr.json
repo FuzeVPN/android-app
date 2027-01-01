@@ -840,7 +840,10 @@
     "status_waitingNetwork": "En attente de réseau",
     "status_waitingNetworkDetail": "Aucun réseau disponible. Le VPN vérifiera la connexion au retour du réseau.",
     "locations_favoriteLoadFailed": "Les favoris n’ont pas pu être chargés. Réessayez.",
-    "locations_favoritesLoading": "Chargement des favoris…"
+    "locations_favoritesLoading": "Chargement des favoris…",
+    "diagnostics_retryDisable": "Réessayer la désactivation",
+    "locations_favoriteLimit": "Limite de favoris atteinte. Retirez un favori pour en ajouter un autre.",
+    "locations_unavailableFavorites": "Favoris indisponibles"
   },
   "android": {
     "vpn_notification_channel": "Connexion VPN",
@@ -865,7 +868,8 @@
     "vpn_notification_waiting_network": "En attente de réseau · %1$s",
     "vpn_tile_waiting_network": "En attente de réseau · %1$s",
     "vpn_protocol_stealth": "Furtif",
-    "vpn_network_cut_by_update": "L’app n’a joint aucun serveur depuis sa mise à jour : Android bloque parfois son réseau. Redémarrez l’appareil."
+    "vpn_network_cut_by_update": "L’app n’a joint aucun serveur depuis sa mise à jour : Android bloque parfois son réseau. Redémarrez l’appareil.",
+    "vpn_protocol_automatic": "Automatique"
   },
   "countries": {
     "AC": "Île de l’Ascension",

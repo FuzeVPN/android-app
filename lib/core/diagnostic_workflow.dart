@@ -29,8 +29,9 @@ final class DiagnosticWorkflow {
   bool get exporting => _exporting;
   bool get canRestoreConsent => _consentRevision == 0;
 
-  // These three presentation flags are writable in the controller's API.
-  bool preferenceFailed = false;
+  /// The failed choice, if any. A failed withdrawal leaves consent off in
+  /// memory and must be retryable without first granting consent again.
+  bool? unsavedConsent;
   bool preparationFailed = false;
   bool exportFailed = false;
 
@@ -55,7 +56,7 @@ final class DiagnosticWorkflow {
   /// A native write cannot be cancelled by timing out. Wait for the actual
   /// result and abandon a pending retry once the choice has changed.
   Future<void> _beginConsentWrite(String? account, int revision) {
-    preferenceFailed = false;
+    unsavedConsent = null;
     void check() {
       if (revision != _consentRevision) {
         throw const SessionOperationCancelled();
@@ -89,7 +90,7 @@ final class DiagnosticWorkflow {
         _service?.setAutomaticConsent(account != null);
       }
     } catch (_) {
-      if (revision == _consentRevision) preferenceFailed = true;
+      if (revision == _consentRevision) unsavedConsent = account != null;
     } finally {
       if (revision == _consentRevision) _saving = false;
       _notify();

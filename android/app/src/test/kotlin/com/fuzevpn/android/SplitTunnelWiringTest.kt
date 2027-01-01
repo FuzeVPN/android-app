@@ -83,10 +83,10 @@ class SplitTunnelWiringTest {
         // Neither caller may start the service independently of the exclusion check.
         for (body in listOf(app, local)) assertFalse(body.contains("OpenVpnService.start("))
         val command = block(bridge, "private suspend fun connectWireGuard(")
-        assertTrue(command.contains("startWireGuardLocked(round, connectionSession, restoring, timing, exclusions)"))
+        assertTrue(command.contains("startWireGuardLocked(round, connectionSession, restoring, timing, exclusions, tileStart)"))
         val wireGuard = block(bridge, "private fun startWireGuardLocked(")
         assertTrue(wireGuard.indexOf("val excludedApps = beginTunnelExclusions(startedByAndroid = restoring, before = exclusions)") in 0 until
-            wireGuard.indexOf("tryWireGuardStages(round, excludedApps, timing)"))
+            wireGuard.indexOf("tryWireGuardStages(round, excludedApps, timing, tileStart)"))
         val attempts = block(bridge, "private fun tryWireGuardStages(")
         assertTrue(attempts.contains("wireGuard.connect(attempt, excludedApps,"))
     }

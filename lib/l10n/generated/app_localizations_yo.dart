@@ -2590,4 +2590,15 @@ class AppLocalizationsYo extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Ń gbé àwọn àyànfẹ́ wá…';
+
+  @override
+  String get diagnostics_retryDisable => 'Tún gbìyànjú láti dá pínpín dúró';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Àtòjọ àwọn àyànfẹ́ ti kún. Ẹ yọ ọ̀kan kúrò kí ẹ lè fi òmíràn kún un.';
+
+  @override
+  String get locations_unavailableFavorites =>
+      'Àwọn àyànfẹ́ tí kò sí lárọ̀ọ́wọ́tó';
 }

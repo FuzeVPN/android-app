@@ -157,6 +157,7 @@ internal class OpenVpnController(context: Context, private val onSocketOpening: 
     }
     suspend fun connect(accountId: String, deviceId: String, activation: Map<String, Any?>,
         timing: NativeConnectionTiming.TraceContext? = null, replacing: (String) -> RelatedRecords = { RelatedRecords() },
+        commitActivation: (() -> Unit) -> Unit = { it() },
         isCurrent: () -> Boolean = { true }): OpenVpnStartResult {
         HarnessControl.openVpnConnects++
         val stored = HarnessControl.openVpnActivated.also { HarnessControl.openVpnActivated = null }
@@ -168,23 +169,24 @@ internal class OpenVpnController(context: Context, private val onSocketOpening: 
         // storage that refuses it fails the start with the former identity in place.
         val identity = if (activation["renewal"] == true) HarnessControl.openVpnRenewedIdentity
             else stored ?: HarnessControl.openVpnIdentity
-        val related = try {
-            replacing(identity).also {
-                if (storageFailsOnce("connect")) return refused("secure_storage_write_failed")
-                refusal(write = true)?.let { code -> return refused(code) }
-                if (it.values.isNotEmpty() || it.deleted.isNotEmpty()) store.updateSlotsAtomically(it.values, it.deleted)
+        try {
+            commitActivation {
+                val related = replacing(identity)
+                if (storageFailsOnce("connect")) throw SecureStorageException("secure_storage_write_failed")
+                refusal(write = true)?.let { code -> throw SecureStorageException(code) }
+                if (related.values.isNotEmpty() || related.deleted.isNotEmpty()) store.updateSlotsAtomically(related.values, related.deleted)
+                if (activation["renewal"] == true) {
+                    // The real engine publishes the new generation with the validated activation, before Core starts.
+                    HarnessControl.openVpnRenewalPending = false
+                    HarnessControl.openVpnCertificate = "valid"
+                    HarnessControl.openVpnCertificateRefused = false
+                }
+                HarnessControl.openVpnIdentity = identity
+                related.stored()
             }
         } catch (error: SecureStorageException) {
             return refused(error.code)
         }
-        if (activation["renewal"] == true) {
-            // The real engine publishes the new generation with the validated activation, before Core starts.
-            HarnessControl.openVpnRenewalPending = false
-            HarnessControl.openVpnCertificate = "valid"
-            HarnessControl.openVpnCertificateRefused = false
-        }
-        HarnessControl.openVpnIdentity = identity
-        related.stored()
         return start(HarnessControl.openVpnConnect())
     }
     fun confirmConnected(publish: () -> Unit): Boolean {

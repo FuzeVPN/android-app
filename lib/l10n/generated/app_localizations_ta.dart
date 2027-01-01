@@ -2651,4 +2651,15 @@ class AppLocalizationsTa extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'பிடித்தவை ஏற்றப்படுகின்றன…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'பகிர்வை முடக்க மீண்டும் முயற்சிக்கவும்';
+
+  @override
+  String get locations_favoriteLimit =>
+      'பிடித்தவை பட்டியல் நிரம்பிவிட்டது. மற்றோர் இடத்தைச் சேர்க்க ஓர் இடத்தை அகற்றவும்.';
+
+  @override
+  String get locations_unavailableFavorites => 'கிடைக்காத பிடித்த இடங்கள்';
 }

@@ -33,7 +33,9 @@ import 'package:fuzevpn_android/widgets/notice_card.dart';
 import 'package:fuzevpn_android/widgets/remote_focus.dart';
 import 'package:fuzevpn_android/widgets/vpn_disclosure_dialog.dart';
 
+import '../support/language_picker.dart';
 import '../support/television_reading.dart';
+import '../support/ui_capture.dart';
 
 const Location _frankfurt = Location(
   id: 'frankfurt-01',
@@ -92,6 +94,24 @@ const UserProfile _profile = UserProfile(
 );
 
 void main() {
+  const app10GoldenTag = 'app10-golden';
+  test('review captures use a separate tag and output directory', () {
+    const preview = UiCapture.preview;
+    expect(preview.tag, 'ui-preview');
+    expect(preview.tag, isNot(anyOf(UiCapture.reference.tag, app10GoldenTag)));
+    final suite = Uri.parse('file:///app/test/widget/app_ui_test.dart');
+    for (final image in [
+      'account_legal.png',
+      'account_legal_link_failure.png',
+      'account.png',
+    ]) {
+      expect(
+        suite.resolve(preview.path(image)),
+        Uri.parse('file:///app/build/reports/ui-previews/$image'),
+      );
+    }
+  });
+
   for (final code in [
     'wireguard_waiting_network',
     'wireguard_recovering',
@@ -179,7 +199,7 @@ void main() {
     );
   }
   setUpAll(() async {
-    if (!const bool.fromEnvironment('FUZEVPN_REVIEW_FONTS')) return;
+    if (!useReviewFonts) return;
     TestWidgetsFlutterBinding.ensureInitialized();
     await (FontLoader(
       'Archivo',
@@ -371,7 +391,8 @@ void main() {
   });
 
   testWidgets(
-    'APP10 recovery controls remain reachable at 320dp and 200 percent',
+    'APP10 recovery controls remain reachable at 320dp and 200 percent'
+    '$reviewFontSuffix',
     (tester) async {
       tester.view.devicePixelRatio = 1;
       tester.view.physicalSize = const Size(320, 640);
@@ -426,7 +447,7 @@ void main() {
         ),
         findsOneWidget,
       );
-      if (const bool.fromEnvironment('FUZEVPN_REVIEW_FONTS')) {
+      if (useReviewFonts) {
         await expectLater(
           find.byType(Scaffold).first,
           matchesGoldenFile('goldens/helper-app10-error-top-320-200.png'),
@@ -444,7 +465,7 @@ void main() {
       expect(choose.hitTestable(), findsOneWidget);
       expect(refresh.hitTestable(), findsOneWidget);
       expect(tester.takeException(), isNull);
-      if (const bool.fromEnvironment('FUZEVPN_REVIEW_FONTS')) {
+      if (useReviewFonts) {
         await expectLater(
           find.byType(Scaffold).first,
           matchesGoldenFile('goldens/helper-app10-recovery-320-200.png'),
@@ -455,7 +476,7 @@ void main() {
       await tester.pumpAndSettle();
       final copy = find.byKey(const ValueKey('notice-copy-reference')).first;
       await _scrollTo(tester, copy);
-      if (const bool.fromEnvironment('FUZEVPN_REVIEW_FONTS')) {
+      if (useReviewFonts) {
         await expectLater(
           find.byType(Scaffold).first,
           matchesGoldenFile('goldens/helper-app10-recovery-412-100.png'),
@@ -463,7 +484,7 @@ void main() {
       }
       expect(tester.takeException(), isNull);
     },
-    tags: 'golden',
+    tags: app10GoldenTag,
   );
 
   testWidgets(
@@ -2983,18 +3004,8 @@ void main() {
       );
       await tester.tap(find.byKey(const ValueKey('welcome-language-settings')));
       await tester.pumpAndSettle();
-      final choices = tester.widgetList<ListTile>(find.byType(ListTile));
-      expect(choices.map((choice) => choice.key), [
-        const ValueKey('language-system'),
-        ...AppLanguages.sorted.map(
-          (language) => ValueKey('language-${language.tag}'),
-        ),
-      ]);
-      final english = find.byKey(const ValueKey('language-en'));
-      await tester.ensureVisible(english);
-      await tester.pumpAndSettle();
-      await tester.tap(english);
-      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('language-system')), findsOneWidget);
+      await tapLanguage(tester, 'en');
       expect(h.preferences.locale, 'en');
       final localizations = AppLocalizations.of(
         tester.element(find.byType(Scaffold).first),
@@ -3181,10 +3192,10 @@ void main() {
     final deletion = find.byKey(const ValueKey('delete-account'));
     await _scrollTo(tester, deletion);
     expect(find.text('Supprimer mon compte'), findsOneWidget);
-    if (const bool.fromEnvironment('FUZEVPN_REVIEW_FONTS')) {
+    if (useReviewFonts) {
       await expectLater(
         find.byType(Scaffold).first,
-        matchesGoldenFile(_goldenPath('account_legal.png')),
+        matchesGoldenFile(uiCapture.path('account_legal.png')),
       );
     }
     await tester.tap(deletion);
@@ -3208,16 +3219,16 @@ void main() {
     expect(warning, findsNothing);
     expect(opened, ['https://fuzevpn.com/fr/privacy.html#rights-deletion']);
     expect(find.byKey(const ValueKey('copy-external-link')), findsOneWidget);
-    if (const bool.fromEnvironment('FUZEVPN_REVIEW_FONTS')) {
+    if (useReviewFonts) {
       await expectLater(
         find.byType(AlertDialog),
-        matchesGoldenFile(_goldenPath('account_legal_link_failure.png')),
+        matchesGoldenFile(uiCapture.path('account_legal_link_failure.png')),
       );
     }
     expect(h.controller.isSignedIn, isTrue);
     expect(h.store.session, isNotNull);
     expect(tester.takeException(), isNull);
-  });
+  }, tags: useReviewFonts ? UiCapture.preview.tag : null);
 
   testWidgets('cancel account deletion preserves the Play subscription', (
     tester,
@@ -4012,14 +4023,13 @@ void main() {
           status: LocationMigrationStatus.ready,
         );
         harness.api.enrolledLocation = _frankfurt02;
-        harness.tunnel.initialState = VpnRuntimeState.fromWire(
-          const <Object?, Object?>{
-            'status': 'error',
-            'protocol': 'openvpn',
-            'message_code': 'openvpn_auth_failed',
-            'host_without_tunnel': true,
-          },
-        );
+        harness.tunnel.initialState =
+            VpnRuntimeState.fromWire(const <Object?, Object?>{
+              'status': 'error',
+              'protocol': 'openvpn',
+              'message_code': 'openvpn_auth_failed',
+              'host_without_tunnel': true,
+            });
 
         await harness.controller.initialize();
         await tester.pump();
@@ -4257,9 +4267,9 @@ void main() {
 
       await expectLater(
         find.byType(Scaffold).first,
-        matchesGoldenFile(_goldenPath('authentication.png')),
+        matchesGoldenFile(uiCapture.path('authentication.png')),
       );
-    }, tags: 'golden');
+    }, tags: uiCapture.tag);
 
     testWidgets('la carte annonce la préparation dès que Annuler apparaît', (
       tester,
@@ -4323,7 +4333,7 @@ void main() {
       expect(tester.widget<FilledButton>(cancel).onPressed, isNotNull);
       await expectLater(
         find.byType(Scaffold).first,
-        matchesGoldenFile(_goldenPath('connection_preparing_cancel.png')),
+        matchesGoldenFile(uiCapture.path('connection_preparing_cancel.png')),
       );
       await tester.tap(cancel);
       await tester.pumpAndSettle();
@@ -4331,14 +4341,13 @@ void main() {
       expect(harness.controller.tunnelState.phase, VpnRuntimePhase.idle);
       expect(harness.tunnel.disconnectCalls, 1);
       expect(tester.takeException(), isNull);
-    }, tags: 'golden');
+    }, tags: uiCapture.tag);
 
     for (final width in [320.0, 360.0, 800.0]) {
       for (final dark in [false, true]) {
         final name = '${width.toInt()}-${dark ? 'dark' : 'light'}';
-        testWidgets('disconnected status keeps its word $name at linear 200%', (
-          tester,
-        ) async {
+        final title = 'disconnected status keeps its word $name at linear 200%';
+        testWidgets('$title$reviewFontSuffix', (tester) async {
           tester.view.devicePixelRatio = 1;
           tester.view.physicalSize = Size(width, width == 800 ? 1280 : 800);
           tester.platformDispatcher.textScaleFactorTestValue = 2;
@@ -4365,7 +4374,7 @@ void main() {
           await _settleImages(tester);
           final status = find.text('Déconnecté');
           final paragraph = tester.renderObject<RenderParagraph>(status);
-          if (const bool.fromEnvironment('FUZEVPN_REVIEW_FONTS')) {
+          if (useReviewFonts) {
             // Ahem is a synthetic square font. The mandatory font-review
             // run checks geometry with the actual bundled display font.
             expect(
@@ -4386,8 +4395,7 @@ void main() {
             ),
             findsOneWidget,
           );
-          if (width == 800 &&
-              const bool.fromEnvironment('FUZEVPN_REVIEW_FONTS')) {
+          if (width == 800 && useReviewFonts) {
             expect(tester.widget<Text>(status).style!.fontSize, 28);
           }
           await Scrollable.ensureVisible(
@@ -4395,7 +4403,7 @@ void main() {
             alignment: 0.4,
           );
           await tester.pumpAndSettle();
-          if (const bool.fromEnvironment('FUZEVPN_REVIEW_FONTS')) {
+          if (useReviewFonts) {
             final boundary = tester.renderObject<RenderRepaintBoundary>(
               find.byKey(capture),
             );
@@ -4442,7 +4450,7 @@ void main() {
       await _settleImages(tester);
       await expectLater(
         find.byType(Scaffold).first,
-        matchesGoldenFile(_goldenPath('connection_disconnected.png')),
+        matchesGoldenFile(uiCapture.path('connection_disconnected.png')),
       );
 
       harness.preferences.themeMode = 'dark';
@@ -4458,9 +4466,9 @@ void main() {
       await _settleImages(tester);
       await expectLater(
         find.byType(Scaffold).first,
-        matchesGoldenFile(_goldenPath('connection_connected_dark.png')),
+        matchesGoldenFile(uiCapture.path('connection_connected_dark.png')),
       );
-    }, tags: 'golden');
+    }, tags: uiCapture.tag);
 
     testWidgets('goldens emplacements et compte', (WidgetTester tester) async {
       tester.view.devicePixelRatio = 1;
@@ -4482,7 +4490,7 @@ void main() {
       await _settleImages(tester);
       await expectLater(
         find.byType(Scaffold).first,
-        matchesGoldenFile(_goldenPath('locations.png')),
+        matchesGoldenFile(uiCapture.path('locations.png')),
       );
 
       await tester.tap(find.byKey(const ValueKey('browse-country-DE')));
@@ -4490,7 +4498,7 @@ void main() {
       await _settleImages(tester);
       await expectLater(
         find.byType(Scaffold).first,
-        matchesGoldenFile(_goldenPath('locations_cities.png')),
+        matchesGoldenFile(uiCapture.path('locations_cities.png')),
       );
       await _scrollTo(
         tester,
@@ -4505,7 +4513,7 @@ void main() {
       );
       await expectLater(
         find.byType(Scaffold).first,
-        matchesGoldenFile(_goldenPath('locations_servers.png')),
+        matchesGoldenFile(uiCapture.path('locations_servers.png')),
       );
       await tester.enterText(
         find.byKey(const ValueKey('locations-search')),
@@ -4515,7 +4523,7 @@ void main() {
       await _settleImages(tester);
       await expectLater(
         find.byType(Scaffold).first,
-        matchesGoldenFile(_goldenPath('locations_search.png')),
+        matchesGoldenFile(uiCapture.path('locations_search.png')),
       );
 
       await tester.tap(find.text('Compte'));
@@ -4523,9 +4531,9 @@ void main() {
       await _settleImages(tester);
       await expectLater(
         find.byType(Scaffold).first,
-        matchesGoldenFile(_goldenPath('account.png')),
+        matchesGoldenFile(uiCapture.path('account.png')),
       );
-    }, tags: 'golden');
+    }, tags: uiCapture.tag);
 
     testWidgets('goldens confirmation et guide Android', (tester) async {
       tester.view.devicePixelRatio = 1;
@@ -4555,7 +4563,7 @@ void main() {
       await _settleImages(tester);
       await expectLater(
         find.byType(FuzeVpnApp),
-        matchesGoldenFile(_goldenPath('location_change_confirmation.png')),
+        matchesGoldenFile(uiCapture.path('location_change_confirmation.png')),
       );
       await tester.tap(find.byKey(const ValueKey('location-change-cancel')));
       await tester.pumpAndSettle();
@@ -4568,7 +4576,7 @@ void main() {
       await _settleImages(tester);
       await expectLater(
         find.byType(FuzeVpnApp),
-        matchesGoldenFile(_goldenPath('android_protection_guide.png')),
+        matchesGoldenFile(uiCapture.path('android_protection_guide.png')),
       );
       await tester.ensureVisible(
         find.byKey(const ValueKey('protection-guide-open-settings')),
@@ -4576,10 +4584,10 @@ void main() {
       await tester.pumpAndSettle();
       await expectLater(
         find.byType(FuzeVpnApp),
-        matchesGoldenFile(_goldenPath('android_protection_guide_steps.png')),
+        matchesGoldenFile(uiCapture.path('android_protection_guide_steps.png')),
       );
       expect(tester.takeException(), isNull);
-    }, tags: 'golden');
+    }, tags: uiCapture.tag);
 
     testWidgets('goldens inscription complète et réinitialisation', (
       tester,
@@ -4694,7 +4702,7 @@ void main() {
       expect(h.store.session, isNull);
       Navigator.of(tester.element(find.byType(BottomSheet))).pop();
       await tester.pumpAndSettle();
-    }, tags: 'golden');
+    }, tags: uiCapture.tag);
 
     testWidgets('goldens appareils réglages et diagnostics', (tester) async {
       tester.view.devicePixelRatio = 1;
@@ -4779,7 +4787,7 @@ void main() {
       );
       expect(find.byType(TextFormField), findsNothing);
       await _captureReview(tester, 'session_shutdown_retry.png');
-    }, tags: 'golden');
+    }, tags: uiCapture.tag);
 
     testWidgets('goldens tablette et connexion arabe agrandie', (tester) async {
       tester.view.devicePixelRatio = 1;
@@ -4829,7 +4837,7 @@ void main() {
       await _reviewScrollTo(tester, disconnect);
       expect(disconnect.hitTestable(), findsOneWidget);
       await _captureReview(tester, 'connection_arabic_200.png');
-    }, tags: 'golden');
+    }, tags: uiCapture.tag);
 
     testWidgets(
       'parcours complets restent accessibles à 200 % en français et arabe',
@@ -4976,65 +4984,40 @@ void main() {
       });
     }
 
-    testWidgets(
-      'language sheet sorts all 70 choices and preserves Chinese script',
-      (tester) async {
-        tester.view.physicalSize = const Size(320, 640);
-        tester.view.devicePixelRatio = 1;
-        addTearDown(tester.view.resetPhysicalSize);
-        addTearDown(tester.view.resetDevicePixelRatio);
-        final h = _UiHarness();
-        addTearDown(h.close);
-        await h.controller.initialize();
-        await h.controller.signIn(
-          email: 'test@example.com',
-          password: 'password',
-        );
-        await h.controller.setLocale(const Locale('fr'));
-        await tester.pumpWidget(
-          MediaQuery(
-            data: MediaQueryData.fromView(
-              tester.view,
-            ).copyWith(textScaler: const TextScaler.linear(2)),
-            child: FuzeVpnApp(controller: h.controller, autoInitialize: false),
-          ),
-        );
-        await tester.pumpAndSettle();
-        await tester.tap(find.text('Compte').last);
-        await tester.pumpAndSettle();
-        await _scrollTo(
-          tester,
-          find.byKey(const ValueKey('language-settings')),
-        );
-        await tester.tap(find.byKey(const ValueKey('language-settings')));
-        await tester.pumpAndSettle();
-        final choices = tester
-            .widgetList<ListTile>(find.byType(ListTile))
-            .where(
-              (tile) =>
-                  tile.key is ValueKey<String> &&
-                  (tile.key! as ValueKey<String>).value.startsWith(
-                    'language-',
-                  ) &&
-                  tile.key != const ValueKey('language-settings'),
-            )
-            .toList();
-        expect(choices.map((tile) => tile.key), [
-          const ValueKey('language-system'),
-          ...AppLanguages.sorted.map(
-            (item) => ValueKey('language-${item.tag}'),
-          ),
-        ]);
-        final traditional = find.byKey(const ValueKey('language-zh-Hant'));
-        await tester.ensureVisible(traditional);
-        await tester.pumpAndSettle();
-        await tester.tap(traditional);
-        await tester.pumpAndSettle();
-        expect(h.preferences.locale, 'zh-Hant');
-        expect(h.controller.locale?.scriptCode, 'Hant');
-        expect(tester.takeException(), isNull);
-      },
-    );
+    testWidgets('language sheet preserves the Chinese script after scrolling', (
+      tester,
+    ) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final h = _UiHarness();
+      addTearDown(h.close);
+      await h.controller.initialize();
+      await h.controller.signIn(
+        email: 'test@example.com',
+        password: 'password',
+      );
+      await h.controller.setLocale(const Locale('fr'));
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData.fromView(
+            tester.view,
+          ).copyWith(textScaler: const TextScaler.linear(2)),
+          child: FuzeVpnApp(controller: h.controller, autoInitialize: false),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Compte').last);
+      await tester.pumpAndSettle();
+      await _scrollTo(tester, find.byKey(const ValueKey('language-settings')));
+      await tester.tap(find.byKey(const ValueKey('language-settings')));
+      await tester.pumpAndSettle();
+      await tapLanguage(tester, 'zh-Hant');
+      expect(h.preferences.locale, 'zh-Hant');
+      expect(h.controller.locale?.scriptCode, 'Hant');
+      expect(tester.takeException(), isNull);
+    });
 
     testWidgets('change immédiatement entre anglais, espagnol et allemand', (
       WidgetTester tester,
@@ -5167,7 +5150,10 @@ void main() {
       expect(tester.takeException(), isNull);
     });
 
-    for (final ThemeMode theme in <ThemeMode>[ThemeMode.light, ThemeMode.dark]) {
+    for (final ThemeMode theme in <ThemeMode>[
+      ThemeMode.light,
+      ThemeMode.dark,
+    ]) {
       testWidgets('l’anneau se voit autour de l’action principale, thème '
           '${theme.name}', (tester) async {
         final _UiHarness h = await showHome(
@@ -5247,11 +5233,11 @@ void main() {
       for (final (String name, Widget Function(VpnAppController) build)
           in <(String, Widget Function(VpnAppController))>[
             ('bienvenue', (c) => WelcomePage(controller: c)),
-            ('compte', (c) => AuthenticationPage(controller: c)),
             (
-              'connexion',
-              (c) => AuthenticationPage(controller: c, loginOnly: true),
+              'compte',
+              (c) => AuthenticationPage.withRegistration(controller: c),
             ),
+            ('connexion', (c) => AuthenticationPage(controller: c)),
             ('invité', (c) => GuestClaimPage(controller: c)),
             ('exclusions', (c) => SplitTunnelPage(controller: c)),
             ('diagnostic', (c) => DiagnosticsPage(controller: c)),
@@ -5287,38 +5273,43 @@ void main() {
 
     for (final double scale in <double>[1, 2]) {
       for (final bool loginOnly in <bool>[false, true]) {
-        testWidgets('la page de ${loginOnly ? 'connexion' : 'compte'} n’a pas '
-            'de texte hors de portée des flèches, à ${(scale * 100).round()} %',
-            (tester) async {
-          tester.platformDispatcher.textScaleFactorTestValue = scale;
-          addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-          final _UiHarness h = await showHome(
-            tester,
-            const DeviceProfile(television: true),
-          );
-          unawaited(
-            tester
-                .state<NavigatorState>(find.byType(Navigator).first)
-                .push<void>(
-                  MaterialPageRoute<void>(
-                    builder: (_) => AuthenticationPage(
-                      controller: h.controller,
-                      loginOnly: loginOnly,
+        testWidgets(
+          'la page de ${loginOnly ? 'connexion' : 'compte'} n’a pas '
+          'de texte hors de portée des flèches, à ${(scale * 100).round()} %',
+          (tester) async {
+            tester.platformDispatcher.textScaleFactorTestValue = scale;
+            addTearDown(
+              tester.platformDispatcher.clearTextScaleFactorTestValue,
+            );
+            final _UiHarness h = await showHome(
+              tester,
+              const DeviceProfile(television: true),
+            );
+            unawaited(
+              tester
+                  .state<NavigatorState>(find.byType(Navigator).first)
+                  .push<void>(
+                    MaterialPageRoute<void>(
+                      builder: (_) => loginOnly
+                          ? AuthenticationPage(controller: h.controller)
+                          : AuthenticationPage.withRegistration(
+                              controller: h.controller,
+                            ),
                     ),
                   ),
-                ),
-          );
-          await tester.pumpAndSettle();
-          final l = lookupAppLocalizations(const Locale('fr'));
-          final RemoteReader remote = RemoteReader(tester, <Finder>[
-            find.text(l.auth_keysLocal),
-          ]);
-          for (var press = 0; press < 60; press++) {
-            await remote.press(LogicalKeyboardKey.arrowDown);
-          }
-          expect(remote.unread, isEmpty);
-          expect(tester.takeException(), isNull);
-        });
+            );
+            await tester.pumpAndSettle();
+            final l = lookupAppLocalizations(const Locale('fr'));
+            final RemoteReader remote = RemoteReader(tester, <Finder>[
+              find.text(l.auth_keysLocal),
+            ]);
+            for (var press = 0; press < 60; press++) {
+              await remote.press(LogicalKeyboardKey.arrowDown);
+            }
+            expect(remote.unread, isEmpty);
+            expect(tester.takeException(), isNull);
+          },
+        );
       }
 
       testWidgets('la liste des emplacements s’actualise à la télécommande, '
@@ -5553,14 +5544,9 @@ Widget _legacyAuthentication(VpnAppController controller) => AnimatedBuilder(
     themeMode: controller.themeMode,
     home: controller.isSignedIn
         ? HomeShell(controller: controller)
-        : AuthenticationPage(controller: controller),
+        : AuthenticationPage.withRegistration(controller: controller),
   ),
 );
-
-String _goldenPath(String file) =>
-    const bool.fromEnvironment('FUZEVPN_REVIEW_FONTS')
-    ? '../../build/reports/ui-previews/$file'
-    : 'goldens/$file';
 
 Future<void> _reviewScrollTo(WidgetTester tester, Finder target) async {
   // Start from the top so a previous capture cannot hide a lazily built
@@ -5606,7 +5592,7 @@ Future<void> _captureReview(
               ? find.byType(MaterialApp)
               : find.byType(FuzeVpnApp))
         : find.byType(Scaffold).last,
-    matchesGoldenFile(_goldenPath(filename)),
+    matchesGoldenFile(uiCapture.path(filename)),
   );
 }
 

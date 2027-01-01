@@ -2611,4 +2611,15 @@ class AppLocalizationsMr extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'आवडती स्थाने लोड होत आहेत…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'शेअर करणे बंद करण्यासाठी पुन्हा प्रयत्न करा';
+
+  @override
+  String get locations_favoriteLimit =>
+      'आवडत्या स्थानांची यादी भरली आहे. दुसरे स्थान जोडण्यासाठी एक स्थान काढा.';
+
+  @override
+  String get locations_unavailableFavorites => 'उपलब्ध नसलेली आवडती स्थाने';
 }

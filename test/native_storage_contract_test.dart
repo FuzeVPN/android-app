@@ -38,6 +38,23 @@ void main() {
         .setMockMethodCallHandler(channel, null);
   });
 
+  test('review reservation travels with one non-retried request', () async {
+    const reservation =
+        '{"v":1,"connections":5,"requests":1,"last_request_at":"2027-01-01T00:00:00.000Z"}';
+    for (final answer in [false, true, null]) {
+      calls.clear();
+      responses['requestInAppReview'] = answer;
+      final request = bridge.requestInAppReview(reservation: reservation);
+      if (answer == null) {
+        await expectLater(request, throwsA(isA<NativeVpnException>()));
+      } else {
+        expect(await request, answer);
+      }
+      expect(calls.single.method, 'requestInAppReview');
+      expect(calls.single.arguments, {'reservation': reservation});
+    }
+  });
+
   test(
     'favorites persist with typed IDs and no arbitrary storage keys',
     () async {
@@ -367,6 +384,39 @@ void main() {
   );
 
   test(
+    'a local migration deadline survives storage and is ignored in API replies',
+    () async {
+      final deadline = DateTime.utc(2027, 1, 1, 12, 0, 0, 123);
+      final migration = DeviceLocationMigration(
+        migrationId: 'migration-a',
+        deviceId: 'device-a',
+        sourceLocationId: 'frankfurt-01',
+        targetLocationId: 'frankfurt-02',
+        status: LocationMigrationStatus.draining,
+        retryAfterSeconds: 300,
+        retryAt: deadline,
+      );
+      await store.writeLocationMigration(
+        userId: 'user-a',
+        migration: migration,
+      );
+      responses['storageReadLocationMigration'] =
+          (calls.single.arguments as Map)['payload'];
+      final restored = await store.readLocationMigration(
+        userId: 'user-a',
+        deviceId: 'device-a',
+      );
+      expect(restored?.retryAt, deadline);
+      expect(restored?.retryAfterSeconds, 300);
+      final api = DeviceLocationMigration.fromJson(
+        migration.toStorageJson(),
+        expectedDeviceId: 'device-a',
+      );
+      expect(api.retryAt, isNull);
+    },
+  );
+
+  test(
     'session operations never expose a caller-selected storage key',
     () async {
       final AuthSession session = AuthSession(
@@ -440,6 +490,56 @@ void main() {
       },
     ]);
     _expectNoFreeStorageKeys(calls);
+  });
+
+  test('only a temporary preference failure causes a retry', () async {
+    final pauses = <Duration>[];
+    final preferences = NativeSecureStore(
+      NativeVpnBridge(
+        channel: channel,
+        storageDelay: (delay) async => pauses.add(delay),
+      ),
+    );
+    String? failure = 'secure_storage_corrupt';
+    TestDefaultBinaryMessengerBinding.instance.defaultBinaryMessenger
+        .setMockMethodCallHandler(channel, (call) async {
+          calls.add(call);
+          if (failure case final String code) {
+            if (code == 'secure_storage_read_failed') failure = null;
+            throw PlatformException(code: code);
+          }
+          return 'dark';
+        });
+    for (final read in [
+      preferences.readThemeMode,
+      preferences.readLocale,
+      preferences.readSelectedProtocol,
+      preferences.readSelectedLocation,
+    ]) {
+      await expectLater(
+        read(),
+        throwsA(
+          isA<NativeVpnException>().having(
+            (error) => error.code,
+            'code',
+            'secure_storage_corrupt',
+          ),
+        ),
+      );
+    }
+    expect(pauses, isEmpty);
+    expect(calls.map((call) => call.method), [
+      'storageReadThemeMode',
+      'storageReadLocale',
+      'storageReadProtocol',
+      'storageReadLocation',
+    ]);
+
+    calls.clear();
+    failure = 'secure_storage_read_failed';
+    expect(await preferences.readThemeMode(), 'dark');
+    expect(calls, hasLength(2));
+    expect(pauses, [const Duration(milliseconds: 150)]);
   });
 
   test('application preferences are compile-time operations', () async {

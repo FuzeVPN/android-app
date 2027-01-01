@@ -2629,4 +2629,14 @@ class AppLocalizationsSv extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Läser in favoriter…';
+
+  @override
+  String get diagnostics_retryDisable => 'Försök stänga av delning igen';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Du har nått gränsen för antalet favoriter. Ta bort en favorit för att lägga till en ny.';
+
+  @override
+  String get locations_unavailableFavorites => 'Otillgängliga favoriter';
 }

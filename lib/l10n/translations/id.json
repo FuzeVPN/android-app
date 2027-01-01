@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Menunggu jaringan",
     "status_waitingNetworkDetail": "Tidak ada jaringan tersedia. VPN akan memeriksa koneksi saat jaringan kembali.",
     "locations_favoriteLoadFailed": "Favorit tidak dapat dimuat. Coba lagi.",
-    "locations_favoritesLoading": "Memuat favorit…"
+    "locations_favoritesLoading": "Memuat favorit…",
+    "diagnostics_retryDisable": "Coba nonaktifkan berbagi lagi",
+    "locations_favoriteLimit": "Batas favorit tercapai. Hapus satu favorit untuk menambahkan yang lain.",
+    "locations_unavailableFavorites": "Favorit yang tidak tersedia"
   },
   "android": {
     "vpn_notification_channel": "Koneksi VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Menunggu jaringan · %1$s",
     "vpn_tile_waiting_network": "Menunggu jaringan · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Aplikasi belum berhasil menjangkau server mana pun sejak diperbarui. Android terkadang memblokir jaringan aplikasi. Mulai ulang perangkat."
+    "vpn_network_cut_by_update": "Aplikasi belum berhasil menjangkau server mana pun sejak diperbarui. Android terkadang memblokir jaringan aplikasi. Mulai ulang perangkat.",
+    "vpn_protocol_automatic": "Otomatis"
   },
   "countries": {
     "AC": "Pulau Ascension",

@@ -4,6 +4,7 @@ import android.content.Context
 import android.content.Intent
 import java.util.concurrent.ConcurrentHashMap
 import java.util.concurrent.CopyOnWriteArrayList
+import java.util.concurrent.atomic.AtomicBoolean
 import java.util.concurrent.atomic.AtomicInteger
 
 class Uri(val scheme: String?)
@@ -101,7 +102,10 @@ open class ConnectivityManager {
         synchronized(lock) { listedDefault()?.let { physicalInfo(it) } }.also { defaultReads.incrementAndGet() }
     /** Every listed network; each read is counted in [inventories]. */
     open val allNetworks: Array<Network> get() =
-        synchronized(lock) { (physicalNetworks + listOfNotNull(vpn)).toTypedArray() }.also { inventories.incrementAndGet() }
+        synchronized(lock) { (physicalNetworks + listOfNotNull(vpn)).toTypedArray() }.also {
+            inventories.incrementAndGet()
+            if (failNextInventory.getAndSet(false)) throw IllegalStateException("Inventory temporarily unavailable")
+        }
     /** The default network of this app: a VPN that covers it, otherwise the physical default one. */
     open val activeNetwork: Network? get() = synchronized(lock) { listedDefault().let { if (vpnCoversApp) vpn ?: it else it } }
     companion object {
@@ -132,6 +136,7 @@ open class ConnectivityManager {
          */
         val defaultReads = AtomicInteger()
         val inventories = AtomicInteger()
+        val failNextInventory = AtomicBoolean()
         /** Another app's VPN network, listed while set, or this app's own once its process died ([vpnIsOurs]). */
         @Volatile var vpn: Network? = null
         @Volatile var vpnIsOurs = false
@@ -148,6 +153,7 @@ open class ConnectivityManager {
             capabilities.clear()
             linkProperties.clear()
             defaultReads.set(0)
+            failNextInventory.set(false)
             vpn = null
             vpnIsOurs = false
             vpnCoversApp = true

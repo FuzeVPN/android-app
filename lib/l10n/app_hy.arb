@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Սպասում է ցանցին",
   "status_waitingNetworkDetail": "Ցանց հասանելի չէ։ VPN-ը կստուգի կապը, երբ ցանցը վերադառնա։",
   "locations_favoriteLoadFailed": "Ընտրյալները չհաջողվեց բեռնել։ Նորից փորձեք։",
-  "locations_favoritesLoading": "Ընտրյալները բեռնվում են…"
+  "locations_favoritesLoading": "Ընտրյալները բեռնվում են…",
+  "diagnostics_retryDisable": "Նորից փորձել անջատել տվյալների ուղարկումը",
+  "locations_favoriteLimit": "Ընտրյալների թիվը հասել է սահմանաչափին։ Հեռացրեք մեկ ընտրյալ՝ մյուսն ավելացնելու համար։",
+  "locations_unavailableFavorites": "Անհասանելի ընտրյալներ"
 }

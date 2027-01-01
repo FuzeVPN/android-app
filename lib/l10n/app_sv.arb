@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Väntar på nätverk",
   "status_waitingNetworkDetail": "Inget nätverk tillgängligt. VPN kontrollerar anslutningen när nätverket återkommer.",
   "locations_favoriteLoadFailed": "Favoriterna kunde inte läsas in. Försök igen.",
-  "locations_favoritesLoading": "Läser in favoriter…"
+  "locations_favoritesLoading": "Läser in favoriter…",
+  "diagnostics_retryDisable": "Försök stänga av delning igen",
+  "locations_favoriteLimit": "Du har nått gränsen för antalet favoriter. Ta bort en favorit för att lägga till en ny.",
+  "locations_unavailableFavorites": "Otillgängliga favoriter"
 }

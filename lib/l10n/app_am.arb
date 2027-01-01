@@ -831,5 +831,8 @@
   "status_waitingNetwork": "አውታረ መረብን በመጠበቅ ላይ",
   "status_waitingNetworkDetail": "ምንም አውታረ መረብ የለም። አውታረ መረቡ ሲመለስ VPN ግንኙነቱን ያረጋግጣል።",
   "locations_favoriteLoadFailed": "ተወዳጆችን መጫን አልተቻለም። እንደገና ይሞክሩ።",
-  "locations_favoritesLoading": "ተወዳጆችን በመጫን ላይ…"
+  "locations_favoritesLoading": "ተወዳጆችን በመጫን ላይ…",
+  "diagnostics_retryDisable": "ማጋራትን ለማጥፋት እንደገና ይሞክሩ",
+  "locations_favoriteLimit": "የተወዳጆች ዝርዝር ሞልቷል። ሌላ ለመጨመር አንድ ተወዳጅ ያስወግዱ።",
+  "locations_unavailableFavorites": "የማይገኙ ተወዳጆች"
 }

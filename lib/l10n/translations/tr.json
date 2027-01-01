@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Ağ bekleniyor",
     "status_waitingNetworkDetail": "Kullanılabilir ağ yok. Ağ geri geldiğinde VPN bağlantıyı doğrulayacak.",
     "locations_favoriteLoadFailed": "Favoriler yüklenemedi. Tekrar deneyin.",
-    "locations_favoritesLoading": "Favoriler yükleniyor…"
+    "locations_favoritesLoading": "Favoriler yükleniyor…",
+    "diagnostics_retryDisable": "Paylaşımı kapatmayı yeniden dene",
+    "locations_favoriteLimit": "Favori sınırına ulaştınız. Yeni bir favori eklemek için birini kaldırın.",
+    "locations_unavailableFavorites": "Kullanılamayan favoriler"
   },
   "android": {
     "vpn_notification_channel": "VPN bağlantısı",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Ağ bekleniyor · %1$s",
     "vpn_tile_waiting_network": "Ağ bekleniyor · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Uygulama, güncellendiğinden beri hiçbir sunucuya ulaşamadı: Android bazen uygulamanın ağ erişimini engeller. Cihazı yeniden başlatın."
+    "vpn_network_cut_by_update": "Uygulama, güncellendiğinden beri hiçbir sunucuya ulaşamadı: Android bazen uygulamanın ağ erişimini engeller. Cihazı yeniden başlatın.",
+    "vpn_protocol_automatic": "Otomatik"
   },
   "countries": {
     "AC": "Ascension Adası",

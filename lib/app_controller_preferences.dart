@@ -90,9 +90,12 @@ extension _UiPreferences on VpnAppController {
       // Only a connection that would use these choices can block a refresh.
       // Following a migration keeps its own target.
       final active = _work.owner;
-      final connecting =
-          active?.followsMigration == false && !identical(owner, active);
-      if (choice && (isChangingLocation || connecting)) return;
+      final ownsRead = owner != null && identical(owner, active);
+      if (choice &&
+          !ownsRead &&
+          (isChangingLocation || active?.followsMigration == false)) {
+        return;
+      }
       // A newer read or explicit choice has already removed the key.
       if (!_unreadUiPreferences.remove(key)) return;
       await _applyUiPreference(key, value);

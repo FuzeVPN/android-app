@@ -833,7 +833,10 @@
     "status_waitingNetwork": "네트워크 대기 중",
     "status_waitingNetworkDetail": "사용 가능한 네트워크가 없습니다. 네트워크가 복구되면 VPN 연결을 확인합니다.",
     "locations_favoriteLoadFailed": "즐겨찾기를 불러오지 못했습니다. 다시 시도하세요.",
-    "locations_favoritesLoading": "즐겨찾기 불러오는 중…"
+    "locations_favoritesLoading": "즐겨찾기 불러오는 중…",
+    "diagnostics_retryDisable": "공유 끄기 다시 시도",
+    "locations_favoriteLimit": "즐겨찾기 한도에 도달했습니다. 새 항목을 추가하려면 즐겨찾기에서 하나를 삭제하세요.",
+    "locations_unavailableFavorites": "사용할 수 없는 즐겨찾기"
   },
   "android": {
     "vpn_notification_channel": "VPN 연결",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "네트워크 대기 중 · %1$s",
     "vpn_tile_waiting_network": "네트워크 대기 중 · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "업데이트 이후 앱이 어떤 서버에도 연결하지 못했습니다. Android가 앱 네트워크를 차단하기도 합니다. 기기를 다시 시작하세요."
+    "vpn_network_cut_by_update": "업데이트 이후 앱이 어떤 서버에도 연결하지 못했습니다. Android가 앱 네트워크를 차단하기도 합니다. 기기를 다시 시작하세요.",
+    "vpn_protocol_automatic": "자동"
   },
   "countries": {
     "AC": "어센션 섬",

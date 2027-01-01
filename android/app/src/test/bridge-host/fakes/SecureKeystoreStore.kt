@@ -86,6 +86,10 @@ internal class SecureKeystoreStore(@Suppress("UNUSED_PARAMETER") context: Contex
         if (HarnessControl.failsNow(HarnessControl.failingWrite)) throw SecureStorageException("secure_storage_write_failed")
         val refused = refusedWrite(values.keys.firstOrNull())
         holdWrite(values.keys + deletedSlots)
+        // The confirmed review prompt rolls back the entire reservation.
+        if (refused != null && values.keys.any { it.key == SecureAppPreference.REVIEW_PROMPT.storageKey }) {
+            throw SecureStorageException(refused)
+        }
         synchronized(VALUES) {
             committed(refused == null)
             values.forEach { (slot, value) -> VALUES[slot.scope to slot.key] = value }
@@ -103,6 +107,13 @@ internal class SecureKeystoreStore(@Suppress("UNUSED_PARAMETER") context: Contex
         }
         HarnessControl.purgeGate?.let { gate -> HarnessControl.purgeGate = null; gate.hold() }
     }
+    fun abandonedReviewId(): String? = reviewMarker
+    fun markAbandonedReview(id: String) {
+        if (HarnessControl.reviewMarkerUnavailable) throw SecureStorageException("secure_storage_write_failed")
+        reviewMarker = id
+    }
+    fun forgetAbandonedReview() { reviewMarker = null }
+
     fun readAutomaticDiagnosticsConsent(accountId: String): Boolean {
         val slot = SecureStorageKeyPolicy.preference(SecureAppPreference.DIAGNOSTICS_AUTOMATIC_OPT_IN)
         return SecureStorageKeyPolicy.automaticDiagnosticsEnabled(read(slot.scope, slot.key), accountId)
@@ -113,6 +124,7 @@ internal class SecureKeystoreStore(@Suppress("UNUSED_PARAMETER") context: Contex
     }
 
     companion object {
+        @Volatile private var reviewMarker: String? = null
         private val VALUES = HashMap<Pair<String, String>, String>()
         /** What the disk still holds since it refused a write this process keeps (refusedWritesStay). Null: the same. */
         private var onDisk: Map<Pair<String, String>, String>? = null
@@ -127,7 +139,7 @@ internal class SecureKeystoreStore(@Suppress("UNUSED_PARAMETER") context: Contex
         fun stored(slot: SecureStorageSlot): String? = synchronized(VALUES) { (onDisk ?: VALUES)[slot.scope to slot.key] }
         fun put(slot: SecureStorageSlot, value: String) { synchronized(VALUES) { VALUES[slot.scope to slot.key] = value } }
         fun remove(slot: SecureStorageSlot) { synchronized(VALUES) { VALUES.remove(slot.scope to slot.key) } }
-        fun clearAll() { synchronized(VALUES) { VALUES.clear(); onDisk = null } }
+        fun clearAll() { synchronized(VALUES) { VALUES.clear(); onDisk = null; reviewMarker = null } }
 
         const val GLOBAL_SCOPE = "global"
         fun accountScope(accountId: String): String {

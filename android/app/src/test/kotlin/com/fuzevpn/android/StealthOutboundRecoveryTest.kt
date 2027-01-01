@@ -16,9 +16,110 @@ class StealthOutboundRecoveryTest {
     private var now = 0L
     private val recovery = StealthOutboundRecovery({ now })
 
-    private fun at(millis: Long, state: State, outage: Long = 0, candidates: Int = 3, networks: Long = 0): Action {
+    private fun at(millis: Long, state: State, outage: Long = 0, candidates: Int = 3, networks: Long = 0,
+                   refused: Boolean = false): Action {
         now = millis
-        return recovery.next(state, outage, candidates, networks)
+        val action = recovery.next(state, outage, networks)
+        if (action != Action.NONE && !refused) {
+            if (candidates == 0) recovery.unavailable() else {
+                recovery.entriesReady(action == Action.NEXT, candidates)
+                recovery.opened()
+            }
+        }
+        return action
+    }
+
+    @Test fun aRefusedReadDefersTheAttemptWithoutUsingACandidate() {
+        recovery.start(0)
+        assertEquals(Action.RESTART, at(0, State.RECOVERING, refused = true))
+        assertEquals(Action.NONE, at(4_999, State.RECOVERING))
+        assertEquals(Action.RESTART, at(5_000, State.RECOVERING, candidates = 2))
+        assertEquals(Action.NEXT, at(13_000, State.RECOVERING, refused = true))
+        assertEquals(Action.NONE, at(20_999, State.RECOVERING))
+        assertEquals(Action.NEXT, at(21_000, State.RECOVERING, candidates = 2))
+        assertFalse(recovery.triedEveryCandidate)
+        assertEquals(Action.NONE, at(28_999, State.RECOVERING))
+        assertEquals(Action.NEXT, at(29_000, State.RECOVERING, candidates = 2))
+        assertTrue(recovery.triedEveryCandidate)
+    }
+
+    @Test fun aRenewedListStartsWithAWholeWindowAfterTheSwitchCompletes() {
+        recovery.follow(0)
+        assertEquals(Action.NEXT, at(8_000, State.RECOVERING, candidates = 2))
+        now = 16_000
+        assertEquals(Action.NEXT, recovery.next(State.RECOVERING, 0))
+        recovery.entriesReady(continued = false, candidates = 2)
+        now += 4_000
+        recovery.opened()
+        assertFalse(recovery.triedEveryCandidate)
+        assertEquals(Action.NONE, at(27_999, State.RECOVERING))
+        assertEquals(Action.NEXT, at(28_000, State.RECOVERING, candidates = 2))
+        assertFalse(recovery.triedEveryCandidate)
+        assertEquals(Action.NEXT, at(36_000, State.RECOVERING, candidates = 2))
+        assertTrue(recovery.triedEveryCandidate)
+    }
+
+    @Test fun aRefusedIpv6ListDoesNotEraseTheWindowOfTheIpv4CandidateStillInPlace() {
+        recovery.start(0)
+        assertEquals(Action.RESTART, at(0, State.RECOVERING, candidates = 1))
+        now = 8_000L
+        assertEquals(Action.NEXT, recovery.next(State.RECOVERING, 0))
+        recovery.entriesReady(continued = false, candidates = 2)
+        assertFalse(recovery.triedEveryCandidate)
+        // The worker refused the new list (no opened call). The IPv6 route disappears
+        // without a physical inventory change. Automatique need not reopen IPv4.
+        assertEquals(Action.NONE, at(15_999L, State.RECOVERING))
+        now = 16_000L
+        assertEquals(Action.NEXT, recovery.next(State.RECOVERING, 0))
+        recovery.entriesReady(continued = true, candidates = 1)
+        assertTrue(recovery.triedEveryCandidate)
+    }
+
+    @Test fun onlyOpenedCandidatesCountAndTheLastWindowNeedsNoFurtherOpening() {
+        recovery.start(0)
+        assertEquals(Action.RESTART, at(0, State.RECOVERING, candidates = 2))
+        for (time in listOf(8_000L, 16_000L, 24_000L)) {
+            now = time
+            assertEquals(Action.NEXT, recovery.next(State.RECOVERING, 0))
+            recovery.entriesReady(continued = true, candidates = 2)
+            assertFalse("the engine has not yet opened the second candidate", recovery.triedEveryCandidate)
+        }
+        recovery.opened()
+        assertEquals(Action.NONE, at(31_999, State.RECOVERING))
+        now = 32_000L
+        assertEquals(Action.NEXT, recovery.next(State.RECOVERING, 0))
+        recovery.entriesReady(continued = true, candidates = 2)
+        assertTrue(recovery.triedEveryCandidate)
+    }
+
+    @Test fun aStalledManualRecoverySpacesItsReadsWithoutCompletingAnyRound() {
+        recovery.start(0)
+        val reads = (0 until 600).filter { second ->
+            val action = at(second * 1_000L, State.RECOVERING, candidates = 0)
+            assertFalse(recovery.triedEveryCandidate)
+            action != Action.NONE
+        }
+        assertEquals(listOf(0, 8, 21, 39, 67, 115, 183, 251, 319, 387, 455, 523, 591), reads)
+        assertEquals(Action.NONE, at(600_000L, State.RECOVERING, networks = 1))
+        assertEquals(Action.NONE, at(607_999L, State.RECOVERING, networks = 1))
+        assertEquals(Action.NEXT, at(608_000L, State.RECOVERING, networks = 1))
+    }
+
+    @Test fun expiryOnTheWorkerKeepsTheReadPauseUntilACandidateOpens() {
+        recovery.start(0)
+        assertEquals(Action.RESTART, at(0, State.RECOVERING, candidates = 0))
+        for (time in listOf(8_000L, 21_000L)) {
+            now = time
+            assertEquals(Action.NEXT, recovery.next(State.RECOVERING, 0))
+            recovery.entriesReady(continued = false, candidates = 2)
+            recovery.unavailable()
+        }
+        assertEquals(Action.NONE, at(38_999, State.RECOVERING))
+        assertEquals(Action.NEXT, at(39_000, State.RECOVERING, candidates = 2))
+        assertFalse(recovery.triedEveryCandidate)
+        assertEquals(Action.NONE, at(46_999, State.RECOVERING))
+        assertEquals(Action.NEXT, at(47_000, State.RECOVERING, candidates = 2))
+        assertFalse(recovery.triedEveryCandidate)
     }
 
     /** Two rounds without an answer, the last switch at 63 s: the next one would come 18 s later. */
@@ -72,7 +173,7 @@ class StealthOutboundRecoveryTest {
         assertEquals(Action.NONE, at(8_999, State.RECOVERING))
         assertEquals(Action.NEXT, at(9_000, State.RECOVERING))
         assertEquals(Action.NEXT, at(17_000, State.RECOVERING))
-        // The third switch completes a round of three: the pause then grows (8 s + 5 s, + 10 s...).
+        // The third window completes the round: the pause then grows (8 s + 5 s, + 10 s...).
         assertEquals(Action.NEXT, at(25_000, State.RECOVERING))
         assertEquals(Action.NONE, at(37_999, State.RECOVERING))
         assertEquals(Action.NEXT, at(38_000, State.RECOVERING))

@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Venter på netværk",
   "status_waitingNetworkDetail": "Intet netværk tilgængeligt. VPN kontrollerer forbindelsen, når netværket vender tilbage.",
   "locations_favoriteLoadFailed": "Favoritter kunne ikke indlæses. Prøv igen.",
-  "locations_favoritesLoading": "Indlæser favoritter…"
+  "locations_favoritesLoading": "Indlæser favoritter…",
+  "diagnostics_retryDisable": "Prøv at slå deling fra igen",
+  "locations_favoriteLimit": "Du har nået grænsen for antallet af favoritter. Fjern en favorit for at tilføje en ny.",
+  "locations_unavailableFavorites": "Utilgængelige favoritter"
 }

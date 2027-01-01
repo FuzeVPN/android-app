@@ -833,7 +833,10 @@
     "status_waitingNetwork": "در انتظار شبکه",
     "status_waitingNetworkDetail": "شبکه‌ای در دسترس نیست. VPN پس از بازگشت شبکه اتصال را بررسی می‌کند.",
     "locations_favoriteLoadFailed": "موارد دلخواه بارگیری نشدند. دوباره تلاش کنید.",
-    "locations_favoritesLoading": "در حال بارگیری موارد دلخواه…"
+    "locations_favoritesLoading": "در حال بارگیری موارد دلخواه…",
+    "diagnostics_retryDisable": "تلاش دوباره برای غیرفعال کردن اشتراک‌گذاری",
+    "locations_favoriteLimit": "فهرست موردعلاقه‌ها پر است. برای افزودن مکان جدید، یک مکان را از فهرست حذف کنید.",
+    "locations_unavailableFavorites": "مکان‌های موردعلاقه‌ای که در دسترس نیستند"
   },
   "android": {
     "vpn_notification_channel": "اتصال وی‌پی‌ان",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "در انتظار شبکه · %1$s",
     "vpn_tile_waiting_network": "در انتظار شبکه · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "برنامه از زمان به‌روزرسانی به هیچ سروری وصل نشده است. گاهی Android شبکهٔ برنامه را مسدود می‌کند. دستگاه را دوباره راه‌اندازی کنید."
+    "vpn_network_cut_by_update": "برنامه از زمان به‌روزرسانی به هیچ سروری وصل نشده است. گاهی Android شبکهٔ برنامه را مسدود می‌کند. دستگاه را دوباره راه‌اندازی کنید.",
+    "vpn_protocol_automatic": "خودکار"
   },
   "countries": {
     "AC": "جزیره اسنشن",

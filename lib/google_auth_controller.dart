@@ -193,9 +193,9 @@ class GoogleAuthController extends ChangeNotifier {
   DateTime? _emailRetryAfter;
   // Kept with the intent, whatever state replaces its form meanwhile.
   bool _emailRequested = false;
-  // The server said it holds no pending context for this intent any more.
+  // The API refused this intent for good or its local deadline passed.
   bool _contextClosed = false;
-  bool _securityChallengeBlocked = false;
+  DateTime? _challengeContextExpiresAt;
   bool _claimEmailUnsent = false;
   String? _securityRequestId;
   _SecurityProof? _securityProof;
@@ -224,6 +224,13 @@ class GoogleAuthController extends ChangeNotifier {
   bool get isBusy => _action != null || _cancelling;
   bool get hasPendingIntent => _pending != null || isBusy;
 
+  /// The attempt may end before its proof, even while the form is absent
+  /// after a refused cancellation. The page wakes up at either deadline.
+  DateTime? get challengeContextExpiresAt => _challengeContextExpiresAt;
+  bool get _securityChallengeBlocked => _challengeContextExpiresAt != null;
+  bool get _challengeContextExpired =>
+      _challengeContextExpiresAt?.isAfter(now) == false;
+
   /// Whether [resume] can still learn something about the pending intent. The
   /// server only describes a continuation in force, to the session that opened
   /// it; any other attempt can only be cancelled, then started again.
@@ -232,6 +239,7 @@ class GoogleAuthController extends ChangeNotifier {
     if (pending == null ||
         pending.stage != 'continuation' ||
         !pending.expiresAt.isAfter(now) ||
+        _challengeContextExpired ||
         _contextClosed) {
       return false;
     }
@@ -247,6 +255,7 @@ class GoogleAuthController extends ChangeNotifier {
   bool get _retryBlocked => _retryAfter?.isAfter(now) ?? false;
 
   bool get _finalizationBlocked =>
+      _contextClosed ||
       _hasIntentMismatch ||
       (_securityChallengeBlocked && !_hasSecurityProof) ||
       _retryBlocked;
@@ -264,13 +273,14 @@ class GoogleAuthController extends ChangeNotifier {
     _state = GoogleAuthState(
       step:
           _hasIntentMismatch ||
+              (_contextClosed && _pending != null) ||
               (_securityChallengeBlocked && !_hasSecurityProof)
           ? GoogleAuthStep.uncertain
           : value.step,
       messageKey: _hasIntentMismatch
           ? 'google.intentMismatch'
           : _checkable(value.messageKey),
-      context: _hasIntentMismatch ? null : value.context,
+      context: _hasIntentMismatch || _contextClosed ? null : value.context,
       emailRequested: _emailRequested,
       retryAfter: _retryBlocked ? _retryAfter : null,
       emailRetryAfter: _emailRetryAfter,
@@ -364,6 +374,8 @@ class GoogleAuthController extends ChangeNotifier {
           _rememberFailureBlocks(error);
         }
       } finally {
+        // A refusal can first require a challenge after the deadline passed.
+        if (_current(epoch)) _expireChallengeContext();
         if (identical(_action, done.future)) _action = null;
         done.complete();
         if (!_disposed) notifyListeners();
@@ -560,6 +572,7 @@ class GoogleAuthController extends ChangeNotifier {
       harmless: true,
     );
     _check(epoch);
+    if (_contextClosed) return;
     if (context.purpose != pending.purpose.name ||
         (context.status == 'guest_claim_required') !=
             (pending.purpose == GoogleAuthPurpose.claim)) {
@@ -571,6 +584,10 @@ class GoogleAuthController extends ChangeNotifier {
       'link_required' => GoogleAuthStep.linkRequired,
       _ => throw const _GooglePublicFailure('google.invalidResponse'),
     };
+    if (_securityChallengeBlocked) {
+      _rememberChallengeDeadline(context);
+      if (_expireChallengeContext()) return;
+    }
     _emit(
       GoogleAuthState(
         step: step,
@@ -586,7 +603,8 @@ class GoogleAuthController extends ChangeNotifier {
   }
 
   Future<void> resume() => _run((epoch) async {
-    if (_api == null || _store == null) return;
+    if (_api == null || _store == null || _contextClosed) return;
+    if (_expireChallengeContext()) return;
     if (_pending == null) {
       // As in a new process, a ticket read from the store is anchored to the
       // current session: an anchor left by an earlier attempt of this process
@@ -608,15 +626,12 @@ class GoogleAuthController extends ChangeNotifier {
   Future<void> _resume(int epoch) async {
     _check(epoch);
     expireSecurityChallenge();
+    if (_contextClosed) return;
     final pending = _pending!;
     if (_securityChallengeBlocked && !_hasSecurityProof) {
       // A failed cancellation does not keep the form context; reload it so
       // the required challenge remains solvable instead of only cancellable.
       if (_state.context == null && pending.stage == 'continuation') {
-        // An expired ticket is reported, as by solveSecurityChallenge.
-        if (!pending.expiresAt.isAfter(now)) {
-          throw const _GooglePublicFailure('google.expired');
-        }
         await _loadContext(epoch);
       } else {
         _emit(_state);
@@ -848,6 +863,12 @@ class GoogleAuthController extends ChangeNotifier {
     _check(epoch);
     final previous = _state;
     final pending = _pending!;
+    _emit(
+      GoogleAuthState(
+        step: GoogleAuthStep.verifying,
+        context: previous.context,
+      ),
+    );
     await _ask(
       epoch,
       () => _api!.requestGoogleLinkEmail(
@@ -959,7 +980,7 @@ class GoogleAuthController extends ChangeNotifier {
       return false;
     } finally {
       _cancelling = false;
-      if (!_disposed) notifyListeners();
+      if (!_disposed && !_expireChallengeContext()) notifyListeners();
     }
   }
 
@@ -1091,7 +1112,7 @@ class GoogleAuthController extends ChangeNotifier {
     _emailRetryAfter = null;
     _emailRequested = false;
     _contextClosed = false;
-    _securityChallengeBlocked = false;
+    _challengeContextExpiresAt = null;
     _claimEmailUnsent = false;
     _discardSecurityProof();
   }
@@ -1168,25 +1189,45 @@ class GoogleAuthController extends ChangeNotifier {
 
   /// Server decisions about the current intent (Retry-After, required
   /// challenge) outlive a Back press, a failed cancellation or a failing /me.
-  void _rememberFailureBlocks(Object error) {
-    if (_isClosedContext(error)) _contextClosed = true;
-    _rememberRetryAfter(error);
-    _rememberChallengeRequirement(error);
+  void _rememberFailureBlocks(Object error, {bool rememberRetryAfter = true}) {
+    if (rememberRetryAfter) _rememberRetryAfter(error);
+    if (_contextClosed || _isClosedContext(error)) {
+      _closeContext();
+    } else if (_isTurnstileFailure(error) && _registrationContextMatches) {
+      _rememberChallengeDeadline(_state.context!);
+    }
   }
 
-  /// A Turnstile refusal of a registration or claim requires a solved
-  /// challenge before this intent is finalized again.
-  void _rememberChallengeRequirement(Object error) {
-    if (_isTurnstileFailure(error) && _registrationContextMatches) {
-      _securityChallengeBlocked = true;
-    }
+  // Reloading the form after Back cannot extend an existing deadline.
+  void _rememberChallengeDeadline(GoogleAuthContext context) {
+    final limit = _challengeContextExpiresAt ?? _pending!.expiresAt;
+    _challengeContextExpiresAt = context.expiresAt.isBefore(limit)
+        ? context.expiresAt
+        : limit;
+  }
+
+  // Keep the ticket for reconciliation and cancellation before another choice.
+  void _closeContext() {
+    _contextClosed = true;
+    _challengeContextExpiresAt = null;
+    _cancelSecurityChallenge();
+  }
+
+  bool _expireChallengeContext() {
+    if (!_challengeContextExpired) return false;
+    _closeContext();
+    _emit(
+      const GoogleAuthState(
+        step: GoogleAuthStep.uncertain,
+        messageKey: 'google.expired',
+      ),
+    );
+    return true;
   }
 
   void _failure(Object error, {bool rememberRetryAfter = true}) {
     _discardSecurityProof();
-    if (_isClosedContext(error)) _contextClosed = true;
-    if (rememberRetryAfter) _rememberRetryAfter(error);
-    _rememberChallengeRequirement(error);
+    _rememberFailureBlocks(error, rememberRetryAfter: rememberRetryAfter);
     final isTurnstileFailure = _isTurnstileFailure(error);
     final message = isTurnstileFailure && !_registrationContextMatches
         ? 'google.invalidResponse'
@@ -1264,7 +1305,8 @@ class GoogleAuthController extends ChangeNotifier {
     required String title,
     required String cancelLabel,
   }) => _run((epoch) async {
-    if (_pending == null ||
+    if (_expireChallengeContext() ||
+        _pending == null ||
         !_securityChallengeBlocked ||
         _hasIntentMismatch ||
         _retryBlocked) {
@@ -1276,9 +1318,6 @@ class GoogleAuthController extends ChangeNotifier {
       // A failed cancellation publishes no form context. Reload it so the
       // challenge action shown for this intent proceeds instead of no-op.
       if (pending.stage != 'continuation') return;
-      if (!pending.expiresAt.isAfter(now)) {
-        throw const _GooglePublicFailure('google.expired');
-      }
       await _loadContext(epoch);
     }
     if (!_registrationContextMatches || _state.context == null) return;
@@ -1302,6 +1341,7 @@ class GoogleAuthController extends ChangeNotifier {
         cancelLabel: cancelLabel,
       );
       _check(epoch);
+      if (_contextClosed || _expireChallengeContext()) return;
       if (_securityRequestId != requestId ||
           !identical(_pending, pending) ||
           proof.requestId != requestId ||
@@ -1337,6 +1377,7 @@ class GoogleAuthController extends ChangeNotifier {
       );
     } on SecurityChallengeException catch (error) {
       _check(epoch);
+      if (_contextClosed || _expireChallengeContext()) return;
       _emit(
         GoogleAuthState(
           step: GoogleAuthStep.uncertain,
@@ -1354,6 +1395,7 @@ class GoogleAuthController extends ChangeNotifier {
   });
 
   void expireSecurityChallenge() {
+    if (_expireChallengeContext()) return;
     final proof = _securityProof;
     if (proof == null || proof.expiresAt.isAfter(now)) return;
     _discardSecurityProof();
@@ -1386,10 +1428,7 @@ class GoogleAuthController extends ChangeNotifier {
     return requestId;
   }
 
-  @override
-  void dispose() {
-    _disposed = true;
-    ++_epoch;
+  void _cancelSecurityChallenge() {
     final securityRequestId = _abandonSecurityChallenge();
     if (securityRequestId != null) {
       unawaited(
@@ -1398,6 +1437,13 @@ class GoogleAuthController extends ChangeNotifier {
             .catchError((Object _) {}),
       );
     }
+  }
+
+  @override
+  void dispose() {
+    _disposed = true;
+    ++_epoch;
+    _cancelSecurityChallenge();
     final pending = _pending;
     if (pending != null) {
       unawaited(

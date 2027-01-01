@@ -746,6 +746,7 @@ class SessionTunnel extends Fake
 class SessionHarness {
   SessionHarness({
     bool nativeModel = true,
+    Duration Function()? storageClock,
     GoogleAuthController? google,
     DiagnosticService? diagnostics,
     SessionTunnel? gateway,
@@ -759,6 +760,7 @@ class SessionHarness {
       preferences: this.preferences,
       tunnel: tunnel,
       googleAuthOverride: google,
+      storageClock: storageClock,
       diagnostics: diagnostics,
     );
   }

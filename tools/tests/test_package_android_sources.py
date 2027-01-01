@@ -608,6 +608,20 @@ flutter:
                 finally:
                     path.write_bytes(content)
 
+    def test_flutter_case_manifest_is_exported_and_mandatory(self):
+        name = "tools/flutter_cases.json"
+        cases = self.write_json(name, {"test/example_test.dart": ["example"]})
+        output = self.root.parent / "sources.tar.gz"
+        package.package_sources(self.root, output)
+        prefix = "FuzeVPN-Android-source-1.0.0+1/"
+        with tarfile.open(output) as archive:
+            manifest = json.load(archive.extractfile(prefix + "SOURCE_MANIFEST.json"))
+            self.assertIn(name, manifest["export_policy"]["release_validation_inputs"])
+            self.assertEqual(cases.read_bytes(), archive.extractfile(prefix + name).read())
+        cases.unlink()
+        with self.assertRaisesRegex(package.PackageError, r"Missing required input: tools/flutter_cases\.json"):
+            package.package_sources(self.root, check_only=True)
+
     def test_incomplete_physical_archive_is_refused_or_explicitly_labelled_partial(self):
         (self.root / "lib/main.dart").unlink()
         output = self.root.parent / "incomplete.tar.gz"

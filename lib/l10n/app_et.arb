@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Võrgu ootamine",
   "status_waitingNetworkDetail": "Võrku pole saadaval. VPN kontrollib ühendust, kui võrk taastub.",
   "locations_favoriteLoadFailed": "Lemmikute laadimine ebaõnnestus. Proovi uuesti.",
-  "locations_favoritesLoading": "Lemmikute laadimine…"
+  "locations_favoritesLoading": "Lemmikute laadimine…",
+  "diagnostics_retryDisable": "Proovi jagamine uuesti välja lülitada",
+  "locations_favoriteLimit": "Lemmikute loend on täis. Uue lemmiku lisamiseks eemalda mõni olemasolev.",
+  "locations_unavailableFavorites": "Kättesaamatud lemmikud"
 }

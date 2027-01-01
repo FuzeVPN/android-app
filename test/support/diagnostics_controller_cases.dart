@@ -392,6 +392,34 @@ void diagnosticsControllerTests() {
       expect(h.preferences.enabled, isTrue);
     });
 
+    test(
+      'a retried withdrawal survives a restart of the same account',
+      () async {
+        final h = await _diagnosticHarness();
+        await h.controller.setAutomaticDiagnostics(true);
+        h.preferences.failWrite = true;
+        await h.controller.setAutomaticDiagnostics(false);
+        expect(h.controller.diagnosticsWithdrawalFailed, isTrue);
+        expect(h.controller.automaticDiagnostics, isFalse);
+        expect(h.preferences.owner, 'user-a');
+        h.preferences.failWrite = false;
+        await h.controller.setAutomaticDiagnostics(false);
+        expect(h.controller.diagnosticsWithdrawalFailed, isFalse);
+
+        final (controller, tunnel) = await reopen(h);
+        expect(controller.profile?.userId, 'user-a');
+        expect(controller.automaticDiagnostics, isFalse);
+        tunnel.emitState(
+          const VpnRuntimeState(
+            phase: VpnRuntimePhase.error,
+            messageCode: 'vpn_host_destroyed',
+          ),
+        );
+        await pumpEventQueue();
+        expect(h.transport.requests, isEmpty);
+      },
+    );
+
     test('a failed reset and restart cannot transfer automatic reporting '
         'to another account', () async {
       final h = await _diagnosticHarness();

@@ -570,6 +570,10 @@ internal class WireGuardController(
     fun stealthCandidate(): StealthCandidate? =
         stealthSession?.takeIf { it.carriesTunnel && it.tunnel === activeTunnel }?.candidate
 
+    /** The list currently carrying the tunnel, used to distinguish a new round from its next candidate. */
+    fun stealthCandidates(): List<StealthCandidate>? =
+        stealthSession?.takeIf { it.carriesTunnel && it.tunnel === activeTunnel }?.candidates
+
     /**
      * Replaces the connected tunnel's stealth outbound: the first candidate again (the node's
      * entry, whatever carried the tunnel: the relay stays the last resort; the same outbound
@@ -589,35 +593,42 @@ internal class WireGuardController(
      * unchanged, so the next restart tries again.
      */
     fun restartStealthOutbound(next: Boolean, candidates: List<StealthCandidate>, keepalive: Int,
-                               validUntil: Instant): StealthCandidate? {
+                               validUntil: Instant, completed: (Boolean) -> Unit = {}): StealthCandidate? {
         if (candidates.isEmpty()) return null
         return runBackend(timeouts.stealthSwitchMillis) {
-            val tunnel = activeTunnel
-            val session = stealthSession
-            if (tunnel == null || session == null || session.tunnel !== tunnel || !session.carriesTunnel ||
-                operationUncertain || provenConnection?.identity == null) return@runBackend null
-            // The session's index names a candidate of its own list only.
-            val renewed = candidates != session.candidates
-            val count = candidates.size
-            var index = if (next && !renewed) (session.index + 1) % count else 0
-            repeat(count) {
-                when (switchStealth(session.handle, candidates[index], validUntil)) {
-                    0 -> {
-                        session.moveTo(index, candidates)
-                        // The switch has already taken effect even if updating the keepalive fails.
-                        outboundGeneration++
-                        if (keepalive != session.keepalive) {
-                            peerEndpoints.update(tunnel, session.localEndpoint, keepalive)
-                            session.keepalive = keepalive
+            // JNI may finish after the caller times out. Report the actual outcome on the worker,
+            // including a successful switch followed by a failed keepalive update.
+            val before = outboundGeneration
+            try {
+                val tunnel = activeTunnel
+                val session = stealthSession
+                if (tunnel == null || session == null || session.tunnel !== tunnel || !session.carriesTunnel ||
+                    operationUncertain || provenConnection?.identity == null) return@runBackend null
+                // The session's index names a candidate of its own list only.
+                val renewed = candidates != session.candidates
+                val count = candidates.size
+                var index = if (next && !renewed) (session.index + 1) % count else 0
+                repeat(count) {
+                    when (switchStealth(session.handle, candidates[index], validUntil)) {
+                        0 -> {
+                            session.moveTo(index, candidates)
+                            // The switch has already taken effect even if updating the keepalive fails.
+                            outboundGeneration++
+                            if (keepalive != session.keepalive) {
+                                peerEndpoints.update(tunnel, session.localEndpoint, keepalive)
+                                session.keepalive = keepalive
+                            }
+                            return@runBackend session.candidate
                         }
-                        return@runBackend session.candidate
+                        StealthEngine.CONFIG_INVALID -> index = (index + 1) % count
+                        // The engine kept the outbound it had: the session still names it.
+                        else -> return@runBackend null
                     }
-                    StealthEngine.CONFIG_INVALID -> index = (index + 1) % count
-                    // The engine kept the outbound it had: the session still names it.
-                    else -> return@runBackend null
                 }
+                null
+            } finally {
+                completed(outboundGeneration != before)
             }
-            null
         }
     }
 

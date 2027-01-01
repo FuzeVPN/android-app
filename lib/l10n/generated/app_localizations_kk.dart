@@ -2612,4 +2612,15 @@ class AppLocalizationsKk extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Таңдаулылар жүктелуде…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'Дерек жіберуді өшіруге қайта әрекет ету';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Таңдаулылар саны шегіне жетті. Басқасын қосу үшін таңдаулылардан біреуін алып тастаңыз.';
+
+  @override
+  String get locations_unavailableFavorites => 'Қолжетімсіз таңдаулылар';
 }

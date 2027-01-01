@@ -2531,4 +2531,14 @@ class AppLocalizationsHe extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'טוען מועדפים…';
+
+  @override
+  String get diagnostics_retryDisable => 'נסה שוב להפסיק את השיתוף';
+
+  @override
+  String get locations_favoriteLimit =>
+      'הגעת למספר המרבי של מועדפים. הסר מועדף כדי להוסיף מועדף אחר.';
+
+  @override
+  String get locations_unavailableFavorites => 'מועדפים לא זמינים';
 }

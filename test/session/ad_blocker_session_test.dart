@@ -218,10 +218,12 @@ void main() {
   });
 
   group('a save whose answer is lost', () {
-    test('shows the new choice when the server applied it', () async {
-      final h = await _signedInAccount();
-      addTearDown(h.close);
+    Future<void> saveWithLostAnswer(
+      SessionHarness h, {
+      Completer<DnsFilterSettings>? recovery,
+    }) async {
       await h.controller.loadAdBlocker();
+      expect(h.controller.adBlocking, isFalse);
       h.api.onUpdateDnsFilter = (String _, bool adBlocking) async {
         h.api.dnsFilterSettings = DnsFilterSettings(
           adBlocking: adBlocking,
@@ -229,12 +231,95 @@ void main() {
         );
         throw _lost;
       };
+      if (recovery != null) h.api.onDnsFilter = (_) => recovery.future;
       await h.controller.setAdBlocking(true);
+    }
+
+    test('shows the new choice when the server applied it', () async {
+      final h = await _signedInAccount();
+      addTearDown(h.close);
+      await saveWithLostAnswer(h);
       expect(_requests(h), <String>['GET', 'PUT true', 'GET']);
       expect(h.controller.adBlocking, isTrue);
       expect(h.controller.adBlockerSaveFailed, isFalse);
       expect(h.controller.adBlockerLoadFailed, isFalse);
       expect(h.controller.adBlockerBusy, isFalse);
+    });
+
+    test('returns during recovery schedule one fresh read', () async {
+      final h = await _signedInAccount();
+      addTearDown(h.close);
+      final recovery = Completer<DnsFilterSettings>();
+      final save = saveWithLostAnswer(h, recovery: recovery);
+      await pumpEventQueue();
+      expect(_requests(h), <String>['GET', 'PUT true', 'GET']);
+      final old = h.api.dnsFilterSettings;
+      expect(old.adBlocking, isTrue);
+
+      // Another device switches the blocker off after the recovery answer
+      // was prepared. Neither return should race the read already under way.
+      h.api
+        ..onDnsFilter = null
+        ..dnsFilterSettings = const DnsFilterSettings(
+          adBlocking: false,
+          available: true,
+        );
+      final first = h.controller.refreshAdBlocker();
+      final second = h.controller.refreshAdBlocker();
+      await pumpEventQueue();
+      expect(_requests(h), <String>['GET', 'PUT true', 'GET']);
+      expect(h.controller.adBlockerBusy, isTrue);
+      recovery.complete(old);
+      await Future.wait([save, first, second]);
+      expect(_requests(h), <String>['GET', 'PUT true', 'GET', 'GET']);
+      expect(h.controller.adBlocking, isFalse);
+      expect(h.controller.adBlockerSaveFailed, isFalse);
+      expect(h.controller.adBlockerLoadFailed, isFalse);
+      expect(h.controller.adBlockerBusy, isFalse);
+    });
+
+    test('a refresh queued during recovery stays in its session', () async {
+      final h = await _signedInAccount();
+      addTearDown(h.close);
+      final recovery = Completer<DnsFilterSettings>();
+      final save = saveWithLostAnswer(h, recovery: recovery);
+      await pumpEventQueue();
+      expect(_requests(h), <String>['GET', 'PUT true', 'GET']);
+      final refresh = h.controller.refreshAdBlocker();
+      await h.controller.signOut();
+      await pumpEventQueue();
+      expect(
+        await h.controller.signIn(
+          email: 'b@example.test',
+          password: 'fixture-password',
+        ),
+        isTrue,
+        reason: observe(h),
+      );
+      recovery.complete(h.api.dnsFilterSettings);
+      await Future.wait([save, refresh]);
+      expect(_requests(h), <String>['GET', 'PUT true', 'GET']);
+      expect(h.controller.adBlocking, isNull);
+      expect(h.controller.adBlockerNeedsLoad, isTrue);
+      expect(h.controller.adBlockerBusy, isFalse);
+    });
+
+    test('a missing route during recovery cancels the queued read', () async {
+      final h = await _signedInAccount();
+      addTearDown(h.close);
+      final recovery = Completer<DnsFilterSettings>();
+      final save = saveWithLostAnswer(h, recovery: recovery);
+      await pumpEventQueue();
+      expect(_requests(h), <String>['GET', 'PUT true', 'GET']);
+      final refresh = h.controller.refreshAdBlocker();
+      recovery.completeError(
+        const ApiException(statusCode: 404, errorCode: 'not_found'),
+      );
+      await Future.wait([save, refresh]);
+      expect(_requests(h), <String>['GET', 'PUT true', 'GET']);
+      expect(h.controller.supportsAdBlocker, isFalse);
+      expect(h.controller.adBlockerBusy, isFalse);
+      expect(h.controller.isSignedIn, isTrue);
     });
 
     test('puts back and says so when the server kept the choice', () async {
@@ -415,6 +500,63 @@ void main() {
       await pumpEventQueue();
       expect(h.controller.adBlockerMayBeBypassed, isFalse);
     });
+  });
+
+  test(
+    'returns during a read schedule one fresh read for this session',
+    () async {
+      final h = await _signedInAccount();
+      addTearDown(h.close);
+      await h.controller.loadAdBlocker();
+      final release = Completer<DnsFilterSettings>();
+      h.api.onDnsFilter = (_) => release.future;
+      final read = h.controller.refreshAdBlocker();
+      await pumpEventQueue();
+      expect(_requests(h), <String>['GET', 'GET']);
+
+      // Another device made a choice after the server prepared this answer.
+      final old = h.api.dnsFilterSettings;
+      h.api
+        ..onDnsFilter = null
+        ..dnsFilterSettings = const DnsFilterSettings(
+          adBlocking: true,
+          available: true,
+        );
+      final again = h.controller.refreshAdBlocker();
+      final thrice = h.controller.refreshAdBlocker();
+      await pumpEventQueue();
+      expect(_requests(h), <String>['GET', 'GET']);
+      release.complete(old);
+      await Future.wait([read, again, thrice]);
+      expect(_requests(h), <String>['GET', 'GET', 'GET']);
+      expect(h.controller.adBlocking, isTrue);
+      expect(h.controller.adBlockerBusy, isFalse);
+    },
+  );
+
+  test('a queued refresh does not read on behalf of a new session', () async {
+    final h = await _signedInAccount();
+    addTearDown(h.close);
+    final release = Completer<DnsFilterSettings>();
+    h.api.onDnsFilter = (_) => release.future;
+    final read = h.controller.loadAdBlocker();
+    await pumpEventQueue();
+    final again = h.controller.refreshAdBlocker();
+    await h.controller.signOut();
+    await pumpEventQueue();
+    expect(
+      await h.controller.signIn(
+        email: 'b@example.test',
+        password: 'fixture-password',
+      ),
+      isTrue,
+      reason: observe(h),
+    );
+    release.complete(h.api.dnsFilterSettings);
+    await Future.wait([read, again]);
+    expect(_requests(h), <String>['GET']);
+    expect(h.controller.adBlocking, isNull);
+    expect(h.controller.adBlockerNeedsLoad, isTrue);
   });
 
   test('a return to the screen reads the choice again', () async {

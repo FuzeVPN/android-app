@@ -15,6 +15,7 @@ import 'package:fuzevpn_android/native_vpn_bridge.dart';
 import 'package:intl/intl.dart';
 
 import '../session/support/session_harness.dart';
+import '../support/ui_capture.dart';
 
 const Location _deviceLocation = Location(
   id: 'frankfurt-01',
@@ -193,77 +194,75 @@ void main() {
     }
   });
 
-  testWidgets(
-    'simplified device list stays readable at 320dp and 200%',
-    (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(320, 915);
-      tester.view.devicePixelRatio = 1;
-      tester.platformDispatcher.textScaleFactorTestValue = 2;
-      addTearDown(tester.view.resetPhysicalSize);
-      addTearDown(tester.view.resetDevicePixelRatio);
-      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
-      final VpnAppController controller =
-          VpnAppController(
-              api: _UnusedApi(),
-              sessionStore: _UnusedStore(),
-              preferences: _UnusedPreferences(),
-              tunnel: _IdleTunnel(),
-            )
-            ..currentDeviceId = 'current-device'
-            ..deviceList = DeviceList(
-              limit: 3,
-              devices: <VpnDevice>[
-                _device('current-device', 'FuzeVPN — Android'),
-                _device('other-device', 'Ordinateur du salon'),
-              ],
-            );
-      addTearDown(controller.dispose);
-      await tester.pumpWidget(
-        MaterialApp(
-          locale: const Locale('fr'),
-          supportedLocales: AppLocalizations.supportedLocales,
-          localizationsDelegates: AppLocalizationDelegates.all,
-          theme: FuzeVpnTheme.light(),
-          home: Scaffold(body: AccountPage(controller: controller)),
-        ),
+  testWidgets('simplified device list stays readable at 320dp and 200%', (
+    WidgetTester tester,
+  ) async {
+    tester.view.physicalSize = const Size(320, 915);
+    tester.view.devicePixelRatio = 1;
+    tester.platformDispatcher.textScaleFactorTestValue = 2;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+    final VpnAppController controller =
+        VpnAppController(
+            api: _UnusedApi(),
+            sessionStore: _UnusedStore(),
+            preferences: _UnusedPreferences(),
+            tunnel: _IdleTunnel(),
+          )
+          ..currentDeviceId = 'current-device'
+          ..deviceList = DeviceList(
+            limit: 3,
+            devices: <VpnDevice>[
+              _device('current-device', 'FuzeVPN — Android'),
+              _device('other-device', 'Ordinateur du salon'),
+            ],
+          );
+    addTearDown(controller.dispose);
+    await tester.pumpWidget(
+      MaterialApp(
+        locale: const Locale('fr'),
+        supportedLocales: AppLocalizations.supportedLocales,
+        localizationsDelegates: AppLocalizationDelegates.all,
+        theme: FuzeVpnTheme.light(),
+        home: Scaffold(body: AccountPage(controller: controller)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.byKey(const ValueKey('account-devices')),
+      240,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Gérer mes appareils'));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const ValueKey('account-devices')));
+    await tester.pumpAndSettle();
+    final List<Image> images = tester
+        .widgetList<Image>(find.byType(Image))
+        .toList(growable: false);
+    final BuildContext context = tester.element(find.byType(Scaffold));
+    await tester.runAsync(() async {
+      await Future.wait(
+        images.map((image) => precacheImage(image.image, context)),
       );
-      await tester.pumpAndSettle();
-      await tester.scrollUntilVisible(
-        find.byKey(const ValueKey('account-devices')),
-        240,
-        scrollable: find.byType(Scrollable).first,
-      );
-      await tester.pumpAndSettle();
-      await tester.tap(find.text('Gérer mes appareils'));
-      await tester.pumpAndSettle();
-      await tester.ensureVisible(find.byKey(const ValueKey('account-devices')));
-      await tester.pumpAndSettle();
-      final List<Image> images = tester
-          .widgetList<Image>(find.byType(Image))
-          .toList(growable: false);
-      final BuildContext context = tester.element(find.byType(Scaffold));
-      await tester.runAsync(() async {
-        await Future.wait(
-          images.map((image) => precacheImage(image.image, context)),
-        );
-      });
-      await tester.pumpAndSettle();
-      expect(find.byType(DeviceRow), findsNWidgets(2));
-      expect(find.text('Cet appareil'), findsOneWidget);
-      expect(find.textContaining('Frankfurt'), findsNothing);
-      expect(find.textContaining('WireGuard'), findsNothing);
-      expect(find.textContaining('OpenVPN'), findsNothing);
-      for (final VpnDevice device in controller.deviceList.devices) {
-        expect(tester.getSize(find.text(device.name)).width, greaterThan(200));
-      }
-      expect(tester.takeException(), isNull);
-      await expectLater(
-        find.byType(Scaffold),
-        matchesGoldenFile(_goldenPath('account_devices_simplified_200.png')),
-      );
-    },
-    tags: <String>['golden'],
-  );
+    });
+    await tester.pumpAndSettle();
+    expect(find.byType(DeviceRow), findsNWidgets(2));
+    expect(find.text('Cet appareil'), findsOneWidget);
+    expect(find.textContaining('Frankfurt'), findsNothing);
+    expect(find.textContaining('WireGuard'), findsNothing);
+    expect(find.textContaining('OpenVPN'), findsNothing);
+    for (final VpnDevice device in controller.deviceList.devices) {
+      expect(tester.getSize(find.text(device.name)).width, greaterThan(200));
+    }
+    expect(tester.takeException(), isNull);
+    await expectLater(
+      find.byType(Scaffold),
+      matchesGoldenFile(uiCapture.path('account_devices_simplified_200.png')),
+    );
+  }, tags: uiCapture.tag);
 
   testWidgets(
     'a list that could not be read again says so, at 320dp and 200%',
@@ -315,6 +314,42 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('namesakes registered together are distinguishable when removing '
+      'the second device', (tester) async {
+    final (h, remove) = await _otherDevice(tester, namesakes: true);
+    addTearDown(h.close);
+    expect(find.text('Tablette'), findsNWidgets(2));
+    expect(find.textContaining('#1 · Ajouté le'), findsOneWidget);
+    final reference = tester
+        .widget<Text>(find.textContaining('#2 · Ajouté le'))
+        .data!;
+    final created = h.controller.deviceList.devices.last.createdAt!.toLocal();
+    expect(
+      reference,
+      endsWith(TimeOfDay.fromDateTime(created).format(tester.element(remove))),
+    );
+    expect(
+      tester.getSemantics(remove).label,
+      contains('Retirer, Tablette, $reference'),
+    );
+    await tester.tap(remove);
+    await tester.pumpAndSettle();
+    final dialog = find.byType(AlertDialog);
+    expect(
+      find.descendant(of: dialog, matching: find.text(reference)),
+      findsOneWidget,
+    );
+    expect(
+      find.descendant(of: dialog, matching: find.textContaining('#1')),
+      findsNothing,
+    );
+    expect(h.api.revokedDevices, isEmpty);
+    await tester.tap(find.widgetWithText(FilledButton, 'Retirer'));
+    await tester.pumpAndSettle();
+    expect(h.api.revokedDevices, [('token-b', 'device-b')]);
+    await tester.pumpWidget(const SizedBox.shrink());
+  });
 
   testWidgets('a device is not offered for removal during a connection', (
     tester,
@@ -391,14 +426,20 @@ void main() {
 Future<(SessionHarness, Finder)> _otherDevice(
   WidgetTester tester, {
   SessionTunnel? tunnel,
+  bool namesakes = false,
 }) async {
   tester.platformDispatcher.localesTestValue = const [Locale('fr')];
   addTearDown(tester.platformDispatcher.clearLocalesTestValue);
   final h = SessionHarness(gateway: tunnel);
   h.store.activeUser = 'registered-b';
   h.store.accountSessions['registered-b'] = session('token-b');
-  h.api.onDevices = (_) async =>
-      DeviceList(limit: 5, devices: [_device('device-b', 'Tablette')]);
+  h.api.onDevices = (_) async => DeviceList(
+    limit: 5,
+    devices: [
+      if (namesakes) _device('device-a', 'Tablette'),
+      _device('device-b', 'Tablette'),
+    ],
+  );
   await h.controller.initialize();
   await tester.pumpWidget(
     FuzeVpnApp(controller: h.controller, autoInitialize: false),
@@ -421,10 +462,12 @@ Future<(SessionHarness, Finder)> _otherDevice(
   await tester.pumpAndSettle();
   await tester.tap(list);
   await tester.pumpAndSettle();
-  final Finder remove = find.descendant(
-    of: find.widgetWithText(DeviceRow, 'Tablette'),
-    matching: find.bySubtype<TextButton>(),
-  );
+  final Finder remove = find
+      .descendant(
+        of: find.widgetWithText(DeviceRow, 'Tablette'),
+        matching: find.bySubtype<TextButton>(),
+      )
+      .last;
   await Scrollable.ensureVisible(tester.element(remove), alignment: .5);
   await tester.pumpAndSettle();
   return (h, remove);
@@ -468,11 +511,6 @@ Widget _deviceApp(VpnAppController controller, VpnDevice device) => MaterialApp(
     ),
   ),
 );
-
-String _goldenPath(String file) =>
-    const bool.fromEnvironment('FUZEVPN_REVIEW_FONTS')
-    ? '../../build/reports/ui-previews/$file'
-    : 'goldens/$file';
 
 class _DeviceController extends ChangeNotifier implements VpnAppController {
   @override

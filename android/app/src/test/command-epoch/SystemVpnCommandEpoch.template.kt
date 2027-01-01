@@ -97,13 +97,13 @@ internal object Settings {
 internal object WireGuardForegroundNotifier {
     fun startProtocol(context: Any, protocol: VpnProtocol?, status: VpnStatus,
         requiresAction: Boolean = false, isReconnecting: Boolean = false, isWaitingForNetwork: Boolean = false,
-        openApp: Boolean = false, amnezia: Boolean = false) {}
+        openApp: Boolean = false, amnezia: Boolean = false, stealth: Boolean = false) {}
 }
 internal object NativeConnectionTiming {
     fun <T> span(timing: Any?, stage: String, block: () -> T): T = block()
 }
 internal data class VpnState(val status: VpnStatus = VpnStatus.IDLE, val protocol: VpnProtocol? = null,
-    val messageCode: String? = null, val amnezia: Boolean = false)
+    val messageCode: String? = null, val amnezia: Boolean = false, val stealth: Boolean = false)
 internal class AmneziaParameters {
     companion object {
         fun parseRequest(values: Map<String, Any?>): WireGuardRequest = WireGuardRequest(amnezia = AmneziaParameters())
@@ -221,6 +221,7 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
     private var explicitHoldOpen = false
     private var systemRestoreHoldOpen = false
     private var systemRestoreInstance = -1L
+    private val tileProfileRevision = AtomicLong()
     private val publicationSequence = AtomicLong()
     private val tunnelInstanceEpoch = AtomicLong()
     @Volatile var activeProtocol: VpnProtocol? = null
@@ -369,7 +370,8 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
     private suspend fun connectWireGuard(request: WireGuardRequest, ticket: Long,
         requestEpoch: Long = tunnelRequestEpoch.get(), restoring: Boolean = false,
         localOnly: Boolean = false, automaticAmnezia: Boolean = false, expectedSystemStartEpoch: Long? = null,
-        systemAuthority: Long? = null, restore: SystemRestoreAttempt? = null): Boolean = withTunnelOperation {
+        systemAuthority: Long? = null, restore: SystemRestoreAttempt? = null,
+        tileStart: TileStart? = null): Boolean = withTunnelOperation {
         val timing: Any? = null
 /* PRODUCTION_WG_ADMISSION */
         connect(VpnProtocol.WIREGUARD, restoring || restore != null, amnezia = request.amnezia != null)
@@ -377,7 +379,8 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
     private suspend fun reconnectOpenVpn(profile: QuickTileProfile, ticket: Long,
         requestEpoch: Long = tunnelRequestEpoch.get(), restoring: Boolean = false,
         recoveryConsumed: Boolean = false, expectedSystemStartEpoch: Long? = null,
-        systemAuthority: Long? = null, restore: SystemRestoreAttempt? = null): Boolean = withTunnelOperation {
+        systemAuthority: Long? = null, restore: SystemRestoreAttempt? = null,
+        tileStart: TileStart? = null): Boolean = withTunnelOperation {
 /* PRODUCTION_OVPN_ADMISSION */
         connect(VpnProtocol.OPENVPN, restoring || restore != null)
     }
@@ -471,7 +474,7 @@ internal class SystemEpochBridge(private val operationScope: CoroutineScope, pro
             withTunnelOperation { checkRequest(requestEpoch); if (activeProtocol == null) invalidateSystemResume() }
         }
     }
-    fun clickTile() = toggleFromQuickTile {
+    fun clickTile() = toggleFromQuickTile(stillCurrent = { true }) {
         observeEffect("callback")
         callbackFailure = it
         tileCompleted.countDown()

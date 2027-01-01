@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">ကွန်ရက်ကို စောင့်နေသည် · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">အပ်ဒိတ်ပြီးကတည်းက အက်ပ်သည် မည်သည့်ဆာဗာနှင့်မျှ မချိတ်ဆက်ရသေးပါ။ Android က အက်ပ်၏ ကွန်ရက်ကို တစ်ခါတစ်ရံ ပိတ်ဆို့တတ်ပါသည်။ စက်ပစ္စည်းကို ပြန်စပါ။</string>
+    <string name="vpn_protocol_automatic">အလိုအလျောက်</string>
 </resources>

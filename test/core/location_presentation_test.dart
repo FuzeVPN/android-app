@@ -12,6 +12,22 @@ void main() {
     countryCode: 'CH',
     displayName: 'Zürich 01',
   );
+  test('the search index reuses a query and keeps catalogue order', () {
+    const bern = Location(
+      id: 'ch-2',
+      city: 'Bern',
+      countryCode: 'CH',
+      displayName: 'Bern 01',
+    );
+    const catalogue = [zurich, bern];
+    final index = LocationSearchIndex(catalogue, 'fr');
+    final result = index.search('Suisse Zurich');
+    expect(result, [zurich]);
+    expect(index.search('Suisse Zurich'), same(result));
+    expect(index.search('Switzerland 01'), [zurich, bern]);
+    expect(index.search('   '), same(catalogue));
+    expect(index.search('Bern Schweiz'), [bern]);
+  });
   test(
     'search combines city and translated country without accents or case',
     () {

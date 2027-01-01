@@ -221,6 +221,7 @@ const _swallowedNativeMessages = <String, String>{
 // Native literals that are not failure causes. Each reason is enforced below:
 // these literals never appear in a failure producer context.
 const _nativeWireFields = <String>{
+  'abandoned_review_id',
   'access_token',
   'account_id',
   'allowed_ips',

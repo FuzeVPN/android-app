@@ -831,5 +831,8 @@
   "status_waitingNetwork": "نیٹ ورک کا انتظار",
   "status_waitingNetworkDetail": "کوئی نیٹ ورک دستیاب نہیں۔ نیٹ ورک واپس آنے پر VPN کنکشن کی جانچ کرے گا۔",
   "locations_favoriteLoadFailed": "پسندیدہ مقامات لوڈ نہیں ہو سکے۔ دوبارہ کوشش کریں۔",
-  "locations_favoritesLoading": "پسندیدہ مقامات لوڈ ہو رہے ہیں…"
+  "locations_favoritesLoading": "پسندیدہ مقامات لوڈ ہو رہے ہیں…",
+  "diagnostics_retryDisable": "شیئرنگ بند کرنے کی دوبارہ کوشش کریں",
+  "locations_favoriteLimit": "پسندیدہ مقامات کی حد پوری ہو گئی ہے۔ نیا مقام شامل کرنے کے لیے کوئی ایک مقام پسندیدہ سے ہٹائیں۔",
+  "locations_unavailableFavorites": "غیر دستیاب پسندیدہ مقامات"
 }

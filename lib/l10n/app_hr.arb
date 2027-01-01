@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Čeka se mreža",
   "status_waitingNetworkDetail": "Mreža nije dostupna. VPN će provjeriti vezu kad mreža ponovno bude dostupna.",
   "locations_favoriteLoadFailed": "Favorite nije bilo moguće učitati. Pokušajte ponovo.",
-  "locations_favoritesLoading": "Učitavanje favorita…"
+  "locations_favoritesLoading": "Učitavanje favorita…",
+  "diagnostics_retryDisable": "Pokušaj ponovo isključiti dijeljenje",
+  "locations_favoriteLimit": "Dosegnuli ste ograničenje broja favorita. Uklonite jedan favorit da biste dodali drugi.",
+  "locations_unavailableFavorites": "Nedostupni favoriti"
 }

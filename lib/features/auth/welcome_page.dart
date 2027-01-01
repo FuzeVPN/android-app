@@ -87,7 +87,8 @@ class WelcomePage extends StatelessWidget {
                       // app, also with no account signed in (Android's start of
                       // its permanent VPN after a reboot): its stop, as on the
                       // home and the restoration page, decided by native code.
-                      if (controller.canStopHostWithoutTunnel)
+                      if (controller.canStopHostWithoutTunnel ||
+                          controller.errorMayHaveTunnel)
                         SliverPadding(
                           padding: const EdgeInsets.fromLTRB(24, 12, 24, 0),
                           sliver: SliverToBoxAdapter(
@@ -319,7 +320,7 @@ Future<void> openFuzeSignIn(
   VpnAppController controller,
 ) => Navigator.of(context).push<void>(
   MaterialPageRoute<void>(
-    builder: (_) => AuthenticationPage(controller: controller, loginOnly: true),
+    builder: (_) => AuthenticationPage(controller: controller),
   ),
 );
 

@@ -32,13 +32,60 @@ bool locationMatchesQuery(
   Location location,
   String query,
   String languageCode,
-) {
-  final terms = normalizeLocationSearch(
-    query,
-  ).split(' ').where((s) => s.isNotEmpty);
-  if (terms.isEmpty) return true;
+) => _LocationSearchEntry(location, languageCode).matches(_searchTerms(query));
+
+/// One immutable catalogue in one UI language. Build the labels only once a
+/// search is made, and keep only the latest result as the user types.
+final class LocationSearchIndex {
+  LocationSearchIndex(this.catalogue, this.languageCode);
+
+  final List<Location> catalogue;
+  final String languageCode;
+  late final _entries = [
+    for (final location in catalogue)
+      _LocationSearchEntry(location, languageCode),
+  ];
+  String? _query;
+  late List<Location> _results;
+
+  List<Location> search(String query) {
+    if (query == _query) return _results;
+    final terms = _searchTerms(query);
+    _results = terms.isEmpty
+        ? catalogue
+        : List.unmodifiable([
+            for (final entry in _entries)
+              if (entry.matches(terms)) entry.location,
+          ]);
+    _query = query;
+    return _results;
+  }
+}
+
+List<String> _searchTerms(String query) => normalizeLocationSearch(
+  query,
+).split(' ').where((s) => s.isNotEmpty).toList();
+
+final class _LocationSearchEntry {
+  _LocationSearchEntry(this.location, String languageCode)
+    : _ownText = _locationSearchText(location, languageCode),
+      _countryText = _countrySearchText(
+        normalizeLocationCountryCode(location.countryCode),
+      );
+
+  final Location location;
+  final String _ownText;
+  // Keep the shared multilingual text once per country, not once per server.
+  final String _countryText;
+
+  bool matches(List<String> terms) => terms.every(
+    (term) => _ownText.contains(term) || _countryText.contains(term),
+  );
+}
+
+String _locationSearchText(Location location, String languageCode) {
   final countryCode = normalizeLocationCountryCode(location.countryCode);
-  final ownText = normalizeLocationSearch(
+  return normalizeLocationSearch(
     [
       location.city,
       location.displayName,
@@ -47,8 +94,6 @@ bool locationMatchesQuery(
       locationCountryName(location, languageCode),
     ].join(' '),
   );
-  final haystack = '$ownText ${_countrySearchText(countryCode)}';
-  return terms.every(haystack.contains);
 }
 
 /// Country names in every bundled language, normalized once per country:

@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Irategereje urusobe",
   "status_waitingNetworkDetail": "Nta rusobe ruboneka. VPN izagenzura ihuza igihe urusobe ruzagaruka.",
   "locations_favoriteLoadFailed": "Ntibyashobotse kuzana ibyakunzwe. Mwongere mugerageze.",
-  "locations_favoritesLoading": "Irimo kuzana ibyakunzwe…"
+  "locations_favoritesLoading": "Irimo kuzana ibyakunzwe…",
+  "diagnostics_retryDisable": "Kongera kugerageza guhagarika isangiza",
+  "locations_favoriteLimit": "Urutonde rw’ibyakunzwe rwuzuye. Mukureho kimwe kugira ngo mwongereho ikindi.",
+  "locations_unavailableFavorites": "Ibyakunzwe bitaboneka"
 }

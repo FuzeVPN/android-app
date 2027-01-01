@@ -833,7 +833,10 @@
     "status_waitingNetwork": "नेटवर्कको प्रतीक्षा गर्दै",
     "status_waitingNetworkDetail": "कुनै नेटवर्क उपलब्ध छैन। नेटवर्क फर्केपछि VPN ले जडान प्रमाणित गर्नेछ।",
     "locations_favoriteLoadFailed": "मनपर्ने सूची लोड गर्न सकिएन। फेरि प्रयास गर्नुहोस्।",
-    "locations_favoritesLoading": "मनपर्ने सूची लोड हुँदैछ…"
+    "locations_favoritesLoading": "मनपर्ने सूची लोड हुँदैछ…",
+    "diagnostics_retryDisable": "साझा गर्ने सुविधा बन्द गर्न फेरि प्रयास गर्नुहोस्",
+    "locations_favoriteLimit": "मनपर्ने सूची भरिएको छ। अर्को स्थान थप्न एउटा स्थान हटाउनुहोस्।",
+    "locations_unavailableFavorites": "उपलब्ध नभएका मनपर्ने स्थानहरू"
   },
   "android": {
     "vpn_notification_channel": "VPN जडान",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "नेटवर्कको प्रतीक्षा गर्दै · %1$s",
     "vpn_tile_waiting_network": "नेटवर्कको प्रतीक्षा गर्दै · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "अपडेट भएदेखि एपले कुनै पनि सर्भरसँग सम्पर्क गर्न सकेको छैन। Android ले कहिलेकाहीँ एपको नेटवर्क रोक्छ। डिभाइस रिस्टार्ट गर्नुहोस्।"
+    "vpn_network_cut_by_update": "अपडेट भएदेखि एपले कुनै पनि सर्भरसँग सम्पर्क गर्न सकेको छैन। Android ले कहिलेकाहीँ एपको नेटवर्क रोक्छ। डिभाइस रिस्टार्ट गर्नुहोस्।",
+    "vpn_protocol_automatic": "स्वचालित"
   },
   "countries": {
     "AC": "असेन्सन टापु",

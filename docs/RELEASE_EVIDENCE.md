@@ -100,8 +100,13 @@ Pour une future livraison locale décidée séparément, l’outil exige :
   des preuves sont recontrôlés avant la synthèse finale.
 - Les étapes `build`, `validate`, `qualify`, `compare`, `export`,
   puis `finalize`. Fournir à `compare` et à `finalize` l’APK universel retesté
-  de cette campagne. Les deux étapes comparent dans les deux sens les noms
-  et les octets des DEX, assets Flutter et bibliothèques natives de chaque
+  de cette campagne avec `--tested-apk`. À chaque étape, le SHA-256 de ce
+  fichier doit être identique à celui de l’APK universel de la livraison.
+  Une copie exacte est acceptée. Une modification du manifeste, des
+  ressources Android ou de la signature suffit à arrêter la procédure.
+  Le reçu final consigne cette empreinte dans `tested_apk_sha256`.
+  Les deux étapes comparent aussi, dans les deux sens, les noms et
+  les octets des DEX, assets Flutter et bibliothèques natives de chaque
   ABI. Les préfixes propres au bundle sont retirés et un doublon, une entrée
   manquante ou supplémentaire dans ce périmètre entraîne un refus. Seul le
   module `base` peut fournir ces fichiers. Les métadonnées du bundle et de
@@ -111,8 +116,9 @@ Pour une future livraison locale décidée séparément, l’outil exige :
   Le kit externe de qualification/signature demeure un prérequis explicite ;
   la nouvelle version ne le remplace pas et ne lit pas ses valeurs secrètes.
   Le statut final reste local : la fonction de publication n’existe pas.
-- Le tag public des sources, vérifié en lecture seule par `finalize` juste
-  après les contrôles de source et avant toute synthèse. La page Licences de
+- Le tag public des sources, vérifié en lecture seule avant la première
+  signature (`qualify` et `apk-sign`) puis de nouveau à la finalisation
+  (`finalize` et `apk-finalize`). La page Licences de
   l’application renvoie vers `sourceCodeRepository/tree/v<version>`
   (`lib/widgets/third_party_notices.dart`) : `source_repository`, sans
   `.git`, doit être ce dépôt ; un miroir ou un fork est refusé. Un
@@ -123,12 +129,13 @@ Pour une future livraison locale décidée séparément, l’outil exige :
   l’opérateur, assistant d’identifiants, askpass ni `http.extraHeader`, avec
   `GIT_TERMINAL_PROMPT=0` et une origine HTTPS. Sa réponse pour
   `refs/tags/v<version>` et `refs/tags/v<version>^{}` doit montrer ce tag sur
-  le commit épinglé, après déréférencement pour un tag annoté. Cette seule
-  requête réseau est limitée à 60 s ; à l’échéance, tout l’arbre de
-  processus `git` est arrêté. Un tag absent, un tag sur un autre commit
-  (version réutilisée), un listing inattendu, un dépôt illisible sans
-  identifiants (non public) ou muet dans le délai est refusé. L’outil ne
-  crée ni ne pousse aucun tag : avant `finalize`, le propriétaire publie ce
+  le commit épinglé, après déréférencement pour un tag annoté. Chaque
+  vérification lance une requête limitée à 60 s. À l’échéance, tout l’arbre
+  de processus `git` est arrêté. Un tag sur un autre commit (version
+  réutilisée), un listing inattendu ou un dépôt illisible sans identifiants
+  dans ce délai bloque déjà la signature. Le tag peut encore être absent
+  à cette étape. Il est obligatoire à la finalisation. L’outil ne crée ni
+  ne pousse aucun tag. Avant de finaliser, le propriétaire publie ce
   tag sur le commit construit (`git tag -a v<version> <commit>` puis
   `git push origin refs/tags/v<version>`).
   Ce contrôle n’est pas dans `validate_project.ps1` ni la CI, où les commits

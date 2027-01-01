@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Αναμονή δικτύου",
     "status_waitingNetworkDetail": "Δεν υπάρχει διαθέσιμο δίκτυο. Το VPN θα ελέγξει τη σύνδεση όταν επιστρέψει το δίκτυο.",
     "locations_favoriteLoadFailed": "Δεν ήταν δυνατή η φόρτωση των αγαπημένων. Δοκιμάστε ξανά.",
-    "locations_favoritesLoading": "Φόρτωση αγαπημένων…"
+    "locations_favoritesLoading": "Φόρτωση αγαπημένων…",
+    "diagnostics_retryDisable": "Νέα προσπάθεια απενεργοποίησης της κοινής χρήσης",
+    "locations_favoriteLimit": "Φτάσατε το όριο των αγαπημένων τοποθεσιών. Αφαιρέστε μία για να προσθέσετε άλλη.",
+    "locations_unavailableFavorites": "Μη διαθέσιμες αγαπημένες τοποθεσίες"
   },
   "android": {
     "vpn_notification_channel": "Σύνδεση VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Αναμονή δικτύου · %1$s",
     "vpn_tile_waiting_network": "Αναμονή δικτύου · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Η εφαρμογή δεν έχει συνδεθεί με κανέναν διακομιστή μετά την ενημέρωσή της: το Android μπλοκάρει μερικές φορές το δίκτυό της. Επανεκκινήστε τη συσκευή."
+    "vpn_network_cut_by_update": "Η εφαρμογή δεν έχει συνδεθεί με κανέναν διακομιστή μετά την ενημέρωσή της: το Android μπλοκάρει μερικές φορές το δίκτυό της. Επανεκκινήστε τη συσκευή.",
+    "vpn_protocol_automatic": "Αυτόματο"
   },
   "countries": {
     "AC": "Νήσος Ασενσιόν",

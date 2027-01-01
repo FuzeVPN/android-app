@@ -831,5 +831,8 @@
   "status_waitingNetwork": "네트워크 대기 중",
   "status_waitingNetworkDetail": "사용 가능한 네트워크가 없습니다. 네트워크가 복구되면 VPN 연결을 확인합니다.",
   "locations_favoriteLoadFailed": "즐겨찾기를 불러오지 못했습니다. 다시 시도하세요.",
-  "locations_favoritesLoading": "즐겨찾기 불러오는 중…"
+  "locations_favoritesLoading": "즐겨찾기 불러오는 중…",
+  "diagnostics_retryDisable": "공유 끄기 다시 시도",
+  "locations_favoriteLimit": "즐겨찾기 한도에 도달했습니다. 새 항목을 추가하려면 즐겨찾기에서 하나를 삭제하세요.",
+  "locations_unavailableFavorites": "사용할 수 없는 즐겨찾기"
 }

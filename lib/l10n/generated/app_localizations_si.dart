@@ -2618,4 +2618,15 @@ class AppLocalizationsSi extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'ප්‍රියතම පූරණය වෙමින්…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'බෙදා ගැනීම අක්‍රිය කිරීමට නැවත උත්සාහ කරන්න';
+
+  @override
+  String get locations_favoriteLimit =>
+      'ප්‍රියතම ලැයිස්තුව පිරී ඇත. තවත් ස්ථානයක් එක් කිරීමට එක් ස්ථානයක් ඉවත් කරන්න.';
+
+  @override
+  String get locations_unavailableFavorites => 'ලබා ගත නොහැකි ප්‍රියතම ස්ථාන';
 }

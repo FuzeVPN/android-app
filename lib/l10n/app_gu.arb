@@ -831,5 +831,8 @@
   "status_waitingNetwork": "નેટવર્કની રાહ જોવાઈ રહી છે",
   "status_waitingNetworkDetail": "કોઈ નેટવર્ક ઉપલબ્ધ નથી. નેટવર્ક પાછું આવશે ત્યારે VPN કનેક્શન ચકાસશે.",
   "locations_favoriteLoadFailed": "મનપસંદ લોડ કરી શકાયાં નથી. ફરી પ્રયાસ કરો.",
-  "locations_favoritesLoading": "મનપસંદ લોડ થઈ રહ્યાં છે…"
+  "locations_favoritesLoading": "મનપસંદ લોડ થઈ રહ્યાં છે…",
+  "diagnostics_retryDisable": "શેર કરવાનું બંધ કરવા માટે ફરી પ્રયાસ કરો",
+  "locations_favoriteLimit": "મનપસંદ સ્થાનોની સૂચિ ભરાઈ ગઈ છે. બીજું સ્થાન ઉમેરવા માટે એક સ્થાન દૂર કરો.",
+  "locations_unavailableFavorites": "ઉપલબ્ધ ન હોય તેવાં મનપસંદ સ્થાનો"
 }

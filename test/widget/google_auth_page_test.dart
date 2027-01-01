@@ -50,10 +50,7 @@ void main() {
       final app = WelcomeUiController(googleAuth: auth);
       addTearDown(app.dispose);
       await tester.pumpWidget(
-        welcomeUiTestApp(
-          app,
-          AuthenticationPage(controller: app, loginOnly: true),
-        ),
+        welcomeUiTestApp(app, AuthenticationPage(controller: app)),
       );
       await tester.pumpAndSettle();
       expect(auth.begins, 0);
@@ -349,6 +346,42 @@ void main() {
   });
 
   testWidgets(
+    'requesting an email code replaces the proof actions while waiting',
+    (tester) async {
+      final f = _RealGoogle();
+      addTearDown(f.app.dispose);
+      final reply = Completer<void>();
+      f.api
+        ..status = 'link_required'
+        ..emailReply = reply.future;
+      await _open(tester, f.app);
+      final request = find.byKey(const ValueKey('google-email-request'));
+      final confirm = find.byKey(const ValueKey('google-password-confirm'));
+      await _reveal(tester, request);
+      expect(confirm, findsOneWidget);
+      await tester.tap(request);
+      await tester.pump();
+      expect(f.api.emailRequests, 1);
+      expect(f.auth.isBusy, isTrue);
+      expect(find.byType(CircularProgressIndicator), findsOneWidget);
+      expect(request, findsNothing);
+      expect(confirm, findsNothing);
+      expect(
+        tester.widget<BackButton>(find.byType(BackButton)).onPressed,
+        isNotNull,
+      );
+      reply.complete();
+      await tester.pumpAndSettle();
+      expect(f.auth.isBusy, isFalse);
+      expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byKey(const ValueKey('google-email-code')), findsOneWidget);
+      await _reveal(tester, request);
+      expect(tester.widget<OutlinedButton>(request).onPressed, isNull);
+      await _exitGoogle(tester, 'system Back');
+    },
+  );
+
+  testWidgets(
     'email proof needs an explicit confirm and preserves grouped codes on an error',
     (tester) async {
       final auth = _GoogleUiFake(
@@ -441,7 +474,7 @@ void main() {
       void push(Widget page) => unawaited(
         navigator.push<void>(MaterialPageRoute<void>(builder: (_) => page)),
       );
-      push(AuthenticationPage(controller: app, loginOnly: true));
+      push(AuthenticationPage(controller: app));
       await tester.pumpAndSettle();
       push(
         GoogleAuthenticationPage(
@@ -524,6 +557,47 @@ void main() {
         expect(tester.takeException(), isNull);
       },
     );
+  }
+
+  for (final (status, code) in [
+    (410, 'google_context_expired'),
+    (409, 'google_context_consumed'),
+  ]) {
+    testWidgets('$code after a proof offers a fresh Google choice', (
+      tester,
+    ) async {
+      final f = _RealGoogle();
+      addTearDown(f.app.dispose);
+      final refusal = ApiException(statusCode: status, errorCode: code);
+      f.api.registrationFailure = refusal;
+      await _open(tester, f.app);
+      Future<void> submit() => f.auth.completeProfile(
+        countryCode: 'FR',
+        termsAccepted: true,
+        privacyAccepted: true,
+      );
+      await submit();
+      await tester.pumpAndSettle();
+      final solve = find.byKey(const ValueKey('google-solve-challenge'));
+      await _reveal(tester, solve);
+      await tester.tap(solve);
+      await tester.pumpAndSettle();
+      expect(f.auth.state.challengeExpiresAt, isNotNull);
+      await submit();
+      await tester.pumpAndSettle();
+      expect(solve, findsNothing);
+      expect(find.byKey(const ValueKey('google-resume')), findsNothing);
+      expect(find.byKey(const ValueKey('google-selected-email')), findsNothing);
+      final restart = find.byKey(const ValueKey('google-restart'));
+      await _reveal(tester, restart);
+      f.api.cancelFailure = refusal;
+      await tester.tap(restart);
+      await tester.pumpAndSettle();
+      expect(f.picker.capabilityReads, 2);
+      expect(f.auth.state.step, GoogleAuthStep.registrationRequired);
+      expect(solve, findsNothing);
+      expect(tester.takeException(), isNull);
+    });
   }
 
   testWidgets(
@@ -996,7 +1070,7 @@ class _RealGoogle {
       api: api,
       gateway: picker,
       pendingStore: store,
-      challengeGateway: _NoChallenge(),
+      challengeGateway: _Challenge(),
       identity: () => const GoogleIdentitySnapshot(),
       identityMatches: (_) => true,
       canBegin: (_) => true,
@@ -1059,19 +1133,26 @@ class _RealPicker implements GoogleCredentialGateway {
   Future<void> clearCredentialState() async {}
 }
 
-class _NoChallenge implements SecurityChallengeGateway {
+class _Challenge implements SecurityChallengeGateway {
   @override
   Future<SecurityChallengeResult> solve({
     required String requestId,
     required String title,
     required String cancelLabel,
-  }) => throw UnimplementedError();
+  }) async => SecurityChallengeResult(
+    requestId: requestId,
+    token: 'security-proof-fixture',
+  );
   @override
   Future<void> cancel({required String requestId}) async {}
 }
 
 class _CancelApi implements GoogleAuthApiRepository {
   static final _expiry = DateTime.utc(2099);
+  String status = 'registration_required';
+  Future<void>? emailReply;
+  int emailRequests = 0;
+  Object? registrationFailure;
   Object? cancelFailure;
   final cancelledTickets = <String>[];
 
@@ -1102,7 +1183,7 @@ class _CancelApi implements GoogleAuthApiRepository {
     required String challengeId,
     required String credential,
   }) async => GoogleContinuationResult(
-    status: 'registration_required',
+    status: status,
     contextToken: 'rotated-ticket-fixture',
     expiresAt: _expiry,
   );
@@ -1111,7 +1192,7 @@ class _CancelApi implements GoogleAuthApiRepository {
     required GoogleBrowserContext browserContext,
     required String contextToken,
   }) async => GoogleAuthContext(
-    status: 'registration_required',
+    status: status,
     purpose: 'authenticate',
     expiresAt: _expiry,
     email: 'fixture@example.invalid',
@@ -1135,7 +1216,16 @@ class _CancelApi implements GoogleAuthApiRepository {
     required bool termsAccepted,
     required bool privacyAccepted,
     String? turnstileToken,
-  }) => throw UnimplementedError();
+  }) async {
+    if (turnstileToken == null) {
+      throw const ApiException(
+        statusCode: 403,
+        errorCode: 'turnstile_required',
+      );
+    }
+    throw registrationFailure!;
+  }
+
   @override
   Future<GoogleGuestClaimResult> claimGuestWithGoogle({
     required GoogleBrowserContext browserContext,
@@ -1155,7 +1245,11 @@ class _CancelApi implements GoogleAuthApiRepository {
   Future<void> requestGoogleLinkEmail({
     required GoogleBrowserContext browserContext,
     required String contextToken,
-  }) => throw UnimplementedError();
+  }) async {
+    emailRequests++;
+    await emailReply;
+  }
+
   @override
   Future<GoogleAuthenticatedResult> confirmGoogleLinkEmail({
     required GoogleBrowserContext browserContext,

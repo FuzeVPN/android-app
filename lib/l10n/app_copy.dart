@@ -349,6 +349,9 @@ abstract final class AppCopy {
       'locations.removeFavorite' => localizations.locations_removeFavorite(
         arguments['name'] as String? ?? '',
       ),
+      'locations.favoriteLimit' => localizations.locations_favoriteLimit,
+      'locations.unavailableFavorites' =>
+        localizations.locations_unavailableFavorites,
       'locations.favoriteSaveFailed' =>
         localizations.locations_favoriteSaveFailed,
       'locations.favoriteLoadFailed' =>
@@ -361,6 +364,7 @@ abstract final class AppCopy {
       'diagnostics.automaticTitle' => localizations.diagnostics_automaticTitle,
       'diagnostics.automaticDescription' =>
         localizations.diagnostics_automaticDescription,
+      'diagnostics.retryDisable' => localizations.diagnostics_retryDisable,
       'diagnostics.privacy' => localizations.diagnostics_privacy,
       'diagnostics.manualOpen' => localizations.diagnostics_manualOpen,
       'diagnostics.localDescription' =>

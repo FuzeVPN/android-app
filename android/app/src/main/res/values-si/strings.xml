@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">ජාලය සඳහා බලා සිටිමින් · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">යාවත්කාලීන වූ පසු යෙදුමට කිසිදු සේවාදායකයකට සම්බන්ධ වීමට නොහැකි වී ඇත. Android ඇතැම් විට යෙදුමේ ජාලය අවහිර කරයි. උපාංගය යළි අරඹන්න.</string>
+    <string name="vpn_protocol_automatic">ස්වයංක්‍රීය</string>
 </resources>

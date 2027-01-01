@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">நெட்வொர்க்கிற்காகக் காத்திருக்கிறது · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">புதுப்பிக்கப்பட்டதிலிருந்து இந்தப் பயன்பாட்டால் எந்தச் சர்வரையும் அணுக முடியவில்லை. இதன் நெட்வொர்க்கை Android சில சமயங்களில் தடுக்கும். சாதனத்தை மறுதொடக்கம் செய்யவும்.</string>
+    <string name="vpn_protocol_automatic">தானியங்கி</string>
 </resources>

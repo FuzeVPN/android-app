@@ -833,7 +833,10 @@
     "status_waitingNetwork": "नेटवर्क की प्रतीक्षा",
     "status_waitingNetworkDetail": "कोई नेटवर्क उपलब्ध नहीं है। नेटवर्क लौटने पर VPN कनेक्शन की जाँच करेगा।",
     "locations_favoriteLoadFailed": "पसंदीदा लोड नहीं हो सके। फिर से कोशिश करें।",
-    "locations_favoritesLoading": "पसंदीदा लोड हो रहे हैं…"
+    "locations_favoritesLoading": "पसंदीदा लोड हो रहे हैं…",
+    "diagnostics_retryDisable": "शेयर करना बंद करने का फिर प्रयास करें",
+    "locations_favoriteLimit": "पसंदीदा स्थानों की सीमा पूरी हो गई है। नया स्थान जोड़ने के लिए किसी एक को पसंदीदा से हटाएं।",
+    "locations_unavailableFavorites": "अनुपलब्ध पसंदीदा स्थान"
   },
   "android": {
     "vpn_notification_channel": "VPN कनेक्शन",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "नेटवर्क की प्रतीक्षा · %1$s",
     "vpn_tile_waiting_network": "नेटवर्क की प्रतीक्षा · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "अपडेट होने के बाद से ऐप किसी भी सर्वर तक नहीं पहुंच पाया है। Android कभी-कभी ऐप का नेटवर्क ब्लॉक कर देता है। डिवाइस रीस्टार्ट करें।"
+    "vpn_network_cut_by_update": "अपडेट होने के बाद से ऐप किसी भी सर्वर तक नहीं पहुंच पाया है। Android कभी-कभी ऐप का नेटवर्क ब्लॉक कर देता है। डिवाइस रीस्टार्ट करें।",
+    "vpn_protocol_automatic": "स्वचालित"
   },
   "countries": {
     "AC": "असेंशन द्वीप",

@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Irategereje urusobe",
     "status_waitingNetworkDetail": "Nta rusobe ruboneka. VPN izagenzura ihuza igihe urusobe ruzagaruka.",
     "locations_favoriteLoadFailed": "Ntibyashobotse kuzana ibyakunzwe. Mwongere mugerageze.",
-    "locations_favoritesLoading": "Irimo kuzana ibyakunzwe…"
+    "locations_favoritesLoading": "Irimo kuzana ibyakunzwe…",
+    "diagnostics_retryDisable": "Kongera kugerageza guhagarika isangiza",
+    "locations_favoriteLimit": "Urutonde rw’ibyakunzwe rwuzuye. Mukureho kimwe kugira ngo mwongereho ikindi.",
+    "locations_unavailableFavorites": "Ibyakunzwe bitaboneka"
   },
   "android": {
     "vpn_notification_channel": "Ihuza rya VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Irategereje urusobe · %1$s",
     "vpn_tile_waiting_network": "Irategereje urusobe · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Porogaramu ntirabasha kugera kuri seriveri n’imwe kuva yavugururwa: Android rimwe na rimwe iyibuza gukoresha urusobe. Muzimye igikoresho, mwongere mucyatse."
+    "vpn_network_cut_by_update": "Porogaramu ntirabasha kugera kuri seriveri n’imwe kuva yavugururwa: Android rimwe na rimwe iyibuza gukoresha urusobe. Muzimye igikoresho, mwongere mucyatse.",
+    "vpn_protocol_automatic": "Byikora"
   },
   "countries": {
     "AC": "Ikirwa cya Ascension",

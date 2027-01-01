@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Изчакване на мрежата",
     "status_waitingNetworkDetail": "Няма налична мрежа. VPN ще провери връзката, когато мрежата се възстанови.",
     "locations_favoriteLoadFailed": "Любимите не могат да се заредят. Опитайте отново.",
-    "locations_favoritesLoading": "Зареждане на любимите…"
+    "locations_favoritesLoading": "Зареждане на любимите…",
+    "diagnostics_retryDisable": "Опитайте отново да изключите споделянето",
+    "locations_favoriteLimit": "Достигнахте лимита за любими местоположения. Премахнете едно, за да добавите друго.",
+    "locations_unavailableFavorites": "Недостъпни любими местоположения"
   },
   "android": {
     "vpn_notification_channel": "VPN връзка",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Изчакване на мрежата · %1$s",
     "vpn_tile_waiting_network": "Изчакване на мрежата · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Приложението не се е свързало с нито един сървър, откакто беше актуализирано: понякога Android блокира мрежата му. Рестартирайте устройството."
+    "vpn_network_cut_by_update": "Приложението не се е свързало с нито един сървър, откакто беше актуализирано: понякога Android блокира мрежата му. Рестартирайте устройството.",
+    "vpn_protocol_automatic": "Автоматично"
   },
   "countries": {
     "AC": "Остров Възнесение",

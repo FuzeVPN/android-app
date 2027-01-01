@@ -2645,4 +2645,15 @@ class AppLocalizationsRw extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Irimo kuzana ibyakunzwe…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'Kongera kugerageza guhagarika isangiza';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Urutonde rw’ibyakunzwe rwuzuye. Mukureho kimwe kugira ngo mwongereho ikindi.';
+
+  @override
+  String get locations_unavailableFavorites => 'Ibyakunzwe bitaboneka';
 }

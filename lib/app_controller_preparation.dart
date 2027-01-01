@@ -280,6 +280,10 @@ extension VpnDeviceDoubt on VpnAppController {
         usesCache:
             _preparedGateway != null &&
             _connectionPreference != ProtocolPreference.openVpn,
+        // A pending key revocation needs the very read that decides whether
+        // to discard the key. A server delay also forbids racing that read.
+        // Otherwise a silent background request must not hold the next tap.
+        joinBackground: _amneziaRevocation != null || _deviceDeferral != null,
         wait: _doubtWait,
         refresh: () => _refreshDevicesForConnection(networkAttempt: attempt),
         unauthorized: _isUnauthorized,
@@ -756,7 +760,13 @@ extension _PreparedProfiles on VpnAppController {
       return false;
     }
     Future<bool> has(bool amnezia) async {
-      if (amnezia && (!amneziaProposable || _amneziaKeyRevoked)) return false;
+      if (amnezia) {
+        // During admission of a move the selection still names the source.
+        final offered = locations
+            .where((item) => item.id == location.id)
+            .firstOrNull;
+        if (!_amneziaProposableAt(offered) || _amneziaKeyRevoked) return false;
+      }
       if (_inventory.known &&
           !(amnezia ? hasAmneziaProfile : _activeWireGuard(currentDevice))) {
         return false;
@@ -806,16 +816,8 @@ extension _PreparedProfiles on VpnAppController {
           await _discardBlockedEntries(state);
           attempt.check();
         }
-        final cachedTarget = _cachedStealthTarget(
-          account.userId,
-          device,
-          location.id,
-        );
-        if (state.target?.locationId != location.id ||
-            state.target?.deviceId != device) {
-          state.target = cachedTarget;
-        }
-        final target = state.target;
+        final target = _preparedStealthTarget(state, device, location.id);
+        state.target = target;
         if (preference == ProtocolPreference.automatic &&
             !attempt.apiSilent &&
             target != null &&

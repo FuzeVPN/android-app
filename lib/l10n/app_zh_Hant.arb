@@ -831,5 +831,8 @@
   "status_waitingNetwork": "等待網路",
   "status_waitingNetworkDetail": "沒有可用網路。網路恢復後，VPN 將驗證連線。",
   "locations_favoriteLoadFailed": "無法載入收藏。請重試。",
-  "locations_favoritesLoading": "正在載入收藏…"
+  "locations_favoritesLoading": "正在載入收藏…",
+  "diagnostics_retryDisable": "重新嘗試關閉分享",
+  "locations_favoriteLimit": "我的最愛已達數量上限。請先移除一個項目，再新增其他項目。",
+  "locations_unavailableFavorites": "我的最愛中無法使用的項目"
 }

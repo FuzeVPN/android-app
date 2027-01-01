@@ -209,6 +209,21 @@ internal class SecureKeystoreStore(
         commitRecords(deleted.associateWith { null })
     }
 
+    // Only the random ID of an abandoned Play reservation can outlive a failed
+    // rollback here. Its counter, date and previous value stay encrypted.
+    fun abandonedReviewId(): String? = privacyPreferences.getString(REVIEW_ABANDONED_KEY, null)
+
+    fun markAbandonedReview(id: String) {
+        privacyPreferences.edit().putString(REVIEW_ABANDONED_KEY, id).commitOrThrow()
+    }
+
+    fun forgetAbandonedReview() {
+        // The encrypted undo record is already gone. A leftover ID has no effect.
+        if (privacyPreferences.contains(REVIEW_ABANDONED_KEY)) {
+            privacyPreferences.edit { remove(REVIEW_ABANDONED_KEY) }
+        }
+    }
+
     /** Refusal is durable independently of the encrypted store/Keystore. */
     fun readAutomaticDiagnosticsConsent(accountId: String): Boolean = patience.ask(Access.READ) { readConsentOnce(accountId) }
 
@@ -355,6 +370,7 @@ internal class SecureKeystoreStore(
         /** Not encrypted: what must stay readable without the Keystore, never a value of the user's. */
         const val PRIVACY_PREFERENCES_NAME = "fuzevpn.privacy.v1"
         private const val DIAGNOSTICS_DENIED_KEY = "automatic_diagnostics_denied"
+        private const val REVIEW_ABANDONED_KEY = "abandoned_review_id"
         private const val FORMAT_VERSION = "v1"
         private const val KEY_ALIAS = "fuzevpn.android.aesgcm.v1"
         private const val TRIAL_KEY_ALIAS = "fuzevpn.android.aesgcm.trial"

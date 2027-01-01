@@ -2630,4 +2630,15 @@ class AppLocalizationsAz extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Sevimlilər yüklənir…';
+
+  @override
+  String get diagnostics_retryDisable =>
+      'Paylaşımı söndürməyə yenidən cəhd edin';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Sevimlilər limiti dolub. Başqa məkan əlavə etmək üçün birini sevimlilərdən çıxarın.';
+
+  @override
+  String get locations_unavailableFavorites => 'Əlçatan olmayan sevimlilər';
 }

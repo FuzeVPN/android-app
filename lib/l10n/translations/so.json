@@ -833,7 +833,10 @@
     "status_waitingNetwork": "Shabakad ayaa la sugayaa",
     "status_waitingNetworkDetail": "Shabakad ma jirto. VPN-ku wuu hubin doonaa xidhiidhka marka shabakaddu dib u soo noqoto.",
     "locations_favoriteLoadFailed": "Kuwa la jecel yahay lama soo rari karin. Isku day mar kale.",
-    "locations_favoritesLoading": "Kuwa la jecel yahay waa la soo rarayaa…"
+    "locations_favoritesLoading": "Kuwa la jecel yahay waa la soo rarayaa…",
+    "diagnostics_retryDisable": "Mar kale isku day inaad joojiso wadaagista",
+    "locations_favoriteLimit": "Liiska kuwa la jecel yahay wuu buuxaa. Ka saar hal goob si aad mid kale ugu darto.",
+    "locations_unavailableFavorites": "Goobaha la jecel yahay ee aan la heli karin"
   },
   "android": {
     "vpn_notification_channel": "Xidhiidhka VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "Shabakad ayaa la sugayaa · %1$s",
     "vpn_tile_waiting_network": "Shabakad ayaa la sugayaa · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "Barnaamijku ma gaadhin wax server ah tan iyo cusboonaysiintii: Android mararka qaarkood wuxuu xannibaa shabakadda barnaamijka. Dib u bilow aaladda."
+    "vpn_network_cut_by_update": "Barnaamijku ma gaadhin wax server ah tan iyo cusboonaysiintii: Android mararka qaarkood wuxuu xannibaa shabakadda barnaamijka. Dib u bilow aaladda.",
+    "vpn_protocol_automatic": "Toos ah"
   },
   "countries": {
     "AC": "Jasiiradda Asensiyoon",

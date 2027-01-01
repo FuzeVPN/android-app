@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Ожидание сети",
   "status_waitingNetworkDetail": "Нет доступной сети. VPN проверит соединение после восстановления сети.",
   "locations_favoriteLoadFailed": "Не удалось загрузить избранное. Повторите попытку.",
-  "locations_favoritesLoading": "Загрузка избранного…"
+  "locations_favoritesLoading": "Загрузка избранного…",
+  "diagnostics_retryDisable": "Повторить попытку отключения",
+  "locations_favoriteLimit": "Достигнут лимит избранного. Удалите одну локацию из избранного, чтобы добавить другую.",
+  "locations_unavailableFavorites": "Недоступные локации в избранном"
 }

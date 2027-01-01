@@ -2633,4 +2633,14 @@ class AppLocalizationsFr extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Chargement des favoris…';
+
+  @override
+  String get diagnostics_retryDisable => 'Réessayer la désactivation';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Limite de favoris atteinte. Retirez un favori pour en ajouter un autre.';
+
+  @override
+  String get locations_unavailableFavorites => 'Favoris indisponibles';
 }

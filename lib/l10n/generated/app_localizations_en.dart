@@ -2599,4 +2599,14 @@ class AppLocalizationsEn extends AppLocalizations {
 
   @override
   String get locations_favoritesLoading => 'Loading favorites…';
+
+  @override
+  String get diagnostics_retryDisable => 'Retry turning off sharing';
+
+  @override
+  String get locations_favoriteLimit =>
+      'Favorites limit reached. Remove a favorite to add another.';
+
+  @override
+  String get locations_unavailableFavorites => 'Unavailable favorites';
 }

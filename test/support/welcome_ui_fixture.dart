@@ -76,6 +76,16 @@ class WelcomeUiController extends ChangeNotifier implements VpnAppController {
   @override
   bool get canStopHostWithoutTunnel => false;
   @override
+  bool errorMayHaveTunnel = false;
+  int userStops = 0;
+  @override
+  Future<void> requestUserDisconnect() async {
+    userStops++;
+    errorMayHaveTunnel = false;
+    notifyListeners();
+  }
+
+  @override
   bool get deviceNeedsAccount => false;
   int restores = 0, claims = 0;
   bool restoreSucceeds = false;

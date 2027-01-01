@@ -107,7 +107,7 @@ extension VpnDiagnostics on VpnAppController {
     if (_disposed || _diagnostics == null) return;
     final userId = isSignedIn ? profile?.userId : null;
     if (enabled && (userId == null || !_sessionOperation.isCurrent)) {
-      diagnosticsPreferenceFailed = true;
+      _diagnosticWork.unsavedConsent = true;
       notifyListeners();
       return;
     }

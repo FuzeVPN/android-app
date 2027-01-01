@@ -367,6 +367,32 @@ void main() {
     expect(f.controller.purchaseAllowed, isTrue);
   });
 
+  test('a canceled Play subscription can leave a hold without changing '
+      'its status or expiry', () async {
+    final expiry = DateTime.utc(2027, 2, 1);
+    BillingSubscription canceled(bool cancelAtPeriodEnd) => BillingSubscription(
+      status: 'canceled',
+      hasAccess: false,
+      provider: 'google_play',
+      expiresAt: expiry,
+      cancelAtPeriodEnd: cancelAtPeriodEnd,
+    );
+
+    final f = _Fixture(canceled(false));
+    addTearDown(f.dispose);
+    f.gateway.owned = [_receipt('held', suspended: true)];
+    await f.controller.restorePurchases();
+    expect(f.controller.playCheckoutBlock, PlayCheckoutBlock.paymentIssue);
+    expect(f.controller.purchaseAllowed, isFalse);
+
+    f.gateway.owned = const [];
+    f.api.server = canceled(true);
+    await f.controller.refreshSubscription();
+    expect(f.controller.playCheckoutBlock, PlayCheckoutBlock.none);
+    expect(f.controller.purchaseAllowed, isTrue);
+    expect(f.gateway.ownedQueries, 1, reason: 'the server refresh suffices');
+  });
+
   test('A07-billing-02 witnesses: an unchanged server snapshot keeps the '
       'block', () async {
     // Linked receipt the server reports inactive.

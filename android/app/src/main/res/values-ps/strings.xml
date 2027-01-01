@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">د شبکې په تمه · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">اپلیکیشن له تازه کېدو راهیسې له هېڅ سرور سره نه دی وصل شوی: Android کله ناکله د اپلیکیشن شبکه بندوي. وسیله بیا پیل کړئ.</string>
+    <string name="vpn_protocol_automatic">اتوماتیک</string>
 </resources>

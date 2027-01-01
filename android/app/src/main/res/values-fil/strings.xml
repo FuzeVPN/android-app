@@ -22,4 +22,5 @@
     <string name="vpn_tile_waiting_network">Naghihintay ng network · %1$s</string>
     <string name="vpn_protocol_stealth">Stealth</string>
     <string name="vpn_network_cut_by_update">Wala pang naaabot na server ang app mula nang ma-update ito. Minsan, bina-block ng Android ang network ng app. I-restart ang device.</string>
+    <string name="vpn_protocol_automatic">Awtomatiko</string>
 </resources>

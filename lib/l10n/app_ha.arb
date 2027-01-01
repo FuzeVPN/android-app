@@ -831,5 +831,8 @@
   "status_waitingNetwork": "Ana jiran hanyar sadarwa",
   "status_waitingNetworkDetail": "Babu hanyar sadarwa da ake samu. VPN zai tabbatar da haɗin lokacin da hanyar sadarwa ta dawo.",
   "locations_favoriteLoadFailed": "Ba a iya ɗora waɗanda aka fi so ba. Ku sake gwadawa.",
-  "locations_favoritesLoading": "Ana ɗora waɗanda aka fi so…"
+  "locations_favoritesLoading": "Ana ɗora waɗanda aka fi so…",
+  "diagnostics_retryDisable": "Sake gwada kashe raba rahotanni",
+  "locations_favoriteLimit": "Kun kai iyakar wuraren da aka fi so. Ku cire ɗaya don ƙara wani.",
+  "locations_unavailableFavorites": "Wuraren da aka fi so da ba a samu ba"
 }

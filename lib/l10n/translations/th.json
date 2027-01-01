@@ -833,7 +833,10 @@
     "status_waitingNetwork": "กำลังรอเครือข่าย",
     "status_waitingNetworkDetail": "ไม่มีเครือข่ายที่พร้อมใช้งาน VPN จะตรวจสอบการเชื่อมต่อเมื่อเครือข่ายกลับมา",
     "locations_favoriteLoadFailed": "โหลดรายการโปรดไม่ได้ โปรดลองอีกครั้ง",
-    "locations_favoritesLoading": "กำลังโหลดรายการโปรด…"
+    "locations_favoritesLoading": "กำลังโหลดรายการโปรด…",
+    "diagnostics_retryDisable": "ลองปิดการแชร์อีกครั้ง",
+    "locations_favoriteLimit": "รายการโปรดเต็มแล้ว นำรายการโปรดออกหนึ่งรายการเพื่อเพิ่มรายการใหม่",
+    "locations_unavailableFavorites": "รายการโปรดที่ไม่พร้อมใช้งาน"
   },
   "android": {
     "vpn_notification_channel": "การเชื่อมต่อ VPN",
@@ -858,7 +861,8 @@
     "vpn_notification_waiting_network": "กำลังรอเครือข่าย · %1$s",
     "vpn_tile_waiting_network": "กำลังรอเครือข่าย · %1$s",
     "vpn_protocol_stealth": "Stealth",
-    "vpn_network_cut_by_update": "แอปยังติดต่อเซิร์ฟเวอร์ใดไม่ได้เลยนับตั้งแต่อัปเดต บางครั้ง Android จะบล็อกเครือข่ายของแอป โปรดรีสตาร์ทอุปกรณ์"
+    "vpn_network_cut_by_update": "แอปยังติดต่อเซิร์ฟเวอร์ใดไม่ได้เลยนับตั้งแต่อัปเดต บางครั้ง Android จะบล็อกเครือข่ายของแอป โปรดรีสตาร์ทอุปกรณ์",
+    "vpn_protocol_automatic": "อัตโนมัติ"
   },
   "countries": {
     "AC": "เกาะแอสเซนชัน",

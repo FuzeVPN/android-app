@@ -47,6 +47,8 @@ relevé des composants d’un APK donné.
 | AndroidX annotation / collection | 1.9.1 à la compilation, 1.10.0 au runtime release / 1.5.0 | Apache-2.0, déclaration des POM officiels | Dépendances explicites de l’AAR |
 | Kotlin / Coroutines Android | 2.3.20 / 1.10.2 | Apache-2.0 | Code et exécution asynchrone |
 | Google Play Billing Library | 9.1.0 | Android Software Development Kit License, déclaration du POM ; [conditions officielles](https://developer.android.com/studio/terms.html) | Prérequis de facturation Google Play |
+| Google Play Review (`com.google.android.play:review`) | 2.0.2 | [Play Core Software Development Kit Terms of Service](https://developer.android.com/guide/playcore/license), déclaration du POM | Demande d’avis Google Play dans l’application |
+| Google Play Core Common (`com.google.android.play:core-common`) | 2.0.4 | [Play Core Software Development Kit Terms of Service](https://developer.android.com/guide/playcore/license), déclaration du POM | Dépendance transitive de Google Play Review |
 | AndroidX Credential Manager / Credential Manager Play Services Auth | 1.6.0 / 1.6.0 | Apache-2.0, déclaration des POM et textes inclus dans les AAR | Sélection native du compte Google et pont Google Play services |
 | Google ID Library (`com.google.android.libraries.identity.googleid:googleid`) | 1.2.1 | Android Software Development Kit License, déclaration du POM ; [conditions officielles](https://developer.android.com/studio/terms.html) | Requêtes de connexion Google et lecture de leur résultat |
 | Google Play services base / basement / location / tasks / places-placereport | 18.5.0 / 18.9.0 / 19.0.0 / 18.2.0 / 17.0.0 | Android Software Development Kit License, déclaration des POM ; [conditions officielles](https://developer.android.com/studio/terms.html) | Dépendances transitives de Billing |
@@ -62,7 +64,7 @@ signifie qu’aucune conclusion n’a été établie à partir des éléments in
 Les dépendances Gradle transitives et tous les composants internes du moteur
 Flutter doivent encore être rapprochés du livrable exact lors d’une diffusion.
 
-Le graphe Billing et Google Auth est verrouillé dans
+Le graphe de dépendances de Billing, Play Review et Google Auth est verrouillé dans
 `android/gradle/dependency-locks/`. Les POM/AAR publics Billing ont été inspectés
 le 3 octobre 2026 et ceux du parcours Google Auth le 5 octobre. Le SBOM conserve
 les empreintes disponibles et leur contexte d’inspection. Une résolution
