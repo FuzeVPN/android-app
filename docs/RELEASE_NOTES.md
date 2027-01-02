@@ -1,3 +1,164 @@
+# Android 1.4.4+80404 — 2027-01-02
+
+## Français
+
+Cette version raccourcit l’attente à l’ouverture et corrige des défauts.
+
+- Mise à jour de l’app : elle coupe le VPN. Si vous aviez la 1.4.2 ou la 1.4.3,
+  il revient seul peu après sur Android 10 et plus. Sinon, ouvrez l’app et
+  touchez « Se connecter ». Si rien ne répond, redémarrez l’appareil.
+- Ouverture de l’app : elle attend moins quand le réseau ou le service est
+  lent. Sans compte, la page de bienvenue n’attend plus la liste des serveurs.
+  Avec un compte, même invité, l’app attend chaque liste (appareils, puis
+  serveurs) cinq secondes au plus, au lieu de vingt. Une liste en retard
+  s’affiche quand elle arrive. Si c’est le compte lui-même qui tarde, l’attente
+  ne change pas.
+- « Annuler » pendant que le VPN se connecte : sur Android 10 et plus, la
+  notification de FuzeVPN disparaît une fois la connexion arrêtée. Avant, elle
+  restait sans aucun VPN. Elle peut encore rester sur Android 8 et 9, ou avec
+  « VPN permanent ».
+- Changement d’emplacement : l’app vérifie plus de choses avant de couper le
+  VPN en cours. Si elle sait déjà que le changement sera refusé (le protocole
+  ou le P2P n’y est plus proposé, le service demande d’attendre), le VPN reste
+  où il est et un message s’affiche. Un refus reçu après la coupure reste
+  possible.
+- App fermée pendant un changement d’emplacement : si le service a demandé
+  d’attendre, l’app rouverte n’attend que le temps restant, sans tout
+  recommencer.
+- Arrêt du VPN non confirmé : l’accueil continue de proposer « Se
+  déconnecter » au lieu de « Se connecter ».
+- Téléphone lent ou très occupé : en WireGuard, AmneziaWG et Furtif, l’app
+  laisse cinq secondes à Android pour lancer le VPN, au lieu de deux. Si cela
+  ne suffit pas, le retour automatique du VPN réessaie au lieu de s’arrêter.
+- Sans aucun réseau, l’app le dit aussi en WireGuard et AmneziaWG, au lieu
+  d’accuser le serveur. Si la liste des serveurs manque, « Se connecter » la
+  redemande au lieu d’annoncer « Protocole indisponible » ; touchez de nouveau
+  le bouton quand elle arrive.
+- Automatique : si le téléphone passe du Wi-Fi aux données mobiles, ou
+  l’inverse, pendant que le VPN se connecte, WireGuard est essayé une fois de
+  plus, même si les deux réseaux restent disponibles. Si Furtif ne peut pas
+  démarrer, les protocoles restants sont essayés.
+- Furtif : pendant que le VPN se connecte, après huit secondes sans réponse
+  d’une adresse du serveur, la suivante est le plus souvent sollicitée
+  aussitôt. Avant, cela pouvait prendre jusqu’à cinq secondes de plus.
+- OpenVPN : le VPN revient aussi quand Android ferme l’app pendant une
+  reconnexion, juste après le renouvellement du certificat (Android 10 et
+  plus).
+- OpenVPN, sécurité : reprise de deux corrections publiées par OpenVPN,
+  CVE-2026-126707 et CVE-2026-126709. Elles concernent un format de données
+  qui ne sert que si le serveur l’active.
+- Tuile : sur écran verrouillé, un appui pour arrêter le VPN ne peut plus
+  devenir une connexion si l’état a changé avant le déverrouillage, ni
+  l’inverse. Après une coupure en Furtif, la tuile et la notification
+  n’affichent plus « WireGuard ». Sans VPN, la tuile affiche « Automatique »
+  si c’est votre choix (Android 10 et plus).
+- Achats Google Play : quand la confirmation tarde, l’app ne reste plus sur
+  « Vérification de l’achat… ». Elle invite à toucher « Restaurer les
+  achats », et distingue cette attente d’un paiement en attente.
+- Création de compte avec Google : si la tentative expire pendant la
+  vérification de sécurité, l’app le dit et le bouton Google revient.
+- Appareils du compte : ceux qui portent le même nom sont numérotés, et la
+  confirmation de retrait rappelle la date d’ajout.
+- Emplacements : le bouton « Actualiser » (flèche ronde) existe aussi sur
+  téléphone et tablette, et une coche marque le filtre choisi. Les favoris qui
+  ne sont plus proposés peuvent être retirés.
+- Diagnostic : si le téléphone n’a pas pu enregistrer l’arrêt de l’envoi
+  automatique, l’app propose « Réessayer la désactivation ». Avant, un nouvel
+  appui réactivait l’envoi.
+- Comptes invités, Android 8 à 10 : sur un petit écran, le champ touché après
+  « Déjà abonné ? Se connecter » ne passe plus sous le clavier.
+- Lecteur d’écran : le bouton « Retirer » annonce l’appareil concerné.
+
+En complément des tests automatisés, les cinq modes ont transmis du trafic
+sur des émulateurs Android 8, 9, 10, 11, 14, 17 et Android TV 16, avec une
+version de test séparée. « Annuler » et le changement d’emplacement en OpenVPN
+y ont aussi été essayés. Après une réinstallation de cette version de test en
+WireGuard, le VPN est revenu seul sur Android 10, 14, 17 et Android TV 16.
+Aucun plantage n’a été relevé.
+
+Aucun appareil physique n’a servi pour cette version. Les bascules entre
+réseaux, la tuile sur écran verrouillé, les achats Google Play réels,
+l’inscription et la connexion au compte, le lecteur d’écran et le clavier
+tactile restent à vérifier sur un appareil physique. Les traductions autres
+que l’anglais n’ont pas été relues par des locuteurs natifs.
+
+## English
+
+This version shortens the wait when the app opens and fixes defects.
+
+- App update: it cuts the VPN. If you had 1.4.2 or 1.4.3, the VPN comes back by
+  itself shortly after on Android 10 and later. Otherwise, open the app and tap
+  Connect. If nothing responds, restart the device.
+- Opening the app: it waits less when the network or the service is slow.
+  Without an account, the welcome page no longer waits for the server list.
+  With an account, even a guest one, the app waits for each list (devices, then
+  servers) up to five seconds, instead of twenty. A late list is shown when it
+  arrives. If the account itself is slow, the wait does not change.
+- Cancel while the VPN is connecting: on Android 10 and later, the FuzeVPN
+  notification disappears once the connection is stopped. Before, it stayed
+  without any VPN. It can still stay on Android 8 and 9, or with "Always-on
+  VPN".
+- Change of location: the app checks more before it cuts the current VPN. If it
+  already knows that the change will be refused (the protocol or P2P is no
+  longer offered there, the service asks to wait), the VPN stays where it is
+  and a message appears. A refusal received after the cut remains possible.
+- App closed during a change of location: if the service asked to wait, the
+  reopened app waits only for the time left, without starting over.
+- VPN stop not confirmed: the home page keeps offering Disconnect instead of
+  Connect.
+- Slow or very busy phone: with WireGuard, AmneziaWG and Stealth, the app gives
+  Android five seconds to start the VPN, instead of two. If this is not enough,
+  the automatic return of the VPN tries again instead of stopping.
+- With no network at all, the app now says so with WireGuard and AmneziaWG too,
+  instead of blaming the server. If the server list is missing, Connect
+  requests it again instead of showing "Protocol unavailable"; tap the button
+  again when the list arrives.
+- Automatic: if the phone moves from Wi-Fi to mobile data, or back, while the
+  VPN is connecting, WireGuard is tried once more, even if both networks remain
+  available. If Stealth cannot start, the remaining protocols are tried.
+- Stealth: while the VPN is connecting, after eight seconds without a response
+  from one address of the server, the next one is usually contacted at once.
+  Before, this could take up to five seconds more.
+- OpenVPN: the VPN also comes back when Android closes the app during a
+  reconnection, just after the certificate renewal (Android 10 and later).
+- OpenVPN, security: two fixes published by OpenVPN are included,
+  CVE-2026-126707 and CVE-2026-126709. They concern a data format used only if
+  the server turns it on.
+- Tile: on a locked screen, a tap to stop the VPN can no longer become a
+  connection if the state changed before the screen was unlocked, nor the
+  reverse. After an interruption in Stealth, the tile and the notification no
+  longer show "WireGuard". Without a VPN, the tile shows Automatic if it is
+  your choice (Android 10 and later).
+- Google Play purchases: when the confirmation takes long, the app no longer
+  stays on "Verifying purchase…". It invites you to tap Restore purchases, and
+  tells this wait apart from a pending payment.
+- Creating an account with Google: if the attempt expires during the security
+  check, the app says so and the Google button comes back.
+- Devices of the account: those with the same name are numbered, and the
+  removal confirmation shows the date they were added.
+- Locations: the Refresh button (round arrow) is also on phones and tablets,
+  and a check mark shows the chosen filter. Favorites that are no longer
+  offered can be removed.
+- Diagnostics: if the phone could not save that automatic sending is off, the
+  app offers "Retry turning off sharing". Before, another tap turned sending
+  back on.
+- Guest accounts, Android 8 to 10: on a small screen, the field you tap after
+  "Already subscribed? Sign in" no longer goes under the keyboard.
+- Screen reader: the Remove button announces the device concerned.
+
+In addition to automated tests, all five modes carried traffic on emulators
+running Android 8, 9, 10, 11, 14, 17 and Android TV 16, with a separate test
+build. Cancel and the change of location with OpenVPN were also tried there.
+After this test build was reinstalled while WireGuard was connected, the VPN
+came back by itself on Android 10, 14, 17 and Android TV 16. No crash was
+found.
+
+No physical device was used for this version. Switching networks, the tile on a
+locked screen, real Google Play purchases, sign-up and account sign-in, screen
+reader use and the touch keyboard still need testing on a physical device.
+Native speakers have not reviewed the translations into languages other than
+French and English.
+
 # Android 1.4.3+80403 — 2026-12-28
 
 ## Français

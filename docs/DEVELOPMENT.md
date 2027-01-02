@@ -3,13 +3,13 @@
 Audit de qualification du 14 octobre 2026 : [Q001](VALIDATION.md#q001), [Q003](VALIDATION.md#q003), [Q004](VALIDATION.md#q004), [Q006](VALIDATION.md#q006), [Q008](VALIDATION.md#q008), [Q009](VALIDATION.md#q009), [Q010](VALIDATION.md#q010), [Q011](VALIDATION.md#q011), [Q012](VALIDATION.md#q012), [Q013](VALIDATION.md#q013), [Q014](VALIDATION.md#q014), [Q015](VALIDATION.md#q015), [Q016](VALIDATION.md#q016), [Q017](VALIDATION.md#q017), [Q026](VALIDATION.md#q026), [Q027](VALIDATION.md#q027), [Q028](VALIDATION.md#q028), [Q032](VALIDATION.md#q032).
 
 
-Version source **1.4.3+80403**. Le dépôt public contient
+Version source **1.4.4+80404**. Le dépôt public contient
 le code et les dépendances natives nécessaires à la compilation. Le
 [guide des APK](APK.fr.md) décrit les fichiers distribués sur GitHub.
 
 Les commandes de ce guide partent de la racine du dépôt, sauf
-indication contraire. Le 28 décembre 2026, la version 1.4.3 a passé
-7 070 tests Flutter, 957 tests JVM, 360 tests Python et 788 tests du pont
+indication contraire. Le 2 janvier 2027, la version 1.4.4 a passé
+7 370 tests Flutter, 992 tests JVM, 380 tests Python et 884 tests du pont
 `bridge-host`. Android Lint ne signale aucune erreur ; son seul avertissement
 est une fausse alerte d’orthographe sur un texte allemand correct.
 L’APK universel et l’AAB de contrôle, tous deux non signés, contiennent
@@ -616,7 +616,7 @@ pour cet envoi.
 
 ## Revue de publication des sources
 
-- [ ] Version de `pubspec.yaml` (**1.4.3+80403**), matrice du poste, dépendances et provenance natives
+- [ ] Version de `pubspec.yaml` (**1.4.4+80404**), matrice du poste, dépendances et provenance natives
       décrites ; entrées verrouillées et fixtures amont conservées.
 - [ ] Sources, patches, assets, licences, notices et instructions présentes,
       liens du dépôt utilisables sans historique de rapports locaux.

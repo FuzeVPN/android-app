@@ -11,8 +11,8 @@ du mode furtif (Xray-core et les modules Go qu’il lie à `libwg-go.so`).
 La mise à jour du **12 décembre 2026** ajoute AmneziaWG 3.1 pour la version 1.3.1.
 [LICENSING.md](LICENSING.md) distingue le code propre MPL-2.0, ses exceptions,
 les composants tiers et les marques. Les versions actuelles sont celles de ce
-document et de l’inventaire SPDX de la 1.4.3
-([docs/SBOM.release.1.4.3.spdx.json](docs/SBOM.release.1.4.3.spdx.json), voir
+document et de l’inventaire SPDX de la 1.4.4
+([docs/SBOM.release.1.4.4.spdx.json](docs/SBOM.release.1.4.4.spdx.json), voir
 [docs/SBOM.release.md](docs/SBOM.release.md)). [docs/SBOM.spdx.json](docs/SBOM.spdx.json)
 reste l’inventaire **historique** de l’audit du 14 octobre : il décrit l’ancien
 moteur WireGuard et n’est pas mis à jour. Ces inventaires distinguent les

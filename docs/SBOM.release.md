@@ -2,18 +2,19 @@
 
 Documents produits depuis le **19 octobre 2026** avec
 `tools/generate_release_sbom.py`, sans réseau, compilation, extraction sur
-disque ni exécution d'un binaire. Les trois plus récents sont ceux de la
-**1.4.3**, de la **1.4.2** et de la **1.4.0** ; les quatre autres décrivent la 0.2.10, avant Xray-core, AmneziaWG et la demande
+disque ni exécution d'un binaire. Les quatre plus récents sont ceux de la
+**1.4.4**, de la **1.4.3**, de la **1.4.2** et de la **1.4.0** ; les quatre autres décrivent la 0.2.10, avant Xray-core, AmneziaWG et la demande
 d'avis Google Play.
 
 Le [SBOM de sources limité](SBOM.spdx.json) conserve son périmètre et ses
-constats historiques du 14 octobre. Sept documents SPDX 2.3 séparent les
+constats historiques du 14 octobre. Huit documents SPDX 2.3 séparent les
 snapshots de préparation, les entrées finales et les octets d'AAB observés.
 Ils ne constituent pas une attestation de reconstruction ou une qualification
 complète des composants internes Flutter, des licences ou des vulnérabilités.
 
 | Document | Sujet et preuve |
 | --- | --- |
+| [SBOM.release.1.4.4.spdx.json](SBOM.release.1.4.4.spdx.json) | Entrées de la version **1.4.4+80404** lues le 02/01/2027 à 08:50:15 UTC dans l'arbre de travail, avant son commit, **et** AAB local non signé de cette version, compilé le 02/01, label `1.4.4-80404-unsigned-local-aab`, scope `unsigned-worktree`, SHA-256 `46417b0951407fe4bfa74c4ebb1c3c72909158a3ae6cfc3699e2aa1cc92dc538` ; 174 paquets, 732 fichiers ; SHA-256 du document `57b458296ccc65b711c99a5aa295d6c2e41412081ab6541a0d45f2358d052cc4`. L'AAB signé et les APK publiés sont d'autres fichiers, non inspectés ici. |
 | [SBOM.release.1.4.3.spdx.json](SBOM.release.1.4.3.spdx.json) | Entrées de la version **1.4.3+80403** lues le 28/12/2026 à 13:46:15 UTC dans l'arbre de travail, avant son commit, **et** AAB local non signé de cette version, compilé le 28/12, label `1.4.3-80403-unsigned-local-aab`, scope `unsigned-worktree`, SHA-256 `414fdcb2451f48ea4be59a6847854826fe2718fa6f2f2c301d868b3d1046bcdb` ; 174 paquets, 732 fichiers ; SHA-256 du document `fb07dc778797b73892352abde0dfe5eb589b00ff9513ad70c6f8f81c24504ca6`. L'AAB signé et les APK publiés sont d'autres fichiers, non inspectés ici. |
 | [SBOM.release.1.4.2.spdx.json](SBOM.release.1.4.2.spdx.json) | Entrées de la version **1.4.2+80402** lues le 23/12/2026 à 14:25:16 UTC dans l'arbre de travail, avant son commit, **et** AAB local non signé de cette version, compilé le 23/12, label `1.4.2-80402-unsigned-local-aab`, scope `unsigned-worktree`, SHA-256 `af8b00c3c1721b47ac0d648967a92b22bbcc4ad19e907ba3542e9cd785ed0feb` ; 174 paquets, 732 fichiers ; SHA-256 du document `97f82f16069919374a39d96b651c655846b771b74ef5ccd93f341b706cb19b8f`. L'AAB signé et les APK publiés sont d'autres fichiers, non inspectés ici. |
 | [SBOM.release.1.4.0.spdx.json](SBOM.release.1.4.0.spdx.json) | Entrées de la version **1.4.0+80400** lues le 22/12/2026 à 10:33:55 UTC, identiques à celles du commit `3c3b7be` (tag `v1.4.0`), **et** AAB local non signé de cette version, compilé le 19/12, label `1.4.0-80400-unsigned-local-aab`, scope `unsigned-worktree`, SHA-256 `f3b456c641a7fa4feeef7011bc4d49023072c5cb37682909b67ce531f72fee21` ; 174 paquets, 730 fichiers ; SHA-256 du document `69553388da07aaf2346d03b68d4eb309549d9c0c6a585a6bf926265a7ab9a542`. L'AAB signé et les APK publiés sont d'autres fichiers, non inspectés ici. |
@@ -29,7 +30,7 @@ coordonnées Maven dans `releaseRuntimeClasspath`**. Les snapshots du 19 et du 2
 octobre en comptaient 74. Depuis le 19 novembre 2026 s'y ajoutent
 `com.google.android.play:review:2.0.2` et `com.google.android.play:core-common:2.0.4`,
 pour la demande d'avis Google Play. Seuls les documents de la 1.4.0, de la
-1.4.2 et de la 1.4.3 les contiennent ; les quatre documents d'octobre ne sont pas régénérés.
+1.4.2, de la 1.4.3 et de la 1.4.4 les contiennent ; les quatre documents d'octobre ne sont pas régénérés.
 
 L'union avec `releaseCompileClasspath` contient 85 coordonnées (83 en octobre),
 chacune avec une identité comprenant sa version et la liste exacte de ses
@@ -105,7 +106,7 @@ Contrôle du 29 octobre sur l'AAB du 28/10 (`7b19aff4…`, scope
 révision moteur `69c8c617…` relevés dans les deux `libflutter.so`, les quatre
 bibliothèques wireguard-tools identiques à celles de l'AAR. Les quatre documents
 SPDX d'octobre ont été produits avant cette correction et ne contiennent pas ces
-paquets ; ceux de la 1.4.0, de la 1.4.2 et de la 1.4.3 les contiennent (Dart **3.13.7** et la révision moteur
+paquets ; ceux de la 1.4.0, de la 1.4.2, de la 1.4.3 et de la 1.4.4 les contiennent (Dart **3.13.7** et la révision moteur
 `cf636b1d…` relevés dans les trois `libflutter.so`).
 
 L'outil de livraison ne produit pas d'inventaire SPDX et n'en ajoute pas aux
@@ -226,6 +227,21 @@ Play ou une version livrée.
 - Ce hash désigne l'AAB local, pas l'APK historique identifié par d'autres
   preuves, ni une signature/distribution Google Play, ni un futur binaire
   contenant les corrections du 19 octobre.
+
+## AAB local de la 1.4.4
+
+- Origine : `build/app/outputs/bundle/release/app-release.aab`, compilé le
+  02/01/2027 dans une copie de l'arbre de travail. Le manifeste porte 1.4.4 et
+  80404, et aucun fichier de signature JAR n'est présent.
+- 709 entrées de l'AAB, avec `libwg-go.so` et `libflutter.so` pour les trois ABI
+  (ARM64, ARMv7 et x86_64). Les trois `libwg-go.so` sont ceux de l'AAR WireGuard
+  de la 1.4.3 (`0d563df3`), repris sans changement : après retrait des symboles
+  (`llvm-strip --strip-unneeded` du NDK 28.2.13676358, comme le fait Gradle),
+  leurs octets sont identiques.
+- OpenVPN 3 Core est le seul composant natif tiers modifié depuis la 1.4.3 : ses
+  entrées déclarent un quatrième patch, repris de `release/3.11.9`.
+- Le document ne relie pas cet AAB aux entrées par une relation de provenance,
+  comme pour les précédents.
 
 ## AAB local de la 1.4.3
 
