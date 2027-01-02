@@ -4937,6 +4937,24 @@ class AndroidVpnBridgeHostTest {
         assertTrue(TileService.launches.isEmpty())
     }
 
+    /** Android's settings stop the VPN as the app asks for a connection the server will refuse. */
+    @Test fun aRequestDoesNotUndoTheStopMadeInTheSettings() {
+        signIn()
+        SharedVpnHost.flags = true to false
+        HarnessControl.wireGuardConnect = { HarnessControl.hostRunning = true; true }
+        assertNull(call("connectWireGuard", wireGuardArguments()).await().error)
+        assertNull(call("openVpnSettings").await().error)
+        val tunnel = AndroidVpnBridge::class.java.getDeclaredField("tunnelOperationMutex")
+            .apply { isAccessible = true }.get(bridge) as kotlinx.coroutines.sync.Mutex
+        kotlinx.coroutines.runBlocking { tunnel.lock() }
+        try {
+            HarnessMain.run { bridge.onVpnHostLost("tun_permission_revoked", bridge.captureHostLoss()) }
+            HarnessControl.hostRunning = false
+            call("prepareTunnelRequest", mapOf("account_id" to ACCOUNT)).await()
+        } finally { tunnel.unlock() }
+        eventually("the stop shown") { bridge.quickTileState().status == VpnStatus.IDLE }
+    }
+
     /** The process dies between a renewal made by a recovery and the proof of its tunnel. */
     @Test fun aRenewalBeforeItsProofIsRestoredAfterADeath() {
         armed { connectOpenVpn(); OPENVPN_CONNECTED }

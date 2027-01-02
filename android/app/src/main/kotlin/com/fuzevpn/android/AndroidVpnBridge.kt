@@ -1408,7 +1408,8 @@ internal class AndroidVpnBridge private constructor(
         if (protocol == VpnProtocol.OPENVPN) openVpn.permissionRevoked()
         if (!stoppedInSettings) emitState(VpnStatus.ERROR, protocol, cause)
         operationScope.launch { withTunnelOperation {
-            if (tunnelRequestEpoch.get() != epoch || tunnelInstanceEpoch.get() != eventEpoch) return@withTunnelOperation
+            // A newer request replaces the restore this loss ended. A tunnel is replaced by another one only.
+            if (sameRestore && tunnelRequestEpoch.get() != epoch || tunnelInstanceEpoch.get() != eventEpoch) return@withTunnelOperation
             // A cancelled handshake may already have stopped. Its reservation still needs blocking.
             val replaced = if (sameRestore) systemStart?.job != null else activeProtocol != protocol
             if (replaced) return@withTunnelOperation

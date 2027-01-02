@@ -492,7 +492,7 @@ HOST_BOUNDARY_FILES = {
 # guest renewal, system resume and stealth recovery, and on 13/12 for prepared
 # profiles and automatic selection, and on 25/12 for the audit of 24/12 (1.4.3).
 # tools/tests pins each floor to its @Test count.
-HOST_JUNIT_MINIMUMS = {"turnstile-bridge": 44, "command-epochs": 31, "bridge-host": 879}
+HOST_JUNIT_MINIMUMS = {"turnstile-bridge": 44, "command-epochs": 31, "bridge-host": 880}
 TURNSTILE_JAVASCRIPT_MINIMUM = 20
 # Just under the 7134 Flutter, 971 Gradle JVM and 362 Python cases the complete local
 # validation of 30/12/2026 executed: a run with fewer has lost tests or ran a subset. The
