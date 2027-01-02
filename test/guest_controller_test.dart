@@ -3936,6 +3936,13 @@ class _Store extends Fake
   }
 }
 
+class _AppRequestTunnel extends _Tunnel implements VpnAppRequestGateway {
+  final appRequests = <bool>[];
+  @override
+  Future<void> setAppRequest({required bool pending}) async =>
+      appRequests.add(pending);
+}
+
 class _Tunnel extends Fake implements VpnTunnelGateway {
   final _states = StreamController<VpnRuntimeState>.broadcast();
   VpnRuntimeState state = const VpnRuntimeState(phase: VpnRuntimePhase.idle);
@@ -4746,6 +4753,44 @@ void _guestAdmissionCorrectionTests() {
       await h.controller.billing.loadPlans();
       expect(h.controller.billing.messageKey, isNull);
       expect(h.controller.guestMessageKey, isNull);
+    });
+
+    test('a location change that renews the session once its tunnel is '
+        'stopped is one request for the VPN service', () async {
+      final tunnel = _AppRequestTunnel();
+      final h = _Harness(tunnel: tunnel);
+      addTearDown(h.close);
+      h.store.credential = _credential;
+      h.store.autoResume = true;
+      h.store.deviceIds['guest-fixture'] = 'device-fixture';
+      h.store.storedSession = AuthSession(
+        accessToken: 'guest-token',
+        expiresAt: DateTime.now().add(const Duration(minutes: 1)),
+      );
+      // A tunnel that carries nothing: the session is renewed without it.
+      tunnel.state = const VpnRuntimeState(
+        phase: VpnRuntimePhase.connecting,
+        protocol: VpnProtocol.wireGuard,
+        locationId: 'frankfurt-02',
+        messageCode: 'wireguard_waiting_network',
+      );
+      h.api.onDevices = (_) async =>
+          const DeviceList(limit: 2, devices: <VpnDevice>[_device]);
+      h.api.onRegister = (_, _) async => _deviceConfiguration;
+      h.api.onCreate = (_) async => GuestSessionResult(
+        session: _session('renewed-token'),
+        userId: 'guest-fixture',
+      );
+      await h.controller.initialize();
+      await pumpEventQueue();
+      tunnel.appRequests.clear();
+      await h.controller.changeLocationAndConnect(_location);
+      expect(h.controller.token, 'renewed-token');
+      expect(tunnel.disconnectCalls, 1);
+      expect(tunnel.connectedDeviceIds, <String>['device-fixture']);
+      // Ended in between, native code would stop the service and its
+      // notification, then start them again.
+      expect(tunnel.appRequests, <bool>[true, false]);
     });
 
     test('a refused renewal for a server answer keeps its message on a '

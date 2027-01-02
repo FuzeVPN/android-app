@@ -1391,7 +1391,9 @@ Retour sur l'accueil de l'app, par exemple), oublie cet échec même quand le
 service VPN garde le processus, et l'app rouverte affiche de nouveau la phrase
 jusqu'au prochain échec. Sur Android 10 et plus, l'arrêt du service suit la
 règle de tout arrêt dans l'app : il s'arrête, sauf si Android le dit VPN
-permanent.
+permanent. « Annuler » suit la même règle, comme tout arrêt interne qu'aucun
+tunnel ne suit (appareil retiré, changement refusé par le serveur) : seule une
+demande de l'app encore en cours garde le service, pour son prochain tunnel.
 
 Limites connues de ce cas. Sous Android 10, l'app n'arrête jamais le service
 (le VPN permanent ne s'y lit pas) : il reste au premier plan, et sa
@@ -2299,8 +2301,9 @@ refusé comme pendant tout démarrage en cours.
 Le service lancé pour l'attente s'arrête dès que l'attente finit sans tunnel,
 sans reprise en cours et sans rien d'autre à afficher, quel que soit l'ordre
 dans lequel finissent l'attente et la commande qui l'a arrêtée : une
-déconnexion interne de l'app (changement d'identité, appareil révoqué), qui
-garde le service et affiche « Déconnecté », ne le laisse plus au premier plan.
+déconnexion interne de l'app, qui affiche « Déconnecté » et ne garde le service
+que pour une demande de l'app encore en cours, ne le laisse plus au premier
+plan.
 Une connexion explicite qui l'a repris le garde, connectée ou avec son erreur.
 
 Limites connues, sur Android 12 et plus : Android ne laisse pas lire quelle app

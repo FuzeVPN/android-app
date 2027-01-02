@@ -1292,7 +1292,10 @@ class VpnAppController extends ChangeNotifier {
     _amneziaActivation?.invalidate();
     _amneziaActivation = null;
     _work.release();
-    _announceAppRequest(false);
+    // A change of location still connecting says itself when it ends.
+    if (_locationChangeOperation?.connecting != true) {
+      _announceAppRequest(false);
+    }
     _selectTiedLocation();
     // Native code says `connected` before it answers the start: a tunnel
     // proven during this work had its stealth entries left to now, when

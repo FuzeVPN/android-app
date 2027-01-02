@@ -615,7 +615,19 @@ internal class AndroidVpnBridge private constructor(
     internal fun appRequestPending(): Boolean = appRequest.get()
 
     private fun setAppRequest(pending: Boolean) {
-        if (appRequest.getAndSet(pending) != pending) VpnQuickTileService.requestUpdate(appContext)
+        if (appRequest.getAndSet(pending) == pending) return
+        VpnQuickTileService.requestUpdate(appContext)
+        if (!pending) operationScope.launch { withTunnelOperation { endIdleHost() } }
+    }
+
+    /**
+     * Under the tunnel mutex: an internal stop keeps the host for the tunnel that follows it. None does once the
+     * app's request is over (« Annuler », a change the server refused): that host would show a notification without a VPN.
+     */
+    private fun endIdleHost() {
+        if (releaseIdleHost(eligible = { !appRequest.get() && currentState.status == VpnStatus.IDLE }) { SharedVpnHost.stopIfNotPermanent() }) {
+            synchronized(systemStartLock) { republishIdleAfterHostStop() }
+        }
     }
 
     private fun checkRequest(epoch: Long) {
@@ -2452,7 +2464,7 @@ internal class AndroidVpnBridge private constructor(
             }
             if (!stopHost) {
                 invalidateSystemResume()
-                return@withTunnelOperation stop()
+                return@withTunnelOperation stop().also { endIdleHost() }
             }
             val refused = stopThenEndResume { stop() }
             // Asks for Android's settings only on a host that stays: the permanent VPN's.

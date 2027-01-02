@@ -4937,6 +4937,63 @@ class AndroidVpnBridgeHostTest {
         assertTrue(TileService.launches.isEmpty())
     }
 
+    @Test fun cancellingAStartEndsItsHost() {
+        signIn()
+        SharedVpnHost.flags = false to false
+        cancelAStart()
+    }
+
+    @Test fun cancellingAStartOfThePermanentVpnEndsItsHostToo() {
+        signIn()
+        deviceLikeLockdown(34)
+        cancelAStart()
+        assertEquals("what is known without a host", null to true, publishedFlags())
+        assertFalse(sink.protections.toString(), sink.protections.any { it.startsWith("idle:false/") })
+    }
+
+    /** A start the app gives up while the engine waits for the server, as Dart's « Annuler » sends it. */
+    private fun cancelAStart() {
+        val answer = Gate("server answer")
+        HarnessControl.wireGuardConnect = { HarnessControl.hostRunning = true; answer.hold(); false }
+        call("setAppRequest", mapOf("pending" to true)).await()
+        val start = call("connectWireGuard", wireGuardArguments())
+        answer.awaitReached()
+        call("setAppRequest", mapOf("pending" to false)).await()
+        val stop = call("disconnect")
+        answer.open()
+        assertNull(stop.await().error)
+        start.await()
+        HarnessMain.drain()
+        assertEquals(VpnStatus.IDLE, bridge.quickTileState().status)
+        assertFalse("a notification without a VPN", HarnessControl.hostRunning)
+    }
+
+    /** The tunnel stopped for another one keeps its host for it, unless the app's request ends without one. */
+    @Test fun aChangeTheServerRefusesEndsTheHostItKept() {
+        signIn()
+        SharedVpnHost.flags = false to false
+        HarnessControl.wireGuardConnect = { HarnessControl.hostRunning = true; true }
+        assertNull(call("connectWireGuard", wireGuardArguments()).await().error)
+        call("setAppRequest", mapOf("pending" to true)).await()
+        assertNull(call("disconnect").await().error)
+        HarnessMain.drain()
+        assertTrue("the next tunnel's host", HarnessControl.hostRunning)
+        call("setAppRequest", mapOf("pending" to false)).await()
+        eventually("the host ended") { !HarnessControl.hostRunning }
+        assertEquals(VpnStatus.IDLE, bridge.quickTileState().status)
+    }
+
+    /** A device removed, an identity changed: the stop belongs to no request, and nothing follows it. */
+    @Test fun aStopOutsideAnyRequestEndsItsHost() {
+        signIn()
+        SharedVpnHost.flags = false to false
+        HarnessControl.wireGuardConnect = { HarnessControl.hostRunning = true; true }
+        assertNull(call("connectWireGuard", wireGuardArguments()).await().error)
+        assertNull(call("disconnect").await().error)
+        eventually("the host ended") { !HarnessControl.hostRunning }
+        assertEquals(VpnStatus.IDLE, bridge.quickTileState().status)
+    }
+
     /** Android's settings stop the VPN as the app asks for a connection the server will refuse. */
     @Test fun aRequestDoesNotUndoTheStopMadeInTheSettings() {
         signIn()
@@ -10138,7 +10195,7 @@ class AndroidVpnBridgeHostTest {
         assertTrue(settledEvents().toString(), settledEvents().isEmpty())
     }
 
-    // Review of D1 and D2 (27/11): an internal disconnect (an identity change, a revoked device)
+    // Review of D1 and D2 (27/11): an internal disconnect made for the app's next tunnel
     // keeps the host and shows IDLE. When it ended before the waiting restart's cleanup, that
     // cleanup saw something else shown and left the host it had started only to wait in the
     // foreground: no tunnel, no restore, no restart armed. The restart is held here in its look at
@@ -10156,6 +10213,7 @@ class AndroidVpnBridgeHostTest {
         HarnessControl.networkReport?.invoke(false)
         look.awaitReached()
         try {
+            announceAppRequest()
             assertNull(call("disconnect").await().error)
             assertEquals("the disconnect ended first", VpnStatus.IDLE, bridge.quickTileState().status)
             assertTrue(HarnessControl.hostRunning)
@@ -10911,7 +10969,7 @@ class AndroidVpnBridgeHostTest {
     }
 
     // Third review of D1 and D2 (27/11), behaviour pinned by the fourth and the fifth: an internal
-    // disconnect (a change of identity, a revoked device) ends the wait first and shows IDLE while the
+    // disconnect of a request still pending ends the wait first and shows IDLE while the
     // waiting host still runs, which Android answers false: that IDLE says what the settings say instead
     // (publishedSystemFlags). The restart's cleanup then stops that host and publishes that IDLE again
     // when what is known without it differs (Â« else if (release != null) republishIdleAfterHostStop() Â»):
@@ -10990,12 +11048,14 @@ class AndroidVpnBridgeHostTest {
     // false is never published: the settings answer, or nothing (unknown).
     @Test fun aPlainDisconnectAfterTheErrorThatKeptItsHostNeverReadsThePermanentVpnOffOnAndroid14() =
         androidsStartFailsOnItsHost(sdk = 34, permanent = null to true, record = false) {
+            announceAppRequest()
             assertNull(call("disconnect").await().error)
             "idle/null/null"
         }
 
     @Test fun aPlainDisconnectAfterTheErrorThatKeptItsHostNeverReadsThePermanentVpnOffOnAndroid11() =
         androidsStartFailsOnItsHost(sdk = 30, permanent = true to true, record = false) {
+            announceAppRequest()
             assertNull(call("disconnect").await().error)
             "idle/null/null"
         }
@@ -11004,10 +11064,14 @@ class AndroidVpnBridgeHostTest {
     // (Flutter prepares the request, then cancels with a plain disconnect).
     @Test fun aCancelledConnectionAfterARestoreThatFailedForGoodNeverReadsThePermanentVpnOff() =
         restoreFailedForGoodAfterTheWait(sdk = 34, permanent = null to true) {
+            announceAppRequest()
             assertNull(call("prepareTunnelRequest", mapOf("account_id" to ACCOUNT)).await().error)
             assertNull(call("disconnect").await().error)
             "idle/null/null"
         }
+
+    /** A stop made for the tunnel of this request keeps the host (cancellingAStartEndsItsHost). */
+    private fun announceAppRequest() { assertNull(call("setAppRequest", mapOf("pending" to true)).await().error) }
 
     // Same review: from that ERROR, Â« Se connecter Â» fails for good on the host Android started; its
     // PREPARING, CONNECTING and ERROR said Â« VPN permanent inactif Â».
@@ -12093,6 +12157,7 @@ class AndroidVpnBridgeHostTest {
             }
             val engine = Gate("engine stop")
             if (protocol == VpnProtocol.OPENVPN) HarnessControl.openVpnStopGate = engine else HarnessControl.wireGuardStopGate = engine
+            announceAppRequest()
             val stop = call("disconnect")
             try {
                 engine.awaitReached()
@@ -12931,6 +12996,7 @@ class AndroidVpnBridgeHostTest {
         look.awaitReached()
         var idles = -1
         try {
+            announceAppRequest()
             assertNull(call("disconnect").await().error)
             HarnessMain.drain()
             assertEquals("the internal disconnect ended first", VpnStatus.IDLE, bridge.quickTileState().status)
