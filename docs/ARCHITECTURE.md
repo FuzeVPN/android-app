@@ -1193,7 +1193,9 @@ journalisés, jamais le corps, l'URL ni le jeton. Après un renouvellement
 réussi, l'état de reprise et le profil de la tuile sont réécrits pour la
 nouvelle identité et le réseau de l'activation, sans rendre la reprise sur
 échec déjà consommée. L'identité renouvelée est active avant le démarrage de
-Core, enregistrée dans la même écriture que ce que devient la tuile : si le
+Core, enregistrée dans la même écriture que ce que devient la tuile et, pendant
+une reconnexion, que l'état de reprise prêt de ce tunnel : si l'app est tuée
+avant la preuve, sa relance reconnaît la nouvelle identité. Si le
 stockage la refuse, l'ancienne identité et la tuile restent telles quelles. Si
 ce démarrage reste sans réponse, la tentative suivante de la même
 reprise, locale, prouve cette identité et réécrit l'état et la tuile pour elle.

@@ -44,6 +44,18 @@ internal class SessionStorage(
         renewableUntil = ::renewableUntil,
     )
 
+    /**
+     * Under the tunnel mutex: the record of the tunnel a recovery renews, for the commit that stores its new [identity].
+     * Written with the proof alone, it named the former one, and a process dead in between restored nothing.
+     */
+    fun resumeFollowing(target: TunnelTarget, identity: String, network: TunnelNetworkSpec): Map<SecureStorageSlot, String> = try {
+        resumeRegistry.snapshot()
+            ?.takeIf { it.isResumable && it.profile.protocol == VpnProtocol.OPENVPN && target.matches(it.profile) }
+            ?.let { mapOf(SecureStorageKeyPolicy.systemVpnResume() to it.renewed(identity, network).encode()) }.orEmpty()
+    } catch (_: Exception) {
+        emptyMap() // As before this renewal: the proof writes it.
+    }
+
     // Per account, the last accesses a rotation of this process replaced: a Dart write of one is stale.
     private val retiredAccess = HashMap<String, ArrayDeque<String>>()
 

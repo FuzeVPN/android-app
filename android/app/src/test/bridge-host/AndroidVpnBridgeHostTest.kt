@@ -4937,6 +4937,24 @@ class AndroidVpnBridgeHostTest {
         assertTrue(TileService.launches.isEmpty())
     }
 
+    /** The process dies between a renewal made by a recovery and the proof of its tunnel. */
+    @Test fun aRenewalBeforeItsProofIsRestoredAfterADeath() {
+        armed { connectOpenVpn(); OPENVPN_CONNECTED }
+        HarnessControl.openVpnCertificate = "expiring"
+        HarnessControl.openVpnConnect = { false }
+        HarnessControl.openVpnReconnect = { false }
+        val before = HarnessControl.openVpnConnects
+        loseNetwork()
+        eventually("renewed, not proven", seconds = 40) { HarnessControl.openVpnConnects > before }
+        assertTrue(published(), bridge.quickTileState().isOpenVpnRecovery)
+        processDeath()
+        HarnessControl.openVpnConnect = { true }
+        HarnessControl.openVpnReconnect = { true }
+        processRestart()
+        settleSystemJob(40_000)
+        assertEquals(OPENVPN_CONNECTED, published())
+    }
+
     @Test fun unlockingStillStopsARestoreThatShowsARefusedWrite() {
         val unlock = lockedStopOfARestore()
         HarnessControl.storageFault = { _, write -> if (write) "secure_storage_write_failed" else "secure_storage_read_failed" }

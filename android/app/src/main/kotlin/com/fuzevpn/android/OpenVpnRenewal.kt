@@ -86,7 +86,7 @@ internal class OpenVpnRenewal(
                 val candidate = Activation(identity, renewed, previous)
                 activated = candidate
                 activating(candidate)
-                records
+                RelatedRecords(records.values + sessions.resumeFollowing(target, identity, renewed), records.deleted, records.stored)
             }, commitActivation = commitActivation, isCurrent = isCurrent)
             activated?.completed(result)
             return Start(result, renewed, session)
