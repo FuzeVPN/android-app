@@ -465,6 +465,9 @@ class _DisconnectButton extends StatelessWidget {
                 !controller.isConnected &&
                 !controller.tunnelState.isReconnecting
           ? controller.cancelConnectionAttempt
+          // Ignored until the stop under way ends, whatever the tunnel shows.
+          : controller.isDisconnecting
+          ? null
           : controller.requestUserDisconnect,
       icon: compact ? null : const Icon(Icons.link_off),
       label: Text(

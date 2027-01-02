@@ -440,6 +440,40 @@ void main() {
     expect((phase, notice), (VpnRuntimePhase.connected, null));
   });
 
+  testWidgets('the restoration page offers no stop while one is ending', (
+    tester,
+  ) async {
+    final app = WholeApp(tester);
+    app.phone.keepAccount();
+    app.phone.tunnel = app.phone.connectedAt('frankfurt-01', 'wireguard');
+    app.server.unreachable = true;
+    app.open();
+    await app.play(() => app.controller.initialize());
+    await tester.pumpWidget(
+      FuzeVpnApp(controller: app.controller, autoInitialize: false),
+    );
+    await tester.pump(const Duration(seconds: 1));
+    final button = find.byKey(const ValueKey('restoration-disconnect-vpn'));
+    bool offered() => tester.widget<OutlinedButton>(button).onPressed != null;
+    // The state read after the stop is asked for again 150 ms later.
+    app.refuse(Refusal('phone:getState', 1, 'secure_storage_read_failed'));
+    await tester.ensureVisible(button);
+    await tester.tap(button);
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(milliseconds: 20));
+    // The tile starts the VPN again meanwhile.
+    app.phone.show(app.phone.connectedAt('frankfurt-01', 'wireguard'));
+    await tester.pump(const Duration(milliseconds: 20));
+    await tester.pump(const Duration(milliseconds: 20));
+    final ending = (app.controller.isDisconnecting, offered());
+    await tester.pump(const Duration(seconds: 2));
+    await tester.pump(const Duration(seconds: 1));
+    final over = (app.controller.isDisconnecting, offered());
+    await tester.pumpWidget(const SizedBox.shrink());
+    await app.close();
+    expect((ending, over), ((true, false), (false, true)));
+  });
+
   // The server waits eight seconds for its node before it says so.
   testWidgets('a refusal the server names is asked again however long it took', (
     tester,
