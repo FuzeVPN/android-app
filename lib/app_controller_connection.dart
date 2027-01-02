@@ -419,7 +419,6 @@ extension _ConnectionAttempt on VpnAppController {
     _LocationPreparation locationPreparation,
   ) async {
     final networkAttempt = start.network;
-    final migrationContext = locationPreparation.context;
     final amnezia = start.protocol == VpnProtocol.amneziaWg;
     var replacedRevokedIdentity = false;
     var releasedBlockingOpenVpnProfile = false;
@@ -465,8 +464,11 @@ extension _ConnectionAttempt on VpnAppController {
             await _replaceRevokedLocalIdentity(
               start.profile.userId,
               networkAttempt: networkAttempt,
-              migrationContext: migrationContext,
+              migrationContext: locationPreparation.context,
             );
+            // The move just made ended with the identity it moved.
+            start.joinMigration(null);
+            locationPreparation = const _LocationPreparation.ready();
           }
           start.check();
           replacedRevokedIdentity = true;
@@ -487,7 +489,7 @@ extension _ConnectionAttempt on VpnAppController {
           // A concurrent AmneziaWG attachment can itself explain the
           // lock. Never infer permission to remove OpenVPN from a 409.
           final latest = await _refreshDevicesForConnection(
-            migrationContext: migrationContext,
+            migrationContext: locationPreparation.context,
             networkAttempt: networkAttempt,
           );
           start.check();
@@ -504,7 +506,7 @@ extension _ConnectionAttempt on VpnAppController {
         await _releaseOpenVpnForWireGuard(
           activeProfile: start.profile,
           networkAttempt: networkAttempt,
-          migrationContext: migrationContext,
+          migrationContext: locationPreparation.context,
         );
         start.check();
       }

@@ -419,6 +419,27 @@ void main() {
     });
   }
 
+  testWidgets('a key refused right after a move is replaced', (tester) async {
+    final app = WholeApp(tester);
+    app.phone.keepAccount(profiles: {'wireguard', 'openvpn'});
+    app.phone
+      ..choices['Protocol'] = 'openvpn'
+      ..identities.add('$account/ovpn')
+      ..certificate = true;
+    await app.start();
+    app.server.revokedKeys.add(wireGuardKey);
+    final paris = app.controller.locations.singleWhere(
+      (location) => location.id == 'paris-01',
+    );
+    await app.play(() => app.controller.changeLocationAndConnect(paris));
+    final (phase, notice) = (
+      app.controller.tunnelState.phase,
+      app.controller.notice,
+    );
+    await app.close();
+    expect((phase, notice), (VpnRuntimePhase.connected, null));
+  });
+
   // The server waits eight seconds for its node before it says so.
   testWidgets('a refusal the server names is asked again however long it took', (
     tester,
